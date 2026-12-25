@@ -67,15 +67,19 @@ WEAK_TEST = "import unittest\n"
 GOOD = CALC + "\n\ndef triple(n):\n    return 3 * n\n"
 WRONG = CALC + "\n\ndef triple(n):\n    return n + n\n"
 BROKEN = "def double(n)\n    return n + n\n"
-# Sleeps on every odd run in one copy, so a test can interrupt a known check.
+# Counts its runs in the kept cache, then waits there for the test to open a
+# gate, so a test can interrupt a known check and see what the cache kept.
 SOAK = r"""
 import pathlib, time
-count = pathlib.Path("/cache/count")
-n = int(count.read_text()) + 1 if count.exists() else 1
-count.write_text(str(n))
+cache = pathlib.Path("/cache")
+runs = cache / "runs"
+n = int(runs.read_text()) + 1 if runs.exists() else 1
+runs.write_text(str(n))
+(cache / "ready").write_text(str(time.time_ns()))
 print("soak", n, flush=True)
-if n % 2:
-    time.sleep(600)
+end = time.monotonic() + 600
+while not (cache / "go").exists() and time.monotonic() < end:
+    time.sleep(0.05)
 """
 GOAL = "Add a triple function that returns three times its input."
 
@@ -109,7 +113,16 @@ def spoken(say):
 
 def call(env, **action):
     """One request. Returns its view and the stage lines sent while it worked."""
-    code, events = exchange(env, action)
+    return told(*exchange(env, action))
+
+
+def finish(worker, seconds=60):
+    """The same for a request begun with start()."""
+    code = worker.wait(timeout=seconds)
+    return told(code, [json.loads(line) for line in worker.stdout.read().splitlines()])
+
+
+def told(code, events):
     assert code == 0 and events, (code, events)
     *before, event = events
     assert event["event"] == "view" and event["v"] == 1, event
@@ -457,10 +470,23 @@ def test(home):
     step += 1
 
     # Valid criteria. The worker is killed while it measures the original.
-    count = data / "formation/workbench" / view["space"] / "cache/kept/count"
+    cache = data / "formation/workbench" / view["space"] / "cache/kept"
+
+    def stamp():
+        try:
+            return (cache / "ready").read_text()
+        except FileNotFoundError:
+            return ""
+
+    def soaking(previous=""):
+        """Wait for a new soak check to reach its gate. Returns how many runs its cache has seen."""
+        wait_for(lambda: stamp() not in ("", previous), "a soak check")
+        return (cache / "runs").read_text()
+
     frozen = criteria([("unit", "fails"), ("soak", "any")], tests, ["tests"])
     worker = start(env, action="reply", run=live, reply={"step": step, "by": "owner", "answer": {"answer": "criteria", "criteria": frozen}})
-    wait_for(lambda: count.exists() and count.read_text() == "1", "the first soak")
+    assert soaking() == "1"
+    held = stamp()
     # The second criteria froze the same tests. When that gives the same
     # checkpoint, the finished unit result is reused and not run again.
     ran = rows("SELECT name,outcome FROM checks WHERE space=? ORDER BY id", view["space"])
@@ -479,7 +505,11 @@ def test(home):
     assert lost["table"][0]["before"] == "failed" and "before" not in lost["table"][1], lost["table"]
     digest = lost["criteria_digest"]
 
-    view, stages, say = call(env, action="resume", run=live)
+    # The interrupted check was killed mid-write, so its kept cache is gone.
+    worker = start(env, action="resume", run=live)
+    assert soaking(held) == "1", "an interrupted check's cache was carried forward"
+    (cache / "go").write_text("")
+    view, stages, say = finish(worker)
     assert view["state"] == "waiting" and view["stage"] == "propose" and view["criteria_digest"] == digest, view
     assert stages[0]["say"] == "Resumed after the worker was lost.", stages
     assert "needs a proposed change, attempt 1 of 2" in say, say
@@ -489,7 +519,6 @@ def test(home):
         ("soak", "interrupted"),
         ("soak", "passed"),
     ]
-    assert count.read_text() == "2"
     assert [(r["check"], r["before"]) for r in view["table"]] == [("unit", "failed"), ("soak", "passed")], view["table"]
     request = view["ask"]
     assert request["ask"] == "change" and request["attempt"] == 1 and request["attempts"] == 2, request
@@ -497,15 +526,19 @@ def test(home):
     step = view["step"]
     assert scopes() == baseline_scopes, "a killed worker left a scope"
 
-    # A good change. The run is stopped while its second check sleeps.
+    # A good change. The run is stopped while its second check waits. A
+    # check that finished keeps its cache for the next one.
+    (cache / "go").unlink()
+    second = stamp()
     worker = start(env, action="reply", run=live, reply={"step": step, "by": "model: builder", "answer": change(GOOD)})
-    wait_for(lambda: count.read_text() == "3", "the third soak")
+    assert soaking(second) == "2", "a finished check's kept cache was not carried forward"
     asked, _, say = call(env, action="halt", run=live)
     assert asked["state"] == "working" and asked["halting"] is True and "is stopping after" in say, (asked, say)
     assert worker.wait(timeout=30) == 0
     events = [json.loads(line) for line in worker.stdout.read().splitlines()]
     assert events[-1]["view"]["run"]["state"] == "stopped", events[-1]
     assert events[-2]["say"] == "Check soak was stopped before it finished. Resume runs it again.", events[-2]
+    assert not cache.exists() or not any(cache.iterdir()), "a stopped check's cache was carried forward"
     stopped, _, say = call(env, action="run", run=live)
     assert stopped["state"] == "stopped" and stopped["halting"] is False and stopped["stage"] == "test", stopped
     assert "is stopped while building and testing" in say, say
@@ -515,10 +548,12 @@ def test(home):
     # Stopping a stopped run changes nothing.
     assert ask(env, action="halt", run=live)["state"] == "stopped"
 
-    view, stages, say = call(env, action="resume", run=live)
+    worker = start(env, action="resume", run=live)
+    assert soaking() == "1"
+    (cache / "go").write_text("")
+    view, stages, say = finish(worker)
     assert stages[0]["say"] == "Resumed." and view["state"] == "waiting" and view["stage"] == "evaluate", (stages, view)
     assert "needs an independent review" in say, say
-    assert count.read_text() == "4"
     assert [(r["check"], r["after"]) for r in view["table"]] == [("unit", "passed"), ("soak", "passed")], view["table"]
     request = view["ask"]
     assert request["ask"] == "review" and request["author"] == "model: builder", request

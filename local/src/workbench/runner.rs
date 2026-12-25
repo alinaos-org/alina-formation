@@ -530,6 +530,36 @@ fn usage(root: &Path, enough: u64) -> Option<u64> {
     Some(total)
 }
 
+/// Let the owner write every folder and file in a kept cache. A build that
+/// copied a read-only file out of the store could not replace it otherwise.
+/// Links are never followed.
+fn loosen(root: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let mut stack = vec![root.to_owned()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let want = match (meta.is_dir(), meta.is_file()) {
+                (true, _) => 0o700,
+                (_, true) => 0o200,
+                _ => continue,
+            };
+            if meta.mode() & want != want {
+                let open = fs::Permissions::from_mode(meta.mode() & 0o7777 | want);
+                let _ = fs::set_permissions(entry.path(), open);
+            }
+            if meta.is_dir() {
+                stack.push(entry.path());
+            }
+        }
+    }
+}
+
 fn folder(path: &Path) -> io::Result<()> {
     fs::DirBuilder::new()
         .recursive(true)
@@ -593,6 +623,9 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
             folder(&run.join(part))?;
         }
         folder(&cache)?;
+        if let Some(kept) = &kept {
+            loosen(kept);
+        }
         let etc = run.join("etc");
         put(
             &etc.join("passwd"),
@@ -1279,6 +1312,16 @@ pub(super) fn check(
         // Best effort. Every later operation restores the tree again first.
         let _ = space::restore(&dir, &space.head);
         let _ = wipe(&dir.join("run"));
+        // A check Formation had to end was killed in the middle of its
+        // writing, so the cache it kept is not carried forward.
+        if matches!(check.cache, Cache::Kept)
+            && matches!(
+                finish.outcome,
+                Outcome::Stopped | Outcome::TimedOut | Outcome::Limit
+            )
+        {
+            let _ = wipe(&dir.join("cache/kept"));
+        }
     }
     db.execute(
         "UPDATE checks SET outcome=?,detail=?,output=?,finished=?,unit=?,settled=? WHERE id=?",
@@ -1372,6 +1415,9 @@ pub(super) fn settle(db: &Connection, id: &str) -> Result<bool> {
     if clear {
         let _ = wipe(&dir.join("run"));
         let _ = fs::remove_file(dir.join("stop"));
+        // Each of these checks lost its worker or its end was uncertain. A
+        // kept cache may hold half-written files, so it starts again.
+        let _ = wipe(&dir.join("cache/kept"));
     }
     Ok(clear)
 }
@@ -1493,6 +1539,34 @@ mod tests {
         wipe(&root).unwrap();
         assert!(!root.exists());
         assert!(Path::new("/proc").exists());
+        wipe(&root).unwrap();
+    }
+
+    #[test]
+    fn a_kept_cache_becomes_writable_without_following_links() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |path: &Path| fs::symlink_metadata(path).unwrap().mode() & 0o777;
+        let root = std::env::temp_dir().join(format!("formation-loosen-{}", nonce().unwrap()));
+        let outside = root.join("outside");
+        let cache = root.join("cache");
+        folder(&cache.join("build/out")).unwrap();
+        fs::write(&outside, "store file").unwrap();
+        fs::write(cache.join("build/out/bindings.rs"), "copied").unwrap();
+        std::os::unix::fs::symlink(&outside, cache.join("build/link")).unwrap();
+        for (path, bits) in [
+            (&outside, 0o444),
+            (&cache.join("build/out/bindings.rs"), 0o444),
+            (&cache.join("build/out"), 0o555),
+            (&cache.join("build"), 0o000),
+        ] {
+            fs::set_permissions(path, fs::Permissions::from_mode(bits)).unwrap();
+        }
+        loosen(&cache);
+        assert_eq!(mode(&cache.join("build")), 0o700);
+        assert_eq!(mode(&cache.join("build/out")), 0o755);
+        assert_eq!(mode(&cache.join("build/out/bindings.rs")), 0o644);
+        assert_eq!(mode(&outside), 0o444);
+        fs::write(cache.join("build/out/bindings.rs"), "replaced").unwrap();
         wipe(&root).unwrap();
     }
 }

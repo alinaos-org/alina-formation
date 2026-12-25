@@ -436,14 +436,17 @@ def test(home):
     stopped = json.loads(out.splitlines()[-1])["view"]["record"]
     assert stopped["outcome"] == "stopped" and stopped["detail"]["ended"], stopped
     assert "Stopped on request" in stopped["detail"]["reason"] and "started" in stopped["output"], stopped
-    assert settles(beat), "a detached child outlived the stop"
+    # A check that had to be ended was killed mid-write, so its kept cache is
+    # discarded. A detached child that survived would write the file again.
+    time.sleep(1.0)
+    assert not beat.exists(), "a stopped check kept its cache, or a detached child outlived the stop"
     assert set(scopes()) <= idle, scopes()
+    assert check(env, sid, "stamp")["output"].strip() == "count 1", "a stopped check's cache was carried forward"
 
     # Losing the worker ends the check. The next request records that honestly.
     worker = start(env, sid, "long")
-    size = beat.stat().st_size
     deadline = time.monotonic() + 30
-    while beat.stat().st_size < size + 5:
+    while not beat.exists() or beat.stat().st_size < 5:
         assert time.monotonic() < deadline and worker.poll() is None, "the long check never restarted"
         time.sleep(0.05)
     worker.send_signal(signal.SIGKILL)
@@ -454,6 +457,7 @@ def test(home):
     lost = ask(env, action="results", space=sid)["records"][0]
     assert lost["name"] == "long" and lost["outcome"] == "interrupted" and lost["detail"]["ended"], lost
     assert "There is no result" in lost["detail"]["reason"] and lost["finished"] is not None, lost
+    assert not beat.exists(), "an interrupted check's cache was carried forward"
     assert check(env, sid, "unit")["outcome"] == "passed", "the copy did not recover"
     ask(env, action="apply", space=sid, change=change)
 
