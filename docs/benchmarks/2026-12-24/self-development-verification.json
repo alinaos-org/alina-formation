@@ -1,0 +1,227 @@
+{
+  "schema": "formation.self-development-verification/1",
+  "date_local": "2026-12-24",
+  "platform": "NixOS x86_64 Linux 6.18.68 on one host",
+  "scope": "One development run by the packaged worker on a disposable clone of this repository. Replies were recorded ahead of time. No model, account or network was used.",
+  "worker": "iilbc52paynrbjld9l35p31p8x9br7g4-formation-local-0.1.0",
+  "runner": "63nbi7wmhic0p88bc5jn4rjhd5sxkmwl-formation-self-runner.json",
+  "runner_digest": "c0865072879aec7ecc012fcb5633d179d253d53b7ea8510bcd4ba7edab41e617",
+  "base_commit": "9c698f13b497e402c5a4e47043a3b8f7e4f0214c",
+  "goal": "Let a development run say how far along it is. Give every stage its place, counted from one, and a short spoken form such as stage 7 of 13. Use it where Formation speaks about a project's latest run.",
+  "result": "verified",
+  "simulated": {
+    "formation_label": true,
+    "components": [
+      "Evidence choice, acceptance criteria, all three proposed changes and the review. They were written ahead of time in this script by ALINA through Claude Code."
+    ]
+  },
+  "live": {
+    "components": [
+      "Repository inspection and evidence reading by sandboxed Git",
+      "Freezing the criteria and refusing changes to protected paths",
+      "Applying each change to the private copy and rolling back what did not stand",
+      "Every build, test, lint and format check, run with the pinned toolchain under enforced limits with no network",
+      "Before and after comparison, patch preservation and the journal",
+      "Recovery after the worker was killed"
+    ]
+  },
+  "performed_by_formation": [
+    "understand: Recorded the goal.",
+    "inspect: Opened a private copy of commit 9c698f13b497 with 767 files. The owner's runner grants 3 checks.",
+    "evidence: Read 3 files as evidence.",
+    "criteria: Froze the acceptance criteria, digest b21d874bab40.",
+    "criteria: Resumed after the worker was lost.",
+    "criteria: Before the change, check worker-tests failed.",
+    "criteria: Before the change, check worker-lint failed.",
+    "criteria: Before the change, check worker-format passed.",
+    "criteria: Before the change, 1 of 3 checks passed, as the criteria expect.",
+    "criteria: Asked for a change, attempt 1 of 3.",
+    "propose: Accepted attempt 1 for checking. It changes 1 file.",
+    "apply: Applied attempt 1 as checkpoint 2.",
+    "test: After the change, check worker-tests passed.",
+    "test: After the change, check worker-lint failed.",
+    "test: After the change, check worker-format passed.",
+    "test: After the change, 2 of 3 checks passed.",
+    "evaluate: A check does not pass, so no opinion was asked for.",
+    "defects: Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+    "correct: Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+    "propose: Refused attempt 2. It touches a path the frozen criteria protect.",
+    "correct: Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+    "propose: Accepted attempt 3 for checking. It changes 2 files.",
+    "apply: Applied attempt 3 as checkpoint 4.",
+    "test: After the change, check worker-tests passed.",
+    "test: After the change, check worker-lint passed.",
+    "test: After the change, check worker-format passed.",
+    "test: After the change, 3 of 3 checks passed.",
+    "evaluate: Every check passes. Asked someone other than the proposer to review the change.",
+    "evaluate: An independent reviewer accepted the change.",
+    "defects: Found no regressions or defects.",
+    "compare: Before the change 1 of 3 checks passed. After it 3 of 3 passed.",
+    "preserve: Preserved a patch of 3 files, digest f1b954525023.",
+    "prepare: Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from."
+  ],
+  "stages_reached": [
+    "understand",
+    "inspect",
+    "evidence",
+    "criteria",
+    "propose",
+    "apply",
+    "test",
+    "evaluate",
+    "defects",
+    "correct",
+    "compare",
+    "preserve",
+    "prepare"
+  ],
+  "performed_externally": [
+    "Made a disposable profile and a disposable clone of this repository at the base commit.",
+    "Acted as the owner: created the project, linked the clone and granted the Nix-built runner.",
+    "Wrote the recorded replies from the evidence Formation returned. No model was called.",
+    "Killed Formation's worker with SIGKILL during the first build, in place of a restart.",
+    "Applied the preserved patch to a fresh clone with Git and compared every changed file.",
+    "Ran the worker's tests on that clone with the host toolchain, outside Formation's sandbox."
+  ],
+  "criteria": {
+    "digest": "b21d874bab4017fa2c58a1f054e8aee7a928a30ed8af7e7e569aa9ac120dd55c",
+    "frozen_before_any_change": true,
+    "unchanged_across_restart": true,
+    "protected": [
+      "local/tests",
+      "local/Cargo.toml",
+      "local/Cargo.lock",
+      "local/tests/stage_progress.rs"
+    ]
+  },
+  "before_and_after": [
+    {
+      "check": "worker-tests",
+      "before": "failed",
+      "after": "passed",
+      "before_seconds": 59.8,
+      "after_seconds": 12.7
+    },
+    {
+      "check": "worker-lint",
+      "before": "failed",
+      "after": "passed",
+      "before_seconds": 29.0,
+      "after_seconds": 11.8
+    },
+    {
+      "check": "worker-format",
+      "before": "passed",
+      "after": "passed",
+      "before_seconds": 0.7,
+      "after_seconds": 1.0
+    }
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "by": "recorded: builder",
+      "standing": "failed",
+      "reason": "1 check does not pass. None of them passed before the change."
+    },
+    {
+      "attempt": 2,
+      "by": "recorded: builder",
+      "standing": "refused",
+      "reason": "It touches a path the frozen criteria protect."
+    },
+    {
+      "attempt": 3,
+      "by": "recorded: builder",
+      "standing": "verified",
+      "reason": "Every frozen check passes."
+    }
+  ],
+  "opinions": [
+    {
+      "by": "recorded: reviewer",
+      "verdict": "accept"
+    }
+  ],
+  "deterministic_results": [
+    {
+      "check": "worker-tests",
+      "outcome": "failed",
+      "checkpoint": "830aeead67a4"
+    },
+    {
+      "check": "worker-lint",
+      "outcome": "failed",
+      "checkpoint": "830aeead67a4"
+    },
+    {
+      "check": "worker-format",
+      "outcome": "passed",
+      "checkpoint": "830aeead67a4"
+    },
+    {
+      "check": "worker-tests",
+      "outcome": "passed",
+      "checkpoint": "d15ed307343b"
+    },
+    {
+      "check": "worker-lint",
+      "outcome": "failed",
+      "checkpoint": "d15ed307343b"
+    },
+    {
+      "check": "worker-format",
+      "outcome": "passed",
+      "checkpoint": "d15ed307343b"
+    },
+    {
+      "check": "worker-tests",
+      "outcome": "passed",
+      "checkpoint": "916e90c187d1"
+    },
+    {
+      "check": "worker-lint",
+      "outcome": "passed",
+      "checkpoint": "916e90c187d1"
+    },
+    {
+      "check": "worker-format",
+      "outcome": "passed",
+      "checkpoint": "916e90c187d1"
+    }
+  ],
+  "restart": {
+    "worker_killed_during": "the first worker-tests build",
+    "state_after_kill": "working, with no worker",
+    "interrupted_results": 1,
+    "resumed_to": "waiting for a change",
+    "finished_results_repeated": 0
+  },
+  "patch": {
+    "sha256": "f1b9545250235a5977fab09a7c718bfcbf28c7e69ee554bc4d1a1b55223ad06e",
+    "bytes": 2400,
+    "files": [
+      "local/src/workbench.rs",
+      "local/tests/stage_progress.rs",
+      "local/workbench.rs"
+    ]
+  },
+  "independent_validation": {
+    "patch_applies_with_git": true,
+    "files_match_formation": true,
+    "host_toolchain_tests": [
+      "test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s",
+      "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+      "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    ]
+  },
+  "preservation": {
+    "this_repository": "commit and branches unchanged. Formation was never given its path",
+    "linked_clone": "commit and working files unchanged",
+    "personal_library": "size and modification time unchanged",
+    "check_scopes_left": 0
+  },
+  "wall_seconds": 226,
+  "claim": "Formation executed every stage of this run itself. The proposals were recorded, so this shows the machinery and not a model's ability. Integration into a branch is a separate, external step."
+}
