@@ -43,6 +43,12 @@ For your personal library use `./result/bin/formation-desktop --controls` or **C
 
 See the [command list, permissions, keyboard controls and integration guide](docs/48-project-controls.md). These sessions can manage projects and goals or request a stream interruption. They cannot start models, spend money or release software.
 
+## Develop a project inside Formation
+
+Link a project to a repository, describe an improvement and let Formation take it to a verified patch in a private copy. Formation freezes how success is measured, builds and tests each proposal with no network under limits you grant, rolls back what fails and keeps the evidence. Your repository is only read. Open the window with `formation-desktop --runs`, or drive the same steps with one JSON line each through `formation-local --workbench`.
+
+See [how a run works, the keys, the headless actions and the limits](docs/49-development-workbench.md). This preview needs Linux with a systemd user manager. No model writes the proposals yet. Formation runs the workflow on its own repository with recorded replies, so it is not self-hosting.
+
 ## Try project goals offline
 
 From a complete source checkout with a built native package, run the following in a Linux Wayland session with user and network namespaces available.
@@ -429,7 +435,7 @@ After [building the package](#start-in-the-desktop), the menu and launch flags u
 
 To check the [monitorless foundation](docs/47-monitorless-computing.md#what-works-today) on Linux, run `python3 -IB scripts/check_monitorless.py ./result` with a current build. This uses a temporary profile and Linux namespaces. It needs no desktop, terminal input, account or model. It tests the worker only.
 
-After building the default package and the three test tool outputs below, run `python3 -B scripts/verify_phase_two.py` for the [offline Linux regression suite](docs/17-testing-and-evaluation.md). Use `--group worker` or `--group desktop` for a subset. Add `--text-only` to skip rendering the legacy speech sample. The [local dictation and session expiry checks](docs/48-project-controls.md#verification) run separately. The suite uses disposable profiles. It cannot certify live subscriptions, settle charges or measure an owner's results. The optional [fresh Linux guest](docs/17-testing-and-evaluation.md#fresh-linux-guest) runs separately with `python3 -B scripts/check_fresh_vm.py`.
+After building the default package and the three test tool outputs below, run `python3 -B scripts/verify_phase_two.py` for the [offline Linux regression suite](docs/17-testing-and-evaluation.md). Use `--group worker` or `--group desktop` for a subset. Add `--text-only` to skip rendering the legacy speech sample. The [local dictation and session expiry checks](docs/48-project-controls.md#verification) run separately. The suite uses disposable profiles. It cannot certify live subscriptions, settle charges or measure an owner's results. The optional [fresh Linux guest](docs/17-testing-and-evaluation.md#fresh-linux-guest) runs separately with `python3 -B scripts/check_fresh_vm.py`. The `runner` group covers the [development workbench](docs/49-development-workbench.md#verification). It runs outside the network namespace because its checks need your systemd user manager, and its window check also needs the `result-a11y` tools.
 
 Run from the repository root. For a single command to reproduce the [routing, answer and timing comparisons](docs/33-overnight-report.md), use `python3 -B scripts/check_evaluation.py`. It needs Python and the cached Rust toolchain. It reads retained measurements and runs two offline test workloads. It invokes no models, account clients or desktop.
 
@@ -579,7 +585,7 @@ unshare -Un --map-current-user --keep-caps bash -ec '
 | Model selection | [Scorecard](docs/29-model-performance.md) · [Original benchmark](docs/28-routing-benchmark.md) · [Shadow routing](docs/30-history-evaluation.md) · [Local measurements](docs/31-local-evaluation.md) · [Review pilot](docs/32-local-reviews.md) |
 | Monitorless computing | [AI and AR glasses](docs/47-monitorless-computing.md) · [Interaction design](docs/14-user-experience.md) · [Decision](docs/adr/075-monitorless-computing.md) |
 | Project goals | [Persistent projects and feedback](docs/45-persistent-projects.md) · [Rattle trials](docs/46-rattle.md) |
-| Development | [Engineering outcomes](docs/41-engineering-review.md) · [Tools, teams and patches](docs/42-develop.md) |
+| Development | [Engineering outcomes](docs/41-engineering-review.md) · [Tools, teams and patches](docs/42-develop.md) · [Development workbench](docs/49-development-workbench.md) · [Decision](docs/adr/077-development-workbench.md) |
 | Phase 2 results | [Overnight report](docs/33-overnight-report.md) · [Scheduling](docs/34-scheduling-experiment.md) · [Desktop trials](docs/35-desktop-evaluation.md) · [Answer keys](docs/36-answer-keys.md) · [History windows](docs/37-history-windows.md) |
 | Evidence | [Research guide](docs/22-research-references.md) · [Source register](docs/research/sources.csv) · [Workstations](docs/research/workstations.md) · [Orchestration](docs/research/orchestration.md) · [Inference](docs/research/inference.md) · [Standards](docs/research/standards.md) |
 

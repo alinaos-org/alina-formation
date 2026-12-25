@@ -4,6 +4,34 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off. Native clients have external billing settings.
 
+## Development workbench · Formation develops a copy of itself · 2026-12-24
+
+Branch `development/claude-self-hosting`, local commits only. `main` is unchanged at `9e13b0f`. Nothing was pushed, merged, published or deployed. ALINA did this work through Claude Code on the owner's included Claude subscription. Usage credits were off at each check. No other provider, API key, Codex session, paid infrastructure or network model call was used. Every reply inside Formation was a recorded fixture.
+
+* **[Development workbench](docs/49-development-workbench.md).** A project links one Git checkout, which Formation only reads. Work happens in private copies with structured, reversible changes. The owner grants named checks, and Formation runs them with no network under enforced time, memory, process, processor, output and disk ceilings. A development run takes a goal through thirteen journaled stages to a preserved patch with evidence. [ADR 077](docs/adr/077-development-workbench.md) records the design and what it revises.
+* **Honest by construction.** Acceptance criteria are frozen before any change. Only the owner's checks can verify a run. An opinion can block a result and never rescue one. A run driven by recorded replies is labelled simulated everywhere, including speech.
+* **Recoverable.** Every transition is written first. A killed worker, a stopped check and a closed window all leave a run that resumes from its last recorded step. A stop reports only what was confirmed.
+* **[Self-development demonstration](docs/benchmarks/2026-12-24/self-development-verification.json).** The packaged worker took one small improvement to its own worker through the whole workflow on a disposable clone in 226 seconds. It measured the original (2 of 3 checks failed, as the criteria required), rolled back a change that failed lint, refused a change that rewrote the frozen test, verified the third attempt and preserved the patch. Its worker was killed during the first build and resumed. That patch is now commit `332d20f`, applied with Git outside Formation.
+* **Native run window.** `formation-desktop --runs`, or **Development runs** in Develop, starts, shows, stops, resumes and removes runs by keyboard. It shows the same sentence the headless worker speaks. A run outlives its window.
+* **Found by using it.** Developing its own worker exposed a real defect: a build killed midway left read-only files in the kept cache and the next build failed for an unrelated reason. A kept cache is now discarded after any check Formation had to end.
+
+**Not claimed.** Formation executes the workflow. It does not write the proposals, so it is not self-hosting. No model is connected to runs. The demonstration shows the machinery and not a model's ability.
+
+| Check | Result |
+|---|---|
+| Rust unit tests | Engine 5, worker 84, desktop 55. 0 failed, 0 ignored |
+| Clippy with warnings denied, rustfmt | Clean for the worker and the desktop |
+| `check_workbench.py`, `check_runner.py`, `check_cycle.py` on the package | Passed |
+| `check_runs_ui.py` on the package | Passed. Screenshots in `docs/previews/native-runs-*.png` |
+| `verify_phase_two.py --text-only`, every group, on the package | 109 passed, 0 failed, including the four workbench checks |
+| `demo_self_development.py` on the packaged worker | Passed. Host toolchain then passed 84 tests on a fresh clone with the patch |
+
+**Limits.** Linux with a systemd user manager, unprivileged user namespaces and a Nix store. No runner on macOS or Windows. The sandbox and limits were tested on one NixOS host with no independent security assessment. Reply labels are recorded and not authenticated. A change can still alter build configuration outside the protected paths. Linking a repository and granting a runner are headless. The window was checked on a private Wayland display and not on Hyprland hardware. The private voice and glasses sessions do not carry run controls yet. See the [limits table](docs/49-development-workbench.md#limits).
+
+**Reproduce.** See [try it with synthetic data](docs/49-development-workbench.md#try-it-with-synthetic-data). Build outputs from this work use their own links (`result-self-worker`, `result-self-runner`, `result-runs`). The earlier reference links were not touched.
+
+**Next.** Connect a model to a run's reply requests under [provider policy](docs/adr/006-provider-policy.md) with a spending limit and the owner's explicit start. Then add linking and runner grants to the window, carry status, stop and resume into the private sessions of [ADR 076](docs/adr/076-project-controls.md), and schedule runs in the background across projects.
+
 ## Local Git baseline · 2026-12-24
 
 All 758 checkout files matched the verified controls source bundle before this status entry. Gitleaks reported no secrets in the staged snapshot. The initial commit on `main` preserves the existing benchmark patch, including its blank context line. `gh repo create` created the private `alinaos-org/alina-formation` repository. `git remote add origin` connected it and `git ls-remote --refs origin` returned no refs. No source was pushed. The next development session can use the local commit as its starting point.
@@ -476,8 +504,11 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [074 Autonomous projects](docs/adr/074-autonomous-projects.md) | Owner direction accepted, architecture proposed | Bounded improvements, cloud preference and automatic delivery within release policy. |
 | [075 Monitorless computing](docs/adr/075-monitorless-computing.md) | Owner requirement accepted, Linux worker slice | Verify private control and recovery separately on screenless AI glasses and AR glasses with no required monitor or keyboard. |
 | [076 Private project controls](docs/adr/076-project-controls.md) | Implemented in Linux preview | Keep untrusted input separate from private presentation, edits and stop. Confirm the current version on an authenticated route. Physical devices remain open. |
+| [077 Development workbench](docs/adr/077-development-workbench.md) | Implemented in Linux preview | Read the linked repository only. Change private copies. Run owner-granted checks under enforced limits. Freeze criteria before any change. Model replies remain open. |
 
 ## Resume here
+
+Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. The next item is a model adapter for a run's reply requests, under provider policy, a spending limit and the owner's explicit start. Until then every reply is recorded and Formation is not self-hosting. Then add linking and runner grants to the run window and run controls to the private voice and glasses sessions.
 
 Apply [F23 and N13](docs/47-monitorless-computing.md#qualification-matrix) as the [project evaluator](docs/45-persistent-projects.md#next-proof-of-usefulness) gains immutable revisions and restart recovery. Carry the same goal, status, evidence and authority to every surface. Next for [B25](docs/20-implementation-backlog.md), test a narrowly scoped, revocable client with synthetic data before allowing any sensor, playback or network integration.
 

@@ -1,0 +1,56 @@
+{
+  "schema": "formation.workbench-verification/1",
+  "date_local": "2026-12-24",
+  "platform": "NixOS x86_64 Linux 6.18.68 on one host",
+  "scope": "Offline software checks with synthetic repositories and recorded replies. No model, account, provider or network was used. No independent security assessment.",
+  "branch": "development/claude-self-hosting",
+  "build": {
+    "desktop_package": "vps6nm6zyp1d4zk26p8f7kdl64i4rh74-formation-desktop-0.1.0",
+    "worker_for_self_development": "iilbc52paynrbjld9l35p31p8x9br7g4-formation-local-0.1.0",
+    "self_runner": "63nbi7wmhic0p88bc5jn4rjhd5sxkmwl-formation-self-runner.json"
+  },
+  "rust": {
+    "passed": {
+      "engine": 5,
+      "worker": 84,
+      "desktop": 55
+    },
+    "failed": 0,
+    "ignored": 0,
+    "clippy_warnings_denied": "clean",
+    "rustfmt": "clean"
+  },
+  "packaged_checks": {
+    "check_workbench": "passed",
+    "check_runner": "passed",
+    "check_cycle": "passed",
+    "check_runs_ui": "passed"
+  },
+  "covered": [
+    "Link, private copy, structured change, stale and concurrent writers, rollback, patch reproduced by independent Git, restart, removal",
+    "Pass, fail, stop, timeout, memory, process, output and disk ceilings, hidden folders, fresh and kept caches, a killed worker, refusal with no service manager",
+    "Thirteen-stage runs: frozen criteria, baseline mismatch, policy bounds, protected paths, review rules, changed runner, script exhaustion, killed worker, stopped check, resume, discard",
+    "Run window by keyboard and accessibility bus: honest wait, two-key removal, verified run, details, a run that outlives its window, stop from a second window, resume"
+  ],
+  "self_development": "docs/benchmarks/2026-12-24/self-development-verification.json",
+  "defect_found_by_use": "A build killed midway left read-only files in a kept cache, and the next build failed for an unrelated reason. A kept cache is now discarded after any check Formation had to end.",
+  "skipped_or_unverified": [
+    "No model wrote any reply. Runs with live proposals are not implemented.",
+    "macOS and Windows: no runner. Nothing was run there.",
+    "The run window was not checked on Hyprland hardware, with a screen reader user or on glasses.",
+    "check_fresh_vm.py was not rerun for this work.",
+    "The disk ceiling is polled. Overshoot within one interval was not measured."
+  ],
+  "provider_activity": "None inside Formation. Development used the owner's included Claude subscription through Claude Code with usage credits off.",
+  "screenshots": [
+    "docs/previews/native-runs-details.png",
+    "docs/previews/native-runs-working.png"
+  ],
+  "regression_suite": {
+    "command": "python3 -B scripts/verify_phase_two.py --text-only",
+    "package": "vps6nm6zyp1d4zk26p8f7kdl64i4rh74-formation-desktop-0.1.0",
+    "passed": 109,
+    "failed": 0,
+    "note": "Run from a disposable copy of the tree whose result link pointed at this package, so the existing reference links stayed untouched."
+  }
+}
