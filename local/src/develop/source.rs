@@ -117,7 +117,7 @@ fn safe_absolute(p: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn root(s: &str) -> Result<PathBuf> {
+pub(crate) fn root(s: &str) -> Result<PathBuf> {
     let path = PathBuf::from(s.trim_end_matches('/'));
     safe_absolute(&path)?;
     if path.parent().is_none_or(|p| p == Path::new("/"))
@@ -132,7 +132,7 @@ pub(super) fn root(s: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-pub(super) fn pinned(path: &Path, directory: bool) -> Result<File> {
+pub(crate) fn pinned(path: &Path, directory: bool) -> Result<File> {
     let f = File::options()
         .read(true)
         .custom_flags(

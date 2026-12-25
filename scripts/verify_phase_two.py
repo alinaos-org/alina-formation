@@ -16,7 +16,7 @@ GROUPS = {
         subscription_pair subscriptions followups scheduler routing input session
         choices archive windows scores breakdown learning local_history replay
         route_notes score_load cleanup support shared_sources reports details
-        pilot pilot_chat analysis schedule serial stalls bursts live consensus synthesis blind develop develop_migration develop_compare source_browser patch manual role_review goals monitorless controls tasks decision_handoff suggestions reply_passages developer_case patch_boundary""",
+        pilot pilot_chat analysis schedule serial stalls bursts live consensus synthesis blind develop develop_migration develop_compare source_browser patch manual role_review goals monitorless controls tasks decision_handoff suggestions reply_passages developer_case patch_boundary workbench""",
     "desktop": """subscription_pair_ui scheduler_ui history_ui route_ui
         followup_ui preferences_ui snapshot_ui worker_exit_ui windows_ui
         priorities_ui passages_ui mixed_ui scores_ui breakdown_ui local_history_ui
@@ -70,6 +70,7 @@ def run(name, group, text_only=False):
             "patch_ui",
             "developer_case",
             "patch_boundary",
+            "workbench",
         }:
             # Drop the outer test namespace's setup capabilities before
             # bubblewrap creates a second sandbox for read-only Git.

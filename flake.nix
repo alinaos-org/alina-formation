@@ -117,7 +117,7 @@
         src = pkgs.lib.fileset.toSource {
           root = ./local;
           fileset = pkgs.lib.fileset.unions [
-            ./local/src ./local/tests ./local/iphone ./local/cloud.rs ./local/protocol.rs ./local/task.rs ./local/interaction.rs ./local/control_socket.rs ./local/develop.rs ./local/goals.rs ./local/Cargo.toml ./local/Cargo.lock
+            ./local/src ./local/tests ./local/iphone ./local/cloud.rs ./local/protocol.rs ./local/task.rs ./local/interaction.rs ./local/control_socket.rs ./local/develop.rs ./local/goals.rs ./local/workbench.rs ./local/Cargo.toml ./local/Cargo.lock
           ];
         };
         cargoLock.lockFile = ./local/Cargo.lock;
