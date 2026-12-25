@@ -109,7 +109,10 @@ fn offer(run: &wb::RunView, driving: bool) -> Offer {
     let waiting = !busy && run.state == wb::RunState::Waiting;
     let left = run.policy.consults.saturating_sub(run.consults);
     Offer {
-        stop: run.state == wb::RunState::Working && busy && !run.halting,
+        // A working run, or a wait for a client or for a reply being checked.
+        stop: busy
+            && matches!(run.state, wb::RunState::Working | wb::RunState::Waiting)
+            && !run.halting,
         resume: !busy && matches!(run.state, wb::RunState::Stopped | wb::RunState::Working),
         reply: waiting,
         remove: !busy,
@@ -746,8 +749,11 @@ mod tests {
             assert_eq!(offer(closed, false).consult, None);
         }
         assert_eq!(offer(&waiting, true).consult, None);
-        // Someone else is busy with it, so nothing else is offered either.
-        assert!(!offer(&asking, false).reply && !offer(&asking, false).remove);
+        // Someone is busy with it: it can be stopped and nothing else.
+        for busy in [offer(&asking, false), offer(&waiting, true)] {
+            assert!(busy.stop && !busy.reply && !busy.remove && !busy.resume);
+        }
+        assert!(!offer(&waiting, false).stop);
         // A proposer never reviews its own change.
         let review = |author: &str| wb::Ask::Review {
             goal: goal(),
