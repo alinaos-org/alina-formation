@@ -272,6 +272,7 @@
           cp ${./local/task.rs} local/task.rs
           cp ${./local/interaction.rs} local/interaction.rs
           cp ${./local/control_socket.rs} local/control_socket.rs
+          cp ${./local/workbench.rs} local/workbench.rs
           cp -R ${./desktop/gpui/src} desktop/gpui/src
           cp -Rp ${nativeDeps} target
           chmod -R u+w target

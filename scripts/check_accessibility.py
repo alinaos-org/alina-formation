@@ -528,7 +528,7 @@ def run():
         server.server_close()
 
 
-def isolated(run, filename):
+def isolated(run, filename, args=()):
     OUT.mkdir(parents=True, exist_ok=True)
     if os.environ.get("FORMATION_TEST_ATSPI") == "1":
         marker = Path.home() / ".formation-disposable-test"
@@ -554,7 +554,7 @@ def isolated(run, filename):
                 else "0",
             }
             sp.run(
-                ["dbus-run-session", "--", TOOLS / "bin/python3", "-Bu", filename],
+                ["dbus-run-session", "--", TOOLS / "bin/python3", "-Bu", filename, *args],
                 env=env,
                 check=True,
             )

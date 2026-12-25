@@ -677,7 +677,12 @@ def test(home):
     assert view["state"] == "verified", (view, stages)
 
     # ---- The list, removal and the ledger.
+    linked, _, say = call(env, action="projects")
+    assert linked["kind"] == "projects" and [p["project"] for p in linked["projects"]] == [project], linked
+    assert say.startswith("1 linked project. ") and say.endswith(" open."), say
     listed = ask(env, action="runs", project=project)["runs"]
+    unsettled = sum(r["state"] in ("working", "waiting", "stopped") for r in listed)
+    assert linked["projects"][0] == {"project": project, "name": "Calculator", "runs": len(listed), "open": unsettled}
     assert len(listed) == 7 and {r["id"] for r in listed} >= {done, live, pinned}, listed
     assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 4, listed
     assert sum(r["simulated"] for r in listed) == 6

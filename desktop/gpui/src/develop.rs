@@ -727,6 +727,11 @@ impl Local {
         self.dev.active
     }
 
+    /// The project Develop is showing, or the conversation's project.
+    pub(crate) fn current_project(&self) -> i64 {
+        self.dev.project().unwrap_or(self.project)
+    }
+
     pub(crate) fn project_controls_saved(&mut self, operation: &str) {
         let d = &mut self.dev;
         if !d.active {

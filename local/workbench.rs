@@ -178,6 +178,8 @@ pub enum Action {
         run: String,
         confirmed: bool,
     },
+    /// Every project linked to a repository, to choose where to work.
+    Projects,
 }
 
 /// The thirteen stages of a development run, in order.
@@ -567,6 +569,16 @@ pub struct RunBrief {
     pub updated: i64,
 }
 
+/// A linked project and how many of its runs still need attention.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Linked {
+    pub project: i64,
+    pub name: String,
+    pub runs: usize,
+    /// Runs that are working, waiting or stopped.
+    pub open: usize,
+}
+
 /// Everything needed to review a finished run without trusting its summary.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Bundle {
@@ -921,6 +933,9 @@ pub enum View {
     },
     Discarded {
         run: String,
+    },
+    Projects {
+        projects: Vec<Linked>,
     },
 }
 

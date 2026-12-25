@@ -25,7 +25,7 @@ GROUPS = {
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
     # Needs the user's systemd service manager to enforce limits on checks.
-    "runner": "runner cycle",
+    "runner": "runner cycle runs_ui",
     "replay": "evaluation",
 }
 
@@ -33,7 +33,7 @@ GROUPS = {
 def run(name, group, text_only=False):
     python = (
         ROOT
-        / ("result-a11y" if group == "accessibility" else "result-tools")
+        / ("result-a11y" if group == "accessibility" or name == "runs_ui" else "result-tools")
         / "bin/python3"
     )
     test = ROOT / f"scripts/check_{name}.py"
@@ -87,7 +87,7 @@ def run(name, group, text_only=False):
         # Nix store query service outside the nested namespace.
         # The runner and cycle tests place each check in a systemd user scope,
         # which the nested namespace cannot reach. Their checks have no network.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle"}:
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "runs_ui"}:
             command = [
                 "unshare",
                 "-Un",

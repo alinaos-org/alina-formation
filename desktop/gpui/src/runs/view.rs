@@ -1,0 +1,668 @@
+use super::*;
+
+const WARN: u32 = 0xffce94;
+const BAD: u32 = 0xffaf9c;
+const BLUE: u32 = 0x8fc4ff;
+/// A patch is shown for review, not edited. Longer ones are read headlessly.
+const PATCH_LINES: usize = 400;
+
+fn button(
+    cx: &Context<Panel>,
+    id: impl Into<gpui::ElementId>,
+    text: impl Into<String>,
+    tap: Tap,
+    active: bool,
+) -> Stateful<Div> {
+    let text = text.into();
+    row()
+        .id(id)
+        .tab_stop(true)
+        .focusable()
+        .role(Role::Button)
+        .aria_label(text.clone())
+        .px_3()
+        .py_2()
+        .rounded_md()
+        .text_size(px(14.))
+        .cursor_pointer()
+        .bg(rgb(if active { MINT } else { 0x242c35 }))
+        .text_color(rgb(if active { BG } else { INK }))
+        .border_1()
+        .border_color(rgb(if active { MINT } else { 0x35414d }))
+        .hover(|b| b.bg(rgb(if active { 0xa9f2df } else { 0x354451 })))
+        .focus_visible(|b| b.border_color(rgb(0xfbcb87)))
+        .child(text)
+        .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
+}
+
+/// Plain text is not announced. A block that matters gets one spoken label.
+fn spoken(block: Div, id: impl Into<gpui::ElementId>, text: String) -> Stateful<Div> {
+    block.id(id).role(Role::Group).aria_label(text)
+}
+
+fn hint(text: impl Into<String>) -> Div {
+    label(text, 13., MUTED)
+}
+
+fn state_name(state: wb::RunState) -> (&'static str, u32) {
+    match state {
+        wb::RunState::Working => ("Working", BLUE),
+        wb::RunState::Waiting => ("Waiting for a reply", WARN),
+        wb::RunState::Stopped => ("Stopped", WARN),
+        wb::RunState::Verified => ("Verified", MINT),
+        wb::RunState::Unverified => ("Not verified", BAD),
+    }
+}
+
+fn outcome(result: Option<wb::Outcome>, millis: Option<u64>) -> (String, u32) {
+    match result {
+        None => ("not measured".into(), MUTED),
+        Some(wb::Outcome::Passed) => (format!("passed{}", took(millis)), MINT),
+        Some(wb::Outcome::Failed) => (format!("failed{}", took(millis)), BAD),
+        Some(other) => (other.code().replace('_', " "), WARN),
+    }
+}
+
+fn expected(before: wb::Before) -> &'static str {
+    match before {
+        wb::Before::Passes => "must already pass",
+        wb::Before::Fails => "must fail first",
+        wb::Before::Any => "either",
+    }
+}
+
+fn checks(table: &[wb::Row]) -> Div {
+    let mut list = col().gap_1();
+    for r in table {
+        let (before, before_color) = outcome(r.before, r.before_millis);
+        let (after, after_color) = outcome(r.after, r.after_millis);
+        list = list.child(
+            row()
+                .id(gpui::SharedString::from(format!("check-{}", r.check)))
+                .role(Role::ListItem)
+                .aria_label(format!(
+                    "Check {}. Before the change: {before}. After the change: {after}.",
+                    r.check
+                ))
+                .flex_wrap()
+                .gap_3()
+                .py_1()
+                .child(label(&r.check, 14., INK).w(px(170.)).truncate())
+                .child(label(format!("Before: {before}"), 14., before_color).w(px(230.)))
+                .child(label(format!("After: {after}"), 14., after_color).w(px(230.)))
+                .child(hint(expected(r.expected_before))),
+        );
+    }
+    list
+}
+
+impl Panel {
+    fn status_line(&self) -> Stateful<Div> {
+        label(&self.status, 15., INK)
+            .id("runs-status")
+            .track_focus(&self.result)
+            .role(Role::Status)
+            .aria_label(self.summary())
+    }
+
+    /// The status and what it means on this screen, for a reader.
+    fn summary(&self) -> String {
+        let mut said = self.status.clone();
+        match &self.run {
+            None if self.projects.is_empty() => {}
+            None if self.runs.is_empty() => {
+                said.push_str(" This project has no development runs yet.");
+            }
+            None => said.push_str(&format!(
+                " {} listed. Control 1 to 9 opens one.",
+                if self.runs.len() == 1 {
+                    "1 run is".into()
+                } else {
+                    format!("{} runs are", self.runs.len())
+                }
+            )),
+            Some(run) => {
+                if run.state == wb::RunState::Working && !run.active && self.driver.is_none() {
+                    said.push_str(" No worker is advancing this run. Resume continues it.");
+                }
+                if run.halting {
+                    said.push_str(" A stop was asked for and is not yet confirmed.");
+                }
+            }
+        }
+        said
+    }
+
+    fn home(&self, window: &Window, cx: &Context<Self>) -> Div {
+        let mut body = col().gap_4().child(self.status_line());
+        if self.projects.is_empty() {
+            return body.child(card().p_4().gap_2().child(hint(if self.loaded {
+                "No project is linked to a repository yet. Link one with the headless workbench, then press F5. Formation only reads a linked repository."
+            } else {
+                "Reading your linked projects…"
+            })));
+        }
+        let mut picker = row().flex_wrap().gap_2();
+        for (i, p) in self.projects.iter().enumerate() {
+            let chosen = Some(p.project) == self.project;
+            picker = picker.child(
+                button(
+                    cx,
+                    gpui::SharedString::from(format!("project-{i}")),
+                    p.name.clone(),
+                    Tap::Project(i),
+                    chosen,
+                )
+                .aria_label(format!(
+                    "Project {}{}. {} open of {} development runs.",
+                    p.name,
+                    if chosen { ", selected" } else { "" },
+                    p.open,
+                    p.runs
+                )),
+            );
+        }
+        body = body
+            .child(col().gap_2().child(hint("PROJECT")).child(picker))
+            .child(
+                col()
+                    .gap_2()
+                    .child(heading("Describe an improvement", 20.))
+                    .child(hint(
+                        "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your repository is only read.",
+                    ))
+                    .child(views::field(&self.goal, window, cx))
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(
+                                button(cx, "begin", "Start   Ctrl Enter", Tap::Begin, true)
+                                    .aria_keyshortcuts("Control+Enter"),
+                            )
+                            .child(button(
+                                cx,
+                                "advanced",
+                                if self.advanced {
+                                    "Hide recorded replies   Ctrl E"
+                                } else {
+                                    "Recorded replies   Ctrl E"
+                                },
+                                Tap::Advanced,
+                                false,
+                            )),
+                    ),
+            );
+        if self.advanced {
+            body = body.child(
+                card()
+                    .p_4()
+                    .gap_2()
+                    .child(hint(
+                        "No model answers development runs in this preview. A recorded script supplies every reply, and the run is labelled simulated. Without one, the run waits for replies from a trusted host.",
+                    ))
+                    .child(views::field(&self.file, window, cx)),
+            );
+        }
+        let mut list = col().gap_2().child(
+            row()
+                .child(heading("Runs", 17.))
+                .child(spacer())
+                .child(hint("Ctrl 1–9 to open")),
+        );
+        if self.runs.is_empty() {
+            list = list.child(hint("This project has no development runs yet."));
+        }
+        for (i, r) in self.runs.iter().enumerate().take(9) {
+            let (name, color) = state_name(r.state);
+            let at = format!(
+                "Stage {} of {}, {}",
+                r.stage.number(),
+                wb::Stage::ALL.len(),
+                r.stage.doing()
+            );
+            list = list.child(
+                button(
+                    cx,
+                    gpui::SharedString::from(format!("run-{i}")),
+                    "",
+                    Tap::Open(i),
+                    false,
+                )
+                .aria_label(format!(
+                    "Open run {}. {}. {name}. {at}.{}",
+                    i + 1,
+                    r.goal.trim_end_matches('.'),
+                    if r.simulated {
+                        " Its replies are simulated."
+                    } else {
+                        ""
+                    }
+                ))
+                .aria_keyshortcuts(format!("Control+{}", i + 1))
+                .gap_3()
+                .py_3()
+                .child(tag(format!("{:02}", i + 1), MINT))
+                .child(
+                    col()
+                        .gap_1()
+                        .min_w_0()
+                        .flex_1()
+                        .child(heading(&r.goal, 15.).truncate())
+                        .child(hint(at).truncate()),
+                )
+                .when(r.simulated, |b| b.child(tag("Simulated", MUTED)))
+                .child(label(name, 13., color)),
+            );
+        }
+        body.child(list)
+    }
+
+    fn opened(&self, run: &wb::RunView, window: &Window, cx: &Context<Self>) -> Div {
+        let driving = self.driver.is_some();
+        let offer = offer(run, driving);
+        let (name, color) = state_name(run.state);
+        let at = run.stage.number();
+        let mut bar = row()
+            .id("runs-progress")
+            .role(Role::ProgressIndicator)
+            .aria_label(format!(
+                "Stage {at} of {}, {}",
+                wb::Stage::ALL.len(),
+                run.stage.doing()
+            ))
+            .gap_1();
+        let finished = matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified);
+        for i in 1..=wb::Stage::ALL.len() {
+            bar = bar.child(div().h(px(6.)).flex_1().rounded_sm().bg(rgb(
+                if i < at || (i == at && finished) {
+                    MINT
+                } else if i == at {
+                    color
+                } else {
+                    EDGE
+                },
+            )));
+        }
+        let mut body = col()
+            .gap_4()
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(tag(name, color))
+                    .child(tag(format!("Stage {at} of {}", wb::Stage::ALL.len()), INK))
+                    .when(run.attempt > 0, |r| {
+                        r.child(tag(
+                            format!("Attempt {} of {}", run.attempt, run.policy.attempts),
+                            INK,
+                        ))
+                    })
+                    .when(run.simulated, |r| r.child(tag("Simulated replies", MUTED))),
+            )
+            .child(heading(&run.goal, 20.))
+            .child(bar)
+            .child(self.status_line());
+        if run.state == wb::RunState::Working && !run.active && !driving {
+            body = body.child(label(
+                "No worker is advancing this run. Resume continues from the last recorded step.",
+                14.,
+                WARN,
+            ));
+        }
+        if run.halting {
+            body = body.child(label(
+                "A stop was asked for. Formation ends the check in progress and confirms it before it reports stopped.",
+                14.,
+                WARN,
+            ));
+        }
+        if driving || run.active {
+            let mut lines = self.doing.clone();
+            if let Some((check, seconds)) = &self.checking {
+                lines.push(format!("Check {check} has been running for {seconds} s."));
+            } else if lines.is_empty() {
+                lines.push(format!("Formation is {}.", run.stage.doing()));
+            }
+            let mut now = card().p_3().gap_1().child(hint("WHAT FORMATION IS DOING"));
+            for line in &lines {
+                now = now.child(label(line, 14., INK));
+            }
+            body = body.child(spoken(
+                now,
+                "runs-now",
+                format!("What Formation is doing. {}", lines.join(" ")),
+            ));
+        }
+        if let Some(ask) = run.ask.as_deref().filter(|_| offer.reply) {
+            const NO_MODEL: &str = "No model is connected to development runs in this preview. A trusted host sends replies through the headless workbench.";
+            let mut lines = vec![needs(ask)];
+            if let wb::Ask::Change { feedback, .. } = ask {
+                lines.extend(
+                    feedback
+                        .iter()
+                        .take(6)
+                        .map(|f| format!("{}: {}", f.name, f.detail)),
+                );
+            }
+            let mut wait = card().p_3().gap_2().child(label(&lines[0], 14., WARN));
+            for line in &lines[1..] {
+                wait = wait.child(hint(line));
+            }
+            wait = wait.child(hint(NO_MODEL));
+            lines.push(NO_MODEL.into());
+            let mut wait = spoken(wait, "runs-needs", lines.join(" "));
+            if self.advanced {
+                wait = wait
+                    .child(views::field(&self.file, window, cx))
+                    .child(row().child(button(
+                        cx,
+                        "reply",
+                        "Send recorded reply",
+                        Tap::Reply,
+                        false,
+                    )));
+            }
+            body = body.child(wait);
+        }
+        if !run.table.is_empty() {
+            body = body.child(
+                col()
+                    .gap_2()
+                    .child(heading("Checks", 17.))
+                    .child(hint(
+                        "Formation ran these itself with no network. Only they can verify a run.",
+                    ))
+                    .child(checks(&run.table)),
+            );
+        }
+        let mut controls = row().flex_wrap().gap_2();
+        if offer.stop {
+            controls = controls.child(
+                button(cx, "stop", "Stop   Ctrl .", Tap::Stop, false)
+                    .text_color(rgb(BAD))
+                    .aria_keyshortcuts("Control+."),
+            );
+        }
+        if offer.resume {
+            controls = controls.child(
+                button(cx, "resume", "Resume   Ctrl R", Tap::Resume, true)
+                    .aria_keyshortcuts("Control+R"),
+            );
+        }
+        controls = controls.child(
+            button(
+                cx,
+                "details",
+                if self.details {
+                    "Hide details   Ctrl D"
+                } else {
+                    "Review details   Ctrl D"
+                },
+                Tap::Details,
+                false,
+            )
+            .aria_keyshortcuts("Control+D"),
+        );
+        if offer.reply {
+            controls = controls.child(button(
+                cx,
+                "advanced",
+                if self.advanced {
+                    "Hide recorded reply   Ctrl E"
+                } else {
+                    "Recorded reply   Ctrl E"
+                },
+                Tap::Advanced,
+                false,
+            ));
+        }
+        if offer.remove {
+            controls = controls.child(spacer()).child(if self.removing {
+                button(
+                    cx,
+                    "confirm-remove",
+                    "Remove this run and its private copy   Ctrl Shift Delete",
+                    Tap::ConfirmRemove,
+                    false,
+                )
+                .text_color(rgb(BAD))
+                .aria_keyshortcuts("Control+Shift+Delete")
+            } else {
+                button(cx, "remove", "Remove…   Ctrl Delete", Tap::Remove, false)
+                    .aria_keyshortcuts("Control+Delete")
+            });
+        }
+        body = body.child(controls);
+        if self.details {
+            body = body.child(self.detail(run));
+        }
+        body
+    }
+
+    fn detail(&self, run: &wb::RunView) -> Div {
+        let mut d = col().gap_4();
+        if let Some(c) = &run.criteria {
+            let digest = run
+                .criteria_digest
+                .get(..12)
+                .unwrap_or(&run.criteria_digest);
+            let frozen = format!("Frozen before any change. Digest {digest}.");
+            let closed = if c.protect.is_empty() {
+                String::new()
+            } else {
+                format!("Closed to every change: {}.", c.protect.join(", "))
+            };
+            d = d.child(spoken(
+                col()
+                    .gap_1()
+                    .child(heading("Frozen acceptance criteria", 17.))
+                    .child(label(&c.statement, 14., INK))
+                    .child(hint(&frozen))
+                    .when(!closed.is_empty(), |b| b.child(hint(&closed))),
+                "runs-criteria",
+                format!(
+                    "Frozen acceptance criteria. {} {frozen} {closed}",
+                    c.statement
+                ),
+            ));
+        }
+        let Some(bundle) = &self.bundle else {
+            return d.child(hint("Reading the evidence…"));
+        };
+        if !bundle.attempts.is_empty() {
+            let mut attempts = col().gap_1().child(heading("Attempts", 17.));
+            for a in &bundle.attempts {
+                let (standing, color) = match a.standing {
+                    wb::Standing::Refused => ("refused", WARN),
+                    wb::Standing::Failed => ("failed its checks", BAD),
+                    wb::Standing::Rejected => ("rejected in review", BAD),
+                    wb::Standing::Verified => ("verified", MINT),
+                };
+                let title = format!("Attempt {} by {}: {standing}", a.attempt, a.by);
+                let why = format!("{}. {}", a.summary.trim_end_matches('.'), a.reason);
+                attempts = attempts.child(
+                    spoken(
+                        col()
+                            .gap_1()
+                            .child(label(&title, 14., color))
+                            .child(hint(&why)),
+                        gpui::SharedString::from(format!("attempt-{}", a.attempt)),
+                        format!("{title}. {why}"),
+                    )
+                    .role(Role::ListItem),
+                );
+            }
+            d = d.child(attempts);
+        }
+        if !bundle.opinions.is_empty() {
+            let mut opinions = col()
+                .gap_1()
+                .child(heading("Opinions", 17.))
+                .child(hint(
+                    "Opinions are kept apart from check results. They can block a result and never rescue one.",
+                ));
+            for (i, o) in bundle.opinions.iter().enumerate() {
+                let text = format!(
+                    "{} on attempt {}: {}. {}",
+                    o.by,
+                    o.attempt,
+                    match o.verdict {
+                        wb::Verdict::Accept => "accepted",
+                        wb::Verdict::Reject => "rejected",
+                    },
+                    o.findings.join(" ")
+                );
+                opinions = opinions.child(
+                    spoken(
+                        col().child(label(&text, 14., INK)),
+                        gpui::SharedString::from(format!("opinion-{i}")),
+                        text,
+                    )
+                    .role(Role::ListItem),
+                );
+            }
+            d = d.child(opinions);
+        }
+        let mut patch = col().gap_1().child(heading("Proposed change", 17.));
+        if bundle.patch.is_empty() {
+            patch = patch.child(
+                spoken(
+                    col().child(hint("No change stands in the private copy.")),
+                    "runs-patch",
+                    "No change stands in the private copy.".into(),
+                )
+                .role(Role::Document),
+            );
+        } else {
+            let about = format!(
+                "{} {} against commit {}. Digest {}. Formation has not changed your repository.",
+                bundle.files.len(),
+                if bundle.files.len() == 1 {
+                    "file"
+                } else {
+                    "files"
+                },
+                bundle.base.get(..12).unwrap_or(&bundle.base),
+                bundle
+                    .patch_sha256
+                    .get(..12)
+                    .unwrap_or(&bundle.patch_sha256)
+            );
+            let mut text = col()
+                .p_3()
+                .rounded_md()
+                .bg(rgb(PANEL))
+                .font_family("Noto Sans Mono")
+                .overflow_x_hidden();
+            for line in bundle.patch.lines().take(PATCH_LINES) {
+                let color = match line.as_bytes().first() {
+                    Some(b'+') if !line.starts_with("+++") => MINT,
+                    Some(b'-') if !line.starts_with("---") => BAD,
+                    Some(b'@') => BLUE,
+                    _ => MUTED,
+                };
+                text = text.child(label(if line.is_empty() { " " } else { line }, 12., color));
+            }
+            // The patch text itself is read with the headless evidence action.
+            patch = patch.child(hint(&about)).child(
+                spoken(
+                    text,
+                    "runs-patch",
+                    format!("Proposed change as a patch. {about}"),
+                )
+                .role(Role::Document),
+            );
+            if bundle.patch.lines().count() > PATCH_LINES {
+                patch = patch.child(hint(format!(
+                    "Showing the first {PATCH_LINES} lines. The evidence action returns the whole patch."
+                )));
+            }
+        }
+        d = d.child(patch);
+        let mut journal = col().gap_1().child(heading("Journal", 17.));
+        for step in &bundle.journal {
+            journal = journal.child(
+                spoken(
+                    row()
+                        .gap_3()
+                        .child(hint(step.stage.code()).w(px(96.)).flex_shrink_0())
+                        .child(label(&step.summary, 13., INK).min_w_0()),
+                    gpui::SharedString::from(format!("step-{}", step.seq)),
+                    format!("{}: {}", step.stage.code(), step.summary),
+                )
+                .role(Role::ListItem),
+            );
+        }
+        d.child(journal)
+    }
+}
+
+impl Render for Panel {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let small = window.viewport_size().width < px(600.);
+        let mut top = row()
+            .flex_wrap()
+            .flex_shrink_0()
+            .gap_2()
+            .p_3()
+            .border_b_1()
+            .border_color(rgb(EDGE))
+            .child(label("Formation", 15., MINT).font_weight(FontWeight::SEMIBOLD))
+            .child(heading("Development runs", 16.))
+            .child(spacer());
+        if self.run.is_some() {
+            top = top.child(button(cx, "back", "All runs   Esc", Tap::Back, false));
+        }
+        top = top.child(button(cx, "refresh", "Refresh   F5", Tap::Refresh, false));
+        let body = match &self.run {
+            Some(run) => self.opened(run, window, cx),
+            None => self.home(window, cx),
+        };
+        col()
+            .size_full()
+            .bg(rgb(BG))
+            .text_color(rgb(INK))
+            .font_family("Noto Sans")
+            .id("development-runs")
+            .role(Role::Application)
+            .aria_label("Formation development runs")
+            .track_focus(&self.root)
+            .on_key_down(cx.listener(Self::key))
+            .child(top)
+            .child(
+                col()
+                    .id("runs-scroll")
+                    .track_scroll(&self.scroll)
+                    .overflow_y_scroll()
+                    .flex_1()
+                    .min_h_0()
+                    .items_center()
+                    .child(
+                        body.w_full()
+                            .max_w(px(860.))
+                            .flex_shrink_0()
+                            .when(small, |v| v.p_3())
+                            .when(!small, |v| v.p_6()),
+                    ),
+            )
+            .child(
+                row()
+                    .flex_wrap()
+                    .flex_shrink_0()
+                    .gap_3()
+                    .p_3()
+                    .border_t_1()
+                    .border_color(rgb(EDGE))
+                    .bg(rgb(PANEL))
+                    .child(tag("Local", MINT))
+                    .child(hint(
+                        "Private copy   ·   Checks run with no network   ·   No provider calls",
+                    ))
+                    .when(!small, |r| {
+                        r.child(spacer())
+                            .child(hint("F6  Read status     Ctrl .  Stop     Ctrl R  Resume"))
+                    }),
+            )
+    }
+}

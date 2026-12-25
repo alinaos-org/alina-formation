@@ -1,0 +1,260 @@
+"""Walk through development runs in the packaged desktop on a private display.
+
+A synthetic repository and recorded replies. No model, account or network is
+used. The check reads what the window says through an isolated accessibility
+bus, compares it with the headless worker and saves screenshots under
+target/runs-check. Pass a package root to check a build other than ./result.
+"""
+
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+from time import monotonic, sleep
+
+import check_cycle as fx
+import check_native
+import dbus
+from bench import ROOT, display, host_env, process
+from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
+from check_native import Walkthrough
+
+PACKAGE = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "result").resolve()
+OUT = ROOT / "target/runs-check"
+REVIEW = {"answer": "review", "verdict": "accept", "findings": ["Small and tested."]}
+
+
+def wait(condition, what, seconds=60):
+    end = monotonic() + seconds
+    while not condition():
+        assert monotonic() < end, f"timed out waiting for {what}"
+        sleep(0.1)
+
+
+def run():
+    OUT.mkdir(parents=True, exist_ok=True)
+    home = Path.home()
+    data = home / "profile/DATA"
+    worker = {"HOME": str(home), "XDG_DATA_HOME": str(data), "LANG": "C.UTF-8", "PATH": "/nonexistent"}
+    source = home / "projects/calculator"
+    (source / "src").mkdir(parents=True)
+    (source / "tests").mkdir()
+    (source / "src/calc.py").write_text(fx.CALC)
+    (source / "tests/test_calc.py").write_text(fx.UNIT)
+    fx.git(source, "init", "-q", "-b", "main")
+    fx.git(source, "add", "-A")
+    fx.git(source, "commit", "-q", "-m", "First")
+    first = fx.git(source, "rev-parse", "HEAD").strip()
+    subprocess.run(
+        [fx.WORKER],
+        input=b'{"v":1,"command":{"op":"create_project","name":"Calculator"}}\n',
+        env=worker,
+        capture_output=True,
+        check=True,
+    )
+    with sqlite3.connect(data / "formation/chats.sqlite3") as db:
+        [(project,)] = db.execute("SELECT id FROM projects WHERE name='Calculator'")
+    fx.ask(worker, action="link", project=project, root=str(source))
+    found = fx.ask(
+        {**worker, "PATH": os.pathsep.join([str(ROOT / "result-tools/bin"), os.environ.get("PATH", "")])},
+        action="toolchain",
+        programs=["python3", "sh", "env"],
+    )
+    assert not found["missing"], found
+    unit = ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q"]
+    runner = {
+        "schema": "formation.runner/1",
+        "roots": found["roots"],
+        "path": found["path"],
+        "checks": [
+            {"name": "unit", "argv": unit, "limits": fx.limits()},
+            {"name": "soak", "argv": ["python3", "-B", "-c", fx.SOAK], "cache": "kept", "limits": fx.limits(seconds=120)},
+        ],
+    }
+    fx.ask(worker, action="save_runner", project=project, previous=0, runner=runner)
+    scopes = fx.scopes()
+    script = home / "replies.json"
+    tests = [fx.write("tests/test_triple.py", fx.TRIPLE_TEST)]
+
+    def runs():
+        return fx.ask(worker, action="runs", project=project)["runs"]
+
+    def latest(state):
+        found = runs()
+        return bool(found) and found[0]["state"] == state
+
+    addr, bus = accessibility_bus()
+    with (
+        (OUT / "session.log").open("w") as log,
+        display(log) as seat,
+        process([TOOLS / "libexec/at-spi2-registryd"], dict(seat, AT_SPI_BUS_ADDRESS=addr), log),
+    ):
+        env = host_env(seat, "gpui", home / "profile")
+
+        def names():
+            try:
+                return [name for name, _ in inspect(bus) if name]
+            except dbus.DBusException:
+                # The registry is still starting, or a node went away mid-read.
+                return []
+
+        def said(text, seconds=12):
+            try:
+                wait(lambda: any(text in name for name in names()), text, seconds)
+            except AssertionError:
+                print("The window said:", [name[:90] for name in names()][:40])
+                raise
+
+        def unsaid(text):
+            assert not any(text in name for name in names()), text
+
+        try:
+            with process([PACKAGE / "bin/formation-desktop", "--runs"], env, log) as proc:
+                p = Walkthrough(env, "gpui", proc)
+
+                def shot(name):
+                    sleep(0.5)
+                    assert proc.poll() is None
+                    p.capture("runs-" + name)
+
+                # Home: the linked project is chosen and nothing has run.
+                said("Project Calculator, selected")
+                said("1 linked project. 0 development runs are open.")
+                said("This project has no development runs yet.")
+                shot("home")
+
+                # No model answers yet. A run without recorded replies says so and waits.
+                p.shortcut("k")
+                p.type_text(fx.GOAL)
+                p.shortcut("Return")
+                wait(lambda: latest("waiting"), "a run waiting for evidence")
+                said("It needs to know which files matter for this goal.")
+                said("No model is connected to development runs in this preview.")
+                said("Stage 3 of 13")
+                unsaid("Stop   Ctrl .")
+                shot("waiting")
+                # Removal needs a second, distinct key.
+                p.shortcut("Delete")
+                said("Remove this run and its private copy")
+                assert len(runs()) == 1
+                p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", "Delete", "-m", "shift", "-m", "ctrl")
+                wait(lambda: not runs(), "the run to be removed")
+                said("This project has no development runs yet.")
+
+                # Recorded replies: a wrong change is rolled back, then a good one is verified.
+                script.write_text(
+                    json.dumps(
+                        fx.scripted(
+                            ("recorded: scout", fx.EVIDENCE),
+                            ("recorded: planner", {"answer": "criteria", "criteria": fx.criteria([("unit", "fails")], tests, ["tests"])}),
+                            ("recorded: builder", fx.change(fx.WRONG)),
+                            ("recorded: builder", fx.change(fx.GOOD)),
+                            ("recorded: reviewer", REVIEW),
+                        )
+                    )
+                )
+                p.shortcut("k")
+                p.type_text(fx.GOAL)
+                p.shortcut("e")
+                sleep(0.4)
+                p.type_text(str(script))
+                p.shortcut("Return")
+                wait(lambda: latest("verified"), "a verified run")
+                said("Its replies are simulated.")
+                said("Check unit. Before the change: failed")
+                said("After the change: passed")
+                said("Stage 13 of 13")
+                unsaid("Resume   Ctrl R")
+                shot("verified")
+                p.shortcut("d")
+                said("Proposed change as a patch")
+                said("Attempt 1 by recorded: builder: failed its checks")
+                said("Attempt 2 by recorded: builder: verified")
+                said("recorded: reviewer on attempt 2: accepted. Small and tested.")
+                said("Frozen before any change.")
+                shot("details")
+                p.press("Escape")
+                said("Open run 1. " + fx.GOAL + " Verified. Stage 13 of 13, ")
+                said("Its replies are simulated.")
+                said("1 linked project. 0 development runs are open.")
+                shot("list")
+
+                # A slow check holds the next run so it can be stopped from another window.
+                script.write_text(
+                    json.dumps(
+                        fx.scripted(
+                            ("recorded: scout", fx.EVIDENCE),
+                            (
+                                "recorded: planner",
+                                {"answer": "criteria", "criteria": fx.criteria([("unit", "fails"), ("soak", "any")], tests, ["tests"])},
+                            ),
+                            ("recorded: builder", fx.change(fx.GOOD)),
+                            ("recorded: reviewer", REVIEW),
+                        )
+                    )
+                )
+                p.shortcut("k")
+                p.type_text("Add triple again behind a slow check.")
+                p.shortcut("Return")
+                wait(lambda: latest("working"), "a working run")
+                held = runs()[0]["id"]
+                cache = data / "formation/workbench" / fx.ask(worker, action="run", run=held)["space"] / "cache/kept"
+                wait(lambda: (cache / "ready").exists(), "the slow check")
+                said("Stop   Ctrl .")
+                said("What Formation is doing. ")
+                said("Stage 4 of 13")
+                shot("working")
+
+            # The window is gone. The run is not: its worker keeps going.
+            sleep(1.0)
+            during = fx.ask(worker, action="run", run=held)
+            assert during["state"] == "working" and during["active"] is True, during
+
+            with process([PACKAGE / "bin/formation-desktop", "--runs"], env, log) as proc:
+                p = Walkthrough(env, "gpui", proc)
+
+                def shot(name):
+                    sleep(0.5)
+                    assert proc.poll() is None
+                    p.capture("runs-" + name)
+
+                said("Open run 1. Add triple again behind a slow check. Working.")
+                said("1 linked project. 1 development run is open.")
+                p.shortcut("1")
+                said("Stop   Ctrl .")
+                p.shortcut("period")
+                wait(lambda: latest("stopped"), "the run to stop", 30)
+                said("Resume   Ctrl R")
+                unsaid("Stop   Ctrl .")
+                assert not (cache / "ready").exists(), "a stopped check kept its cache"
+                shot("stopped")
+                p.shortcut("r")
+                wait(lambda: (cache / "ready").exists(), "the slow check after resuming")
+                (cache / "go").write_text("")
+                wait(lambda: latest("verified"), "the resumed run to be verified")
+                said("Check soak. Before the change: passed")
+                said("Stage 13 of 13")
+                unsaid("Resume   Ctrl R")
+                shot("resumed")
+        finally:
+            # Never leave a worker behind, whatever failed above.
+            for left in runs():
+                if left["state"] == "working":
+                    fx.ask(worker, action="halt", run=left["id"])
+            wait(lambda: not any(fx.ask(worker, action="run", run=r["id"])["active"] for r in runs()), "workers to end", 45)
+
+    done = runs()
+    assert [(r["state"], r["simulated"]) for r in done] == [("verified", True)] * 2, done
+    assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
+    assert fx.scopes() == scopes, "a check scope was left behind"
+    print(
+        "The run window began, showed, stopped, resumed and removed runs by keyboard. A run outlived its window. "
+        "What it said matched the headless worker. The linked repository was only read."
+    )
+
+
+if __name__ == "__main__":
+    check_native.OUT = OUT
+    isolated(run, __file__, sys.argv[1:])

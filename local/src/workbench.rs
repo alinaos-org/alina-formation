@@ -177,6 +177,35 @@ fn checkout(root: &Path) -> Checkout {
     })
 }
 
+fn projects(db: &Connection) -> Result<View> {
+    let mut q = db.prepare(
+        "SELECT l.project,
+                (SELECT count(*) FROM runs r WHERE r.project=l.project),
+                (SELECT count(*) FROM runs r WHERE r.project=l.project
+                 AND r.state IN ('working','waiting','stopped'))
+         FROM links l ORDER BY l.linked DESC,l.project LIMIT 50",
+    )?;
+    let rows = q
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut projects = Vec::new();
+    for (project, runs, open) in rows {
+        projects.push(Linked {
+            project,
+            name: project_name(project)?,
+            runs: runs as usize,
+            open: open as usize,
+        });
+    }
+    Ok(View::Projects { projects })
+}
+
 fn desk(db: &Connection, project: i64) -> Result<View> {
     let name = project_name(project)?;
     let repository = db
@@ -487,6 +516,17 @@ fn say(view: &View) -> String {
             }
         ),
         View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
+        View::Projects { projects } => {
+            let open: usize = projects.iter().map(|p| p.open).sum();
+            match projects.len() {
+                0 => "No project is linked to a repository.".into(),
+                n => format!(
+                    "{n} linked {}. {open} development {} open.",
+                    if n == 1 { "project" } else { "projects" },
+                    if open == 1 { "run is" } else { "runs are" }
+                ),
+            }
+        }
     }
 }
 
@@ -635,6 +675,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             cycle::discard(&mut db, &run, confirmed)?;
             Ok(View::Discarded { run })
         }
+        Action::Projects => projects(&db),
     }
 }
 

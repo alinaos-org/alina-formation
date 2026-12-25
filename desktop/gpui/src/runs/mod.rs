@@ -1,0 +1,749 @@
+//! Development runs. Choose a linked project, describe an improvement, watch
+//! Formation work, stop it, resume it and review the result. Every request
+//! goes to the headless workbench, so this window adds no rule of its own.
+mod view;
+
+use super::{bench as wb, *};
+use std::{
+    collections::VecDeque,
+    io::{self, BufRead},
+    os::unix::process::CommandExt,
+    process::{Command, Stdio},
+    sync::mpsc,
+    time::Instant,
+};
+
+const UNAVAILABLE: &str = "The local worker is unavailable. Check the installation.";
+/// A recorded script or reply is a small document. Refuse anything larger.
+const MAX_FILE: u64 = 4 * 1024 * 1024;
+
+pub(super) fn open(project: Option<i64>, cx: &mut App) {
+    let bounds = Bounds::centered(None, size(px(980.), px(820.)), cx);
+    cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some("Formation · Development runs".into()),
+                ..Default::default()
+            }),
+            app_id: Some("dev.alina.formation.gpui".into()),
+            window_min_size: Some(size(px(390.), px(520.))),
+            ..Default::default()
+        },
+        move |window, cx| cx.new(|cx| Panel::new(project, window, cx)),
+    )
+    .detach_and_log_err(cx);
+}
+
+/// One workbench request. The worker is never ended from here. A run keeps
+/// going when this window closes, and the next window finds it in the ledger.
+struct Job {
+    events: mpsc::Receiver<wb::Event>,
+    quiet: bool,
+}
+
+fn request(action: wb::Action, quiet: bool) -> io::Result<Job> {
+    let mut child = Command::new(std::env::current_exe()?.with_file_name("formation-local"))
+        .arg("--workbench")
+        .env_clear()
+        .envs(
+            ["HOME", "XDG_DATA_HOME", "PATH"]
+                .into_iter()
+                .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
+        )
+        .current_dir("/")
+        // Its own process group, so closing the desktop does not end a run.
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let broken = || io::Error::from(io::ErrorKind::BrokenPipe);
+    let stdin = child.stdin.take().ok_or_else(broken)?;
+    let out = child.stdout.take().ok_or_else(broken)?;
+    serde_json::to_writer(
+        stdin,
+        &wb::Request {
+            v: wb::VERSION,
+            action,
+        },
+    )?;
+    let (tx, events) = mpsc::channel();
+    std::thread::spawn(move || {
+        // Keep reading after the window is gone so the worker never blocks.
+        for line in io::BufReader::new(out).lines().map_while(Result::ok) {
+            let event = serde_json::from_str(&line).unwrap_or(wb::Event::Error {
+                message: "The worker sent an answer this window cannot read.".into(),
+            });
+            let _ = tx.send(event);
+        }
+        let _ = child.wait();
+    });
+    Ok(Job { events, quiet })
+}
+
+fn document<T: serde::de::DeserializeOwned>(path: &str) -> Option<T> {
+    let file = std::fs::File::open(path).ok()?;
+    if !file.metadata().ok()?.is_file() || file.metadata().ok()?.len() > MAX_FILE {
+        return None;
+    }
+    serde_json::from_reader(io::BufReader::new(file)).ok()
+}
+
+/// Which controls a run offers. `driving` is true while this window's own
+/// worker is advancing it.
+#[derive(Debug, PartialEq, Eq)]
+struct Offer {
+    stop: bool,
+    resume: bool,
+    reply: bool,
+    remove: bool,
+}
+
+fn offer(run: &wb::RunView, driving: bool) -> Offer {
+    let busy = run.active || driving;
+    Offer {
+        stop: run.state == wb::RunState::Working && busy && !run.halting,
+        resume: !busy && matches!(run.state, wb::RunState::Stopped | wb::RunState::Working),
+        reply: !busy && run.state == wb::RunState::Waiting,
+        remove: !busy,
+    }
+}
+
+/// What a waiting run needs, without source text or paths.
+fn needs(ask: &wb::Ask) -> String {
+    match ask {
+        wb::Ask::Evidence { .. } => "It needs to know which files matter for this goal.".into(),
+        wb::Ask::Criteria { .. } => {
+            "It needs acceptance criteria. They are frozen before any change.".into()
+        }
+        wb::Ask::Change {
+            attempt, attempts, ..
+        } => format!("It needs a proposed change. This is attempt {attempt} of {attempts}."),
+        wb::Ask::Review { author, .. } => {
+            format!("Every check passes. It needs a review by someone other than {author}.")
+        }
+    }
+}
+
+fn took(millis: Option<u64>) -> String {
+    match millis {
+        None => String::new(),
+        Some(ms) if ms < 1000 => " in under a second".into(),
+        Some(ms) if ms < 120_000 => format!(" in {} s", ms / 1000),
+        Some(ms) => format!(" in {} min", ms / 60_000),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tap {
+    Refresh,
+    Project(usize),
+    Begin,
+    Open(usize),
+    Back,
+    Stop,
+    Resume,
+    Details,
+    Advanced,
+    Reply,
+    Remove,
+    ConfirmRemove,
+    Read,
+}
+
+struct Panel {
+    root: FocusHandle,
+    result: FocusHandle,
+    scroll: gpui::ScrollHandle,
+    goal: Entity<Editor>,
+    file: Entity<Editor>,
+    projects: Vec<wb::Linked>,
+    project: Option<i64>,
+    runs: Vec<wb::RunBrief>,
+    opening: Option<String>,
+    run: Option<Box<wb::RunView>>,
+    bundle: Option<Box<wb::Bundle>>,
+    details: bool,
+    advanced: bool,
+    removing: bool,
+    loaded: bool,
+    status: String,
+    /// The last few things the driving worker said it did.
+    doing: Vec<String>,
+    checking: Option<(String, u64)>,
+    quick: Option<Job>,
+    queue: VecDeque<(wb::Action, bool)>,
+    driver: Option<Job>,
+    refreshed: Instant,
+}
+
+impl Panel {
+    fn new(project: Option<i64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let root = cx.focus_handle();
+        root.focus(window, cx);
+        let goal = cx.new(|cx| {
+            let mut e = Editor::new("Describe one improvement to this project…", 3, 2000, cx);
+            e.entry(3, "Improvement");
+            e
+        });
+        let file = cx.new(|cx| {
+            let mut e = Editor::new("Full path of a recorded script or reply file…", 1, 1024, cx);
+            e.entry(1, "Recorded file");
+            e
+        });
+        cx.observe(&goal, |_, _, cx| cx.notify()).detach();
+        cx.observe(&file, |_, _, cx| cx.notify()).detach();
+        cx.spawn_in(window, async move |view, cx| {
+            let mut delay = 30;
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(delay))
+                    .await;
+                let Ok(next) = view.update_in(cx, |this, window, cx| this.tick(window, cx)) else {
+                    break;
+                };
+                delay = next;
+            }
+        })
+        .detach();
+        let mut panel = Self {
+            root,
+            result: cx.focus_handle(),
+            scroll: gpui::ScrollHandle::default(),
+            goal,
+            file,
+            projects: Vec::new(),
+            project,
+            runs: Vec::new(),
+            opening: None,
+            run: None,
+            bundle: None,
+            details: false,
+            advanced: false,
+            removing: false,
+            loaded: false,
+            status: "Reading your linked projects…".into(),
+            doing: Vec::new(),
+            checking: None,
+            quick: None,
+            queue: VecDeque::new(),
+            driver: None,
+            refreshed: Instant::now(),
+        };
+        panel.ask(wb::Action::Projects, true);
+        panel
+    }
+
+    fn ask(&mut self, action: wb::Action, quiet: bool) {
+        self.queue.push_back((action, quiet));
+    }
+
+    fn drive(&mut self, action: wb::Action) {
+        match request(action, false) {
+            Ok(job) => {
+                self.doing.clear();
+                self.checking = None;
+                self.driver = Some(job);
+            }
+            Err(_) => self.status = UNAVAILABLE.into(),
+        }
+    }
+
+    fn open_run(&self) -> Option<&str> {
+        self.run.as_ref().map(|r| r.id.as_str())
+    }
+
+    /// Drain both workers. Returns the delay before the next look.
+    fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> u64 {
+        let mut changed = false;
+        let opened = self.run.is_some();
+        for driving in [true, false] {
+            let slot = if driving {
+                &mut self.driver
+            } else {
+                &mut self.quick
+            };
+            let Some(job) = slot.take() else {
+                continue;
+            };
+            let ended = loop {
+                match job.events.try_recv() {
+                    Ok(event) => {
+                        self.heard(event, driving, job.quiet);
+                        changed = true;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => break false,
+                    Err(mpsc::TryRecvError::Disconnected) => break true,
+                }
+            };
+            if !ended {
+                *if driving {
+                    &mut self.driver
+                } else {
+                    &mut self.quick
+                } = Some(job);
+            } else if driving {
+                changed = true;
+                self.checking = None;
+                self.ask(wb::Action::Projects, true);
+                if let Some(run) = self.open_run().map(str::to_owned) {
+                    self.ask(wb::Action::Run { run: run.clone() }, true);
+                    if self.details {
+                        self.ask(wb::Action::Evidence { run }, true);
+                    }
+                }
+            }
+        }
+        // A run someone is advancing is read again once a second.
+        let watched = self
+            .run
+            .as_ref()
+            .is_some_and(|r| r.active || self.driver.is_some());
+        if watched
+            && self.quick.is_none()
+            && self.queue.is_empty()
+            && self.refreshed.elapsed() >= Duration::from_secs(1)
+            && let Some(run) = self.open_run().map(str::to_owned)
+        {
+            self.ask(wb::Action::Run { run }, true);
+        }
+        if self.quick.is_none()
+            && let Some((action, quiet)) = self.queue.pop_front()
+        {
+            self.refreshed = Instant::now();
+            match request(action, quiet) {
+                Ok(job) => self.quick = Some(job),
+                Err(_) => {
+                    self.status = UNAVAILABLE.into();
+                    self.queue.clear();
+                    changed = true;
+                }
+            }
+        }
+        if opened != self.run.is_some() {
+            // The focused field left the screen. Keep the keys reachable.
+            self.root.focus(window, cx);
+        }
+        if changed {
+            cx.notify();
+        }
+        if self.driver.is_some() || self.quick.is_some() {
+            30
+        } else {
+            150
+        }
+    }
+
+    fn heard(&mut self, event: wb::Event, driving: bool, quiet: bool) {
+        match event {
+            wb::Event::Error { message } => {
+                self.status = message;
+                self.opening = None;
+            }
+            wb::Event::Progress { check, seconds, .. } => self.checking = Some((check, seconds)),
+            wb::Event::Stage {
+                run, stage, say, ..
+            } => {
+                self.checking = None;
+                self.doing.push(say);
+                let extra = self.doing.len().saturating_sub(4);
+                self.doing.drain(..extra);
+                match &mut self.run {
+                    Some(open) if open.id == run => open.stage = stage,
+                    // A run this window just began. Show it as soon as it exists.
+                    None if driving && self.opening.is_none() => {
+                        self.opening = Some(run.clone());
+                        self.ask(wb::Action::Run { run }, true);
+                    }
+                    _ => {}
+                }
+            }
+            wb::Event::View { say, view, .. } => match *view {
+                wb::View::Projects { projects } => {
+                    self.loaded = true;
+                    self.projects = projects;
+                    if !self
+                        .projects
+                        .iter()
+                        .any(|p| Some(p.project) == self.project)
+                    {
+                        self.project = self.projects.first().map(|p| p.project);
+                    }
+                    match self.project {
+                        Some(project) => self.ask(wb::Action::Runs { project }, true),
+                        None => self.runs.clear(),
+                    }
+                    if self.run.is_none() && self.driver.is_none() {
+                        self.status = say;
+                    }
+                }
+                wb::View::Runs { project, runs } if Some(project) == self.project => {
+                    self.runs = runs;
+                    if !quiet {
+                        self.status = say;
+                    }
+                }
+                wb::View::Run { run } => {
+                    let opening = self.opening.as_deref() == Some(run.id.as_str());
+                    if opening {
+                        self.opening = None;
+                        self.bundle = None;
+                        self.details = false;
+                        self.removing = false;
+                        self.scroll.set_offset(Default::default());
+                    }
+                    if opening || self.open_run() == Some(run.id.as_str()) {
+                        self.status = say;
+                        self.run = Some(run);
+                    }
+                }
+                wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
+                    self.bundle = Some(bundle);
+                }
+                wb::View::Discarded { run } => {
+                    if self.open_run() == Some(run.as_str()) {
+                        self.close();
+                    }
+                    self.status = say;
+                    self.ask(wb::Action::Projects, true);
+                }
+                _ => {}
+            },
+        }
+    }
+
+    fn close(&mut self) {
+        self.run = None;
+        self.opening = None;
+        self.bundle = None;
+        self.details = false;
+        self.removing = false;
+        self.doing.clear();
+        self.scroll.set_offset(Default::default());
+    }
+
+    fn act(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
+        let driving = self.driver.is_some();
+        let offer = self.run.as_ref().map(|r| offer(r, driving));
+        let run = self.open_run().map(str::to_owned);
+        match (tap, run, offer) {
+            (Tap::Refresh, run, _) => {
+                self.ask(wb::Action::Projects, true);
+                if let Some(run) = run {
+                    self.ask(wb::Action::Run { run }, false);
+                }
+            }
+            (Tap::Project(i), None, _) if !driving => {
+                if let Some(p) = self.projects.get(i) {
+                    self.project = Some(p.project);
+                    self.runs.clear();
+                    self.ask(wb::Action::Runs { project: p.project }, false);
+                }
+            }
+            (Tap::Begin, None, _) => self.begin(cx),
+            (Tap::Open(i), None, _) => {
+                if let Some(brief) = self.runs.get(i) {
+                    self.opening = Some(brief.id.clone());
+                    self.ask(
+                        wb::Action::Run {
+                            run: brief.id.clone(),
+                        },
+                        false,
+                    );
+                }
+            }
+            (Tap::Back, Some(_), _) => {
+                self.close();
+                self.root.focus(window, cx);
+                self.ask(wb::Action::Projects, true);
+            }
+            (Tap::Stop, Some(run), Some(Offer { stop: true, .. })) => {
+                self.ask(wb::Action::Halt { run }, false);
+            }
+            (Tap::Resume, Some(run), Some(Offer { resume: true, .. })) => {
+                self.status = "Resuming from the last recorded step…".into();
+                self.drive(wb::Action::Resume { run });
+            }
+            (Tap::Details, Some(run), _) => {
+                self.details = !self.details;
+                if self.details {
+                    self.ask(wb::Action::Evidence { run }, true);
+                }
+            }
+            (Tap::Advanced, ..) => self.advanced = !self.advanced,
+            (Tap::Reply, Some(run), Some(Offer { reply: true, .. })) => {
+                let path = self.file.read(cx).value().trim().to_owned();
+                let step = self.run.as_ref().map_or(0, |r| r.step);
+                match document::<wb::Scripted>(&path) {
+                    Some(wb::Scripted { by, answer }) => {
+                        self.status = "Formation is checking that reply…".into();
+                        self.drive(wb::Action::Reply {
+                            run,
+                            reply: Box::new(wb::Reply { step, by, answer }),
+                        });
+                    }
+                    None => {
+                        self.status = "That file is not a recorded reply. Nothing was sent.".into();
+                    }
+                }
+            }
+            (Tap::Remove, Some(_), Some(Offer { remove: true, .. })) => {
+                self.removing = !self.removing;
+            }
+            (Tap::ConfirmRemove, Some(run), Some(Offer { remove: true, .. })) if self.removing => {
+                self.ask(
+                    wb::Action::Discard {
+                        run,
+                        confirmed: true,
+                    },
+                    false,
+                );
+            }
+            (Tap::Read, ..) => self.result.focus(window, cx),
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    fn begin(&mut self, cx: &mut Context<Self>) {
+        let goal = self.goal.read(cx).value().trim().to_owned();
+        let path = self.file.read(cx).value().trim().to_owned();
+        let Some(project) = self.project else {
+            self.status = "Link a project to a repository first.".into();
+            return;
+        };
+        if self.driver.is_some() {
+            self.status = "Formation is still working on the last request.".into();
+            return;
+        }
+        if !wb::valid_goal(&goal) {
+            self.status = "Describe the improvement in a sentence or two first.".into();
+            return;
+        }
+        let script = if path.is_empty() {
+            None
+        } else {
+            match document::<wb::Script>(&path) {
+                Some(script) => Some(Box::new(script)),
+                None => {
+                    self.status = "That file is not a recorded script. Nothing was started.".into();
+                    return;
+                }
+            }
+        };
+        self.status = "Formation is opening a private copy of the repository…".into();
+        self.drive(wb::Action::Begin {
+            project,
+            goal,
+            policy: wb::Policy::default(),
+            script,
+        });
+        if self.driver.is_some() {
+            self.goal.update(cx, |e, cx| e.set("", cx));
+        }
+    }
+
+    fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &e.keystroke;
+        if e.is_held || k.modifiers.alt || e.prefer_character_input {
+            return;
+        }
+        let tap = if k.modifiers.control || k.modifiers.platform {
+            match k.key.as_str() {
+                "enter" if self.run.is_none() => Tap::Begin,
+                "." => Tap::Stop,
+                "r" => Tap::Resume,
+                "d" => Tap::Details,
+                "e" => {
+                    self.advanced = !self.advanced;
+                    if self.advanced {
+                        // The field appears with the next frame.
+                        cx.on_next_frame(window, |this, window, cx| {
+                            this.file.read(cx).focus.clone().focus(window, cx);
+                        });
+                    } else {
+                        self.root.focus(window, cx);
+                    }
+                    cx.notify();
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
+                "delete" if k.modifiers.shift => Tap::ConfirmRemove,
+                "delete" => Tap::Remove,
+                "k" if self.run.is_none() => {
+                    self.goal.read(cx).focus.clone().focus(window, cx);
+                    return;
+                }
+                digit @ ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
+                    Tap::Open(digit.parse::<usize>().unwrap_or(1) - 1)
+                }
+                _ => return,
+            }
+        } else {
+            match k.key.as_str() {
+                "tab" => {
+                    if k.modifiers.shift {
+                        window.focus_prev(cx)
+                    } else {
+                        window.focus_next(cx)
+                    }
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
+                "pageup" | "pagedown" => {
+                    let mut off = self.scroll.offset();
+                    let amount = (self.scroll.bounds().size.height - px(48.)).max(px(28.));
+                    let bottom = -self.scroll.max_offset().y;
+                    off.y = if k.key == "pageup" {
+                        off.y + amount
+                    } else {
+                        off.y - amount
+                    }
+                    .clamp(bottom, px(0.));
+                    self.scroll.set_offset(off);
+                    cx.notify();
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
+                "escape" if self.removing => Tap::Remove,
+                "escape" if self.run.is_some() => Tap::Back,
+                "f5" => Tap::Refresh,
+                "f6" => Tap::Read,
+                _ => return,
+            }
+        };
+        self.act(tap, window, cx);
+        window.prevent_default();
+        cx.stop_propagation();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(state: wb::RunState, active: bool) -> wb::RunView {
+        wb::RunView {
+            id: "0123456789abcdef0123456789abcdef".into(),
+            project: 1,
+            space: "fedcba9876543210fedcba9876543210".into(),
+            goal: "Add a triple function.".into(),
+            state,
+            stage: wb::Stage::Test,
+            attempt: 1,
+            policy: wb::Policy::default(),
+            simulated: false,
+            active,
+            halting: false,
+            ask: None,
+            step: 3,
+            criteria: None,
+            criteria_digest: String::new(),
+            table: Vec::new(),
+            journal: Vec::new(),
+            created: 0,
+            updated: 0,
+        }
+    }
+
+    #[test]
+    fn controls_follow_who_is_advancing_the_run() {
+        let offered = |state, active, driving| offer(&run(state, active), driving);
+        let none = Offer {
+            stop: false,
+            resume: false,
+            reply: false,
+            remove: false,
+        };
+        // Someone is working: only stop. It does not matter whose worker it is.
+        for (active, driving) in [(true, false), (false, true), (true, true)] {
+            assert_eq!(
+                offered(wb::RunState::Working, active, driving),
+                Offer { stop: true, ..none }
+            );
+        }
+        // A working run with no worker was interrupted. It can resume or go.
+        let lost = Offer {
+            resume: true,
+            remove: true,
+            ..none
+        };
+        assert_eq!(offered(wb::RunState::Working, false, false), lost);
+        assert_eq!(offered(wb::RunState::Stopped, false, false), lost);
+        assert_eq!(
+            offered(wb::RunState::Waiting, false, false),
+            Offer {
+                reply: true,
+                remove: true,
+                ..none
+            }
+        );
+        for done in [wb::RunState::Verified, wb::RunState::Unverified] {
+            assert_eq!(
+                offered(done, false, false),
+                Offer {
+                    remove: true,
+                    ..none
+                }
+            );
+        }
+        // A stop already asked for is not offered twice.
+        let mut halting = run(wb::RunState::Working, true);
+        halting.halting = true;
+        assert_eq!(offer(&halting, false), none);
+    }
+
+    #[test]
+    fn progress_and_needs_are_plain_words() {
+        assert_eq!(took(None), "");
+        assert_eq!(took(Some(400)), " in under a second");
+        assert_eq!(took(Some(85_000)), " in 85 s");
+        assert_eq!(took(Some(600_000)), " in 10 min");
+        let ask = wb::Ask::Change {
+            goal: String::new(),
+            evidence: vec![wb::Excerpt {
+                path: "src/private.rs".into(),
+                text: "secret source".into(),
+                sha256: String::new(),
+            }],
+            criteria: Box::new(wb::Criteria {
+                schema: wb::CRITERIA_SCHEMA.into(),
+                statement: "It triples.".into(),
+                expect: Vec::new(),
+                tests: Vec::new(),
+                protect: Vec::new(),
+            }),
+            attempt: 2,
+            attempts: 3,
+            feedback: Vec::new(),
+        };
+        let said = needs(&ask);
+        assert_eq!(said, "It needs a proposed change. This is attempt 2 of 3.");
+        assert!(!said.contains("private") && !said.contains("secret"));
+    }
+
+    #[test]
+    fn a_recorded_file_must_be_a_small_document_of_the_right_kind() {
+        let dir = std::env::temp_dir().join(format!("formation-runs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        std::fs::write(
+            path("script.json"),
+            r#"{"schema":"formation.script/1","replies":[{"by":"recorded: builder","answer":{"answer":"decline","reason":"Nothing to do."}}]}"#,
+        )
+        .unwrap();
+        std::fs::write(path("other.json"), r#"{"schema":"formation.script/1"}"#).unwrap();
+        let script = document::<wb::Script>(&path("script.json")).unwrap();
+        assert_eq!(script.replies.len(), 1);
+        assert_eq!(script.replies[0].by, "recorded: builder");
+        assert!(document::<wb::Script>(&path("other.json")).is_none());
+        assert!(document::<wb::Script>(&path("missing.json")).is_none());
+        assert!(document::<wb::Script>(&dir.to_string_lossy()).is_none());
+        assert!(document::<wb::Scripted>(&path("script.json")).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

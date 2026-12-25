@@ -1,4 +1,8 @@
 mod assistants;
+// The whole contract is shared with the worker. This window uses part of it.
+#[allow(dead_code)]
+#[path = "../../../local/workbench.rs"]
+mod bench;
 mod checklist;
 #[path = "../../../local/interaction.rs"]
 mod control;
@@ -13,6 +17,7 @@ mod environment;
 mod local;
 #[path = "../../../local/protocol.rs"]
 mod protocol;
+mod runs;
 use local::LocalAction;
 mod views;
 use decision::Decision;
@@ -99,6 +104,7 @@ enum Panel {
 enum Action {
     Chat(LocalAction),
     ProjectControls,
+    DevelopmentRuns,
     Assistant(assistants::Command),
     Go(Page),
     Open(usize),
@@ -290,6 +296,7 @@ impl Desktop {
                         | LocalAction::ShowQuestion
                 ) | Sidebar
                     | ProjectControls
+                    | DevelopmentRuns
             )
         {
             return;
@@ -306,6 +313,10 @@ impl Desktop {
         match action {
             ProjectControls => {
                 controls::open(Some(cx.weak_entity()), cx);
+                return;
+            }
+            DevelopmentRuns => {
+                runs::open(Some(self.local.current_project()), cx);
                 return;
             }
             Assistant(cmd) => {
@@ -533,6 +544,12 @@ impl Desktop {
                 cx.stop_propagation();
                 return;
             }
+            if k.key == "u" && k.modifiers.control && k.modifiers.shift && !e.is_held {
+                runs::open(Some(self.local.current_project()), cx);
+                window.prevent_default();
+                cx.stop_propagation();
+                return;
+            }
             self.development_key(e, window, cx);
             return;
         }
@@ -752,6 +769,11 @@ fn main() {
         eprintln!("Use --controls alone to open locked project controls.");
         std::process::exit(2);
     }
+    let runs = args.iter().any(|s| s == "--runs");
+    if runs && args.len() != 2 {
+        eprintln!("Use --runs alone to open development runs.");
+        std::process::exit(2);
+    }
     let smoke = args.iter().any(|s| s == "--smoke");
     // A menu action has no input file, prompt, permission or account selection.
     let subscriptions = args.iter().any(|s| s == "--subscriptions");
@@ -806,6 +828,11 @@ fn main() {
         .detach();
         if controls {
             controls::open(None, cx);
+            cx.activate(true);
+            return;
+        }
+        if runs {
+            runs::open(None, cx);
             cx.activate(true);
             return;
         }
