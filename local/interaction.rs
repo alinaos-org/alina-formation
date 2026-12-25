@@ -133,6 +133,13 @@ pub enum Intent {
     },
     StopReading,
     StopWork,
+    /// The selected project's development run, as a read.
+    RunStatus,
+    /// Propose a stop request for that run. Only the host can confirm it.
+    StopRun,
+    /// Propose continuing that run's owner-granted checks. Only the host can
+    /// confirm it. No intent starts a run, answers one or reaches a model.
+    ResumeRun,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -199,7 +206,11 @@ pub enum Reply {
         replay: bool,
     },
     Cleared,
+    /// A request was sent. It never establishes that work ended.
     StopRequested,
+    /// A separate worker was started to continue one reviewed run. Read the
+    /// run's status for what it did.
+    ResumeRequested,
     NoRun,
     Rejected {
         reason: Reason,

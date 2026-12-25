@@ -34,15 +34,15 @@ Launch `./result/bin/formation-desktop --controls`, choose **Private project con
 
 | Permission | What the owner can do | Examples |
 |---|---|---|
-| Read only | Check guidance and the current project, selected goal, verification, feedback or last local change | `Status`, `Project`, `What is the goal?`, `Verify`, `Feedback`, `Last change` |
-| Edit goals | Also list and read other goals, change guidance and request a stop for this project's stream | `Goals`, `Read goal two`, `Choose goal named Cold start`, `New goal Reduce latency verify with Run the cold start tests`, `Set goal Cut startup time`, `Set verification Run 20 trials`, `Set feedback Use at most 96 MiB`, `Pause guidance` |
-| Manage projects | Also list, create, switch or rename projects in the personal library | `Projects`, `Projects page two`, `New project Logbook`, `Open project Logbook`, `Rename project Parser` |
+| Read only | Check guidance and the current project, selected goal, verification, feedback or last local change. Read the project's development run | `Status`, `Project`, `What is the goal?`, `Verify`, `Feedback`, `Last change`, `Run status` |
+| Edit goals | Also list and read other goals, change guidance and request a stop for this project's stream or its development run | `Goals`, `Read goal two`, `Choose goal named Cold start`, `New goal Reduce latency verify with Run the cold start tests`, `Set goal Cut startup time`, `Set verification Run 20 trials`, `Set feedback Use at most 96 MiB`, `Pause guidance`, `Stop the run` |
+| Manage projects | Also list, create, switch or rename projects in the personal library. Resume a development run | `Projects`, `Projects page two`, `New project Logbook`, `Open project Logbook`, `Rename project Parser`, `Resume the run` |
 
 Use one command at a time. List cards offer **Open**, **Select** and **Browse** actions. A project switch or goal selection always opens a review. Goal numbers start at one. Named lookup compares a complete first line, ignores ASCII case and final sentence punctuation and refuses multiple matches. Project names follow the library's exact spelling and SQLite case rules. Check punctuation, values and units in a transcript. A command embedded inside a feedback value stays part of that value.
 
 **Last change** shows the most recent local control action for this project, its UTC date and time, the interface, the goal revision and the receipt. Interface identifies the selected mode. A desktop preview can also save a change in glasses mode.
 
-A project name has up to 80 characters. A goal has up to 420 each for the outcome and verification and 360 for feedback, subject to [storage limits](../local/goals.rs). The editor supports up to 12 goals. Selecting or editing a goal guides future work. Editing a measured goal retires the now-stale measurement. This interface has no operation to delete a project, start a model, change billing, run code, send a message or deploy.
+A project name has up to 80 characters. A goal has up to 420 each for the outcome and verification and 360 for feedback, subject to [storage limits](../local/goals.rs). The editor supports up to 12 goals. Selecting or editing a goal guides future work. Editing a measured goal retires the now-stale measurement. This interface has no operation to delete a project, start a model or a development run, answer a run, change billing, send a message or deploy. The only code it can cause to run is the [resumed checks](#development-runs) of one existing run.
 
 ![Saved feedback in a narrow AR preview](previews/native-controls-narrow.png)
 
@@ -93,6 +93,24 @@ The accessible result groups its heading, field labels, literal values and conse
 
 ![A private outcome in the silent AI glasses preview](previews/native-controls-audio.png)
 
+## Development runs
+
+Three commands reach the selected project's [development run](../local/workbench.rs) without a screen. They act on the most recently updated run that is working, waiting for a reply or stopped. With none, **Run status** shows the latest run or says the project has none. The controls choose the run. To act on a different one, use the development runs window.
+
+| Command | Permission | Review | Result |
+|---|---|---|---|
+| `Run status` or `Development status` | Read only | None. The card is the answer | The goal, state, `Stage N of 13` with the current activity, attempts used, checks passed before and after the change, whether replies are simulated, the UTC time of the last update and one sentence about what the run needs |
+| `Stop the run` or `Stop development` | Edit goals | The goal, state and stage of the run. The owner confirms that run | `stop_requested`. The run's worker ends its current check and records the stop. `no_run` when that run is not working |
+| `Resume the run` or `Resume development` | Manage projects | The fields of the status. The owner confirms that run at the step and time shown | `resume_requested`. One separate worker continues the run. `no_run` when the project has no open run |
+
+Each command is the whole phrase. `Stop`, `Resume`, `Yes`, `Confirm` and longer sentences containing a command are refused. Apart from the owner's own goal text, a card never contains source text, file names, patch text or check output. A goal that holds a home directory path, credential material or hidden characters is replaced by a notice.
+
+A stop is a request. The session returns before the run's worker has ended its check, and it reports nothing about what ended. Ask for **Run status** afterwards. A run that lost its worker is recorded as stopped at once.
+
+Resume applies to a stopped run, or to a working run whose worker is gone. The review is bound to the run, its state, stage, attempt, step and last update. If any of them changed before the owner confirmed, the session closes as stale and nothing starts. A run that is working with a live worker, or waiting for a reply, answers `unchanged`. After confirmation the session starts `formation-local --workbench` once, in its own process group with only `HOME`, `XDG_DATA_HOME` and `PATH`, sends it one resume request and returns without waiting. The session can close while the run continues. Resume repeats what the development runs window's resume does: it continues the existing run in its private copy with the [checks the owner already granted](../local/src/workbench/cycle.rs), sandboxed and without a network. A simulated run keeps reading its recorded replies. A run that needs a reply waits for it again. No session command starts a run, writes a reply, changes the granted checks, discards a run or integrates a patch.
+
+These three commands write no change receipt. **Last change** stays as it was. The run's own journal records the stop and the resume.
+
 ## Three different stops
 
 | Control | Effect |
@@ -100,6 +118,8 @@ The accessible result groups its heading, field labels, literal values and conse
 | Stop reading, dismiss or discard | Clear private output, recording or proposal. Leave existing work alone. |
 | Pause guidance | After review, deselect the active goal for future handoffs. Select a goal to resume. |
 | Stop work | Request interruption of the current stream for the bound project. A transcript needs review. The dedicated trusted control can request it directly. |
+
+A fourth, **Stop the run**, asks a [development run](#development-runs) to stop after review. It never reaches a stream, and **Stop work** never reaches a run.
 
 The [worker stop channel](../local/src/interaction/stop.rs) reaches a local stream without asking a model, including while the library's writer is busy. It covers the current streaming worker and all its lanes. A reviewed request is bound to that stream. A later run cannot inherit the request. An empty or failed channel leaves remote work and final usage unconfirmed. Check the saved turn and the provider's usage record before retrying. No command here revokes future dispatch across a fleet, stops an unrelated cloud machine or proves settlement.
 
@@ -113,7 +133,8 @@ See [ADR 076](adr/076-project-controls.md) and the [wire types](../local/interac
 4. Supply a separately isolated adapter only the input endpoint and the [input binding](../scripts/formation_controls/control_host.py) for the next message. Each input carries `scope` and one `intent`. A surface label is informational. Never expose the owner channel, filesystem, environment or general worker protocol to a recognizer.
 5. A `ready` event contains an opaque ticket. After checking the route, the host requests `present`. Render only that card as inert text. Do not interpolate it into markup or commands. Drop it by `expires_at_ms` on the host's Linux boot clock, within 30 seconds of the proposal. A scope change, replacement database or lost route requires a fresh session. Idle hosts must keep polling.
 6. Only an independent owner action can `confirm` the pending seal. A correction or new input replaces the pending proposal. The worker resolves the exact change again inside the write transaction. Successful edits rotate the scope. Replaying the most recent identical save frame returns the receipt without another write. Altered replay closes the session. After an uncertain outcome, reopen and inspect **Last change** and the current value. The last 32 changes per project contain receipt metadata only. The newest entry may refer to another change.
-7. On lock, device removal, revocation or loss of privacy, stop capture, interrupt presentation, erase queued output and close both descriptors. No durable device grants are issued. A fast stop or emergency control belongs to the trusted host. Never translate an unsolicited transcript, model output or device event into privileged approval.
+7. A host should treat `stop_requested`, `resume_requested` and `no_run` as final answers to the pending item and say only what they state. `resume_requested` means a worker was started. It does not mean the run passed or is still going. The resumed worker receives the session's `HOME`, `XDG_DATA_HOME` and `PATH` when they are set and nothing else from the session.
+8. On lock, device removal, revocation or loss of privacy, stop capture, interrupt presentation, erase queued output and close both descriptors. No durable device grants are issued. A fast stop or emergency control belongs to the trusted host. Never translate an unsolicited transcript, model output or device event into privileged approval.
 
 The [glasses host](../scripts/formation_controls/wearable_host.py) is a reference integration for an authenticated local relay. Supply a stable opaque object for exactly one owner, device, house and private route. Invalidate the object on every route change. Send one literal caption or readback section at a time. AR uses up to 64 characters per section and screenless readback uses up to 96. A real device completion callback must acknowledge each section. A repeated section requires a new acknowledgement. A separate owner action after the final section can confirm. If the review expires, request it again. Keep mute, dismiss and stop accessible independently. The reference never synthesizes speech or opens a network connection.
 
@@ -139,11 +160,12 @@ python3 -B scripts/verify_phase_two.py --text-only
 python3 -B scripts/check_fresh_vm.py
 python3 -B scripts/check_controls_contention.py --worker ./result/bin/formation-local
 python3 -B scripts/check_controls_expiry.py --worker ./result/bin/formation-local
+python3 -B scripts/check_controls.py --runs
 nix build .#voice-test-tools -o result-voice-tools
 python3 -IB scripts/check_controls_voice.py ./result-controls ./result-voice-tools
 ```
 
-The [contention test](../scripts/check_controls_contention.py) confirms two different proposed edits against the same revision at once. It checks the surviving value and receipt after each race. The separate [ten-minute expiry test](../scripts/check_controls_expiry.py) uses the real boot clock and production timeouts. It covers an edit delayed across expiry, untrusted input during idle and an active owner at the absolute deadline. The [broker and simulated wearable tests](../scripts/check_controls.py) include malformed packets, privilege limits, interrupted output, revocation, replay, changes from another window, older databases, deletion and a stopped fixture stream. To check an actual previous build, pass `--previous /path/to/version-30/bin/formation-local` and `--worker /path/to/new/bin/formation-local` to that script in an isolated environment. The [desktop](../scripts/check_controls_ui.py) and [AT-SPI](../scripts/check_controls_a11y.py) use disposable profiles. The separate [voice check](../scripts/check_controls_voice.py) uses a pinned public speech excerpt, a virtual input and a device-free namespace. It exercises both headless hosts, the disposable example with and without microphone access, a button-only desktop save and keyboard controls for recording and discarding. See the [run record](benchmarks/2026-12-24/controls-verification.json) for results and limitations.
+The [contention test](../scripts/check_controls_contention.py) confirms two different proposed edits against the same revision at once. It checks the surviving value and receipt after each race. The separate [ten-minute expiry test](../scripts/check_controls_expiry.py) uses the real boot clock and production timeouts. It covers an edit delayed across expiry, untrusted input during idle and an active owner at the absolute deadline. The [broker and simulated wearable tests](../scripts/check_controls.py) include malformed packets, privilege limits, interrupted output, revocation, replay, changes from another window, older databases, deletion and a stopped fixture stream. With `--runs` the same script reads, stops and resumes a scripted run on a synthetic repository. That part places checks in systemd user scopes, so it runs outside the offline namespace in the suite's `runner` group. To check an actual previous build, pass `--previous /path/to/version-30/bin/formation-local` and `--worker /path/to/new/bin/formation-local` to that script in an isolated environment. The [desktop](../scripts/check_controls_ui.py) and [AT-SPI](../scripts/check_controls_a11y.py) use disposable profiles. The separate [voice check](../scripts/check_controls_voice.py) uses a pinned public speech excerpt, a virtual input and a device-free namespace. It exercises both headless hosts, the disposable example with and without microphone access, a button-only desktop save and keyboard controls for recording and discarding. See the [run record](benchmarks/2026-12-24/controls-verification.json) for results and limitations.
 
 ### Local measurements
 

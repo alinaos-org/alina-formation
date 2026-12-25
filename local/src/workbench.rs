@@ -715,6 +715,88 @@ pub fn run() -> Result<()> {
     })
 }
 
+/// One development run as a private voice or glasses session may read it,
+/// with the sentence every other surface speaks for it.
+pub(crate) struct Glance {
+    pub run: RunView,
+    pub say: String,
+    /// When the run last changed, in UTC.
+    pub changed: String,
+}
+
+/// The ledger for a private session. A profile that never linked a
+/// repository has no run, and reading must not create a ledger for it.
+fn session_ledger() -> Result<Option<Connection>> {
+    if !Store::private_root()?
+        .join("workbench.sqlite3")
+        .try_exists()?
+    {
+        return Ok(None);
+    }
+    ledger().map(Some)
+}
+
+/// A private session's read of one project. With no run named, this is the
+/// project's most recently updated run that is working, waiting or stopped,
+/// or else its latest run. A named run must belong to the project.
+pub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let id: Option<String> = match run {
+        Some(id) => db
+            .query_row(
+                "SELECT id FROM runs WHERE id=? AND project=?",
+                params![id, project],
+                |r| r.get(0),
+            )
+            .optional()?,
+        None => db
+            .query_row(
+                "SELECT id FROM runs WHERE project=?
+                 ORDER BY state IN ('working','waiting','stopped') DESC,updated DESC,id LIMIT 1",
+                [project],
+                |r| r.get(0),
+            )
+            .optional()?,
+    };
+    let Some(id) = id else {
+        return Ok(None);
+    };
+    let view = View::Run {
+        run: Box::new(cycle::view(&db, &id)?),
+    };
+    let say = say(&view);
+    let View::Run { run } = view else {
+        return Ok(None);
+    };
+    let changed = db.query_row("SELECT datetime(?,'unixepoch')", [run.updated], |r| {
+        r.get(0)
+    })?;
+    Ok(Some(Glance {
+        run: *run,
+        say,
+        changed,
+    }))
+}
+
+/// A private session's stop request for one run of one project. `false` when
+/// that run is not working, so nothing was asked. `true` reports the request
+/// only. Read the run to learn what ended.
+pub(crate) fn halt(project: i64, run: &str) -> Result<bool> {
+    let Some(mut db) = session_ledger()? else {
+        return Ok(false);
+    };
+    if !db
+        .prepare("SELECT 1 FROM runs WHERE id=? AND project=? AND state='working'")?
+        .exists(params![run, project])?
+    {
+        return Ok(false);
+    }
+    cycle::halt(&mut db, run, &mut |_| {})?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -25,9 +25,11 @@ GROUPS = {
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
     # Needs the user's systemd service manager to enforce limits on checks.
-    "runner": "runner cycle runs_ui",
+    "runner": "runner cycle runs_ui controls_runs",
     "replay": "evaluation",
 }
+# A part of another check that needs a different environment from the rest.
+PARTS = {"controls_runs": ("controls", "--runs")}
 
 
 def run(name, group, text_only=False):
@@ -36,7 +38,8 @@ def run(name, group, text_only=False):
         / ("result-a11y" if group == "accessibility" or name == "runs_ui" else "result-tools")
         / "bin/python3"
     )
-    test = ROOT / f"scripts/check_{name}.py"
+    script, *part = PARTS.get(name, (name,))
+    test = ROOT / f"scripts/check_{script}.py"
     with tempfile.TemporaryDirectory(prefix="formation-test-") as empty:
         env = {
             "HOME": empty,
@@ -44,7 +47,7 @@ def run(name, group, text_only=False):
             "LANG": "C.UTF-8",
             "PATH": os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p)),
         }
-        command = [str(python), "-Bu", str(test)]
+        command = [str(python), "-Bu", str(test), *part]
         if text_only and name == "accessibility":
             env["FORMATION_TEXT_CHECK_ONLY"] = "1"
         if name in {"goals", "goals_ui", "controls"}:
@@ -87,7 +90,8 @@ def run(name, group, text_only=False):
         # Nix store query service outside the nested namespace.
         # The runner and cycle tests place each check in a systemd user scope,
         # which the nested namespace cannot reach. Their checks have no network.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "runs_ui"}:
+        # The same holds for the part of the session check that resumes a run.
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "runs_ui", "controls_runs"}:
             command = [
                 "unshare",
                 "-Un",

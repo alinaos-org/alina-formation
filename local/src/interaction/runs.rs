@@ -1,0 +1,295 @@
+//! Three controls for the selected project's development run: read where it
+//! stands, ask it to stop and continue the checks its owner already granted.
+//! A session never starts a run, answers one, reaches a model, spends or
+//! publishes. A stop is a request. A resume is one separate worker that this
+//! session starts and never waits for.
+use super::{intent::plain, library::Available, *};
+use crate::{
+    bench::{self, RunState, RunView},
+    snapshot, workbench,
+};
+use std::{
+    io::Write,
+    os::unix::process::CommandExt,
+    process::{Command, Stdio},
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Status,
+    Stop,
+    Resume,
+}
+
+/// The exact run its owner was shown.
+struct Reviewed {
+    run: String,
+    mark: String,
+}
+
+pub(super) struct Control {
+    kind: Kind,
+    reviewed: Option<Reviewed>,
+}
+
+/// What a confirmation is bound to. A working run keeps moving while its
+/// owner reads the card, so a stop names the run alone. A resume also names
+/// where the run stood. Every transition adds a journal line, so any change
+/// since the card makes the confirmation stale.
+fn mark(kind: Kind, run: &RunView) -> Answer<String> {
+    let place = (kind == Kind::Resume).then(|| {
+        (
+            run.state.code(),
+            run.stage.code(),
+            run.attempt,
+            run.step,
+            run.updated,
+            run.journal.len(),
+        )
+    });
+    let action = match kind {
+        Kind::Status => "status",
+        Kind::Stop => "stop",
+        Kind::Resume => "resume",
+    };
+    Ok(snapshot::hash(
+        &serde_json::to_vec(&(action, &run.id, place)).available()?,
+    ))
+}
+
+/// Only a run with no worker can be continued. One that waits needs a reply,
+/// which no session can give.
+fn resumable(run: &RunView) -> bool {
+    run.state == RunState::Stopped || (run.state == RunState::Working && !run.active)
+}
+
+/// The one request a session can send a detached worker.
+fn request(run: &str) -> Answer<Vec<u8>> {
+    let mut line = serde_json::to_vec(&bench::Request {
+        v: bench::VERSION,
+        action: bench::Action::Resume {
+            run: run.to_owned(),
+        },
+    })
+    .available()?;
+    line.push(b'\n');
+    Ok(line)
+}
+
+/// Start this same program as a workbench worker for one resume. It gets one
+/// request line, three variables and no descriptor of this session. It has
+/// its own process group, so it outlives the session and the session never
+/// waits for it. Its results are in the run's journal.
+fn start(run: &str) -> Answer<()> {
+    let line = request(run)?;
+    let mut worker = Command::new(std::env::current_exe().available()?);
+    worker
+        .arg("--workbench")
+        .env_clear()
+        .envs(
+            ["HOME", "XDG_DATA_HOME", "PATH"]
+                .into_iter()
+                .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
+        )
+        .current_dir("/")
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    // SAFETY: one async-signal-safe system call between fork and exec. The
+    // owner and input sockets are already replaced as descriptors 0 and 1.
+    // This keeps anything else the host passed in away from a check.
+    unsafe {
+        worker.pre_exec(|| {
+            let (first, last): (libc::c_uint, libc::c_uint) = (3, libc::c_uint::MAX);
+            if libc::syscall(
+                libc::SYS_close_range,
+                first,
+                last,
+                libc::CLOSE_RANGE_CLOEXEC,
+            ) != 0
+            {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let mut worker = worker.spawn().available()?;
+    let sent = worker
+        .stdin
+        .take()
+        .ok_or(Reason::Unavailable)
+        .and_then(|mut input| input.write_all(&line).available());
+    // Collect its exit status whenever it comes. Nothing reads the outcome.
+    let _ = std::thread::Builder::new()
+        .name("formation-resume".into())
+        .spawn(move || {
+            let _ = worker.wait();
+        });
+    sent
+}
+
+impl Control {
+    pub fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            reviewed: None,
+        }
+    }
+
+    /// The card for the selected project's run, and a binding when it asks
+    /// for a confirmation. `None` when there is no run to act on.
+    pub fn present(&mut self, project: i64) -> Answer<Option<(Card, Option<String>)>> {
+        self.reviewed = None;
+        let found = workbench::glance(project, None).available()?;
+        let run = found.as_ref().map(|g| &g.run);
+        match self.kind {
+            Kind::Status => {}
+            Kind::Stop if run.is_some_and(|r| r.state == RunState::Working) => {}
+            Kind::Resume if run.is_some_and(resumable) => {}
+            Kind::Resume
+                if run
+                    .is_some_and(|r| matches!(r.state, RunState::Working | RunState::Waiting)) =>
+            {
+                return Err(Reason::Unchanged);
+            }
+            Kind::Stop | Kind::Resume => return Ok(None),
+        }
+        let card = prepare::run(self.kind, found.as_ref());
+        // The same plain-text rule as every other card, whatever built it.
+        // The note is the workbench's own sentence, so it is held to it too.
+        let texts = card.fields.iter().map(|part| part.text.as_str());
+        for text in texts.chain([card.note.as_str()]) {
+            if !text.is_empty() {
+                plain(text, 420, false)?;
+            }
+        }
+        let binding = match (self.kind, run) {
+            (Kind::Stop | Kind::Resume, Some(run)) => {
+                let mark = mark(self.kind, run)?;
+                self.reviewed = Some(Reviewed {
+                    run: run.id.clone(),
+                    mark: mark.clone(),
+                });
+                Some(mark)
+            }
+            _ => None,
+        };
+        Ok(Some((card, binding)))
+    }
+
+    /// Act on the reviewed run, never on whichever run is newest now.
+    pub fn confirm(self, project: i64, live: impl Fn() -> Answer<()>) -> Answer<Reply> {
+        let seen = self.reviewed.ok_or(Reason::Stale)?;
+        match self.kind {
+            Kind::Status => Err(Reason::Denied),
+            Kind::Stop => {
+                live()?;
+                if workbench::halt(project, &seen.run).available()? {
+                    Ok(Reply::StopRequested)
+                } else {
+                    Ok(Reply::NoRun)
+                }
+            }
+            Kind::Resume => {
+                let now = workbench::glance(project, Some(&seen.run))
+                    .available()?
+                    .ok_or(Reason::Stale)?;
+                if !resumable(&now.run) || mark(Kind::Resume, &now.run)? != seen.mark {
+                    return Err(Reason::Stale);
+                }
+                live()?;
+                start(&seen.run)?;
+                Ok(Reply::ResumeRequested)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
+    RunView {
+        id: "0123456789abcdef".repeat(2),
+        project: 1,
+        space: "a".repeat(32),
+        goal: "Add a triple function.".into(),
+        state,
+        stage,
+        attempt: 1,
+        policy: bench::Policy::default(),
+        simulated: false,
+        active: false,
+        halting: false,
+        ask: None,
+        step: 3,
+        criteria: None,
+        criteria_digest: String::new(),
+        table: vec![],
+        journal: vec![],
+        created: 0,
+        updated: 100,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fixture as run, *};
+    use crate::bench::{Stage, Step};
+
+    #[test]
+    fn a_resume_is_bound_to_where_the_run_stood_and_a_stop_to_the_run() {
+        let stopped = run(RunState::Stopped, Stage::Test);
+        let resume = mark(Kind::Resume, &stopped).unwrap();
+        let stop = mark(Kind::Stop, &stopped).unwrap();
+        assert_ne!(resume, stop);
+        let changes: [fn(&mut RunView); 7] = [
+            |r| r.id = "f".repeat(32),
+            |r| r.state = RunState::Working,
+            |r| r.stage = Stage::Evaluate,
+            |r| r.attempt = 2,
+            |r| r.step = 4,
+            |r| r.updated = 101,
+            |r| {
+                r.journal.push(Step {
+                    seq: 1,
+                    stage: Stage::Test,
+                    summary: "Resumed.".into(),
+                    at: 100,
+                })
+            },
+        ];
+        for (n, change) in changes.into_iter().enumerate() {
+            let mut moved = run(RunState::Stopped, Stage::Test);
+            change(&mut moved);
+            assert_ne!(mark(Kind::Resume, &moved).unwrap(), resume, "{n}");
+            // Progress alone never makes a stop stale. Another run does.
+            assert_eq!(mark(Kind::Stop, &moved).unwrap() == stop, n > 0, "{n}");
+        }
+    }
+
+    #[test]
+    fn only_a_run_without_a_worker_resumes() {
+        let mut working = run(RunState::Working, Stage::Test);
+        assert!(resumable(&working) && resumable(&run(RunState::Stopped, Stage::Test)));
+        working.active = true;
+        assert!(!resumable(&working));
+        for state in [RunState::Waiting, RunState::Verified, RunState::Unverified] {
+            assert!(!resumable(&run(state, Stage::Propose)));
+        }
+    }
+
+    #[test]
+    fn the_detached_worker_gets_one_resume_line_and_nothing_else() {
+        let id = "0123456789abcdef".repeat(2);
+        assert_eq!(
+            request(&id).unwrap(),
+            format!("{{\"v\":1,\"action\":{{\"action\":\"resume\",\"run\":\"{id}\"}}}}\n")
+                .into_bytes()
+        );
+        // Unreviewed controls cannot be confirmed.
+        for kind in [Kind::Status, Kind::Stop, Kind::Resume] {
+            let unseen = Control::new(kind).confirm(1, || Ok(()));
+            assert!(matches!(unseen, Err(Reason::Stale)));
+        }
+    }
+}

@@ -41,7 +41,7 @@ Choose **AR glasses** and **Edit goals**, open a private session, then choose **
 
 For your personal library use `./result/bin/formation-desktop --controls` or **Ctrl+Shift+G** from Develop. To add push-to-talk English input, build `nix build .#voice -o result-controls` and run `./result-controls/bin/formation-desktop --controls`. Select **Voice**, start a private session and choose **Listen once**. The default microphone stays off until requested. The voice package includes a local model. No account or provider is used. The Logbook example keeps the microphone disconnected by default. To try voice in Logbook without opening your own library, run `python3 -IB scripts/preview_goals.py ./result-controls --controls --allow-microphone`. Check your default PipeWire input first.
 
-See the [command list, permissions, keyboard controls and integration guide](docs/48-project-controls.md). These sessions can manage projects and goals or request a stream interruption. They cannot start models, spend money or release software.
+See the [command list, permissions, keyboard controls and integration guide](docs/48-project-controls.md). These sessions can manage projects and goals, request a stream interruption and [read, stop or resume a development run](docs/48-project-controls.md#development-runs). They cannot start a run or a model, spend money or release software.
 
 ## Develop a project inside Formation
 
