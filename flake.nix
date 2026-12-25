@@ -123,6 +123,53 @@
         cargoLock.lockFile = ./local/Cargo.lock;
         meta.mainProgram = "formation-local";
       };
+      # The owner's grant for developing Formation's own worker inside the
+      # workbench: the pinned toolchain's whole closure, the vendored crates
+      # and the checks Formation may run on a private copy of this repository.
+      # It grants no network, no credentials and nothing from a home folder.
+      selfRunner = let
+        tools = with pkgs; [ cargo rustc clippy rustfmt stdenv.cc stdenv.cc.bintools python3 bash coreutils ];
+        cargoCheck = name: seconds: args: {
+          inherit name;
+          argv = [ "cargo" ] ++ args;
+          cache = "kept";
+          limits = { inherit seconds; memory_mib = 8192; tasks = 2048; cpus = 8; output_kib = 1024; disk_mib = 8192; };
+        };
+        manifest = [ "--manifest-path" "local/Cargo.toml" ];
+      in pkgs.runCommand "formation-self-runner.json" {
+        __structuredAttrs = true;
+        exportReferencesGraph.closure = tools ++ [ localWorker.cargoDeps ];
+        runner = {
+          schema = "formation.runner/1";
+          path = map (tool: "${pkgs.lib.getBin tool}/bin") tools;
+          env = {
+            CARGO_TARGET_DIR = "/cache/target";
+            CARGO_NET_OFFLINE = "true";
+            CARGO_TERM_COLOR = "never";
+          };
+          files.".cargo/config.toml" = ''
+            [source.crates-io]
+            replace-with = "pinned"
+            [source.pinned]
+            directory = "${localWorker.cargoDeps}"
+          '';
+          checks = [
+            (cargoCheck "worker-tests" 1800 ([ "test" "--locked" "--offline" ] ++ manifest))
+            (cargoCheck "worker-lint" 1800
+              ([ "clippy" "--locked" "--offline" "--all-targets" ] ++ manifest ++ [ "--" "-D" "warnings" ]))
+            (cargoCheck "worker-format" 120 ([ "fmt" "--check" ] ++ manifest))
+          ];
+        };
+      } ''
+        ${pkgs.python3}/bin/python3 - "$NIX_ATTRS_JSON_FILE" > "$out" <<'PYTHON'
+        import json, sys
+        with open(sys.argv[1]) as file:
+            attrs = json.load(file)
+        runner = attrs["runner"]
+        runner["roots"] = sorted(entry["path"] for entry in attrs["closure"])
+        json.dump(runner, sys.stdout, indent=2, sort_keys=True)
+        PYTHON
+      '';
       notices = pkgs.runCommand "formation-native-notices" {
         nativeBuildInputs = [ pkgs.python3 ];
       } ''
@@ -336,6 +383,7 @@
         '';
         source-bundle = sourceBundle;
         local-worker = localWorker;
+        self-runner = selfRunner;
         # Linux only. No Apple SDK, credentials, network or remote execution.
         pocket-check = pkgs.runCommand "formation-pocket-check" {
           nativeBuildInputs = [ pkgs.swift pkgs.rubyPackages.xcodeproj pkgs.python3 ];

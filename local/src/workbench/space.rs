@@ -17,7 +17,21 @@ use std::{
 
 const STALE: &str = "This change was written against an older checkpoint. Read the copy again.";
 const MISSING: &str = "This private copy no longer exists. Open the project again.";
-const BUSY: &str = "Another operation is using this private copy. Try again when it finishes.";
+pub(super) const BUSY: &str =
+    "Another operation is using this private copy. Try again when it finishes.";
+
+/// A refusal that is the change's own fault. Anything else is a fault in
+/// the workbench, and a development run does not charge it to an attempt.
+#[derive(Debug)]
+pub(super) struct Unfit(String);
+
+impl std::fmt::Display for Unfit {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Unfit {}
 
 pub(super) fn home() -> Result<PathBuf> {
     let path = Store::private_root()?.join("workbench");
@@ -409,7 +423,8 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
     }
     wanted.sort_unstable();
     wanted.dedup();
-    let modes = plan(change, &entries(&dir, &space.head, &wanted)?)?;
+    let modes =
+        plan(change, &entries(&dir, &space.head, &wanted)?).map_err(|e| Unfit(e.to_string()))?;
     let at = now();
     let import = stream(change, &modes, at);
     Call::new(&["fast-import", "--quiet", "--force", "--done"])
@@ -418,7 +433,7 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
         .input(&import)
         .seconds(120)
         .run()
-        .map_err(|_| "Git refused this change. Check the file paths.")?;
+        .map_err(|_| Unfit("Git refused this change. Check the file paths.".into()))?;
     let names = String::from_utf8(
         Call::new(&[
             "rev-parse",
@@ -440,7 +455,7 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
         return Err("Git returned an unexpected checkpoint.".into());
     }
     if tree == before {
-        return Err("This change leaves every file as it was.".into());
+        return Err(Unfit("This change leaves every file as it was.".into()).into());
     }
     // The ledger moves first. A crash before the tree is updated is repaired
     // by the restore that begins the next operation.
@@ -612,6 +627,32 @@ pub(super) fn files(db: &Connection, id: &str, folder: String, page: u32) -> Res
         total,
         names: names[start..(start + PAGE).min(total)].to_vec(),
     })
+}
+
+/// Every file name at the current checkpoint, up to the inventory limit, and
+/// how many there are in all. Names that are not plain paths are left out.
+pub(super) fn inventory(db: &Connection, id: &str) -> Result<(Vec<String>, usize)> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let out = Call::new(&["ls-tree", "-r", "-z", "--name-only", &space.head])
+        .space(&dir)
+        .env(COPY)
+        .limit(8 * 1024 * 1024)
+        .run()
+        .map_err(|_| "This copy has too many files to list.")?;
+    let mut names = vec![];
+    let mut total = 0;
+    for item in out.split(|c| *c == 0).filter(|i| !i.is_empty()) {
+        total += 1;
+        if names.len() < MAX_INVENTORY
+            && let Ok(name) = std::str::from_utf8(item)
+            && valid_path(name).is_ok()
+        {
+            names.push(name.to_owned());
+        }
+    }
+    Ok((names, total))
 }
 
 pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {

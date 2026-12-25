@@ -96,6 +96,22 @@ fn saved(db: &Connection, project: i64) -> Result<Option<Saved>> {
     }))
 }
 
+/// The grant's digest and the checks it names, for a development run.
+pub(super) fn grant(db: &Connection, project: i64) -> Result<Option<(String, Vec<Granted>)>> {
+    Ok(saved(db, project)?.map(|s| {
+        let checks = s.runner.checks.into_iter();
+        (
+            s.digest,
+            checks
+                .map(|c| Granted {
+                    name: c.name,
+                    argv: c.argv,
+                })
+                .collect(),
+        )
+    }))
+}
+
 pub(super) fn view(db: &Connection, project: i64) -> Result<View> {
     Ok(match saved(db, project)? {
         Some(s) => View::Runner {
@@ -1148,7 +1164,30 @@ fn leftovers(dir: &Path) -> Option<usize> {
     Some(out.split(|c| *c == 0).filter(|i| !i.is_empty()).count())
 }
 
-fn record(db: &Connection, row: i64) -> Result<Record> {
+/// The newest finished result of this check at the copy's current checkpoint
+/// under the current grant, if it ran to an end of its own. A stopped,
+/// interrupted or refused check measured nothing and is never reused.
+pub(super) fn known(db: &Connection, id: &str, name: &str) -> Result<Option<Record>> {
+    let space = space::load(db, id)?;
+    let Some(saved) = saved(db, space.project)? else {
+        return Ok(None);
+    };
+    let Some(check) = saved.runner.checks.iter().find(|c| c.name == name) else {
+        return Ok(None);
+    };
+    let command = snapshot::hash(&serde_json::to_vec(&(&saved.digest, check, &space.head))?);
+    let row: Option<i64> = db
+        .query_row(
+            "SELECT id FROM checks WHERE space=? AND command=? AND settled=1
+             AND outcome IN ('passed','failed','timed_out','limit') ORDER BY id DESC LIMIT 1",
+            params![id, command],
+            |r| r.get(0),
+        )
+        .optional()?;
+    row.map(|row| record(db, row)).transpose()
+}
+
+pub(super) fn record(db: &Connection, row: i64) -> Result<Record> {
     let mut found = records(db, "id=?", row.to_string())?;
     found
         .pop()

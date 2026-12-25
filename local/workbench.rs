@@ -7,6 +7,14 @@ use std::collections::BTreeMap;
 
 pub const VERSION: u8 = 1;
 pub const RUNNER_SCHEMA: &str = "formation.runner/1";
+pub const CRITERIA_SCHEMA: &str = "formation.criteria/1";
+pub const SCRIPT_SCHEMA: &str = "formation.script/1";
+pub const EVIDENCE_SCHEMA: &str = "formation.evidence/1";
+/// File names offered when a run asks which files matter.
+pub const MAX_INVENTORY: usize = 2000;
+/// Files a run may read as evidence, and their combined size.
+pub const MAX_EVIDENCE_FILES: usize = 24;
+pub const MAX_EVIDENCE_BYTES: usize = 512 * 1024;
 /// Bytes of combined output kept with each result. The rest is counted only.
 pub const OUTPUT_TAIL: usize = 64 * 1024;
 pub const CHANGE_SCHEMA: &str = "formation.change/1";
@@ -134,6 +142,495 @@ pub enum Action {
     Stop {
         space: String,
     },
+    /// Start a development run toward a goal in a new private copy. With a
+    /// script, every reply is synthetic and the run is marked simulated.
+    Begin {
+        project: i64,
+        goal: String,
+        #[serde(default)]
+        policy: Policy,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        script: Option<Box<Script>>,
+    },
+    Run {
+        run: String,
+    },
+    Runs {
+        project: i64,
+    },
+    /// Answer the request a waiting run is showing.
+    Reply {
+        run: String,
+        reply: Box<Reply>,
+    },
+    /// Continue a run that was stopped or lost its worker.
+    Resume {
+        run: String,
+    },
+    /// Ask a working run to stop at the next safe point.
+    Halt {
+        run: String,
+    },
+    Evidence {
+        run: String,
+    },
+    Discard {
+        run: String,
+        confirmed: bool,
+    },
+}
+
+/// The thirteen stages of a development run, in order.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    Understand,
+    Inspect,
+    Evidence,
+    Criteria,
+    Propose,
+    Apply,
+    Test,
+    Evaluate,
+    Defects,
+    Correct,
+    Compare,
+    Preserve,
+    Prepare,
+}
+
+impl Stage {
+    pub const ALL: [Self; 13] = [
+        Self::Understand,
+        Self::Inspect,
+        Self::Evidence,
+        Self::Criteria,
+        Self::Propose,
+        Self::Apply,
+        Self::Test,
+        Self::Evaluate,
+        Self::Defects,
+        Self::Correct,
+        Self::Compare,
+        Self::Preserve,
+        Self::Prepare,
+    ];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Understand => "understand",
+            Self::Inspect => "inspect",
+            Self::Evidence => "evidence",
+            Self::Criteria => "criteria",
+            Self::Propose => "propose",
+            Self::Apply => "apply",
+            Self::Test => "test",
+            Self::Evaluate => "evaluate",
+            Self::Defects => "defects",
+            Self::Correct => "correct",
+            Self::Compare => "compare",
+            Self::Preserve => "preserve",
+            Self::Prepare => "prepare",
+        }
+    }
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.code() == code)
+    }
+    /// A short phrase for speech and cards.
+    pub fn doing(self) -> &'static str {
+        match self {
+            Self::Understand => "understanding the goal",
+            Self::Inspect => "inspecting the repository",
+            Self::Evidence => "selecting evidence",
+            Self::Criteria => "defining acceptance criteria",
+            Self::Propose => "waiting for a proposed change",
+            Self::Apply => "applying the change to the private copy",
+            Self::Test => "building and testing",
+            Self::Evaluate => "getting an independent evaluation",
+            Self::Defects => "listing regressions and defects",
+            Self::Correct => "asking for a correction",
+            Self::Compare => "comparing with the original",
+            Self::Preserve => "preserving the patch and evidence",
+            Self::Prepare => "preparing the result for integration",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RunState {
+    /// Formation is doing deterministic work, or was when its worker was lost.
+    Working,
+    /// A request is waiting for a reply.
+    Waiting,
+    Stopped,
+    /// Every frozen check passed and the patch is preserved.
+    Verified,
+    /// The attempts ran out. The copy is back at its frozen starting point.
+    Unverified,
+}
+
+impl RunState {
+    pub const ALL: [Self; 5] = [
+        Self::Working,
+        Self::Waiting,
+        Self::Stopped,
+        Self::Verified,
+        Self::Unverified,
+    ];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Working => "working",
+            Self::Waiting => "waiting",
+            Self::Stopped => "stopped",
+            Self::Verified => "verified",
+            Self::Unverified => "unverified",
+        }
+    }
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.code() == code)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewRule {
+    Off,
+    /// An independent opinion is recorded beside the results. It changes
+    /// nothing else.
+    Advisory,
+    /// A rejection is a defect, and a run is verified only when someone other
+    /// than the proposer accepts it. An opinion can block a result. It can
+    /// never turn a failed check into a pass.
+    #[default]
+    Required,
+}
+
+/// The owner's bounds on one run. Nothing a reply says can widen them.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields, default)]
+pub struct Policy {
+    /// Proposed changes a run may try, including corrections.
+    pub attempts: u32,
+    pub max_files: u32,
+    pub max_bytes: u32,
+    /// Folders or files a change may touch. Empty means the whole repository.
+    pub allow: Vec<String>,
+    /// Folders or files no change may touch.
+    pub deny: Vec<String>,
+    pub review: ReviewRule,
+}
+
+impl Default for Policy {
+    fn default() -> Self {
+        Self {
+            attempts: 3,
+            max_files: 16,
+            max_bytes: 256 * 1024,
+            allow: vec![],
+            deny: vec![],
+            review: ReviewRule::Required,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Before {
+    Passes,
+    Fails,
+    Any,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Expect {
+    /// A check the owner's runner grants.
+    pub check: String,
+    /// What this check does before the change. A criterion that claims to
+    /// measure the goal must fail first.
+    pub before: Before,
+}
+
+/// What success means, fixed before any implementation is proposed. Every
+/// named check must pass afterwards. The tests and protected paths cannot be
+/// touched by a later change.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Criteria {
+    pub schema: String,
+    pub statement: String,
+    pub expect: Vec<Expect>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tests: Vec<Edit>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub protect: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    Accept,
+    Reject,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Excerpt {
+    pub path: String,
+    pub text: String,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Granted {
+    pub name: String,
+    pub argv: Vec<String>,
+}
+
+/// Why the last attempt did not stand. Output is untrusted text.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Feedback {
+    /// `check`, `refused` or `review`.
+    pub kind: String,
+    pub name: String,
+    pub detail: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output: String,
+}
+
+/// One check before and after the change.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Row {
+    pub check: String,
+    pub expected_before: Before,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<Outcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<Outcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_millis: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_millis: Option<u64>,
+    /// Ledger rows of the two results, for the full record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_result: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_result: Option<i64>,
+}
+
+/// What a run needs from a person or a model before it can continue. A
+/// reply is a proposal. Formation checks it and decides.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum Ask {
+    Evidence {
+        goal: String,
+        files: Vec<String>,
+        truncated: bool,
+    },
+    Criteria {
+        goal: String,
+        evidence: Vec<Excerpt>,
+        checks: Vec<Granted>,
+    },
+    Change {
+        goal: String,
+        evidence: Vec<Excerpt>,
+        criteria: Box<Criteria>,
+        attempt: u32,
+        attempts: u32,
+        feedback: Vec<Feedback>,
+    },
+    Review {
+        goal: String,
+        criteria: Box<Criteria>,
+        patch: String,
+        results: Vec<Row>,
+        /// Who proposed the change. The reviewer must be someone else.
+        author: String,
+    },
+}
+
+impl Ask {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Evidence { .. } => "evidence",
+            Self::Criteria { .. } => "criteria",
+            Self::Change { .. } => "change",
+            Self::Review { .. } => "review",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "answer", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Answer {
+    Evidence {
+        paths: Vec<String>,
+    },
+    Criteria {
+        criteria: Box<Criteria>,
+    },
+    /// The run supplies the format and the parent checkpoint itself.
+    Change {
+        summary: String,
+        edits: Vec<Edit>,
+    },
+    Review {
+        verdict: Verdict,
+        #[serde(default)]
+        findings: Vec<String>,
+    },
+    Decline {
+        reason: String,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Reply {
+    /// The request this answers. A reply to an older request is refused.
+    pub step: i64,
+    /// Who answered: a person, a role or a model. Recorded, never trusted.
+    pub by: String,
+    pub answer: Answer,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Scripted {
+    pub by: String,
+    pub answer: Answer,
+}
+
+/// Recorded replies for tests and demonstrations. A run driven by a script
+/// is always labelled simulated.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Script {
+    pub schema: String,
+    pub replies: Vec<Scripted>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Step {
+    pub seq: i64,
+    pub stage: Stage,
+    /// One plain sentence. No source text.
+    pub summary: String,
+    pub at: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RunView {
+    pub id: String,
+    pub project: i64,
+    pub space: String,
+    pub goal: String,
+    pub state: RunState,
+    pub stage: Stage,
+    pub attempt: u32,
+    pub policy: Policy,
+    /// True when replies come from a recorded script, never a live model.
+    pub simulated: bool,
+    /// False while `working` means the worker was lost. Resume continues.
+    pub active: bool,
+    pub halting: bool,
+    /// The request waiting for a reply, with the step number to answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<Box<Ask>>,
+    pub step: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub criteria: Option<Box<Criteria>>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub criteria_digest: String,
+    pub table: Vec<Row>,
+    pub journal: Vec<Step>,
+    pub created: i64,
+    pub updated: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RunBrief {
+    pub id: String,
+    pub goal: String,
+    pub state: RunState,
+    pub stage: Stage,
+    pub simulated: bool,
+    pub updated: i64,
+}
+
+/// Everything needed to review a finished run without trusting its summary.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Bundle {
+    pub schema: String,
+    pub run: String,
+    pub goal: String,
+    pub state: RunState,
+    pub simulated: bool,
+    pub repository: String,
+    pub base: String,
+    pub head: String,
+    pub runner_digest: String,
+    pub criteria: Option<Box<Criteria>>,
+    pub criteria_digest: String,
+    pub policy: Policy,
+    /// Deterministic results. These alone decide whether a run is verified.
+    pub table: Vec<Row>,
+    pub results: Vec<Record>,
+    /// Opinions from reviewers. Recorded apart from the results.
+    pub opinions: Vec<Opinion>,
+    /// Who answered each request.
+    pub authors: Vec<Author>,
+    /// Every proposed change, including those that did not stand.
+    pub attempts: Vec<Attempt>,
+    pub journal: Vec<Step>,
+    pub files: Vec<Touched>,
+    pub patch: String,
+    pub patch_sha256: String,
+    /// Whether the linked checkout has left the commit this run started
+    /// from, read when the evidence is requested. Absent when unreadable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Standing {
+    /// Outside policy or the frozen criteria, or not applicable. Nothing ran.
+    Refused,
+    /// A frozen check did not pass.
+    Failed,
+    /// The checks passed and a required reviewer rejected it.
+    Rejected,
+    Verified,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Attempt {
+    pub attempt: u32,
+    pub by: String,
+    pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkpoint: Option<String>,
+    pub standing: Standing,
+    pub reason: String,
+    /// The checks after this change. Empty when nothing ran.
+    pub table: Vec<Row>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Opinion {
+    pub attempt: u32,
+    pub by: String,
+    pub verdict: Verdict,
+    pub findings: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Author {
+    pub step: i64,
+    pub request: String,
+    pub by: String,
 }
 
 /// Ceilings for one check and everything it starts.
@@ -404,6 +901,19 @@ pub enum View {
         /// for the running check. Read its result to learn what ended.
         requested: bool,
     },
+    Run {
+        run: Box<RunView>,
+    },
+    Runs {
+        project: i64,
+        runs: Vec<RunBrief>,
+    },
+    Evidence {
+        bundle: Box<Bundle>,
+    },
+    Discarded {
+        run: String,
+    },
 }
 
 /// Newline-delimited output. `say` is one short sentence suitable for speech
@@ -423,6 +933,13 @@ pub enum Event {
         check: String,
         seconds: u64,
         output_bytes: u64,
+    },
+    /// A development run moved on. `say` is one plain sentence.
+    Stage {
+        v: u8,
+        run: String,
+        stage: Stage,
+        say: String,
     },
     Error {
         message: String,
@@ -641,9 +1158,144 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// True when `path` is `rule` itself or lies beneath the folder `rule`.
+pub fn covers(rule: &str, path: &str) -> bool {
+    path == rule
+        || path
+            .strip_prefix(rule)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+fn rules(list: &[String]) -> bool {
+    list.len() <= 64 && list.iter().all(|r| valid_path(r).is_ok())
+}
+
+pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
+    if !(1..=8).contains(&policy.attempts)
+        || !(1..=MAX_EDITS as u32).contains(&policy.max_files)
+        || !(1..=MAX_CHANGE_BYTES as u32).contains(&policy.max_bytes)
+        || !rules(&policy.allow)
+        || !rules(&policy.deny)
+    {
+        return Err(
+            "A run allows 1 to 8 attempts within the supported change size, with plain paths.",
+        );
+    }
+    Ok(())
+}
+
+pub fn validate_criteria(criteria: &Criteria) -> Result<(), &'static str> {
+    if criteria.schema != CRITERIA_SCHEMA {
+        return Err("Unknown criteria format.");
+    }
+    if criteria.statement.trim().is_empty()
+        || criteria.statement.len() > 2000
+        || criteria.statement.chars().any(|c| hidden(c) && c != '\n')
+    {
+        return Err("State the criteria in up to 2000 plain characters.");
+    }
+    if criteria.expect.is_empty() || criteria.expect.len() > 16 {
+        return Err("Criteria name between 1 and 16 checks.");
+    }
+    let mut names: Vec<&str> = vec![];
+    for expect in &criteria.expect {
+        if !valid_check_name(&expect.check) || names.contains(&expect.check.as_str()) {
+            return Err("Criteria name each check once.");
+        }
+        names.push(&expect.check);
+    }
+    if !rules(&criteria.protect) {
+        return Err("Protected paths must be plain relative paths.");
+    }
+    if !criteria.tests.is_empty() {
+        // The same limits as any change. The parent is filled in later.
+        validate_change(&Change {
+            schema: CHANGE_SCHEMA.into(),
+            parent: "0".repeat(40),
+            summary: "Acceptance tests".into(),
+            edits: criteria.tests.clone(),
+        })?;
+    }
+    Ok(())
+}
+
+/// A label for who answered: short, plain and on one line.
+pub fn valid_label(by: &str) -> bool {
+    !by.is_empty() && by.len() <= 80 && by.trim() == by && !by.chars().any(hidden)
+}
+
+pub fn valid_goal(goal: &str) -> bool {
+    !goal.trim().is_empty() && goal.len() <= 4000 && !goal.chars().any(|c| hidden(c) && c != '\n')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rules_cover_a_path_and_everything_beneath_it() {
+        assert!(covers("tests", "tests"));
+        assert!(covers("tests", "tests/unit/a.rs"));
+        assert!(!covers("tests", "tests2/a.rs"));
+        assert!(!covers("tests/a.rs", "tests/a.rs.bak"));
+        assert!(!covers("src/lib.rs", "src"));
+    }
+
+    #[test]
+    fn criteria_and_policy_are_bounded() {
+        let good = Criteria {
+            schema: CRITERIA_SCHEMA.into(),
+            statement: "Doubling saturates at the largest value.".into(),
+            expect: vec![Expect {
+                check: "unit".into(),
+                before: Before::Fails,
+            }],
+            tests: vec![Edit::Write {
+                path: "tests/saturate.py".into(),
+                text: "assert True\n".into(),
+                executable: None,
+            }],
+            protect: vec!["tests".into()],
+        };
+        assert_eq!(validate_criteria(&good), Ok(()));
+        type Spoil = Box<dyn Fn(&mut Criteria)>;
+        let cases: Vec<Spoil> = vec![
+            Box::new(|c| c.schema = "formation.criteria/2".into()),
+            Box::new(|c| c.statement = "  ".into()),
+            Box::new(|c| c.expect.clear()),
+            Box::new(|c| c.expect.push(c.expect[0].clone())),
+            Box::new(|c| c.expect[0].check = "Unit Tests".into()),
+            Box::new(|c| c.protect.push("../outside".into())),
+            Box::new(|c| {
+                c.tests = vec![Edit::Write {
+                    path: ".git/hooks/pre-commit".into(),
+                    text: String::new(),
+                    executable: None,
+                }]
+            }),
+        ];
+        for (i, spoil) in cases.iter().enumerate() {
+            let mut c = good.clone();
+            spoil(&mut c);
+            assert!(validate_criteria(&c).is_err(), "case {i}");
+        }
+        assert_eq!(validate_policy(&Policy::default()), Ok(()));
+        for attempts in [0, 9] {
+            let policy = Policy {
+                attempts,
+                ..Default::default()
+            };
+            assert!(validate_policy(&policy).is_err());
+        }
+        assert!(valid_label("role: reviewer") && !valid_label(" padded") && !valid_label(""));
+        assert!(valid_goal("Make doubling safe.\nKeep the API.") && !valid_goal("\u{202e}"));
+        for stage in Stage::ALL {
+            assert_eq!(Stage::parse(stage.code()), Some(stage));
+        }
+        for state in RunState::ALL {
+            assert_eq!(RunState::parse(state.code()), Some(state));
+        }
+    }
 
     fn runner() -> Runner {
         let root = format!("/nix/store/{}-cargo-1.99.1", "a".repeat(32));

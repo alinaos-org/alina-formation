@@ -1,0 +1,682 @@
+"""Drive development runs from a goal to a verified patch, and prove the limits.
+
+Every repository, profile, reply and result here is synthetic. No model,
+account or network is used. Replies come from recorded scripts, which Formation
+labels simulated, or from this test acting as a person. Like the runner check,
+this needs the user's systemd service manager and unprivileged user namespaces,
+so it runs outside the offline test namespace.
+"""
+
+import glob
+import hashlib
+import json
+import os
+import shutil
+import signal
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKER = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "result") / "bin/formation-local"
+GIT = str(Path(shutil.which("git")).resolve())
+STAGES = [
+    "understand",
+    "inspect",
+    "evidence",
+    "criteria",
+    "propose",
+    "apply",
+    "test",
+    "evaluate",
+    "defects",
+    "correct",
+    "compare",
+    "preserve",
+    "prepare",
+]
+
+CALC = "def double(n):\n    return n + n\n"
+UNIT = """import sys
+import unittest
+
+sys.path.insert(0, "src")
+import calc
+
+
+class Doubling(unittest.TestCase):
+    def test_double(self):
+        self.assertEqual(calc.double(4), 8)
+"""
+TRIPLE_TEST = """import sys
+import unittest
+
+sys.path.insert(0, "src")
+import calc
+
+
+class Tripling(unittest.TestCase):
+    def test_triple(self):
+        self.assertEqual(calc.triple(4), 12)
+        self.assertEqual(calc.triple(-1), -3)
+"""
+WEAK_TEST = "import unittest\n"
+GOOD = CALC + "\n\ndef triple(n):\n    return 3 * n\n"
+WRONG = CALC + "\n\ndef triple(n):\n    return n + n\n"
+BROKEN = "def double(n)\n    return n + n\n"
+# Sleeps on every odd run in one copy, so a test can interrupt a known check.
+SOAK = r"""
+import pathlib, time
+count = pathlib.Path("/cache/count")
+n = int(count.read_text()) + 1 if count.exists() else 1
+count.write_text(str(n))
+print("soak", n, flush=True)
+if n % 2:
+    time.sleep(600)
+"""
+GOAL = "Add a triple function that returns three times its input."
+
+
+def git(root, *args):
+    return subprocess.run(
+        [GIT, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", *args],
+        cwd=root,
+        env={"HOME": str(root.parent), "PATH": os.environ.get("PATH", ""), "GIT_CONFIG_GLOBAL": "/dev/null"},
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+
+
+def exchange(env, action):
+    run = subprocess.run(
+        [WORKER, "--workbench"],
+        input=json.dumps({"v": 1, "action": action}).encode(),
+        env=env,
+        capture_output=True,
+        timeout=240,
+        check=False,
+    )
+    return run.returncode, [json.loads(line) for line in run.stdout.splitlines()]
+
+
+def spoken(say):
+    assert say and len(say) < 300 and "/" not in say and "\n" not in say, say
+
+
+def call(env, **action):
+    """One request. Returns its view and the stage lines sent while it worked."""
+    code, events = exchange(env, action)
+    assert code == 0 and events, (code, events)
+    *before, event = events
+    assert event["event"] == "view" and event["v"] == 1, event
+    assert all(e["event"] in ("progress", "stage") for e in before), before
+    spoken(event["say"])
+    stages = [e for e in before if e["event"] == "stage"]
+    for stage in stages:
+        assert stage["stage"] in STAGES, stage
+        spoken(stage["say"])
+    view = event["view"]
+    return view["run"] if view["kind"] == "run" else view, stages, event["say"]
+
+
+def ask(env, **action):
+    return call(env, **action)[0]
+
+
+def refuse(env, needle, **action):
+    code, events = exchange(env, action)
+    assert code == 1 and events[-1]["event"] == "error", events
+    assert needle in events[-1]["message"], (needle, events[-1]["message"])
+
+
+def limits(**changed):
+    base = {"seconds": 60, "memory_mib": 512, "tasks": 64, "cpus": 2, "output_kib": 256, "disk_mib": 64}
+    return {**base, **changed}
+
+
+def scopes():
+    uid = os.getuid()
+    return set(
+        glob.glob(f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/app.slice/formation-check-*.scope")
+    )
+
+
+STARTED = []
+
+
+def start(env, **action):
+    worker = subprocess.Popen(
+        [WORKER, "--workbench"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        env=env,
+    )
+    worker.stdin.write(json.dumps({"v": 1, "action": action}).encode())
+    worker.stdin.close()
+    STARTED.append(worker)
+    return worker
+
+
+def wait_for(condition, what, seconds=30):
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, f"timed out waiting for {what}"
+        time.sleep(0.05)
+
+
+def write(path, text):
+    return {"edit": "write", "path": path, "text": text}
+
+
+def reply(env, run, step, by, **answer):
+    return call(env, action="reply", run=run, reply={"step": step, "by": by, "answer": answer})
+
+
+def criteria(expect, tests=(), protect=(), statement="calc.triple(n) returns 3 * n for whole numbers."):
+    return {
+        "schema": "formation.criteria/1",
+        "statement": statement,
+        "expect": [{"check": check, "before": before} for check, before in expect],
+        "tests": list(tests),
+        "protect": list(protect),
+    }
+
+
+def scripted(*replies):
+    return {"schema": "formation.script/1", "replies": [{"by": by, "answer": answer} for by, answer in replies]}
+
+
+EVIDENCE = {"answer": "evidence", "paths": ["src/calc.py", "tests/test_calc.py"]}
+TRIPLE = {
+    "answer": "criteria",
+    "criteria": criteria(
+        [("unit", "fails"), ("syntax", "passes")],
+        tests=[write("tests/test_triple.py", TRIPLE_TEST)],
+        protect=["tests"],
+    ),
+}
+
+
+def change(text, summary="Add triple", path="src/calc.py"):
+    return {"answer": "change", "summary": summary, "edits": [write(path, text)]}
+
+
+def test(home):
+    data = home / "data"
+    env = {"HOME": str(home), "XDG_DATA_HOME": str(data), "LANG": "C.UTF-8", "PATH": "/nonexistent"}
+    source = home / "projects/calculator"
+    (source / "src").mkdir(parents=True)
+    (source / "tests").mkdir()
+    (source / "src/calc.py").write_text(CALC)
+    (source / "tests/test_calc.py").write_text(UNIT)
+    (source / "README.md").write_text("# Calculator\n")
+    git(source, "init", "-q", "-b", "main")
+    git(source, "add", "-A")
+    git(source, "commit", "-q", "-m", "First")
+    first = git(source, "rev-parse", "HEAD").strip()
+
+    subprocess.run(
+        [WORKER],
+        input=b'{"v":1,"command":{"op":"create_project","name":"Calculator"}}\n',
+        env=env,
+        capture_output=True,
+        check=True,
+    )
+    with sqlite3.connect(data / "formation/chats.sqlite3") as db:
+        [(project,)] = db.execute("SELECT id FROM projects WHERE name='Calculator'")
+    ask(env, action="link", project=project, root=str(source))
+    ledger = data / "formation/workbench.sqlite3"
+
+    def rows(sql, *args):
+        with sqlite3.connect(ledger) as db:
+            return db.execute(sql, args).fetchall()
+
+    # A run needs the owner's runner first, and a bounded goal and policy.
+    refuse(env, "Save a runner", action="begin", project=project, goal=GOAL)
+    tools = ROOT / "result-tools/bin"
+    found = ask(
+        {**env, "PATH": os.pathsep.join([str(tools), os.environ.get("PATH", "")])},
+        action="toolchain",
+        programs=["python3", "sh", "env"],
+    )
+    assert not found["missing"], found
+    runner = {
+        "schema": "formation.runner/1",
+        "roots": found["roots"],
+        "path": found["path"],
+        "checks": [
+            {
+                "name": "unit",
+                "argv": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q"],
+                "limits": limits(),
+            },
+            {
+                "name": "syntax",
+                "argv": ["python3", "-B", "-c", "import ast; ast.parse(open('src/calc.py').read())"],
+                "limits": limits(),
+            },
+            {"name": "soak", "argv": ["python3", "-B", "-c", SOAK], "cache": "kept", "limits": limits(seconds=120)},
+        ],
+    }
+    grant = ask(env, action="save_runner", project=project, previous=0, runner=runner)
+    assert grant["revision"] == 1, grant
+    refuse(env, "4000 plain characters", action="begin", project=project, goal="  ")
+    refuse(env, "4000 plain characters", action="begin", project=project, goal="Flip \u202e this")
+    refuse(env, "1 to 8 attempts", action="begin", project=project, goal=GOAL, policy={"attempts": 0})
+    refuse(env, "1 to 8 attempts", action="begin", project=project, goal=GOAL, policy={"deny": ["../x"]})
+    refuse(env, "Invalid workbench request", action="begin", project=project, goal=GOAL, policy={"budget": 9})
+    refuse(
+        env,
+        "Unknown script format",
+        action="begin",
+        project=project,
+        goal=GOAL,
+        script={"schema": "formation.script/2", "replies": []},
+    )
+    assert rows("SELECT count(*) FROM runs") == [(0,)] and rows("SELECT count(*) FROM spaces") == [(0,)]
+    baseline_scopes = scopes()
+
+    # ---- A scripted run: every reply is recorded, so the run is simulated.
+    # It recovers from a wrong change and from an attempt to weaken its tests.
+    view, stages, say = call(
+        env,
+        action="begin",
+        project=project,
+        goal=GOAL,
+        policy={"attempts": 3},
+        script=scripted(
+            ("script: scout", EVIDENCE),
+            ("script: planner", TRIPLE),
+            ("script: builder", change(WRONG)),
+            ("script: builder", change(WEAK_TEST, "Relax the test", "tests/test_triple.py")),
+            ("script: builder", change(GOOD)),
+            ("script: builder", {"answer": "review", "verdict": "accept"}),
+            ("script: reviewer", {"answer": "review", "verdict": "accept", "findings": ["Small and tested."]}),
+        ),
+    )
+    assert view["state"] == "verified" and view["stage"] == "prepare" and view["attempt"] == 3, view
+    assert view["simulated"] is True and "simulated" in say and "verified" in say, say
+    assert view["active"] is False and view["halting"] is False and "ask" not in view, view
+    done = view["id"]
+    seen = [s["stage"] for s in stages]
+    assert sorted(set(seen), key=STAGES.index) == STAGES, seen
+    # Each stage first appears in order.
+    assert [s for i, s in enumerate(seen) if s not in seen[:i]] == STAGES, seen
+    assert [s["stage"] for s in view["journal"]] == seen, "the journal differs from what was said"
+    assert [s["seq"] for s in view["journal"]] == list(range(1, len(seen) + 1))
+    lines = [s["summary"] for s in view["journal"]]
+    assert any("Refused attempt 2. It touches a path the frozen criteria protect." == line for line in lines), lines
+    assert any(line.startswith("Attempt 1 does not stand. 1 check does not pass.") for line in lines), lines
+    assert any("A recorded reply was refused. A change cannot be reviewed by whoever proposed it." == l for l in lines)
+    assert lines[-1].startswith("Verified.") and "still at the commit this run started from" in lines[-1], lines[-1]
+    table = {row["check"]: row for row in view["table"]}
+    assert table["unit"]["before"] == "failed" and table["unit"]["after"] == "passed", table
+    assert table["syntax"]["before"] == "passed" and table["syntax"]["after"] == "passed", table
+    assert view["criteria"]["protect"] == ["tests"] and len(view["criteria_digest"]) == 64, view["criteria"]
+
+    bundle = ask(env, action="evidence", run=done)["bundle"]
+    assert bundle["schema"] == "formation.evidence/1" and bundle["simulated"] is True, bundle["schema"]
+    assert bundle["state"] == "verified" and bundle["base"] == first and bundle["moved"] is False, bundle["base"]
+    assert bundle["runner_digest"] == grant["digest"] and bundle["criteria_digest"] == view["criteria_digest"]
+    assert [a["standing"] for a in bundle["attempts"]] == ["failed", "refused", "verified"], bundle["attempts"]
+    assert [a["by"] for a in bundle["attempts"]] == ["script: builder"] * 3
+    assert bundle["attempts"][1]["table"] == [] and "checkpoint" not in bundle["attempts"][1]
+    assert [o["by"] for o in bundle["opinions"]] == ["script: reviewer"], bundle["opinions"]
+    assert [(a["request"], a["by"]) for a in bundle["authors"]] == [
+        ("evidence", "script: scout"),
+        ("criteria", "script: planner"),
+        ("change", "script: builder"),
+        ("change", "script: builder"),
+        ("change", "script: builder"),
+        ("review", "script: reviewer"),
+    ], bundle["authors"]
+    # Deterministic results: the baseline, the failed attempt and the last.
+    outcomes = [(r["name"], r["outcome"]) for r in bundle["results"]]
+    assert outcomes == [
+        ("unit", "failed"),
+        ("syntax", "passed"),
+        ("unit", "failed"),
+        ("syntax", "passed"),
+        ("unit", "passed"),
+        ("syntax", "passed"),
+    ], outcomes
+    assert "AttributeError" in bundle["results"][0]["output"], bundle["results"][0]["output"]
+    assert "12" in bundle["results"][2]["output"], bundle["results"][2]["output"]
+    assert len({r["checkpoint"] for r in bundle["results"]}) == 3, "results are not tied to three checkpoints"
+    assert sorted(f["path"] for f in bundle["files"]) == ["src/calc.py", "tests/test_triple.py"], bundle["files"]
+    assert hashlib.sha256(bundle["patch"].encode()).hexdigest() == bundle["patch_sha256"]
+    assert "return 3 * n" in bundle["patch"] and "+    return n + n" not in bundle["patch"]
+
+    # Independent validation outside Formation: the preserved patch applies
+    # to a fresh clone of the original and makes its tests pass there.
+    clone = home / "clone"
+    git(home, "clone", "-q", str(source), str(clone))
+    before = subprocess.run(
+        [str(tools / "python3"), "-B", "-m", "unittest", "discover", "-s", "tests", "-q"],
+        cwd=clone,
+        capture_output=True,
+    )
+    assert before.returncode == 0, "the original fixture fails its own tests"
+    (home / "run.patch").write_text(bundle["patch"])
+    git(clone, "apply", "--index", str(home / "run.patch"))
+    after = subprocess.run(
+        [str(tools / "python3"), "-B", "-m", "unittest", "discover", "-s", "tests", "-v"],
+        cwd=clone,
+        capture_output=True,
+        text=True,
+    )
+    assert after.returncode == 0 and "test_triple" in after.stderr, after.stderr
+    # The linked repository itself was only read.
+    assert git(source, "rev-parse", "HEAD").strip() == first and git(source, "status", "--porcelain") == ""
+    assert (source / "src/calc.py").read_text() == CALC and not (source / "tests/test_triple.py").exists()
+
+    # A finished run cannot be resumed, and only the run moves its copy.
+    refuse(env, "has finished", action="resume", run=done)
+    space = view["space"]
+    head = ask(env, action="space", space=space)["space"]["head"]
+    for action in (
+        {"action": "apply", "space": space, "change": {"schema": "formation.change/1", "parent": head, "summary": "x", "edits": [write("a", "b")]}},
+        {"action": "rollback", "space": space, "checkpoint": head},
+        {"action": "check", "space": space, "name": "unit"},
+        {"action": "close", "space": space, "confirmed": True},
+    ):
+        refuse(env, "A development run owns this copy", **action)
+    assert "return 3 * n" in ask(env, action="read", space=space, path="src/calc.py")["text"]
+
+    # ---- A run answered by a person, one worker process per step. It is
+    # killed during a check, stopped during another and resumed both times.
+    view, stages, say = call(
+        env, action="begin", project=project, goal=GOAL, policy={"attempts": 2, "allow": ["src"], "deny": ["src/vendor"]}
+    )
+    live = view["id"]
+    assert view["state"] == "waiting" and view["stage"] == "evidence" and view["simulated"] is False, view
+    assert "simulated" not in say and "which files matter" in say, say
+    assert [s["stage"] for s in stages] == ["understand", "inspect"], stages
+    request = view["ask"]
+    assert request["ask"] == "evidence" and request["goal"] == GOAL and request["truncated"] is False, request
+    assert request["files"] == ["README.md", "src/calc.py", "tests/test_calc.py"], request["files"]
+    step = view["step"]
+
+    def waiting(expected):
+        current = ask(env, action="run", run=live)
+        assert current["state"] == "waiting" and current["step"] == expected, current
+        return current
+
+    def bad(needle, at, by, **answer):
+        refuse(env, needle, action="reply", run=live, reply={"step": at, "by": by, "answer": answer})
+
+    bad("no longer waiting", step + 1, "owner", **EVIDENCE)
+    bad("does not answer the open request", step, "owner", **change(GOOD))
+    bad("80 plain characters", step, " owner", **EVIDENCE)
+    bad("not in the copy", step, "owner", answer="evidence", paths=["src/missing.py"])
+    bad("at most 24 files", step, "owner", answer="evidence", paths=["src/calc.py"] * 25)
+    bad("Invalid workbench request", step, "owner", answer="evidence", paths=[], extra=True)
+    waiting(step)
+    view, _, say = reply(env, live, step, "owner", **EVIDENCE)
+    assert view["state"] == "waiting" and view["stage"] == "criteria" and view["step"] == step + 1, view
+    assert "needs acceptance criteria" in say, say
+    request = view["ask"]
+    assert [e["path"] for e in request["evidence"]] == ["src/calc.py", "tests/test_calc.py"], request["evidence"]
+    assert request["evidence"][0]["text"] == CALC
+    assert request["evidence"][0]["sha256"] == hashlib.sha256(CALC.encode()).hexdigest()
+    assert [c["name"] for c in request["checks"]] == ["unit", "syntax", "soak"], request["checks"]
+    step += 1
+
+    tests = [write("tests/test_triple.py", TRIPLE_TEST)]
+    bad("no check named lint", step, "owner", answer="criteria", criteria=criteria([("lint", "passes")]))
+    bad("Unknown criteria format", step, "owner", answer="criteria", criteria={**criteria([("unit", "any")]), "schema": "x"})
+    bad("each check once", step, "owner", answer="criteria", criteria=criteria([("unit", "any"), ("unit", "any")]))
+    bad("between 1 and 16 checks", step, "owner", answer="criteria", criteria=criteria([]))
+    hook = [write(".git/hooks/pre-commit", "#!/bin/sh\n")]
+    code, events = exchange(
+        env,
+        {
+            "action": "reply",
+            "run": live,
+            "reply": {"step": step, "by": "owner", "answer": {"answer": "criteria", "criteria": criteria([("unit", "any")], hook)}},
+        },
+    )
+    assert code == 1 and events[-1]["event"] == "error", events
+    waiting(step)
+    assert ask(env, action="patch", space=view["space"])["files"] == [], "a refused proposal changed the copy"
+
+    # Criteria that claim the tests already pass do not hold on the original,
+    # so nothing is frozen and the copy returns to its start.
+    view, stages, _ = reply(
+        env, live, step, "owner", answer="criteria", criteria=criteria([("unit", "passes")], tests, ["tests"])
+    )
+    assert view["state"] == "waiting" and view["stage"] == "criteria" and view["step"] == step + 1, view
+    assert "criteria" not in view and view["table"] == [], view
+    assert any("did not hold before the change. Check unit failed." in s["say"] for s in stages), stages
+    assert ask(env, action="patch", space=view["space"])["files"] == [], "unfrozen tests stayed in the copy"
+    step += 1
+
+    # Valid criteria. The worker is killed while it measures the original.
+    count = data / "formation/workbench" / view["space"] / "cache/kept/count"
+    frozen = criteria([("unit", "fails"), ("soak", "any")], tests, ["tests"])
+    worker = start(env, action="reply", run=live, reply={"step": step, "by": "owner", "answer": {"answer": "criteria", "criteria": frozen}})
+    wait_for(lambda: count.exists() and count.read_text() == "1", "the first soak")
+    # The second criteria froze the same tests. When that gives the same
+    # checkpoint, the finished unit result is reused and not run again.
+    ran = rows("SELECT name,outcome FROM checks WHERE space=? ORDER BY id", view["space"])
+    assert ran[-1] == ("soak", "running") and ran[:-1] in ([("unit", "failed")], [("unit", "failed")] * 2), ran
+    during, _, say = call(env, action="run", run=live)
+    assert during["state"] == "working" and during["active"] is True and during["stage"] == "criteria", during
+    assert "is defining acceptance criteria" in say, say
+    refuse(env, "already working", action="resume", run=live)
+    refuse(env, "already working", action="discard", run=live, confirmed=True)
+    refuse(env, "already working", action="reply", run=live, reply={"step": step, "by": "owner", "answer": EVIDENCE})
+    worker.send_signal(signal.SIGKILL)
+    worker.wait()
+    lost, _, say = call(env, action="run", run=live)
+    assert lost["state"] == "working" and lost["active"] is False, lost
+    assert "lost its worker" in say and "Resume continues" in say, say
+    assert lost["table"][0]["before"] == "failed" and "before" not in lost["table"][1], lost["table"]
+    digest = lost["criteria_digest"]
+
+    view, stages, say = call(env, action="resume", run=live)
+    assert view["state"] == "waiting" and view["stage"] == "propose" and view["criteria_digest"] == digest, view
+    assert stages[0]["say"] == "Resumed after the worker was lost.", stages
+    assert "needs a proposed change, attempt 1 of 2" in say, say
+    # The interrupted check measured nothing and ran again. The finished one
+    # was not repeated.
+    assert rows("SELECT name,outcome FROM checks WHERE space=? ORDER BY id", view["space"])[len(ran) - 1 :] == [
+        ("soak", "interrupted"),
+        ("soak", "passed"),
+    ]
+    assert count.read_text() == "2"
+    assert [(r["check"], r["before"]) for r in view["table"]] == [("unit", "failed"), ("soak", "passed")], view["table"]
+    request = view["ask"]
+    assert request["ask"] == "change" and request["attempt"] == 1 and request["attempts"] == 2, request
+    assert request["feedback"] == [] and request["criteria"] == view["criteria"], request
+    step = view["step"]
+    assert scopes() == baseline_scopes, "a killed worker left a scope"
+
+    # A good change. The run is stopped while its second check sleeps.
+    worker = start(env, action="reply", run=live, reply={"step": step, "by": "model: builder", "answer": change(GOOD)})
+    wait_for(lambda: count.read_text() == "3", "the third soak")
+    asked, _, say = call(env, action="halt", run=live)
+    assert asked["state"] == "working" and asked["halting"] is True and "is stopping after" in say, (asked, say)
+    assert worker.wait(timeout=30) == 0
+    events = [json.loads(line) for line in worker.stdout.read().splitlines()]
+    assert events[-1]["view"]["run"]["state"] == "stopped", events[-1]
+    assert events[-2]["say"] == "Check soak was stopped before it finished. Resume runs it again.", events[-2]
+    stopped, _, say = call(env, action="run", run=live)
+    assert stopped["state"] == "stopped" and stopped["halting"] is False and stopped["stage"] == "test", stopped
+    assert "is stopped while building and testing" in say, say
+    assert rows("SELECT outcome FROM checks WHERE space=? ORDER BY id DESC LIMIT 1", view["space"]) == [("stopped",)]
+    bad("no longer waiting", stopped["step"], "owner", **change(GOOD))
+    assert scopes() == baseline_scopes, "a stopped check left a scope"
+    # Stopping a stopped run changes nothing.
+    assert ask(env, action="halt", run=live)["state"] == "stopped"
+
+    view, stages, say = call(env, action="resume", run=live)
+    assert stages[0]["say"] == "Resumed." and view["state"] == "waiting" and view["stage"] == "evaluate", (stages, view)
+    assert "needs an independent review" in say, say
+    assert count.read_text() == "4"
+    assert [(r["check"], r["after"]) for r in view["table"]] == [("unit", "passed"), ("soak", "passed")], view["table"]
+    request = view["ask"]
+    assert request["ask"] == "review" and request["author"] == "model: builder", request
+    assert "return 3 * n" in request["patch"] and "test_triple" in request["patch"], request["patch"]
+    step = view["step"]
+
+    # The proposer cannot review its own change. A required reviewer's
+    # rejection sends the run back, even though every check passes.
+    bad("whoever proposed it", step, "model: builder", answer="review", verdict="accept")
+    bad("16 findings", step, "owner", answer="review", verdict="reject", findings=["x"] * 17)
+    waiting(step)
+    view, stages, say = reply(env, live, step, "owner", answer="review", verdict="reject", findings=["Handle floats too."])
+    assert view["state"] == "waiting" and view["stage"] == "propose" and view["attempt"] == 1, view
+    said = [s["say"] for s in stages]
+    assert "Attempt 1 does not stand. A required reviewer rejected it." in said, said
+    assert "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 2." in said, said
+    request = view["ask"]
+    assert request["attempt"] == 2 and request["feedback"] == [
+        {"kind": "review", "name": "owner", "detail": "Handle floats too."}
+    ], request["feedback"]
+    patch = ask(env, action="patch", space=view["space"])
+    assert [f["path"] for f in patch["files"]] == ["tests/test_triple.py"], "the rejected change stayed in the copy"
+    step = view["step"]
+
+    # The last attempt reaches outside the owner's folders, so nothing runs
+    # and the run ends unverified with the copy at its frozen checkpoint.
+    ran = rows("SELECT count(*) FROM checks WHERE space=?", view["space"])
+    view, stages, say = reply(env, live, step, "model: builder", **change("# notes\n", "Explain", "README.md"))
+    assert view["state"] == "unverified" and view["attempt"] == 2 and "ask" not in view, view
+    assert "nothing verified" in say, say
+    said = [s["say"] for s in stages]
+    assert said[0] == "Refused attempt 2. It touches a path outside the owner's allowed folders.", said
+    assert said[-1].startswith("All 2 attempts are used."), said
+    assert rows("SELECT count(*) FROM checks WHERE space=?", view["space"]) == ran, "a refused change was checked"
+    bundle = ask(env, action="evidence", run=live)["bundle"]
+    assert bundle["state"] == "unverified" and bundle["simulated"] is False, bundle["state"]
+    assert bundle["patch"] == "" and bundle["patch_sha256"] == "" and bundle["files"] == [], "an unverified patch was kept"
+    assert [(a["standing"], a["by"]) for a in bundle["attempts"]] == [
+        ("rejected", "model: builder"),
+        ("refused", "model: builder"),
+    ], bundle["attempts"]
+    assert [(o["by"], o["verdict"]) for o in bundle["opinions"]] == [("owner", "reject")], bundle["opinions"]
+    refuse(env, "has finished", action="resume", run=live)
+
+    # ---- The owner's bounds hold whatever a reply says.
+    def scripted_run(policy, *replies):
+        view, stages, _ = call(env, action="begin", project=project, goal=GOAL, policy=policy, script=scripted(*replies))
+        return view, [s["say"] for s in stages]
+
+    # A closed path, an oversized change and a change that alters nothing.
+    view, said = scripted_run(
+        {"attempts": 4, "deny": ["src/calc.py"], "max_files": 1, "max_bytes": 128, "review": "off"},
+        ("script: scout", EVIDENCE),
+        ("script: planner", {"answer": "criteria", "criteria": criteria([("syntax", "passes")])}),
+        ("script: builder", change(GOOD)),
+        ("script: builder", {"answer": "change", "summary": "Two", "edits": [write("a", "1"), write("b", "2")]}),
+        ("script: builder", change("x" * 129, "Big", "src/notes.txt")),
+        ("script: builder", {"answer": "decline", "reason": "Out of ideas."}),
+    )
+    assert view["state"] == "unverified" and view["attempt"] == 4, view
+    for needle in (
+        "Refused attempt 1. It touches a path the owner's policy closes.",
+        "Refused attempt 2. It changes 2 files. This run allows 1 to 1.",
+        "Refused attempt 3. It writes 129 bytes. This run allows 128.",
+        "Attempt 4 was declined.",
+    ):
+        assert needle in said, (needle, said)
+    assert rows("SELECT count(*) FROM checks WHERE space=?", view["space"]) == [(1,)], "a refused change was checked"
+
+    # Without a review a passing change is verified. A change that breaks a
+    # check that passed before is a regression, and an identical file is not
+    # a change at all.
+    view, said = scripted_run(
+        {"attempts": 3, "review": "off"},
+        ("script: scout", {"answer": "evidence", "paths": []}),
+        ("script: planner", TRIPLE),
+        ("script: builder", change(BROKEN)),
+        ("script: builder", change(CALC, "Nothing")),
+        ("script: builder", change(GOOD)),
+    )
+    assert view["state"] == "verified" and view["attempt"] == 3, (view["state"], said)
+    assert "Attempt 1 does not stand. 2 checks do not pass. 1 of them passed before the change." in said, said
+    assert "Attempt 2 could not be applied. This change leaves every file as it was." in said, said
+    assert "Every check passes. This run asks for no review." in said, said
+    bundle = ask(env, action="evidence", run=view["id"])["bundle"]
+    assert bundle["opinions"] == [] and [a["standing"] for a in bundle["attempts"]] == ["failed", "refused", "verified"]
+
+    # An advisory opinion is recorded and changes nothing.
+    view, said = scripted_run(
+        {"attempts": 1, "review": "advisory"},
+        ("script: scout", EVIDENCE),
+        ("script: planner", TRIPLE),
+        ("script: builder", change(GOOD)),
+        ("script: reviewer", {"answer": "review", "verdict": "reject", "findings": ["Prefer n * 3."]}),
+    )
+    assert view["state"] == "verified", (view["state"], said)
+    bundle = ask(env, action="evidence", run=view["id"])["bundle"]
+    assert [(o["by"], o["verdict"]) for o in bundle["opinions"]] == [("script: reviewer", "reject")], bundle["opinions"]
+
+    # Criteria that do not hold twice end the run with nothing changed.
+    vacuous = {"answer": "criteria", "criteria": criteria([("unit", "fails")])}
+    view, said = scripted_run({"attempts": 1}, ("script: scout", EVIDENCE), ("script: planner", vacuous), ("script: planner", vacuous))
+    assert view["state"] == "unverified" and view["attempt"] == 0, view
+    assert said[-1].endswith("Check unit passed. That was the second set. Nothing is verified."), said
+    assert ask(env, action="patch", space=view["space"])["files"] == []
+
+    # A script that runs out leaves the run waiting. Changing the owner's
+    # runner after the criteria are frozen stops the run until it is restored.
+    view, said = scripted_run({"attempts": 1, "review": "off"}, ("script: scout", EVIDENCE), ("script: planner", TRIPLE))
+    pinned = view["id"]
+    assert view["state"] == "waiting" and view["stage"] == "propose" and view["simulated"] is True, view
+    other = {**runner, "env": {"CHANGED": "yes"}}
+    assert ask(env, action="save_runner", project=project, previous=1, runner=other)["digest"] != grant["digest"]
+    view, stages, _ = reply(env, pinned, view["step"], "owner", **change(GOOD))
+    assert view["state"] == "stopped" and view["stage"] == "test", view
+    assert stages[-1]["say"].startswith("The runner changed after the criteria were frozen."), stages
+    view, stages, _ = call(env, action="resume", run=pinned)
+    assert view["state"] == "stopped" and stages[-1]["say"].startswith("The runner changed"), (view, stages)
+    assert ask(env, action="save_runner", project=project, previous=2, runner=runner)["digest"] == grant["digest"]
+    view, stages, _ = call(env, action="resume", run=pinned)
+    assert view["state"] == "verified", (view, stages)
+
+    # ---- The list, removal and the ledger.
+    listed = ask(env, action="runs", project=project)["runs"]
+    assert len(listed) == 7 and {r["id"] for r in listed} >= {done, live, pinned}, listed
+    assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 4, listed
+    assert sum(r["simulated"] for r in listed) == 6
+    assert rows("PRAGMA user_version") == [(3,)]
+    assert rows("SELECT count(*) FROM checks WHERE settled=0") == [(0,)]
+    refuse(env, "private copies", action="unlink", project=project, confirmed=True)
+    refuse(env, "Confirm removal", action="discard", run=done, confirmed=False)
+    refuse(env, "no longer exists", action="run", run="0" * 32)
+    refuse(env, "no longer exists", action="run", run="../" + "0" * 29)
+    spaces = data / "formation/workbench"
+    for brief in listed:
+        gone = ask(env, action="run", run=brief["id"])["space"]
+        assert (spaces / gone).is_dir()
+        ask(env, action="discard", run=brief["id"], confirmed=True)
+        assert not (spaces / gone).exists(), "a discarded run left its copy"
+    for table in ("runs", "steps", "spaces", "marks", "checks"):
+        assert rows(f"SELECT count(*) FROM {table}") == [(0,)], table
+    ask(env, action="unlink", project=project, confirmed=True)
+    assert git(source, "rev-parse", "HEAD").strip() == first and git(source, "status", "--porcelain") == ""
+    assert scopes() == baseline_scopes, "a check scope was left behind"
+
+
+if __name__ == "__main__":
+    home = Path(tempfile.mkdtemp(prefix="formation-cycle-"))
+    try:
+        test(home)
+    finally:
+        for worker in STARTED:
+            if worker.poll() is None:
+                worker.kill()
+        subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
+        shutil.rmtree(home, ignore_errors=True)
+    print(
+        "Scripted and answered runs reached verified patches through all thirteen stages. "
+        "Wrong, protected, oversized and out-of-policy changes were refused or rolled back. "
+        "A killed worker and a stopped check both resumed. The linked repository was only read."
+    )

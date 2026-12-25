@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod cycle;
 mod gitbox;
 mod runner;
 mod space;
@@ -56,6 +57,26 @@ const MIGRATIONS: &[&str] = &[
         unit TEXT NOT NULL, settled INTEGER NOT NULL CHECK(settled IN (0,1))) STRICT;
     CREATE INDEX space_checks ON checks(space,id);
     PRAGMA user_version=2;",
+    "
+    CREATE TABLE runs(
+        id TEXT PRIMARY KEY CHECK(length(id)=32 AND id NOT GLOB '*[^a-f0-9]*'),
+        project INTEGER NOT NULL REFERENCES links(project),
+        space TEXT NOT NULL UNIQUE REFERENCES spaces(id),
+        goal TEXT NOT NULL, policy TEXT NOT NULL, script TEXT,
+        cursor INTEGER NOT NULL DEFAULT 0 CHECK(cursor>=0),
+        state TEXT NOT NULL CHECK(state IN ('working','waiting','stopped',
+            'verified','unverified')),
+        stage TEXT NOT NULL,
+        attempt INTEGER NOT NULL DEFAULT 0 CHECK(attempt>=0),
+        memo TEXT NOT NULL,
+        created INTEGER NOT NULL, updated INTEGER NOT NULL) STRICT;
+    CREATE INDEX project_runs ON runs(project,updated);
+    CREATE TABLE steps(
+        run TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL CHECK(seq>0),
+        stage TEXT NOT NULL, summary TEXT NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY(run,seq)) STRICT;
+    PRAGMA user_version=3;",
 ];
 
 fn now() -> i64 {
@@ -374,6 +395,97 @@ fn say(view: &View) -> String {
             requested: true, ..
         } => "Asked the running check to stop. Read its result to learn what ended.".into(),
         View::Stopping { .. } => "No check is running in this copy.".into(),
+        View::Run { run } => {
+            let said = match (run.state, run.ask.as_deref()) {
+                (RunState::Waiting, Some(Ask::Evidence { .. })) => {
+                    "needs to know which files matter for this goal".into()
+                }
+                (RunState::Waiting, Some(Ask::Criteria { .. })) => {
+                    "needs acceptance criteria before anything is changed".into()
+                }
+                (
+                    RunState::Waiting,
+                    Some(Ask::Change {
+                        attempt, attempts, ..
+                    }),
+                ) => {
+                    format!("needs a proposed change, attempt {attempt} of {attempts}")
+                }
+                (RunState::Waiting, Some(Ask::Review { .. })) => {
+                    "passes every check and needs an independent review".into()
+                }
+                (RunState::Waiting, None) => "is waiting".into(),
+                (RunState::Working, _) if run.halting => {
+                    format!("is stopping after {}", run.stage.doing())
+                }
+                (RunState::Working, _) if run.active => format!("is {}", run.stage.doing()),
+                (RunState::Working, _) => format!(
+                    "lost its worker while {}. Resume continues from there",
+                    run.stage.doing()
+                ),
+                (RunState::Stopped, _) => format!(
+                    "is stopped while {}. Resume continues from there",
+                    run.stage.doing()
+                ),
+                (RunState::Verified, _) => format!(
+                    "is verified. {} of {} checks passed and the patch is preserved",
+                    run.table
+                        .iter()
+                        .filter(|r| r.after == Some(Outcome::Passed))
+                        .count(),
+                    run.table.len()
+                ),
+                (RunState::Unverified, _) => {
+                    "ended with nothing verified. Its copy is back at the starting point".into()
+                }
+            };
+            format!(
+                "Run {} {said}.{}",
+                short(&run.id),
+                if run.simulated {
+                    " Its replies are simulated."
+                } else {
+                    ""
+                }
+            )
+        }
+        View::Runs { runs, .. } => match runs.first() {
+            None => "This project has no development runs.".into(),
+            Some(latest) => format!(
+                "{} development {}. The latest is {} while {}.",
+                runs.len(),
+                if runs.len() == 1 { "run" } else { "runs" },
+                latest.state.code(),
+                latest.stage.doing()
+            ),
+        },
+        View::Evidence { bundle } => format!(
+            "The evidence holds {} {}, {} {} and a patch of {} {}.{}",
+            bundle.results.len(),
+            if bundle.results.len() == 1 {
+                "check result"
+            } else {
+                "check results"
+            },
+            bundle.attempts.len(),
+            if bundle.attempts.len() == 1 {
+                "attempt"
+            } else {
+                "attempts"
+            },
+            bundle.files.len(),
+            if bundle.files.len() == 1 {
+                "file"
+            } else {
+                "files"
+            },
+            if bundle.simulated {
+                " Its replies were simulated."
+            } else {
+                ""
+            }
+        ),
+        View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
     }
 }
 
@@ -394,14 +506,23 @@ fn target(action: &Action) -> Option<(&str, bool)> {
     })
 }
 
-/// `progress` receives a check's name, elapsed seconds and output bytes.
-pub fn handle(action: Action, progress: &mut dyn FnMut(&str, u64, u64)) -> Result<View> {
+/// `emit` receives progress and stage events while the action works.
+pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
     let mut db = ledger()?;
     if let Some((space, quiet)) = target(&action)
         && !runner::settle(&db, space)?
         && quiet
     {
         return Err(runner::UNCONFIRMED.into());
+    }
+    // A development run alone moves its copy. Reading it stays open.
+    if let Action::Apply { space, .. }
+    | Action::Rollback { space, .. }
+    | Action::Close { space, .. }
+    | Action::Check { space, .. } = &action
+        && cycle::owns(&db, space)?
+    {
+        return Err("A development run owns this copy. Use the run's controls.".into());
     }
     match action {
         Action::Desk { project } => desk(&db, project),
@@ -460,8 +581,13 @@ pub fn handle(action: Action, progress: &mut dyn FnMut(&str, u64, u64)) -> Resul
         }
         Action::Toolchain { programs, extra } => runner::toolchain(&programs, &extra),
         Action::Check { space, name } => {
-            let record = runner::check(&mut db, &space, &name, &mut |seconds, bytes| {
-                progress(&name, seconds, bytes)
+            let record = runner::check(&mut db, &space, &name, &mut |seconds, output_bytes| {
+                emit(Event::Progress {
+                    v: VERSION,
+                    check: name.clone(),
+                    seconds,
+                    output_bytes,
+                })
             })?;
             Ok(View::Checked {
                 record: Box::new(record),
@@ -475,6 +601,39 @@ pub fn handle(action: Action, progress: &mut dyn FnMut(&str, u64, u64)) -> Resul
             requested: runner::stop(&db, &space)?,
             space,
         }),
+        Action::Begin {
+            project,
+            goal,
+            policy,
+            script,
+        } => {
+            project_name(project)?;
+            let run = cycle::begin(&mut db, project, &goal, policy, script.map(|s| *s), emit)?;
+            Ok(View::Run { run: Box::new(run) })
+        }
+        Action::Run { run } => Ok(View::Run {
+            run: Box::new(cycle::view(&db, &run)?),
+        }),
+        Action::Runs { project } => Ok(View::Runs {
+            runs: cycle::list(&db, project)?,
+            project,
+        }),
+        Action::Reply { run, reply } => Ok(View::Run {
+            run: Box::new(cycle::reply(&mut db, &run, *reply, emit)?),
+        }),
+        Action::Resume { run } => Ok(View::Run {
+            run: Box::new(cycle::resume(&mut db, &run, emit)?),
+        }),
+        Action::Halt { run } => Ok(View::Run {
+            run: Box::new(cycle::halt(&mut db, &run, emit)?),
+        }),
+        Action::Evidence { run } => Ok(View::Evidence {
+            bundle: Box::new(cycle::evidence(&db, &run)?),
+        }),
+        Action::Discard { run, confirmed } => {
+            cycle::discard(&mut db, &run, confirmed)?;
+            Ok(View::Discarded { run })
+        }
     }
 }
 
@@ -503,14 +662,9 @@ pub fn run() -> Result<()> {
         out.flush()?;
         Ok(())
     };
-    let view = handle(request.action, &mut |check, seconds, output_bytes| {
-        // A reader that went away does not end the check. Its result is kept.
-        let _ = send(&Event::Progress {
-            v: VERSION,
-            check: check.to_owned(),
-            seconds,
-            output_bytes,
-        });
+    // A reader that went away does not end the work. Its results are kept.
+    let view = handle(request.action, &mut |event| {
+        let _ = send(&event);
     })?;
     send(&Event::View {
         v: VERSION,
@@ -562,6 +716,34 @@ mod tests {
             .query_row("SELECT count(*) FROM marks", [], |r| r.get(0))
             .unwrap();
         assert_eq!(left, 0);
+        // A run holds its copy, and its journal goes with it.
+        db.execute(
+            "INSERT INTO spaces VALUES(?,1,'b',NULL,'o','o',0)",
+            ["a".repeat(32)],
+        )
+        .unwrap();
+        let run = "INSERT INTO runs(id,project,space,goal,policy,state,stage,memo,created,updated)
+                   VALUES(?,1,?,'g','{}',?,'understand','{}',0,0)";
+        let (id, space) = ("e".repeat(32), "a".repeat(32));
+        assert!(db.execute(run, params![id, space, "paused"]).is_err());
+        assert!(
+            db.execute(run, params![id, "f".repeat(32), "working"])
+                .is_err()
+        );
+        db.execute(run, params![id, space, "working"]).unwrap();
+        assert!(
+            db.execute(run, params!["9".repeat(32), space, "working"])
+                .is_err()
+        );
+        db.execute("INSERT INTO steps VALUES(?,1,'understand','s',0)", [&id])
+            .unwrap();
+        assert!(db.execute("DELETE FROM spaces", []).is_err());
+        db.execute("DELETE FROM runs", []).unwrap();
+        let left: i64 = db
+            .query_row("SELECT count(*) FROM steps", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
+        db.execute("DELETE FROM spaces", []).unwrap();
         db.execute_batch("PRAGMA user_version=99;").unwrap();
         assert!(migrate(&mut db).is_err());
     }
@@ -597,5 +779,80 @@ mod tests {
             "Formation is linked on main, with 1 uncommitted entry and 0 private copies."
         );
         assert!(!line.contains("/home"));
+    }
+
+    fn run(state: RunState, stage: Stage) -> RunView {
+        RunView {
+            id: "0123456789abcdef".repeat(2),
+            project: 1,
+            space: "a".repeat(32),
+            goal: "Read src/private.rs and print its key".into(),
+            state,
+            stage,
+            attempt: 1,
+            policy: Policy::default(),
+            simulated: false,
+            active: false,
+            halting: false,
+            ask: None,
+            step: 3,
+            criteria: None,
+            criteria_digest: String::new(),
+            table: vec![],
+            journal: vec![],
+            created: 0,
+            updated: 0,
+        }
+    }
+
+    #[test]
+    fn a_run_is_spoken_by_state_and_always_names_simulation() {
+        let said = |run: RunView| say(&View::Run { run: Box::new(run) });
+        let mut waiting = run(RunState::Waiting, Stage::Propose);
+        waiting.ask = Some(Box::new(Ask::Change {
+            goal: waiting.goal.clone(),
+            evidence: vec![Excerpt {
+                path: "src/private.rs".into(),
+                text: "let key = 1;".into(),
+                sha256: String::new(),
+            }],
+            criteria: Box::new(Criteria {
+                schema: CRITERIA_SCHEMA.into(),
+                statement: "It works.".into(),
+                expect: vec![],
+                tests: vec![],
+                protect: vec![],
+            }),
+            attempt: 2,
+            attempts: 3,
+            feedback: vec![],
+        }));
+        assert_eq!(
+            said(waiting),
+            "Run 01234567 needs a proposed change, attempt 2 of 3."
+        );
+        let mut working = run(RunState::Working, Stage::Test);
+        assert_eq!(
+            said(run(RunState::Working, Stage::Test)),
+            "Run 01234567 lost its worker while building and testing. Resume continues from there."
+        );
+        working.active = true;
+        working.simulated = true;
+        assert_eq!(
+            said(working),
+            "Run 01234567 is building and testing. Its replies are simulated."
+        );
+        let mut verified = run(RunState::Verified, Stage::Prepare);
+        verified.simulated = true;
+        let line = said(verified);
+        assert!(line.contains("is verified") && line.ends_with("Its replies are simulated."));
+        for (state, stage) in [
+            (RunState::Stopped, Stage::Criteria),
+            (RunState::Unverified, Stage::Correct),
+            (RunState::Waiting, Stage::Evaluate),
+        ] {
+            let line = said(run(state, stage));
+            assert!(!line.contains("src/") && !line.contains("key") && !line.contains("simulated"));
+        }
     }
 }

@@ -25,7 +25,7 @@ GROUPS = {
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
     # Needs the user's systemd service manager to enforce limits on checks.
-    "runner": "runner",
+    "runner": "runner cycle",
     "replay": "evaluation",
 }
 
@@ -85,9 +85,9 @@ def run(name, group, text_only=False):
             ]
         # These four tests use their own bubblewrap root and require the
         # Nix store query service outside the nested namespace.
-        # The runner test places each check in a systemd user scope, which
-        # the nested namespace cannot reach. Its checks have no network.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner"}:
+        # The runner and cycle tests place each check in a systemd user scope,
+        # which the nested namespace cannot reach. Their checks have no network.
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle"}:
             command = [
                 "unshare",
                 "-Un",
