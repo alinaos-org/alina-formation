@@ -1,0 +1,298 @@
+{
+  "format": "formation-package-checks/v1",
+  "date": "2026-12-23",
+  "conditions": "Linux x86_64 on Nova. Disposable profiles and synthetic provider processes on private Wayland seats, plus host smoke. No inference against remote accounts. Local Qwen trials are separate.",
+  "sha256": {
+    "startup": "889e1e24cc30dbf38a5d5f7b6610280ab1e4072214024f0995b6f1236ffb286f",
+    "streams": "956179181aa9861cba8d9de2e2e4eec283f21d86014e976596f29a15eb2f1be5",
+    "dashboard": "f2ed888cace7c904b47a5b1977d97164de57ddf63b1ba7dd4dad9b45c2643756",
+    "all-rows": "e0c92905c0f2d1d29963317ab5a5982dee2303508cde3a6325226fa905770c75",
+    "paged": "e61e33e7c68f0553e2993d084310492cea5a97a0f15a3d2c3d710b23c6516d89",
+    "list-control": "0d16e1cf6b482e2aba53b14340bfe6b1eb0723b18e0dd9501d01df15ef0d04a6",
+    "library-pairs": "3ea1bbb12aa4b6b30b5b46566ebcf662be733375f7cc036ae17a41a94018082b",
+    "visibility": "ca1a589afa7cf44d5dfcdd69887e8c4825f656171e1bbd7278c6c70ede9cfe61",
+    "stalled-input": "d6c31ce857a39b0548744b9ddd9f77ef02d7c41595158e5a15397343185f4b34",
+    "formation-gpui": "47620a86d7be3028d2f4f7cdaa005fbe8b8db60444cba68eb55512a03dc2a826",
+    "formation-local": "df4500861a3177f15b8a20abcb19f9999112e1b3eebd6ee3dd5c11e60e21ef6c",
+    "all-rows-gpui": "fac5408fe04b645d8adf8ba4f329b9568d76a1ebe63e6f6846e96893beb8326f"
+  },
+  "nix_store": {
+    "formation-gpui": "/nix/store/xmis70xzr558g4kjlwra51gdkhxny2p1-formation-desktop-0.1.0",
+    "formation-local": "/nix/store/jzswr4rqj1v53dvalnx7qg4m7k1fw41m-formation-local-0.1.0"
+  },
+  "forced_offline_rebuild": "matched",
+  "rust_passed": {
+    "engine": 5,
+    "worker": 41,
+    "desktop": 31
+  },
+  "worker_suites_passed": [
+    "check_foundation.py",
+    "check_recovery.py",
+    "check_local.py",
+    "check_projects.py",
+    "check_decisions.py",
+    "check_budget.py",
+    "check_subscriptions.py",
+    "check_followups.py",
+    "check_scheduler.py",
+    "check_routing.py",
+    "check_live.py",
+    "check_consensus.py",
+    "check_synthesis.py",
+    "check_blind.py",
+    "check_scores.py",
+    "check_learning.py",
+    "check_cleanup.py",
+    "check_support.py",
+    "check_score_load.py",
+    "check_local_history.py",
+    "check_breakdown.py",
+    "check_shared_sources.py",
+    "check_reports.py",
+    "check_pilot.py",
+    "check_analysis.py",
+    "check_replay.py",
+    "check_serial.py",
+    "check_quotes.py",
+    "check_schedule.py",
+    "check_details.py",
+    "check_route_notes.py",
+    "check_bursts.py",
+    "check_stalls.py",
+    "check_session.py",
+    "check_input.py",
+    "check_choices.py",
+    "check_archive.py",
+    "check_windows.py"
+  ],
+  "desktop_suites_passed": [
+    "check_native.py",
+    "check_snapshot_ui.py",
+    "check_followup_ui.py",
+    "check_scheduler_ui.py",
+    "check_route_ui.py",
+    "check_preferences_ui.py",
+    "check_priorities_ui.py",
+    "check_history_ui.py",
+    "check_scores_ui.py",
+    "check_cleanup_ui.py",
+    "check_demo_ui.py",
+    "check_local_history_ui.py",
+    "check_breakdown_ui.py",
+    "check_shared_sources_ui.py",
+    "check_reports_ui.py",
+    "check_replay_ui.py",
+    "check_serial_ui.py",
+    "check_mixed_ui.py",
+    "check_details_ui.py",
+    "check_passages_ui.py",
+    "check_windows_ui.py",
+    "check_worker_exit_ui.py"
+  ],
+  "other_checks": {
+    "check_local_ui.py": 11,
+    "check_library_ui.py": 1,
+    "check_accessibility.py": 3,
+    "check_isolation.py": 1,
+    "host_smoke": 1
+  },
+  "timings": {
+    "reuse": {
+      "title": {
+        "count": 30,
+        "median_ms": 358.4,
+        "p95_ms": 392.0,
+        "max_ms": 406.4
+      },
+      "key_committed": {
+        "count": 30,
+        "median_ms": 478.2,
+        "p95_ms": 511.5,
+        "max_ms": 526.6
+      }
+    },
+    "fresh": {
+      "title": {
+        "count": 30,
+        "median_ms": 723.05,
+        "p95_ms": 794.2,
+        "max_ms": 795.0
+      },
+      "key_committed": {
+        "count": 30,
+        "median_ms": 843.7,
+        "p95_ms": 917.4,
+        "max_ms": 917.9
+      }
+    },
+    "stream": {
+      "capture": {
+        "count": 59,
+        "median_ms": 19.6,
+        "p95_ms": 20.6,
+        "max_ms": 24.9
+      },
+      "sender_jitter": {
+        "count": 798,
+        "median_ms": 0.1,
+        "p95_ms": 2.5,
+        "max_ms": 4.8
+      },
+      "effective_hz": [
+        50.0,
+        50.0
+      ],
+      "committed_ms": {
+        "count": 32,
+        "median_ms": 5.9,
+        "p95_ms": 9.1,
+        "max_ms": 10.7
+      },
+      "from_client_ms": {
+        "count": 32,
+        "median_ms": 41.0,
+        "p95_ms": 50.4,
+        "max_ms": 52.4
+      }
+    },
+    "pointer": {
+      "capture": {
+        "count": 76,
+        "median_ms": 19.5,
+        "p95_ms": 21.5,
+        "max_ms": 37.1
+      },
+      "sender_jitter": {
+        "count": 798,
+        "median_ms": 0.1,
+        "p95_ms": 2.4,
+        "max_ms": 16.3
+      },
+      "effective_hz": [
+        50.001,
+        50.0
+      ],
+      "committed_ms": {
+        "count": 32,
+        "median_ms": 6.9,
+        "p95_ms": 380.9,
+        "max_ms": 381.0
+      },
+      "pointer_ms": {
+        "count": 40,
+        "median_ms": 38.4,
+        "p95_ms": 61.2,
+        "max_ms": 72.5
+      }
+    },
+    "interactive": {
+      "capture": {
+        "count": 408,
+        "median_ms": 19.8,
+        "p95_ms": 21.0,
+        "max_ms": 25.4
+      },
+      "sender_jitter": {
+        "count": 798,
+        "median_ms": 0.1,
+        "p95_ms": 2.3,
+        "max_ms": 3.9
+      },
+      "effective_hz": [
+        49.997,
+        49.989
+      ],
+      "committed_ms": {
+        "count": 32,
+        "median_ms": 5.3,
+        "p95_ms": 13.3,
+        "max_ms": 17.5
+      },
+      "from_client_ms": {
+        "count": 32,
+        "median_ms": 43.1,
+        "p95_ms": 54.9,
+        "max_ms": 66.1
+      },
+      "keys_ms": {
+        "count": 28,
+        "median_ms": 39.7,
+        "p95_ms": 55.6,
+        "max_ms": 57.6
+      }
+    }
+  },
+  "worker_trials": {
+    "condition": "Each row is from 30 process launches per measure. Other work on Nova overlapped. The second run later failed in the scripted Claude pipe test. The third is the complete rerun with the synchronized test client.",
+    "runs": [
+      {
+        "interrupted_recovery": {
+          "p95_ms": 25.7,
+          "max_ms": 28.7
+        },
+        "stop_blocked_output": {
+          "p95_ms": 11.9,
+          "max_ms": 12.5
+        },
+        "scores": {
+          "p95_ms": 79.3,
+          "max_ms": 79.4
+        },
+        "replay": {
+          "p95_ms": 97.1,
+          "max_ms": 102.2
+        }
+      },
+      {
+        "interrupted_recovery": {
+          "p95_ms": 37.9,
+          "max_ms": 39.8
+        },
+        "stop_blocked_output": {
+          "p95_ms": 11.1,
+          "max_ms": 11.8
+        },
+        "scores": {
+          "p95_ms": 153.9,
+          "max_ms": 181.9
+        },
+        "replay": {
+          "p95_ms": 180.9,
+          "max_ms": 189.3
+        }
+      },
+      {
+        "interrupted_recovery": {
+          "p95_ms": 27.9,
+          "max_ms": 30.3
+        },
+        "stop_blocked_output": {
+          "p95_ms": 11.1,
+          "max_ms": 11.9
+        },
+        "scores": {
+          "p95_ms": 107.0,
+          "max_ms": 118.8
+        },
+        "replay": {
+          "p95_ms": 127.0,
+          "max_ms": 137.7
+        }
+      }
+    ]
+  },
+  "stop_p95_ms": {
+    "codex": 21.0,
+    "claude": 19.7,
+    "antigravity": 19.7
+  },
+  "open_checks": [
+    "physical input and monitors",
+    "independent computer",
+    "other operating systems",
+    "independently labeled holdout",
+    "attended cloud qualification",
+    "ten owner decisions and next-day retrieval"
+  ]
+}

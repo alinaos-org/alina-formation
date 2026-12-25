@@ -1,0 +1,49 @@
+{
+  "models": [
+    {"id":"claude","name":"Claude Opus","provider":"Anthropic","access":"Subscription","color":"#f69b75"},
+    {"id":"gpt","name":"GPT","provider":"OpenAI","access":"Subscription","color":"#68dfbb"},
+    {"id":"gemini","name":"Gemini Pro","provider":"Google","access":"API","color":"#82adff"},
+    {"id":"qwen","name":"Qwen","provider":"Ollama","access":"Local","color":"#b89aff"},
+    {"id":"deepseek","name":"DeepSeek","provider":"DeepSeek","access":"API","color":"#6e97ff"}
+  ],
+  "sources":[
+    {"id":"architecture","name":"architecture.md","text":"Formation coordinates independent agents. Every job has a known base revision, a private working directory and a bounded lifetime. The user's original checkout must remain unchanged."},
+    {"id":"policy","name":"workspace-policy.md","text":"Each agent gets only its own writable files. Shared reference material is read-only. No agent may publish changes. The integration step tests the combined result against the latest target."},
+    {"id":"billing","name":"budget.md","text":"A job shares its budget with its children. Pending requests consume allowance until confirmed. Paid work must pause when the remaining balance cannot cover another request."}
+  ],
+  "apps":[
+    {
+      "id":"architecture","name":"Architecture review","summary":"Evaluate a system design and its tradeoffs.",
+      "instruction":"Review the proposed architecture. Recommend one approach, explain its tradeoff, and specify a test. Cite only supplied material.",
+      "question":"How should we isolate parallel coding agents so they can work on the same repo safely?",
+      "sources":["architecture","policy"],
+      "answers":[
+        {"title":"One worktree per agent","text":"Start each agent on its own branch from the same base commit. Keep the main checkout untouched until the changes pass review.","graphic":"branches","note":"Worktrees share Git metadata. They prevent edit collisions but still need a sandbox."},
+        {"title":"One sandbox per agent","text":"Give each agent an isolated runtime with its own writable project copy. Mount shared context read-only and return a patch for review.","graphic":"boxes","note":"Stronger isolation adds startup cost. Reuse a base image and test the combined patch."}
+      ],
+      "steps":["Freeze the base revision and assign one branch to each writer.","Check that each worker can only write inside its own sandbox.","Test the combined patches against the current target before merging."]
+    },
+    {
+      "id":"budget","name":"Risk assessment","summary":"Identify failure modes and propose controls.",
+      "instruction":"Identify an operational risk, state its impact and propose one measurable control.",
+      "question":"How do we keep concurrent agents within one spending limit?",
+      "sources":["billing"],
+      "answers":[
+        {"title":"Reserve before dispatch","text":"Have the controller reserve the maximum charge in a single transaction before calling the provider.","note":"Two agents cannot spend the same remaining balance. Reject amounts that cannot be bounded."},
+        {"title":"Reconcile uncertain costs","text":"Keep each outstanding charge on hold until the provider confirms the final amount. A disconnect alone cannot release funds.","note":"A late receipt can arrive twice. Apply the charge once using the request identifier."}
+      ],
+      "steps":["List all billable requests and their upper bounds.","Try simultaneous reservations against the final dollar.","Verify outstanding holds survive cancellation and restart."]
+    },
+    {
+      "id":"brief","name":"Research brief","summary":"Turn selected context into a concise brief.",
+      "instruction":"Summarize the selected material and identify the most important unresolved question.",
+      "question":"What safeguards should ship in the first desktop release?",
+      "sources":["policy","billing"],
+      "answers":[
+        {"title":"Make each action legible","text":"Show the selected files, model and payer before a run. Preserve partial work if the user cancels.","note":"Check that a user can reconstruct which data was included after reopening a decision."},
+        {"title":"Keep permissions narrow","text":"Begin with source review. Enable workspace changes only after the worker boundary has been tested.","note":"Confirm that a worker cannot change the original checkout, even when a test fails."}
+      ],
+      "steps":["Extract the requirements for the first release.","Find a missing acceptance test for each safeguard.","Prepare a short recommendation with unresolved risks."]
+    }
+  ]
+}

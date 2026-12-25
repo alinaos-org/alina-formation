@@ -1,0 +1,48 @@
+code	Debug a Rust lifetime error in this queue implementation.
+code	Write a Python script to combine the weekly inventory CSVs.
+code	Implement exponential backoff for our file sync client.
+code	Refactor the TypeScript parser to reject duplicate keys.
+code	Fix the failing unit test in our checkout service.
+code	Build a bash script to rotate compressed logs.
+code	Turn this schema into a SQL query for monthly active users.
+code	Why does this function panic when called twice?
+code	Make a patch for the null pointer crash on startup.
+code	Port this Python tool to Rust and preserve the command line.
+code	Compare two JSON objects in JavaScript and return the changed keys.
+code	Add a regression test for the offline editor.
+writing	Draft an email to reschedule our design review.
+writing	Rewrite this quarterly update for a nontechnical audience.
+writing	Translate these onboarding instructions into Spanish.
+writing	Proofread the release notes and preserve product names.
+writing	Write a concise apology for yesterday's delivery delay.
+writing	Summarize the meeting transcript in five bullets.
+writing	Turn this research into a short newsletter.
+writing	Make this message sound warmer and less formal.
+writing	Polish my cover letter for a product manager role.
+writing	Edit this blog post about SQL reporting.
+writing	Condense the attached brief into one paragraph.
+writing	Explain our Python migration in a customer announcement.
+research	Research options for offline collaboration.
+research	Compare the battery life of three laptops using these test results.
+research	Find sources for the historical cost of solar panels.
+research	Investigate why weekend traffic declined using the attached data.
+research	Analyze survey comments for recurring themes.
+research	Check whether the evidence supports the proposed launch date.
+research	Which studies support the claim in this abstract?
+research	Look up the latest bus timetable for Saturday.
+research	Evaluate the tradeoffs between SQLite and a flat file.
+research	Fact-check the claims about heat pumps in this article.
+research	What changed between these two versions of the lease?
+research	Find benchmarks for Rust and Go startup times.
+general	Plan a vegetarian dinner for six using pantry staples.
+general	What is 17 percent of 468?
+general	Help me organize my moving checklist.
+general	Give me five names for a neighborhood book club.
+general	Explain how a bicycle derailleur works.
+general	Convert 42 miles to kilometers.
+general	Create a three-day itinerary around the coast.
+general	What does the dress code smart casual mean?
+general	Split this grocery bill evenly across four friends.
+general	How can I function better after a long flight?
+general	Suggest a gift for someone who likes research puzzles.
+general	Sort these errands by walking distance from home.

@@ -1,0 +1,92 @@
+{
+  "format": "formation-dashboard-trial/v1",
+  "conditions": "Synthetic 2500 chats, 10000 attempts. Private Sway. Includes wtype and grim.",
+  "open": {
+    "count": 100,
+    "median_ms": 153.3,
+    "p95_ms": 202.2,
+    "max_ms": 204.6
+  },
+  "back": {
+    "count": 100,
+    "median_ms": 167.4,
+    "p95_ms": 185.6,
+    "max_ms": 223.2
+  },
+  "samples": [
+    {
+      "cycle": 0,
+      "processes": 1,
+      "pss_mib": 236.97,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 10,
+      "processes": 1,
+      "pss_mib": 246.94,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 20,
+      "processes": 1,
+      "pss_mib": 248.04,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 30,
+      "processes": 1,
+      "pss_mib": 248.38,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 40,
+      "processes": 1,
+      "pss_mib": 248.71,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 50,
+      "processes": 1,
+      "pss_mib": 249.02,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 60,
+      "processes": 1,
+      "pss_mib": 249.38,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 70,
+      "processes": 1,
+      "pss_mib": 249.7,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 80,
+      "processes": 1,
+      "pss_mib": 250.03,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 90,
+      "processes": 1,
+      "pss_mib": 250.36,
+      "sqlite_bytes": 8208384
+    },
+    {
+      "cycle": 100,
+      "processes": 1,
+      "pss_mib": 250.58,
+      "sqlite_bytes": 8208384
+    }
+  ],
+  "idle": {
+    "seconds": 300.01,
+    "one_core_pct": 0.0067,
+    "pss_first_mib": 250.58,
+    "pss_last_mib": 250.57,
+    "pss_max_mib": 250.58,
+    "samples": 31
+  }
+}

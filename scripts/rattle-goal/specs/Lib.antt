@@ -1,0 +1,6 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use ltb, leb
+from std.Bool use Bool, cond, false
+
+abbrev pub admit : ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+admit old new gain peak cap = cond (ltb new old) (cond (leb (new + gain) old) (leb peak cap) false) false

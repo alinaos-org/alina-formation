@@ -1,0 +1,473 @@
+{
+  "schema": "formation.develop-startup/1",
+  "previous": "ka4ysjndi65jx7jnhx4iq0jj4jky77f2-formation-desktop-0.1.0",
+  "current": "hdj5fgyafnvxi1sqs62z6wza2il1379l-formation-desktop-0.1.0",
+  "scenario": "Synthetic library. 500 chats and 10000 turns. Reused caches on private Wayland. Other work may run concurrently.",
+  "units": [
+    "title_visible_ms",
+    "project_saved_ms"
+  ],
+  "samples_per_condition": 30,
+  "summary": {
+    "previous": {
+      "median_ms": [
+        390.65,
+        510.75
+      ],
+      "p95_ms": [
+        489.8,
+        611.5
+      ]
+    },
+    "upgrade": {
+      "median_ms": [
+        399.75,
+        520.45
+      ],
+      "p95_ms": [
+        520.4,
+        646.0
+      ],
+      "median_paired_delta_ms": [
+        0.4,
+        1.5
+      ]
+    },
+    "current": {
+      "median_ms": [
+        390.85,
+        511.9
+      ],
+      "p95_ms": [
+        488.7,
+        614.0
+      ],
+      "median_paired_delta_ms": [
+        7.7,
+        8.6
+      ]
+    }
+  },
+  "trials": [
+    {
+      "previous": [
+        358.3,
+        478.5
+      ],
+      "upgrade": [
+        391.2,
+        511.6
+      ],
+      "current": [
+        427.1,
+        547.7
+      ]
+    },
+    {
+      "previous": [
+        407.7,
+        528.8
+      ],
+      "current": [
+        456.4,
+        578.0
+      ],
+      "upgrade": [
+        390.4,
+        510.4
+      ]
+    },
+    {
+      "upgrade": [
+        407.2,
+        528.1
+      ],
+      "previous": [
+        408.7,
+        528.6
+      ],
+      "current": [
+        393.0,
+        513.5
+      ]
+    },
+    {
+      "upgrade": [
+        471.6,
+        597.0
+      ],
+      "current": [
+        392.0,
+        512.2
+      ],
+      "previous": [
+        439.2,
+        562.8
+      ]
+    },
+    {
+      "current": [
+        391.2,
+        512.8
+      ],
+      "previous": [
+        376.5,
+        498.1
+      ],
+      "upgrade": [
+        456.8,
+        580.3
+      ]
+    },
+    {
+      "current": [
+        374.2,
+        495.1
+      ],
+      "upgrade": [
+        439.8,
+        561.6
+      ],
+      "previous": [
+        375.6,
+        495.3
+      ]
+    },
+    {
+      "previous": [
+        374.1,
+        493.8
+      ],
+      "upgrade": [
+        407.6,
+        539.6
+      ],
+      "current": [
+        390.7,
+        511.6
+      ]
+    },
+    {
+      "previous": [
+        343.3,
+        463.1
+      ],
+      "current": [
+        358.8,
+        478.6
+      ],
+      "upgrade": [
+        407.2,
+        528.4
+      ]
+    },
+    {
+      "upgrade": [
+        374.3,
+        495.9
+      ],
+      "previous": [
+        390.7,
+        511.1
+      ],
+      "current": [
+        375.0,
+        496.5
+      ]
+    },
+    {
+      "upgrade": [
+        374.4,
+        493.9
+      ],
+      "current": [
+        391.0,
+        512.9
+      ],
+      "previous": [
+        390.6,
+        510.4
+      ]
+    },
+    {
+      "current": [
+        375.2,
+        495.4
+      ],
+      "previous": [
+        422.7,
+        544.5
+      ],
+      "upgrade": [
+        390.8,
+        510.5
+      ]
+    },
+    {
+      "current": [
+        342.7,
+        462.9
+      ],
+      "upgrade": [
+        392.3,
+        512.8
+      ],
+      "previous": [
+        489.8,
+        611.5
+      ]
+    },
+    {
+      "previous": [
+        374.9,
+        495.9
+      ],
+      "upgrade": [
+        390.6,
+        510.9
+      ],
+      "current": [
+        359.8,
+        479.5
+      ]
+    },
+    {
+      "previous": [
+        374.7,
+        494.8
+      ],
+      "current": [
+        407.8,
+        529.4
+      ],
+      "upgrade": [
+        520.4,
+        646.0
+      ]
+    },
+    {
+      "upgrade": [
+        442.1,
+        563.3
+      ],
+      "previous": [
+        407.4,
+        530.6
+      ],
+      "current": [
+        458.1,
+        580.7
+      ]
+    },
+    {
+      "upgrade": [
+        508.6,
+        632.6
+      ],
+      "current": [
+        440.1,
+        564.9
+      ],
+      "previous": [
+        554.4,
+        682.2
+      ]
+    },
+    {
+      "current": [
+        488.7,
+        614.0
+      ],
+      "previous": [
+        471.7,
+        596.6
+      ],
+      "upgrade": [
+        539.3,
+        666.1
+      ]
+    },
+    {
+      "current": [
+        612.6,
+        746.5
+      ],
+      "upgrade": [
+        490.8,
+        612.4
+      ],
+      "previous": [
+        440.3,
+        561.4
+      ]
+    },
+    {
+      "previous": [
+        439.7,
+        560.6
+      ],
+      "upgrade": [
+        439.8,
+        561.3
+      ],
+      "current": [
+        457.4,
+        579.4
+      ]
+    },
+    {
+      "previous": [
+        457.1,
+        580.0
+      ],
+      "current": [
+        472.1,
+        597.6
+      ],
+      "upgrade": [
+        457.8,
+        580.4
+      ]
+    },
+    {
+      "upgrade": [
+        488.4,
+        613.2
+      ],
+      "previous": [
+        458.7,
+        583.8
+      ],
+      "current": [
+        396.6,
+        518.0
+      ]
+    },
+    {
+      "upgrade": [
+        375.4,
+        496.3
+      ],
+      "current": [
+        374.8,
+        494.5
+      ],
+      "previous": [
+        358.8,
+        478.4
+      ]
+    },
+    {
+      "current": [
+        358.8,
+        479.2
+      ],
+      "previous": [
+        343.2,
+        462.5
+      ],
+      "upgrade": [
+        328.0,
+        448.6
+      ]
+    },
+    {
+      "current": [
+        374.7,
+        494.4
+      ],
+      "upgrade": [
+        342.4,
+        464.6
+      ],
+      "previous": [
+        342.6,
+        462.3
+      ]
+    },
+    {
+      "previous": [
+        362.5,
+        481.8
+      ],
+      "upgrade": [
+        374.7,
+        495.5
+      ],
+      "current": [
+        358.2,
+        478.3
+      ]
+    },
+    {
+      "previous": [
+        357.9,
+        478.8
+      ],
+      "current": [
+        358.6,
+        478.6
+      ],
+      "upgrade": [
+        342.2,
+        462.4
+      ]
+    },
+    {
+      "upgrade": [
+        342.3,
+        462.5
+      ],
+      "previous": [
+        374.7,
+        495.1
+      ],
+      "current": [
+        410.1,
+        533.8
+      ]
+    },
+    {
+      "upgrade": [
+        374.6,
+        495.9
+      ],
+      "current": [
+        341.9,
+        461.7
+      ],
+      "previous": [
+        455.8,
+        579.7
+      ]
+    },
+    {
+      "current": [
+        374.3,
+        494.4
+      ],
+      "previous": [
+        456.2,
+        577.2
+      ],
+      "upgrade": [
+        439.7,
+        562.3
+      ]
+    },
+    {
+      "current": [
+        341.9,
+        470.1
+      ],
+      "upgrade": [
+        326.2,
+        448.7
+      ],
+      "previous": [
+        375.5,
+        496.3
+      ]
+    }
+  ]
+}

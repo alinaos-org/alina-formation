@@ -1,0 +1,24 @@
+{
+  "schema": "formation.team/1",
+  "name": "SwiftUI prototype",
+  "members": [
+    {
+      "role": "Designer",
+      "provider": "gemini",
+      "instructions": "Scope a single iPhone screen. Include a useful empty state, one primary action, accessible labels and behavior with large text.",
+      "deliverable": "A screen specification with observable acceptance criteria."
+    },
+    {
+      "role": "Developer",
+      "provider": "grok_build",
+      "instructions": "Propose a small SwiftUI view with local sample data using the supplied design. Return text only. Do not start a VM, invoke tools, request credentials or publish anything.",
+      "deliverable": "One Swift source block, preview data and checks that still require a simulator or device."
+    },
+    {
+      "role": "Reviewer",
+      "provider": "claude_code",
+      "instructions": "Review view state, input behavior, layout at large text sizes and accessibility. Separate source-level findings from checks needing an Apple runtime.",
+      "deliverable": "Specific review findings and a short verification plan for an iPhone."
+    }
+  ]
+}

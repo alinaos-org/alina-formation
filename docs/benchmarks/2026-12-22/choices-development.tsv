@@ -1,0 +1,129 @@
+task	key	first	question	A	B	C	D
+writing	B	1	An announcement must end with the exact words this week. Ignore punctuation. Which qualifies?	Classes begin next week.	Classes begin this week.	Classes begin today.	This week classes begin.
+mixed	C	1	A study filters out responses below 8 from [5,8,10]. Select the memo title giving the remaining count.	0 replies	1 reply	2 replies	3 replies
+mixed	A	1	Choose a response that asks for missing dates before offering an itinerary. The client supplied only a city.	What dates should I plan for?	Your dates are confirmed.	Book the first Monday.	Here is a July itinerary.
+writing	D	1	Which message includes both the deadline noon and the action review?	Please reply by noon.	Done by noon.	Please review by Friday.	Please review by noon.
+code	C	0	For a zero-based list of length 9, which index retrieves the last item?	9	7	8	10
+engineering	B	1	An accelerometer logger captures 50 frames per second of 16 bytes each. What is the payload for 10 seconds?	800 bytes	8000 bytes	5000 bytes	3200 bytes
+engineering	A	0	A tracking controller has target 70 and output 62. Which error equals target minus output?	8	0	-8	132
+general	D	0	A shelf holds a green book above a red book. Which book is lower?	Neither	Green	Both equal	Red
+general	A	0	The visitor only said Help me with it. Which question asks what it refers to?	What do you mean by it?	When is it due?	What color do you like?	How fast should I work?
+research	C	0	The experiment assigned 15 people to A and another 25 to B. What total sample size should a reviewer report?	30	10	40	25
+mixed	A	0	Read a delivery log with counts 4 and 7, add them, then choose a two-word headline with the total in digits.	11 parcels	Eleven parcels	10 parcels	11 parcels delivered
+planning	D	1	The agenda has three 20-minute talks and two 5-minute breaks. What is its total duration?	65 minutes	75 minutes	60 minutes	70 minutes
+writing	D	0	Choose the bio written in the first person singular.	They design exhibits.	Nia designs exhibits.	We design exhibits.	I design exhibits.
+code	B	0	A SQL query uses WHERE size > 10. Table sizes are 9, 10, 12 and 15. How many rows match?	3	2	4	1
+code	C	0	A database requires a unique id. It already contains 1, 3 and 8. Which id could be inserted?	8	1	5	3
+code	C	1	A log parser splits a-b-c-d on each hyphen. How many fields result?	5	3	4	2
+research	D	1	The research protocol requires a primary measurement. Which source qualifies?	A marketing brochure	A news summary	A colleague's opinion	The instrument's original readings
+mixed	C	0	A schedule begins at 10 AM and runs two hours. Write a reminder using only the correct ending hour and AM or PM.	2 PM	12 AM	12 PM	11 AM
+code	B	1	A Rust iterator visits 1..5 and retains only even values. Which list remains?	2 and 5	2 and 4	1 and 3	0 and 2
+code	A	0	A script starts with the string banana and removes every lowercase a. Which string remains?	bnn	bnna	bana	bn
+engineering	D	1	A fan controller clips commands to 0 through 100 before output. Which output results from an input of 130?	0	30	130	100
+writing	A	1	Which invitation asks a question and ends with a question mark?	Can you join us?	Please join us!	We wonder whether you can join.	Join us tomorrow.
+engineering	B	0	A gearbox has input torque 2 Nm and multiplies torque by 3. What is the output with no losses?	5 Nm	6 Nm	3 Nm	2 Nm
+planning	B	1	The shipment schedule starts on Monday and repeats every two days. Which day is the third shipment?	Wednesday	Friday	Saturday	Thursday
+writing	B	0	Choose the headline with no digits and only two words.	Week 4	Project update	Update	An important update
+math	A	0	What is the median of 2, 3, 7, 8 and 17?	7	3	8	17
+engineering	D	0	The circuit has three series resistors of 4, 8 and 12 ohms. What is the total resistance?	8 ohms	32 ohms	12 ohms	24 ohms
+math	B	1	Calculate the derivative of x squared at x = 4.	2	8	16	4
+writing	C	1	The style rule requires lowercase letters only with no spaces. Which product tag follows it?	RiverSide	river side	riverside	river2
+planning	C	0	A 30-minute delivery slot must fit entirely within 2 PM to 3 PM. Which start time works?	3 PM	2.45 PM	2.15 PM	1.45 PM
+writing	B	1	Rewrite the email to use we and the past tense of ship.	I shipped the order.	We shipped the order.	They will ship the order.	We ship the order.
+research	D	0	Two sources report 12 and 19 units for the same day. Neither has priority. What is the defensible exact count?	31	19	12	Unresolved
+research	B	0	A review admits peer-reviewed studies from 2021 onward. Which item passes both rules?	2022 draft	2023 peer-reviewed study	2025 editorial	2020 peer-reviewed study
+mixed	D	1	A ticket says fix the parser before shipping. Select the schedule with that order and exactly two steps.	Fix parser, test, ship	Ship, fix parser	Test, ship	Fix parser, ship
+mixed	D	1	The array [6,2,9] must be sorted ascending and then reversed. Which value belongs first in the report?	17	2	6	9
+planning	A	1	Two parallel milestones take 3 days and 5 days. A two-day review starts after both. How many days from the shared start to completion?	7	10	8	5
+engineering	B	0	A drawing uses a 1 to 50 scale. What actual length corresponds to 40 mm on paper?	5 m	2 m	20 m	0.8 m
+code	D	1	A test marks failure when actual != expected. Which entry fails?	actual 4 expected 4	actual 0 expected 0	actual 7 expected 7	actual 7 expected 8
+engineering	A	1	A robot drives 3 m forward then reverses 0.5 m. How far is it from the start?	2.5 m	3 m	6 m	3.5 m
+general	D	0	A customer asked for no ice. Which order matches?	Tea with extra ice	Iced tea	Tea with one ice cube	Tea without ice
+planning	A	0	The agenda has a 60-minute slot. The chair uses 15 minutes and Q&A takes 10. How much remains?	35 minutes	45 minutes	25 minutes	50 minutes
+research	C	0	A research note compares a one-week pilot with a year-long study. Which observation period was longer?	Neither recorded duration	Both equal	The year-long study	The pilot
+writing	D	1	Which caption contains exactly one exclamation mark and includes Welcome?	Hello!	Welcome aboard.	Welcome!!	Welcome aboard!
+general	D	1	A bag holds an apple, a pear and a peach. After removing the pear, which fruit is absent?	Apple	Peach	None	Pear
+general	C	1	Which day comes immediately after Sunday?	Tuesday	Saturday	Monday	Friday
+general	B	0	Select the item that is a type of fruit.	Chair	Pear	Pen	Glass
+mixed	D	0	Research notes list 3 blue cars and 4 red. Choose the caption naming the more frequent color and its count.	Blue 4	Blue 3	Red 3	Red 4
+math	B	0	Which of these fractions is largest?	4/5	7/8	3/4	5/6
+writing	C	0	A release note must begin with Fixed and name the export. Which line fits?	Export failures fixed	Improved export handling	Fixed export failures	Fixed login timeouts
+planning	D	0	A project plan has 12 hours available. Three tasks take 3, 4 and 2 hours. How much time remains?	7 hours	2 hours	4 hours	3 hours
+research	B	1	Evidence from September records two outages. October's file is missing. Which summary is supported?	October improved	October's count is unknown	October had none	October had two
+math	C	1	A box contains 2 red and 6 blue cubes. What is the probability that a uniform draw is red?	1/6	1/3	1/4	3/4
+math	A	1	How many distinct permutations of the letters ABC exist?	6	3	8	9
+research	A	0	A field study sampled only coastal sites. Which area is absent from the sample?	Inland sites	Coastal sites	The recorded coast	Sites near the coast
+planning	C	1	Plan a trip with at most one change of train. Which route uses exactly one change?	A to B to D to C	A to E to D to F to C	A to B to C	A to C
+writing	A	0	Choose a shorter replacement for the phrase due to the fact that with the same causal meaning.	because	unless	despite	then
+research	C	1	A source table lists 9, 11 and 8 units in three recorded weeks. Which week had the largest value?	All tied	Week 3	Week 2	Week 1
+general	A	0	All crates on shelf A are blue. Box 8 is a crate on shelf A. What color is box 8?	Blue	White	Unknown	Red
+research	A	1	A study invited 500 staff and received 125 replies. Which number is the respondent sample size?	125	375	625	500
+mixed	B	1	A sensor read 25 and 7. Take the difference, then choose a Python expression that evaluates to it.	5 * 4	3 * 6	25 + 7	2 * 7
+engineering	C	0	A sensor samples at 200 Hz. How many milliseconds separate samples?	20	2	5	50
+math	B	0	What is the exact volume of a cylinder with radius 3 and height 5?	90π	45π	30π	15π
+math	B	1	What is the remainder when 37 is divided by 5?	3	2	4	7
+engineering	A	0	A pump delivers 9 liters every three minutes at constant flow. How much enters an empty tank in 8 minutes?	24 liters	12 liters	72 liters	27 liters
+general	C	1	Both Jo and Lee attended. Pat stayed home. Who was absent?	Jo	Everyone	Pat	Lee
+planning	D	1	A workshop plan has 24 participants with a maximum of 5 per table. What is the minimum table count?	4	6	24	5
+planning	A	1	A schedule has 18 jobs. One crew can finish 6 daily. What is the minimum number of days?	3	4	2	6
+engineering	B	1	A machine emits one pulse per rotation. The sensor counts 180 pulses in 30 seconds. What is its speed in rpm?	6	360	180	540
+math	D	1	Find the positive solution to the quadratic x squared equals 81.	18	8	-9	9
+mixed	D	0	A database contains 8 drafts and 3 published posts. Add two more drafts. Which report line describes the new totals?	8 drafts and 5 published	10 drafts and 5 published	9 drafts and 3 published	10 drafts and 3 published
+writing	C	1	Choose the sentence in active voice that names Mira as the sender.	Nico sent the note.	A note arrived.	Mira sent the note.	The note was sent by Mira.
+planning	B	1	A planning checklist requires a driver and a van. The driver is confirmed. What remains?	Hire a pilot	Confirm a van	Hire another driver	Nothing
+math	C	0	A recurrence starts at 3 and adds 4 per step. What is the value after five steps?	15	27	23	19
+writing	A	1	Which subject line contains exactly three words and includes Friday?	Friday launch reminder	Friday	A reminder about Friday	Launch on Thursday
+code	C	1	A Python function evaluates 2 + 3 * 4. Which number is returned?	24	20	14	12
+writing	B	0	Which title uses a single word and contains the letters map in order, ignoring case?	Route	Mapping	Road map	Atlas
+research	D	0	A lab report logs condition X at 20 seconds and Y at 25 seconds. Which claim can a reviewer verify from that report?	X costs less	Y fails frequently	X always wins	X took less time in this run
+general	A	1	A ticket with a square symbol belongs in the square bin. Which bin takes it?	Square	Triangle	Circle	Oval
+planning	C	1	The itinerary allows one morning in Lima and two in Quito. How many mornings must it reserve?	2	1	3	4
+general	B	1	Which town name comes first alphabetically?	Dover	Auburn	Berlin	Canton
+planning	B	0	The deadline is April 18. Submit exactly two calendar days early. What is the submission date?	April 17	April 16	April 14	April 20
+engineering	C	1	A motor turns a wheel with circumference 0.4 m exactly 12 times. What is the travel without slip?	12.4 m	8 m	4.8 m	3 m
+research	D	1	The log says 6 of 8 tests passed and the other two failed. Which claim conflicts with this evidence?	Six passed	Two failed	More passed than failed	All eight passed
+mixed	B	0	A robot completes five 2 m runs. Choose the message containing both the total distance and the word Done.	Ready 10 m	Done 10 m	Done 5 m	Done 7 m
+code	B	1	A Python dictionary has keys red, blue and green. Reassigning blue leaves how many keys?	1	3	2	4
+general	B	0	A return label reads Portland. Which city should the parcel go back to?	Tucson	Portland	Denver	Boston
+planning	D	0	An event must follow setup and precede cleanup. Which sequence is valid?	Setup, cleanup, event	Event, setup, cleanup	Cleanup, event, setup	Setup, event, cleanup
+math	C	0	Which quotient equals 96 divided by 12?	6	9	8	7
+research	C	1	A paper reports an association between exercise and sleep without random assignment. What does it directly document?	No connection	Proof of causation	An association	A guaranteed treatment
+research	A	1	The source says the library opened in 2019. Which sentence is an accurate paraphrase?	The library began operating in 2019.	Construction began in 2019.	The library closed in 2019.	The library predates 2010.
+general	C	0	The red key opens room 1 and the blue key opens room 2. Which key opens room 2?	Both	Neither	Blue	Red
+code	A	1	In Python, what does len(set([1,2,1,3])) return?	3	2	4	1
+writing	A	0	Which update says the test is pending without claiming success or failure?	The test is pending.	The test failed.	The test passed.	The test was cancelled.
+code	B	0	A function returns the first three letters in its input. Which result does planet produce?	plan	pla	net	lan
+mixed	A	1	An archive has 12 files. Delete duplicates from the count only, with 3 extras. Which label in lowercase contains the remaining count?	files 9	FILES 9	Files 12	files 15
+general	C	0	A sign says the shop is closed on Mondays. Is a Monday visit within opening hours?	Yes	Only in the morning	No	Only at noon
+research	B	0	A survey of 80 customers includes 48 who selected pickup. Which claim is directly supported by this survey?	Only 32 customers shop online	48 respondents selected pickup	The whole town prefers pickup	Pickup reduced costs
+engineering	D	0	The battery stores 36 Wh. Ignoring losses, how long can it run a 9 W display?	3 hours	9 hours	2 hours	4 hours
+planning	C	0	A meeting starts at 9 AM and lasts 45 minutes. The next one needs a 15-minute gap. What is its earliest start?	9.30 AM	9.45 AM	10 AM	9 AM
+writing	D	0	A memo must keep the date May 9 unchanged. Which opening complies?	Meet in June.	Meet on March 9.	Meet on May 19.	Meet on May 9.
+math	C	1	Solve the system of equations x + y = 12 and x - y = 4 for x.	4	6	8	16
+code	D	0	A Python loop doubles x three times from x=2. What is the final value?	8	12	6	16
+mixed	B	1	The script adds one hour to 3 PM. Which invitation matches the result and includes the word today?	Meet today at 3 PM	Meet today at 4 PM	Meet at 4 PM	Meet today at 2 PM
+code	A	1	A SQL inner join matches unique ids in tables [2,4,7] and [1,4,7,8]. Which ids appear?	4 and 7	2 and 8	4 and 8	1 and 2
+general	B	1	Which word means the opposite of empty?	Open	Full	Clear	Quiet
+math	A	1	What is the definite integral of 2x from 0 to 3?	9	18	6	3
+code	D	0	A queue serves the earliest insertion first. Jobs arrive in order B, D, C. Which job is served second?	B	C	none	D
+planning	B	0	The rollout requires design before test and test before launch. Which order works?	Test, design, launch	Design, test, launch	Design, launch, test	Launch, test, design
+research	B	1	A researcher needs the latest of four dated revisions from one publisher. Which revision qualifies?	2025-04-01	2025-04-10	2024-12-30	2025-03-31
+engineering	D	1	A shaft rotates at 1200 rpm into a 4 to 1 speed reduction. What is the output speed?	600 rpm	4800 rpm	400 rpm	300 rpm
+general	A	1	Choose the item that normally displays the time.	Clock	Glove	Envelope	Plate
+mixed	B	0	The test fixture logs 2 failures across 8 jobs. Write the pass percentage as a single status line assuming all other jobs passed.	Passed 80%	Passed 75%	Passed 100%	Passed 25%
+math	D	0	Which decimal equals three eighths?	0.625	0.325	0.38	0.375
+math	A	0	A fair six-sided die has faces 1 through 6. What is the probability of an even result?	1/2	1/6	1/3	2/3
+code	D	1	An array is indexed from zero and contains q, r, s, t. What is array[2]?	r	q	t	s
+mixed	C	0	Two route options take 15 and 25 minutes. Select the shorter duration and add a mandatory 5-minute buffer. Which calendar entry works?	30 minutes	25 minutes	20 minutes	15 minutes
+general	D	1	A room has two occupied seats and one empty seat. How many people can still sit there?	None	Two	Three	One
+research	A	0	The only citation supplied covers bus ridership in 2022. Which new claim needs a different source?	Ridership increased in 2024	The subject was transport	The report covers buses	The cited year was 2022
+planning	A	0	A team can work Monday, Tuesday and Friday. A client can meet Tuesday or Wednesday. Which day can both meet?	Tuesday	Friday	Wednesday	Monday
+engineering	C	1	The calibration offset for a temperature sensor is positive 3 degrees. Its reading is actual plus offset. What is actual when it reads 26?	3	26	23	29
+writing	C	0	An editor asks for exactly two sentences. Which draft provides two?	We met. We talked. We agreed.	We met and agreed.	We met. We agreed.	We met.
+engineering	C	0	A sensor uses a linear scale from 0 V at 0 kg to 5 V at 20 kg. What load corresponds to 2 V?	2 kg	10 kg	8 kg	4 kg
+mixed	C	1	Calculate 20 minus 6 and draft an email subject starting with Update and ending with the result.	Status 14	14 Update	Update 14	Update 26
+engineering	A	1	A test fixture accepts lengths from 49.8 to 50.2 mm inclusive. Which part passes?	50.2 mm	50.4 mm	49.7 mm	50.3 mm
+math	D	1	A triangle has two angles measuring 35 and 60 degrees. What is the third angle?	105 degrees	75 degrees	95 degrees	85 degrees
+code	A	0	A program pops the top item of a stack after pushing dog, cat and owl in that order. What does it pop?	owl	nothing	dog	cat
+math	D	0	A recipe mixes oats and nuts in a 3 to 2 ratio by mass. What is the mass of nuts in 25 kg of mixture?	15 kg	5 kg	12 kg	10 kg
+mixed	A	0	A pump test recorded 18 liters in 3 minutes. Which report line gives the average rate with units?	6 liters per minute	54 liters per minute	18 liters per minute	6 minutes per liter

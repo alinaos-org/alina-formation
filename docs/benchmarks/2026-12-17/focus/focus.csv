@@ -1,0 +1,7 @@
+host,phase,duration,cpu_ticks,ticks_per_second,one_core_pct
+electron,prompt,30.009,8,100,0.2666
+tauri,prompt,30.015,40,100,1.3327
+electron,sources,30.01,1,100,0.0333
+tauri,sources,30.017,0,100,0.0
+electron,prompt_again,30.009,11,100,0.3666
+tauri,prompt_again,30.015,37,100,1.2327

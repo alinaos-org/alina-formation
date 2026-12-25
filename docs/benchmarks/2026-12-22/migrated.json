@@ -1,0 +1,541 @@
+{
+  "format": "formation-local-migration-audit/v1",
+  "scores_match": true,
+  "schema_before": 17,
+  "schema_after": 21,
+  "source_pairs": 256,
+  "worker_sha256": "1260737e737e99c6f5bc906b1ebf7369355cce979ec8cb1d31a2bbbe35f46d6b",
+  "replay": {
+    "chats": 256,
+    "truncated": false,
+    "cold_groups": 0,
+    "rows": [
+      {
+        "task": "code",
+        "models": [
+          [
+            "ollama",
+            {
+              "name": "formation-qwen25:latest",
+              "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+            }
+          ],
+          [
+            "ollama",
+            {
+              "name": "formation-qwen3:latest",
+              "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+            }
+          ]
+        ],
+        "matched": 32,
+        "opportunities": 24,
+        "withheld": 0,
+        "quality": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        },
+        "speed": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        }
+      },
+      {
+        "task": "writing",
+        "models": [
+          [
+            "ollama",
+            {
+              "name": "formation-qwen25:latest",
+              "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+            }
+          ],
+          [
+            "ollama",
+            {
+              "name": "formation-qwen3:latest",
+              "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+            }
+          ]
+        ],
+        "matched": 32,
+        "opportunities": 24,
+        "withheld": 0,
+        "quality": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        },
+        "speed": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        }
+      },
+      {
+        "task": "research",
+        "models": [
+          [
+            "ollama",
+            {
+              "name": "formation-qwen25:latest",
+              "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+            }
+          ],
+          [
+            "ollama",
+            {
+              "name": "formation-qwen3:latest",
+              "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+            }
+          ]
+        ],
+        "matched": 30,
+        "opportunities": 22,
+        "withheld": 0,
+        "quality": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        },
+        "speed": {
+          "suggested": [
+            3,
+            0
+          ],
+          "completed": 2,
+          "missed_completion": 1,
+          "latest_missed": 254,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 1,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        }
+      },
+      {
+        "task": "planning",
+        "models": [
+          [
+            "ollama",
+            {
+              "name": "formation-qwen25:latest",
+              "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+            }
+          ],
+          [
+            "ollama",
+            {
+              "name": "formation-qwen3:latest",
+              "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+            }
+          ]
+        ],
+        "matched": 28,
+        "opportunities": 20,
+        "withheld": 0,
+        "quality": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        },
+        "speed": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        }
+      },
+      {
+        "task": "engineering",
+        "models": [
+          [
+            "ollama",
+            {
+              "name": "formation-qwen25:latest",
+              "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+            }
+          ],
+          [
+            "ollama",
+            {
+              "name": "formation-qwen3:latest",
+              "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+            }
+          ]
+        ],
+        "matched": 27,
+        "opportunities": 19,
+        "withheld": 0,
+        "quality": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        },
+        "speed": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        }
+      },
+      {
+        "task": "math",
+        "models": [
+          [
+            "ollama",
+            {
+              "name": "formation-qwen25:latest",
+              "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+            }
+          ],
+          [
+            "ollama",
+            {
+              "name": "formation-qwen3:latest",
+              "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+            }
+          ]
+        ],
+        "matched": 27,
+        "opportunities": 19,
+        "withheld": 0,
+        "quality": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        },
+        "speed": {
+          "suggested": [
+            0,
+            0
+          ],
+          "completed": 0,
+          "missed_completion": 0,
+          "latest_missed": null,
+          "ratings": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "checks": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          },
+          "timing": {
+            "wins": 0,
+            "losses": 0,
+            "ties": 0,
+            "last_loss": null
+          }
+        }
+      }
+    ]
+  },
+  "post_trial_advice": {
+    "code": {
+      "paired": 32,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 0/11, alternative 6/11. Neither has a clear lead."
+      }
+    },
+    "engineering": {
+      "paired": 27,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Leader completed 16/27. Need at least 22 completions with the best at 16."
+      }
+    },
+    "research": {
+      "paired": 30,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": "alternative",
+        "reason": "15/20 pairs at least 20% faster"
+      }
+    },
+    "writing": {
+      "paired": 32,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 6/29, alternative 13/29. Neither has a clear lead."
+      }
+    },
+    "math": {
+      "paired": 27,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 0/18, alternative 8/18. Neither has a clear lead."
+      }
+    },
+    "planning": {
+      "paired": 28,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 0/14, alternative 8/14. Neither has a clear lead."
+      }
+    },
+    "mixed": null,
+    "general": null
+  }
+}

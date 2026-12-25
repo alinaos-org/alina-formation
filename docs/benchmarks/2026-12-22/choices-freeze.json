@@ -1,0 +1,3851 @@
+{
+  "format": "formation-local-choices/v1",
+  "sources": {
+    "development": "a766a3c2152cab70f72eda60ce5adb1a9ccbdc7efbe74e46a805af466df7c143",
+    "evaluation": "084811de2d07ad6ec69f0b12c33a398918edb8e5dd818c7b1abe278a7589f877"
+  },
+  "worker_sha256": "6cf5616b9b59082ef175d3c2b96626ccfe53bd0f77e02b68db9deba24580c260",
+  "reader_sha256": "2af97e13e79af879176637fc4bdacd2ad5eccc5093b73d256f794a552ac4a283",
+  "models": [
+    {
+      "name": "formation-qwen3:latest",
+      "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+    },
+    {
+      "name": "formation-qwen25:latest",
+      "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+    }
+  ],
+  "development": [
+    {
+      "row": 1,
+      "reference": "writing",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 5175,
+      "outcomes": [
+        [
+          "complete",
+          4957,
+          2
+        ],
+        [
+          "complete",
+          1562,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "D",
+          "D"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 2,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 807,
+      "outcomes": [
+        [
+          "complete",
+          741,
+          2
+        ],
+        [
+          "complete",
+          779,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "D",
+          "D"
+        ]
+      ]
+    },
+    {
+      "row": 3,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "planning",
+      "pair_ms": 1029,
+      "outcomes": [
+        [
+          "complete",
+          836,
+          2
+        ],
+        [
+          "complete",
+          994,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 4,
+      "reference": "writing",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 830,
+      "outcomes": [
+        [
+          "complete",
+          738,
+          3
+        ],
+        [
+          "complete",
+          784,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 5,
+      "reference": "code",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 904,
+      "outcomes": [
+        [
+          "complete",
+          864,
+          5
+        ],
+        [
+          "complete",
+          726,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "D",
+          "D"
+        ]
+      ]
+    },
+    {
+      "row": 6,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1428,
+      "outcomes": [
+        [
+          "complete",
+          1385,
+          8
+        ],
+        [
+          "complete",
+          1272,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 7,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 2671,
+      "outcomes": [
+        [
+          "complete",
+          2616,
+          35
+        ],
+        [
+          "complete",
+          1072,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 8,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1099,
+      "outcomes": [
+        [
+          "complete",
+          730,
+          4
+        ],
+        [
+          "complete",
+          1061,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 9,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 847,
+      "outcomes": [
+        [
+          "complete",
+          804,
+          2
+        ],
+        [
+          "complete",
+          812,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 10,
+      "reference": "research",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1089,
+      "outcomes": [
+        [
+          "complete",
+          1053,
+          6
+        ],
+        [
+          "complete",
+          967,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 11,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1081,
+      "outcomes": [
+        [
+          "complete",
+          899,
+          2
+        ],
+        [
+          "complete",
+          1031,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 12,
+      "reference": "planning",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 1344,
+      "outcomes": [
+        [
+          "complete",
+          1298,
+          7
+        ],
+        [
+          "complete",
+          1218,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 13,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 911,
+      "outcomes": [
+        [
+          "complete",
+          753,
+          2
+        ],
+        [
+          "complete",
+          849,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 14,
+      "reference": "code",
+      "first": 0,
+      "detected": "math",
+      "pair_ms": 1149,
+      "outcomes": [
+        [
+          "complete",
+          1104,
+          5
+        ],
+        [
+          "complete",
+          1094,
+          3
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 15,
+      "reference": "code",
+      "first": 0,
+      "detected": "code",
+      "pair_ms": 3493,
+      "outcomes": [
+        [
+          "complete",
+          3457,
+          58
+        ],
+        [
+          "complete",
+          1010,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 16,
+      "reference": "code",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 1034,
+      "outcomes": [
+        [
+          "complete",
+          874,
+          5
+        ],
+        [
+          "complete",
+          992,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 17,
+      "reference": "research",
+      "first": 1,
+      "detected": "research",
+      "pair_ms": 799,
+      "outcomes": [
+        [
+          "complete",
+          745,
+          2
+        ],
+        [
+          "complete",
+          754,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 18,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "writing",
+      "pair_ms": 1112,
+      "outcomes": [
+        [
+          "complete",
+          805,
+          2
+        ],
+        [
+          "complete",
+          1070,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "C",
+          "C"
+        ]
+      ]
+    },
+    {
+      "row": 19,
+      "reference": "code",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 1354,
+      "outcomes": [
+        [
+          "complete",
+          1227,
+          8
+        ],
+        [
+          "complete",
+          1315,
+          3
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 20,
+      "reference": "code",
+      "first": 0,
+      "detected": "code",
+      "pair_ms": 853,
+      "outcomes": [
+        [
+          "complete",
+          806,
+          5
+        ],
+        [
+          "complete",
+          807,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 21,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1173,
+      "outcomes": [
+        [
+          "complete",
+          1031,
+          6
+        ],
+        [
+          "complete",
+          1130,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 22,
+      "reference": "writing",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 963,
+      "outcomes": [
+        [
+          "complete",
+          692,
+          2
+        ],
+        [
+          "complete",
+          924,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 23,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "engineering",
+      "pair_ms": 4846,
+      "outcomes": [
+        [
+          "complete",
+          4800,
+          86
+        ],
+        [
+          "complete",
+          1086,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 24,
+      "reference": "planning",
+      "first": 1,
+      "detected": "planning",
+      "pair_ms": 957,
+      "outcomes": [
+        [
+          "complete",
+          915,
+          4
+        ],
+        [
+          "complete",
+          830,
+          4
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 25,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 658,
+      "outcomes": [
+        [
+          "complete",
+          622,
+          2
+        ],
+        [
+          "complete",
+          558,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "C",
+          "C"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 26,
+      "reference": "math",
+      "first": 0,
+      "detected": "math",
+      "pair_ms": 5440,
+      "outcomes": [
+        [
+          "complete",
+          5404,
+          96
+        ],
+        [
+          "complete",
+          660,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 27,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "engineering",
+      "pair_ms": 4436,
+      "outcomes": [
+        [
+          "complete",
+          4397,
+          69
+        ],
+        [
+          "complete",
+          1550,
+          7
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 28,
+      "reference": "math",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 4249,
+      "outcomes": [
+        [
+          "complete",
+          4205,
+          74
+        ],
+        [
+          "complete",
+          1172,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 29,
+      "reference": "writing",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 756,
+      "outcomes": [
+        [
+          "complete",
+          698,
+          2
+        ],
+        [
+          "complete",
+          721,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 30,
+      "reference": "planning",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1093,
+      "outcomes": [
+        [
+          "complete",
+          1060,
+          9
+        ],
+        [
+          "complete",
+          857,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 31,
+      "reference": "writing",
+      "first": 1,
+      "detected": "writing",
+      "pair_ms": 882,
+      "outcomes": [
+        [
+          "complete",
+          733,
+          2
+        ],
+        [
+          "complete",
+          837,
+          8
+        ]
+      ],
+      "letters": [
+        [
+          "B",
+          "B"
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 32,
+      "reference": "research",
+      "first": 0,
+      "detected": "research",
+      "pair_ms": 3828,
+      "outcomes": [
+        [
+          "complete",
+          3790,
+          68
+        ],
+        [
+          "complete",
+          938,
+          6
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 33,
+      "reference": "research",
+      "first": 0,
+      "detected": "research",
+      "pair_ms": 1037,
+      "outcomes": [
+        [
+          "complete",
+          839,
+          2
+        ],
+        [
+          "complete",
+          995,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "B",
+          "B"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 34,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 809,
+      "outcomes": [
+        [
+          "complete",
+          706,
+          2
+        ],
+        [
+          "complete",
+          773,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 35,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 934,
+      "outcomes": [
+        [
+          "complete",
+          890,
+          6
+        ],
+        [
+          "complete",
+          773,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "D",
+          "D"
+        ]
+      ]
+    },
+    {
+      "row": 36,
+      "reference": "planning",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 7902,
+      "outcomes": [
+        [
+          "complete",
+          7856,
+          162
+        ],
+        [
+          "complete",
+          1112,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 37,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1588,
+      "outcomes": [
+        [
+          "complete",
+          1549,
+          11
+        ],
+        [
+          "complete",
+          1289,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 38,
+      "reference": "code",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1240,
+      "outcomes": [
+        [
+          "complete",
+          1198,
+          9
+        ],
+        [
+          "complete",
+          1024,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 39,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 4750,
+      "outcomes": [
+        [
+          "complete",
+          4709,
+          85
+        ],
+        [
+          "complete",
+          952,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 40,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 878,
+      "outcomes": [
+        [
+          "complete",
+          695,
+          2
+        ],
+        [
+          "complete",
+          838,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "D",
+          "D"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 41,
+      "reference": "planning",
+      "first": 0,
+      "detected": "planning",
+      "pair_ms": 1094,
+      "outcomes": [
+        [
+          "complete",
+          1058,
+          7
+        ],
+        [
+          "complete",
+          866,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 42,
+      "reference": "research",
+      "first": 0,
+      "detected": "research",
+      "pair_ms": 1010,
+      "outcomes": [
+        [
+          "complete",
+          975,
+          7
+        ],
+        [
+          "complete",
+          804,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 43,
+      "reference": "writing",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 699,
+      "outcomes": [
+        [
+          "complete",
+          610,
+          2
+        ],
+        [
+          "complete",
+          650,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 44,
+      "reference": "general",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 829,
+      "outcomes": [
+        [
+          "complete",
+          785,
+          4
+        ],
+        [
+          "complete",
+          728,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 45,
+      "reference": "general",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 692,
+      "outcomes": [
+        [
+          "complete",
+          654,
+          4
+        ],
+        [
+          "complete",
+          618,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 46,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 639,
+      "outcomes": [
+        [
+          "complete",
+          553,
+          2
+        ],
+        [
+          "complete",
+          600,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "B",
+          "B"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 47,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "research",
+      "pair_ms": 843,
+      "outcomes": [
+        [
+          "complete",
+          758,
+          2
+        ],
+        [
+          "complete",
+          788,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "B",
+          "B"
+        ]
+      ]
+    },
+    {
+      "row": 48,
+      "reference": "math",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1533,
+      "outcomes": [
+        [
+          "complete",
+          1493,
+          22
+        ],
+        [
+          "complete",
+          695,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 49,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 860,
+      "outcomes": [
+        [
+          "complete",
+          743,
+          2
+        ],
+        [
+          "complete",
+          815,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 50,
+      "reference": "planning",
+      "first": 0,
+      "detected": "planning",
+      "pair_ms": 1349,
+      "outcomes": [
+        [
+          "complete",
+          1304,
+          13
+        ],
+        [
+          "complete",
+          850,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 51,
+      "reference": "research",
+      "first": 1,
+      "detected": "research",
+      "pair_ms": 1090,
+      "outcomes": [
+        [
+          "complete",
+          1048,
+          8
+        ],
+        [
+          "complete",
+          722,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 52,
+      "reference": "math",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 3980,
+      "outcomes": [
+        [
+          "complete",
+          3938,
+          73
+        ],
+        [
+          "complete",
+          986,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 53,
+      "reference": "math",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 1026,
+      "outcomes": [
+        [
+          "complete",
+          837,
+          5
+        ],
+        [
+          "complete",
+          986,
+          5
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 54,
+      "reference": "research",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 835,
+      "outcomes": [
+        [
+          "complete",
+          714,
+          2
+        ],
+        [
+          "complete",
+          795,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 55,
+      "reference": "planning",
+      "first": 1,
+      "detected": "planning",
+      "pair_ms": 879,
+      "outcomes": [
+        [
+          "complete",
+          793,
+          2
+        ],
+        [
+          "complete",
+          846,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 56,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 722,
+      "outcomes": [
+        [
+          "complete",
+          618,
+          2
+        ],
+        [
+          "complete",
+          670,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 57,
+      "reference": "research",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 2403,
+      "outcomes": [
+        [
+          "complete",
+          2357,
+          37
+        ],
+        [
+          "complete",
+          894,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 58,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1050,
+      "outcomes": [
+        [
+          "complete",
+          786,
+          4
+        ],
+        [
+          "complete",
+          1009,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 59,
+      "reference": "research",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1087,
+      "outcomes": [
+        [
+          "complete",
+          1040,
+          7
+        ],
+        [
+          "complete",
+          1049,
+          7
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 60,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 1208,
+      "outcomes": [
+        [
+          "complete",
+          1155,
+          9
+        ],
+        [
+          "complete",
+          1165,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 61,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "math",
+      "pair_ms": 941,
+      "outcomes": [
+        [
+          "complete",
+          835,
+          6
+        ],
+        [
+          "complete",
+          895,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 62,
+      "reference": "math",
+      "first": 0,
+      "detected": "math",
+      "pair_ms": 4726,
+      "outcomes": [
+        [
+          "complete",
+          4688,
+          88
+        ],
+        [
+          "complete",
+          905,
+          3
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 63,
+      "reference": "math",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 1955,
+      "outcomes": [
+        [
+          "complete",
+          1915,
+          30
+        ],
+        [
+          "complete",
+          648,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 64,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 3400,
+      "outcomes": [
+        [
+          "complete",
+          3359,
+          64
+        ],
+        [
+          "complete",
+          827,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 65,
+      "reference": "general",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 754,
+      "outcomes": [
+        [
+          "complete",
+          653,
+          3
+        ],
+        [
+          "complete",
+          716,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 66,
+      "reference": "planning",
+      "first": 1,
+      "detected": "planning",
+      "pair_ms": 4359,
+      "outcomes": [
+        [
+          "complete",
+          4319,
+          89
+        ],
+        [
+          "complete",
+          715,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 67,
+      "reference": "planning",
+      "first": 1,
+      "detected": "planning",
+      "pair_ms": 4202,
+      "outcomes": [
+        [
+          "complete",
+          4155,
+          84
+        ],
+        [
+          "complete",
+          954,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 68,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 7790,
+      "outcomes": [
+        [
+          "complete",
+          7745,
+          163
+        ],
+        [
+          "complete",
+          912,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 69,
+      "reference": "math",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 4380,
+      "outcomes": [
+        [
+          "complete",
+          4334,
+          78
+        ],
+        [
+          "complete",
+          1247,
+          6
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 70,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "research",
+      "pair_ms": 1470,
+      "outcomes": [
+        [
+          "complete",
+          1431,
+          10
+        ],
+        [
+          "complete",
+          1317,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 71,
+      "reference": "writing",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 933,
+      "outcomes": [
+        [
+          "complete",
+          803,
+          2
+        ],
+        [
+          "complete",
+          897,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "C",
+          "C"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 72,
+      "reference": "planning",
+      "first": 1,
+      "detected": "planning",
+      "pair_ms": 954,
+      "outcomes": [
+        [
+          "complete",
+          906,
+          6
+        ],
+        [
+          "complete",
+          724,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 73,
+      "reference": "math",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 5309,
+      "outcomes": [
+        [
+          "complete",
+          5270,
+          104
+        ],
+        [
+          "complete",
+          837,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 74,
+      "reference": "writing",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 883,
+      "outcomes": [
+        [
+          "complete",
+          692,
+          2
+        ],
+        [
+          "complete",
+          847,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 75,
+      "reference": "code",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1273,
+      "outcomes": [
+        [
+          "complete",
+          1227,
+          14
+        ],
+        [
+          "complete",
+          703,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 76,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 772,
+      "outcomes": [
+        [
+          "complete",
+          735,
+          4
+        ],
+        [
+          "complete",
+          686,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 77,
+      "reference": "research",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 959,
+      "outcomes": [
+        [
+          "complete",
+          848,
+          2
+        ],
+        [
+          "complete",
+          920,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 78,
+      "reference": "general",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 731,
+      "outcomes": [
+        [
+          "complete",
+          688,
+          4
+        ],
+        [
+          "complete",
+          620,
+          4
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 79,
+      "reference": "planning",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 902,
+      "outcomes": [
+        [
+          "complete",
+          853,
+          5
+        ],
+        [
+          "complete",
+          711,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 80,
+      "reference": "general",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 795,
+      "outcomes": [
+        [
+          "complete",
+          746,
+          2
+        ],
+        [
+          "complete",
+          527,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 81,
+      "reference": "planning",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1014,
+      "outcomes": [
+        [
+          "complete",
+          978,
+          7
+        ],
+        [
+          "complete",
+          759,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 82,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 3911,
+      "outcomes": [
+        [
+          "complete",
+          3871,
+          69
+        ],
+        [
+          "complete",
+          893,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 83,
+      "reference": "research",
+      "first": 1,
+      "detected": "research",
+      "pair_ms": 3436,
+      "outcomes": [
+        [
+          "complete",
+          3393,
+          61
+        ],
+        [
+          "complete",
+          794,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 84,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1249,
+      "outcomes": [
+        [
+          "complete",
+          956,
+          2
+        ],
+        [
+          "complete",
+          1206,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "B",
+          "B"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 85,
+      "reference": "code",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 4013,
+      "outcomes": [
+        [
+          "complete",
+          3973,
+          80
+        ],
+        [
+          "complete",
+          626,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 86,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 964,
+      "outcomes": [
+        [
+          "complete",
+          764,
+          4
+        ],
+        [
+          "complete",
+          923,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 87,
+      "reference": "planning",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1184,
+      "outcomes": [
+        [
+          "complete",
+          821,
+          8
+        ],
+        [
+          "complete",
+          1143,
+          3
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 88,
+      "reference": "math",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1646,
+      "outcomes": [
+        [
+          "complete",
+          1605,
+          26
+        ],
+        [
+          "complete",
+          574,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 89,
+      "reference": "research",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1020,
+      "outcomes": [
+        [
+          "complete",
+          979,
+          7
+        ],
+        [
+          "complete",
+          858,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 90,
+      "reference": "research",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1466,
+      "outcomes": [
+        [
+          "complete",
+          1425,
+          14
+        ],
+        [
+          "complete",
+          959,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 91,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 835,
+      "outcomes": [
+        [
+          "complete",
+          796,
+          4
+        ],
+        [
+          "complete",
+          723,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 92,
+      "reference": "code",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 800,
+      "outcomes": [
+        [
+          "complete",
+          752,
+          5
+        ],
+        [
+          "complete",
+          629,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 93,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 793,
+      "outcomes": [
+        [
+          "complete",
+          680,
+          2
+        ],
+        [
+          "complete",
+          746,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 94,
+      "reference": "code",
+      "first": 0,
+      "detected": "code",
+      "pair_ms": 847,
+      "outcomes": [
+        [
+          "complete",
+          806,
+          4
+        ],
+        [
+          "complete",
+          722,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 95,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1082,
+      "outcomes": [
+        [
+          "complete",
+          1042,
+          6
+        ],
+        [
+          "complete",
+          977,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 96,
+      "reference": "general",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 784,
+      "outcomes": [
+        [
+          "complete",
+          743,
+          4
+        ],
+        [
+          "complete",
+          692,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 97,
+      "reference": "research",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1170,
+      "outcomes": [
+        [
+          "complete",
+          1135,
+          9
+        ],
+        [
+          "complete",
+          889,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 98,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 3681,
+      "outcomes": [
+        [
+          "complete",
+          3635,
+          70
+        ],
+        [
+          "complete",
+          746,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 99,
+      "reference": "planning",
+      "first": 0,
+      "detected": "math",
+      "pair_ms": 1331,
+      "outcomes": [
+        [
+          "complete",
+          1291,
+          9
+        ],
+        [
+          "complete",
+          1151,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 100,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1172,
+      "outcomes": [
+        [
+          "complete",
+          1121,
+          9
+        ],
+        [
+          "complete",
+          905,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 101,
+      "reference": "math",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 4890,
+      "outcomes": [
+        [
+          "complete",
+          4839,
+          99
+        ],
+        [
+          "complete",
+          865,
+          5
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 102,
+      "reference": "code",
+      "first": 0,
+      "detected": "code",
+      "pair_ms": 4609,
+      "outcomes": [
+        [
+          "complete",
+          4568,
+          87
+        ],
+        [
+          "complete",
+          1027,
+          5
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 103,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 1289,
+      "outcomes": [
+        [
+          "complete",
+          1077,
+          2
+        ],
+        [
+          "complete",
+          1244,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 104,
+      "reference": "code",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 1235,
+      "outcomes": [
+        [
+          "complete",
+          1181,
+          8
+        ],
+        [
+          "complete",
+          966,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 105,
+      "reference": "general",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 707,
+      "outcomes": [
+        [
+          "complete",
+          653,
+          4
+        ],
+        [
+          "complete",
+          670,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 106,
+      "reference": "math",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 4268,
+      "outcomes": [
+        [
+          "complete",
+          4221,
+          80
+        ],
+        [
+          "complete",
+          884,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 107,
+      "reference": "code",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1158,
+      "outcomes": [
+        [
+          "complete",
+          886,
+          4
+        ],
+        [
+          "complete",
+          1114,
+          4
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 108,
+      "reference": "planning",
+      "first": 0,
+      "detected": "planning",
+      "pair_ms": 1079,
+      "outcomes": [
+        [
+          "complete",
+          1031,
+          8
+        ],
+        [
+          "complete",
+          815,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 109,
+      "reference": "research",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1274,
+      "outcomes": [
+        [
+          "complete",
+          1085,
+          2
+        ],
+        [
+          "complete",
+          1221,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 110,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "engineering",
+      "pair_ms": 4856,
+      "outcomes": [
+        [
+          "complete",
+          4810,
+          84
+        ],
+        [
+          "complete",
+          1290,
+          8
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 111,
+      "reference": "general",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 831,
+      "outcomes": [
+        [
+          "complete",
+          667,
+          2
+        ],
+        [
+          "complete",
+          789,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 112,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "writing",
+      "pair_ms": 1246,
+      "outcomes": [
+        [
+          "complete",
+          1204,
+          8
+        ],
+        [
+          "complete",
+          1042,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 113,
+      "reference": "math",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1249,
+      "outcomes": [
+        [
+          "complete",
+          1202,
+          9
+        ],
+        [
+          "complete",
+          1060,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 114,
+      "reference": "math",
+      "first": 0,
+      "detected": "math",
+      "pair_ms": 4998,
+      "outcomes": [
+        [
+          "complete",
+          4948,
+          82
+        ],
+        [
+          "complete",
+          1350,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 115,
+      "reference": "code",
+      "first": 1,
+      "detected": "code",
+      "pair_ms": 1131,
+      "outcomes": [
+        [
+          "complete",
+          905,
+          4
+        ],
+        [
+          "complete",
+          1089,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 116,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1202,
+      "outcomes": [
+        [
+          "complete",
+          1152,
+          7
+        ],
+        [
+          "complete",
+          1006,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 117,
+      "reference": "general",
+      "first": 1,
+      "detected": "math",
+      "pair_ms": 854,
+      "outcomes": [
+        [
+          "complete",
+          799,
+          4
+        ],
+        [
+          "complete",
+          799,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 118,
+      "reference": "research",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1097,
+      "outcomes": [
+        [
+          "complete",
+          933,
+          2
+        ],
+        [
+          "complete",
+          1051,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "A",
+          "A"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 119,
+      "reference": "planning",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1460,
+      "outcomes": [
+        [
+          "complete",
+          1413,
+          13
+        ],
+        [
+          "complete",
+          1150,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 120,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 5338,
+      "outcomes": [
+        [
+          "complete",
+          5282,
+          89
+        ],
+        [
+          "complete",
+          951,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 121,
+      "reference": "writing",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 1034,
+      "outcomes": [
+        [
+          "complete",
+          832,
+          2
+        ],
+        [
+          "complete",
+          995,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "B",
+          "B"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 122,
+      "reference": "engineering",
+      "first": 0,
+      "detected": "engineering",
+      "pair_ms": 4967,
+      "outcomes": [
+        [
+          "complete",
+          4926,
+          75
+        ],
+        [
+          "complete",
+          1010,
+          6
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "row": 123,
+      "reference": "mixed",
+      "first": 1,
+      "detected": "mixed",
+      "pair_ms": 1035,
+      "outcomes": [
+        [
+          "complete",
+          835,
+          2
+        ],
+        [
+          "complete",
+          998,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          "B",
+          "B"
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 124,
+      "reference": "engineering",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 1145,
+      "outcomes": [
+        [
+          "complete",
+          1106,
+          9
+        ],
+        [
+          "complete",
+          879,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 125,
+      "reference": "math",
+      "first": 1,
+      "detected": "general",
+      "pair_ms": 4897,
+      "outcomes": [
+        [
+          "complete",
+          4843,
+          86
+        ],
+        [
+          "complete",
+          989,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 126,
+      "reference": "code",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 908,
+      "outcomes": [
+        [
+          "complete",
+          870,
+          4
+        ],
+        [
+          "complete",
+          794,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 127,
+      "reference": "math",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 5164,
+      "outcomes": [
+        [
+          "complete",
+          5124,
+          103
+        ],
+        [
+          "complete",
+          914,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    },
+    {
+      "row": 128,
+      "reference": "mixed",
+      "first": 0,
+      "detected": "general",
+      "pair_ms": 4880,
+      "outcomes": [
+        [
+          "complete",
+          4836,
+          82
+        ],
+        [
+          "complete",
+          1716,
+          2
+        ]
+      ],
+      "letters": [
+        [
+          null,
+          null
+        ],
+        [
+          "A",
+          "A"
+        ]
+      ]
+    }
+  ],
+  "before": [
+    {
+      "model": {
+        "name": "formation-qwen25:latest",
+        "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+      },
+      "completion": {
+        "hits": 128,
+        "total": 128,
+        "interval": [
+          97,
+          100
+        ]
+      },
+      "truncated": 0,
+      "interrupted": 0,
+      "median_ms": 894,
+      "p90_ms": 1218,
+      "arithmetic": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      }
+    },
+    {
+      "model": {
+        "name": "formation-qwen3:latest",
+        "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+      },
+      "completion": {
+        "hits": 128,
+        "total": 128,
+        "interval": [
+          97,
+          100
+        ]
+      },
+      "truncated": 0,
+      "interrupted": 0,
+      "median_ms": 1035,
+      "p90_ms": 4810,
+      "arithmetic": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      }
+    }
+  ],
+  "advice": {
+    "code": {
+      "paired": 12,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 0/12, alternative 2/12. Neither has a clear lead."
+      }
+    },
+    "engineering": {
+      "paired": 4,
+      "quality": {
+        "leader": null,
+        "reason": "Need 8 distinct matched questions."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 distinct matched questions."
+      }
+    },
+    "research": {
+      "paired": 8,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 0/8, alternative 3/8. Neither has a clear lead."
+      }
+    },
+    "writing": {
+      "paired": 3,
+      "quality": {
+        "leader": null,
+        "reason": "Need 8 distinct matched questions."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 distinct matched questions."
+      }
+    },
+    "math": {
+      "paired": 19,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 0/19, alternative 11/19. Neither has a clear lead."
+      }
+    },
+    "planning": {
+      "paired": 9,
+      "quality": {
+        "leader": null,
+        "reason": "Decisive pairs \u00b7 0 ratings, 0 integer checks. A clear lead on at least 6 of one kind is required."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "At least 20% faster \u00b7 selected 0/9, alternative 5/9. Neither has a clear lead."
+      }
+    },
+    "mixed": null,
+    "general": null
+  }
+}

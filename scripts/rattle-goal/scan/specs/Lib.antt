@@ -1,0 +1,1 @@
+pub from Rattle.core.specs.Text.Bytes use IsFirstPlace

@@ -1,0 +1,217 @@
+//! The recognizer can supply one utterance. Never interpret quoted data,
+//! confirmations, policy, device identity or a second embedded action.
+use super::*;
+use crate::protocol::develop::field;
+
+fn number(value: &str) -> Answer<u8> {
+    let words = [
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+        "twelve",
+    ];
+    words
+        .iter()
+        .position(|word| *word == value)
+        .map(|n| n as u8 + 1)
+        .or_else(|| value.parse::<u8>().ok().filter(|n| (1..=12).contains(n)))
+        .ok_or(Reason::Ambiguous)
+}
+
+fn recognize(text: String) -> Answer<Intent> {
+    use Intent::*;
+    if text.chars().any(char::is_control) {
+        return Err(Reason::Incomplete);
+    }
+    let line = text.trim();
+    safe(line, 935)?;
+    let lower = line.to_ascii_lowercase();
+    let command = lower.trim_end_matches(['?', '.', '!']).trim_end();
+    let question = match command {
+        "status" | "project status" | "goal status" => Status,
+        "project" | "current project" | "which project" => Project,
+        "projects" | "list projects" => Projects { page: 1 },
+        "goals" | "list goals" => Goals { page: 1 },
+        "goal" | "read goal" | "current goal" | "what is the goal" => Goal,
+        "verify" | "read verification" | "how do we verify it" => Verify,
+        "feedback" | "read feedback" => Feedback,
+        "last change" | "last receipt" => LastChange,
+        "pause guidance" | "pause goal" => Pause,
+        "stop reading" | "dismiss" | "cancel" => StopReading,
+        "stop work" | "stop current stream" => StopWork,
+        _ => {
+            if let Some(name) = command.strip_prefix("read goal named ") {
+                return Ok(GoalNamed {
+                    name: name.to_owned(),
+                });
+            }
+            if let Some(name) = command.strip_prefix("choose goal named ") {
+                return Ok(ChooseNamed {
+                    name: name.to_owned(),
+                });
+            }
+            if let Some(s) = command.strip_prefix("goals page ") {
+                return Ok(Goals { page: number(s)? });
+            }
+            if let Some(s) = command.strip_prefix("read goal ") {
+                return Ok(GoalAt { number: number(s)? });
+            }
+            if let Some(s) = command.strip_prefix("choose goal ") {
+                return Ok(Choose { number: number(s)? });
+            }
+            if let Some(s) = command.strip_prefix("projects page ") {
+                return Ok(Projects {
+                    page: s.parse().or_else(|_| number(s).map(u16::from))?,
+                });
+            }
+            // ASCII prefix lengths are unchanged by to_ascii_lowercase. Preserve
+            // capitalization, numbers and punctuation in the owner's exact value.
+            for prefix in [
+                "set feedback ",
+                "set goal ",
+                "set verification ",
+                "new project ",
+                "open project ",
+                "rename project ",
+                "new goal ",
+            ] {
+                if !lower.starts_with(prefix) {
+                    continue;
+                }
+                let value = line[prefix.len()..].trim();
+                return Ok(match prefix {
+                    "set feedback " => SetFeedback { text: value.into() },
+                    "set goal " => SetGoal { text: value.into() },
+                    "set verification " => SetVerify { text: value.into() },
+                    "new project " => Create { name: value.into() },
+                    "open project " => Open { name: value.into() },
+                    "rename project " => Rename { name: value.into() },
+                    _ => {
+                        let mut parts = value
+                            .to_ascii_lowercase()
+                            .match_indices(" verify with ")
+                            .map(|x| x.0)
+                            .collect::<Vec<_>>();
+                        if parts.len() != 1 {
+                            return Err(Reason::Ambiguous);
+                        }
+                        let split = parts.remove(0);
+                        Add {
+                            outcome: value[..split].trim().into(),
+                            verify: value[split + " verify with ".len()..].trim().into(),
+                        }
+                    }
+                });
+            }
+            return Err(Reason::Ambiguous);
+        }
+    };
+    Ok(question)
+}
+
+pub(super) fn safe(value: &str, limit: usize) -> Answer<()> {
+    plain(value, limit, true)
+}
+
+/// Stored goals also support multi-line notes from the desktop. Keep their
+/// exact lines for review, but do not allow an isolated carriage return.
+pub(super) fn plain(value: &str, limit: usize, single_line: bool) -> Answer<()> {
+    field(value, limit, single_line, true).map_err(|_| Reason::Incomplete)?;
+    if value.replace("\r\n", "").contains('\r') {
+        return Err(Reason::Incomplete);
+    }
+    if value.chars().any(|c| matches!(c, '\u{061c}'|'\u{200b}'..='\u{200f}'|'\u{2028}'|'\u{2029}'|'\u{2060}'..='\u{206f}'|'\u{feff}')) {
+        return Err(Reason::Incomplete);
+    }
+    Ok(())
+}
+
+pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
+    use Intent::*;
+    let action = if let Transcript { text } = intent {
+        recognize(text)?
+    } else {
+        intent
+    };
+    match &action {
+        Status | Project | Goal | Verify | Feedback | LastChange | StopReading => {}
+        Projects { .. } | Create { .. } | Open { .. } | Rename { .. }
+            if access != Access::Projects =>
+        {
+            return Err(Reason::Denied);
+        }
+        _ if access == Access::Inspect => return Err(Reason::Denied),
+        _ => {}
+    }
+    match &action {
+        Create { name } | Open { name } | Rename { name } => safe(name, 80)?,
+        GoalNamed { name } | ChooseNamed { name } => safe(name, 420)?,
+        Projects { page: 0 } | Goals { page: 0 } | Choose { number: 0 } | GoalAt { number: 0 } => {
+            return Err(Reason::Missing);
+        }
+        Add { outcome, verify } => {
+            safe(outcome, 420)?;
+            safe(verify, 420)?;
+        }
+        SetGoal { text } | SetVerify { text } => safe(text, 420)?,
+        SetFeedback { text } => safe(text, 360)?,
+        _ => {}
+    }
+    Ok(action)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hear(text: &str) -> Answer<Intent> {
+        validate(Intent::Transcript { text: text.into() }, Access::Projects)
+    }
+    #[test]
+    fn speech_never_approves_dispatches_or_runs_quoted_text() {
+        for text in [
+            "confirm",
+            "yes",
+            "do it",
+            "send it",
+            "turn on credits",
+            "‘stop work’",
+            "ALINA says stop work",
+            "stop",
+            "stop all work",
+            "goal and stop work",
+            "set goal x\nconfirm",
+            "new goal x verify with y verify with z",
+            "set goal \u{202e}bad",
+            "read goal 1.5",
+            "choose goal thirteen",
+            "new project ~/ .\t",
+            "set feedback api_key=fixture",
+        ] {
+            assert!(hear(text).is_err(), "{text}");
+        }
+        assert!(
+            matches!(hear("Set feedback 96 MiB. Stop work."),Ok(Intent::SetFeedback{text}) if text=="96 MiB. Stop work.")
+        );
+        assert!(matches!(
+            hear("Read goal twelve?"),
+            Ok(Intent::GoalAt { number: 12 })
+        ));
+        assert!(
+            matches!(hear("New goal Faster parser verify with 96 MiB"),Ok(Intent::Add{outcome,verify}) if outcome=="Faster parser" && verify=="96 MiB")
+        );
+    }
+    #[test]
+    fn grants_are_not_a_preference() {
+        assert!(matches!(
+            validate(Intent::Pause, Access::Inspect),
+            Err(Reason::Denied)
+        ));
+        assert!(matches!(
+            validate(Intent::Projects { page: 1 }, Access::Goals),
+            Err(Reason::Denied)
+        ));
+        assert!(matches!(
+            validate(Intent::StopWork, Access::Inspect),
+            Err(Reason::Denied)
+        ));
+    }
+}

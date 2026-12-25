@@ -1,0 +1,374 @@
+{
+  "format": "formation-stalled-input/v1",
+  "synthetic": true,
+  "input_bytes": 5976,
+  "after_binary": "df4500861a3177f15b8a20abcb19f9999112e1b3eebd6ee3dd5c11e60e21ef6c",
+  "after": {
+    "codex": [
+      {
+        "ms": 21.5,
+        "received": false
+      },
+      {
+        "ms": 18.6,
+        "received": false
+      },
+      {
+        "ms": 19.2,
+        "received": false
+      },
+      {
+        "ms": 19.5,
+        "received": false
+      },
+      {
+        "ms": 17.0,
+        "received": false
+      },
+      {
+        "ms": 10.5,
+        "received": false
+      },
+      {
+        "ms": 17.0,
+        "received": false
+      },
+      {
+        "ms": 16.7,
+        "received": false
+      },
+      {
+        "ms": 18.8,
+        "received": false
+      },
+      {
+        "ms": 12.4,
+        "received": false
+      },
+      {
+        "ms": 15.9,
+        "received": false
+      },
+      {
+        "ms": 11.4,
+        "received": false
+      },
+      {
+        "ms": 21.0,
+        "received": false
+      },
+      {
+        "ms": 11.5,
+        "received": false
+      },
+      {
+        "ms": 12.7,
+        "received": false
+      },
+      {
+        "ms": 16.4,
+        "received": false
+      },
+      {
+        "ms": 14.7,
+        "received": false
+      },
+      {
+        "ms": 12.5,
+        "received": false
+      },
+      {
+        "ms": 15.7,
+        "received": false
+      },
+      {
+        "ms": 11.0,
+        "received": false
+      },
+      {
+        "ms": 12.4,
+        "received": false
+      },
+      {
+        "ms": 12.4,
+        "received": false
+      },
+      {
+        "ms": 12.7,
+        "received": false
+      },
+      {
+        "ms": 15.2,
+        "received": false
+      },
+      {
+        "ms": 20.1,
+        "received": false
+      },
+      {
+        "ms": 11.8,
+        "received": false
+      },
+      {
+        "ms": 12.2,
+        "received": false
+      },
+      {
+        "ms": 20.6,
+        "received": false
+      },
+      {
+        "ms": 15.4,
+        "received": false
+      },
+      {
+        "ms": 14.1,
+        "received": false
+      }
+    ],
+    "claude": [
+      {
+        "ms": 17.7,
+        "received": false
+      },
+      {
+        "ms": 15.5,
+        "received": false
+      },
+      {
+        "ms": 11.8,
+        "received": false
+      },
+      {
+        "ms": 17.3,
+        "received": false
+      },
+      {
+        "ms": 9.9,
+        "received": false
+      },
+      {
+        "ms": 15.0,
+        "received": false
+      },
+      {
+        "ms": 18.8,
+        "received": false
+      },
+      {
+        "ms": 19.7,
+        "received": false
+      },
+      {
+        "ms": 15.5,
+        "received": false
+      },
+      {
+        "ms": 12.1,
+        "received": false
+      },
+      {
+        "ms": 10.9,
+        "received": false
+      },
+      {
+        "ms": 13.2,
+        "received": false
+      },
+      {
+        "ms": 13.1,
+        "received": false
+      },
+      {
+        "ms": 11.9,
+        "received": false
+      },
+      {
+        "ms": 12.4,
+        "received": false
+      },
+      {
+        "ms": 16.2,
+        "received": false
+      },
+      {
+        "ms": 10.5,
+        "received": false
+      },
+      {
+        "ms": 12.6,
+        "received": false
+      },
+      {
+        "ms": 20.5,
+        "received": false
+      },
+      {
+        "ms": 16.9,
+        "received": false
+      },
+      {
+        "ms": 18.6,
+        "received": false
+      },
+      {
+        "ms": 12.7,
+        "received": false
+      },
+      {
+        "ms": 15.2,
+        "received": false
+      },
+      {
+        "ms": 11.4,
+        "received": false
+      },
+      {
+        "ms": 11.9,
+        "received": false
+      },
+      {
+        "ms": 18.2,
+        "received": false
+      },
+      {
+        "ms": 13.0,
+        "received": false
+      },
+      {
+        "ms": 11.0,
+        "received": false
+      },
+      {
+        "ms": 14.4,
+        "received": false
+      },
+      {
+        "ms": 11.1,
+        "received": false
+      }
+    ],
+    "antigravity": [
+      {
+        "ms": 19.7,
+        "received": false
+      },
+      {
+        "ms": 14.0,
+        "received": false
+      },
+      {
+        "ms": 18.6,
+        "received": false
+      },
+      {
+        "ms": 13.3,
+        "received": false
+      },
+      {
+        "ms": 18.4,
+        "received": false
+      },
+      {
+        "ms": 19.6,
+        "received": false
+      },
+      {
+        "ms": 19.0,
+        "received": false
+      },
+      {
+        "ms": 16.0,
+        "received": false
+      },
+      {
+        "ms": 18.9,
+        "received": false
+      },
+      {
+        "ms": 14.4,
+        "received": false
+      },
+      {
+        "ms": 14.8,
+        "received": false
+      },
+      {
+        "ms": 11.8,
+        "received": false
+      },
+      {
+        "ms": 16.6,
+        "received": false
+      },
+      {
+        "ms": 15.2,
+        "received": false
+      },
+      {
+        "ms": 14.8,
+        "received": false
+      },
+      {
+        "ms": 16.9,
+        "received": false
+      },
+      {
+        "ms": 14.7,
+        "received": false
+      },
+      {
+        "ms": 14.3,
+        "received": false
+      },
+      {
+        "ms": 19.6,
+        "received": false
+      },
+      {
+        "ms": 16.9,
+        "received": false
+      },
+      {
+        "ms": 15.9,
+        "received": false
+      },
+      {
+        "ms": 15.9,
+        "received": false
+      },
+      {
+        "ms": 13.9,
+        "received": false
+      },
+      {
+        "ms": 13.5,
+        "received": false
+      },
+      {
+        "ms": 9.9,
+        "received": false
+      },
+      {
+        "ms": 14.2,
+        "received": false
+      },
+      {
+        "ms": 16.5,
+        "received": false
+      },
+      {
+        "ms": 19.2,
+        "received": false
+      },
+      {
+        "ms": 19.9,
+        "received": false
+      },
+      {
+        "ms": 16.4,
+        "received": false
+      }
+    ]
+  }
+}

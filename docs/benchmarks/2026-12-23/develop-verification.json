@@ -1,0 +1,467 @@
+{
+  "schema": "formation.develop-verification/1",
+  "date_local": "2026-12-23",
+  "platform": "NixOS x86_64 Linux",
+  "desktop": "hdj5fgyafnvxi1sqs62z6wza2il1379l-formation-desktop-0.1.0",
+  "worker": "3v05amga20n5v6d1gc8rj7jrwkvyhgsn-formation-local-0.1.0",
+  "objects": "Scripted native clients and temporary synthetic profiles. Repeat runs counted once. Script time includes preparation. No live model comparison or performance claim.",
+  "rust_passed": {
+    "engine": 5,
+    "worker": 52,
+    "gpui": 43
+  },
+  "packaged_scripts_passed": {
+    "worker": {
+      "foundation": {
+        "seconds": 0.9,
+        "script_sha256": "351dce779e8090a57343390135b419133461582175d1b025e1a4fdcaf5788f46"
+      },
+      "recovery": {
+        "seconds": 4.9,
+        "script_sha256": "4b8ea59b504a79c9dda5153aaad2d019c4b3fa61f63e4ac115e13f84a341fd4d"
+      },
+      "local": {
+        "seconds": 0.8,
+        "script_sha256": "d7d48faf6dc0726e6b9d4c247bc77107bb0b6cef560657c5364cb2d1a4d1410d"
+      },
+      "projects": {
+        "seconds": 1.0,
+        "script_sha256": "03b58046677e7952e2a5177b8034a680c8e8e684abe25a3ce07457c72b40803f"
+      },
+      "decisions": {
+        "seconds": 1.2,
+        "script_sha256": "18fbb54a8da3d20726bdc681849508b06a8cdec3912bd62b11ac763a191eb23f"
+      },
+      "budget": {
+        "seconds": 0.8,
+        "script_sha256": "9654b24befd814692cd4c758324478092ecb639671c8af0986cfe766d04fde63"
+      },
+      "quotes": {
+        "seconds": 1.4,
+        "script_sha256": "9e6a00d5595935c5153374dbd225ba4524317e7cba3ec04a0d4bdafdbfdff5b6"
+      },
+      "subscription_pair": {
+        "seconds": 2.0,
+        "script_sha256": "ec5bbbe3bfab9b180f9b76ad460cb514ac87e737e21a5545a41c8296745ea00d"
+      },
+      "subscriptions": {
+        "seconds": 2.7,
+        "script_sha256": "959ddea42d91b3579364210499c5c3605b256d7e1be33c44251b90bad89bf55e"
+      },
+      "followups": {
+        "seconds": 6.4,
+        "script_sha256": "83d610b0ea25b0cfeaf3ccf0fc3183f560ba964e08df7e65a84dcabe017715d5"
+      },
+      "scheduler": {
+        "seconds": 14.8,
+        "script_sha256": "1205a3f38d0a9793f97a50a0e4966cf908b050dbf17000b8f8790571d6254c42"
+      },
+      "routing": {
+        "seconds": 2.3,
+        "script_sha256": "f301a0943396873d31f614e6c2018abae271f5cfcb3d2a3df303b48984ce314f"
+      },
+      "input": {
+        "seconds": 2.0,
+        "script_sha256": "a581b3775b332c7e4a54b7cc6d3040b0d78d88b6325dcf185f2279737cec0f64"
+      },
+      "session": {
+        "seconds": 8.6,
+        "script_sha256": "86e32dac94dd0c10b0b932ed84e777ad203af1cbf8791c1ed1ee5668af927f8d"
+      },
+      "choices": {
+        "seconds": 0.9,
+        "script_sha256": "c49be0fdbe8f829cccb53f37eab4e0d0c3d22cdd159892c0ab21360733ee4b26"
+      },
+      "archive": {
+        "seconds": 2.6,
+        "script_sha256": "68977823a1e9382551bed4adbeb6645f0d70c1f6674539c57575c03a2ddb45aa"
+      },
+      "windows": {
+        "seconds": 2.1,
+        "script_sha256": "4f407afdb088b703fa1ca759499ca470de1e0f199f0bd581880df886300dc5dc"
+      },
+      "scores": {
+        "seconds": 1.9,
+        "script_sha256": "60ffc41bb3b4f9d45d751b6f49b51f36d914f5b3c0bb0c01ef469070d3d21fe2"
+      },
+      "breakdown": {
+        "seconds": 0.4,
+        "script_sha256": "1cb0b51acd46287220b5ba3197c2304bae9bd86b50b6635c13addfd1abd984a1"
+      },
+      "learning": {
+        "seconds": 3.3,
+        "script_sha256": "1b47eb070ef5efee305cf7ffae88db337a85f0d06f23ee8e8e227e55be09fd73"
+      },
+      "local_history": {
+        "seconds": 2.1,
+        "script_sha256": "b10ad4f51cdd080a8509bec4c0026a186b7755bd004caefbcf508e3745bf1eca"
+      },
+      "replay": {
+        "seconds": 2.4,
+        "script_sha256": "dfaeb9ecb7d22063641c795f454f656f6cb911f8f03118aa144059c8538c18e0"
+      },
+      "route_notes": {
+        "seconds": 2.6,
+        "script_sha256": "69b21de703fe4c620350906082412849fcecd6f75b83a8adc51bc04ee3cccd8a"
+      },
+      "score_load": {
+        "seconds": 4.7,
+        "script_sha256": "670334c8db33a2952ccaab51a0adec0a3fd69fc45524870fb68cc87fbc62abfa"
+      },
+      "cleanup": {
+        "seconds": 1.3,
+        "script_sha256": "c37c6855c9025184833a7b3ffeb99905929ec91bb1f0d394847bf98b299866aa"
+      },
+      "support": {
+        "seconds": 0.2,
+        "script_sha256": "f0bfcd62f07d3c54602ce530e07c30c833985c90696fcaad24bc56c5b35644eb"
+      },
+      "shared_sources": {
+        "seconds": 1.7,
+        "script_sha256": "ca46426c8a09cb47842837a6b088219097d86b9750b0ca1d3b9576dff3d3c00e"
+      },
+      "reports": {
+        "seconds": 0.7,
+        "script_sha256": "656fd2b7e2e0c4723a5c89fbeb3ccfd3940d767651d17d38205ec4acce6caeec"
+      },
+      "details": {
+        "seconds": 0.7,
+        "script_sha256": "5130e4aa9334b3feeab11ded8327950817a985effe8dfa25a555c045d432a926"
+      },
+      "pilot": {
+        "seconds": 2.2,
+        "script_sha256": "b107f1d043c0443660ff1a4a837fbf3809898734c276be903d4fc2c7c22ad082"
+      },
+      "pilot_chat": {
+        "seconds": 2.2,
+        "script_sha256": "1620524405b3b82cbd13c8bb71f444867a63dd6e4e446be8fec10aeb2bc89cb2"
+      },
+      "analysis": {
+        "seconds": 1.0,
+        "script_sha256": "ffbf79ecb503babb2568afde88877b263889125dbff44e6ec8f382c40b4b0c98"
+      },
+      "schedule": {
+        "seconds": 1.6,
+        "script_sha256": "34945fd26f72f5a48b22d70e6ffa6f3d95054d60a491d66405c62374296cce86"
+      },
+      "serial": {
+        "seconds": 1.9,
+        "script_sha256": "9717bb8b1f519839843392fa1339c968041cc5a3935685ffb7dace25a835b300"
+      },
+      "stalls": {
+        "seconds": 7.6,
+        "script_sha256": "55a528d408fd68500d9ed5f9c8a145c6bc62d74a917cb5e479a74d2a9b50a4c0"
+      },
+      "bursts": {
+        "seconds": 1.2,
+        "script_sha256": "fa1b105f7fbafb980c5112d15fd263b7b7b8276d1b98261f4b808a94efd6203b"
+      },
+      "live": {
+        "seconds": 5.1,
+        "script_sha256": "95e62e48b9bc5ee54fa4676189f3d5849af3f8b39cb6417b735cabb6bda47a50"
+      },
+      "consensus": {
+        "seconds": 1.1,
+        "script_sha256": "3e0d0070dab523b094a0d794790f874d788fa9926b18f620256b4ace70a401fb"
+      },
+      "synthesis": {
+        "seconds": 3.1,
+        "script_sha256": "bfd3f73f081fd12fdfb2810677324c6d2e9d0bbd47a3170856d452c60e5d6068"
+      },
+      "blind": {
+        "seconds": 8.6,
+        "script_sha256": "dba0fd1ed80b92f70637a31589a756df0b0bc7a3d6334e0b73c27aec68a51a9b"
+      },
+      "develop": {
+        "seconds": 1.9,
+        "script_sha256": "1a40d40e067144b435d9e06ffd4ea0821d9e705f8aa8e4a62ca5170167110698"
+      },
+      "develop_migration": {
+        "seconds": 3.5,
+        "script_sha256": "fa873e2d7a6c97005858db4d2d5af7716bda6c191b532ef1fadfe2edd4f42e42"
+      },
+      "develop_compare": {
+        "seconds": 1.8,
+        "script_sha256": "62666608ebe74eb520d74f199d91bb72a0a944c568a6a409ed3267846d1e862a"
+      },
+      "source_browser": {
+        "seconds": 0.4,
+        "script_sha256": "92f34b121e248d30157879e1146d320f4268e7caec7b87deb0825ab80c5b5924"
+      },
+      "patch": {
+        "seconds": 0.6,
+        "script_sha256": "285b96932e13b3444ba8e4f8bb91c38c0c655d9af455cf458750749975a281d0"
+      },
+      "manual": {
+        "seconds": 0.8,
+        "script_sha256": "0a5c63b9bec849425d49a8aa1f9227a1b159684ec5fc68c31ff75f2bcc5d21a6"
+      },
+      "role_review": {
+        "seconds": 1.4,
+        "script_sha256": "3680b4ad35f58b0b436b29b020487218848bd946c243cf1bc63e96c6007a450f"
+      },
+      "tasks": {
+        "seconds": 1.3,
+        "script_sha256": "b3e4e09648442b33c958db8f33cdd24f41dec0f98f69776ab1f8645d0b681bd5"
+      },
+      "decision_handoff": {
+        "seconds": 1.5,
+        "script_sha256": "5e3f578ad2a194c16f11bfd1aacd3ff1d32e391166a0e77565f8b596afcb334f"
+      },
+      "suggestions": {
+        "seconds": 3.0,
+        "script_sha256": "e96cea0037249a662e90df39793dfcf66eeba4208363d3f04848cea1471fd710"
+      },
+      "reply_passages": {
+        "seconds": 3.5,
+        "script_sha256": "92667ea003d39e8c3912286f0ae0e642c0a54d882f667762dd8977ff79f3aea7"
+      },
+      "developer_case": {
+        "seconds": 1.0,
+        "script_sha256": "6a8effa9b303dabe85aa6a0a1db0434366ae1137cae0c8efcd79d90e455626be"
+      },
+      "patch_boundary": {
+        "seconds": 1.3,
+        "script_sha256": "4cec90f89626c788b34bcbac30822d54f8a2baecf4eaba8cd4fd7bfe1dd96bab"
+      }
+    },
+    "replay": {
+      "evaluation": {
+        "seconds": 50.6,
+        "script_sha256": "b9d88f7dedc01ddaeb1916f0bb82703d739ac5c0aa20076a36ba55367c94679c"
+      }
+    },
+    "accessibility": {
+      "assistants_a11y": {
+        "seconds": 23.5,
+        "script_sha256": "0e89e1740fa0420413d855561da8acfac8159ea11892788a6e1fb711c843dfad"
+      },
+      "accessibility": {
+        "seconds": 56.4,
+        "script_sha256": "a4aebc6bbe2faa1e16c61d7f7646ad05a52a47e938005e9c872628129da23438"
+      },
+      "pair_a11y": {
+        "seconds": 17.7,
+        "script_sha256": "71c2806dd10a1e0b7cb1c33030ce5c8ea7fddbc4eac101e02aedb277a53f2594"
+      },
+      "library_ui": {
+        "seconds": 15.2,
+        "script_sha256": "df6e9c407085c1b6f50b090c1b8712361b579ebb2cebe04415b6f47f4542b113"
+      },
+      "develop_a11y": {
+        "seconds": 24.9,
+        "script_sha256": "77fcdd81ca688da72dd06c0c1e9db6df54af1aa6df717b6d3a6ace547bcce86d"
+      }
+    },
+    "desktop": {
+      "subscription_pair_ui": {
+        "seconds": 24.5,
+        "script_sha256": "e4d4cd5198b4408f97efc5f60a4bc071afc585e7e3c8c474f775188e83a008c5"
+      },
+      "scheduler_ui": {
+        "seconds": 16.3,
+        "script_sha256": "2ff010917b81d5e91e9e88eecd5c9197375a0b509e6ca24ce6381b9363725911"
+      },
+      "history_ui": {
+        "seconds": 38.0,
+        "script_sha256": "8d443c99c7c272b116f627afe237986508d3f9741ea36bc8e6bf97566fdb3040"
+      },
+      "route_ui": {
+        "seconds": 15.8,
+        "script_sha256": "d2f1c4f570958918089599a07a7df3c949bfdf01b475edfd4395b82cae807e29"
+      },
+      "followup_ui": {
+        "seconds": 26.5,
+        "script_sha256": "d5340bebc211b9f16524fbe87fdb6ac548e1df884ed951cfa4de302604664b26"
+      },
+      "preferences_ui": {
+        "seconds": 16.0,
+        "script_sha256": "6d3f3b8e2008544cabfd14d72fa4e934e62d426dd094f7138994da7505f5bbe2"
+      },
+      "snapshot_ui": {
+        "seconds": 7.0,
+        "script_sha256": "b785fb33d89910375246f57ebba61d6b9c02a1a8264338d0f272894b97532359"
+      },
+      "worker_exit_ui": {
+        "seconds": 9.6,
+        "script_sha256": "617a1725d30e3878d2ab308aa8f75762d9407e41bb09bbc7495f85f0777bca7e"
+      },
+      "windows_ui": {
+        "seconds": 17.6,
+        "script_sha256": "f319639628c0c8a9781c4364221c1211e3b3e533b4483cb68a48d9e30aec9191"
+      },
+      "priorities_ui": {
+        "seconds": 34.0,
+        "script_sha256": "602516686070f3f51120892181131977208ccf6b85acb4bacc42949a34f0d302"
+      },
+      "passages_ui": {
+        "seconds": 31.3,
+        "script_sha256": "1d15a4fb1322c7188118db683ce6adb8df7c076d5389c46c398acd1028b64d97"
+      },
+      "mixed_ui": {
+        "seconds": 14.4,
+        "script_sha256": "4c8566802fad0359fa3580f76d5ac5d9cae59be6009c739bd01dc6a7b618d90c"
+      },
+      "scores_ui": {
+        "seconds": 23.2,
+        "script_sha256": "4ca2f0cb234045d1281e572668b5d6c945c61f3eb8988c0f3c6bc490781b01a2"
+      },
+      "breakdown_ui": {
+        "seconds": 17.7,
+        "script_sha256": "e286ca08684333ef518429ac04be02ce08e869bdcd6438bba124b69c938e79b8"
+      },
+      "local_history_ui": {
+        "seconds": 12.1,
+        "script_sha256": "d43b819eafd8c94d84141318956e513399d09a27f72df25e041eec4543b5d1ba"
+      },
+      "replay_ui": {
+        "seconds": 21.2,
+        "script_sha256": "1911ce485ab77bba7c4457149977f0904b76dd780a202df06a0ead0300fe1ac2"
+      },
+      "cleanup_ui": {
+        "seconds": 16.6,
+        "script_sha256": "5608a20214809b3b03738a8fb0173716450c7e495a864d957007b9e2752cc8d6"
+      },
+      "demo_ui": {
+        "seconds": 8.2,
+        "script_sha256": "7bb33f64fd052ddda0c3f5eecd45e607650081409d7a232047f01bd00518ff2b"
+      },
+      "shared_sources_ui": {
+        "seconds": 17.7,
+        "script_sha256": "743d3fdc44623558f679fc154eb91dd5e96cc54b7ed0d0288573fa4539f610e9"
+      },
+      "reports_ui": {
+        "seconds": 12.2,
+        "script_sha256": "e5e10634891076717e0efcb9c646a7b5fbdc960db3b03adf21fb92147fade1eb"
+      },
+      "details_ui": {
+        "seconds": 23.2,
+        "script_sha256": "00065f92fe6b9cfb15bddba7898421b718fbfac4770c4abb5e0039e22212c2d3"
+      },
+      "serial_ui": {
+        "seconds": 11.6,
+        "script_sha256": "adf7bebee9a1bec4b5abe2206392463e72967e55d782b9f6fa525283f26e29ef"
+      },
+      "native": {
+        "seconds": 32.1,
+        "script_sha256": "17957783c9644a31297ae400247e2374da1891bb443e0c3327442b246916f436"
+      },
+      "local_ui": {
+        "seconds": 174.2,
+        "script_sha256": "85b3fc56a90a1655a420df21dfbabec5aa9a724055fccf15ad88853fde0fa97d"
+      },
+      "develop_ui": {
+        "seconds": 16.9,
+        "script_sha256": "6080b1dbd49eacbd5429065f2cf7a9b8b8cb541064aba0d8a43363e19974b942"
+      },
+      "develop_compare_ui": {
+        "seconds": 20.4,
+        "script_sha256": "7b9790b79be5a3f50f62790f987308669713664d59b3f67cfa0f674427113858"
+      },
+      "source_browser_ui": {
+        "seconds": 23.7,
+        "script_sha256": "9efa4a2bb2a7cdb1632ad6ede1b7a37854bf0c7423b3c2bc41e6a9ca48d213ed"
+      },
+      "patch_ui": {
+        "seconds": 28.8,
+        "script_sha256": "acd00aff19f60516f727a50a31f8ebb0ef44715156d83c93fd7ab4224119fccb"
+      },
+      "manual_ui": {
+        "seconds": 23.4,
+        "script_sha256": "4853f871b37fcaf819fa4cd7b8552061caaa21354b205414fd0e47dedc90a5ad"
+      },
+      "role_review_ui": {
+        "seconds": 18.5,
+        "script_sha256": "feda7be5bfababb9da7eea1b9431042fb1be18682cda843150ac50476842a133"
+      },
+      "tasks_ui": {
+        "seconds": 30.4,
+        "script_sha256": "8be27770be488a4a7d2da2a533e6e38d408e11a0b29e8133caacc5836355899f"
+      },
+      "decision_handoff_ui": {
+        "seconds": 21.5,
+        "script_sha256": "aa9c03d0d0e035e038f60dbd185b3deb082490a5fa65524bde4425ce64b0d41d"
+      },
+      "suggestions_ui": {
+        "seconds": 42.8,
+        "script_sha256": "7c03f92aee53bc6e5ad5c411d3d5ced77bba56e255a31a0f9171b11e9d9f0fde"
+      },
+      "reply_passages_ui": {
+        "seconds": 25.3,
+        "script_sha256": "00167f57a0bbec6228ee801d675a694de945e02fb93a2a1fc4cb1d83a3b959ce"
+      },
+      "team_templates_ui": {
+        "seconds": 26.2,
+        "script_sha256": "dc246d01b7e749d0a319c8884667426ae3e583cece13383ce44d0c140ca3a87b"
+      }
+    },
+    "package": {
+      "native_notices": {
+        "seconds": 0.2,
+        "script_sha256": "bf38f1d8fe612e5672d9d9f9029863547d30a357f9b5ca560f624cd2a35c031c"
+      },
+      "isolation": {
+        "seconds": 6.2,
+        "script_sha256": "4a096ac5845b93f1acc74cfb7d3c9606f46fb0198c4b7188d9f95001bb7e2ff2"
+      },
+      "assistants_ui": {
+        "seconds": 19.9,
+        "script_sha256": "efc91e2d56965d0e8428d06e23ce013706e60bb36c49a1a882048cc8395e8c99"
+      },
+      "mac_lab": {
+        "seconds": 4.8,
+        "script_sha256": "81e61c7f8c25dab07d84ce26d3880593f830f29b976638739b4093c4114f1002"
+      },
+      "mac_lab_ui": {
+        "seconds": 30.1,
+        "script_sha256": "33147b20bd531d5243037b25f9d8dd7019236c135faf2d95eafa3b7fcbdc6e71"
+      }
+    }
+  },
+  "guest": {
+    "linux_kernel": "6.18.68",
+    "network_device": false,
+    "passed": [
+      "developer_case",
+      "source_browser_ui",
+      "subscription_pair_ui",
+      "develop_ui",
+      "develop_compare_ui",
+      "patch_ui",
+      "manual_ui",
+      "role_review_ui",
+      "tasks_ui",
+      "decision_handoff_ui",
+      "suggestions_ui",
+      "reply_passages_ui",
+      "team_templates_ui"
+    ]
+  },
+  "fixed_policy_repeated_passes": 10,
+  "launcher_actions_passed": [
+    "main",
+    "Develop",
+    "Subscriptions",
+    "Assistants",
+    "Demo"
+  ],
+  "screenshots_sha256": {
+    "native-develop-activity.png": "bc981e987b1535b2517a72278bb15484b183e50e6292b625fb13d124b6e8be31",
+    "native-develop-advice.png": "7bf5c1410e32caf255328ca2ad6cd7a536ce210f04eef76312711dff522add64",
+    "native-develop-answers.png": "454131ae0322de191ce4220a9217fe01d4102f48f468062bfd6bb3ed41c59a20",
+    "native-develop-brief.png": "efa018f54a6ae8b29945f8b7df7e4a6ba60cc77f659149c65170ad7b630c365e",
+    "native-develop-context-narrow.png": "e77c5a0b0888e46fcc076319d4f8de92b344dcdfcf2009b36559f41c2d583ee4",
+    "native-develop-context.png": "f6fe6fcd47a95ca3ef00d271829712ee9cb6decc06e4d3c8be4355ed53b21ad0",
+    "native-develop-diff.png": "9da4cfea750718991f6e5b2a8b57a9732ffe66d31657524ca41dc2582aa121c2",
+    "native-develop-passages-narrow.png": "77756369dabc3f9377425e2923bf24688530bf3b7d91551b47329ab5e42c7dba",
+    "native-develop-passages.png": "2d5de51ff8fa4fa45e8ddd48a94c35b64f05e3938053d91bdffd238aefcfa309",
+    "native-develop-patch.png": "c3001b6932a015787dc893c63efddcbd8d548874394fc7d360c98c25921e3ae3",
+    "native-develop-pick.png": "72a4e86c54cc4573cd1d0c2779011af4f8f767ffcea0656076ef7d29040765ae",
+    "native-develop-roles.png": "4a183c152965385bfd135580d0505d16fc88102c6ac885edf2e16b6b1e345d8e",
+    "native-develop-saved.png": "d2ebf601b432ad87b30e543a4fed319dfa13164d2773f4e6a90604757386e569",
+    "native-develop-start.png": "2da1ff640e9a8cf25ec8c489581d39c571ae40ff2d54faf32ce8f74e48eb39a5",
+    "native-develop-swiftui.png": "ec1e13a9d33eb2c73092c1e2e132b1cf1454ccb887b54a885853a4a339d50075",
+    "native-develop-templates.png": "643bfc368325302f0a6325b4b130ad914dc4a7bb63291215058a3ed8825da3a0",
+    "native-develop-tools.png": "5be253001841cfeb3a0c35929c7ab3186c68060dfd9f7f97cc8720dda917c470"
+  }
+}

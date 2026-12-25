@@ -1,0 +1,165 @@
+//! Explicit, local diagnostics. Only constants, booleans and aggregate counts
+//! may leave this module. Never open client homes, read logs or recover a run.
+use crate::{Result, Store, native, protocol, store::SCHEMA_VERSION};
+use rusqlite::{Connection, OpenFlags};
+use serde::Serialize;
+use std::{
+    fs::{self, File},
+    io::{ErrorKind, Write},
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
+    path::Path,
+    time::Duration,
+};
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum State {
+    Missing,
+    PrivateDirectoryRequired,
+    Unavailable,
+    OlderSchema,
+    NewerSchema,
+    FailedChecks,
+    Ready,
+}
+
+#[derive(Serialize)]
+struct Counts {
+    projects: i64,
+    chats: i64,
+    turns: i64,
+    incomplete_turns: i64,
+    active_or_unrecovered: i64,
+    decisions: i64,
+    missing_receipt_targets: i64,
+    unresolved_reservations: i64,
+    paused_clients: i64,
+}
+
+#[derive(Serialize)]
+struct Summary {
+    format: &'static str,
+    version: &'static str,
+    os: &'static str,
+    arch: &'static str,
+    expected_schema: i64,
+    database: State,
+    totals: Option<Counts>,
+}
+
+fn inspect() -> Result<(State, Option<Counts>)> {
+    let root = Store::root()?;
+    let path = root.join("chats.sqlite3");
+    for (entry, directory) in [(&root, true), (&path, false)] {
+        let meta = match fs::symlink_metadata(entry) {
+            Ok(m) => m,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok((State::Missing, None)),
+            Err(e) => return Err(e.into()),
+        };
+        if meta.mode() & 0o077 != 0
+            || if directory {
+                !meta.is_dir()
+            } else {
+                !meta.is_file()
+            }
+        {
+            return Ok((State::PrivateDirectoryRequired, None));
+        }
+    }
+    let mut db = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    db.busy_timeout(Duration::from_secs(2))?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;")?;
+    let tx = db.transaction()?;
+    let schema = tx.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?;
+    if schema != SCHEMA_VERSION {
+        return Ok((
+            if schema > SCHEMA_VERSION {
+                State::NewerSchema
+            } else {
+                State::OlderSchema
+            },
+            None,
+        ));
+    }
+    if tx.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0))? != "ok"
+        || tx.prepare("PRAGMA foreign_key_check")?.exists([])?
+        || !tx
+            .prepare(
+                "SELECT 1 FROM selection JOIN projects ON project=projects.id WHERE singleton=1",
+            )?
+            .exists([])?
+        || native::queue_order(&tx).is_err()
+        || crate::snapshot::validate(&tx).is_err()
+        || crate::archive_check::records(&tx).is_err()
+    {
+        return Ok((State::FailedChecks, None));
+    }
+    let count = |sql: &str| tx.query_row(sql, [], |r| r.get::<_, i64>(0));
+    let totals = Counts {
+        projects: count("SELECT count(*) FROM projects")?,
+        chats: count("SELECT count(*) FROM threads")?,
+        turns: count("SELECT count(*) FROM turns")?,
+        incomplete_turns: count(
+            "SELECT count(*) FROM turns WHERE state IN ('interrupted','length')",
+        )?,
+        active_or_unrecovered: count("SELECT count(*) FROM turns WHERE state='streaming'")?,
+        decisions: count("SELECT count(*) FROM decisions")?,
+        missing_receipt_targets: count("SELECT count(*) FROM receipts WHERE thread IS NULL")?,
+        unresolved_reservations: count(
+            "SELECT count(*) FROM reservations WHERE state IN ('started','uncertain')",
+        )?,
+        paused_clients: count("SELECT count(*) FROM native_limits WHERE blocked=1 OR daily=0")?,
+    };
+    tx.commit()?;
+    Ok((State::Ready, Some(totals)))
+}
+
+fn publish(target: &Path, bytes: &[u8]) -> Result<()> {
+    if target.extension().is_none_or(|s| s != "json") {
+        return Err("Choose an unused .json filename for the support summary.".into());
+    }
+    let path = std::path::absolute(target)?;
+    let parent = path.parent().ok_or("Missing support summary directory.")?;
+    let temp = parent.join(format!(".formation-support-{}", protocol::nonce()?));
+    let mut file = File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temp)?;
+    let result = (|| -> Result<()> {
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        fs::hard_link(&temp, &path)?;
+        Ok(())
+    })();
+    fs::remove_file(&temp)?;
+    result?;
+    File::open(parent)?.sync_all()?;
+    Ok(())
+}
+
+pub fn run(destination: Option<&Path>) -> Result<()> {
+    let (database, totals) = inspect().unwrap_or((State::Unavailable, None));
+    let summary = Summary {
+        format: "formation-support/v1",
+        version: env!("CARGO_PKG_VERSION"),
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        expected_schema: SCHEMA_VERSION,
+        database,
+        totals,
+    };
+    let mut bytes = serde_json::to_vec_pretty(&summary)?;
+    bytes.push(b'\n');
+    match destination {
+        Some(path) => {
+            publish(path,&bytes).map_err(|_|"Could not save support summary. Choose an unused .json file in a writable folder.")?;
+            println!("Saved a local support summary. Inspect the aggregate counts before sharing.");
+        }
+        None => std::io::stdout().lock().write_all(&bytes)?,
+    }
+    Ok(())
+}

@@ -1,0 +1,78 @@
+[
+  [
+    {
+      "completion": 32,
+      "valid": 1,
+      "positions": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "correct": 1,
+      "correct_all_four_rotations": 0
+    },
+    {
+      "completion": 32,
+      "valid": 20,
+      "positions": [
+        0,
+        0,
+        0,
+        20
+      ],
+      "correct": 6,
+      "correct_all_four_rotations": 0
+    },
+    {
+      "completion": 32,
+      "valid": 1,
+      "positions": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "correct": 1,
+      "correct_all_four_rotations": 0
+    }
+  ],
+  [
+    {
+      "completion": 32,
+      "valid": 32,
+      "positions": [
+        32,
+        0,
+        0,
+        0
+      ],
+      "correct": 8,
+      "correct_all_four_rotations": 0
+    },
+    {
+      "completion": 32,
+      "valid": 32,
+      "positions": [
+        29,
+        0,
+        0,
+        3
+      ],
+      "correct": 8,
+      "correct_all_four_rotations": 0
+    },
+    {
+      "completion": 32,
+      "valid": 25,
+      "positions": [
+        11,
+        8,
+        6,
+        0
+      ],
+      "correct": 8,
+      "correct_all_four_rotations": 0
+    }
+  ]
+]

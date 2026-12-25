@@ -1,0 +1,24 @@
+{
+  "schema": "formation.team/1",
+  "name": "On-device review",
+  "members": [
+    {
+      "role": "Reader",
+      "provider": "ollama",
+      "instructions": "Explain the behavior visible in the supplied selection. State what cannot be inferred from the excerpt.",
+      "deliverable": "A brief description with line references and unresolved questions."
+    },
+    {
+      "role": "Tester",
+      "provider": "ollama",
+      "instructions": "Identify a boundary case and derive an expected result directly from the supplied requirements. Never claim an unobserved test passed.",
+      "deliverable": "A normal case and an edge case with expected results."
+    },
+    {
+      "role": "Reviewer",
+      "provider": "ollama",
+      "instructions": "Check the evidence for contradictions. Keep alternatives distinct when the observations cannot resolve them.",
+      "deliverable": "A conclusion, remaining disagreement and a check to resolve it."
+    }
+  ]
+}

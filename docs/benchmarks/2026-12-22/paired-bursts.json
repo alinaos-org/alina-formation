@@ -1,0 +1,374 @@
+{
+  "format": "formation-burst-fixture/v1",
+  "chunks_per_lane": 400,
+  "before": {
+    "worker_sha256": "6ab673aa378dbcc6a6ccc312a2912ca69f6c934eb7bf318ff8b75d25d91b7906",
+    "runs": [
+      {
+        "test": "stop",
+        "deltas_observed": [
+          400,
+          65
+        ],
+        "updates": [
+          400,
+          65
+        ],
+        "states": [
+          "complete",
+          "interrupted"
+        ]
+      },
+      {
+        "test": "kill",
+        "deltas_observed": [
+          29,
+          35
+        ],
+        "updates": [
+          29,
+          35
+        ],
+        "states": [
+          "interrupted",
+          "interrupted"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          400,
+          400
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      }
+    ]
+  },
+  "after": {
+    "worker_sha256": "1260737e737e99c6f5bc906b1ebf7369355cce979ec8cb1d31a2bbbe35f46d6b",
+    "runs": [
+      {
+        "test": "stop",
+        "deltas_observed": [
+          400,
+          65
+        ],
+        "updates": [
+          382,
+          6
+        ],
+        "states": [
+          "complete",
+          "interrupted"
+        ]
+      },
+      {
+        "test": "kill",
+        "deltas_observed": [
+          10,
+          54
+        ],
+        "updates": [
+          2,
+          5
+        ],
+        "states": [
+          "interrupted",
+          "interrupted"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          45,
+          43
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          43,
+          42
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          37,
+          39
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          50,
+          50
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          46,
+          45
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          44,
+          36
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          29,
+          28
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          46,
+          44
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          44,
+          44
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      },
+      {
+        "test": "full",
+        "deltas_observed": [
+          400,
+          400
+        ],
+        "updates": [
+          37,
+          35
+        ],
+        "states": [
+          "complete",
+          "complete"
+        ]
+      }
+    ]
+  }
+}

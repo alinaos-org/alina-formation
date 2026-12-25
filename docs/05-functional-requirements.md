@@ -1,0 +1,53 @@
+# 05 · Functional requirements
+
+**F23 · Foundational across P1–P9 and Formation OS · 2026-12-24.** [Monitorless, keyboard-optional operation](adr/075-monitorless-computing.md) applies to every core workflow, including setup, correction, stop and recovery. Speech can be used to dictate drafts and control an authenticated session. The P9 mobile and extension work is independent. Track headless support and physical use separately in the [qualification matrix](47-monitorless-computing.md#qualification-matrix).
+
+**F01, F10, F11, F13, F14, F20 and F21 · 2026-12-23.** [Project goals](adr/073-project-goals.md) persist independently of chats and teams. A different destination must see the same active goal and no inactive one. Any revision, including pause and resume, invalidates an unsubmitted review. Support Auto, Required and Off for [Rattle](46-rattle.md). The [autonomous target](adr/074-autonomous-projects.md) must separate owner direction from observations, reject evaluator changes by a candidate, bound post-success work and prove recovery before unattended releases. A deployment test must require one named destination, independent checks, health signals and a recoverable previous artifact. A repeated or stale signal must not duplicate work.
+
+**F10–F12 and F16 · 2026-12-23.** [Develop](42-develop.md) supports explicit text handoffs, project team versions, manual tool returns and [a review of several original answers](adr/070-reply-passages.md). The local browser, Git viewer and checked patches cover part of F16. The permission templates, custom endpoints, media, unattended steps, executed tests and project writes below remain design requirements.
+
+**Attended cloud development · 2026-12-23.** The [Mac lab](39-mac-lab.md) must bind each handoff to one reviewed sample and account, keep one trial open, prevent repeated release across restarts and distinguish owner observations from provider evidence. Missing billing data must block copying. Protect local artifacts and require separate shutdown and billing records. [Assistant artwork](../desktop/gpui/ARTWORK.md) supplements accessible text. Every destination must stay usable without the vendor download.
+
+**F07–F09 · December 23.** Preserve the effective [task priority](adr/050-task-priorities.md), recheck admission and require fresh confirmation on a changed draft. Show the [chosen route](adr/046-confirmed-routes.md) separately from [replay](adr/052-replay-windows.md). A user can return to an unfavorable example for each measure. A stop must remain available while the client reads its input. Refuse to publish an archive with invalid references. See [current evidence](33-overnight-report.md).
+
+**Phase 2 evidence · 2026-12-22.** [Performance](29-model-performance.md) shows project history by model and task. Distinguish personal ratings, exact reference checks, completion and citations. Inspect matched samples, older periods, uncertainty and the reason for any route change. Keep manual selection, all original preferences and confirmation. Allow comparison of later outcomes with earlier suggestions without contacting providers. [Local reviews](32-local-reviews.md) cover paired sources, sequential scheduling, optional decision details, inspected export and explicit source removal. See [the remaining gates](19-mvp-specification.md).
+
+**Routing preferences · 2026-12-22.** [ADR 032](adr/032-routing-preferences.md) requires profile persistence, explicit rechecking after a change and a local mode that never probes subscriptions. Manual selections are separate. All dispatch still requires confirmation.
+
+**Phase 2 · 2026-12-22.** A keyboard user can visit each live answer, hear its status on focus, reach model-specific controls and cancel retry. [Auto route](adr/031-subscription-routing.md) must explain each candidate and allow task correction without disclosing the draft. Require separate confirmation and send actions. Reject stale approvals and never switch providers on failure.
+
+**F07 desktop coverage · 2026-12-21.** The [comparison workspace](adr/030-comparison-workspace.md) separates queue and response clocks, per-model drafts, admission limits and provider usage estimates. Test both pointer and keyboard resizing. Keep metered cost and physical accessibility qualification open.
+
+F01–F06 have a [local implementation and acceptance record](27-foundation.md). Single mode accepts a confirmed text selection for loopback Ollama and offers explicit retry in a branch. Local options are fixed. Provider and release qualification remains scoped to the evidence shown.
+
+[ADR 009](adr/009-minimal-harness.md) applies to F02–F04. The user can inspect a prompt with no skill instructions and change the selected model without silently injecting additional tasks.
+
+**Proposed baseline.** P1 and P2 form the MVP. Later phases describe commitments to evaluate before release. Each row names a user-observable outcome and its minimum acceptance case. Detailed contracts live in the linked chapters. Trace implementation through the matching phase in the [backlog](20-implementation-backlog.md).
+
+| ID | Phase | Requirement | Minimum acceptance example |
+|---|---|---|---|
+| F01 | P1 | Open a private profile and project, create, rename, search and delete conversations | Reopen after restart. Deleted conversations cannot appear in search or later context. |
+| F02 | P1 | Manage connections and dynamically discover IDs, context, settings, reasoning options, prices and billing source | A retired or unsupported setting is visibly blocked. No account required for local setup. |
+| F03 | P1 | Single mode with Markdown, code blocks, copy, edit-and-fork, streaming, stop and explicit retry | A truncated response stays partial. Retrying retains the original. |
+| F04 | P1 | Choose plain text files or spans and see the exact outgoing snapshot | Excluded material, changed bytes or denied destinations cannot travel silently. |
+| F05 | P1 | Track usage, quoted exposure, price provenance and configurable spending limits across agents | Simultaneous reservations cannot exceed a cap. Unknown is never displayed as free. |
+| F06 | P1 | Persist run history, partial work and recovery state with global stop | A crash after sending cannot cause a second billable dispatch on restart. |
+| F07 | P2 | Prefer official subscription access and offer optional per-provider API billing. Compare two independent lanes from one source snapshot with per-lane controls, timing and totals | Cancelling A leaves B running. Follow-up in B contains no A output. Serialized local runs are labeled. |
+| F08 | P2 | Select and manually merge excerpts, edit a decision, retain disagreement and export | Reopen each original citation and cross-check the selected text. Export contains only approved material. A [four-answer proposal](adr/021-automatic-synthesis.md) cannot replace a decision before explicit approval. [Blind review guidance](adr/023-review-guidance.md) separates factual blockers from user priorities and preserves abstentions. A [clarification](adr/024-review-resolution.md) preserves prior recommendations and dissent, with separate approval for the update. |
+| F09 | P2 | Inspect, correct, expire and purge context and history | Revocation blocks stale retries and suppresses derived records. |
+| F10 | P3 | Relay with editable packets and explicit recipients, supporting manual and pre-approved handoffs | A fresh, different provider reconstructs the objective, sources, constraints and unresolved issues. |
+| F11 | P3 | Author, duplicate, edit, import, export and version reusable Formations with [complete role settings](09-agent-orchestration.md) | Imported roles have no inherited secrets or grants. A prior revision still resolves. |
+| F12 | P3 | Add provider adapters, custom endpoints, configurable routing and multimodal context | Unsupported media, retention or region leads to an explanation and explicit alternative. |
+| F13 | P4 | Execute a [headless graph](12-workflow-engine.md) with joins, conditions, tool proposals, approvals, review, reuse and bounded failure handling | Interrupt at a gate. Resume once with matching inputs. |
+| F14 | P4 | Optional generative merge, independent evaluation and Council | Blind review excludes self-votes, preserves originals, costs, dissent and inconclusive outcomes. |
+| F15 | P5 | Assign independent writers, shared read-only snapshots, branches, patches, checkpoints and rollback | Two writers change the same line. Reviewer resolves conflict on an isolated target. User checkout is untouched. |
+| F16 | P5 | Provide file explorer, editing, terminal, tests, diff, Git, PR and CI views, app/browser previews and container environments | Run tests in containment and review a patch. External writes and previews cannot reuse test grants. |
+| F17 | P5 | Launch managed agents, MCP tools and approved subscription flows | Denial, disconnect and shutdown leave no untracked active child. Unsupported auth remains unavailable. |
+| F18 | P6 | Edit graphs through named operations as well as by canvas or keyboard, inspect errors and dependencies, detach views | Round-trip Git file without semantic drift. CLI and canvas yield identical fixture results. |
+| F19 | P7 | Search scoped knowledge, semantic memory, decisions, versioned summaries and corrections | A corrected fact supersedes old results. A revoked fact disappears in all views. |
+| F20 | P8 | Offer [full autonomy](adr/007-autonomy.md) with planning, delegation, review, replanning, scheduling, unattended spending, user-set limits and emergency stop | A simulated paid run finishes without prompts. A second pauses at its cap. A stopped run cannot resume itself. |
+| F21 | P8 | Delegate to SSH, home-lab or cloud workers with expiring authority | Reconnect after a partition. Only the current lease can propose acceptance. |
+| F22 | P9 | Install governed extensions and connect optional Alina services and mobile status | Revoke a connector and complete an offline project without it. |
+| F23 | All | Operate Formation through screenless AI glasses and AR glasses without an external monitor or mandatory keyboard | Start or resume a project, correct a goal, delegate, inspect evidence, stop and recover on each path with no other screen or typed input. Preserve identity, authority, usage and progress across device changes. |
+
+On desktop, expose a project sidebar, command search, keyboard access, light and dark themes and a clear activity trail. Extend to notifications, approvals, task graph, performance and cost views as those functions arrive. See [experience](14-user-experience.md), [provider behavior](10-model-provider-integrations.md) and [security](13-security-architecture.md).

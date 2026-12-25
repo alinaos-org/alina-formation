@@ -1,0 +1,2154 @@
+{
+  "cases": {
+    "brief": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1228,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1201,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4893,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 10750668,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.52
+      },
+      "quality": {
+        "advice": 6029,
+        "changed": 0,
+        "early": 1312,
+        "failures": 189,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1665,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 6430,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 12176448,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1321.23
+      },
+      "quality16": {
+        "advice": 5167,
+        "changed": 2990,
+        "early": 1164,
+        "failures": 172,
+        "gains": 946,
+        "interruption_difference_pp": -0.184,
+        "late": 1840,
+        "losses": 871,
+        "picks": 9216,
+        "useful": 6505,
+        "useful_difference_95pct_pp": [
+          -1.877,
+          3.57
+        ],
+        "useful_difference_pp": 0.814,
+        "versus": "quality",
+        "wait": 11967132,
+        "wait_difference_95pct_ms": [
+          -55.023,
+          9.046
+        ],
+        "wait_difference_ms": -22.712,
+        "wait_difference_percent": -1.719,
+        "wait_mean_ms": 1298.52
+      },
+      "quality32": {
+        "advice": 5992,
+        "changed": 2324,
+        "early": 1223,
+        "failures": 178,
+        "gains": 748,
+        "interruption_difference_pp": -0.119,
+        "late": 1915,
+        "losses": 674,
+        "picks": 9216,
+        "useful": 6504,
+        "useful_difference_95pct_pp": [
+          -1.725,
+          3.483
+        ],
+        "useful_difference_pp": 0.803,
+        "versus": "quality",
+        "wait": 12047654,
+        "wait_difference_95pct_ms": [
+          -42.094,
+          15.132
+        ],
+        "wait_difference_ms": -13.975,
+        "wait_difference_percent": -1.058,
+        "wait_mean_ms": 1307.25
+      },
+      "quality_veto": {
+        "advice": 6029,
+        "changed": 0,
+        "early": 1312,
+        "failures": 189,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1665,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 6430,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 12176448,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1321.23
+      },
+      "speed": {
+        "advice": 6513,
+        "changed": 0,
+        "early": 1127,
+        "failures": 170,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 962,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3997,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 8074012,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 876.09
+      },
+      "speed16": {
+        "advice": 6576,
+        "changed": 2499,
+        "early": 1284,
+        "failures": 177,
+        "gains": 649,
+        "interruption_difference_pp": 0.076,
+        "late": 784,
+        "losses": 775,
+        "picks": 9216,
+        "useful": 3871,
+        "useful_difference_95pct_pp": [
+          -3.548,
+          0.586
+        ],
+        "useful_difference_pp": -1.367,
+        "versus": "speed",
+        "wait": 7790766,
+        "wait_difference_95pct_ms": [
+          -75.042,
+          11.202
+        ],
+        "wait_difference_ms": -30.734,
+        "wait_difference_percent": -3.508,
+        "wait_mean_ms": 845.35
+      },
+      "speed32": {
+        "advice": 8265,
+        "changed": 1483,
+        "early": 1111,
+        "failures": 175,
+        "gains": 257,
+        "interruption_difference_pp": 0.054,
+        "late": 843,
+        "losses": 564,
+        "picks": 9216,
+        "useful": 3690,
+        "useful_difference_95pct_pp": [
+          -5.306,
+          -1.617
+        ],
+        "useful_difference_pp": -3.331,
+        "versus": "speed",
+        "wait": 7296604,
+        "wait_difference_95pct_ms": [
+          -121.422,
+          -50.338
+        ],
+        "wait_difference_ms": -84.354,
+        "wait_difference_percent": -9.629,
+        "wait_mean_ms": 791.73
+      },
+      "speed_veto": {
+        "advice": 6513,
+        "changed": 0,
+        "early": 1127,
+        "failures": 170,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 962,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3997,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 8074012,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 876.09
+      }
+    },
+    "conflict": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1227,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1201,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4892,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 10754768,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.97
+      },
+      "quality": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1227,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1201,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4892,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 10754768,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.97
+      },
+      "quality16": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1227,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1201,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4892,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 10754768,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.97
+      },
+      "quality32": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1227,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1201,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4892,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 10754768,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.97
+      },
+      "quality_veto": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1227,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1201,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4892,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 10754768,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.97
+      },
+      "speed": {
+        "advice": 3315,
+        "changed": 0,
+        "early": 1019,
+        "failures": 169,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1067,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4213,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 8877272,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 963.25
+      },
+      "speed16": {
+        "advice": 5069,
+        "changed": 2568,
+        "early": 942,
+        "failures": 153,
+        "gains": 579,
+        "interruption_difference_pp": -0.174,
+        "late": 984,
+        "losses": 827,
+        "picks": 9216,
+        "useful": 3965,
+        "useful_difference_95pct_pp": [
+          -5.273,
+          -0.358
+        ],
+        "useful_difference_pp": -2.691,
+        "versus": "speed",
+        "wait": 7887876,
+        "wait_difference_95pct_ms": [
+          -158.67,
+          -57.337
+        ],
+        "wait_difference_ms": -107.356,
+        "wait_difference_percent": -11.145,
+        "wait_mean_ms": 855.89
+      },
+      "speed32": {
+        "advice": 4550,
+        "changed": 2156,
+        "early": 967,
+        "failures": 156,
+        "gains": 522,
+        "interruption_difference_pp": -0.141,
+        "late": 1011,
+        "losses": 660,
+        "picks": 9216,
+        "useful": 4075,
+        "useful_difference_95pct_pp": [
+          -3.971,
+          0.792
+        ],
+        "useful_difference_pp": -1.497,
+        "versus": "speed",
+        "wait": 8120286,
+        "wait_difference_95pct_ms": [
+          -128.409,
+          -38.488
+        ],
+        "wait_difference_ms": -82.138,
+        "wait_difference_percent": -8.527,
+        "wait_mean_ms": 881.11
+      },
+      "speed_veto": {
+        "advice": 3315,
+        "changed": 0,
+        "early": 1019,
+        "failures": 169,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1067,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4213,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 8877272,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 963.25
+      }
+    },
+    "exclusions": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1079,
+        "failures": 138,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1083,
+        "losses": 0,
+        "picks": 8064,
+        "useful": 4307,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 9352398,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1159.77
+      },
+      "quality": {
+        "advice": 4917,
+        "changed": 0,
+        "early": 873,
+        "failures": 158,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 940,
+        "losses": 0,
+        "picks": 8064,
+        "useful": 3540,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 9052282,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1122.55
+      },
+      "quality16": {
+        "advice": 3192,
+        "changed": 3571,
+        "early": 968,
+        "failures": 158,
+        "gains": 1719,
+        "interruption_difference_pp": 0.0,
+        "late": 1488,
+        "losses": 323,
+        "picks": 8064,
+        "useful": 4936,
+        "useful_difference_95pct_pp": [
+          15.241,
+          19.42
+        ],
+        "useful_difference_pp": 17.312,
+        "versus": "quality",
+        "wait": 9930332,
+        "wait_difference_95pct_ms": [
+          60.128,
+          157.976
+        ],
+        "wait_difference_ms": 108.885,
+        "wait_difference_percent": 9.7,
+        "wait_mean_ms": 1231.44
+      },
+      "quality32": {
+        "advice": 2958,
+        "changed": 2123,
+        "early": 858,
+        "failures": 157,
+        "gains": 892,
+        "interruption_difference_pp": -0.012,
+        "late": 1195,
+        "losses": 270,
+        "picks": 8064,
+        "useful": 4162,
+        "useful_difference_95pct_pp": [
+          5.866,
+          9.561
+        ],
+        "useful_difference_pp": 7.713,
+        "versus": "quality",
+        "wait": 9515586,
+        "wait_difference_95pct_ms": [
+          20.231,
+          95.42
+        ],
+        "wait_difference_ms": 57.453,
+        "wait_difference_percent": 5.118,
+        "wait_mean_ms": 1180.01
+      },
+      "quality_veto": {
+        "advice": 3754,
+        "changed": 663,
+        "early": 873,
+        "failures": 154,
+        "gains": 289,
+        "interruption_difference_pp": -0.05,
+        "late": 1062,
+        "losses": 76,
+        "picks": 8064,
+        "useful": 3753,
+        "useful_difference_95pct_pp": [
+          1.761,
+          3.534
+        ],
+        "useful_difference_pp": 2.641,
+        "versus": "quality",
+        "wait": 9194414,
+        "wait_difference_95pct_ms": [
+          2.509,
+          34.385
+        ],
+        "wait_difference_ms": 17.625,
+        "wait_difference_percent": 1.57,
+        "wait_mean_ms": 1140.18
+      },
+      "speed": {
+        "advice": 5043,
+        "changed": 0,
+        "early": 1179,
+        "failures": 150,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1160,
+        "losses": 0,
+        "picks": 8064,
+        "useful": 4752,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 10734066,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1331.11
+      },
+      "speed16": {
+        "advice": 3740,
+        "changed": 3772,
+        "early": 1216,
+        "failures": 148,
+        "gains": 655,
+        "interruption_difference_pp": -0.025,
+        "late": 800,
+        "losses": 1486,
+        "picks": 8064,
+        "useful": 3921,
+        "useful_difference_95pct_pp": [
+          -13.219,
+          -7.527
+        ],
+        "useful_difference_pp": -10.305,
+        "versus": "speed",
+        "wait": 8497592,
+        "wait_difference_95pct_ms": [
+          -311.61,
+          -242.201
+        ],
+        "wait_difference_ms": -277.341,
+        "wait_difference_percent": -20.835,
+        "wait_mean_ms": 1053.77
+      },
+      "speed32": {
+        "advice": 2834,
+        "changed": 1958,
+        "early": 1199,
+        "failures": 132,
+        "gains": 441,
+        "interruption_difference_pp": -0.223,
+        "late": 1042,
+        "losses": 673,
+        "picks": 8064,
+        "useful": 4520,
+        "useful_difference_95pct_pp": [
+          -5.097,
+          -0.868
+        ],
+        "useful_difference_pp": -2.877,
+        "versus": "speed",
+        "wait": 9886952,
+        "wait_difference_95pct_ms": [
+          -130.731,
+          -78.738
+        ],
+        "wait_difference_ms": -105.049,
+        "wait_difference_percent": -7.892,
+        "wait_mean_ms": 1226.06
+      },
+      "speed_veto": {
+        "advice": 3492,
+        "changed": 972,
+        "early": 1179,
+        "failures": 137,
+        "gains": 216,
+        "interruption_difference_pp": -0.161,
+        "late": 1097,
+        "losses": 345,
+        "picks": 8064,
+        "useful": 4623,
+        "useful_difference_95pct_pp": [
+          -2.815,
+          -0.484
+        ],
+        "useful_difference_pp": -1.6,
+        "versus": "speed",
+        "wait": 10148386,
+        "wait_difference_95pct_ms": [
+          -92.782,
+          -53.173
+        ],
+        "wait_difference_ms": -72.629,
+        "wait_difference_percent": -5.456,
+        "wait_mean_ms": 1258.48
+      }
+    },
+    "gradual": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1234,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1228,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4905,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 10753948,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.88
+      },
+      "quality": {
+        "advice": 5584,
+        "changed": 0,
+        "early": 1549,
+        "failures": 192,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1081,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4761,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 10911194,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1183.94
+      },
+      "quality16": {
+        "advice": 4844,
+        "changed": 4774,
+        "early": 1523,
+        "failures": 177,
+        "gains": 2226,
+        "interruption_difference_pp": -0.163,
+        "late": 1866,
+        "losses": 608,
+        "picks": 9216,
+        "useful": 6379,
+        "useful_difference_95pct_pp": [
+          15.69,
+          19.401
+        ],
+        "useful_difference_pp": 17.556,
+        "versus": "quality",
+        "wait": 12067896,
+        "wait_difference_95pct_ms": [
+          82.262,
+          170.247
+        ],
+        "wait_difference_ms": 125.51,
+        "wait_difference_percent": 10.601,
+        "wait_mean_ms": 1309.45
+      },
+      "quality32": {
+        "advice": 5553,
+        "changed": 3979,
+        "early": 1623,
+        "failures": 187,
+        "gains": 1961,
+        "interruption_difference_pp": -0.054,
+        "late": 1958,
+        "losses": 411,
+        "picks": 9216,
+        "useful": 6311,
+        "useful_difference_95pct_pp": [
+          15.126,
+          18.533
+        ],
+        "useful_difference_pp": 16.819,
+        "versus": "quality",
+        "wait": 12100202,
+        "wait_difference_95pct_ms": [
+          89.561,
+          169.172
+        ],
+        "wait_difference_ms": 129.016,
+        "wait_difference_percent": 10.897,
+        "wait_mean_ms": 1312.96
+      },
+      "quality_veto": {
+        "advice": 3865,
+        "changed": 1022,
+        "early": 1549,
+        "failures": 184,
+        "gains": 425,
+        "interruption_difference_pp": -0.087,
+        "late": 1217,
+        "losses": 123,
+        "picks": 9216,
+        "useful": 5063,
+        "useful_difference_95pct_pp": [
+          2.148,
+          4.514
+        ],
+        "useful_difference_pp": 3.277,
+        "versus": "quality",
+        "wait": 10996322,
+        "wait_difference_95pct_ms": [
+          -13.28,
+          32.914
+        ],
+        "wait_difference_ms": 9.237,
+        "wait_difference_percent": 0.78,
+        "wait_mean_ms": 1193.18
+      },
+      "speed": {
+        "advice": 6483,
+        "changed": 0,
+        "early": 1017,
+        "failures": 170,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1348,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4997,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 11124620,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1207.1
+      },
+      "speed16": {
+        "advice": 6436,
+        "changed": 5321,
+        "early": 982,
+        "failures": 177,
+        "gains": 910,
+        "interruption_difference_pp": 0.076,
+        "late": 836,
+        "losses": 2049,
+        "picks": 9216,
+        "useful": 3858,
+        "useful_difference_95pct_pp": [
+          -15.538,
+          -9.418
+        ],
+        "useful_difference_pp": -12.359,
+        "versus": "speed",
+        "wait": 7912932,
+        "wait_difference_95pct_ms": [
+          -384.265,
+          -313.188
+        ],
+        "wait_difference_ms": -348.49,
+        "wait_difference_percent": -28.87,
+        "wait_mean_ms": 858.61
+      },
+      "speed32": {
+        "advice": 6377,
+        "changed": 4365,
+        "early": 994,
+        "failures": 168,
+        "gains": 764,
+        "interruption_difference_pp": -0.022,
+        "late": 877,
+        "losses": 1672,
+        "picks": 9216,
+        "useful": 4089,
+        "useful_difference_95pct_pp": [
+          -12.728,
+          -7.227
+        ],
+        "useful_difference_pp": -9.852,
+        "versus": "speed",
+        "wait": 8482232,
+        "wait_difference_95pct_ms": [
+          -322.326,
+          -252.161
+        ],
+        "wait_difference_ms": -286.717,
+        "wait_difference_percent": -23.753,
+        "wait_mean_ms": 920.38
+      },
+      "speed_veto": {
+        "advice": 3592,
+        "changed": 1917,
+        "early": 1017,
+        "failures": 165,
+        "gains": 446,
+        "interruption_difference_pp": -0.054,
+        "late": 1234,
+        "losses": 678,
+        "picks": 9216,
+        "useful": 4765,
+        "useful_difference_95pct_pp": [
+          -5.013,
+          -0.163
+        ],
+        "useful_difference_pp": -2.517,
+        "versus": "speed",
+        "wait": 10359862,
+        "wait_difference_95pct_ms": [
+          -110.678,
+          -56.522
+        ],
+        "wait_difference_ms": -82.982,
+        "wait_difference_percent": -6.874,
+        "wait_mean_ms": 1124.12
+      }
+    },
+    "interruptions": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 939,
+        "failures": 1551,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 887,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3619,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 22847378,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 2479.1
+      },
+      "quality": {
+        "advice": 476,
+        "changed": 0,
+        "early": 968,
+        "failures": 1688,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 887,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3648,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 24149240,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 2620.36
+      },
+      "quality16": {
+        "advice": 465,
+        "changed": 191,
+        "early": 981,
+        "failures": 1680,
+        "gains": 55,
+        "interruption_difference_pp": -0.087,
+        "late": 887,
+        "losses": 42,
+        "picks": 9216,
+        "useful": 3661,
+        "useful_difference_95pct_pp": [
+          -0.087,
+          0.38
+        ],
+        "useful_difference_pp": 0.141,
+        "versus": "quality",
+        "wait": 24084730,
+        "wait_difference_95pct_ms": [
+          -32.565,
+          17.897
+        ],
+        "wait_difference_ms": -7.0,
+        "wait_difference_percent": -0.267,
+        "wait_mean_ms": 2613.36
+      },
+      "quality32": {
+        "advice": 525,
+        "changed": 158,
+        "early": 991,
+        "failures": 1693,
+        "gains": 53,
+        "interruption_difference_pp": 0.054,
+        "late": 887,
+        "losses": 30,
+        "picks": 9216,
+        "useful": 3671,
+        "useful_difference_95pct_pp": [
+          0.033,
+          0.488
+        ],
+        "useful_difference_pp": 0.25,
+        "versus": "quality",
+        "wait": 24203606,
+        "wait_difference_95pct_ms": [
+          -14.368,
+          26.474
+        ],
+        "wait_difference_ms": 5.899,
+        "wait_difference_percent": 0.225,
+        "wait_mean_ms": 2626.26
+      },
+      "quality_veto": {
+        "advice": 476,
+        "changed": 0,
+        "early": 968,
+        "failures": 1688,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 887,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3648,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 24149240,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 2620.36
+      },
+      "speed": {
+        "advice": 7290,
+        "changed": 0,
+        "early": 795,
+        "failures": 504,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 825,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3276,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 9817380,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1065.25
+      },
+      "speed16": {
+        "advice": 6708,
+        "changed": 2039,
+        "early": 778,
+        "failures": 628,
+        "gains": 487,
+        "interruption_difference_pp": 1.345,
+        "late": 820,
+        "losses": 479,
+        "picks": 9216,
+        "useful": 3284,
+        "useful_difference_95pct_pp": [
+          -0.651,
+          0.792
+        ],
+        "useful_difference_pp": 0.087,
+        "versus": "speed",
+        "wait": 11262810,
+        "wait_difference_95pct_ms": [
+          -24.9,
+          336.268
+        ],
+        "wait_difference_ms": 156.839,
+        "wait_difference_percent": 14.723,
+        "wait_mean_ms": 1222.09
+      },
+      "speed32": {
+        "advice": 8478,
+        "changed": 1067,
+        "early": 769,
+        "failures": 313,
+        "gains": 217,
+        "interruption_difference_pp": -2.072,
+        "late": 793,
+        "losses": 298,
+        "picks": 9216,
+        "useful": 3195,
+        "useful_difference_95pct_pp": [
+          -1.497,
+          -0.304
+        ],
+        "useful_difference_pp": -0.879,
+        "versus": "speed",
+        "wait": 7518378,
+        "wait_difference_95pct_ms": [
+          -409.319,
+          -112.163
+        ],
+        "wait_difference_ms": -249.458,
+        "wait_difference_percent": -23.418,
+        "wait_mean_ms": 815.8
+      },
+      "speed_veto": {
+        "advice": 7290,
+        "changed": 0,
+        "early": 795,
+        "failures": 504,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 825,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3276,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 9817380,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1065.25
+      }
+    },
+    "lost_coverage": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1241,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1228,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4908,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 10753128,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.79
+      },
+      "quality": {
+        "advice": 7168,
+        "changed": 0,
+        "early": 888,
+        "failures": 189,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 866,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3511,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 9958212,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1080.54
+      },
+      "quality16": {
+        "advice": 6976,
+        "changed": 1792,
+        "early": 926,
+        "failures": 181,
+        "gains": 573,
+        "interruption_difference_pp": -0.087,
+        "late": 908,
+        "losses": 405,
+        "picks": 9216,
+        "useful": 3679,
+        "useful_difference_95pct_pp": [
+          -0.944,
+          4.861
+        ],
+        "useful_difference_pp": 1.823,
+        "versus": "quality",
+        "wait": 9832496,
+        "wait_difference_95pct_ms": [
+          -60.028,
+          33.089
+        ],
+        "wait_difference_ms": -13.641,
+        "wait_difference_percent": -1.262,
+        "wait_mean_ms": 1066.89
+      },
+      "quality32": {
+        "advice": 7872,
+        "changed": 640,
+        "early": 848,
+        "failures": 186,
+        "gains": 114,
+        "interruption_difference_pp": -0.033,
+        "late": 850,
+        "losses": 211,
+        "picks": 9216,
+        "useful": 3414,
+        "useful_difference_95pct_pp": [
+          -2.68,
+          0.163
+        ],
+        "useful_difference_pp": -1.053,
+        "versus": "quality",
+        "wait": 9774872,
+        "wait_difference_95pct_ms": [
+          -53.839,
+          11.379
+        ],
+        "wait_difference_ms": -19.894,
+        "wait_difference_percent": -1.841,
+        "wait_mean_ms": 1060.64
+      },
+      "quality_veto": {
+        "advice": 7168,
+        "changed": 0,
+        "early": 888,
+        "failures": 189,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 866,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3511,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 9958212,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1080.54
+      },
+      "speed": {
+        "advice": 7296,
+        "changed": 0,
+        "early": 1351,
+        "failures": 176,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1358,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 5451,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 12761762,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1384.74
+      },
+      "speed16": {
+        "advice": 9024,
+        "changed": 1216,
+        "early": 1420,
+        "failures": 174,
+        "gains": 491,
+        "interruption_difference_pp": -0.022,
+        "late": 1421,
+        "losses": 227,
+        "picks": 9216,
+        "useful": 5715,
+        "useful_difference_95pct_pp": [
+          0.065,
+          5.783
+        ],
+        "useful_difference_pp": 2.865,
+        "versus": "speed",
+        "wait": 13306400,
+        "wait_difference_95pct_ms": [
+          25.622,
+          98.354
+        ],
+        "wait_difference_ms": 59.097,
+        "wait_difference_percent": 4.268,
+        "wait_mean_ms": 1443.84
+      },
+      "speed32": {
+        "advice": 8640,
+        "changed": 1088,
+        "early": 1384,
+        "failures": 174,
+        "gains": 380,
+        "interruption_difference_pp": -0.022,
+        "late": 1384,
+        "losses": 265,
+        "picks": 9216,
+        "useful": 5566,
+        "useful_difference_95pct_pp": [
+          -1.443,
+          4.026
+        ],
+        "useful_difference_pp": 1.248,
+        "versus": "speed",
+        "wait": 13255626,
+        "wait_difference_95pct_ms": [
+          21.106,
+          91.341
+        ],
+        "wait_difference_ms": 53.588,
+        "wait_difference_percent": 3.87,
+        "wait_mean_ms": 1438.33
+      },
+      "speed_veto": {
+        "advice": 7296,
+        "changed": 0,
+        "early": 1351,
+        "failures": 176,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1358,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 5451,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 12761762,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1384.74
+      }
+    },
+    "reversal": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1241,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1228,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4908,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 10753128,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.79
+      },
+      "quality": {
+        "advice": 3667,
+        "changed": 0,
+        "early": 896,
+        "failures": 182,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1218,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4263,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 10426920,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1131.39
+      },
+      "quality16": {
+        "advice": 6039,
+        "changed": 5534,
+        "early": 1252,
+        "failures": 172,
+        "gains": 2965,
+        "interruption_difference_pp": -0.109,
+        "late": 1866,
+        "losses": 351,
+        "picks": 9216,
+        "useful": 6877,
+        "useful_difference_95pct_pp": [
+          26.042,
+          30.566
+        ],
+        "useful_difference_pp": 28.364,
+        "versus": "quality",
+        "wait": 12277722,
+        "wait_difference_95pct_ms": [
+          153.728,
+          248.71
+        ],
+        "wait_difference_ms": 200.825,
+        "wait_difference_percent": 17.75,
+        "wait_mean_ms": 1332.22
+      },
+      "quality32": {
+        "advice": 6047,
+        "changed": 4965,
+        "early": 1064,
+        "failures": 169,
+        "gains": 2619,
+        "interruption_difference_pp": -0.141,
+        "late": 1981,
+        "losses": 347,
+        "picks": 9216,
+        "useful": 6535,
+        "useful_difference_95pct_pp": [
+          22.569,
+          26.725
+        ],
+        "useful_difference_pp": 24.653,
+        "versus": "quality",
+        "wait": 11993286,
+        "wait_difference_95pct_ms": [
+          125.283,
+          214.112
+        ],
+        "wait_difference_ms": 169.962,
+        "wait_difference_percent": 15.022,
+        "wait_mean_ms": 1301.35
+      },
+      "quality_veto": {
+        "advice": 2135,
+        "changed": 873,
+        "early": 936,
+        "failures": 170,
+        "gains": 367,
+        "interruption_difference_pp": -0.13,
+        "late": 1227,
+        "losses": 118,
+        "picks": 9216,
+        "useful": 4512,
+        "useful_difference_95pct_pp": [
+          1.736,
+          3.754
+        ],
+        "useful_difference_pp": 2.702,
+        "versus": "quality",
+        "wait": 10521666,
+        "wait_difference_95pct_ms": [
+          -9.566,
+          30.869
+        ],
+        "wait_difference_ms": 10.281,
+        "wait_difference_percent": 0.909,
+        "wait_mean_ms": 1141.67
+      },
+      "speed": {
+        "advice": 4353,
+        "changed": 0,
+        "early": 1339,
+        "failures": 164,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1228,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 5232,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 11807638,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1281.21
+      },
+      "speed16": {
+        "advice": 7577,
+        "changed": 6275,
+        "early": 1213,
+        "failures": 199,
+        "gains": 946,
+        "interruption_difference_pp": 0.38,
+        "late": 836,
+        "losses": 2515,
+        "picks": 9216,
+        "useful": 3663,
+        "useful_difference_95pct_pp": [
+          -20.063,
+          -13.932
+        ],
+        "useful_difference_pp": -17.025,
+        "versus": "speed",
+        "wait": 7492496,
+        "wait_difference_95pct_ms": [
+          -513.63,
+          -423.956
+        ],
+        "wait_difference_ms": -468.223,
+        "wait_difference_percent": -36.545,
+        "wait_mean_ms": 812.99
+      },
+      "speed32": {
+        "advice": 6468,
+        "changed": 5065,
+        "early": 1344,
+        "failures": 179,
+        "gains": 842,
+        "interruption_difference_pp": 0.163,
+        "late": 877,
+        "losses": 2018,
+        "picks": 9216,
+        "useful": 4056,
+        "useful_difference_95pct_pp": [
+          -15.43,
+          -10.124
+        ],
+        "useful_difference_pp": -12.76,
+        "versus": "speed",
+        "wait": 8574114,
+        "wait_difference_95pct_ms": [
+          -391.309,
+          -311.93
+        ],
+        "wait_difference_ms": -350.86,
+        "wait_difference_percent": -27.385,
+        "wait_mean_ms": 930.35
+      },
+      "speed_veto": {
+        "advice": 1524,
+        "changed": 1818,
+        "early": 1321,
+        "failures": 168,
+        "gains": 435,
+        "interruption_difference_pp": 0.043,
+        "late": 1228,
+        "losses": 664,
+        "picks": 9216,
+        "useful": 5003,
+        "useful_difference_95pct_pp": [
+          -4.839,
+          -0.217
+        ],
+        "useful_difference_pp": -2.485,
+        "versus": "speed",
+        "wait": 11146910,
+        "wait_difference_95pct_ms": [
+          -99.055,
+          -45.752
+        ],
+        "wait_difference_ms": -71.694,
+        "wait_difference_percent": -5.596,
+        "wait_mean_ms": 1209.52
+      }
+    },
+    "sparse": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1241,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1228,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4908,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 10753128,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.79
+      },
+      "quality": {
+        "advice": 6029,
+        "changed": 0,
+        "early": 896,
+        "failures": 189,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1007,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3841,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 10278148,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1115.25
+      },
+      "quality16": {
+        "advice": 591,
+        "changed": 3600,
+        "early": 1138,
+        "failures": 168,
+        "gains": 1464,
+        "interruption_difference_pp": -0.228,
+        "late": 1233,
+        "losses": 490,
+        "picks": 9216,
+        "useful": 4815,
+        "useful_difference_95pct_pp": [
+          7.52,
+          13.878
+        ],
+        "useful_difference_pp": 10.569,
+        "versus": "quality",
+        "wait": 10699046,
+        "wait_difference_95pct_ms": [
+          -16.8,
+          110.971
+        ],
+        "wait_difference_ms": 45.67,
+        "wait_difference_percent": 4.095,
+        "wait_mean_ms": 1160.92
+      },
+      "quality32": {
+        "advice": 2425,
+        "changed": 3260,
+        "early": 931,
+        "failures": 175,
+        "gains": 1340,
+        "interruption_difference_pp": -0.152,
+        "late": 1326,
+        "losses": 444,
+        "picks": 9216,
+        "useful": 4737,
+        "useful_difference_95pct_pp": [
+          7.183,
+          12.446
+        ],
+        "useful_difference_pp": 9.722,
+        "versus": "quality",
+        "wait": 10726254,
+        "wait_difference_95pct_ms": [
+          -5.985,
+          104.232
+        ],
+        "wait_difference_ms": 48.623,
+        "wait_difference_percent": 4.36,
+        "wait_mean_ms": 1163.87
+      },
+      "quality_veto": {
+        "advice": 5999,
+        "changed": 23,
+        "early": 896,
+        "failures": 189,
+        "gains": 12,
+        "interruption_difference_pp": 0.0,
+        "late": 1011,
+        "losses": 1,
+        "picks": 9216,
+        "useful": 3852,
+        "useful_difference_95pct_pp": [
+          -0.022,
+          0.347
+        ],
+        "useful_difference_pp": 0.119,
+        "versus": "quality",
+        "wait": 10284380,
+        "wait_difference_95pct_ms": [
+          -0.343,
+          2.208
+        ],
+        "wait_difference_ms": 0.676,
+        "wait_difference_percent": 0.061,
+        "wait_mean_ms": 1115.93
+      },
+      "speed": {
+        "advice": 4353,
+        "changed": 0,
+        "early": 1339,
+        "failures": 164,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1228,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 5232,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 11807638,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1281.21
+      },
+      "speed16": {
+        "advice": 7577,
+        "changed": 6275,
+        "early": 1213,
+        "failures": 199,
+        "gains": 946,
+        "interruption_difference_pp": 0.38,
+        "late": 836,
+        "losses": 2515,
+        "picks": 9216,
+        "useful": 3663,
+        "useful_difference_95pct_pp": [
+          -20.063,
+          -13.932
+        ],
+        "useful_difference_pp": -17.025,
+        "versus": "speed",
+        "wait": 7492496,
+        "wait_difference_95pct_ms": [
+          -513.63,
+          -423.956
+        ],
+        "wait_difference_ms": -468.223,
+        "wait_difference_percent": -36.545,
+        "wait_mean_ms": 812.99
+      },
+      "speed32": {
+        "advice": 6468,
+        "changed": 5065,
+        "early": 1344,
+        "failures": 179,
+        "gains": 842,
+        "interruption_difference_pp": 0.163,
+        "late": 877,
+        "losses": 2018,
+        "picks": 9216,
+        "useful": 4056,
+        "useful_difference_95pct_pp": [
+          -15.43,
+          -10.124
+        ],
+        "useful_difference_pp": -12.76,
+        "versus": "speed",
+        "wait": 8574114,
+        "wait_difference_95pct_ms": [
+          -391.309,
+          -311.93
+        ],
+        "wait_difference_ms": -350.86,
+        "wait_difference_percent": -27.385,
+        "wait_mean_ms": 930.35
+      },
+      "speed_veto": {
+        "advice": 1524,
+        "changed": 1818,
+        "early": 1321,
+        "failures": 168,
+        "gains": 435,
+        "interruption_difference_pp": 0.043,
+        "late": 1228,
+        "losses": 664,
+        "picks": 9216,
+        "useful": 5003,
+        "useful_difference_95pct_pp": [
+          -4.839,
+          -0.217
+        ],
+        "useful_difference_pp": -2.485,
+        "versus": "speed",
+        "wait": 11146910,
+        "wait_difference_95pct_ms": [
+          -99.055,
+          -45.752
+        ],
+        "wait_difference_ms": -71.694,
+        "wait_difference_percent": -5.596,
+        "wait_mean_ms": 1209.52
+      }
+    },
+    "stable": {
+      "balanced": {
+        "advice": 0,
+        "changed": 0,
+        "early": 1227,
+        "failures": 165,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1201,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 4892,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "balanced",
+        "wait": 10754768,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1166.97
+      },
+      "quality": {
+        "advice": 6029,
+        "changed": 0,
+        "early": 1779,
+        "failures": 189,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1665,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 6897,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 12524948,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1359.04
+      },
+      "quality16": {
+        "advice": 7353,
+        "changed": 2382,
+        "early": 1857,
+        "failures": 179,
+        "gains": 1025,
+        "interruption_difference_pp": -0.109,
+        "late": 1840,
+        "losses": 478,
+        "picks": 9216,
+        "useful": 7444,
+        "useful_difference_95pct_pp": [
+          2.865,
+          9.104
+        ],
+        "useful_difference_pp": 5.935,
+        "versus": "quality",
+        "wait": 12766008,
+        "wait_difference_95pct_ms": [
+          -5.64,
+          59.918
+        ],
+        "wait_difference_ms": 26.157,
+        "wait_difference_percent": 1.925,
+        "wait_mean_ms": 1385.2
+      },
+      "quality32": {
+        "advice": 8018,
+        "changed": 1724,
+        "early": 1889,
+        "failures": 191,
+        "gains": 924,
+        "interruption_difference_pp": 0.022,
+        "late": 1915,
+        "losses": 150,
+        "picks": 9216,
+        "useful": 7671,
+        "useful_difference_95pct_pp": [
+          5.707,
+          11.263
+        ],
+        "useful_difference_pp": 8.398,
+        "versus": "quality",
+        "wait": 13073004,
+        "wait_difference_95pct_ms": [
+          28.128,
+          93.614
+        ],
+        "wait_difference_ms": 59.468,
+        "wait_difference_percent": 4.376,
+        "wait_mean_ms": 1418.51
+      },
+      "quality_veto": {
+        "advice": 6029,
+        "changed": 0,
+        "early": 1779,
+        "failures": 189,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 1665,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 6897,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "quality",
+        "wait": 12524948,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 1359.04
+      },
+      "speed": {
+        "advice": 6513,
+        "changed": 0,
+        "early": 891,
+        "failures": 170,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 962,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3761,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 7392592,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 802.15
+      },
+      "speed16": {
+        "advice": 8933,
+        "changed": 1764,
+        "early": 781,
+        "failures": 174,
+        "gains": 219,
+        "interruption_difference_pp": 0.043,
+        "late": 784,
+        "losses": 756,
+        "picks": 9216,
+        "useful": 3224,
+        "useful_difference_95pct_pp": [
+          -8.518,
+          -3.516
+        ],
+        "useful_difference_pp": -5.827,
+        "versus": "speed",
+        "wait": 6048396,
+        "wait_difference_95pct_ms": [
+          -193.774,
+          -101.638
+        ],
+        "wait_difference_ms": -145.855,
+        "wait_difference_percent": -18.183,
+        "wait_mean_ms": 656.29
+      },
+      "speed32": {
+        "advice": 8265,
+        "changed": 1483,
+        "early": 826,
+        "failures": 175,
+        "gains": 231,
+        "interruption_difference_pp": 0.054,
+        "late": 843,
+        "losses": 587,
+        "picks": 9216,
+        "useful": 3405,
+        "useful_difference_95pct_pp": [
+          -6.022,
+          -1.986
+        ],
+        "useful_difference_pp": -3.863,
+        "versus": "speed",
+        "wait": 6440524,
+        "wait_difference_95pct_ms": [
+          -147.229,
+          -62.724
+        ],
+        "wait_difference_ms": -103.306,
+        "wait_difference_percent": -12.879,
+        "wait_mean_ms": 698.84
+      },
+      "speed_veto": {
+        "advice": 6513,
+        "changed": 0,
+        "early": 891,
+        "failures": 170,
+        "gains": 0,
+        "interruption_difference_pp": 0.0,
+        "late": 962,
+        "losses": 0,
+        "picks": 9216,
+        "useful": 3761,
+        "useful_difference_95pct_pp": [
+          0.0,
+          0.0
+        ],
+        "useful_difference_pp": 0.0,
+        "versus": "speed",
+        "wait": 7392592,
+        "wait_difference_95pct_ms": [
+          0.0,
+          0.0
+        ],
+        "wait_difference_ms": 0.0,
+        "wait_difference_percent": 0.0,
+        "wait_mean_ms": 802.15
+      }
+    }
+  },
+  "draws": 5000,
+  "format": "formation-window-trial/v1",
+  "paths_per_case": 144,
+  "paths_sha256": "639b0b37f61b4fd10e59b26d61991f770b3f8fa2563a1e4a5ba09fd6e32f6af8",
+  "rejections": {
+    "16": [
+      "lost_coverage: Speed penalty above 3 percent",
+      "interruptions: Speed penalty above 3 percent",
+      "interruptions: speed16 interruption increase above 0.5 pp"
+    ],
+    "32": [
+      "lost_coverage: Quality loss above 1 pp",
+      "lost_coverage: Speed penalty above 3 percent"
+    ],
+    "veto": [
+      "reversal: Speed improvement below 8 percent"
+    ]
+  },
+  "seed": 43291,
+  "simulated": true,
+  "sources": {
+    "learning.rs": "bb11fc5352018cc748c251b91158578ed88da975f87085ff35b3f03f030563e9",
+    "routing.rs": "ab9e793bcf87e7c90249e4784c3f2c9824133f8847bd63e3ff9b4aa3293fcdb4",
+    "scores.rs": "0baf4b6f43023a32596a2fa377d162a1848bbfd817059ea92b3723b06eee5ebc",
+    "window_trials.rs": "d361377be16c2eee9091b33274947a8f4fd6c122c77a5d197ffe4c4e683c3abc"
+  }
+}

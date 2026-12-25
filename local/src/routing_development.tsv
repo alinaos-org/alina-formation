@@ -1,0 +1,128 @@
+code	Refactor the image uploader so cancelling an upload also releases the file handle.
+code	Write a small Julia function to resample these voltage readings at one second intervals.
+code	How can I fix this array bounds error in the CSV importer without skipping the last column?
+code	My CI pipeline runs the packaging job twice on tags. Correct the YAML workflow.
+code	Can you add a keyboard shortcut to the existing GPUI dialog and a test for focus restoration?
+code	Fix this regular expression so a trailing comment cannot become part of the captured name.
+code	Generate a Postgres migration to backfill historical slugs and create a unique index.
+code	Make the database query group sales by region and ignore cancelled invoices.
+code	Port this browser extension from callbacks to async JavaScript without changing permissions.
+code	Add a failing integration test for duplicate form submissions after a timeout.
+code	Write a Bash script that verifies the presence of every file listed in the manifest.
+code	Why does this Java program throw a null pointer exception when I reopen the preferences page?
+code	Show a working example of a recursive descent parser that preserves source locations.
+code	Please implement the retry loop with a maximum of three attempts and a deadline.
+code	Debug the intermittent failure in the Rust channel tests under parallel execution.
+code	Extend the API handler to reject negative quantities with a helpful validation error.
+research	Check which claims in this article are supported by the linked sources.
+research	Find independent survey data to estimate bicycle commuting in two similar sized cities.
+research	What evidence supports extending evening opening hours at a community center?
+research	Look up the release notes to see when support for this file format first appeared.
+research	Which public datasets distinguish first time applicants from renewals?
+research	Evaluate the limitations of the three experiments described in this document.
+research	Investigate whether the apparent reduction in returns is explained by seasonality.
+research	Which versions of the manual refer to that option? Cite the relevant pages.
+research	Compare the published network coverage of the operators in this rural district.
+research	I need a literature review about manual inspection versus automatic defect detection.
+research	Verify the author's name and publication year using the original journal entry.
+research	Does the attached analysis take the different group sizes into account? Assess its conclusions.
+research	Find case studies of city governments running open source document management systems.
+research	Identify recent primary sources for changes in the national rail timetable.
+research	Search the documentation for any compatibility gaps on ARM laptops.
+research	Fact check these claims about the origin of the modern stopwatch and flag disputed dates.
+writing	Rephrase the second slide as a question that encourages discussion.
+writing	Turn the conversation notes into a concise memo about the supplier delay.
+writing	Compose a friendly note thanking the person who returned my camera.
+writing	Make this proposal sound less defensive without implying any commitments.
+writing	Write a changelog entry about support for exporting selected records.
+writing	Prepare a short announcement of the new bus stop for a neighborhood newsletter.
+writing	Cut the abstract down to 160 words and tighten its closing sentence.
+writing	Proofread the attached story, preserving the dialogue in dialect.
+writing	Summarize this research on circuit board defects in plain language for management.
+writing	Improve the flow of my personal statement without adding achievements.
+writing	Translate these labels into Canadian French and leave the product codes intact.
+writing	Create a six sentence description of a rainy harbor from the perspective of a child.
+writing	Edit my message to make the due date clearer and remove implied blame.
+writing	Draft a one paragraph explanation of this database outage for our front desk.
+writing	Write a script for a thirty second audio tour of the east gallery.
+writing	Replace the passive voice in this cover letter where it sounds awkward.
+engineering	A rotary joint heats up after fifteen minutes at constant speed. Outline a mechanical diagnosis.
+engineering	Design a controller for a variable speed fan that avoids hunting around the set point.
+engineering	Our test rig rings at 70 Hz after a step input. Which measurements could separate structural resonance from feedback oscillation?
+engineering	Size a heat exchanger for the attached inlet and outlet temperatures and state any missing design variables.
+engineering	Choose a signal conditioning circuit for a strain gauge that feeds a 12 bit converter.
+engineering	Review this actuator mounting bracket for fatigue at the fasteners under repeated load.
+engineering	Help select a gear ratio for moving a 3 kg slider uphill using this motor curve.
+engineering	How should we validate a sensor fusion algorithm on a platform with intermittent GPS?
+engineering	Estimate the thermal losses in a foam insulated tank and propose two design changes.
+engineering	Which vibration modes would dominate this simple cantilever with a mass at the free end?
+engineering	Check the effect of backlash on pointing accuracy at the end of a two link arm.
+engineering	Propose a redundant wiring layout for a weather instrument with a 50 meter cable run.
+engineering	A sampling rate change made the accelerometer readings noisier. What signals would you inspect to isolate aliasing?
+engineering	Diagnose the failure of the adhesive layer after repeated freeze and thaw cycles.
+engineering	Size the conductors in a 5 volt prototype to meet a 2 percent voltage drop target.
+engineering	What mechanical changes would reduce slippage on the rubber drive wheel of our model conveyor?
+math	Calculate the mean and median of these 15 wait times and explain why they differ.
+math	What is 38 * 7?
+math	How many liters fit in a cylinder with radius 5 cm and height 40 cm?
+math	Solve this pair of linear equations by substitution and check the result.
+math	Prove that the difference of two consecutive squares is odd.
+math	Convert 68 degrees Fahrenheit to Celsius and round to the nearest degree.
+math	What is the probability of drawing two hearts without replacement from a standard deck?
+math	Find the derivative of the function y = x cubed minus 3x at x = 2.
+math	Estimate a 95 percent confidence interval for a proportion of 35 out of 120.
+math	Determine the area of a trapezoid whose parallel sides are 4 and 9 and whose height is 7.
+math	Express three eighths as a decimal and as a percentage.
+math	How many ways are there to distribute eight identical books among three distinct shelves?
+math	Find the minimum of this quadratic on the interval from negative two to five.
+math	Compute the ratio between the volumes of two spheres with radii 4 and 6.
+math	If a printer produces 27 pages per minute, how long will it take to print 1800 pages?
+math	Sort these fractions from smallest to largest without converting them to decimals.
+planning	Outline a two-week onboarding plan for the first person joining our technical support team.
+planning	Arrange six training sessions around the instructor availability and avoid double booking the room.
+planning	Make a checklist for clearing out the storage shed before the lease expires.
+planning	Plan meals for a hiking weekend with one stove and no refrigeration.
+planning	Group these errands into three short trips with the pharmacy first on Monday.
+planning	Build an itinerary that leaves a free afternoon before the return flight.
+planning	Prepare a schedule for handing off night shifts between the two maintenance teams.
+planning	Prioritize the maintenance backlog using urgency, access windows and crew availability.
+planning	Organize a coding workshop for a mixed group of beginners and experienced students.
+planning	Break down the house move into weekly tasks from signing the lease through turning in the keys.
+planning	Lay out milestones for a twelve week trial of the new production process.
+planning	Assign these tasks to volunteers while keeping family members on the same shift.
+planning	Help me design an agenda for a public meeting that leaves room for audience questions.
+planning	Create a rehearsal timetable for five speakers with a shared projector.
+planning	Sequence our supplier transition so packaging stock lasts until the new printer is ready.
+planning	Give me a contingency plan for moving a picnic indoors on short notice.
+mixed	Review these papers, write a press release, and then calculate the printing cost for 800 copies.
+mixed	Find benchmarks for the database and implement a Python load generator using the same workload.
+mixed	Can you help with the thing I brought up earlier? I may have called it a report or a request.
+mixed	Research which hardware to buy and make a phased installation plan for the lab.
+mixed	Help me sort this out. The message asks for two opposite changes and I don't know which one has priority.
+mixed	Draft a note to the team and fix the failing test that triggered yesterday's rollback.
+mixed	Tell me whether the summary is supported by the original sources, then rewrite it for a younger audience.
+mixed	Calculate the expected duration of the move and write an email with the new opening date.
+mixed	I'm not sure if I need a training schedule or a new app. What would you need to know first?
+mixed	Do the same as before with this one, but keep whatever worked the first time.
+mixed	Build a proof of concept in Rust and prepare an agenda for the user interviews.
+mixed	Plan a volunteer drive, write the outreach copy and find evidence about effective channels.
+mixed	Compare the two proposals, then design a control circuit that fits the cheaper enclosure.
+mixed	Turn this into something I can share. I haven't decided who it is for or what format to use.
+mixed	Find the current market size and prepare a three minute speech about what it means.
+mixed	The ticket just says it is broken. Ask a few questions to figure out whether we need a patch or better instructions.
+general	Why does a ceramic cup feel cooler than a cork coaster in the same room?
+general	How do I keep a houseplant watered while I am away for the weekend?
+general	What is the difference between a documentary and a biographical drama?
+general	Give me a few themes for a beginner photography club.
+general	Explain the expression once in a blue moon to someone learning English.
+general	Why does an echo sound different in a tiled hallway?
+general	Which sides go well with grilled vegetables and flatbread?
+general	Show me an easy way to tie a bow with a wide ribbon.
+general	What does it mean to research a role before performing in a play?
+general	Name a few interesting rocks that children might see on a beach.
+general	Can a jacket have both a zipper and a row of snaps?
+general	Why are some musical scales described as minor?
+general	Give me three conversation starters for a group of new neighbors.
+general	How does a digital camera decide what should be in focus?
+general	What does the little padlock symbol on a luggage tag indicate?
+general	What kinds of tree leaves stay green all winter?

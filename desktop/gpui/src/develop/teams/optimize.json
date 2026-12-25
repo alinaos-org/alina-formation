@@ -1,0 +1,42 @@
+{
+  "schema": "formation.team/1",
+  "name": "Optimize a kernel",
+  "members": [
+    {
+      "role": "Specification",
+      "provider": "claude_code",
+      "instructions": "Map the outcome to one pure computation, input domain, preserved behavior, allowed changes and resource limits. Define a simple oracle. For an eligible Rattle target, give one AnTT specification for every implementation. Isolate I/O and state assumptions.",
+      "deliverable": "A frozen contract, a reference algorithm and independent examples including errors and boundaries."
+    },
+    {
+      "role": "Challenger",
+      "provider": "gemini",
+      "instructions": "Try to satisfy the contract while violating the goal. Look for vacuous preconditions, missed errors, duplicate inputs and arithmetic limits. Seed faults the checks must reject, including one that passes the examples. Flag underspecified behavior before tuning.",
+      "deliverable": "Counterexamples, expected results and a critical fault set. Leave the original acceptance criteria intact."
+    },
+    {
+      "role": "Optimizer",
+      "provider": "claude_code",
+      "instructions": "Keep the approved behavior fixed. Try algorithm and layout changes before allocation, branches, vectorization or concurrency. Preserve a fallback for unfavorable inputs. For Rattle, reuse verified primitives and isolate the proof of each fast path. Honor the project's target and language override.",
+      "deliverable": "One candidate, its expected bottleneck, a reference path and the input shapes on which it could regress."
+    },
+    {
+      "role": "Proof engineer",
+      "provider": "gemini",
+      "instructions": "Check the candidate against the fixed contract. For Rattle, propose total functions, decreasing loop measures, invariants, bounds and reusable AnTT lemmas. Reject skipped modules, unproved dependencies, new axioms, foreign assumptions and weakened preconditions. For other languages, specify equivalent checks and gaps.",
+      "deliverable": "Proof obligations and proposed changes. Name every unresolved obligation and required full-build verdict."
+    },
+    {
+      "role": "Performance",
+      "provider": "claude_code",
+      "instructions": "Design a paired test of the exact release artifacts on the target. Include cold and warm runs, early exits, empty and long inputs, tails and regressions. For Rattle compare proved whole-program O3. Reserve fresh cases, randomize order, measure memory and latency and set a minimum gain before timing.",
+      "deliverable": "A reproducible timing plan with independent correctness and resource checks. Clearly separate measurements from predictions."
+    },
+    {
+      "role": "Reviewer",
+      "provider": "gemini",
+      "instructions": "Try to overturn the result using the goal and independent evidence. Check the spec, mutation results, matched outputs, exact artifacts, target assumptions, resource ceilings and uncertainty on fresh cases. Separate proof coverage from speed. If evidence is missing, keep the incumbent and identify the smallest decisive test.",
+      "deliverable": "A scoped recommendation, contrary evidence and remaining risks. No deployment or claim of a check that has not run."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+host,phase,duration,cpu_ticks,ticks_per_second,one_core_pct
+electron,prompt,30.014,14,100,0.4665
+tauri,prompt,30.021,59,100,1.9653
+gpui,prompt,30.026,0,100,0.0
+electron,next_control,30.01,1,100,0.0333
+tauri,next_control,30.016,0,100,0.0
+gpui,next_control,30.02,0,100,0.0
+electron,prompt_again,30.009,12,100,0.3999
+tauri,prompt_again,30.016,39,100,1.2993
+gpui,prompt_again,30.019,0,100,0.0

@@ -1,0 +1,81 @@
+#![targets("x86_64-linux")]
+
+use core::hint::black_box;
+
+// For every byte and slice, return its earliest position or prove absence.
+#[total]
+fn scalar(buf: &[u8], delim: u8) -> Option<usize>
+    ensures { specs.IsFirstPlace buf.now delim 0 result }
+{
+    let mut i = 0;
+    while i < buf.len() {
+        if buf[i] == delim { return Some(i); }
+        i += 1;
+    }
+    None
+}
+
+#[total]
+fn wide(buf: &[u8], delim: u8) -> Option<usize>
+    ensures { specs.IsFirstPlace buf.now delim 0 result }
+{
+    core::slice::words::find_byte(delim, buf)
+}
+
+#[total]
+fn hybrid(buf: &[u8], delim: u8) -> Option<usize>
+    ensures { specs.IsFirstPlace buf.now delim 0 result }
+{
+    if buf.len() < 32 { return scalar(buf, delim); }
+    if buf[0] == delim { return Some(0); }
+    wide(buf, delim)
+}
+
+#[total]
+fn exercise(variant: u8, buf: &[u8], delim: u8, expected: Option<usize>, rounds: u32) -> u8 {
+    for _ in 0..rounds {
+        let input = black_box(buf);
+        let needle = black_box(delim);
+        let actual = if variant == 0 { scalar(input, needle) }
+            else if variant == 1 { wide(input, needle) }
+            else { hybrid(input, needle) };
+        if black_box(actual) != expected { return 1; }
+    }
+    0
+}
+
+fn run() -> Option<u8> {
+    let mut args = std::env::args().skip(1);
+    let action = args.next()?;
+    if action == "check" {
+        let delim = args.next()?.parse::<u8>().ok()?;
+        let msg = args.next()?;
+        let buf = msg.as_bytes();
+        let position = args.next()?.parse::<usize>().ok()?;
+        if args.next().is_some() || position > buf.len() { return None; }
+        let expected = if position == buf.len() { None } else { Some(position) };
+        return Some(if scalar(buf, delim) == expected && wide(buf, delim) == expected
+            && hybrid(buf, delim) == expected { 0 } else { 1 });
+    }
+    let variant = if action == "scalar" { 0u8 }
+        else if action == "wide" { 1u8 }
+        else if action == "hybrid" { 2u8 }
+        else { return None; };
+    let size = args.next()?.parse::<usize>().ok()?;
+    let first = args.next()?.parse::<usize>().ok()?;
+    let rounds = args.next()?.parse::<u32>().ok()?;
+    if args.next().is_some() || size > 65536 || first > size || rounds == 0 || rounds > 10000000 {
+        return None;
+    }
+    let mut row = vec![b'x'; size];
+    let mut expected = None;
+    if first < size {
+        row[first] = b'|';
+        expected = Some(first);
+    }
+    Some(exercise(variant, &row, b'|', expected, rounds))
+}
+
+fn main() -> u8 {
+    run().unwrap_or(2)
+}

@@ -1,0 +1,129 @@
+task	key	first	question	A	B	C	D
+mixed	D	1	A log parser flags 9 of 30 lines. Which status gives the percentage flagged?	Flagged 70%	Flagged 3%	Flagged 9%	Flagged 30%
+writing	B	0	The release note must use past tense and the word crash. Which entry qualifies?	Resolve a crash	Resolved a crash	Resolving a crash	Added a shortcut
+research	A	1	A study observed one orchard for one season. Which conclusion stays inside those bounds?	The sampled orchard had the recorded yield that season	Next season will match	All regions were measured	All orchards have that yield
+research	B	0	The source identifies a sample of four villages in North Valley. Which geographic claim is supported?	It covered three countries	The sample included North Valley villages	It covered every city	No village was surveyed
+planning	D	0	The route must visit Q after P and before R. Which itinerary satisfies both?	P R Q	Q P R	R Q P	P Q R
+writing	B	0	The editor requests a sentence without a comma or an exclamation mark. Which qualifies?	Please, sign in.	Please sign in.	Welcome, Tess!	Sign in!
+math	A	0	A tray holds 3 black and 2 white stones. What is the probability of picking a white one uniformly at random?	2/5	1/5	2/3	3/5
+general	C	1	An envelope is addressed to Noor. To whom should it be delivered?	Laura	Liam	Noor	Noah
+engineering	C	0	A rectangular steel plate has an area of 120 square centimeters. Its width is 8 centimeters. What is its length?	12 cm	16 cm	15 cm	8 cm
+math	C	0	After bundling 95 bolts in packs of nine, how many bolts remain loose?	4	10	5	6
+writing	C	0	A transit alert must include both station and closed. Which alert passes?	The station is open.	Trains are delayed.	The station is closed.	The road is closed.
+engineering	A	0	An ideal linear sensor produces 1 V at zero pressure and 5 V at 100 kPa. Which pressure maps to 3 V?	50 kPa	60 kPa	75 kPa	30 kPa
+mixed	A	1	Resolve the equation 2x = 18, then select the email subject with the correct x and the word Results.	Results 9	Results 36	Update 9	Results 18
+code	B	0	A script calls lower() on the string Sky2. Which result is returned?	sky	sky2	Sky2	SKY2
+general	B	0	The door opens with a pass or a key. Jon has a pass. Can he use it under this rule?	No	Yes	Only with a key as well	Only with two passes
+math	A	1	Which decimal is the smallest?	0.09	0.1	0.11	0.9
+code	D	0	A Python list [10,20,30,40] is sliced with [::2]. Which values remain?	30 and 40	20 and 40	10 and 20	10 and 30
+mixed	A	0	Review a plan requiring a dry run before a launch and feedback afterward. Which agenda includes all three in order?	Dry run, launch, feedback	Feedback, dry run, launch	Launch, dry run, feedback	Dry run, feedback, launch
+planning	B	0	The first job takes 2 days. Two independent tasks follow, taking 4 and 7 days in parallel. What is the earliest project duration?	7 days	9 days	6 days	13 days
+general	A	1	A bicycle has two wheels. How many wheels do three such bicycles have?	Six	Five	Nine	Three
+planning	A	1	The event checklist requires badges, coffee and chairs. Coffee and chairs are ready. What remains?	Badges	Nothing	Chairs	Coffee
+code	D	0	A file parser ignores rows beginning with #. Which row is ignored?	staff#	a#b	staff	#staff
+writing	D	0	Which line keeps the original time of 5 PM and explicitly asks for a reply?	Please reply by 6 PM.	Meet at 5 PM.	Please reply by 5 AM.	Please reply by 5 PM.
+math	D	1	An unknown value tripled and increased by 4 gives 25. Solve for that value.	8	6	9	7
+general	D	1	A colleague says Make it better with no attached item. Which reply directly asks what to work on?	Who is paying?	What is the deadline?	Which language do you prefer?	Which item should I improve?
+math	C	0	Convert 0.125 to a fraction in lowest terms.	5/8	1/16	1/8	1/4
+research	A	0	A dataset has a missing temperature on day 3. Which entry accurately reflects the evidence for day 3?	Unknown	The reading from day 2	The mean of every day	Zero degrees
+math	B	1	A right triangle has perpendicular sides of lengths 5 and 12. What is its hypotenuse?	17	13	10	7
+general	B	1	Which month directly follows October?	December	November	August	September
+planning	A	1	The room closes at 6 PM. Which 45-minute meeting ends exactly at closing?	5.15 PM to 6 PM	5.30 PM to 6 PM	5.45 PM to 6.30 PM	5 PM to 5.45 PM
+engineering	D	0	A cooling fan produces two sensor pulses per revolution. Its tachometer reports 80 pulses per second. What is its speed in revolutions per second?	160	80	20	40
+engineering	B	1	A heater consumes 450 W for 20 minutes. What electrical energy does the test use in watt-hours?	450 Wh	150 Wh	9000 Wh	75 Wh
+engineering	D	1	The control loop runs every 4 ms. A fault is declared after 25 complete periods. What is the detection delay?	29 ms	6.25 ms	250 ms	100 ms
+math	D	0	What is the arithmetic mean of 8, 10 and 18?	10	9	18	12
+planning	D	0	A guest stays from the afternoon of June 3 to the morning of June 7. How many nights should the itinerary reserve?	5	3	7	4
+mixed	B	0	An agenda starts at 2 PM and lasts 90 minutes. Choose a reminder containing the finishing time and the word call.	Please call at 4 PM	Please call at 3.30 PM	Meet at 3.30 PM	Please call at 2.30 PM
+writing	B	1	Use a first-person plural pronoun to describe the team. Which opening works?	They can help.	We can help.	I can help.	You can help.
+engineering	C	1	A circuit draws 2 A at 12 V. Using P = VI, what power should the meter read?	10 W	6 W	24 W	14 W
+research	C	1	A sample covers trucks and vans only. Which vehicle class lacks direct evidence?	Vans	Trucks	Buses	Both trucks and vans
+planning	D	1	A 75-minute agenda reserves 10 minutes for introductions and 15 for questions. How many minutes remain for talks?	65	60	45	50
+engineering	B	0	A conveyor moves 1.5 m per second for 8 seconds, pauses, then runs another 2 seconds at that speed. What is the displacement?	18 m	15 m	10 m	12 m
+mixed	D	0	Choose the longer of two tests lasting 18 and 21 minutes. Schedule it with a 3-minute cooldown. What time block is required?	39 minutes	15 minutes	21 minutes	24 minutes
+planning	A	0	Schedule four 25-minute interviews with 10-minute gaps only between consecutive interviews. What is the total time?	130 minutes	110 minutes	100 minutes	140 minutes
+math	D	1	A sign uses two identical A tiles and a B. How many different three-letter arrangements can it display?	6	4	2	3
+code	D	1	A database column accepts nonempty unique strings. Values go and run exist. Which string can be inserted?	the empty string	go	run	walk
+research	B	0	A survey records intended purchases. Which claim would require actual transaction data?	The survey asked about plans	Customers bought 61 items	Respondents gave intentions	The form concerned purchasing
+math	B	1	A square has area 64 square meters. What is its perimeter?	64 m	32 m	16 m	8 m
+writing	C	1	Choose the title containing exactly two words, both beginning with S.	The Studio Schedule	Schedule	Studio Schedule	Summer Plans
+general	A	1	The top drawer contains tape. The bottom drawer contains pens. Where is the tape?	Top drawer	Bottom drawer	Neither drawer	Both drawers
+research	A	1	A researcher finds report dates March 7, 12 and 26 in one year. Which report is the latest available by March 20?	March 12	March 26	None	March 7
+math	C	1	For the line y = 3x + 5, find the constant slope.	5	8	3	3x
+planning	A	0	A task is due after two full working days starting on Friday morning. Only weekdays count. When does it finish?	Monday evening	Saturday evening	Tuesday evening	Sunday evening
+math	B	0	Simplify the ratio 18 to 24 to its lowest whole-number terms.	4 to 3	3 to 4	1 to 4	2 to 3
+code	B	1	A recursive function returns n times f(n-1) with f(0) = 1. What is f(4)?	6	24	16	10
+research	D	1	A citation refers to page 17 of revision 3. Which reference matches it exactly?	Revision 2 page 3	Revision 3 page 7	Revision 1 page 17	Revision 3 page 17
+code	A	1	A for loop covers k from 2 through 5 inclusive. Which list of k values is correct?	2 3 4 5	1 2 3 4	3 4 5	2 3 4
+research	D	1	The experiment recorded a single measurement before and another after a change. How many measurements were collected?	1	3	4	2
+research	C	0	A report calls orders flat at 63 in both periods. Which entry would directly contradict it?	Each had 63	The periods had equal counts	The second period had 64 orders	The change was zero
+general	B	0	Which item is normally used to measure length?	Calendar	Ruler	Clock	Compass for direction
+code	B	0	Which string matches the full regular expression [A-Z][0-9][0-9] for ASCII letters and digits?	B7	B72	b72	BB2
+research	D	0	The study requires participants to be at least 18 and below 25. Which recorded age is eligible?	17	25	27	24
+planning	D	1	A sprint plan leaves 5 hours after reserving 4 for testing. How many hours did the sprint have initially?	1	5	20	9
+code	C	1	A web handler returns 204 when a request succeeds with no content. A successful empty response should use which status according to that rule?	404	500	204	400
+planning	C	0	A regular pickup occurs every three days beginning Tuesday. What day is the second pickup?	Monday	Thursday	Friday	Saturday
+mixed	A	1	A voltage log starts at 9 V and ends at 13 V. Which report gives the signed change, final minus initial?	Change +4 V	Change +13 V	Change −4 V	Change +22 V
+code	C	0	A Rust slice starts at index 1 inclusive and ends at 3 exclusive in [9,8,7,6]. Which values does it contain?	9 and 8	7 and 6	8 and 7	8 and 6
+planning	B	0	A schedule calls for packing 47 boxes at up to 10 per day. What is the fewest days needed?	6	5	4	7
+research	C	1	The investigator wants only direct testimony from a witness. Which source meets the criterion?	A summary by a reporter who was absent	A critic discussing a film	A recording of that witness describing the event	An unsigned forecast
+engineering	D	1	A mock controller uses output = 4 times error, clipped to ±10. What is output at error −3?	10	−12	−3	−10
+mixed	B	1	A conveyor transports 4 bins each minute for 6 minutes. Choose the lowercase status containing the total.	Moved 24	moved 24	MOVED 10	moved 10
+code	A	1	A SQL filter requires color = red AND stock > 0. Which tuple is returned?	red and 1	green and 1	red and 0	blue and 9
+general	B	1	Which word is last in alphabetical order?	Ant	Zebra	Tiger	Rabbit
+research	D	0	A review excludes studies with fewer than 30 subjects and those without a baseline. Which paper stays?	29 with a baseline	30 without a baseline	12 without a baseline	30 subjects with a baseline
+mixed	C	1	A check sheet records 13 passes and 2 failures. Add the entries then select a two-word caption giving the count of tests in digits.	11 tests	15 tests completed	15 tests	Fifteen tests
+writing	A	1	Which support reply asks the reader to restart the app, using a question?	Could you restart the app?	Can you open settings?	Restart the app.	We restarted the app.
+general	C	0	Only Sam and Finn signed in. Who among these choices signed in?	Casey	Jesse	Finn	Alex
+planning	C	1	A report is due May 20 with a required draft 7 calendar days earlier. When is the draft due?	May 12	May 14	May 13	May 27
+general	D	0	A blue box is inside a yellow crate. Which object directly contains the blue box?	Blue box	No object	Red bag	Yellow crate
+planning	C	0	A plan requires approval before purchase and delivery after purchase. Which sequence works?	Purchase, approval, delivery	Delivery, approval, purchase	Approval, purchase, delivery	Approval, delivery, purchase
+math	C	1	What is the integral of the constant 4 from 1 to 5?	4	20	16	24
+engineering	A	1	The nominal tube diameter is 8.00 mm with tolerance ±0.05 mm. Which inspection result falls outside tolerance?	7.94 mm	7.98 mm	8.05 mm	8.01 mm
+general	D	0	A parcel marked fragile goes to table 4. Which table should receive a fragile parcel?	3	2	1	4
+code	A	0	An API accepts page numbers starting at 1 with 10 items per page. Which item numbers are on page 3?	21 through 30	20 through 29	31 through 40	11 through 20
+math	A	0	A team reports the midpoint of the two central sorted values. Which result should it give for 9, 1, 11 and 5?	7	5	6	9
+planning	B	1	The bus schedule allows up to 12 guests per trip. How many trips are required for 37 guests?	3	4	2	5
+research	A	0	Of 120 survey forms, 15 were empty and 5 others had duplicates. How many remain after excluding both groups?	100	115	110	105
+mixed	B	0	An event plan has 25 attendees. Five cancel and two join. Which message confirms the resulting count?	28 confirmed	22 confirmed	18 confirmed	20 confirmed
+mixed	B	1	A sensor generated timestamps 10, 14 and 18 seconds. Find the sample spacing and express it as a Python expression.	14 + 10	2 + 2	18 - 10	10 // 5
+mixed	D	0	The client requested a summary of a report that was never attached. Which message requests the missing evidence before summarizing?	The report recommends launch.	You should delay.	The report is conclusive.	Could you attach the report?
+engineering	C	0	A valve command is constrained to increase by at most 6 units per step. The prior command is 18. What is the largest next value?	108	6	24	12
+math	D	0	How many radians equal 180 degrees?	π/4	π/2	2π	π
+code	A	0	A log stream is ordered by integer timestamp decreasing. Which timestamp comes first among 18, 29, 3 and 20?	29	3	20	18
+engineering	B	0	An actuator extends 12 mm per full turn. How many full turns are required for 84 mm?	6	7	8	9
+math	B	0	A fair coin is tossed twice. What is the probability of two heads?	1/2	1/4	3/4	1
+general	A	0	Which object belongs in a set of musical instruments?	Violin	Bottle opener	Bowl	Shoe
+mixed	C	1	A database stores 12 queued items and 5 complete. Move 4 queued items to complete. What should the banner say?	16 queued and 1 complete	8 queued and 5 complete	8 queued and 9 complete	12 queued and 9 complete
+engineering	B	1	A digital output remains high for 2 ms of each 8 ms period. What duty cycle is this?	75%	25%	40%	20%
+writing	D	1	Choose a sentence containing the exact phrase blue folder once.	Open the folder in blue.	Open the folder.	The blue folder holds a blue folder.	Open the blue folder.
+general	D	1	Complete the spatial analogy. As left contrasts with right, above contrasts with what?	Beside	Within	Between	Below
+writing	C	1	Rewrite the message in the future tense using will.	We are calling.	We call.	We will call.	We called.
+writing	C	0	Which headline has exactly one digit and no punctuation?	Stage 2 begins!	Stage 12 begins	Stage 2 begins	Stage two begins
+engineering	A	1	A load cell reads 3 N with no load. Assuming constant additive bias, what is the corrected load for a reading of 41 N?	38 N	3 N	44 N	41 N
+writing	B	1	Change the update from singular to plural while preserving the present tense. The report is ready.	The reports were ready.	The reports are ready.	The report was ready.	The report is ready.
+code	B	1	A program increments n until n >= 5. It starts at 3. How many increments occur?	1	2	3	5
+mixed	C	0	Compare survey counts for tea (21) and juice (17). Which summary describes the leader and the gap?	Juice leads by 4	Juice leads by 17	Tea leads by 4	Tea leads by 38
+math	A	1	A sequence doubles at each step starting at 5. What is the fourth term, counting 5 as the first?	40	20	10	80
+code	C	0	A function counts changed positions between two equal-length strings. What does it return for milk and silk?	3	2	1	4
+writing	A	0	Which caption uses only uppercase letters and spaces?	NEW HOURS	NEW 2	New Hours	NEW HOURS!
+mixed	C	0	The device boots after 90 seconds. A timer starts at noon. Which status correctly expresses the ready time using hours, minutes and seconds?	12 h 00 m 90 m	12 h 02 m 30 s	12 h 01 m 30 s	12 h 30 m 00 s
+planning	C	1	One team needs 90 minutes to prepare a room. A class starts at 11 AM. What is the latest setup start?	10 AM	10.30 AM	9.30 AM	9 AM
+research	B	1	Two instruments give measurements of 10.0 and 10.2. The protocol averages them. Which value goes in the results table?	10.0	10.1	20.2	10.2
+planning	B	1	Maya is free Thursday and Friday. Theo is free Monday and Friday. Which day suits both?	Thursday	Friday	Tuesday	Monday
+writing	D	1	Choose a subject line of exactly four words that includes Budget.	Budget review is next Tuesday	Budget review	A review next Tuesday	Budget review next Tuesday
+writing	A	1	Which closing ends with a single period and includes the word thanks, ignoring case?	Many thanks.	Thank you.	Thanks...	Thanks!
+research	C	0	The evidence table contains costs for June and August only. Which month between June and August lacks an observation?	August	June	July	All three
+engineering	A	0	A rotary encoder has 3600 equal counts per revolution. Which angle does 90 counts represent?	9 degrees	25 degrees	90 degrees	36 degrees
+code	D	1	A Python program evaluates 17 // 5 for positive integers. Which value is assigned?	2	3.4	4	3
+engineering	C	1	A storage system logs 2 bytes per sensor per sample from 6 sensors at 10 samples per second. What is the total payload each second?	600 bytes	60 bytes	120 bytes	18 bytes
+mixed	D	1	A script sorts [4,11,9] in numeric ascending order. The report must state the middle item. Which caption is accurate?	Middle 4	Middle 8	Middle 11	Middle 9
+mixed	A	0	A study keeps values strictly over 2 from [2,2,3,4,5]. Which label identifies the retained count?	3 valid	5 valid	2 valid	4 valid
+research	B	1	An author quotes a manual saying the switch is optional. Which paraphrase preserves that claim?	The switch is unavailable.	Users can choose whether to use the switch.	The switch is banned.	The switch is required.
+general	A	0	The guest requested a window seat. Which assignment matches?	Window	Standing	Aisle	Middle
+general	C	0	A sign points left for arrivals and right for departures. Where should a departing passenger turn?	Back	Straight	Right	Left
+writing	D	0	Select a meeting invitation that says Thursday and avoids abbreviations.	Meet Thu.	Meet Tues.	Please join us on Friday.	Please join us on Thursday.
+writing	A	0	The memo must retain both names Jo and Kai. Which line complies?	Jo will help Kai.	Jo will help Kim.	Kai will help Kim.	Jay will help Ken.
+code	C	1	A program uses a 3-bit unsigned field. What is the maximum representable integer?	8	3	7	6
+general	C	1	Every mug on the tray is clean. The red mug is on the tray. What follows?	The mug is dirty	The tray is empty	The red mug is clean	There is no mug
+engineering	D	0	A vibration peak repeats once every 0.25 seconds. What is its frequency?	2 Hz	0.25 Hz	25 Hz	4 Hz

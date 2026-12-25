@@ -1,0 +1,23 @@
+{
+  "productName": "Formation",
+  "identifier": "dev.alina.formation",
+  "version": "0.1.0",
+  "build": { "frontendDist": "../../ui/dist" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "visible": false,
+        "title": "Formation · Desktop preview",
+        "width": 1440,
+        "height": 940,
+        "minWidth": 800,
+        "minHeight": 620
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' asset:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": false }
+}

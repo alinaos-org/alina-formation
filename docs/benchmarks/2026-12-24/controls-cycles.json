@@ -1,0 +1,84 @@
+{
+  "schema": "formation.local-controls-cycles/1",
+  "desktop_sha256": "7c8fb750256ac20f502657b9a301a425d8a12f3b5ebaa950204e02fdf6449c61",
+  "method": "Same process on a private 1440x960 seat. One warmup then 100 inspect, show status and lock cycles in a disposable empty library. Sample the locked process and SQLite files every ten cycles.",
+  "samples": [
+    {
+      "cycles": 0,
+      "pss_mib": 142.83,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 10,
+      "pss_mib": 132.2,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 20,
+      "pss_mib": 132.18,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 30,
+      "pss_mib": 134.77,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 40,
+      "pss_mib": 132.25,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 50,
+      "pss_mib": 132.21,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 60,
+      "pss_mib": 132.2,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 70,
+      "pss_mib": 132.2,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 80,
+      "pss_mib": 132.2,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 90,
+      "pss_mib": 132.2,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    },
+    {
+      "cycles": 100,
+      "pss_mib": 133.53,
+      "processes": 1,
+      "open_fds": 54,
+      "library_bytes": 389120
+    }
+  ]
+}

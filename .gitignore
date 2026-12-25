@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+result
+result-*
+.direnv/
+.env
+*.log
+/desktop/tauri/gen/
+scripts/__pycache__/

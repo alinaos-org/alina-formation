@@ -1,0 +1,122 @@
+{
+  "schema": "formation.monitorless-verification/1",
+  "date_local": "2026-12-24",
+  "platform": "NixOS x86_64 Linux on one host and a diskless KVM guest",
+  "scope": "Offline synthetic software checks. No wearable tested.",
+  "desktop": "nd18kp2zajg18rmj1pyqb363pk79mz3g-formation-desktop-0.1.0",
+  "worker": "gyd2rk9kh40ri4yvklr39smbvq35ng5z-formation-local-0.1.0",
+  "rust_passed": {
+    "engine": 5,
+    "worker": 52,
+    "desktop": 44
+  },
+  "rust_failed": 0,
+  "rust_ignored": 0,
+  "packaged_checks_passed": {
+    "worker": 55,
+    "desktop": 36,
+    "accessibility": 5,
+    "package": 5,
+    "replay": 1
+  },
+  "packaged_checks_failed": 0,
+  "packaged_groups": [
+    [
+      "desktop"
+    ],
+    [
+      "worker",
+      "package",
+      "replay",
+      "accessibility"
+    ]
+  ],
+  "guest": {
+    "checks_passed": [
+      "monitorless",
+      "goals",
+      "goals_ui",
+      "developer_case",
+      "source_browser_ui",
+      "subscription_pair_ui",
+      "develop_ui",
+      "develop_compare_ui",
+      "patch_ui",
+      "manual_ui",
+      "role_review_ui",
+      "tasks_ui",
+      "decision_handoff_ui",
+      "suggestions_ui",
+      "reply_passages_ui",
+      "team_templates_ui"
+    ],
+    "kernel": "pvzr7xk0s20jv6cn124lijs9zj1xz90a-linux-6.18.68",
+    "network_device": false,
+    "disk": false,
+    "result": "passed"
+  },
+  "headless_goal_checks": [
+    "Fresh display-free worker process per request, private profile, network namespace, no controlling terminal",
+    "Status omits project and goal text. Exact Unicode field at the current revision only",
+    "Rejected malformed requests, stale reads and edits, missing selection and wrong project",
+    "Blocked concurrent and corrupt reads. Recovered and checked deletion, integrity and foreign keys",
+    "No turns, receipts, role runs, usage rows or reservations in the goal fixture"
+  ],
+  "contention_probe": {
+    "scope": "Four worker processes per group competing for one disposable library. Counts describe a single run.",
+    "groups": 24,
+    "per_group": [
+      "status",
+      "old feedback",
+      "edit",
+      "old feedback"
+    ],
+    "rotated_order": true,
+    "simultaneous_attempts": {
+      "busy": 72,
+      "detail": 13,
+      "write": 5,
+      "status": 6
+    },
+    "after_commit": {
+      "stale_reads_denied": 24,
+      "exact_new_feedback": 24
+    },
+    "lock_refusal_on_edit": "Check unchanged revision before resubmitting a definitively refused edit."
+  },
+  "additional_offline_probes": [
+    "GPUI showed distinct selected, paused and empty notices. All three labels appeared over a private AT-SPI bus.",
+    "The scripted Develop recovery test withheld busy reads. After stop and abrupt worker loss, goal selection survived and each interrupted role retained an uncertain receipt without redispatch.",
+    "Both request and response pairs in chapter 47 matched the packaged worker.",
+    "All 12 positions and two temporary profiles with matching numeric references returned the expected text.",
+    "Blind review waited for actual controls with synthetic usage responses delayed by 1.7 and 2.3 seconds."
+  ],
+  "earlier_attempts": [
+    "On the earlier build the blind review UI exercise timed out before a combined proposal. Its screenshot still showed unconfirmed usage. Replaced the fixed delay with checks for the confirmation and Send controls, then reran the full suite.",
+    "A rebuild exited with status 143. The cause was undetermined. A later offline build succeeded with one build job."
+  ],
+  "device_qualification": {
+    "screenless_ai_glasses": "untested",
+    "ar_glasses": "untested",
+    "pairing": "unimplemented",
+    "wearable_speech": "unimplemented",
+    "overlay": "unimplemented",
+    "hardware_test_count": 0
+  },
+  "constraints": [
+    "No signed-in account, paid API call, credit, overage, purchase, release or remote job in the qualification.",
+    "The isolated accessibility session logged portal and FUSE warnings. No physical input, microphone or audio qualification. No independent installation, macOS or Windows verification."
+  ],
+  "source_sha256": {
+    "local/goals.rs": "3ba87e75267c739fa8a3f6c88094f006259fbce4eba444cc496e7ba1ec6ed3ca",
+    "local/develop.rs": "3901ed3a9b455595f8ba2b4d8d632a3770e4b42ea4eda260100a368a3aa603fa",
+    "local/src/develop.rs": "c08de55c170847bfd000bdb870cd95455cba6a92dbc9dcdb1e907be19af3c596",
+    "local/src/develop/goals.rs": "1f97207ae2ac0e362dd24ceb62cc9ac713ed214b2138cd13a3e6efbeb217c171",
+    "desktop/gpui/src/develop.rs": "7afb97c547dce728f5421b05b36de0f2e84fa7fd2fd664bc6bcf3bbc9e5c3c24",
+    "scripts/check_monitorless.py": "11c7a932eca0b4607f2ff5a8a42488e5985793eee266722dea460dcbc9be297c",
+    "scripts/verify_phase_two.py": "0d1d1a2819a3419f3a5469238ca3f48e6c5cf68fbad7dac5418c3c50f4bca4cd",
+    "scripts/check_fresh_vm.py": "495a00bb35433d2118418fb6522d22ddca309795d179139b9b17710108d2f23d",
+    "scripts/vm_guest.py": "1f15fabbb57f47644d1bb5c7b09de24a0470eddb2943c5d0ca66536d125a1176",
+    "scripts/check_local_ui.py": "727c32216904f827576b69edc7ac1a9beac7ac85522454fdf04225176f8743f1"
+  }
+}

@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.scan.crate.given use scalar-given
+from RattleGenerated.Prelude use length, ◌≤◌, ◌-◌
+from Rattle.core.specs.Text.Bytes use Lacks
+
+abbrev pub scalar {𝓁} : scalar-given {𝓁, _}
+scalar = record {
+    loop-i = λ now. (now.i ≤ length now.buf.now) × Lacks now.buf.now now.delim 0 now.i;
+    loop-i-measure = λ now. length now.buf - now.i;
+}

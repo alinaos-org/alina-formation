@@ -1,0 +1,27 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use ltb, leb
+from std.Bool use cond
+
+abbrev pub slot : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+slot r seen n m s flags =
+    cond (ltb n 8)
+        (cond (ltb m 3)
+            (cond (leb m n)
+                (cond (ltb s 1800)
+                    (cond (ltb 0 r)
+                        (cond (leb r seen)
+                            (cond (leb seen r)
+                                (cond (leb flags 0) (n + 1) 0)
+                                0) 0) 0) 0) 0) 0) 0
+
+abbrev pub streak : ℕ → ℕ → ℕ → ℕ → ℕ
+streak m c n upper =
+    cond (ltb m 3)
+        (cond (leb 21 n)
+            (cond (ltb 0 upper)
+                (cond (leb upper 9500)
+                    (cond (leb 1 c) (cond (leb c 1) 0 (m + 1)) (m + 1))
+                    (m + 1))
+                (m + 1))
+            (m + 1))
+        3

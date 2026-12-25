@@ -1,0 +1,226 @@
+//! One local, opt-in session. No dispatch, shell, client credentials, budget,
+//! remote input, arbitrary queries or access to the general worker protocol.
+mod intent;
+mod library;
+mod prepare;
+pub(crate) mod stop;
+mod transport;
+
+use crate::{control::*, control_socket as wire};
+use library::{Available, Library};
+
+type Answer<T> = std::result::Result<T, Reason>;
+fn nonce() -> Answer<String> {
+    crate::protocol::nonce().available()
+}
+
+enum Item {
+    Text(Intent),
+    Stop(stop::Target),
+}
+struct Pending {
+    ticket: String,
+    item: Item,
+    review: Option<Review>,
+    until: u64,
+}
+struct Review {
+    seal: String,
+    binding: String,
+}
+struct Session {
+    library: Library,
+    access: Access,
+    surface: Surface,
+    pending: Option<Pending>,
+    idle: u64,
+    expires: u64,
+    maximum: u64,
+    displayed_until: Option<u64>,
+}
+
+fn now() -> Answer<u64> {
+    wire::millis().available()
+}
+
+fn remaining(until: u64) -> Answer<()> {
+    if now()? >= until {
+        Err(Reason::Expired)
+    } else {
+        Ok(())
+    }
+}
+
+impl Session {
+    fn open(cmd: Host) -> Answer<Self> {
+        let Host::Open {
+            access,
+            surface,
+            private_output: true,
+            house: House::Personal,
+            idle_seconds,
+        } = cmd
+        else {
+            return Err(Reason::Denied);
+        };
+        if !(1..=MAX_IDLE_SECONDS).contains(&idle_seconds) {
+            return Err(Reason::Denied);
+        }
+        let start = now()?;
+        let idle = idle_seconds * 1000;
+        let library = Library::bind()?;
+        remaining(start + idle)?;
+        Ok(Self {
+            access,
+            surface,
+            library,
+            pending: None,
+            idle,
+            expires: start + idle,
+            maximum: start + LIFE_SECONDS * 1000,
+            displayed_until: None,
+        })
+    }
+    fn clear(&mut self) {
+        self.pending = None;
+        self.displayed_until = None;
+    }
+    fn deadline(&self) -> u64 {
+        self.expires.min(self.maximum)
+    }
+    fn due(&self) -> Option<u64> {
+        self.pending
+            .as_ref()
+            .map(|p| p.until)
+            .or(self.displayed_until)
+    }
+    fn input(&mut self, input: Input) -> Answer<Reply> {
+        self.clear();
+        if input.scope != self.library.state.scope {
+            return Err(Reason::Stale);
+        }
+        let intent = intent::validate(input.intent, self.access)?;
+        let item = match intent {
+            Intent::StopReading => return Ok(Reply::Cleared),
+            Intent::StopWork => {
+                let Some(target) = self.stop_target()? else {
+                    return Ok(Reply::NoRun);
+                };
+                Item::Stop(target)
+            }
+            _ => Item::Text(intent),
+        };
+        let ticket = nonce()?;
+        self.pending = Some(Pending {
+            ticket: ticket.clone(),
+            item,
+            review: None,
+            until: now()? + PREVIEW_SECONDS * 1000,
+        });
+        Ok(Reply::Ready { ticket })
+    }
+    fn stop_target(&self) -> Answer<Option<stop::Target>> {
+        if self.access == Access::Inspect {
+            return Err(Reason::Denied);
+        }
+        stop::Target::attach(self.library.target()?)
+    }
+    fn host(&mut self, cmd: Host, live: impl Fn() -> Answer<()>) -> Answer<Reply> {
+        let mut pending = self.pending.take();
+        self.displayed_until = None;
+        match cmd {
+            Host::Open { .. } => Err(Reason::Denied),
+            Host::Revoke => Ok(Reply::Closed {
+                reason: Reason::Revoked,
+            }),
+            Host::Lock => Ok(Reply::Closed {
+                reason: Reason::Locked,
+            }),
+            Host::OutputLost => Ok(Reply::Closed {
+                reason: Reason::OutputLost,
+            }),
+            Host::Cancel => Ok(Reply::Cleared),
+            Host::StopWork => {
+                let Some(target) = self.stop_target()? else {
+                    return Ok(Reply::NoRun);
+                };
+                remaining(self.deadline())?;
+                live()?;
+                target.request()
+            }
+            Host::Present { ticket } => {
+                let mut p = pending.take().ok_or(Reason::Stale)?;
+                if p.ticket != ticket || p.review.is_some() {
+                    return Err(Reason::Stale);
+                }
+                let (card, binding) = match &p.item {
+                    Item::Text(action) => self.library.view(action)?,
+                    Item::Stop(_) => {
+                        self.library.target()?;
+                        (Card{title:"Interrupt this project’s current stream?".into(),fields:vec![],
+                            note:"Only this stream. Remote shutdown and final usage remain unconfirmed.".into()},Some("stop".into()))
+                    }
+                };
+                remaining(self.deadline().min(p.until))?;
+                live()?;
+                let expires_at_ms = p.until.min(self.deadline());
+                p.until = expires_at_ms;
+                self.displayed_until = Some(expires_at_ms);
+                let seal = if let Some(binding) = binding {
+                    let seal = nonce()?;
+                    p.review = Some(Review {
+                        seal: seal.clone(),
+                        binding,
+                    });
+                    self.pending = Some(p);
+                    Some(seal)
+                } else {
+                    None
+                };
+                Ok(Reply::View {
+                    card,
+                    seal,
+                    expires_at_ms,
+                })
+            }
+            Host::Confirm { seal } => {
+                let p = pending.take().ok_or(Reason::Stale)?;
+                let reviewed = p.review.filter(|r| r.seal == seal).ok_or(Reason::Stale)?;
+                let until = self.deadline().min(p.until);
+                let guard = || {
+                    remaining(until)?;
+                    live()
+                };
+                guard()?;
+                match p.item {
+                    Item::Text(action) => {
+                        self.library
+                            .apply(&action, &reviewed.binding, self.surface, guard)
+                    }
+                    Item::Stop(target) => {
+                        self.library.target()?;
+                        guard()?;
+                        target.request()
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn fail(reason: Reason) -> Reply {
+    match reason {
+        Reason::Unavailable
+        | Reason::Expired
+        | Reason::Stale
+        | Reason::Unknown
+        | Reason::OutputLost
+        | Reason::Revoked
+        | Reason::Invalid => Reply::Closed { reason },
+        _ => Reply::Rejected { reason },
+    }
+}
+
+pub fn serve() -> std::io::Result<()> {
+    transport::run()
+}

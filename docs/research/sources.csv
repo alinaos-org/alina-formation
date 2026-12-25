@@ -1,0 +1,662 @@
+url,accessed,cited_in
+https://a2a-protocol.org/latest/specification/,2026-12-16,docs/22-research-references.md | docs/research/standards.md
+https://a2ui.org/concepts/catalogs/,2026-12-16,docs/22-research-references.md | docs/25-desktop-preview.md
+https://a2ui.org/concepts/overview/,2026-12-16,docs/25-desktop-preview.md
+https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json,2026-12-16,docs/25-desktop-preview.md
+https://adk.dev/get-started/python/,2026-12-16,docs/research/orchestration.md
+https://agentclientprotocol.com/get-started/introduction,2026-12-23,docs/45-persistent-projects.md
+https://agentclientprotocol.com/protocol/v1/initialization,2026-12-16,docs/research/standards.md
+https://agentclientprotocol.com/protocol/v1/prompt-turn,2026-12-16,docs/research/standards.md
+https://agents.md/,2026-12-16,docs/22-research-references.md | docs/research/standards.md
+https://agentskills.io/specification,2026-12-16,docs/22-research-references.md | docs/research/standards.md
+https://ai.google.dev/api/models,2026-12-16,docs/10-model-provider-integrations.md
+https://ai.google.dev/gemini-api/docs/api-key,2026-12-16,docs/10-model-provider-integrations.md
+https://ai.google.dev/gemini-api/docs/billing,2026-12-16,docs/10-model-provider-integrations.md
+https://ai.google.dev/gemini-api/docs/changelog,2026-12-16,docs/10-model-provider-integrations.md
+https://ai.google.dev/gemini-api/docs/interactions,2026-12-16,docs/10-model-provider-integrations.md
+https://ai.google.dev/gemini-api/docs/libraries,2026-12-16,docs/10-model-provider-integrations.md
+https://ai.google.dev/gemini-api/docs/pricing,2026-12-16,docs/10-model-provider-integrations.md
+https://aider.chat/docs/git.html,2026-12-16,docs/research/workstations.md
+https://aider.chat/docs/llms.html,2026-12-16,docs/research/workstations.md
+https://aider.chat/docs/usage/lint-test.html,2026-12-16,docs/research/workstations.md
+https://aider.chat/docs/usage/modes.html,2026-12-16,docs/research/workstations.md
+https://antigravity.google/docs/changelog/,2026-12-16,docs/research/workstations.md
+https://antigravity.google/docs/cli-permissions/,2026-12-17,docs/10-model-provider-integrations.md
+https://antigravity.google/docs/cli/credits/,2026-12-23,docs/10-model-provider-integrations.md | docs/45-persistent-projects.md | docs/adr/027-subscription-scheduling.md | docs/adr/028-independent-follow-ups.md | docs/adr/029-subscription-qualification.md
+https://antigravity.google/docs/cli/headless/,2026-12-17,docs/10-model-provider-integrations.md
+https://antigravity.google/docs/cli/reference/,2026-12-17,docs/10-model-provider-integrations.md
+https://antigravity.google/docs/permissions/,2026-12-16,docs/research/workstations.md
+https://antigravity.google/docs/plans/,2026-12-16,docs/research/workstations.md
+https://antigravity.google/docs/remote-agents/,2026-12-23,docs/45-persistent-projects.md
+https://antigravity.google/docs/sdk/overview/,2026-12-16,docs/research/orchestration.md
+https://antigravity.google/docs/sdk/quickstart/,2026-12-16,docs/research/orchestration.md
+https://antigravity.google/docs/settings/,2026-12-16,docs/research/workstations.md
+https://antigravity.google/docs/settings/?tab=cli,2026-12-21,docs/adr/029-subscription-qualification.md
+https://antigravity.google/docs/subagents/?app=cli,2026-12-17,docs/10-model-provider-integrations.md
+https://antigravity.google/docs/swarm/,2026-12-16,docs/00-executive-summary.md | docs/02-competitive-research.md | docs/14-user-experience.md | docs/22-research-references.md | docs/research/workstations.md
+https://antigravity.google/schemas/v1/settings.json,2026-12-21,docs/adr/029-subscription-qualification.md
+https://api-docs.deepseek.com/,2026-12-16,docs/10-model-provider-integrations.md
+https://api-docs.deepseek.com/api/list-models/,2026-12-16,docs/10-model-provider-integrations.md
+https://api-docs.deepseek.com/quick_start/pricing/,2026-12-16,docs/10-model-provider-integrations.md
+https://api-docs.deepseek.com/updates/,2026-12-16,docs/10-model-provider-integrations.md
+https://api.github.com/repos/continuedev/continue,2026-12-16,docs/research/workstations.md
+https://apps.extensions.modelcontextprotocol.io/api/documents/overview.html,2026-12-16,docs/25-desktop-preview.md
+https://archlinux.org/about/,2026-12-16,docs/23-formation-os.md
+https://arxiv.org/abs/1506.02629,2026-12-23,docs/45-persistent-projects.md
+https://arxiv.org/abs/2306.05685,2026-12-16,docs/research/orchestration.md
+https://arxiv.org/abs/2307.03172,2026-12-16,docs/11-context-and-memory.md
+https://arxiv.org/abs/2309.06180,2026-12-16,docs/research/inference.md
+https://arxiv.org/abs/2406.07791,2026-12-16,docs/22-research-references.md | docs/research/orchestration.md
+https://arxiv.org/abs/2406.13352,2026-12-16,docs/13-security-architecture.md | docs/22-research-references.md
+https://arxiv.org/abs/2410.10813,2026-12-16,docs/11-context-and-memory.md | docs/22-research-references.md
+https://arxiv.org/abs/2502.19130,2026-12-16,docs/research/orchestration.md
+https://arxiv.org/abs/2503.13657,2026-12-16,docs/research/orchestration.md
+https://arxiv.org/abs/2508.17536,2026-12-16,docs/research/orchestration.md
+https://arxiv.org/abs/2512.08296v3,2026-12-16,docs/00-executive-summary.md | docs/09-agent-orchestration.md | docs/22-research-references.md | docs/research/orchestration.md
+https://arxiv.org/abs/2609.35875,2026-12-16,docs/09-agent-orchestration.md | docs/22-research-references.md | docs/research/orchestration.md
+https://arxiv.org/abs/2610.07261,2026-12-16,docs/research/orchestration.md
+https://arxiv.org/abs/2610.17471,2026-12-16,docs/00-executive-summary.md | docs/09-agent-orchestration.md | docs/22-research-references.md | docs/research/orchestration.md
+https://arxiv.org/abs/2611.00314,2026-12-16,docs/research/orchestration.md
+https://assets.claude.com/a1dfa29eb8cc8993f5a1b91b2cc420ce3eb24179.svg,2026-12-23,desktop/gpui/ARTWORK.md
+https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-ai-ui-design/,2026-12-16,docs/25-desktop-preview.md
+https://blog.modelcontextprotocol.io/posts/2026-07-28/,2026-12-16,docs/22-research-references.md | docs/research/standards.md
+https://buildroot.org/downloads/manual/manual.html,2026-12-16,docs/23-formation-os.md
+https://chatboxai.app/en,2026-12-16,docs/research/inference.md
+https://chatboxai.app/en/pricing,2026-12-16,docs/research/inference.md
+https://chatgpt.com/dots,2026-12-23,docs/38-assistants.md
+https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html,2026-12-24,docs/adr/076-project-controls.md
+https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html,2026-12-24,docs/adr/076-project-controls.md
+https://claude.com/changelog/claude-desktop-linux-beta,2026-12-16,docs/research/workstations.md
+https://claude.com/changelog?surface=desktop,2026-12-16,docs/research/workstations.md
+https://claude.com/pricing,2026-12-16,docs/research/workstations.md
+https://claude.com/product/claude-duet,2026-12-23,desktop/gpui/ARTWORK.md | docs/38-assistants.md
+https://cline.bot/pricing,2026-12-16,docs/research/workstations.md
+https://code.claude.com/docs/en/agent-sdk/overview,2026-12-16,docs/10-model-provider-integrations.md
+https://code.claude.com/docs/en/agent-sdk/python,2026-12-21,docs/adr/029-subscription-qualification.md
+https://code.claude.com/docs/en/agent-teams,2026-12-16,docs/research/workstations.md
+https://code.claude.com/docs/en/authentication,2026-12-17,docs/10-model-provider-integrations.md | docs/research/workstations.md
+https://code.claude.com/docs/en/claude-code-on-the-web,2026-12-23,docs/45-persistent-projects.md
+https://code.claude.com/docs/en/cli-reference,2026-12-21,docs/10-model-provider-integrations.md | docs/adr/027-subscription-scheduling.md
+https://code.claude.com/docs/en/desktop,2026-12-23,docs/45-persistent-projects.md
+https://code.claude.com/docs/en/fast-mode,2026-12-23,docs/45-persistent-projects.md
+https://code.claude.com/docs/en/goal,2026-12-23,docs/45-persistent-projects.md
+https://code.claude.com/docs/en/headless,2026-12-17,docs/10-model-provider-integrations.md
+https://code.claude.com/docs/en/legal-and-compliance,2026-12-17,docs/10-model-provider-integrations.md | docs/22-research-references.md | docs/adr/006-provider-policy.md | docs/research/orchestration.md
+https://code.claude.com/docs/en/memory,2026-12-16,docs/research/workstations.md
+https://code.claude.com/docs/en/routines,2026-12-23,docs/45-persistent-projects.md
+https://code.claude.com/docs/en/sandboxing,2026-12-16,docs/research/workstations.md
+https://code.claude.com/docs/en/statusline,2026-12-17,docs/10-model-provider-integrations.md
+https://code.claude.com/docs/en/worktrees,2026-12-16,docs/research/workstations.md
+https://code.visualstudio.com/docs/agents/overview,2026-12-16,docs/research/workstations.md
+https://code.visualstudio.com/docs/agents/run/approvals,2026-12-16,docs/research/workstations.md
+https://code.visualstudio.com/updates/v1_150,2026-12-16,docs/research/workstations.md
+https://crewai.com/pricing,2026-12-16,docs/research/orchestration.md
+https://cursor.com/changelog,2026-12-16,docs/research/workstations.md
+https://deepmind.google/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/,2026-12-23,docs/45-persistent-projects.md
+https://developer.apple.com/documentation/xcode/running-tests-and-interpreting-results,2026-12-23,docs/39-mac-lab.md
+https://developers.openai.com/api/docs/changelog/,2026-12-16,docs/10-model-provider-integrations.md
+https://developers.openai.com/api/docs/guides/streaming-responses,2026-12-22,docs/10-model-provider-integrations.md | docs/adr/048-responses-fixtures.md
+https://developers.openai.com/api/docs/guides/your-data,2026-12-16,docs/10-model-provider-integrations.md
+https://developers.openai.com/api/docs/libraries,2026-12-16,docs/10-model-provider-integrations.md
+https://developers.openai.com/api/docs/models,2026-12-16,docs/10-model-provider-integrations.md
+https://developers.openai.com/api/reference/resources/models/methods/list/,2026-12-16,docs/10-model-provider-integrations.md
+https://developers.openai.com/api/reference/resources/responses/methods/cancel,2026-12-16,docs/10-model-provider-integrations.md
+https://developers.openai.com/api/reference/resources/responses/methods/create,2026-12-22,docs/10-model-provider-integrations.md | docs/adr/048-responses-fixtures.md
+https://developers.openai.com/api/reference/resources/responses/streaming-events,2026-12-22,docs/33-overnight-report.md | docs/adr/048-responses-fixtures.md
+https://developers.openai.com/api/reference/resources/responses/subresources/input_tokens/methods/count,2026-12-16,docs/10-model-provider-integrations.md
+https://developers.openai.com/blog/codex-as-a-platform,2026-12-16,docs/research/standards.md
+https://developers.openai.com/codex/changelog,2026-12-16,docs/research/workstations.md
+https://developers.openai.com/codex/config-reference,2026-12-21,docs/adr/029-subscription-qualification.md
+https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex,2026-12-23,docs/45-persistent-projects.md
+https://devin.ai/desktop,2026-12-16,docs/02-competitive-research.md | docs/research/workstations.md
+https://devin.ai/pricing,2026-12-16,docs/research/workstations.md
+https://doc.qt.io/qt-6/licensing.html,2026-12-16,docs/07-technology-evaluation.md
+https://doc.rust-lang.org/rustc/codegen-options/index.html,2026-12-23,docs/46-rattle.md
+https://docs.ag-ui.com/concepts/events,2026-12-16,docs/research/standards.md
+https://docs.devin.ai/desktop/changelog,2026-12-16,docs/research/workstations.md
+https://docs.flowiseai.com/using-flowise/agentflowv2,2026-12-16,docs/research/orchestration.md
+https://docs.grok.com/build/agents-window/cloud-agent/api/endpoints,2026-12-23,docs/38-assistants.md | docs/39-mac-lab.md | docs/adr/056-assistant-handoffs.md | docs/adr/058-managed-mac.md
+https://docs.grok.com/build/agents-window/cloud-agent/macos,2026-12-23,docs/38-assistants.md | docs/39-mac-lab.md | docs/adr/056-assistant-handoffs.md | docs/adr/058-managed-mac.md
+https://docs.grok.com/build/agents-window/cloud-agent/mobile-development,2026-12-23,docs/38-assistants.md
+https://docs.grok.com/build/agents-window/models-and-pricing,2026-12-23,docs/38-assistants.md | docs/39-mac-lab.md | docs/45-persistent-projects.md | docs/adr/056-assistant-handoffs.md | docs/adr/058-managed-mac.md
+https://docs.grok.com/build/cli/reference,2026-12-23,docs/38-assistants.md | docs/39-mac-lab.md
+https://docs.grok.com/grok-bot/get-started,2026-12-23,docs/38-assistants.md
+https://docs.grok.com/grok-bot/overview,2026-12-23,docs/38-assistants.md
+https://docs.grok.com/grok/faq,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.grok.com/x-subscription/prepaid-balance,2026-12-23,docs/39-mac-lab.md | docs/adr/058-managed-mac.md
+https://docs.kernel.org/admin-guide/cgroup-v2.html,2026-12-16,docs/24-custom-kernel.md
+https://docs.kernel.org/filesystems/proc.html,2026-12-23,docs/46-rattle.md
+https://docs.kernel.org/process/license-rules.html,2026-12-16,docs/23-formation-os.md
+https://docs.kernel.org/userspace-api/landlock.html,2026-12-16,docs/24-custom-kernel.md
+https://docs.langchain.com/oss/python/langgraph/persistence,2026-12-16,docs/research/orchestration.md
+https://docs.litellm.ai/docs/proxy/virtual_keys,2026-12-16,docs/research/inference.md
+https://docs.litellm.ai/docs/routing,2026-12-16,docs/research/inference.md
+https://docs.mistral.ai/admin/billing-usage,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.mistral.ai/api/endpoint/chat,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.mistral.ai/api/endpoint/models,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.mistral.ai/resources/release-notes,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.ollama.com/api/authentication,2026-12-16,docs/10-model-provider-integrations.md | docs/research/inference.md
+https://docs.ollama.com/api/chat,2026-12-17,docs/10-model-provider-integrations.md
+https://docs.ollama.com/api/tags,2026-12-17,docs/10-model-provider-integrations.md
+https://docs.ollama.com/faq,2026-12-17,docs/00-executive-summary.md | docs/10-model-provider-integrations.md | docs/22-research-references.md | docs/research/inference.md
+https://docs.openhands.dev/openhands/usage/agent-canvas/acp-agents,2026-12-16,docs/research/orchestration.md
+https://docs.openwebui.com/features/functions/,2026-12-16,docs/research/inference.md
+https://docs.openwebui.com/features/open-terminal/agents/,2026-12-16,docs/02-competitive-research.md | docs/research/inference.md
+https://docs.openwebui.com/reference/env-configuration/,2026-12-16,docs/research/inference.md
+https://docs.pipewire.org/page_man_pipewire-props_7.html,2026-12-24,docs/48-project-controls.md
+https://docs.pipewire.org/page_man_pw-cat_1.html,2026-12-24,docs/48-project-controls.md
+https://docs.python.org/3/library/asyncio-task.html,2026-12-16,docs/07-technology-evaluation.md
+https://docs.rs/git2/latest/git2/,2026-12-16,docs/14-user-experience.md
+https://docs.rs/iced/latest/iced/,2026-12-16,docs/07-technology-evaluation.md
+https://docs.rs/memchr/latest/memchr/fn.memchr.html,2026-12-23,docs/46-rattle.md
+https://docs.rs/portable-pty/latest/portable_pty/,2026-12-16,docs/14-user-experience.md
+https://docs.rs/tokio/latest/tokio/process/,2026-12-16,docs/07-technology-evaluation.md | docs/08-system-architecture.md
+https://docs.rust-embedded.org/book/intro/no-std.html,2026-12-16,docs/24-custom-kernel.md
+https://docs.sel4.systems/Tutorials/capabilities.html,2026-12-16,docs/24-custom-kernel.md
+https://docs.sel4.systems/projects/sel4/,2026-12-16,docs/24-custom-kernel.md
+https://docs.sigstore.dev/cosign/system_config/installation/,2026-12-16,docs/16-plugin-architecture.md
+https://docs.temporal.io/activity-definition,2026-12-23,docs/45-persistent-projects.md
+https://docs.temporal.io/durable-execution,2026-12-23,docs/45-persistent-projects.md
+https://docs.temporal.io/encyclopedia/event-history,2026-12-16,docs/07-technology-evaluation.md
+https://docs.temporal.io/encyclopedia/workflow-message-passing,2026-12-23,docs/45-persistent-projects.md
+https://docs.typingmind.com/,2026-12-16,docs/research/inference.md
+https://docs.typingmind.com/ai-agents/build-multi-agent-workflow,2026-12-16,docs/research/inference.md
+https://docs.vllm.ai/en/stable/usage/security/,2026-12-16,docs/research/inference.md
+https://docs.wasmtime.dev/security.html,2026-12-16,docs/16-plugin-architecture.md
+https://docs.x.ai/developers/models,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.x.ai/developers/quickstart,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.x.ai/developers/release-notes,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.z.ai/devpack/faq,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.z.ai/guides/overview/pricing,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.z.ai/guides/overview/quick-start,2026-12-16,docs/10-model-provider-integrations.md
+https://docs.z.ai/release-notes/new-released,2026-12-16,docs/10-model-provider-integrations.md
+https://emdash.com/,2026-12-16,docs/research/workstations.md
+https://feedback.typingmind.com/changelog/,2026-12-16,docs/02-competitive-research.md | docs/research/inference.md
+https://flowiseai.com/sunset,2026-12-16,docs/02-competitive-research.md | docs/research/orchestration.md
+https://flutter.dev/blog/a2ui-launch,2026-12-16,docs/25-desktop-preview.md
+https://forum.cursor.com/t/cursor-is-now-grok-build/179623/1,2026-12-16,docs/02-competitive-research.md | docs/research/workstations.md
+https://gemini.google.com/,2026-12-23,desktop/gpui/ARTWORK.md | docs/38-assistants.md
+https://genai.owasp.org/llm2026/llm032026-excessive-agency/,2026-12-16,docs/13-security-architecture.md
+https://git-scm.com/docs/git-worktree,2026-12-16,docs/13-security-architecture.md | docs/22-research-references.md
+https://github.com/AccessKit/accesskit/blob/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/AccessKit/accesskit/blob/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/AccessKit/accesskit/blob/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/AccessKit/accesskit/blob/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/Aider-AI/aider,2026-12-16,docs/research/workstations.md
+https://github.com/Aider-AI/aider/blob/5dc9490bb35f9729ef2c95d00a19ccd30c26339c/aider/repomap.py,2026-12-16,docs/research/workstations.md
+https://github.com/Aider-AI/aider/commit/5dc9490bb35f9729ef2c95d00a19ccd30c26339c,2026-12-16,docs/02-competitive-research.md | docs/research/workstations.md
+https://github.com/BerriAI/litellm/blob/v1.113.5/LICENSE,2026-12-16,docs/research/inference.md
+https://github.com/BerriAI/litellm/blob/v1.113.5/litellm/router.py#L1-L25,2026-12-16,docs/research/inference.md
+https://github.com/BerriAI/litellm/issues/36114,2026-12-16,docs/research/inference.md
+https://github.com/BerriAI/litellm/releases/tag/v1.113.5,2026-12-16,docs/research/inference.md
+https://github.com/BerriAI/litellm/tree/v1.113.5,2026-12-16,docs/research/inference.md
+https://github.com/BurntSushi/memchr,2026-12-23,docs/46-rattle.md
+https://github.com/Comfy-Org/ComfyUI/blob/master/execution.py,2026-12-16,docs/12-workflow-engine.md
+https://github.com/DioxusLabs/taffy/blob/d0ab9cf7344d702d2d24774d31e5237bde989c14/LICENSE,2026-12-23,docs/40-native-notices.md
+https://github.com/FlowiseAI/Flowise,2026-12-16,docs/research/orchestration.md
+https://github.com/FlowiseAI/Flowise/blob/9291856d1ea4a4ceea9f8fef8ce14f4f6c81e8eb/LICENSE.md,2026-12-16,docs/research/orchestration.md
+https://github.com/FlowiseAI/Flowise/blob/9291856d1ea4a4ceea9f8fef8ce14f4f6c81e8eb/packages/server/src/utils/buildAgentflow.ts,2026-12-16,docs/research/orchestration.md
+https://github.com/FlowiseAI/Flowise/commit/9291856d1ea4a4ceea9f8fef8ce14f4f6c81e8eb,2026-12-16,docs/research/orchestration.md
+https://github.com/FlowiseAI/Flowise/tree/9291856d1ea4a4ceea9f8fef8ce14f4f6c81e8eb,2026-12-16,docs/research/orchestration.md
+https://github.com/Jimmyxiao2009/AgentFlow/blob/653edf7c84c76670f54cd447d3304fa9b23d27fb/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/Jimmyxiao2009/AgentFlow/blob/653edf7c84c76670f54cd447d3304fa9b23d27fb/docs/architecture.md,2026-12-16,docs/research/orchestration.md
+https://github.com/Jimmyxiao2009/AgentFlow/blob/653edf7c84c76670f54cd447d3304fa9b23d27fb/docs/performance.md,2026-12-16,docs/research/orchestration.md
+https://github.com/Jimmyxiao2009/AgentFlow/blob/653edf7c84c76670f54cd447d3304fa9b23d27fb/docs/provider-acceptance.md,2026-12-16,docs/research/orchestration.md
+https://github.com/Jimmyxiao2009/AgentFlow/commit/653edf7c84c76670f54cd447d3304fa9b23d27fb,2026-12-16,docs/research/orchestration.md
+https://github.com/Jimmyxiao2009/AgentFlow/tree/653edf7c84c76670f54cd447d3304fa9b23d27fb,2026-12-16,docs/research/orchestration.md
+https://github.com/LibreChat-AI/LibreChat/blob/v0.8.9/LICENSE,2026-12-16,docs/research/inference.md
+https://github.com/LibreChat-AI/LibreChat/blob/v0.8.9/api/server/controllers/agents/client.js,2026-12-16,docs/research/inference.md
+https://github.com/LibreChat-AI/LibreChat/blob/v0.8.9/docker-compose.yml,2026-12-16,docs/research/inference.md
+https://github.com/LibreChat-AI/LibreChat/releases/tag/v0.8.9,2026-12-16,docs/02-competitive-research.md | docs/research/inference.md
+https://github.com/LibreChat-AI/LibreChat/tree/v0.8.9,2026-12-16,docs/research/inference.md
+https://github.com/NVIDIA/open-gpu-kernel-modules,2026-12-16,docs/24-custom-kernel.md
+https://github.com/Neko-Catpital-Labs/Invoker,2026-12-16,docs/02-competitive-research.md | docs/22-research-references.md
+https://github.com/Neko-Catpital-Labs/Invoker/blob/3239df92d96e126e6c5daf2530056869b682d051/ARCHITECTURE.md,2026-12-16,docs/research/orchestration.md
+https://github.com/Neko-Catpital-Labs/Invoker/blob/3239df92d96e126e6c5daf2530056869b682d051/LICENSE,2026-12-16,docs/research/orchestration.md
+https://github.com/Neko-Catpital-Labs/Invoker/blob/3239df92d96e126e6c5daf2530056869b682d051/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/Neko-Catpital-Labs/Invoker/blob/3239df92d96e126e6c5daf2530056869b682d051/docs/docker-executor.md,2026-12-16,docs/research/orchestration.md
+https://github.com/Neko-Catpital-Labs/Invoker/commit/3239df92d96e126e6c5daf2530056869b682d051,2026-12-16,docs/research/orchestration.md
+https://github.com/Neko-Catpital-Labs/Invoker/tree/3239df92d96e126e6c5daf2530056869b682d051,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/OpenHands,2026-12-16,docs/02-competitive-research.md | docs/22-research-references.md
+https://github.com/OpenHands/OpenHands/blob/a8e24d4795c46b386b7df4915e000754b60a1ab3/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/OpenHands/commit/a8e24d4795c46b386b7df4915e000754b60a1ab3,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/OpenHands/tree/a8e24d4795c46b386b7df4915e000754b60a1ab3,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/software-agent-sdk/blob/90a8a717588c938855183e1583d4f2c7fdef4935/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/software-agent-sdk/blob/90a8a717588c938855183e1583d4f2c7fdef4935/openhands-sdk/openhands/sdk/conversation/impl/local_conversation.py,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/software-agent-sdk/blob/90a8a717588c938855183e1583d4f2c7fdef4935/openhands-sdk/openhands/sdk/security/confirmation_policy.py,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/software-agent-sdk/commit/90a8a717588c938855183e1583d4f2c7fdef4935,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/software-agent-sdk/issues/5653,2026-12-16,docs/research/orchestration.md
+https://github.com/OpenHands/software-agent-sdk/tree/90a8a717588c938855183e1583d4f2c7fdef4935,2026-12-16,docs/research/orchestration.md
+https://github.com/ParadevAI/Paradev,2026-12-16,docs/research/workstations.md
+https://github.com/ParadevAI/Paradev/blob/a8cd3b02fb9d9b238e065bc899c514786e3badeb/apps/desktop/package.json,2026-12-16,docs/research/workstations.md
+https://github.com/ParadevAI/Paradev/blob/a8cd3b02fb9d9b238e065bc899c514786e3badeb/packages/host-service/src/chat-v3/gitCheckpoints.ts,2026-12-16,docs/research/workstations.md
+https://github.com/ParadevAI/Paradev/blob/a8cd3b02fb9d9b238e065bc899c514786e3badeb/packages/host-service/src/trpc/router/workspace-creation/shared/require-independent-worktree.ts,2026-12-16,docs/research/workstations.md
+https://github.com/RooCodeInc/Roo-Code,2026-12-16,docs/research/workstations.md
+https://github.com/RooCodeInc/Roo-Code-Docs/blob/main/docs/sunset.md,2026-12-16,docs/02-competitive-research.md | docs/research/workstations.md
+https://github.com/RooCodeInc/Roo-Code/blob/main/src/shared/api.ts,2026-12-16,docs/research/workstations.md
+https://github.com/RooCodeInc/Roo-Code/blob/main/src/shared/modes.ts,2026-12-16,docs/research/workstations.md
+https://github.com/SerenityOS/serenity,2026-12-16,docs/24-custom-kernel.md
+https://github.com/Spxg/sqlite-wasm-rs/blob/3d8318430bacd7d6a1aafdf5b5e54fb0fee8d451/LICENSE,2026-12-23,docs/40-native-notices.md
+https://github.com/Zoo-Code-Org/Zoo-Code/commit/56fd3a74d0589eb685718fd1996b3d9753c66a70,2026-12-16,docs/research/workstations.md
+https://github.com/a2aproject/A2A/releases,2026-12-16,docs/research/standards.md
+https://github.com/a2ui-project/a2ui,2026-12-16,docs/research/standards.md
+https://github.com/a2ui-project/a2ui/blob/main/specification/v1_0/docs/a2ui_protocol.md,2026-12-16,docs/research/standards.md
+https://github.com/aaif-goose/goose,2026-12-16,docs/research/workstations.md
+https://github.com/aaif-goose/goose/blob/aef2817a3b4c8262d8eac9ccd93948bebc571a88/crates/goose/src/agents/active_run.rs,2026-12-16,docs/research/workstations.md
+https://github.com/aaif-goose/goose/blob/main/documentation/docs/guides/managing-tools/tool-permissions.md,2026-12-16,docs/research/workstations.md
+https://github.com/aaif-goose/goose/blob/main/documentation/docs/guides/recipes/subrecipes.md,2026-12-16,docs/research/workstations.md
+https://github.com/aaif-goose/goose/blob/main/ui/desktop/README.md,2026-12-16,docs/research/workstations.md
+https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/ag-ui-protocol/ag-ui/releases,2026-12-16,docs/research/standards.md
+https://github.com/agentclientprotocol/agent-client-protocol/releases,2026-12-16,docs/22-research-references.md | docs/research/standards.md
+https://github.com/agentclientprotocol/registry/releases,2026-12-16,docs/research/standards.md
+https://github.com/agentskills,2026-12-16,docs/research/standards.md
+https://github.com/agentsmd/agents.md/commits,2026-12-16,docs/research/standards.md
+https://github.com/anomalyco/opencode,2026-12-16,docs/research/workstations.md
+https://github.com/anomalyco/opencode/blob/b8ad488cd5679d1ff8b9803ad4241285180e6959/packages/core/src/permission/policy.ts,2026-12-16,docs/research/workstations.md
+https://github.com/anomalyco/opencode/blob/b8ad488cd5679d1ff8b9803ad4241285180e6959/packages/core/src/session/compaction.ts,2026-12-16,docs/research/workstations.md
+https://github.com/anomalyco/opencode/blob/b8ad488cd5679d1ff8b9803ad4241285180e6959/packages/desktop/README.md,2026-12-16,docs/research/workstations.md
+https://github.com/anomalyco/opencode/commit/b8ad488cd5679d1ff8b9803ad4241285180e6959,2026-12-16,docs/research/workstations.md
+https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/LICENSE,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/src/claude_agent_sdk/_internal/transport/subprocess_cli.py,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/src/claude_agent_sdk/types.py,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/commit/fb6680a59e66cc43eda9b7662fc5c343566bcf58,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/issues/728,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/tree/fb6680a59e66cc43eda9b7662fc5c343566bcf58,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-code,2026-12-16,docs/research/workstations.md
+https://github.com/anthropics/claude-code/blob/6db6a63d593b8ec418e01b68639f16b63ca2f21c/CHANGELOG.md,2026-12-16,docs/research/workstations.md
+https://github.com/anthropics/claude-code/blob/main/LICENSE.md,2026-12-16,docs/research/workstations.md
+https://github.com/anthropics/claude-code/issues/26265,2026-12-16,docs/research/workstations.md
+https://github.com/anthropics/rattle,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/antt/README.md,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/rattle/compiler/backend/refinement/README.md,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/rattle/docs/REFERENCE.md,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/rattle/examples/ray_tracer/README.md,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/rattle/examples/zlib/README.md,2026-12-23,docs/46-rattle.md
+https://github.com/anthropics/rattle/blob/main/skills/rattle/references/large.md,2026-12-23,docs/46-rattle.md
+https://github.com/archlinux/archinstall,2026-12-16,docs/23-formation-os.md
+https://github.com/asg017/sqlite-vec/releases,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/asterinas/asterinas,2026-12-16,docs/24-custom-kernel.md
+https://github.com/bootc-dev/bootc,2026-12-16,docs/23-formation-os.md
+https://github.com/charmbracelet/crush/commit/1f4dbf7ff792ddc2eae22b9bb515bc2145b8d708,2026-12-16,docs/research/workstations.md
+https://github.com/chatboxai/chatbox/blob/v1.25.0/LICENSE,2026-12-16,docs/research/inference.md
+https://github.com/chatboxai/chatbox/blob/v1.25.0/package.json,2026-12-16,docs/research/inference.md
+https://github.com/chatboxai/chatbox/releases/tag/v1.25.0,2026-12-16,docs/research/inference.md
+https://github.com/chatboxai/chatbox/tree/v1.25.0,2026-12-16,docs/research/inference.md
+https://github.com/cline/cline,2026-12-16,docs/research/workstations.md
+https://github.com/cline/cline/blob/df56020eed56a6f375e39f04746968d41d0b4df6/sdk/packages/core/src/session/checkpoint-restore.ts,2026-12-16,docs/research/workstations.md
+https://github.com/cline/cline/blob/main/apps/vscode/src/sdk/sdk-tool-policies.ts,2026-12-16,docs/research/workstations.md
+https://github.com/cline/cline/blob/main/docs/sdk/guides/permission-handling.mdx,2026-12-16,docs/research/workstations.md
+https://github.com/codemirror/dev,2026-12-16,docs/14-user-experience.md
+https://github.com/comfyorg/comfyui/blob/master/script_examples/basic_api_example.py,2026-12-16,docs/12-workflow-engine.md
+https://github.com/containers/bubblewrap,2026-12-24,docs/48-project-controls.md
+https://github.com/containers/bubblewrap/blob/main/SECURITY.md,2026-12-16,docs/13-security-architecture.md | docs/22-research-references.md
+https://github.com/continuedev/continue,2026-12-16,docs/research/workstations.md
+https://github.com/continuedev/continue/blob/main/core/config/yaml/models.ts,2026-12-16,docs/research/workstations.md
+https://github.com/continuedev/continue/blob/main/core/context/providers/DiffContextProvider.ts,2026-12-16,docs/research/workstations.md
+https://github.com/continuedev/continue/blob/main/core/tools/builtIn.ts,2026-12-16,docs/research/workstations.md
+https://github.com/continuedev/continue/blob/main/docs/customize/model-roles/00-intro.mdx,2026-12-16,docs/research/workstations.md
+https://github.com/continuedev/continue/commit/5522c6f44ca0ac3528b37244818fbfa39b5af470,2026-12-16,docs/research/workstations.md
+https://github.com/continuedev/continue/issues/12629,2026-12-16,docs/02-competitive-research.md | docs/research/workstations.md
+https://github.com/crewAIInc/crewAI/blob/34aac81d8c82e417700406021953b6ef5e70ef69/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/crewAIInc/crewAI/blob/34aac81d8c82e417700406021953b6ef5e70ef69/lib/crewai/src/crewai/crew.py,2026-12-16,docs/research/orchestration.md
+https://github.com/crewAIInc/crewAI/blob/34aac81d8c82e417700406021953b6ef5e70ef69/lib/crewai/src/crewai/flow/flow.py,2026-12-16,docs/research/orchestration.md
+https://github.com/crewAIInc/crewAI/blob/34aac81d8c82e417700406021953b6ef5e70ef69/lib/crewai/src/crewai/flow/persistence/sqlite.py,2026-12-16,docs/research/orchestration.md
+https://github.com/crewAIInc/crewAI/commit/34aac81d8c82e417700406021953b6ef5e70ef69,2026-12-16,docs/research/orchestration.md
+https://github.com/crewAIInc/crewAI/issues/9290,2026-12-16,docs/research/orchestration.md
+https://github.com/crewAIInc/crewAI/tree/34aac81d8c82e417700406021953b6ef5e70ef69,2026-12-16,docs/research/orchestration.md
+https://github.com/features/copilot/plans,2026-12-16,docs/research/workstations.md
+https://github.com/generalaction/emdash,2026-12-16,docs/research/workstations.md
+https://github.com/generalaction/emdash/blob/1a13200ab703fcd116d84074a4e11bd141efbc07/apps/emdash-desktop/package.json,2026-12-16,docs/research/workstations.md
+https://github.com/generalaction/emdash/blob/1a13200ab703fcd116d84074a4e11bd141efbc07/apps/emdash-desktop/src/core/primitives/workspaces/api/compile-worktree-git-plan.ts,2026-12-16,docs/research/workstations.md
+https://github.com/generalaction/emdash/blob/main/agents/workflows/worktrees.md,2026-12-16,docs/research/workstations.md
+https://github.com/gfx-rs/rspirv/blob/8afc3d0ac8e158128cd1410bb2e4b4c26ab11bb4/LICENSE,2026-12-23,docs/40-native-notices.md
+https://github.com/ggml-org/llama.cpp/blob/v1.2.0/LICENSE,2026-12-16,docs/research/inference.md
+https://github.com/ggml-org/llama.cpp/blob/v1.2.0/tools/server/README.md,2026-12-16,docs/research/inference.md
+https://github.com/ggml-org/llama.cpp/blob/v1.2.0/tools/server/server-context.cpp,2026-12-16,docs/research/inference.md
+https://github.com/ggml-org/llama.cpp/issues/30961,2026-12-16,docs/research/inference.md
+https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0,2026-12-16,docs/research/inference.md
+https://github.com/ggml-org/whisper.cpp,2026-12-24,docs/48-project-controls.md
+https://github.com/ggml-org/whisper.cpp/blob/v1.9.5/samples/jfk.wav,2026-12-24,docs/48-project-controls.md
+https://github.com/google-antigravity/antigravity-sdk-python/blob/97c5c53d0741c601ea8c2401497cad3b5ee8dc98/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/google-antigravity/antigravity-sdk-python/blob/97c5c53d0741c601ea8c2401497cad3b5ee8dc98/google/antigravity/agent.py,2026-12-16,docs/research/orchestration.md
+https://github.com/google-antigravity/antigravity-sdk-python/blob/97c5c53d0741c601ea8c2401497cad3b5ee8dc98/google/antigravity/connections/local/local_connection_config.py,2026-12-16,docs/research/orchestration.md
+https://github.com/google-antigravity/antigravity-sdk-python/blob/97c5c53d0741c601ea8c2401497cad3b5ee8dc98/google/antigravity/conversation/conversation.py,2026-12-16,docs/research/orchestration.md
+https://github.com/google-antigravity/antigravity-sdk-python/commit/97c5c53d0741c601ea8c2401497cad3b5ee8dc98,2026-12-16,docs/research/orchestration.md
+https://github.com/google-antigravity/antigravity-sdk-python/issues/291,2026-12-16,docs/research/orchestration.md
+https://github.com/google-antigravity/antigravity-sdk-python/tree/97c5c53d0741c601ea8c2401497cad3b5ee8dc98,2026-12-16,docs/research/orchestration.md
+https://github.com/google/adk-python/blob/2459a46e3307eef28e8a027ae39e727d557c1521/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/google/adk-python/blob/2459a46e3307eef28e8a027ae39e727d557c1521/src/google/adk/agents/parallel_agent.py,2026-12-16,docs/research/orchestration.md
+https://github.com/google/adk-python/blob/2459a46e3307eef28e8a027ae39e727d557c1521/src/google/adk/runners.py,2026-12-16,docs/research/orchestration.md
+https://github.com/google/adk-python/commit/2459a46e3307eef28e8a027ae39e727d557c1521,2026-12-16,docs/research/orchestration.md
+https://github.com/google/adk-python/discussions/4922,2026-12-16,docs/research/orchestration.md
+https://github.com/google/adk-python/tree/2459a46e3307eef28e8a027ae39e727d557c1521,2026-12-16,docs/research/orchestration.md
+https://github.com/h4llow3En/mac-notification-sys/blob/84e2028314b03e481a7f6890973a992b0c733301/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/harfbuzz/harfrust/blob/efdae3142ab76a2f1524d72cff9e3dfdc5afd7ca/LICENSE,2026-12-23,docs/40-native-notices.md
+https://github.com/jni-rs/jni-sys/blob/64d77b7a5f119d7b55b4e2c169a4668067ff59e6/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/jni-rs/jni-sys/blob/64d77b7a5f119d7b55b4e2c169a4668067ff59e6/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/karpathy/llm-council,2026-12-16,docs/02-competitive-research.md
+https://github.com/karpathy/llm-council/blob/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/karpathy/llm-council/blob/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131/backend/council.py,2026-12-16,docs/research/orchestration.md
+https://github.com/karpathy/llm-council/blob/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131/backend/main.py,2026-12-16,docs/research/orchestration.md
+https://github.com/karpathy/llm-council/blob/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131/backend/openrouter.py,2026-12-16,docs/research/orchestration.md
+https://github.com/karpathy/llm-council/commit/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131,2026-12-16,docs/research/orchestration.md
+https://github.com/karpathy/llm-council/tree/92e1fccb1bdcf1bab7221aa9ed90f9dc72529131,2026-12-16,docs/research/orchestration.md
+https://github.com/lancedb/lancedb,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/langchain-ai/langgraph,2026-12-16,docs/22-research-references.md
+https://github.com/langchain-ai/langgraph/blob/e9711e6a0177877dde3ba2dfa08dbba69f678a7e/libs/langgraph/langgraph/pregel/main.py,2026-12-16,docs/research/orchestration.md
+https://github.com/langchain-ai/langgraph/blob/e9711e6a0177877dde3ba2dfa08dbba69f678a7e/libs/langgraph/langgraph/types.py,2026-12-16,docs/research/orchestration.md
+https://github.com/langchain-ai/langgraph/commit/e9711e6a0177877dde3ba2dfa08dbba69f678a7e,2026-12-16,docs/research/orchestration.md
+https://github.com/langchain-ai/langgraph/issues/9106,2026-12-16,docs/research/orchestration.md
+https://github.com/langchain-ai/langgraph/tree/e9711e6a0177877dde3ba2dfa08dbba69f678a7e,2026-12-16,docs/research/orchestration.md
+https://github.com/langflow-ai/langflow,2026-12-16,docs/12-workflow-engine.md
+https://github.com/langgenius/dify,2026-12-16,docs/12-workflow-engine.md
+https://github.com/langgenius/dify/blob/main/LICENSE,2026-12-16,docs/12-workflow-engine.md
+https://github.com/lupantech/AgentFlow/blob/b94006436b8712ab8682846fb0d886a5f174f2d4/LICENSE,2026-12-16,docs/research/orchestration.md
+https://github.com/lupantech/AgentFlow/blob/b94006436b8712ab8682846fb0d886a5f174f2d4/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/lupantech/AgentFlow/commit/b94006436b8712ab8682846fb0d886a5f174f2d4,2026-12-16,docs/research/orchestration.md
+https://github.com/lupantech/AgentFlow/tree/b94006436b8712ab8682846fb0d886a5f174f2d4,2026-12-16,docs/research/orchestration.md
+https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt,2026-12-23,docs/40-native-notices.md
+https://github.com/madsmtm/objc2/blob/5237cbf081d04ef75a1f6a207b4018e7c1ae7438/LICENSE.txt,2026-12-23,docs/40-native-notices.md
+https://github.com/madsmtm/objc2/blob/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md,2026-12-23,docs/40-native-notices.md
+https://github.com/madsmtm/objc2/blob/8852b424193ca41602281b3d7540d7c8ed51e49a/LICENSE.md,2026-12-23,docs/40-native-notices.md
+https://github.com/madsmtm/objc2/blob/8d214f5477365ffcbcbb7de058c86ed9a518efb7/LICENSE.md,2026-12-23,docs/40-native-notices.md
+https://github.com/madsmtm/objc2/blob/b4167b582b2f75f9a1be75495c41b765344fd03c/LICENSE.md,2026-12-23,docs/40-native-notices.md
+https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md,2026-12-23,docs/40-native-notices.md
+https://github.com/madsmtm/objc2/blob/e282618be4c3a3b9542957e0c8540e9588472ce8/LICENSE.txt,2026-12-23,docs/40-native-notices.md
+https://github.com/microsoft/agent-framework,2026-12-16,docs/02-competitive-research.md | docs/22-research-references.md
+https://github.com/microsoft/agent-framework/blob/5f422857b36431eb6aef4ee5202c7331b34454cf/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/agent-framework/blob/5f422857b36431eb6aef4ee5202c7331b34454cf/python/packages/core/agent_framework/_workflows/_checkpoint.py,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/agent-framework/blob/5f422857b36431eb6aef4ee5202c7331b34454cf/python/packages/core/agent_framework/_workflows/_workflow.py,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/agent-framework/commit/5f422857b36431eb6aef4ee5202c7331b34454cf,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/agent-framework/issues/7863,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/agent-framework/tree/5f422857b36431eb6aef4ee5202c7331b34454cf,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/autogen,2026-12-16,docs/02-competitive-research.md | docs/research/orchestration.md
+https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/LICENSE-CODE,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/packages/autogen-agentchat/src/autogen_agentchat/teams/_group_chat/_base_group_chat.py,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/autogen/commit/8390985108cb1e3881f5f7297765758d8ad2540c,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/autogen/tree/8390985108cb1e3881f5f7297765758d8ad2540c,2026-12-16,docs/research/orchestration.md
+https://github.com/microsoft/monaco-editor,2026-12-16,docs/14-user-experience.md
+https://github.com/microsoft/vscode,2026-12-16,docs/research/workstations.md
+https://github.com/microsoft/vscode/blob/91167fc3d153329699ce4ad469ce14a0899f1645/package.json,2026-12-16,docs/research/workstations.md
+https://github.com/microsoft/vscode/issues/270006,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/n8n-io/n8n/blob/master/docs/backend/licensing.md,2026-12-16,docs/12-workflow-engine.md
+https://github.com/nical/lyon/blob/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/nical/lyon/blob/56219c95c658d4f39de7b190d98e57d5773ba241/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/nical/lyon/blob/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/nical/lyon/blob/db98d26a1a90076a7a894262dcb51117eef643c8/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/nical/rust_debug/blob/93f414cd572b5c2781df93dbdc068ed13443d05a/LICENSE,2026-12-23,docs/40-native-notices.md
+https://github.com/nix-community/disko,2026-12-16,docs/23-formation-os.md
+https://github.com/nix-community/lanzaboote,2026-12-16,docs/23-formation-os.md
+https://github.com/ollama/ollama/blob/v0.40.22/LICENSE,2026-12-16,docs/research/inference.md
+https://github.com/ollama/ollama/blob/v0.40.22/api/types.go#L1088-L1096,2026-12-16,docs/10-model-provider-integrations.md
+https://github.com/ollama/ollama/blob/v0.40.22/api/types.go#L934-L950,2026-12-16,docs/10-model-provider-integrations.md
+https://github.com/ollama/ollama/blob/v0.40.22/server/routes.go#L2721-L2729,2026-12-16,docs/10-model-provider-integrations.md
+https://github.com/ollama/ollama/blob/v0.40.22/server/routes.go#L3155-L3218,2026-12-16,docs/research/inference.md
+https://github.com/ollama/ollama/blob/v0.40.22/server/sched.go,2026-12-16,docs/research/inference.md
+https://github.com/ollama/ollama/releases/tag/v0.40.22,2026-12-16,docs/research/inference.md
+https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate,2026-12-16,docs/13-security-architecture.md
+https://github.com/open-webui/computer/issues/296,2026-12-16,docs/research/inference.md
+https://github.com/open-webui/open-webui/blob/v0.14.0/LICENSE,2026-12-16,docs/research/inference.md
+https://github.com/open-webui/open-webui/blob/v0.14.0/backend/open_webui/utils/middleware.py,2026-12-16,docs/research/inference.md
+https://github.com/open-webui/open-webui/blob/v0.14.0/src/lib/components/chat/Chat.svelte#L5283-L5359,2026-12-16,docs/research/inference.md
+https://github.com/open-webui/open-webui/releases/tag/v0.14.0,2026-12-16,docs/research/inference.md
+https://github.com/open-webui/open-webui/tree/v0.14.0,2026-12-16,docs/research/inference.md
+https://github.com/openai/codex,2026-12-16,docs/research/workstations.md
+https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/app-server/README.md,2026-12-16,docs/research/workstations.md
+https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md,2026-12-16,docs/10-model-provider-integrations.md | docs/research/standards.md
+https://github.com/openai/codex/issues/46538,2026-12-16,docs/research/workstations.md
+https://github.com/openai/codex/tree/main/codex-rs,2026-12-16,docs/research/workstations.md
+https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/docs/guardrails.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/docs/models/index.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/docs/sessions/index.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/docs/tracing.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/docs/usage.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/src/agents/handoffs/__init__.py,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/commit/f7ac2cad8e334d781edc43ec7e1b7362093242f1,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/openai-agents-python/tree/f7ac2cad8e334d781edc43ec7e1b7362093242f1,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/SPEC.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/symphony/blob/be10a1b79df723d6d7612b5651c8522704dafb2e/elixir/lib/symphony_elixir/orchestrator.ex,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/symphony/commit/be10a1b79df723d6d7612b5651c8522704dafb2e,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/symphony/tree/be10a1b79df723d6d7612b5651c8522704dafb2e,2026-12-16,docs/research/orchestration.md
+https://github.com/openai/whisper,2026-12-24,docs/48-project-controls.md
+https://github.com/openclaw/openclaw/blob/26caa97521b9e37b21f85276e0ffee94b4ebf07f/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/blob/26caa97521b9e37b21f85276e0ffee94b4ebf07f/docs/concepts/memory.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/blob/26caa97521b9e37b21f85276e0ffee94b4ebf07f/docs/concepts/multi-agent.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/blob/26caa97521b9e37b21f85276e0ffee94b4ebf07f/docs/gateway/security/index.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/blob/26caa97521b9e37b21f85276e0ffee94b4ebf07f/docs/tools/subagents.md,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/blob/26caa97521b9e37b21f85276e0ffee94b4ebf07f/package.json,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/commit/26caa97521b9e37b21f85276e0ffee94b4ebf07f,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/issues/97530,2026-12-16,docs/research/orchestration.md
+https://github.com/openclaw/openclaw/tree/26caa97521b9e37b21f85276e0ffee94b4ebf07f,2026-12-16,docs/research/orchestration.md
+https://github.com/opencode-ai/opencode,2026-12-16,docs/research/workstations.md
+https://github.com/osbuild/image-builder,2026-12-16,docs/23-formation-os.md
+https://github.com/pgvector/pgvector,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/pingdotgg/t3code,2026-12-16,docs/00-executive-summary.md | docs/02-competitive-research.md | docs/14-user-experience.md | docs/research/workstations.md
+https://github.com/pingdotgg/t3code/blob/0ee5a0a3c9e8f2a67fe5e92865aadad8735eb5b8/apps/server/src/orchestration-v2/ContextHandoffBudget.test.ts,2026-12-16,docs/research/workstations.md
+https://github.com/pingdotgg/t3code/blob/0ee5a0a3c9e8f2a67fe5e92865aadad8735eb5b8/apps/server/src/orchestration-v2/EffectWorker.ts,2026-12-16,docs/adr/001-engine.md | docs/research/workstations.md
+https://github.com/pingdotgg/t3code/blob/0ee5a0a3c9e8f2a67fe5e92865aadad8735eb5b8/apps/server/src/orchestration-v2/EventSink.ts,2026-12-16,docs/adr/001-engine.md | docs/research/workstations.md
+https://github.com/pingdotgg/t3code/blob/0ee5a0a3c9e8f2a67fe5e92865aadad8735eb5b8/docs/internals/01_architecture.md,2026-12-16,docs/adr/001-engine.md
+https://github.com/pingdotgg/t3code/blob/0ee5a0a3c9e8f2a67fe5e92865aadad8735eb5b8/docs/internals/03_providers.md,2026-12-16,docs/adr/001-engine.md
+https://github.com/pingdotgg/t3code/blob/0ee5a0a3c9e8f2a67fe5e92865aadad8735eb5b8/docs/user/portable-handoffs.md,2026-12-16,docs/adr/001-engine.md
+https://github.com/pingdotgg/t3code/blob/0ee5a0a3c9e8f2a67fe5e92865aadad8735eb5b8/docs/user/usage.md,2026-12-16,docs/adr/001-engine.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/apps/server/src/orchestration-v2/ContextHandoffDelivery.ts,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/apps/server/src/orchestration-v2/EventSink.ts#L252-L263,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/apps/server/src/orchestration-v2/ProviderRuntimeRecoveryService.ts#L1175-L1181,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/apps/server/src/orchestration-v2/RestartContinuation.ts#L340-L384,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/apps/server/src/textGeneration/TextGeneration.ts#L76-L98,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/apps/server/src/textGeneration/TextGenerators.ts#L63-L83,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/internals/03_providers.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/managed-policy.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/outside-agents.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/portable-handoffs.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/providers-acp.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/text-generation.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/updating.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/7d83e0cad934e53da313b1e4e410695d9706669d/docs/user/usage.md,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/blob/main/docs/internals/01_architecture.md,2026-12-16,docs/02-competitive-research.md | docs/07-technology-evaluation.md | docs/08-system-architecture.md | docs/22-research-references.md | docs/research/workstations.md
+https://github.com/pingdotgg/t3code/blob/main/docs/user/permission-modes.md,2026-12-16,docs/research/workstations.md
+https://github.com/pingdotgg/t3code/blob/main/docs/user/portable-handoffs.md,2026-12-16,docs/00-executive-summary.md | docs/02-competitive-research.md | docs/research/workstations.md
+https://github.com/pingdotgg/t3code/blob/main/docs/user/usage.md,2026-12-16,docs/02-competitive-research.md | docs/research/workstations.md
+https://github.com/pingdotgg/t3code/compare/7d83e0cad934e53da313b1e4e410695d9706669d...ee2cfc3002f5652a9e57462c42c7952a691329a3,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/issues/14343,2026-12-16,docs/research/workstations.md
+https://github.com/pingdotgg/t3code/issues/54236,2026-12-16,docs/research/workstations.md
+https://github.com/pingdotgg/t3code/releases/tag/v0.1.17,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/pingdotgg/t3code/tree/7d83e0cad934e53da313b1e4e410695d9706669d,2026-12-21,docs/adr/025-t3-extension.md
+https://github.com/promptfoo/promptfoo,2026-12-16,docs/17-testing-and-evaluation.md
+https://github.com/promptfoo/promptfoo/releases,2026-12-16,docs/17-testing-and-evaluation.md
+https://github.com/pydantic/pydantic-ai/blob/2305a7e2861c686568e63f265780863652530fd7/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/pydantic/pydantic-ai/blob/2305a7e2861c686568e63f265780863652530fd7/pydantic_ai_slim/pydantic_ai/usage.py,2026-12-16,docs/research/orchestration.md
+https://github.com/pydantic/pydantic-ai/commit/2305a7e2861c686568e63f265780863652530fd7,2026-12-16,docs/research/orchestration.md
+https://github.com/pydantic/pydantic-ai/tree/2305a7e2861c686568e63f265780863652530fd7,2026-12-16,docs/research/orchestration.md
+https://github.com/redox-os/redox,2026-12-16,docs/24-custom-kernel.md
+https://github.com/restatedev/sdk-rust,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/restatedev/sdk-shared-core/blob/main/docs/service-invocation-protocol.md,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/robse7en/AgentFlow,2026-12-16,docs/02-competitive-research.md
+https://github.com/robse7en/AgentFlow/blob/2685089f8c31ef81d83c0b24fb163219114dbc36/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/robse7en/AgentFlow/blob/2685089f8c31ef81d83c0b24fb163219114dbc36/docs/installation.md,2026-12-16,docs/research/orchestration.md
+https://github.com/robse7en/AgentFlow/blob/2685089f8c31ef81d83c0b24fb163219114dbc36/docs/security-and-efficiency.md,2026-12-16,docs/research/orchestration.md
+https://github.com/robse7en/AgentFlow/commit/2685089f8c31ef81d83c0b24fb163219114dbc36,2026-12-16,docs/research/orchestration.md
+https://github.com/robse7en/AgentFlow/tree/2685089f8c31ef81d83c0b24fb163219114dbc36,2026-12-16,docs/research/orchestration.md
+https://github.com/rust-mobile/ndk/blob/49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/rust-mobile/ndk/blob/49bbbba16c58ff63cb8a0ad0eca5a9fb7ecaec25/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/rust-osdev/bootloader,2026-12-16,docs/24-custom-kernel.md
+https://github.com/rust-windowing/gl-rs/blob/ea503e8d5fb6d73c6030e6191ce738cd3bf3433e/LICENSE,2026-12-23,docs/40-native-notices.md
+https://github.com/rust-windowing/gl-rs/blob/f150967b1c44ae888e6676f93f639ebc82771bdc/LICENSE,2026-12-23,docs/40-native-notices.md
+https://github.com/servo/pathfinder/blob/c1baff34ca00e0fa77d9f5ca015dbbdc0b5268c0/LICENSE-APACHE,2026-12-23,docs/40-native-notices.md
+https://github.com/servo/pathfinder/blob/c1baff34ca00e0fa77d9f5ca015dbbdc0b5268c0/LICENSE-MIT,2026-12-23,docs/40-native-notices.md
+https://github.com/solidjs/solid,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/superset-sh/superset,2026-12-16,docs/research/workstations.md
+https://github.com/tauri-apps/tauri/blob/dev/crates/tauri/src/ipc/channel.rs,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/tauri-apps/tauri/issues/15936,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/tauri-apps/tauri/releases,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/tauri-apps/wry/blob/dev/src/webkitgtk/mod.rs,2026-12-16,docs/07-technology-evaluation.md
+https://github.com/tddworks/ClaudeBar/blob/57b50faea7d9c2f76f4035ed463b9bb4b85caa18/Modules/Providers/Tests/GrokCursorLoginTests.swift,2026-12-23,docs/39-mac-lab.md
+https://github.com/temporalio/sdk-rust/releases,2026-12-16,docs/07-technology-evaluation.md | docs/22-research-references.md
+https://github.com/ublue-os/bluefin,2026-12-16,docs/23-formation-os.md
+https://github.com/v1xerunt/AgentFlow,2026-12-16,docs/00-executive-summary.md | docs/02-competitive-research.md | docs/12-workflow-engine.md
+https://github.com/v1xerunt/AgentFlow/blob/a871e1e7c365ad65a127db18064d3d145e4c46ae/LICENSE,2026-12-16,docs/research/orchestration.md
+https://github.com/v1xerunt/AgentFlow/blob/a871e1e7c365ad65a127db18064d3d145e4c46ae/README.md,2026-12-16,docs/research/orchestration.md
+https://github.com/v1xerunt/AgentFlow/blob/a871e1e7c365ad65a127db18064d3d145e4c46ae/apps/desktop/package.json,2026-12-16,docs/research/orchestration.md
+https://github.com/v1xerunt/AgentFlow/blob/a871e1e7c365ad65a127db18064d3d145e4c46ae/docs/cli.md,2026-12-16,docs/research/orchestration.md
+https://github.com/v1xerunt/AgentFlow/commit/a871e1e7c365ad65a127db18064d3d145e4c46ae,2026-12-16,docs/research/orchestration.md
+https://github.com/v1xerunt/AgentFlow/tree/a871e1e7c365ad65a127db18064d3d145e4c46ae,2026-12-16,docs/research/orchestration.md
+https://github.com/vllm-project/vllm/blob/v0.35.0/LICENSE,2026-12-16,docs/research/inference.md
+https://github.com/vllm-project/vllm/blob/v0.35.0/docs/features/tool_calling.md,2026-12-16,docs/research/inference.md
+https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/v1/core/sched/scheduler.py,2026-12-16,docs/research/inference.md
+https://github.com/vllm-project/vllm/releases/tag/v0.35.0,2026-12-16,docs/research/inference.md
+https://github.com/vllm-project/vllm/tree/v0.35.0,2026-12-16,docs/research/inference.md
+https://github.com/xyflow/xyflow,2026-12-16,docs/07-technology-evaluation.md | docs/12-workflow-engine.md
+https://github.com/xyflow/xyflow/blob/main/packages/react/src/types/instance.ts,2026-12-16,docs/12-workflow-engine.md
+https://github.com/zed-industries/gpui,2026-12-16,docs/22-research-references.md | docs/25-desktop-preview.md
+https://github.com/zed-industries/zed,2026-12-16,docs/research/workstations.md
+https://github.com/zed-industries/zed/blob/94963a084a8d8af389f44932d9ae0f967212548b/crates/agent/src/sandboxing.rs,2026-12-16,docs/research/workstations.md
+https://github.com/zed-industries/zed/issues/57355,2026-12-16,docs/research/workstations.md
+https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/tree?ref=94b632aeac099031c373599313d5b5f0acbbaec0&per_page=100,2026-12-23,docs/40-native-notices.md
+https://go.dev/doc/effective_go#concurrency,2026-12-16,docs/07-technology-evaluation.md
+https://google.github.io/benchmark/user_guide.html,2026-12-23,docs/46-rattle.md
+https://grok.com/dashboard,2026-12-23,docs/39-mac-lab.md
+https://grok.com/dashboard/billing,2026-12-23,docs/39-mac-lab.md
+https://grok.com/help/account-and-billing/overages,2026-12-23,docs/39-mac-lab.md | docs/45-persistent-projects.md | docs/adr/058-managed-mac.md
+https://grok.com/help/account-and-billing/pricing,2026-12-23,docs/38-assistants.md
+https://grok.com/help/account-and-billing/spend-limits,2026-12-23,docs/39-mac-lab.md
+https://grok.com/help/models-and-usage/usage-limits,2026-12-23,docs/39-mac-lab.md
+https://grok.com/help/troubleshooting/install-issues,2026-12-16,docs/research/workstations.md
+https://grok.com/news/grok-build-adds-mac-vms,2026-12-23,docs/38-assistants.md
+https://grok.com/pricing,2026-12-16,docs/research/workstations.md
+https://grok.com/product/bot,2026-12-23,desktop/gpui/ARTWORK.md | docs/38-assistants.md
+https://grok.com/product/build,2026-12-23,docs/38-assistants.md
+https://gtk-rs.org/,2026-12-16,docs/07-technology-evaluation.md
+https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business,2026-12-21,PROJECT_STATUS.md | docs/10-model-provider-integrations.md | docs/adr/027-subscription-scheduling.md | docs/adr/028-independent-follow-ups.md | docs/adr/029-subscription-qualification.md
+https://help.openai.com/en/articles/20001530-getting-started-with-your-dot,2026-12-23,docs/38-assistants.md
+https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites,2026-12-21,docs/adr/029-subscription-qualification.md
+https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions,2026-12-16,docs/00-executive-summary.md | docs/10-model-provider-integrations.md
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf,2026-12-17,docs/10-model-provider-integrations.md
+https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-tiny.en.bin,2026-12-24,docs/48-project-controls.md
+https://images.ctfassets.net/8su2tbn87fck/7CWQv0rfN2pMgFb84Q2bC3/f58361d25e71dbaaf21aa91ff1ffa459/poster-iggy.webp,2026-12-23,desktop/gpui/ARTWORK.md
+https://learn.chatgpt.com/docs/agent-approvals-security,2026-12-16,docs/research/workstations.md
+https://learn.chatgpt.com/docs/app,2026-12-16,docs/00-executive-summary.md | docs/02-competitive-research.md | docs/research/workstations.md
+https://learn.chatgpt.com/docs/app-server,2026-12-21,docs/10-model-provider-integrations.md | docs/adr/006-provider-policy.md | docs/adr/027-subscription-scheduling.md | docs/adr/029-subscription-qualification.md | docs/research/standards.md | docs/research/workstations.md
+https://learn.chatgpt.com/docs/auth,2026-12-17,docs/10-model-provider-integrations.md | docs/22-research-references.md
+https://learn.chatgpt.com/docs/automations?surface=app,2026-12-23,docs/45-persistent-projects.md
+https://learn.chatgpt.com/docs/changelog,2026-12-16,docs/research/workstations.md
+https://learn.chatgpt.com/docs/config-file/config-reference,2026-12-17,docs/10-model-provider-integrations.md
+https://learn.chatgpt.com/docs/developer-commands?surface=cli,2026-12-17,docs/10-model-provider-integrations.md
+https://learn.chatgpt.com/docs/environments/cloud-environments,2026-12-23,docs/45-persistent-projects.md
+https://learn.chatgpt.com/docs/environments/git-worktrees,2026-12-16,docs/research/workstations.md
+https://learn.chatgpt.com/docs/linux/linux-app,2026-12-16,docs/07-technology-evaluation.md | docs/22-research-references.md | docs/research/workstations.md
+https://learn.chatgpt.com/docs/pricing,2026-12-16,docs/research/workstations.md
+https://learn.chatgpt.com/docs/projects?surface=app,2026-12-23,docs/45-persistent-projects.md
+https://lmstudio.ai/,2026-12-16,docs/research/inference.md
+https://lmstudio.ai/app-terms,2026-12-16,docs/research/inference.md
+https://lmstudio.ai/changelog,2026-12-16,docs/research/inference.md
+https://lmstudio.ai/changelog/lmstudio,2026-12-16,docs/research/inference.md
+https://lmstudio.ai/docs/developer/core/authentication,2026-12-16,docs/research/inference.md
+https://lmstudio.ai/docs/developer/rest,2026-12-16,docs/research/inference.md
+https://lmstudio.ai/pricing,2026-12-16,docs/research/inference.md
+https://man.archlinux.org/man/extra/archiso/mkarchiso.1.en,2026-12-16,docs/23-formation-os.md
+https://man7.org/linux/man-pages/man2/clock_gettime.2.html,2026-12-24,docs/48-project-controls.md
+https://man7.org/linux/man-pages/man2/poll.2.html,2026-12-24,docs/48-project-controls.md
+https://man7.org/linux/man-pages/man2/shutdown.2.html,2026-12-24,docs/48-project-controls.md
+https://man7.org/linux/man-pages/man2/socketpair.2.html,2026-12-24,docs/48-project-controls.md
+https://man7.org/linux/man-pages/man7/unix.7.html,2026-12-24,docs/48-project-controls.md
+https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle,2026-12-16,docs/research/standards.md
+https://modelcontextprotocol.io/specification/2026-07-28,2026-12-23,docs/45-persistent-projects.md | docs/research/standards.md
+https://muse.ai/,2026-12-23,desktop/gpui/ARTWORK.md | docs/38-assistants.md
+https://muse.ai/images/landing/brand/hatch-avatar-134.webp,2026-12-23,desktop/gpui/ARTWORK.md
+https://nix.dev/tutorials/nixos/building-bootable-iso-image.html,2026-12-16,docs/23-formation-os.md
+https://nix.dev/tutorials/nixos/integration-testing-using-virtual-machines.html,2026-12-16,docs/23-formation-os.md
+https://nixos.org/manual/nixos/stable/,2026-12-16,docs/23-formation-os.md
+https://nixos.org/manual/nixpkgs/stable/,2026-12-16,docs/07-technology-evaluation.md
+https://openai.com/index/introducing-dots/,2026-12-23,desktop/gpui/ARTWORK.md
+https://openai.com/index/introducing-the-codex-app/,2026-12-16,docs/research/workstations.md
+https://opencode.ai/docs/build/api,2026-12-16,docs/research/workstations.md
+https://opencode.ai/docs/console/go/,2026-12-16,docs/research/workstations.md
+https://opencode.ai/docs/providers/,2026-12-16,docs/research/workstations.md
+https://opencode.ai/docs/snapshots/,2026-12-16,docs/research/workstations.md
+https://openrouter.ai/blog/,2026-12-16,docs/10-model-provider-integrations.md | docs/research/inference.md
+https://openrouter.ai/blog/insights/ai-data-residency/,2026-12-16,docs/research/inference.md
+https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties,2026-12-16,docs/10-model-provider-integrations.md
+https://openrouter.ai/docs/guides/overview/auth/oauth,2026-12-16,docs/10-model-provider-integrations.md | docs/research/inference.md
+https://openrouter.ai/docs/guides/overview/models,2026-12-16,docs/research/inference.md
+https://openrouter.ai/docs/guides/routing/provider-selection,2026-12-16,docs/10-model-provider-integrations.md | docs/22-research-references.md | docs/research/inference.md
+https://openrouter.ai/docs/guides/routing/routers/fusion-router,2026-12-16,docs/research/inference.md
+https://openrouter.ai/pricing,2026-12-16,docs/research/inference.md
+https://opensource.org/license/agpl-3.0,2026-12-21,docs/27-foundation.md | docs/adr/005-license.md
+https://opensource.org/license/mit,2026-12-21,docs/27-foundation.md
+https://opensource.org/osd,2026-12-16,docs/adr/005-license.md
+https://pipewire.pages.freedesktop.org/wireplumber/policies/linking.html,2026-12-24,docs/48-project-controls.md
+https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers,2026-12-16,docs/00-executive-summary.md | docs/10-model-provider-integrations.md | docs/research/orchestration.md
+https://platform.claude.com/docs/en/about-claude/pricing,2026-12-16,docs/10-model-provider-integrations.md
+https://platform.claude.com/docs/en/agent-sdk/overview,2026-12-16,docs/adr/006-provider-policy.md | docs/research/orchestration.md
+https://platform.claude.com/docs/en/agent-sdk/quickstart,2026-12-16,docs/research/orchestration.md
+https://platform.claude.com/docs/en/api/models/list,2026-12-16,docs/10-model-provider-integrations.md
+https://platform.claude.com/docs/en/build-with-claude/streaming,2026-12-16,docs/10-model-provider-integrations.md
+https://platform.claude.com/docs/en/cli-sdks-libraries/overview,2026-12-16,docs/10-model-provider-integrations.md
+https://platform.claude.com/docs/en/release-notes/overview,2026-12-16,docs/10-model-provider-integrations.md
+https://raw.githubusercontent.com/anthropics/rattle/main/rattle/library/core/specs/Text/Bytes.antt,2026-12-23,docs/46-rattle.md
+https://raw.githubusercontent.com/anthropics/rattle/main/rattle/library/core/src/slice/words.rt,2026-12-23,docs/46-rattle.md
+https://react.dev/reference/react/useSyncExternalStore,2026-12-16,docs/07-technology-evaluation.md
+https://roomote.dev/,2026-12-16,docs/research/workstations.md
+https://slint.dev/faqs,2026-12-16,docs/25-desktop-preview.md
+https://spdx.org/licenses/AGPL-3.0-only.html,2026-12-16,docs/adr/005-license.md
+https://support.claude.com/en/articles/10065433-install-claude-desktop,2026-12-16,docs/research/workstations.md
+https://support.claude.com/en/articles/12429409-extra-usage-for-paid-claude-plans,2026-12-21,docs/adr/027-subscription-scheduling.md | docs/adr/029-subscription-qualification.md
+https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan,2026-12-23,docs/45-persistent-projects.md
+https://support.claude.com/en/articles/15424964-claude-fable-models-on-your-plan,2026-12-23,docs/45-persistent-projects.md
+https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile,2026-12-16,docs/00-executive-summary.md | docs/02-competitive-research.md | docs/22-research-references.md | docs/research/workstations.md
+https://support.claude.com/en/articles/17631495-get-started-with-claude-duet,2026-12-23,docs/38-assistants.md
+https://support.google.com/accounts/answer/16476811?co=GENIE.Platform%3DDesktop&hl=en,2026-12-16,docs/10-model-provider-integrations.md
+https://support.google.com/gemini/answer/19051148?hl=en,2026-12-23,docs/38-assistants.md
+https://svelte.dev/docs/svelte/$state,2026-12-16,docs/07-technology-evaluation.md
+https://v2.tauri.app/concept/process-model/,2026-12-16,docs/07-technology-evaluation.md
+https://v2.tauri.app/security/capabilities/,2026-12-16,docs/07-technology-evaluation.md | docs/22-research-references.md
+https://v2.tauri.app/start/prerequisites/,2026-12-16,docs/24-custom-kernel.md
+https://wiki.nixos.org/wiki/NixOS,2026-12-16,docs/23-formation-os.md
+https://wiki.nixos.org/wiki/Tauri,2026-12-16,docs/07-technology-evaluation.md
+https://windsurf.com/editor,2026-12-16,docs/research/workstations.md
+https://www.alibabacloud.com/help/en/model-studio/coding-plan,2026-12-16,docs/10-model-provider-integrations.md
+https://www.alibabacloud.com/help/en/model-studio/model-pricing,2026-12-16,docs/10-model-provider-integrations.md
+https://www.alibabacloud.com/help/en/model-studio/what-is-model-studio,2026-12-16,docs/10-model-provider-integrations.md
+https://www.anthropic.com/research/demystifying-evals-for-ai-agents,2026-12-23,docs/45-persistent-projects.md
+https://www.anthropic.com/research/harness-design-long-running-apps,2026-12-23,docs/45-persistent-projects.md
+https://www.anthropic.com/research/multi-agent-research-system,2026-12-16,docs/research/orchestration.md
+https://www.apache.org/licenses/LICENSE-2.0,2026-12-21,docs/27-foundation.md
+https://www.conductor.build/,2026-12-16,docs/00-executive-summary.md | docs/02-competitive-research.md | docs/research/workstations.md
+https://www.conductor.build/docs/cloud/faq,2026-12-16,docs/research/workstations.md
+https://www.conductor.build/docs/concepts/git-worktrees,2026-12-16,docs/research/workstations.md
+https://www.conductor.build/docs/guides/providers,2026-12-16,docs/research/workstations.md
+https://www.conductor.build/docs/reference/harnesses,2026-12-16,docs/research/workstations.md
+https://www.conductor.build/docs/reference/security-and-permissions,2026-12-16,docs/research/workstations.md
+https://www.electronjs.org/docs/latest/tutorial/security/,2026-12-16,docs/07-technology-evaluation.md | docs/22-research-references.md
+https://www.gnu.org/licenses/agpl-3.0.txt,2026-12-16,docs/adr/005-license.md
+https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png,2026-12-23,desktop/gpui/ARTWORK.md
+https://www.langchain.com/pricing,2026-12-16,docs/research/orchestration.md
+https://www.librechat.ai/docs/features/agents,2026-12-16,docs/research/inference.md
+https://www.librechat.ai/docs/features/code_interpreter,2026-12-16,docs/research/inference.md
+https://www.librechat.ai/docs/features/memory,2026-12-16,docs/research/inference.md
+https://www.librechat.ai/docs/features/subagents,2026-12-16,docs/research/inference.md
+https://www.meta.com/help/superintelligence/1331373868832401/,2026-12-23,docs/38-assistants.md
+https://www.mozilla.org/en-US/MPL/2.0/,2026-12-21,docs/27-foundation.md
+https://www.openhands.dev/pricing,2026-12-16,docs/research/orchestration.md
+https://www.postgresql.org/docs/current/mvcc-intro.html,2026-12-16,docs/07-technology-evaluation.md
+https://www.qemu.org/docs/master/system/introduction.html,2026-12-16,docs/24-custom-kernel.md
+https://www.sqlite.org/backup.html,2026-12-16,docs/15-data-model.md
+https://www.sqlite.org/fts5.html,2026-12-16,docs/07-technology-evaluation.md
+https://www.sqlite.org/wal.html,2026-12-16,docs/07-technology-evaluation.md | docs/15-data-model.md | docs/22-research-references.md
+https://www.typescriptlang.org/docs/handbook/2/narrowing.html,2026-12-16,docs/07-technology-evaluation.md
+https://www.typingmind.com/,2026-12-16,docs/research/inference.md
+https://www.typingmind.com/buy,2026-12-16,docs/research/inference.md
+https://www.w3.org/TR/WCAG22/,2026-12-16,docs/06-nonfunctional-requirements.md | docs/14-user-experience.md
+https://xtermjs.org/docs/guides/security/,2026-12-16,docs/13-security-architecture.md | docs/14-user-experience.md
+https://zed.dev/docs/ai/agent-panel,2026-12-16,docs/research/workstations.md
+https://zed.dev/docs/ai/external-agents,2026-12-16,docs/research/workstations.md
+https://zed.dev/docs/ai/overview,2026-12-16,docs/research/workstations.md
+https://zed.dev/pricing,2026-12-16,docs/research/workstations.md

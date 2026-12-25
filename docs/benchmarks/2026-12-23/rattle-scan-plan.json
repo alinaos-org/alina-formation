@@ -1,0 +1,27 @@
+{
+  "schema": "formation.rattle-scan-plan/1",
+  "fixed_before_first_timing": true,
+  "question": "Which search is faster than the scalar reference on long scans, and does it regress on short or early matches?",
+  "comparison": ["scalar", "wide", "hybrid"],
+  "warmups": 2,
+  "pairs": 21,
+  "seed": 92731,
+  "bootstrap_replicates": 4000,
+  "upper_percentile": 97.5,
+  "minimum_gain_basis_points": 500,
+  "artifact_bytes_cap": 204800,
+  "record_fields": ["label", "size_bytes", "first_delimiter_or_size", "iterations"],
+  "controls": [
+    ["tiny-first", 8, 0, 2000000],
+    ["short-absent", 24, 24, 1000000],
+    ["long-first", 4096, 0, 2000000]
+  ],
+  "development": [
+    ["one-kib-end", 1024, 1023, 100000],
+    ["four-kib-absent", 4096, 4096, 24000],
+    ["sixty-four-kib-absent", 65536, 65536, 1500]
+  ],
+  "confirmation": ["eight-kib-interior", 8192, 7011, 13000],
+  "selection": "Require a 5 percent gain using the upper bootstrap bound on the median paired time ratio on every development shape. Among qualifying alternatives minimize the sum of their median ratios. Confirm just this choice on the reserved shape or keep scalar. Controls do not select the long-scan recommendation. Report all regressions and do not authorize a universal replacement.",
+  "limits": "Synthetic, repeated bytes in a warm process, whole-program O3 on one pinned CPU, launcher time included per batch. No claim about real logs or end-to-end application speed."
+}

@@ -1,0 +1,36 @@
+# 02 · Competitive research
+
+**Desk research and source inspection, 2026-12-16.** All linked sources accessed on that date. The [workstations](research/workstations.md), [orchestration](research/orchestration.md), [inference](research/inference.md) and [standards](research/standards.md) reports are part of this chapter. They contain product-level evidence, license qualifications, issues, activity signals and uncertain findings. No vendor account, market-share survey or head-to-head benchmark informed these rankings.
+
+## The strongest substitutes for the intended job
+
+1. **T3 Code** is the first benchmark for the personal workstation. Its [client and server model](https://github.com/pingdotgg/t3code) already connects multiple installed agents, supports remote sessions and per-thread Git work. [Portable handoffs](https://github.com/pingdotgg/t3code/blob/main/docs/user/portable-handoffs.md) bound transferred history and [usage views](https://github.com/pingdotgg/t3code/blob/main/docs/user/usage.md) separate API-equivalent estimates and pooled quotas. Its [internal design](https://github.com/pingdotgg/t3code/blob/main/docs/internals/01_architecture.md) separates provider completion from durable checkpoint capture. Benchmark the cost of extending this existing flow before investing in a second coding environment.
+2. **Antigravity, Conductor and OpenHands Agent Canvas** are the delegation benchmarks. [Antigravity](https://antigravity.google/docs/swarm/) coordinates workers and can assign separate working copies. [Conductor](https://www.conductor.build/) offers cloud microVMs and team workflows. [OpenHands](https://github.com/OpenHands/OpenHands) separates an agent-management surface from replaceable backends. A board of busy agents will look familiar. Formation must show what is blocked, what evidence is missing and what remains under the user's control.
+3. **ChatGPT desktop with Codex and Claude Desktop with Code and Cowork** are the convenience benchmarks. [ChatGPT](https://learn.chatgpt.com/docs/app) spans projects, local folders and work. [Cowork](https://support.claude.com/en/articles/15520349-use-claude-cowork-on-web-desktop-and-mobile) documents plan-dependent cloud execution with desktop file access. A local-looking surface can still move data to a remote processor. Show execution and data location independently.
+4. **Open WebUI, LibreChat, TypingMind and OpenRouter Fusion** are the comparison benchmarks. [Open WebUI](https://docs.openwebui.com/features/open-terminal/agents/) documents a boundary between agent chats and parallel model chats. [LibreChat](https://github.com/LibreChat-AI/LibreChat/releases/tag/v0.8.9) is moving into workspaces. [TypingMind](https://feedback.typingmind.com/changelog/) combines multi-model chat with agent sequences. A side-by-side view or synthesized answer alone is weak differentiation.
+5. **AgentFlow and Invoker** are the workflow benchmarks. [v1xerunt's implementation](https://github.com/v1xerunt/AgentFlow) links visual roles with review and revision. [robse7en's project](https://github.com/robse7en/AgentFlow) focuses on staged CLI work, verification and budgets. [Invoker](https://github.com/Neko-Catpital-Labs/Invoker) adds durable graph and workspace concepts. Inspect licensing before reuse. Several similarly named projects are unrelated. See the [disambiguation](research/orchestration.md).
+
+For editor-heavy work, compare against VS Code with Copilot, Zed, Grok Build and Devin Desktop paired with an existing terminal. Maintaining a first-class editor and debugger would consume substantial effort. First measure whether opening a familiar external editor and returning to the evidence review is sufficient.
+
+## Lifecycle findings that affect selection
+
+| Name in the brief | Observed change | Consequence |
+|---|---|---|
+| Cursor, Windsurf, Superset | [Grok Build announcement](https://forum.cursor.com/t/cursor-is-now-grok-build/179623/1), [Devin Desktop](https://devin.ai/desktop), Paradev transition in [desktop report](research/workstations.md) | Track upstream identifiers and product names separately. Old feature pages may describe another version. |
+| Emdash, OpenCode | Emdash Classic is the open-source comparison. Active Anomaly OpenCode is separate from the historical Go namesake. | Pin exact repository and distribution. |
+| Roo Code, Continue | [Roo sunset](https://github.com/RooCodeInc/Roo-Code-Docs/blob/main/docs/sunset.md) and [Continue final release notice](https://github.com/continuedev/continue/issues/12629) | Retain design lessons. Evaluate Cline and Zoo Code for active alternatives. |
+| AutoGen, Flowise Agentflow | [AutoGen archive](https://github.com/microsoft/autogen) points to [Microsoft Agent Framework](https://github.com/microsoft/agent-framework). [Flowise sunset](https://flowiseai.com/sunset) | Compare supported successors or alternatives, including LangGraph. Do not build around the archived runtimes. |
+| Aider, Karpathy's LLM Council | Aider's [May source signal](https://github.com/Aider-AI/aider/commit/5dc9490bb35f9729ef2c95d00a19ccd30c26339c) leaves cadence uncertain. [LLM Council](https://github.com/karpathy/llm-council) explicitly disclaims maintenance. | Study repository maps and independent generation. Recreate the necessary evaluation logic with controls. |
+
+## Build, extend, integrate or defer
+
+| Choice | Why | Reversal test |
+|---|---|---|
+| First test extending T3 Code or a companion exporter | Excellent existing coding workflow and permissive repository license | If a small extension can enforce frozen disclosures, independent direct calls, redaction-aware decisions and reliable recovery, avoid duplicating the workspace. |
+| Own the run journal, disclosure policy, budget reservations, decision records and packet schema | These invariants must survive a switch between providers and harnesses | Reuse an engine only after it passes the same crash, cancellation and deletion fixtures. |
+| Reuse the desktop toolkit, SQLite, protocol types, Git CLI, editor controls and graph library | Mature platform and UI components remove undifferentiated work | Measure packaging, dependency health and UI behavior. Review pinned licenses and notices. |
+| Integrate external inference, licensed coding agents and optional gateways through supported interfaces | Avoid weight distribution, model-specific runtimes and hidden billing assumptions | Disable a route when required capabilities, auth or containment cannot be verified. |
+| Evaluate goose oi-kit, LangGraph, Microsoft Agent Framework and OpenHands SDK behind ports | Useful runtime components and existing recovery semantics | Compare integration time, cancellation, data retention and ease of removal using [framework trials](research/orchestration.md). |
+| Defer model training, full IDE, cloud control plane and always-on worker fleet | The first value claim can be tested locally | Reconsider only when recorded pilot failures require them. |
+
+**Complaint evidence.** Reported focus loss, prompt fatigue, storage growth, session transfer errors and missing teammates after restart motivate concrete [regressions](research/workstations.md#reported-friction-and-validation-plan). Individual issues establish plausible failure classes. Their prevalence across products remains unknown.

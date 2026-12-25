@@ -1,0 +1,963 @@
+{
+  "advice": {
+    "parallel": {
+      "quality": null,
+      "speed": "alternative"
+    },
+    "serial": {
+      "quality": null,
+      "speed": null
+    }
+  },
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 53107,
+    "unit": "question completed on both schedules"
+  },
+  "development": {
+    "by_first": {
+      "parallel": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 2130.9,
+          "median_all_ms": 2008,
+          "median_matched_ms": 2008,
+          "models": [
+            {
+              "active_median_ms": 1971,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 765,
+              "checkable": 15,
+              "complete": 16,
+              "correct": 8,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 1,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 1711.6,
+          "median_all_ms": 1414,
+          "median_matched_ms": 1414,
+          "models": [
+            {
+              "active_median_ms": 1122,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": 157
+            },
+            {
+              "active_median_ms": 172,
+              "checkable": 16,
+              "complete": 16,
+              "correct": 10,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 0,
+              "wait_median_ms": 1116
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 13,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 2130.9,
+          "mean_change_ms": -419.4,
+          "neither": 0,
+          "percent_change": -19.68,
+          "slower": 3
+        }
+      },
+      "serial": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 1576.3,
+          "median_all_ms": 1473,
+          "median_matched_ms": 1473,
+          "models": [
+            {
+              "active_median_ms": 1435,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 333,
+              "checkable": 15,
+              "complete": 16,
+              "correct": 9,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 1,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 2506.8,
+          "median_all_ms": 1968,
+          "median_matched_ms": 1968,
+          "models": [
+            {
+              "active_median_ms": 1433,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": 447
+            },
+            {
+              "active_median_ms": 428,
+              "checkable": 16,
+              "complete": 16,
+              "correct": 9,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 0,
+              "wait_median_ms": 1439
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 1,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 1576.3,
+          "mean_change_ms": 930.5,
+          "neither": 0,
+          "percent_change": 59.03,
+          "slower": 15
+        }
+      }
+    },
+    "by_first_model": {
+      "0": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 1902.9,
+          "median_all_ms": 1581,
+          "median_matched_ms": 1581,
+          "models": [
+            {
+              "active_median_ms": 1552,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 544,
+              "checkable": 14,
+              "complete": 16,
+              "correct": 8,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 2,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 1747.2,
+          "median_all_ms": 1741,
+          "median_matched_ms": 1741,
+          "models": [
+            {
+              "active_median_ms": 1341,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 281,
+              "checkable": 16,
+              "complete": 16,
+              "correct": 10,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 0,
+              "wait_median_ms": 1346
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 7,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 1902.9,
+          "mean_change_ms": -155.7,
+          "neither": 0,
+          "percent_change": -8.18,
+          "slower": 9
+        }
+      },
+      "1": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 1804.4,
+          "median_all_ms": 1546,
+          "median_matched_ms": 1546,
+          "models": [
+            {
+              "active_median_ms": 1482,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 616,
+              "checkable": 16,
+              "complete": 16,
+              "correct": 9,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 0,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 2471.2,
+          "median_all_ms": 1917,
+          "median_matched_ms": 1917,
+          "models": [
+            {
+              "active_median_ms": 1489,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": 296
+            },
+            {
+              "active_median_ms": 288,
+              "checkable": 16,
+              "complete": 16,
+              "correct": 9,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 0,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 7,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 1804.4,
+          "mean_change_ms": 666.8,
+          "neither": 0,
+          "percent_change": 36.96,
+          "slower": 9
+        }
+      }
+    },
+    "parallel": {
+      "both_completed": 32,
+      "mean_all_ms": 1853.6,
+      "median_all_ms": 1557,
+      "median_matched_ms": 1557,
+      "models": [
+        {
+          "active_median_ms": 1505,
+          "checkable": 0,
+          "complete": 32,
+          "correct": 0,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 32,
+          "wait_median_ms": null
+        },
+        {
+          "active_median_ms": 590,
+          "checkable": 30,
+          "complete": 32,
+          "correct": 17,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 2,
+          "wait_median_ms": null
+        }
+      ]
+    },
+    "questions": 32,
+    "serial": {
+      "both_completed": 32,
+      "mean_all_ms": 2109.2,
+      "median_all_ms": 1833,
+      "median_matched_ms": 1833,
+      "models": [
+        {
+          "active_median_ms": 1390,
+          "checkable": 0,
+          "complete": 32,
+          "correct": 0,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 32,
+          "wait_median_ms": 296
+        },
+        {
+          "active_median_ms": 287,
+          "checkable": 32,
+          "complete": 32,
+          "correct": 19,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 0,
+          "wait_median_ms": 1346
+        }
+      ]
+    },
+    "serial_minus_parallel": {
+      "complete_both": 32,
+      "equal": 0,
+      "faster": 14,
+      "gained": 0,
+      "lost": 0,
+      "mean_base_ms": 1853.6,
+      "mean_change_95pct_ms": [
+        -185.3,
+        791.9
+      ],
+      "mean_change_ms": 255.6,
+      "neither": 0,
+      "percent_change": 13.79,
+      "slower": 18
+    }
+  },
+  "format": "formation.schedule-effects.v1",
+  "freeze_sha256": "8bcd1251a0566e037506bd94e7e51ebe0128bb6d88031108bb673eb4b16279ef",
+  "holdout": {
+    "by_first": {
+      "parallel": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 2252.6,
+          "median_all_ms": 1869,
+          "median_matched_ms": 1869,
+          "models": [
+            {
+              "active_median_ms": 1821,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 796,
+              "checkable": 15,
+              "complete": 16,
+              "correct": 12,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 1,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 1829.4,
+          "median_all_ms": 1570,
+          "median_matched_ms": 1570,
+          "models": [
+            {
+              "active_median_ms": 1318,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": 233
+            },
+            {
+              "active_median_ms": 175,
+              "checkable": 14,
+              "complete": 16,
+              "correct": 10,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 2,
+              "wait_median_ms": 1454
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 13,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 2252.6,
+          "mean_change_ms": -423.2,
+          "neither": 0,
+          "percent_change": -18.79,
+          "slower": 3
+        }
+      },
+      "serial": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 2003.2,
+          "median_all_ms": 1640,
+          "median_matched_ms": 1640,
+          "models": [
+            {
+              "active_median_ms": 1573,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 191,
+              "checkable": 15,
+              "complete": 16,
+              "correct": 9,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 1,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 2238,
+          "median_all_ms": 1983,
+          "median_matched_ms": 1983,
+          "models": [
+            {
+              "active_median_ms": 1493,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": 395
+            },
+            {
+              "active_median_ms": 446,
+              "checkable": 15,
+              "complete": 16,
+              "correct": 9,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 1,
+              "wait_median_ms": 1432
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 4,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 2003.2,
+          "mean_change_ms": 234.8,
+          "neither": 0,
+          "percent_change": 11.72,
+          "slower": 12
+        }
+      }
+    },
+    "by_first_model": {
+      "0": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 2302.4,
+          "median_all_ms": 1727,
+          "median_matched_ms": 1727,
+          "models": [
+            {
+              "active_median_ms": 1679,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 403,
+              "checkable": 14,
+              "complete": 16,
+              "correct": 10,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 2,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 2193.4,
+          "median_all_ms": 1855,
+          "median_matched_ms": 1855,
+          "models": [
+            {
+              "active_median_ms": 1424,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 306,
+              "checkable": 14,
+              "complete": 16,
+              "correct": 10,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 2,
+              "wait_median_ms": 1432
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 8,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 2302.4,
+          "mean_change_ms": -109,
+          "neither": 0,
+          "percent_change": -4.73,
+          "slower": 8
+        }
+      },
+      "1": {
+        "parallel": {
+          "both_completed": 16,
+          "mean_all_ms": 1953.4,
+          "median_all_ms": 1780,
+          "median_matched_ms": 1780,
+          "models": [
+            {
+              "active_median_ms": 1644,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": null
+            },
+            {
+              "active_median_ms": 472,
+              "checkable": 16,
+              "complete": 16,
+              "correct": 11,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 0,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "questions": 16,
+        "serial": {
+          "both_completed": 16,
+          "mean_all_ms": 1874,
+          "median_all_ms": 1724,
+          "median_matched_ms": 1724,
+          "models": [
+            {
+              "active_median_ms": 1334,
+              "checkable": 0,
+              "complete": 16,
+              "correct": 0,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 16,
+              "wait_median_ms": 367
+            },
+            {
+              "active_median_ms": 352,
+              "checkable": 15,
+              "complete": 16,
+              "correct": 9,
+              "cutoff": 0,
+              "interrupted": 0,
+              "starts": 16,
+              "unscored": 1,
+              "wait_median_ms": null
+            }
+          ]
+        },
+        "serial_minus_parallel": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 9,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 1953.4,
+          "mean_change_ms": -79.4,
+          "neither": 0,
+          "percent_change": -4.06,
+          "slower": 7
+        }
+      }
+    },
+    "parallel": {
+      "both_completed": 32,
+      "mean_all_ms": 2127.9,
+      "median_all_ms": 1765,
+      "median_matched_ms": 1765,
+      "models": [
+        {
+          "active_median_ms": 1644,
+          "checkable": 0,
+          "complete": 32,
+          "correct": 0,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 32,
+          "wait_median_ms": null
+        },
+        {
+          "active_median_ms": 441,
+          "checkable": 30,
+          "complete": 32,
+          "correct": 21,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 2,
+          "wait_median_ms": null
+        }
+      ]
+    },
+    "questions": 32,
+    "serial": {
+      "both_completed": 32,
+      "mean_all_ms": 2033.7,
+      "median_all_ms": 1845,
+      "median_matched_ms": 1845,
+      "models": [
+        {
+          "active_median_ms": 1337,
+          "checkable": 0,
+          "complete": 32,
+          "correct": 0,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 32,
+          "wait_median_ms": 367
+        },
+        {
+          "active_median_ms": 343,
+          "checkable": 29,
+          "complete": 32,
+          "correct": 19,
+          "cutoff": 0,
+          "interrupted": 0,
+          "starts": 32,
+          "unscored": 3,
+          "wait_median_ms": 1432
+        }
+      ]
+    },
+    "serial_minus_parallel": {
+      "complete_both": 32,
+      "equal": 0,
+      "faster": 17,
+      "gained": 0,
+      "lost": 0,
+      "mean_base_ms": 2127.9,
+      "mean_change_95pct_ms": [
+        -577.5,
+        337.9
+      ],
+      "mean_change_ms": -94.2,
+      "neither": 0,
+      "percent_change": -4.43,
+      "slower": 15
+    },
+    "vs_starting_choices": {
+      "parallel": {
+        "quality": [
+          {
+            "baseline": 0,
+            "changes": 0,
+            "checkable_delta": 0,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 32,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 2065.7,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            },
+            "correct_delta": 0,
+            "selected": 0
+          },
+          {
+            "baseline": 1,
+            "changes": 0,
+            "checkable_delta": 0,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 32,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 622.2,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            },
+            "correct_delta": 0,
+            "selected": 1
+          }
+        ],
+        "speed": [
+          {
+            "baseline": 0,
+            "changes": 32,
+            "checkable_delta": 30,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 0,
+              "faster": 30,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 2065.7,
+              "mean_change_ms": -1443.5,
+              "neither": 0,
+              "percent_change": -69.88,
+              "slower": 2
+            },
+            "correct_delta": 21,
+            "selected": 1
+          },
+          {
+            "baseline": 1,
+            "changes": 0,
+            "checkable_delta": 0,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 32,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 622.2,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            },
+            "correct_delta": 0,
+            "selected": 1
+          }
+        ]
+      },
+      "serial": {
+        "quality": [
+          {
+            "baseline": 0,
+            "changes": 0,
+            "checkable_delta": 0,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 32,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 1609.8,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            },
+            "correct_delta": 0,
+            "selected": 0
+          },
+          {
+            "baseline": 1,
+            "changes": 0,
+            "checkable_delta": 0,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 32,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 366.0,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            },
+            "correct_delta": 0,
+            "selected": 1
+          }
+        ],
+        "speed": [
+          {
+            "baseline": 0,
+            "changes": 0,
+            "checkable_delta": 0,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 32,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 1609.8,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            },
+            "correct_delta": 0,
+            "selected": 0
+          },
+          {
+            "baseline": 1,
+            "changes": 0,
+            "checkable_delta": 0,
+            "completion_and_active_time": {
+              "complete_both": 32,
+              "equal": 32,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 366.0,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            },
+            "correct_delta": 0,
+            "selected": 1
+          }
+        ]
+      }
+    }
+  },
+  "models": [
+    {
+      "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c",
+      "name": "formation-qwen3:latest"
+    },
+    {
+      "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e",
+      "name": "formation-qwen25:latest"
+    }
+  ],
+  "note": "Measured on two local models. A scheduling gain means only the serial request completed both answers. Active time excludes waiting. Choices are hypothetical. Negative differences are faster.",
+  "sha256": "45ee5c53587185b28e283619f96e5480f18e17fcfaafa94009db57c7b0ffed99"
+}

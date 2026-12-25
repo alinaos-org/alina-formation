@@ -1,0 +1,128 @@
+engineering	Check whether the 24 V pump and a latching valve can safely share this supply during the first 200 milliseconds of startup.
+engineering	Our warehouse robot overshoots when it picks up a tote. Which parts of the speed controller would you instrument first?
+engineering	Size a vibration isolator for a 12 kg camera assembly on a slowly rotating platform. State any load assumptions.
+engineering	Two identical battery packs age differently when one sits behind the motor. Diagnose the thermal path from these sensor traces.
+engineering	Sketch a fault tolerant power distribution layout for a remote water quality station.
+engineering	Choose tolerances for a slip fit in a removable aluminum jig that runs between 5 and 45 degrees Celsius.
+engineering	A lab scale reads high for twenty minutes after power on. Design a calibration fixture to separate drift from hysteresis.
+engineering	Given this section through the wall, where would moisture accumulate during a cold snap and how would you change the assembly?
+engineering	The shaft is bending close to the keyway at surprisingly low torque. Explain the failure mechanism and propose a redesign.
+engineering	Specify a sampling and anti-alias filter chain for a microphone measuring equipment noise below 6 kHz.
+engineering	Choose a bus topology for a greenhouse with forty temperature probes along a 70 m aisle and one edge gateway.
+engineering	Our prototype hinge survives one big load but breaks after a month of cycling. What would you change about the joint?
+engineering	Review the engineering tradeoffs between two heat sink profiles for a passively cooled enclosure.
+engineering	Map the failure paths when one wheel encoder freezes but the other keeps reporting a nonzero speed.
+engineering	How should we divide the memory bandwidth budget between image capture and on-device processing on this board?
+engineering	The prototype gearbox whines only in reverse. Give a diagnostic sequence that separates gear mesh from bearing noise.
+code	Make this Go endpoint return a stable cursor even when rows are added between calls.
+code	Find why the async iterator drops the last record on a slow connection and supply a minimal fix.
+code	Convert our notebook's cleanup cell into an importable Python module with a command line entry point.
+code	Can you add a SwiftUI view that shows completed uploads in chronological order?
+code	The SQLite update touches every account. Narrow it to records matching the supplied tenant and UTC range.
+code	Write a test double for the missing USB reader so the application can run in CI.
+code	I want a working shell command to list files larger than 200 MB without crossing mounts.
+code	Why does this CSS grid overflow only when the label contains a nonbreaking space? Show a corrected rule.
+code	Build a small parser for the attached log format in Kotlin, rejecting malformed timestamps.
+code	Split the monolithic build job into reusable steps in this GitHub Actions workflow.
+code	Modify the query to keep weeks with zero tickets and return an integer count instead of null.
+code	Review my C++ changes for ownership mistakes around this vector of callbacks.
+code	A Rust integration test hangs after we added a channel. Find the deadlock and cover it with a failing test.
+code	Produce a TypeScript type guard that accepts older preferences with no color field.
+code	The app loses its checkbox state every time the window is resized. Where does this component need to store it?
+code	Show me a minimal patch to serialize the new enum without changing older JSON files.
+research	Find a primary document confirming the date this municipal ordinance took effect.
+research	Which field studies report that shade at bus stops changes ridership? Include their design limitations.
+research	Cross-check these four claims against the annual report and quote the supporting page numbers.
+research	What has the literature concluded about long term retention after spaced practice for language learning?
+research	Look for public data on electricity demand during last summer's hottest week and describe the reporting gaps.
+research	Compare licensing and offline support across these three mapping tools using their current documentation.
+research	Is this quote really from the 1932 lecture? Track down the earliest verifiable attribution.
+research	What changes between versions 7 and 8 of the standard are actually mandatory? Cite the clauses.
+research	Search for independent measurements of screen readability in direct sunlight, excluding manufacturer advertisements.
+research	Does this table justify the committee's conclusion about overtime? Consider sampling bias and missing entries.
+research	Evaluate the evidence behind a claimed improvement in parcel sorting accuracy from 95% to 99%.
+research	How did public libraries measure participation before and after introducing fine free borrowing?
+research	Check the publication dates and retractions for the papers in this annotated bibliography.
+research	Identify sources on community broadband costs that separate connection fees from service fees.
+research	Investigate the origin of the conflicting estimates of annual trail usage in these reports.
+research	Verify which versions of these data sheets were available when the offer was signed.
+writing	The letter sounds accusatory. Make it firm but collaborative, preserving the deadline.
+writing	Turn the incident log into a one minute spoken update for our volunteer coordinators.
+writing	Write a concise bio for the exhibition catalog using only these interview notes.
+writing	Translate this French warranty notice to English and keep the section numbering.
+writing	Replace the jargon in the onboarding page with plain language suitable for a first-time user.
+writing	I need three subject lines and a warm opening for this alumni newsletter.
+writing	Summarise these six feedback forms as two paragraphs for the annual report.
+writing	Create a release note explaining why an old option will disappear in the next update.
+writing	Draft the opening scene of a mystery set at an empty ferry terminal in winter.
+writing	Shorten this safety briefing to fit on one card without dropping the phone number.
+writing	Proofread the museum's donor acknowledgement and retain the spellings supplied by the families.
+writing	Turn my explanation of the Python outage into an apology for the site homepage.
+writing	Give this abstract a clearer thesis and remove repeated claims about novelty.
+writing	Condense this urban planning proposal into a nontechnical invitation to the public hearing.
+writing	Compose a polite reply declining the venue's revised terms.
+writing	Rewrite my numbered instructions as captions for an illustrated setup guide.
+math	A 350 milliliter serving costs 2.80. What would 2.5 liters cost at the same unit rate?
+math	Calculate the 90th percentile of these twelve turnaround times by nearest rank.
+math	Work out how many different eight-character strings contain exactly three blue markers and five red markers.
+math	Prove that the sum of the first n odd numbers is always a square.
+math	If the sample standard deviation is 12 across 36 measurements, what is the standard error of the mean?
+math	Find the area between y = x and y = x squared on the unit interval.
+math	Express a heading of 225 degrees in radians as an exact multiple of pi.
+math	Estimate the chance that at least two out of five independent sensors fail if each has probability 0.03.
+math	How many 75 by 60 cm tiles can be cut from a 3 by 4 m sheet with no rotation or waste allowance?
+math	Solve the recurrence a(n+1) = 0.8 a(n) + 2 for a(0) = 5.
+math	What fraction of the proceeds goes to each team if the split is 4 to 3 to 1?
+math	I have 17 readings before lunch and 23 after. Compute the weighted average using these two means.
+math	Derive the slope of the tangent to a circle at a point away from the horizontal axis.
+math	Convert 2.4 cubic meters per hour to liters per minute.
+math	For three equally likely doors and two guesses without replacement, what is the probability of success?
+math	Find the two positive integers with sum 20 and maximum product. Justify uniqueness up to order.
+planning	Organize a three-day retreat for twelve staff with two half days reserved for workshops.
+planning	Allocate ten volunteer shifts across these six people while balancing weekends and avoiding consecutive nights.
+planning	Build a week by week path from beginner to a 5 km charity walk with rest days.
+planning	Put together a packing checklist for a field survey where we have to carry everything on foot.
+planning	Set milestones for replacing our ticketing system before the existing contract ends in May.
+planning	Arrange these local delivery stops to fit a morning pickup and an afternoon school run.
+planning	Which order should we move departments into the new building to keep reception staffed?
+planning	Help me plan a rail trip with two nights in each town and no early departures.
+planning	Create a study timetable for three exams that share the same final week.
+planning	Break our kitchen renovation into dependencies, lead times and decisions needed before demolition.
+planning	Schedule four bands for the community festival with half an hour for each changeover.
+planning	Sequence the migration so a failed pilot can be reversed before the weekend freeze.
+planning	Give me an hour by hour agenda for a design workshop that ends with a prioritized backlog.
+planning	Distribute the equipment inventory between two vans, keeping the setup tools in the first load.
+planning	Prepare a contingency plan for holding the art fair indoors if it rains.
+planning	Design a six-week rollout for the new library booking process with a single branch pilot.
+mixed	Find current fares to Denver, then write a message asking the team to select a travel date.
+mixed	Can you clean this up and make it work? I left a few files in the shared folder.
+mixed	Should we do the same thing again next month? Ask for whatever details would change your answer.
+mixed	Turn the notes into a budget estimate and also produce a script to update it each week.
+mixed	First identify public evidence for the claim, then draft a two minute rebuttal using it.
+mixed	Investigate why the project is late, rearrange the schedule and compose a candid update for the client.
+mixed	Compare three hosted calendars and implement a small adapter for whichever one looks best.
+mixed	My manager said to fix the report. I don't know whether she means the numbers or the tone.
+mixed	Generate an agenda for the review and write an SQL query that pulls the latest exceptions.
+mixed	Calculate the break-even attendance and turn the estimate into a short invitation for sponsors.
+mixed	Read the design comments, identify the missing requirement and decide whether I need code or documentation.
+mixed	We may need to change the whole process. What should we tackle first if the goal is still undecided?
+mixed	Find sources on bridge maintenance and convert the data into a reusable R function.
+mixed	Make a launch checklist and draft the volunteer signup email in English and Spanish.
+mixed	The two owners want opposite results. Clarify the scope before committing to either version.
+mixed	Prepare a model of the backlog and explain it to the team. I haven't decided whether model means a spreadsheet or an app.
+general	Why do leaves on the same tree sometimes turn different colors?
+general	What is the difference between a paperback and a trade paperback?
+general	Suggest quieter indoor games for a family waiting at an airport.
+general	How do I keep cilantro fresh in the refrigerator for a few days?
+general	Explain why time zones have boundaries that are not straight lines.
+general	What does the phrase breaking the fourth wall mean?
+general	Show me how to fold a fitted sheet without a large table.
+general	Which kitchen utensils can substitute for a citrus press?
+general	What makes a stamp a commemorative issue?
+general	Give me a simple analogy for the difference between a folder and a shortcut.
+general	Why is bread more difficult to slice when it is still hot?
+general	What kinds of birds would use a small backyard birdbath?
+general	Explain the role of the conductor in an orchestra.
+general	What are a few good icebreakers for neighbors who have never met?
+general	Can a library card usually be used at different branches of the same system?
+general	Why do street signs look so bright in car headlights at night?

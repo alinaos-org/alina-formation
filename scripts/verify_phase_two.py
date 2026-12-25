@@ -1,0 +1,147 @@
+"""Exercise a built Formation preview on Linux. Only disposable, offline fixtures."""
+
+import argparse
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+from time import monotonic
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Explicit membership prevents a new interactive or live script from being run
+# implicitly. CPU-heavy benchmarks and physical devices have separate protocols.
+GROUPS = {
+    "worker": """foundation recovery local projects decisions budget quotes
+        subscription_pair subscriptions followups scheduler routing input session
+        choices archive windows scores breakdown learning local_history replay
+        route_notes score_load cleanup support shared_sources reports details
+        pilot pilot_chat analysis schedule serial stalls bursts live consensus synthesis blind develop develop_migration develop_compare source_browser patch manual role_review goals monitorless controls tasks decision_handoff suggestions reply_passages developer_case patch_boundary""",
+    "desktop": """subscription_pair_ui scheduler_ui history_ui route_ui
+        followup_ui preferences_ui snapshot_ui worker_exit_ui windows_ui
+        priorities_ui passages_ui mixed_ui scores_ui breakdown_ui local_history_ui
+        replay_ui cleanup_ui demo_ui shared_sources_ui reports_ui details_ui
+        serial_ui native local_ui develop_ui develop_compare_ui source_browser_ui patch_ui manual_ui role_review_ui goals_ui controls_ui tasks_ui decision_handoff_ui suggestions_ui reply_passages_ui team_templates_ui""",
+    "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
+    "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
+    "replay": "evaluation",
+}
+
+
+def run(name, group, text_only=False):
+    python = (
+        ROOT
+        / ("result-a11y" if group == "accessibility" else "result-tools")
+        / "bin/python3"
+    )
+    test = ROOT / f"scripts/check_{name}.py"
+    with tempfile.TemporaryDirectory(prefix="formation-test-") as empty:
+        env = {
+            "HOME": empty,
+            "XDG_RUNTIME_DIR": empty,
+            "LANG": "C.UTF-8",
+            "PATH": os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p)),
+        }
+        command = [str(python), "-Bu", str(test)]
+        if text_only and name == "accessibility":
+            env["FORMATION_TEXT_CHECK_ONLY"] = "1"
+        if name in {"goals", "goals_ui", "controls"}:
+            command.append("--measured")
+        if group == "replay":
+            # Use only the lockfile's Nix inputs. No private Cargo home,
+            # credentials, pre-built workspace target or remote index.
+            vendor = (ROOT / "result-tools/worker-crates").resolve(strict=True)
+            home = Path(empty) / ".cargo"
+            home.mkdir()
+            (home / "config.toml").write_text(
+                '[source.crates-io]\nreplace-with = "pinned"\n'
+                f'[source.pinned]\ndirectory = "{vendor}"\n'
+            )
+            env.update(
+                CARGO_HOME=str(home),
+                CARGO_TARGET_DIR=str(Path(empty) / "build"),
+                CARGO_BUILD_JOBS="4",
+                CARGO_NET_OFFLINE="true",
+            )
+        if name in {
+            "source_browser",
+            "source_browser_ui",
+            "patch",
+            "patch_ui",
+            "developer_case",
+            "patch_boundary",
+        }:
+            # Drop the outer test namespace's setup capabilities before
+            # bubblewrap creates a second sandbox for read-only Git.
+            command = [
+                "setpriv",
+                "--bounding-set=-all",
+                "--inh-caps=-all",
+                "--ambient-caps=-all",
+                *command,
+            ]
+        # These four tests use their own bubblewrap root and require the
+        # Nix store query service outside the nested namespace.
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui"}:
+            command = [
+                "unshare",
+                "-Un",
+                "--map-current-user",
+                "--keep-caps",
+                "bash",
+                "-ec",
+                'ip link set lo up; exec "$@"',
+                "bash",
+                *command,
+            ]
+        return subprocess.run(
+            ["timeout", "-k", "10s", "600s", *command],
+            cwd=ROOT,
+            env=env,
+            check=False,
+        ).returncode
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--group",
+        action="append",
+        choices=GROUPS,
+        help="Repeat for a subset. The default is every group.",
+    )
+    parser.add_argument(
+        "--text-only",
+        action="store_true",
+        help="Keep AT-SPI and Orca text checks. Skip the sample speech file.",
+    )
+    args = parser.parse_args()
+    groups = args.group or GROUPS.keys()
+    package = (ROOT / "result").resolve(strict=True)
+    if not (package / "bin/formation-desktop").is_file():
+        parser.error("Run nix build . first.")
+    print(f"Offline fixtures using {package.name}", flush=True)
+    passed, failures = [], []
+    for group in dict.fromkeys(groups):
+        for name in GROUPS[group].split():
+            if (ROOT / "result").resolve() != package:
+                raise SystemExit(
+                    "Package changed mid-run. Run the affected groups again."
+                )
+            print(f"\n[{group}] {name}", flush=True)
+            before = monotonic()
+            code = run(name, group, args.text_only)
+            outcome = "PASS" if code == 0 else f"FAIL (exit {code})"
+            print(f"{outcome} {name} in {monotonic() - before:.1f}s", flush=True)
+            (passed if code == 0 else failures).append(name)
+    if (ROOT / "result").resolve() != package:
+        raise SystemExit("Package changed during the last check.")
+    print(
+        f"\n{len(passed)} passed, {len(failures)} failed. Synthetic and replay checks only."
+    )
+    if failures:
+        raise SystemExit("Review failed checks — " + ", ".join(failures))
+
+
+if __name__ == "__main__":
+    main()

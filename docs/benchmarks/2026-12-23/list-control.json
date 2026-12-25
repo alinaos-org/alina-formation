@@ -1,0 +1,188 @@
+{
+  "format": "formation-navigation-control/v1",
+  "conditions": "Synthetic 2500 chats, 10000 turns. Each key cycle sends F12 twice. Pointer cycles open and close Performance by mouse. One app instance on isolated Sway.",
+  "samples": [
+    {
+      "mode": "keys",
+      "cycle": 0,
+      "anonymous_pss_kib": 153836,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 20,
+      "anonymous_pss_kib": 153876,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 40,
+      "anonymous_pss_kib": 153876,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 60,
+      "anonymous_pss_kib": 153876,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 80,
+      "anonymous_pss_kib": 153876,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 100,
+      "anonymous_pss_kib": 153876,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 120,
+      "anonymous_pss_kib": 153876,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 0,
+      "anonymous_pss_kib": 153876,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 20,
+      "anonymous_pss_kib": 165148,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 40,
+      "anonymous_pss_kib": 165900,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 60,
+      "anonymous_pss_kib": 166608,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 80,
+      "anonymous_pss_kib": 167256,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 100,
+      "anonymous_pss_kib": 167900,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 0,
+      "anonymous_pss_kib": 167900,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 20,
+      "anonymous_pss_kib": 168268,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 40,
+      "anonymous_pss_kib": 168268,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 60,
+      "anonymous_pss_kib": 168268,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 80,
+      "anonymous_pss_kib": 168268,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 100,
+      "anonymous_pss_kib": 168268,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "keys",
+      "cycle": 120,
+      "anonymous_pss_kib": 168268,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 0,
+      "anonymous_pss_kib": 168268,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 20,
+      "anonymous_pss_kib": 168548,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 40,
+      "anonymous_pss_kib": 169200,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 60,
+      "anonymous_pss_kib": 169836,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 80,
+      "anonymous_pss_kib": 170476,
+      "threads": 124,
+      "descriptors": 56
+    },
+    {
+      "mode": "pointer",
+      "cycle": 100,
+      "anonymous_pss_kib": 171124,
+      "threads": 124,
+      "descriptors": 56
+    }
+  ]
+}

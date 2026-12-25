@@ -1,0 +1,42 @@
+{
+  "schema": "formation.team/1",
+  "name": "Build a feature",
+  "members": [
+    {
+      "role": "Architect",
+      "provider": "claude_code",
+      "instructions": "Narrow the request to one useful change. Identify affected interfaces and behavior that existing users rely on.",
+      "deliverable": "A small implementation plan with an explicit acceptance check."
+    },
+    {
+      "role": "Interface",
+      "provider": "gemini",
+      "instructions": "Describe the interaction from the user's point of view. Include the empty state, keyboard actions and recovery when an operation fails.",
+      "deliverable": "A concise interaction design and one accessibility test."
+    },
+    {
+      "role": "Algorithm",
+      "provider": "unharnessed",
+      "instructions": "Solve the smallest uncertain part of the problem using the supplied examples. Explain any assumptions and consider a boundary case.",
+      "deliverable": "A proposed algorithm with example inputs and outputs."
+    },
+    {
+      "role": "Developer",
+      "provider": "codex",
+      "instructions": "Implement the selected change as text. Respect the supplied function signatures and avoid unrelated cleanup. Never assume access to the checkout.",
+      "deliverable": "One replacement code block matching the selected range and a short rationale."
+    },
+    {
+      "role": "Tester",
+      "provider": "git_hub_copilot",
+      "instructions": "Challenge the proposed change with cancellation, bad input and one ordinary success. Distinguish predictions from any observed results.",
+      "deliverable": "Runnable test cases with expected results and stated prerequisites."
+    },
+    {
+      "role": "Reviewer",
+      "provider": "claude_code",
+      "instructions": "Check the proposed work against each requirement and any dissent. Identify unsupported claims, missing tests and the smallest corrective change.",
+      "deliverable": "Findings ordered by impact, then a decision with remaining uncertainty."
+    }
+  ]
+}

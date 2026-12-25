@@ -1,0 +1,230 @@
+//! The private host and replaceable input adapters have different vocabularies.
+//! Device text is data. Only the inherited host channel can present or commit.
+use serde::{Deserialize, Serialize};
+
+pub const VERSION: u8 = 1;
+pub const MAX_FRAME: usize = 16384;
+pub const PREVIEW_SECONDS: u64 = 30;
+pub const MAX_IDLE_SECONDS: u64 = 120;
+pub const LIFE_SECONDS: u64 = 600;
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Surface {
+    Desktop,
+    Voice,
+    AiGlasses,
+    ArGlasses,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    Inspect,
+    Goals,
+    Projects,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Channel {
+    Host,
+    Input,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Frame<T> {
+    pub v: u8,
+    pub session: String,
+    pub seq: u64,
+    pub op: T,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Host {
+    Open {
+        surface: Surface,
+        access: Access,
+        private_output: bool,
+        house: House,
+        idle_seconds: u64,
+    },
+    Present {
+        ticket: String,
+    },
+    Confirm {
+        seal: String,
+    },
+    Cancel,
+    Revoke,
+    Lock,
+    OutputLost,
+    StopWork,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum House {
+    Personal,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Input {
+    pub scope: String,
+    pub intent: Intent,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Intent {
+    /// Exact short commands from a push-to-talk recognizer or text field.
+    Transcript {
+        text: String,
+    },
+    Status,
+    Project,
+    Projects {
+        page: u16,
+    },
+    Goal,
+    Goals {
+        page: u8,
+    },
+    GoalAt {
+        number: u8,
+    },
+    GoalNamed {
+        name: String,
+    },
+    ChooseNamed {
+        name: String,
+    },
+    Verify,
+    Feedback,
+    LastChange,
+    Create {
+        name: String,
+    },
+    Open {
+        name: String,
+    },
+    Rename {
+        name: String,
+    },
+    Add {
+        outcome: String,
+        verify: String,
+    },
+    Choose {
+        number: u8,
+    },
+    Pause,
+    SetGoal {
+        text: String,
+    },
+    SetVerify {
+        text: String,
+    },
+    SetFeedback {
+        text: String,
+    },
+    StopReading,
+    StopWork,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct State {
+    pub scope: String,
+    pub revision: i64,
+    pub goals: u8,
+    /// One-based position. An absent selection says nothing about running jobs.
+    pub selected: Option<u8>,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub label: String,
+    pub text: String,
+    /// Optional navigation on a *read* card. The host can propose this
+    /// separately. A pick never skips permission checks or change review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pick: Option<Intent>,
+}
+
+/// One bounded semantic result. Treat field values as inert, even during readback.
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Card {
+    pub title: String,
+    pub fields: Vec<Part>,
+    pub note: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Event {
+    pub v: u8,
+    pub session: String,
+    pub channel: Channel,
+    pub seq: u64,
+    pub reply: Reply,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Reply {
+    Hello,
+    Opened {
+        state: State,
+    },
+    /// Private text is built again under a fresh lease at presentation time.
+    Ready {
+        ticket: String,
+    },
+    View {
+        card: Card,
+        seal: Option<String>,
+        /// Local CLOCK_BOOTTIME. Hosts discard a queued or displayed card at this time.
+        expires_at_ms: u64,
+    },
+    Saved {
+        state: State,
+        receipt: String,
+        operation: String,
+        replay: bool,
+    },
+    Cleared,
+    StopRequested,
+    NoRun,
+    Rejected {
+        reason: Reason,
+    },
+    Closed {
+        reason: Reason,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    Locked,
+    OutputLost,
+    Revoked,
+    Expired,
+    Invalid,
+    Busy,
+    Unavailable,
+    Stale,
+    Denied,
+    Missing,
+    Ambiguous,
+    Incomplete,
+    Unchanged,
+    Duplicate,
+    Unknown,
+}

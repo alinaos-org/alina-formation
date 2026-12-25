@@ -1,0 +1,4 @@
+[workspace]
+members = ["engine"]
+exclude = ["desktop/tauri"]
+resolver = "3"

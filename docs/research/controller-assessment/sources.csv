@@ -1,0 +1,121 @@
+url,accessed,cited_in
+https://a2a-protocol.org/latest/specification/,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://agentclientprotocol.com/protocol/initialization,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://agentclientprotocol.com/protocol/overview,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://agentclientprotocol.com/protocol/prompt-turn,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://agentclientprotocol.com/protocol/session-setup,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://ai.google.dev/gemini-api/docs/pricing,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/docs/changelog/,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/06-compatibility.md
+https://antigravity.google/docs/cli/acp/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/docs/cli/headless/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/docs/cli/reference/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/docs/ide/extensions/acp/,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/README.md
+https://antigravity.google/docs/plans,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/docs/remote-control/,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/04-market.md
+https://antigravity.google/docs/sdk/authentication/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/docs/sdk/overview/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/download,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://antigravity.google/terms,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://code.claude.com/docs/en/agent-view,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/04-market.md
+https://code.claude.com/docs/en/changelog,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://code.claude.com/docs/en/cli-reference,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://code.claude.com/docs/en/legal-and-compliance,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/README.md
+https://code.claude.com/docs/en/model-config,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://code.claude.com/docs/en/remote-control,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://code.claude.com/docs/en/setup,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://code.visualstudio.com/api/extension-guides/chat,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://code.visualstudio.com/docs/agents/concepts/sessions,2026-12-21,docs/research/controller-assessment/04-market.md | docs/research/controller-assessment/05-architecture.md
+https://coder.com/blog/introducing-coder-agents,2026-12-21,docs/research/controller-assessment/04-market.md
+https://cursor.com/changelog/sdk-release,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://cursor.com/docs/cli/installation,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://cursor.com/downloads,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://cursor.com/terms-of-service,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://developers.openai.com/api/docs/pricing,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://developers.openai.com/blog/mastering-codex-remote-for-engineering,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/04-market.md
+https://developers.openai.com/codex/app-server,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/05-architecture.md
+https://developers.openai.com/codex/sdk,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://developers.openai.com/siwc/token-sharing-open-source,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/README.md
+https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.docker.com/ai/sandboxes/,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://docs.docker.com/engine/security/rootless/,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://docs.docker.com/engine/security/seccomp,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://docs.github.com/en/billing/concepts/product-billing/github-copilot-billing,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.github.com/en/copilot/get-started/plans,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.github.com/en/rest/releases/releases,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://docs.grok.com/build/agents-window/help/account-and-billing/pricing,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.grok.com/build/agents-window/sdk/typescript,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/04-market.md
+https://docs.grok.com/build/cli/headless-scripting,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://docs.openclaw.ai/cli/update,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.RemoteDesktop.html,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://geminicli.com/docs/cli/headless/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://geminicli.com/docs/cli/session-management/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://geminicli.com/docs/get-started/installation/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/agentclientprotocol/acp-tck,2026-12-21,docs/research/controller-assessment/04-market.md | docs/research/controller-assessment/README.md
+https://github.com/agentclientprotocol/acp-tck/blob/main/README.md,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://github.com/agentclientprotocol/registry,2026-12-21,docs/research/controller-assessment/04-market.md | docs/research/controller-assessment/05-architecture.md | docs/research/controller-assessment/06-compatibility.md
+https://github.com/anomalyco/opencode,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/anthropics/claude-agent-sdk-typescript/blob/main/LICENSE.md,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/BloopAI/vibe-kanban/blob/main/README.md,2026-12-21,docs/research/controller-assessment/04-market.md
+https://github.com/coder/agentapi,2026-12-21,docs/research/controller-assessment/04-market.md
+https://github.com/github/copilot-cli,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/github/copilot-cli/blob/main/LICENSE.md,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/github/copilot-sdk,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/google-gemini/gemini-cli,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/happier-dev/happier/blob/dev/README.md,2026-12-21,docs/research/controller-assessment/04-market.md
+https://github.com/manaflow-ai/cmux,2026-12-21,docs/research/controller-assessment/04-market.md
+https://github.com/openai/codex,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/openai/codex/releases,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/06-compatibility.md
+https://github.com/openclaw/openclaw,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://github.com/OrchestratorInc/agent-orchestrator,2026-12-21,docs/research/controller-assessment/04-market.md | docs/research/controller-assessment/README.md
+https://github.com/OrchestratorInc/agent-orchestrator/blob/main/docs/architecture.md,2026-12-21,docs/research/controller-assessment/04-market.md
+https://github.com/pingdotgg/t3code,2026-12-21,docs/research/controller-assessment/04-market.md | docs/research/controller-assessment/README.md
+https://github.com/renovatebot/renovate,2026-12-21,docs/research/controller-assessment/04-market.md
+https://github.com/superset-sh/superset,2026-12-21,docs/research/controller-assessment/04-market.md
+https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://help.openai.com/en/articles/20001276-moving-to-the-new-chatgpt-desktop-app,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://modelcontextprotocol.io/specification/2026-07-28,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://nix.dev/manual/nix/2.31/command-ref/new-cli/nix3-flake-lock,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://nix.dev/manual/nix/2.31/command-ref/new-cli/nix3-profile-rollback,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://openai.com/policies/terms-of-use/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/docs/acp,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/docs/cli/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/docs/config,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/docs/console/go,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/docs/providers,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/docs/sdk/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/docs/server,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opencode.ai/zen,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://opensource.org/license/agpl-3.0,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://platform.claude.com/docs/en/agent-sdk/python,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://platform.claude.com/docs/en/agent-sdk/typescript,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://pypi.org/project/google-antigravity/,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/happier-dev/happier/dev/README.md,2026-12-21,docs/research/controller-assessment/04-market.md
+https://raw.githubusercontent.com/microsoft/copilot-sdk/main/nodejs/src/client.ts,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/microsoft/copilot-sdk/main/nodejs/src/session.ts,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/openai/codex/main/codex-rs/app-server-protocol/schema/json/ClientRequest.json,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/openai/codex/main/codex-rs/app-server-protocol/src/protocol/common.rs,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/openclaw/openclaw/main/docs/gateway/protocol.md,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/openclaw/openclaw/main/docs/gateway/protocol/operator-methods.md,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/openclaw/openclaw/main/docs/gateway/protocol/rpc-session-control.md,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/openclaw/openclaw/main/docs/reference/token-use.md,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://raw.githubusercontent.com/pingdotgg/t3code/main/docs/internals/03_providers.md,2026-12-21,docs/research/controller-assessment/04-market.md
+https://specifications.freedesktop.org/desktop-entry-spec/latest/dbus.html,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://support.claude.com/en/articles/10065433-install-claude-desktop,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://theupdateframework.io/docs/metadata/,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://theupdateframework.io/docs/security/,2026-12-21,docs/research/controller-assessment/06-compatibility.md
+https://www.conductor.build/docs,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://www.conductor.build/docs/api,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/04-market.md
+https://www.conductor.build/docs/api/mcp,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://www.conductor.build/docs/cloud/faq,2026-12-21,docs/research/controller-assessment/03-interfaces.md | docs/research/controller-assessment/04-market.md
+https://www.conductor.build/docs/guides/providers,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://www.conductor.build/terms,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://www.jsonrpc.org/specification,2026-12-21,docs/research/controller-assessment/05-architecture.md
+https://x.ai/legal/terms-of-service,2026-12-21,docs/research/controller-assessment/03-interfaces.md
+https://zed.dev/docs/ai/external-agents,2026-12-21,docs/research/controller-assessment/04-market.md

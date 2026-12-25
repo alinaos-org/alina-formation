@@ -1,0 +1,255 @@
+{
+  "method": "Paired local Qwen trials with eight fixed arithmetic questions per prompt style. The pilot preceded support for the explicit response format. Each entry summarizes one model and one style. No personal ratings.",
+  "pilot": [
+    {
+      "name": "formation-qwen25:latest",
+      "completion": {
+        "hits": 7,
+        "total": 8,
+        "interval": [
+          52,
+          98
+        ]
+      },
+      "median_ms": 954,
+      "p90_ms": 10756,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    },
+    {
+      "name": "formation-qwen3:latest",
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 4972,
+      "p90_ms": 7495,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    }
+  ],
+  "initial": [
+    {
+      "name": "formation-qwen25:latest",
+      "format_requested": false,
+      "truncated": 0,
+      "interrupted": 0,
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 703,
+      "p90_ms": 2485,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    },
+    {
+      "name": "formation-qwen3:latest",
+      "format_requested": false,
+      "truncated": 0,
+      "interrupted": 0,
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 3264,
+      "p90_ms": 7243,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    },
+    {
+      "name": "formation-qwen25:latest",
+      "format_requested": true,
+      "truncated": 0,
+      "interrupted": 0,
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 469,
+      "p90_ms": 929,
+      "integer_checks": {
+        "hits": 6,
+        "total": 8,
+        "interval": [
+          40,
+          93
+        ]
+      },
+      "unscored": 0
+    },
+    {
+      "name": "formation-qwen3:latest",
+      "format_requested": true,
+      "truncated": 0,
+      "interrupted": 0,
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 1634,
+      "p90_ms": 2314,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    }
+  ],
+  "repeat_with_advice": [
+    {
+      "name": "formation-qwen25:latest",
+      "format_requested": false,
+      "truncated": 1,
+      "interrupted": 0,
+      "completion": {
+        "hits": 7,
+        "total": 8,
+        "interval": [
+          52,
+          98
+        ]
+      },
+      "median_ms": 667,
+      "p90_ms": 2621,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    },
+    {
+      "name": "formation-qwen3:latest",
+      "format_requested": false,
+      "truncated": 0,
+      "interrupted": 0,
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 4262,
+      "p90_ms": 6237,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    },
+    {
+      "selected": "formation-qwen25:latest",
+      "alternate": "formation-qwen3:latest",
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 timed pairs with a consistent 20% saving."
+      },
+      "paired": 8
+    },
+    {
+      "name": "formation-qwen25:latest",
+      "format_requested": true,
+      "truncated": 0,
+      "interrupted": 0,
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 408,
+      "p90_ms": 693,
+      "integer_checks": {
+        "hits": 6,
+        "total": 8,
+        "interval": [
+          40,
+          93
+        ]
+      },
+      "unscored": 0
+    },
+    {
+      "name": "formation-qwen3:latest",
+      "format_requested": true,
+      "truncated": 0,
+      "interrupted": 0,
+      "completion": {
+        "hits": 8,
+        "total": 8,
+        "interval": [
+          67,
+          100
+        ]
+      },
+      "median_ms": 1505,
+      "p90_ms": 1715,
+      "integer_checks": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      },
+      "unscored": 8
+    },
+    {
+      "selected": "formation-qwen25:latest",
+      "alternate": "formation-qwen3:latest",
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": "selected",
+        "reason": "8/8 pairs at least 20% faster"
+      },
+      "paired": 8
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Personal, interactive Claude Code only. Never accept a prompt or an OAuth token.
+set -euo pipefail
+umask 077
+base=${XDG_DATA_HOME:-}
+[[ $base == /* ]] || base="$HOME/.local/share"
+profile="$base/formation/claude"
+for dir in "$base/formation" "$profile" "$profile/config" "$profile/work"; do
+  if [[ -L $dir ]]; then echo "Refusing a linked profile." >&2; exit 1; fi
+  mkdir -p -- "$dir"
+  if [[ ! -O $dir || $(stat -c %a "$dir") != 700 ]]; then
+    echo "Formation needs an owner-only directory (0700)." >&2
+    exit 1
+  fi
+done
+cli="$profile/claude"
+if [[ ${1:-} == setup && $# == 2 ]]; then
+  [[ $2 == /* && -f $2 && -x $2 ]] || { echo 'Supply an absolute Claude Code executable path.' >&2; exit 2; }
+  [[ ! -e $cli || -L $cli ]] || { echo "Refusing to replace a regular file." >&2; exit 1; }
+  ln -sfnT -- "$(realpath -- "$2")" "$cli"
+  exit 0
+fi
+[[ $# == 1 ]] || { echo 'Usage: scripts/claude_profile.sh setup /absolute/path/to/claude | login | status | open' >&2; exit 2; }
+[[ -L $cli && -x $cli ]] || { echo 'Run scripts/claude_profile.sh setup /absolute/path/to/claude with an unmodified Claude Code installation.' >&2; exit 1; }
+cd "$profile/work"
+run_client() {
+  env -i HOME="$profile" CLAUDE_CONFIG_DIR="$profile/config" PATH="$PATH" \
+    TERM="${TERM:-xterm}" LANG="${LANG:-C.UTF-8}" "$cli" "$@"
+}
+case "$1" in
+  login) run_client auth login --claudeai ;;
+  status) run_client auth status --text ;;
+  open)
+    run_client auth status --json | python3 -I -c '
+import json,sys
+s=json.load(sys.stdin)
+if not (s.get("loggedIn") is True and s.get("authMethod")=="claude.ai" and s.get("apiProvider")=="firstParty" and s.get("configDirectory")==sys.argv[1]):
+    sys.exit("Use the dedicated Claude Code subscription login first.")' "$profile/config"
+    session=$(cat /proc/sys/kernel/random/uuid)
+    echo 'Check your account and usage in Claude Code before asking one question. Extra usage may cost money.'
+    result=0
+    run_client --safe-mode --tools "" --strict-mcp-config --no-chrome --permission-mode dontAsk --session-id "$session" || result=$?
+    echo "Claude Code session ID for Formation: $session"
+    exit "$result"
+    ;;
+  *) echo 'Unknown command.' >&2; exit 2 ;;
+esac

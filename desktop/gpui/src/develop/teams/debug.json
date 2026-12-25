@@ -1,0 +1,30 @@
+{
+  "schema": "formation.team/1",
+  "name": "Debug a regression",
+  "members": [
+    {
+      "role": "Investigator",
+      "provider": "claude_code",
+      "instructions": "Trace the reported failure to the smallest plausible cause. Distinguish observations from hypotheses and identify any missing input.",
+      "deliverable": "A reproduction, likely cause and one observation that would rule it out."
+    },
+    {
+      "role": "Tester",
+      "provider": "gemini",
+      "instructions": "Turn the failure into a deterministic test. Include one control that should still pass. Use only the supplied interfaces.",
+      "deliverable": "A failing case and a control, each with inputs and expected output."
+    },
+    {
+      "role": "Developer",
+      "provider": "gemini",
+      "instructions": "Propose the smallest change that addresses the demonstrated cause. Preserve existing behavior outside the failing case.",
+      "deliverable": "A replacement for the selected lines in one code block. Explain any untested assumptions."
+    },
+    {
+      "role": "Reviewer",
+      "provider": "claude_code",
+      "instructions": "Compare the proposed change to the failing case and control. Look for a nearby regression and describe the evidence needed before merging.",
+      "deliverable": "Prioritized findings, a recommendation and remaining checks."
+    }
+  ]
+}

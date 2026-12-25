@@ -1,0 +1,9 @@
+{
+  "model": "synthetic-fixture",
+  "input": "Return the temperature change in one line.",
+  "stream": true,
+  "store": false,
+  "max_output_tokens": 64,
+  "tool_choice": "none",
+  "tools": []
+}

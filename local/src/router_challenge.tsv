@@ -1,0 +1,16 @@
+general	Make a packing list for an overnight camping trip.
+general	Give me a reminder schedule to water my plants.
+general	How many minutes are there between 9:15 and 11:45?
+general	Explain why a QR code still works when part of it is covered.
+code	Write a shell script that copies every PDF to a dated folder.
+code	Fix the off-by-one error in the pagination loop.
+code	Review this code and explain the memory leak.
+code	Generate a SQL migration that adds a nullable timestamp.
+writing	Compose a message asking the landlord for a repair date.
+writing	Make the tone of this memo more diplomatic.
+writing	Summarize these customer interviews for our sales team.
+writing	Draft a release announcement for the new Rust client.
+research	Compare the warranties offered by these two suppliers.
+research	Which public datasets measure local air quality?
+research	Find evidence for and against switching to a four-day workweek.
+research	Investigate the seasonal pattern in this table.

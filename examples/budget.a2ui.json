@@ -1,0 +1,22 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "budget-review",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "budget-review",
+      "components": [
+        {"id": "root", "component": "Column", "children": ["heading", "shared", "pause", "recovery"]},
+        {"id": "heading", "component": "Text", "text": "Which tests should we include in the decision?"},
+        {"id": "shared", "component": "CheckBox", "label": "Two agents request the last dollar at once", "value": true},
+        {"id": "pause", "component": "CheckBox", "label": "A provider cannot quote a maximum cost", "value": false},
+        {"id": "recovery", "component": "CheckBox", "label": "A charge is still pending after a restart", "value": false}
+      ]
+    }
+  }
+]

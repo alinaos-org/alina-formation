@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "mix",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_binary(
+    name = "mix.o3",
+    o3 = True,
+    whole_program = True,
+    deps = ["@rattle//library/std"],
+)

@@ -1,0 +1,2311 @@
+{
+  "bootstrap": {
+    "percentiles": [
+      2.5,
+      97.5
+    ],
+    "resamples": 10000,
+    "seed": 53107,
+    "unit": "completed pair"
+  },
+  "development": {
+    "by_first": {
+      "0": {
+        "detector_matches": 64,
+        "fixed": [
+          {
+            "complete": 48,
+            "interrupted": 0,
+            "length": 16,
+            "median_completed_tokens": 237,
+            "median_cutoff_ms": 45087,
+            "median_ms": 21706,
+            "p90_ms": 36780,
+            "starts": 64
+          },
+          {
+            "complete": 47,
+            "interrupted": 0,
+            "length": 17,
+            "median_completed_tokens": 243,
+            "median_cutoff_ms": 32265,
+            "median_ms": 15978,
+            "p90_ms": 25006,
+            "starts": 64
+          }
+        ],
+        "pairs": 64,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 39,
+          "equal": 0,
+          "faster": 31,
+          "gained": 8,
+          "lost": 9,
+          "material_wins": [
+            2,
+            22
+          ],
+          "mean_base_ms": 17153.2,
+          "mean_change_ms": -5096.8,
+          "neither": 8,
+          "percent_change": -29.71,
+          "slower": 8,
+          "timed_pairs": 39
+        }
+      },
+      "1": {
+        "detector_matches": 64,
+        "fixed": [
+          {
+            "complete": 53,
+            "interrupted": 1,
+            "length": 10,
+            "median_completed_tokens": 256,
+            "median_cutoff_ms": 48167,
+            "median_ms": 21404,
+            "p90_ms": 37318,
+            "starts": 64
+          },
+          {
+            "complete": 49,
+            "interrupted": 0,
+            "length": 15,
+            "median_completed_tokens": 221,
+            "median_cutoff_ms": 28754,
+            "median_ms": 12242,
+            "p90_ms": 26749,
+            "starts": 64
+          }
+        ],
+        "pairs": 64,
+        "recovered_rows": [
+          63
+        ],
+        "second_vs_first_model": {
+          "complete_both": 44,
+          "equal": 0,
+          "faster": 36,
+          "gained": 5,
+          "lost": 9,
+          "material_wins": [
+            2,
+            30
+          ],
+          "mean_base_ms": 19101.0,
+          "mean_change_ms": -7939.9,
+          "neither": 6,
+          "percent_change": -41.57,
+          "slower": 8,
+          "timed_pairs": 44
+        }
+      }
+    },
+    "by_reference": {
+      "code": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 14,
+            "interrupted": 0,
+            "length": 2,
+            "median_completed_tokens": 288,
+            "median_cutoff_ms": 56887,
+            "median_ms": 26182,
+            "p90_ms": 34134,
+            "starts": 16
+          },
+          {
+            "complete": 6,
+            "interrupted": 0,
+            "length": 10,
+            "median_completed_tokens": 247,
+            "median_cutoff_ms": 28832,
+            "median_ms": 15150,
+            "p90_ms": 23743,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 6,
+          "equal": 0,
+          "faster": 6,
+          "gained": 0,
+          "lost": 8,
+          "material_wins": [
+            0,
+            3
+          ],
+          "mean_base_ms": 20460.2,
+          "mean_change_ms": -8219.7,
+          "neither": 2,
+          "percent_change": -40.17,
+          "slower": 0,
+          "timed_pairs": 6
+        }
+      },
+      "engineering": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 9,
+            "interrupted": 1,
+            "length": 6,
+            "median_completed_tokens": 443,
+            "median_cutoff_ms": 46380,
+            "median_ms": 32874,
+            "p90_ms": 51160,
+            "starts": 16
+          },
+          {
+            "complete": 12,
+            "interrupted": 0,
+            "length": 4,
+            "median_completed_tokens": 372,
+            "median_cutoff_ms": 30999,
+            "median_ms": 20113,
+            "p90_ms": 24921,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [
+          63
+        ],
+        "second_vs_first_model": {
+          "complete_both": 7,
+          "equal": 0,
+          "faster": 7,
+          "gained": 5,
+          "lost": 2,
+          "material_wins": [
+            0,
+            7
+          ],
+          "mean_base_ms": 30484.4,
+          "mean_change_ms": -13700.7,
+          "neither": 2,
+          "percent_change": -44.94,
+          "slower": 0,
+          "timed_pairs": 7
+        }
+      },
+      "general": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 14,
+            "interrupted": 0,
+            "length": 2,
+            "median_completed_tokens": 289,
+            "median_cutoff_ms": 43039,
+            "median_ms": 19795,
+            "p90_ms": 32196,
+            "starts": 16
+          },
+          {
+            "complete": 15,
+            "interrupted": 0,
+            "length": 1,
+            "median_completed_tokens": 257,
+            "median_cutoff_ms": 30138,
+            "median_ms": 14478,
+            "p90_ms": 18797,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 13,
+          "equal": 0,
+          "faster": 11,
+          "gained": 2,
+          "lost": 1,
+          "material_wins": [
+            1,
+            10
+          ],
+          "mean_base_ms": 18855.7,
+          "mean_change_ms": -6922.9,
+          "neither": 0,
+          "percent_change": -36.72,
+          "slower": 2,
+          "timed_pairs": 13
+        }
+      },
+      "math": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 14,
+            "interrupted": 0,
+            "length": 2,
+            "median_completed_tokens": 224,
+            "median_cutoff_ms": 42743,
+            "median_ms": 23583,
+            "p90_ms": 43585,
+            "starts": 16
+          },
+          {
+            "complete": 10,
+            "interrupted": 0,
+            "length": 6,
+            "median_completed_tokens": 312,
+            "median_cutoff_ms": 31847,
+            "median_ms": 14070,
+            "p90_ms": 25642,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 10,
+          "equal": 0,
+          "faster": 8,
+          "gained": 0,
+          "lost": 4,
+          "material_wins": [
+            0,
+            4
+          ],
+          "mean_base_ms": 18990.7,
+          "mean_change_ms": -4073.8,
+          "neither": 2,
+          "percent_change": -21.45,
+          "slower": 2,
+          "timed_pairs": 10
+        }
+      },
+      "mixed": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 11,
+            "interrupted": 0,
+            "length": 5,
+            "median_completed_tokens": 183,
+            "median_cutoff_ms": 43386,
+            "median_ms": 14543,
+            "p90_ms": 26744,
+            "starts": 16
+          },
+          {
+            "complete": 12,
+            "interrupted": 0,
+            "length": 4,
+            "median_completed_tokens": 68,
+            "median_cutoff_ms": 33745,
+            "median_ms": 4206,
+            "p90_ms": 21436,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 11,
+          "equal": 0,
+          "faster": 11,
+          "gained": 1,
+          "lost": 0,
+          "material_wins": [
+            0,
+            10
+          ],
+          "mean_base_ms": 14246.8,
+          "mean_change_ms": -6635.1,
+          "neither": 4,
+          "percent_change": -46.57,
+          "slower": 0,
+          "timed_pairs": 11
+        }
+      },
+      "planning": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 11,
+            "interrupted": 0,
+            "length": 5,
+            "median_completed_tokens": 346,
+            "median_cutoff_ms": 52882,
+            "median_ms": 31901,
+            "p90_ms": 36780,
+            "starts": 16
+          },
+          {
+            "complete": 12,
+            "interrupted": 0,
+            "length": 4,
+            "median_completed_tokens": 389,
+            "median_cutoff_ms": 33520,
+            "median_ms": 23235,
+            "p90_ms": 27689,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 10,
+          "equal": 0,
+          "faster": 9,
+          "gained": 2,
+          "lost": 1,
+          "material_wins": [
+            0,
+            5
+          ],
+          "mean_base_ms": 27957.5,
+          "mean_change_ms": -9405.9,
+          "neither": 3,
+          "percent_change": -33.64,
+          "slower": 1,
+          "timed_pairs": 10
+        }
+      },
+      "research": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 12,
+            "interrupted": 0,
+            "length": 4,
+            "median_completed_tokens": 219,
+            "median_cutoff_ms": 39891,
+            "median_ms": 15862,
+            "p90_ms": 30100,
+            "starts": 16
+          },
+          {
+            "complete": 13,
+            "interrupted": 0,
+            "length": 3,
+            "median_completed_tokens": 85,
+            "median_cutoff_ms": 27161,
+            "median_ms": 6142,
+            "p90_ms": 25006,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 10,
+          "equal": 0,
+          "faster": 6,
+          "gained": 3,
+          "lost": 2,
+          "material_wins": [
+            1,
+            6
+          ],
+          "mean_base_ms": 15140.4,
+          "mean_change_ms": -6703.9,
+          "neither": 1,
+          "percent_change": -44.28,
+          "slower": 4,
+          "timed_pairs": 10
+        }
+      },
+      "writing": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 16,
+            "interrupted": 0,
+            "length": 0,
+            "median_completed_tokens": 72,
+            "median_cutoff_ms": null,
+            "median_ms": 7858,
+            "p90_ms": 20309,
+            "starts": 16
+          },
+          {
+            "complete": 16,
+            "interrupted": 0,
+            "length": 0,
+            "median_completed_tokens": 115,
+            "median_cutoff_ms": null,
+            "median_ms": 6444,
+            "p90_ms": 11642,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 16,
+          "equal": 0,
+          "faster": 9,
+          "gained": 0,
+          "lost": 0,
+          "material_wins": [
+            2,
+            7
+          ],
+          "mean_base_ms": 9409.1,
+          "mean_change_ms": -2380.5,
+          "neither": 0,
+          "percent_change": -25.3,
+          "slower": 7,
+          "timed_pairs": 16
+        }
+      }
+    },
+    "detector_matches": 128,
+    "fixed": [
+      {
+        "complete": 101,
+        "interrupted": 1,
+        "length": 26,
+        "median_completed_tokens": 242,
+        "median_cutoff_ms": 46471,
+        "median_ms": 21471,
+        "p90_ms": 36780,
+        "starts": 128
+      },
+      {
+        "complete": 96,
+        "interrupted": 0,
+        "length": 32,
+        "median_completed_tokens": 242,
+        "median_cutoff_ms": 30426,
+        "median_ms": 12648,
+        "p90_ms": 25087,
+        "starts": 128
+      }
+    ],
+    "pairs": 128,
+    "recovered_rows": [
+      63
+    ],
+    "second_vs_first_model": {
+      "complete_both": 83,
+      "equal": 0,
+      "faster": 67,
+      "gained": 13,
+      "lost": 18,
+      "material_wins": [
+        4,
+        52
+      ],
+      "mean_base_ms": 18185.8,
+      "mean_change_95pct_ms": [
+        -8203.5,
+        -5061.8
+      ],
+      "mean_change_ms": -6604.0,
+      "neither": 14,
+      "percent_change": -36.31,
+      "slower": 16,
+      "timed_pairs": 83
+    }
+  },
+  "diagnostic": "Post-development descriptive contrast. second_vs_first_model uses model index 1 minus index 0 regardless of display order. material_wins counts pairs at least 20% faster in model list order.",
+  "format": "formation-local-effects/v1",
+  "frozen_leaders": {
+    "code": {
+      "quality": null,
+      "speed": null
+    },
+    "engineering": {
+      "quality": null,
+      "speed": null
+    },
+    "general": {
+      "quality": null,
+      "speed": null
+    },
+    "math": {
+      "quality": null,
+      "speed": null
+    },
+    "mixed": {
+      "quality": null,
+      "speed": null
+    },
+    "planning": {
+      "quality": null,
+      "speed": null
+    },
+    "research": {
+      "quality": null,
+      "speed": null
+    },
+    "writing": {
+      "quality": null,
+      "speed": null
+    }
+  },
+  "frozen_sha256": "189489e7d52db486465e98eab3d4260cfe4d157f4a24a2db3e46b13e4b97ef72",
+  "holdout": {
+    "by_first": {
+      "0": {
+        "detector_matches": 46,
+        "fixed": [
+          {
+            "complete": 44,
+            "interrupted": 0,
+            "length": 20,
+            "median_completed_tokens": 220,
+            "median_cutoff_ms": 43143,
+            "median_ms": 22032,
+            "p90_ms": 40445,
+            "starts": 64
+          },
+          {
+            "complete": 42,
+            "interrupted": 0,
+            "length": 22,
+            "median_completed_tokens": 313,
+            "median_cutoff_ms": 29303,
+            "median_ms": 15811,
+            "p90_ms": 24387,
+            "starts": 64
+          }
+        ],
+        "pairs": 64,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 44,
+              "interrupted": 0,
+              "length": 20,
+              "median_completed_tokens": 220,
+              "median_cutoff_ms": 43143,
+              "median_ms": 22032,
+              "p90_ms": 40445,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 44,
+              "equal": 44,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 22261.2,
+              "mean_change_ms": 0,
+              "neither": 20,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 42,
+              "interrupted": 0,
+              "length": 22,
+              "median_completed_tokens": 313,
+              "median_cutoff_ms": 29303,
+              "median_ms": 15811,
+              "p90_ms": 24387,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 42,
+              "equal": 42,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 14099.5,
+              "mean_change_ms": 0,
+              "neither": 22,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 33,
+          "equal": 0,
+          "faster": 26,
+          "gained": 9,
+          "lost": 11,
+          "material_wins": [
+            2,
+            21
+          ],
+          "mean_base_ms": 19086.1,
+          "mean_change_ms": -5814.4,
+          "neither": 11,
+          "percent_change": -30.46,
+          "slower": 7,
+          "timed_pairs": 33
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 44,
+              "interrupted": 0,
+              "length": 20,
+              "median_completed_tokens": 220,
+              "median_cutoff_ms": 43143,
+              "median_ms": 22032,
+              "p90_ms": 40445,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 44,
+              "equal": 44,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 22261.2,
+              "mean_change_ms": 0,
+              "neither": 20,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 42,
+              "interrupted": 0,
+              "length": 22,
+              "median_completed_tokens": 313,
+              "median_cutoff_ms": 29303,
+              "median_ms": 15811,
+              "p90_ms": 24387,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 42,
+              "equal": 42,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 14099.5,
+              "mean_change_ms": 0,
+              "neither": 22,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "1": {
+        "detector_matches": 56,
+        "fixed": [
+          {
+            "complete": 56,
+            "interrupted": 0,
+            "length": 8,
+            "median_completed_tokens": 231,
+            "median_cutoff_ms": 44836,
+            "median_ms": 19525,
+            "p90_ms": 38965,
+            "starts": 64
+          },
+          {
+            "complete": 50,
+            "interrupted": 0,
+            "length": 14,
+            "median_completed_tokens": 234,
+            "median_cutoff_ms": 28011,
+            "median_ms": 13250,
+            "p90_ms": 26361,
+            "starts": 64
+          }
+        ],
+        "pairs": 64,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 56,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 231,
+              "median_cutoff_ms": 44836,
+              "median_ms": 19525,
+              "p90_ms": 38965,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 56,
+              "equal": 56,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 21835.4,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 50,
+              "interrupted": 0,
+              "length": 14,
+              "median_completed_tokens": 234,
+              "median_cutoff_ms": 28011,
+              "median_ms": 13250,
+              "p90_ms": 26361,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 50,
+              "equal": 50,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 13954.5,
+              "mean_change_ms": 0,
+              "neither": 14,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 45,
+          "equal": 0,
+          "faster": 37,
+          "gained": 5,
+          "lost": 11,
+          "material_wins": [
+            5,
+            30
+          ],
+          "mean_base_ms": 19357.5,
+          "mean_change_ms": -6049.6,
+          "neither": 3,
+          "percent_change": -31.25,
+          "slower": 8,
+          "timed_pairs": 45
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 56,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 231,
+              "median_cutoff_ms": 44836,
+              "median_ms": 19525,
+              "p90_ms": 38965,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 56,
+              "equal": 56,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 21835.4,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 50,
+              "interrupted": 0,
+              "length": 14,
+              "median_completed_tokens": 234,
+              "median_cutoff_ms": 28011,
+              "median_ms": 13250,
+              "p90_ms": 26361,
+              "starts": 64
+            },
+            "vs_fixed": {
+              "complete_both": 50,
+              "equal": 50,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 13954.5,
+              "mean_change_ms": 0,
+              "neither": 14,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      }
+    },
+    "by_reference": {
+      "code": {
+        "detector_matches": 15,
+        "fixed": [
+          {
+            "complete": 11,
+            "interrupted": 0,
+            "length": 5,
+            "median_completed_tokens": 276,
+            "median_cutoff_ms": 46144,
+            "median_ms": 28420,
+            "p90_ms": 38206,
+            "starts": 16
+          },
+          {
+            "complete": 8,
+            "interrupted": 0,
+            "length": 8,
+            "median_completed_tokens": 355,
+            "median_cutoff_ms": 28167,
+            "median_ms": 17177,
+            "p90_ms": 32089,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 11,
+              "interrupted": 0,
+              "length": 5,
+              "median_completed_tokens": 276,
+              "median_cutoff_ms": 46144,
+              "median_ms": 28420,
+              "p90_ms": 38206,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 11,
+              "equal": 11,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 27000.5,
+              "mean_change_ms": 0,
+              "neither": 5,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 8,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 355,
+              "median_cutoff_ms": 28167,
+              "median_ms": 17177,
+              "p90_ms": 32089,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 8,
+              "equal": 8,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 18284.8,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 5,
+          "equal": 0,
+          "faster": 4,
+          "gained": 3,
+          "lost": 6,
+          "material_wins": [
+            0,
+            3
+          ],
+          "mean_base_ms": 19699.8,
+          "mean_change_ms": -3110.6,
+          "neither": 2,
+          "percent_change": -15.79,
+          "slower": 1,
+          "timed_pairs": 5
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 11,
+              "interrupted": 0,
+              "length": 5,
+              "median_completed_tokens": 276,
+              "median_cutoff_ms": 46144,
+              "median_ms": 28420,
+              "p90_ms": 38206,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 11,
+              "equal": 11,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 27000.5,
+              "mean_change_ms": 0,
+              "neither": 5,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 8,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 355,
+              "median_cutoff_ms": 28167,
+              "median_ms": 17177,
+              "p90_ms": 32089,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 8,
+              "equal": 8,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 18284.8,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "engineering": {
+        "detector_matches": 10,
+        "fixed": [
+          {
+            "complete": 10,
+            "interrupted": 0,
+            "length": 6,
+            "median_completed_tokens": 317,
+            "median_cutoff_ms": 42780,
+            "median_ms": 31990,
+            "p90_ms": 44045,
+            "starts": 16
+          },
+          {
+            "complete": 9,
+            "interrupted": 0,
+            "length": 7,
+            "median_completed_tokens": 340,
+            "median_cutoff_ms": 28901,
+            "median_ms": 16324,
+            "p90_ms": 30102,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 10,
+              "interrupted": 0,
+              "length": 6,
+              "median_completed_tokens": 317,
+              "median_cutoff_ms": 42780,
+              "median_ms": 31990,
+              "p90_ms": 44045,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 10,
+              "equal": 10,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 30336.4,
+              "mean_change_ms": 0,
+              "neither": 6,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 9,
+              "interrupted": 0,
+              "length": 7,
+              "median_completed_tokens": 340,
+              "median_cutoff_ms": 28901,
+              "median_ms": 16324,
+              "p90_ms": 30102,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 9,
+              "equal": 9,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 16848.3,
+              "mean_change_ms": 0,
+              "neither": 7,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 6,
+          "equal": 0,
+          "faster": 5,
+          "gained": 3,
+          "lost": 4,
+          "material_wins": [
+            0,
+            5
+          ],
+          "mean_base_ms": 27875.2,
+          "mean_change_ms": -10192.2,
+          "neither": 3,
+          "percent_change": -36.56,
+          "slower": 1,
+          "timed_pairs": 6
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 10,
+              "interrupted": 0,
+              "length": 6,
+              "median_completed_tokens": 317,
+              "median_cutoff_ms": 42780,
+              "median_ms": 31990,
+              "p90_ms": 44045,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 10,
+              "equal": 10,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 30336.4,
+              "mean_change_ms": 0,
+              "neither": 6,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 9,
+              "interrupted": 0,
+              "length": 7,
+              "median_completed_tokens": 340,
+              "median_cutoff_ms": 28901,
+              "median_ms": 16324,
+              "p90_ms": 30102,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 9,
+              "equal": 9,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 16848.3,
+              "mean_change_ms": 0,
+              "neither": 7,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "general": {
+        "detector_matches": 16,
+        "fixed": [
+          {
+            "complete": 16,
+            "interrupted": 0,
+            "length": 0,
+            "median_completed_tokens": 242,
+            "median_cutoff_ms": null,
+            "median_ms": 22194,
+            "p90_ms": 31652,
+            "starts": 16
+          },
+          {
+            "complete": 14,
+            "interrupted": 0,
+            "length": 2,
+            "median_completed_tokens": 296,
+            "median_cutoff_ms": 26982,
+            "median_ms": 14559,
+            "p90_ms": 22942,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 16,
+              "interrupted": 0,
+              "length": 0,
+              "median_completed_tokens": 242,
+              "median_cutoff_ms": null,
+              "median_ms": 22194,
+              "p90_ms": 31652,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 16,
+              "equal": 16,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 21249.2,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 14,
+              "interrupted": 0,
+              "length": 2,
+              "median_completed_tokens": 296,
+              "median_cutoff_ms": 26982,
+              "median_ms": 14559,
+              "p90_ms": 22942,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 14,
+              "equal": 14,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 14490.3,
+              "mean_change_ms": 0,
+              "neither": 2,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 14,
+          "equal": 0,
+          "faster": 12,
+          "gained": 0,
+          "lost": 2,
+          "material_wins": [
+            1,
+            7
+          ],
+          "mean_base_ms": 19135.1,
+          "mean_change_ms": -4644.8,
+          "neither": 0,
+          "percent_change": -24.27,
+          "slower": 2,
+          "timed_pairs": 14
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 16,
+              "interrupted": 0,
+              "length": 0,
+              "median_completed_tokens": 242,
+              "median_cutoff_ms": null,
+              "median_ms": 22194,
+              "p90_ms": 31652,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 16,
+              "equal": 16,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 21249.2,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 14,
+              "interrupted": 0,
+              "length": 2,
+              "median_completed_tokens": 296,
+              "median_cutoff_ms": 26982,
+              "median_ms": 14559,
+              "p90_ms": 22942,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 14,
+              "equal": 14,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 14490.3,
+              "mean_change_ms": 0,
+              "neither": 2,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "math": {
+        "detector_matches": 10,
+        "fixed": [
+          {
+            "complete": 15,
+            "interrupted": 0,
+            "length": 1,
+            "median_completed_tokens": 280,
+            "median_cutoff_ms": 49252,
+            "median_ms": 21713,
+            "p90_ms": 47956,
+            "starts": 16
+          },
+          {
+            "complete": 13,
+            "interrupted": 0,
+            "length": 3,
+            "median_completed_tokens": 330,
+            "median_cutoff_ms": 33509,
+            "median_ms": 17401,
+            "p90_ms": 28691,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 15,
+              "interrupted": 0,
+              "length": 1,
+              "median_completed_tokens": 280,
+              "median_cutoff_ms": 49252,
+              "median_ms": 21713,
+              "p90_ms": 47956,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 15,
+              "equal": 15,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 29169.7,
+              "mean_change_ms": 0,
+              "neither": 1,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 13,
+              "interrupted": 0,
+              "length": 3,
+              "median_completed_tokens": 330,
+              "median_cutoff_ms": 33509,
+              "median_ms": 17401,
+              "p90_ms": 28691,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 13,
+              "equal": 13,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 20375.5,
+              "mean_change_ms": 0,
+              "neither": 3,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 13,
+          "equal": 0,
+          "faster": 11,
+          "gained": 0,
+          "lost": 2,
+          "material_wins": [
+            0,
+            8
+          ],
+          "mean_base_ms": 28513.8,
+          "mean_change_ms": -8138.3,
+          "neither": 1,
+          "percent_change": -28.54,
+          "slower": 2,
+          "timed_pairs": 13
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 15,
+              "interrupted": 0,
+              "length": 1,
+              "median_completed_tokens": 280,
+              "median_cutoff_ms": 49252,
+              "median_ms": 21713,
+              "p90_ms": 47956,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 15,
+              "equal": 15,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 29169.7,
+              "mean_change_ms": 0,
+              "neither": 1,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 13,
+              "interrupted": 0,
+              "length": 3,
+              "median_completed_tokens": 330,
+              "median_cutoff_ms": 33509,
+              "median_ms": 17401,
+              "p90_ms": 28691,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 13,
+              "equal": 13,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 20375.5,
+              "mean_change_ms": 0,
+              "neither": 3,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "mixed": {
+        "detector_matches": 11,
+        "fixed": [
+          {
+            "complete": 12,
+            "interrupted": 0,
+            "length": 4,
+            "median_completed_tokens": 169,
+            "median_cutoff_ms": 43133,
+            "median_ms": 12746,
+            "p90_ms": 29348,
+            "starts": 16
+          },
+          {
+            "complete": 12,
+            "interrupted": 0,
+            "length": 4,
+            "median_completed_tokens": 115,
+            "median_cutoff_ms": 31259,
+            "median_ms": 6779,
+            "p90_ms": 15479,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 12,
+              "interrupted": 0,
+              "length": 4,
+              "median_completed_tokens": 169,
+              "median_cutoff_ms": 43133,
+              "median_ms": 12746,
+              "p90_ms": 29348,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 12,
+              "equal": 12,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 16151.4,
+              "mean_change_ms": 0,
+              "neither": 4,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 12,
+              "interrupted": 0,
+              "length": 4,
+              "median_completed_tokens": 115,
+              "median_cutoff_ms": 31259,
+              "median_ms": 6779,
+              "p90_ms": 15479,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 12,
+              "equal": 12,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 8008.7,
+              "mean_change_ms": 0,
+              "neither": 4,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 11,
+          "equal": 0,
+          "faster": 8,
+          "gained": 1,
+          "lost": 1,
+          "material_wins": [
+            2,
+            8
+          ],
+          "mean_base_ms": 15123.6,
+          "mean_change_ms": -6677.2,
+          "neither": 3,
+          "percent_change": -44.15,
+          "slower": 3,
+          "timed_pairs": 11
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 12,
+              "interrupted": 0,
+              "length": 4,
+              "median_completed_tokens": 169,
+              "median_cutoff_ms": 43133,
+              "median_ms": 12746,
+              "p90_ms": 29348,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 12,
+              "equal": 12,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 16151.4,
+              "mean_change_ms": 0,
+              "neither": 4,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 12,
+              "interrupted": 0,
+              "length": 4,
+              "median_completed_tokens": 115,
+              "median_cutoff_ms": 31259,
+              "median_ms": 6779,
+              "p90_ms": 15479,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 12,
+              "equal": 12,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 8008.7,
+              "mean_change_ms": 0,
+              "neither": 4,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "planning": {
+        "detector_matches": 12,
+        "fixed": [
+          {
+            "complete": 8,
+            "interrupted": 0,
+            "length": 8,
+            "median_completed_tokens": 230,
+            "median_cutoff_ms": 46925,
+            "median_ms": 23147,
+            "p90_ms": 49831,
+            "starts": 16
+          },
+          {
+            "complete": 8,
+            "interrupted": 0,
+            "length": 8,
+            "median_completed_tokens": 347,
+            "median_cutoff_ms": 28980,
+            "median_ms": 19817,
+            "p90_ms": 26361,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 8,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 230,
+              "median_cutoff_ms": 46925,
+              "median_ms": 23147,
+              "p90_ms": 49831,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 8,
+              "equal": 8,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 26020.6,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 8,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 347,
+              "median_cutoff_ms": 28980,
+              "median_ms": 19817,
+              "p90_ms": 26361,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 8,
+              "equal": 8,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 17880.5,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 5,
+          "equal": 0,
+          "faster": 5,
+          "gained": 3,
+          "lost": 3,
+          "material_wins": [
+            0,
+            4
+          ],
+          "mean_base_ms": 21608.2,
+          "mean_change_ms": -6776,
+          "neither": 5,
+          "percent_change": -31.36,
+          "slower": 0,
+          "timed_pairs": 5
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 8,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 230,
+              "median_cutoff_ms": 46925,
+              "median_ms": 23147,
+              "p90_ms": 49831,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 8,
+              "equal": 8,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 26020.6,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 8,
+              "interrupted": 0,
+              "length": 8,
+              "median_completed_tokens": 347,
+              "median_cutoff_ms": 28980,
+              "median_ms": 19817,
+              "p90_ms": 26361,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 8,
+              "equal": 8,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 17880.5,
+              "mean_change_ms": 0,
+              "neither": 8,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "research": {
+        "detector_matches": 13,
+        "fixed": [
+          {
+            "complete": 12,
+            "interrupted": 0,
+            "length": 4,
+            "median_completed_tokens": 256,
+            "median_cutoff_ms": 38020,
+            "median_ms": 18264,
+            "p90_ms": 36992,
+            "starts": 16
+          },
+          {
+            "complete": 15,
+            "interrupted": 0,
+            "length": 1,
+            "median_completed_tokens": 135,
+            "median_cutoff_ms": 27221,
+            "median_ms": 8772,
+            "p90_ms": 20254,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 12,
+              "interrupted": 0,
+              "length": 4,
+              "median_completed_tokens": 256,
+              "median_cutoff_ms": 38020,
+              "median_ms": 18264,
+              "p90_ms": 36992,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 12,
+              "equal": 12,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 20027,
+              "mean_change_ms": 0,
+              "neither": 4,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 15,
+              "interrupted": 0,
+              "length": 1,
+              "median_completed_tokens": 135,
+              "median_cutoff_ms": 27221,
+              "median_ms": 8772,
+              "p90_ms": 20254,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 15,
+              "equal": 15,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 11008,
+              "mean_change_ms": 0,
+              "neither": 1,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 11,
+          "equal": 0,
+          "faster": 10,
+          "gained": 4,
+          "lost": 1,
+          "material_wins": [
+            0,
+            9
+          ],
+          "mean_base_ms": 17709,
+          "mean_change_ms": -9256.1,
+          "neither": 0,
+          "percent_change": -52.27,
+          "slower": 1,
+          "timed_pairs": 11
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 12,
+              "interrupted": 0,
+              "length": 4,
+              "median_completed_tokens": 256,
+              "median_cutoff_ms": 38020,
+              "median_ms": 18264,
+              "p90_ms": 36992,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 12,
+              "equal": 12,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 20027,
+              "mean_change_ms": 0,
+              "neither": 4,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 15,
+              "interrupted": 0,
+              "length": 1,
+              "median_completed_tokens": 135,
+              "median_cutoff_ms": 27221,
+              "median_ms": 8772,
+              "p90_ms": 20254,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 15,
+              "equal": 15,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 11008,
+              "mean_change_ms": 0,
+              "neither": 1,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      },
+      "writing": {
+        "detector_matches": 15,
+        "fixed": [
+          {
+            "complete": 16,
+            "interrupted": 0,
+            "length": 0,
+            "median_completed_tokens": 102,
+            "median_cutoff_ms": null,
+            "median_ms": 8979,
+            "p90_ms": 22705,
+            "starts": 16
+          },
+          {
+            "complete": 13,
+            "interrupted": 0,
+            "length": 3,
+            "median_completed_tokens": 137,
+            "median_cutoff_ms": 24621,
+            "median_ms": 8298,
+            "p90_ms": 16153,
+            "starts": 16
+          }
+        ],
+        "pairs": 16,
+        "quality": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 16,
+              "interrupted": 0,
+              "length": 0,
+              "median_completed_tokens": 102,
+              "median_cutoff_ms": null,
+              "median_ms": 8979,
+              "p90_ms": 22705,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 16,
+              "equal": 16,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 11379,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 13,
+              "interrupted": 0,
+              "length": 3,
+              "median_completed_tokens": 137,
+              "median_cutoff_ms": 24621,
+              "median_ms": 8298,
+              "p90_ms": 16153,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 13,
+              "equal": 13,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 9229.2,
+              "mean_change_ms": 0,
+              "neither": 3,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ],
+        "recovered_rows": [],
+        "second_vs_first_model": {
+          "complete_both": 13,
+          "equal": 0,
+          "faster": 8,
+          "gained": 0,
+          "lost": 3,
+          "material_wins": [
+            4,
+            7
+          ],
+          "mean_base_ms": 9800.6,
+          "mean_change_ms": -571.5,
+          "neither": 0,
+          "percent_change": -5.83,
+          "slower": 5,
+          "timed_pairs": 13
+        },
+        "speed": [
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 16,
+              "interrupted": 0,
+              "length": 0,
+              "median_completed_tokens": 102,
+              "median_cutoff_ms": null,
+              "median_ms": 8979,
+              "p90_ms": 22705,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 16,
+              "equal": 16,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 11379,
+              "mean_change_ms": 0,
+              "neither": 0,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          },
+          {
+            "changes": 0,
+            "coverage": 0,
+            "selected": {
+              "complete": 13,
+              "interrupted": 0,
+              "length": 3,
+              "median_completed_tokens": 137,
+              "median_cutoff_ms": 24621,
+              "median_ms": 8298,
+              "p90_ms": 16153,
+              "starts": 16
+            },
+            "vs_fixed": {
+              "complete_both": 13,
+              "equal": 13,
+              "faster": 0,
+              "gained": 0,
+              "lost": 0,
+              "mean_base_ms": 9229.2,
+              "mean_change_ms": 0,
+              "neither": 3,
+              "percent_change": 0.0,
+              "slower": 0
+            }
+          }
+        ]
+      }
+    },
+    "detector_matches": 102,
+    "fixed": [
+      {
+        "complete": 100,
+        "interrupted": 0,
+        "length": 28,
+        "median_completed_tokens": 227,
+        "median_cutoff_ms": 43892,
+        "median_ms": 21055,
+        "p90_ms": 38965,
+        "starts": 128
+      },
+      {
+        "complete": 92,
+        "interrupted": 0,
+        "length": 36,
+        "median_completed_tokens": 268,
+        "median_cutoff_ms": 28642,
+        "median_ms": 13450,
+        "p90_ms": 25370,
+        "starts": 128
+      }
+    ],
+    "pairs": 128,
+    "quality": [
+      {
+        "changed_only": {
+          "complete_both": 0,
+          "equal": 0,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": null,
+          "mean_change_95pct_ms": null,
+          "mean_change_ms": null,
+          "neither": 0,
+          "percent_change": null,
+          "slower": 0
+        },
+        "changed_rows": [],
+        "changes": 0,
+        "coverage": 0,
+        "selected": {
+          "complete": 100,
+          "interrupted": 0,
+          "length": 28,
+          "median_completed_tokens": 227,
+          "median_cutoff_ms": 43892,
+          "median_ms": 21055,
+          "p90_ms": 38965,
+          "starts": 128
+        },
+        "vs_fixed": {
+          "complete_both": 100,
+          "equal": 100,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 22022.7,
+          "mean_change_95pct_ms": [
+            0.0,
+            0.0
+          ],
+          "mean_change_ms": 0,
+          "neither": 28,
+          "percent_change": 0.0,
+          "slower": 0
+        }
+      },
+      {
+        "changed_only": {
+          "complete_both": 0,
+          "equal": 0,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": null,
+          "mean_change_95pct_ms": null,
+          "mean_change_ms": null,
+          "neither": 0,
+          "percent_change": null,
+          "slower": 0
+        },
+        "changed_rows": [],
+        "changes": 0,
+        "coverage": 0,
+        "selected": {
+          "complete": 92,
+          "interrupted": 0,
+          "length": 36,
+          "median_completed_tokens": 268,
+          "median_cutoff_ms": 28642,
+          "median_ms": 13450,
+          "p90_ms": 25370,
+          "starts": 128
+        },
+        "vs_fixed": {
+          "complete_both": 92,
+          "equal": 92,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 14020.7,
+          "mean_change_95pct_ms": [
+            0.0,
+            0.0
+          ],
+          "mean_change_ms": 0,
+          "neither": 36,
+          "percent_change": 0.0,
+          "slower": 0
+        }
+      }
+    ],
+    "recovered_rows": [],
+    "second_vs_first_model": {
+      "complete_both": 78,
+      "equal": 0,
+      "faster": 63,
+      "gained": 14,
+      "lost": 22,
+      "material_wins": [
+        7,
+        51
+      ],
+      "mean_base_ms": 19242.7,
+      "mean_change_95pct_ms": [
+        -7608.4,
+        -4318.0
+      ],
+      "mean_change_ms": -5950.1,
+      "neither": 14,
+      "percent_change": -30.92,
+      "slower": 15,
+      "timed_pairs": 78
+    },
+    "speed": [
+      {
+        "changed_only": {
+          "complete_both": 0,
+          "equal": 0,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": null,
+          "mean_change_95pct_ms": null,
+          "mean_change_ms": null,
+          "neither": 0,
+          "percent_change": null,
+          "slower": 0
+        },
+        "changed_rows": [],
+        "changes": 0,
+        "coverage": 0,
+        "selected": {
+          "complete": 100,
+          "interrupted": 0,
+          "length": 28,
+          "median_completed_tokens": 227,
+          "median_cutoff_ms": 43892,
+          "median_ms": 21055,
+          "p90_ms": 38965,
+          "starts": 128
+        },
+        "vs_fixed": {
+          "complete_both": 100,
+          "equal": 100,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 22022.7,
+          "mean_change_95pct_ms": [
+            0.0,
+            0.0
+          ],
+          "mean_change_ms": 0,
+          "neither": 28,
+          "percent_change": 0.0,
+          "slower": 0
+        }
+      },
+      {
+        "changed_only": {
+          "complete_both": 0,
+          "equal": 0,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": null,
+          "mean_change_95pct_ms": null,
+          "mean_change_ms": null,
+          "neither": 0,
+          "percent_change": null,
+          "slower": 0
+        },
+        "changed_rows": [],
+        "changes": 0,
+        "coverage": 0,
+        "selected": {
+          "complete": 92,
+          "interrupted": 0,
+          "length": 36,
+          "median_completed_tokens": 268,
+          "median_cutoff_ms": 28642,
+          "median_ms": 13450,
+          "p90_ms": 25370,
+          "starts": 128
+        },
+        "vs_fixed": {
+          "complete_both": 92,
+          "equal": 92,
+          "faster": 0,
+          "gained": 0,
+          "lost": 0,
+          "mean_base_ms": 14020.7,
+          "mean_change_95pct_ms": [
+            0.0,
+            0.0
+          ],
+          "mean_change_ms": 0,
+          "neither": 36,
+          "percent_change": 0.0,
+          "slower": 0
+        }
+      }
+    ]
+  },
+  "models": [
+    {
+      "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c",
+      "name": "formation-qwen3:latest"
+    },
+    {
+      "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e",
+      "name": "formation-qwen25:latest"
+    }
+  ],
+  "note": "Real simultaneous local comparisons. Model order applies to fixed and both baseline arrays. Signed differences are policy minus fixed. Negative times favor the policy. No quality ratings were supplied.",
+  "timings_sha256": "6d8b3bf1479fd7890ed642a366e9a6bda0b1c6963c8116cc2a11ff106d0aa58b",
+  "wall_ms": 7208493
+}

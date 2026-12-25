@@ -1,0 +1,38 @@
+{
+  "schema": "formation.rattle-feedback-plan/1",
+  "fixed_before_new_timings": true,
+  "question": "When feedback protects early matches and short records, which of the existing Rattle implementations remains eligible for the long-scan goal?",
+  "scope": "A controlled within-Rattle experiment using the same verified search artifact. The alternative with the best prior result is known. This is a new check on an amended requirement and fresh synthetic shapes on the same machine. It does not compare against Rust.",
+  "revision_one": {
+    "outcome": "Speed up long delimiter searches\nReturn the first matching byte or prove absence.",
+    "verify": "Beat scalar Rattle by at least 5% on each long scan. Use 21 paired batches, the upper time ratio and a 200 KiB limit on the complete executable. Check correctness separately.",
+    "workload": "kernel",
+    "feedback": ""
+  },
+  "feedback": "Also protect early matches and short records. Reject any candidate whose upper time ratio exceeds 105% of scalar on even one control. Use fresh inputs before choosing.",
+  "source_evidence": "108041ef36fd136717796804806b1b0060d8eab69da0e61cd55866e3106f4ef2",
+  "reference": "scalar",
+  "candidates": ["wide", "hybrid"],
+  "warmups": 2,
+  "pairs": 21,
+  "upper_percentile": 97.5,
+  "bootstrap_replicates": 4000,
+  "seed": 742039,
+  "minimum_gain_basis_points": 500,
+  "max_control_ratio_bp": 10500,
+  "artifact_bytes_cap": 204800,
+  "record_fields": ["label", "size_bytes", "first_delimiter_or_size", "iterations"],
+  "development": "Reuse only the earlier long development shapes and controls to choose one candidate. Require every upper long ratio at most 0.95 and every upper control ratio at most 1.05. Break ties by the sum of median paired long ratios, then plan order. The earlier long-only choice was wide. The revised choice is predicted to be hybrid.",
+  "fresh_long": [
+    ["two-kib-end", 2048, 2047, 50000],
+    ["sixteen-kib-interior", 16384, 12487, 8000],
+    ["thirty-two-kib-absent", 32768, 32768, 3200]
+  ],
+  "fresh_controls": [
+    ["small-first", 12, 0, 3000000],
+    ["small-absent", 22, 22, 1500000],
+    ["three-kib-first", 3072, 0, 3000000]
+  ],
+  "confirmation": "Compare the frozen candidate and scalar on all six fresh shapes in order with seed plus index. Use the same paired upper endpoint as the original study, including the control comparisons. Keep scalar unless every correctness, size, gain and control check passes. No retry with another candidate or modified threshold. Report all six outcomes even if one fails. No additional confirmation budget once the selected candidate has been tested.",
+  "limits": "Local whole-process CPU timing with repeated synthetic bytes. The rule uses a per-shape descriptive bootstrap upper endpoint. It is not a simultaneous confidence guarantee. No extrapolation to application latency or other CPUs."
+}

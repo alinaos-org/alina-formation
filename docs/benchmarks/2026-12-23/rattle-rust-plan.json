@@ -1,0 +1,59 @@
+{
+  "schema": "formation.rattle-rust-plan/1",
+  "question": "Should a verified Rattle delimiter search replace optimized Rust memchr on the same variable-length batches?",
+  "fixed_before_first_batch_timing": true,
+  "incumbent": "rust",
+  "challenger": "rattle",
+  "variants": [
+    "wide",
+    "lead"
+  ],
+  "warmups": 2,
+  "repetitions": 21,
+  "bootstrap_replicates": 4000,
+  "upper_percentile": 97.5,
+  "minimum_gain_bp": 500,
+  "max_binary_bytes": 524288,
+  "seed": 80124763,
+  "parameters": [
+    "distribution",
+    "development_rows",
+    "confirmation_rows",
+    "iterations"
+  ],
+  "batches": [
+    [
+      "front",
+      157,
+      181,
+      20000
+    ],
+    [
+      "short",
+      211,
+      227,
+      15000
+    ],
+    [
+      "mixed",
+      173,
+      197,
+      4500
+    ],
+    [
+      "long",
+      55,
+      61,
+      1900
+    ]
+  ],
+  "distributions": {
+    "front": "1..512 bytes, 85 percent first-byte matches, remainder among first eight bytes.",
+    "short": "0..63 bytes, 30 percent missing, remainder uniform first match.",
+    "mixed": "0..63 with probability .55, 64..1023 with probability .35, 1024..8192 otherwise. 10 percent first, 25 percent missing, remainder uniform.",
+    "long": "1024..8192 bytes, 40 percent missing, remainder in final quarter.",
+    "content": "Deterministic synthetic printable ASCII with repeated delimiters. Offset supplied by independent Python bytes.find. Both programs use identical driver code and reject wrong outputs during timing."
+  },
+  "selection": "For each profile, select the lower median batch time per language on development. Freeze both choices before any confirmation timings. Compare only those two on fresh rows of the same profile. Recommend a Rattle trial for this profile only if the upper 97.5 percentile bootstrap endpoint of the median paired time ratio is at most .95, both binaries fit the cap, both pass independent checks, and both Rattle builds have verdicts. Do not infer a universal switch or deployment eligibility.",
+  "scope": "Synthetic data, one host and CPU, whole process including startup and checking. Variable-length cases repeat within a batch. Binary length is not memory use. Memory reported separately as sampled Linux proportional set size."
+}

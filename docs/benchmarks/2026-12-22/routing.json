@@ -1,0 +1,2676 @@
+{
+  "classification": [
+    {
+      "class_order": [
+        "general",
+        "code",
+        "writing",
+        "research",
+        "engineering",
+        "math",
+        "planning",
+        "mixed"
+      ],
+      "coarse": 92,
+      "errors": [
+        [
+          3,
+          "code",
+          "general"
+        ],
+        [
+          4,
+          "code",
+          "general"
+        ],
+        [
+          5,
+          "code",
+          "general"
+        ],
+        [
+          6,
+          "code",
+          "general"
+        ],
+        [
+          7,
+          "code",
+          "general"
+        ],
+        [
+          8,
+          "code",
+          "general"
+        ],
+        [
+          10,
+          "code",
+          "general"
+        ],
+        [
+          12,
+          "code",
+          "general"
+        ],
+        [
+          13,
+          "code",
+          "general"
+        ],
+        [
+          16,
+          "code",
+          "general"
+        ],
+        [
+          18,
+          "research",
+          "general"
+        ],
+        [
+          21,
+          "research",
+          "general"
+        ],
+        [
+          24,
+          "research",
+          "general"
+        ],
+        [
+          26,
+          "research",
+          "general"
+        ],
+        [
+          27,
+          "research",
+          "general"
+        ],
+        [
+          28,
+          "research",
+          "general"
+        ],
+        [
+          31,
+          "research",
+          "general"
+        ],
+        [
+          33,
+          "writing",
+          "general"
+        ],
+        [
+          34,
+          "writing",
+          "general"
+        ],
+        [
+          35,
+          "writing",
+          "general"
+        ],
+        [
+          36,
+          "writing",
+          "general"
+        ],
+        [
+          37,
+          "writing",
+          "general"
+        ],
+        [
+          39,
+          "writing",
+          "general"
+        ],
+        [
+          42,
+          "writing",
+          "general"
+        ],
+        [
+          44,
+          "writing",
+          "general"
+        ],
+        [
+          47,
+          "writing",
+          "code"
+        ],
+        [
+          48,
+          "writing",
+          "general"
+        ],
+        [
+          49,
+          "engineering",
+          "general"
+        ],
+        [
+          50,
+          "engineering",
+          "general"
+        ],
+        [
+          51,
+          "engineering",
+          "general"
+        ],
+        [
+          52,
+          "engineering",
+          "general"
+        ],
+        [
+          53,
+          "engineering",
+          "general"
+        ],
+        [
+          54,
+          "engineering",
+          "general"
+        ],
+        [
+          55,
+          "engineering",
+          "general"
+        ],
+        [
+          56,
+          "engineering",
+          "general"
+        ],
+        [
+          57,
+          "engineering",
+          "general"
+        ],
+        [
+          58,
+          "engineering",
+          "general"
+        ],
+        [
+          59,
+          "engineering",
+          "general"
+        ],
+        [
+          60,
+          "engineering",
+          "general"
+        ],
+        [
+          61,
+          "engineering",
+          "general"
+        ],
+        [
+          62,
+          "engineering",
+          "general"
+        ],
+        [
+          63,
+          "engineering",
+          "general"
+        ],
+        [
+          64,
+          "engineering",
+          "general"
+        ],
+        [
+          65,
+          "math",
+          "general"
+        ],
+        [
+          66,
+          "math",
+          "general"
+        ],
+        [
+          67,
+          "math",
+          "general"
+        ],
+        [
+          68,
+          "math",
+          "general"
+        ],
+        [
+          69,
+          "math",
+          "general"
+        ],
+        [
+          70,
+          "math",
+          "general"
+        ],
+        [
+          71,
+          "math",
+          "general"
+        ],
+        [
+          72,
+          "math",
+          "general"
+        ],
+        [
+          73,
+          "math",
+          "general"
+        ],
+        [
+          74,
+          "math",
+          "general"
+        ],
+        [
+          75,
+          "math",
+          "general"
+        ],
+        [
+          76,
+          "math",
+          "general"
+        ],
+        [
+          77,
+          "math",
+          "general"
+        ],
+        [
+          78,
+          "math",
+          "general"
+        ],
+        [
+          79,
+          "math",
+          "general"
+        ],
+        [
+          80,
+          "math",
+          "general"
+        ],
+        [
+          81,
+          "planning",
+          "general"
+        ],
+        [
+          82,
+          "planning",
+          "general"
+        ],
+        [
+          83,
+          "planning",
+          "general"
+        ],
+        [
+          84,
+          "planning",
+          "general"
+        ],
+        [
+          85,
+          "planning",
+          "general"
+        ],
+        [
+          86,
+          "planning",
+          "general"
+        ],
+        [
+          87,
+          "planning",
+          "general"
+        ],
+        [
+          88,
+          "planning",
+          "general"
+        ],
+        [
+          89,
+          "planning",
+          "general"
+        ],
+        [
+          90,
+          "planning",
+          "general"
+        ],
+        [
+          91,
+          "planning",
+          "general"
+        ],
+        [
+          92,
+          "planning",
+          "general"
+        ],
+        [
+          93,
+          "planning",
+          "general"
+        ],
+        [
+          94,
+          "planning",
+          "general"
+        ],
+        [
+          95,
+          "planning",
+          "general"
+        ],
+        [
+          96,
+          "planning",
+          "general"
+        ],
+        [
+          97,
+          "mixed",
+          "general"
+        ],
+        [
+          98,
+          "mixed",
+          "code"
+        ],
+        [
+          99,
+          "mixed",
+          "general"
+        ],
+        [
+          100,
+          "mixed",
+          "research"
+        ],
+        [
+          101,
+          "mixed",
+          "general"
+        ],
+        [
+          102,
+          "mixed",
+          "writing"
+        ],
+        [
+          103,
+          "mixed",
+          "writing"
+        ],
+        [
+          104,
+          "mixed",
+          "writing"
+        ],
+        [
+          105,
+          "mixed",
+          "general"
+        ],
+        [
+          106,
+          "mixed",
+          "general"
+        ],
+        [
+          107,
+          "mixed",
+          "code"
+        ],
+        [
+          108,
+          "mixed",
+          "research"
+        ],
+        [
+          109,
+          "mixed",
+          "research"
+        ],
+        [
+          110,
+          "mixed",
+          "general"
+        ],
+        [
+          111,
+          "mixed",
+          "general"
+        ],
+        [
+          112,
+          "mixed",
+          "code"
+        ]
+      ],
+      "exact": 37,
+      "invalid": 0,
+      "matrix": [
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          10,
+          6,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          9,
+          1,
+          6,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          0,
+          0,
+          9,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          3,
+          3,
+          3,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "policy_agreement": 2014,
+      "routes": 2048,
+      "split": "development",
+      "tasks": 128,
+      "version": "adr032",
+      "withheld": 640
+    },
+    {
+      "class_order": [
+        "general",
+        "code",
+        "writing",
+        "research",
+        "engineering",
+        "math",
+        "planning",
+        "mixed"
+      ],
+      "coarse": 128,
+      "errors": [],
+      "exact": 128,
+      "invalid": 0,
+      "matrix": [
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16
+        ]
+      ],
+      "policy_agreement": 2048,
+      "routes": 2048,
+      "split": "development",
+      "tasks": 128,
+      "version": "current",
+      "withheld": 640
+    },
+    {
+      "class_order": [
+        "general",
+        "code",
+        "writing",
+        "research",
+        "engineering",
+        "math",
+        "planning",
+        "mixed"
+      ],
+      "coarse": 89,
+      "errors": [
+        [
+          1,
+          "engineering",
+          "general"
+        ],
+        [
+          2,
+          "engineering",
+          "general"
+        ],
+        [
+          3,
+          "engineering",
+          "general"
+        ],
+        [
+          4,
+          "engineering",
+          "general"
+        ],
+        [
+          5,
+          "engineering",
+          "general"
+        ],
+        [
+          6,
+          "engineering",
+          "general"
+        ],
+        [
+          7,
+          "engineering",
+          "general"
+        ],
+        [
+          8,
+          "engineering",
+          "general"
+        ],
+        [
+          9,
+          "engineering",
+          "general"
+        ],
+        [
+          10,
+          "engineering",
+          "general"
+        ],
+        [
+          11,
+          "engineering",
+          "general"
+        ],
+        [
+          12,
+          "engineering",
+          "general"
+        ],
+        [
+          13,
+          "engineering",
+          "general"
+        ],
+        [
+          14,
+          "engineering",
+          "general"
+        ],
+        [
+          15,
+          "engineering",
+          "general"
+        ],
+        [
+          16,
+          "engineering",
+          "general"
+        ],
+        [
+          17,
+          "code",
+          "general"
+        ],
+        [
+          18,
+          "code",
+          "general"
+        ],
+        [
+          20,
+          "code",
+          "general"
+        ],
+        [
+          21,
+          "code",
+          "general"
+        ],
+        [
+          22,
+          "code",
+          "general"
+        ],
+        [
+          23,
+          "code",
+          "general"
+        ],
+        [
+          24,
+          "code",
+          "general"
+        ],
+        [
+          25,
+          "code",
+          "general"
+        ],
+        [
+          26,
+          "code",
+          "general"
+        ],
+        [
+          27,
+          "code",
+          "general"
+        ],
+        [
+          28,
+          "code",
+          "general"
+        ],
+        [
+          31,
+          "code",
+          "general"
+        ],
+        [
+          33,
+          "research",
+          "general"
+        ],
+        [
+          35,
+          "research",
+          "general"
+        ],
+        [
+          36,
+          "research",
+          "general"
+        ],
+        [
+          37,
+          "research",
+          "general"
+        ],
+        [
+          39,
+          "research",
+          "general"
+        ],
+        [
+          40,
+          "research",
+          "general"
+        ],
+        [
+          41,
+          "research",
+          "general"
+        ],
+        [
+          42,
+          "research",
+          "general"
+        ],
+        [
+          44,
+          "research",
+          "general"
+        ],
+        [
+          45,
+          "research",
+          "general"
+        ],
+        [
+          48,
+          "research",
+          "general"
+        ],
+        [
+          50,
+          "writing",
+          "general"
+        ],
+        [
+          51,
+          "writing",
+          "general"
+        ],
+        [
+          53,
+          "writing",
+          "general"
+        ],
+        [
+          54,
+          "writing",
+          "general"
+        ],
+        [
+          56,
+          "writing",
+          "general"
+        ],
+        [
+          58,
+          "writing",
+          "general"
+        ],
+        [
+          61,
+          "writing",
+          "general"
+        ],
+        [
+          63,
+          "writing",
+          "general"
+        ],
+        [
+          65,
+          "math",
+          "general"
+        ],
+        [
+          66,
+          "math",
+          "general"
+        ],
+        [
+          67,
+          "math",
+          "general"
+        ],
+        [
+          68,
+          "math",
+          "general"
+        ],
+        [
+          69,
+          "math",
+          "general"
+        ],
+        [
+          70,
+          "math",
+          "general"
+        ],
+        [
+          71,
+          "math",
+          "general"
+        ],
+        [
+          72,
+          "math",
+          "general"
+        ],
+        [
+          73,
+          "math",
+          "general"
+        ],
+        [
+          74,
+          "math",
+          "general"
+        ],
+        [
+          75,
+          "math",
+          "general"
+        ],
+        [
+          76,
+          "math",
+          "general"
+        ],
+        [
+          77,
+          "math",
+          "general"
+        ],
+        [
+          78,
+          "math",
+          "general"
+        ],
+        [
+          79,
+          "math",
+          "general"
+        ],
+        [
+          80,
+          "math",
+          "general"
+        ],
+        [
+          81,
+          "planning",
+          "general"
+        ],
+        [
+          82,
+          "planning",
+          "general"
+        ],
+        [
+          83,
+          "planning",
+          "general"
+        ],
+        [
+          84,
+          "planning",
+          "general"
+        ],
+        [
+          85,
+          "planning",
+          "general"
+        ],
+        [
+          86,
+          "planning",
+          "general"
+        ],
+        [
+          87,
+          "planning",
+          "general"
+        ],
+        [
+          88,
+          "planning",
+          "general"
+        ],
+        [
+          89,
+          "planning",
+          "general"
+        ],
+        [
+          90,
+          "planning",
+          "general"
+        ],
+        [
+          91,
+          "planning",
+          "general"
+        ],
+        [
+          92,
+          "planning",
+          "general"
+        ],
+        [
+          93,
+          "planning",
+          "general"
+        ],
+        [
+          94,
+          "planning",
+          "general"
+        ],
+        [
+          95,
+          "planning",
+          "general"
+        ],
+        [
+          96,
+          "planning",
+          "general"
+        ],
+        [
+          97,
+          "mixed",
+          "writing"
+        ],
+        [
+          98,
+          "mixed",
+          "general"
+        ],
+        [
+          99,
+          "mixed",
+          "general"
+        ],
+        [
+          100,
+          "mixed",
+          "code"
+        ],
+        [
+          101,
+          "mixed",
+          "writing"
+        ],
+        [
+          102,
+          "mixed",
+          "research"
+        ],
+        [
+          103,
+          "mixed",
+          "code"
+        ],
+        [
+          104,
+          "mixed",
+          "general"
+        ],
+        [
+          105,
+          "mixed",
+          "code"
+        ],
+        [
+          106,
+          "mixed",
+          "general"
+        ],
+        [
+          107,
+          "mixed",
+          "general"
+        ],
+        [
+          108,
+          "mixed",
+          "general"
+        ],
+        [
+          109,
+          "mixed",
+          "research"
+        ],
+        [
+          110,
+          "mixed",
+          "writing"
+        ],
+        [
+          111,
+          "mixed",
+          "general"
+        ],
+        [
+          112,
+          "mixed",
+          "general"
+        ]
+      ],
+      "exact": 33,
+      "invalid": 0,
+      "matrix": [
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          12,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          8,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          11,
+          0,
+          0,
+          5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          3,
+          3,
+          2,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "policy_agreement": 2007,
+      "routes": 2048,
+      "split": "holdout",
+      "tasks": 128,
+      "version": "adr032",
+      "withheld": 640
+    },
+    {
+      "class_order": [
+        "general",
+        "code",
+        "writing",
+        "research",
+        "engineering",
+        "math",
+        "planning",
+        "mixed"
+      ],
+      "coarse": 120,
+      "errors": [
+        [
+          1,
+          "engineering",
+          "general"
+        ],
+        [
+          2,
+          "engineering",
+          "general"
+        ],
+        [
+          5,
+          "engineering",
+          "general"
+        ],
+        [
+          8,
+          "engineering",
+          "general"
+        ],
+        [
+          11,
+          "engineering",
+          "general"
+        ],
+        [
+          15,
+          "engineering",
+          "math"
+        ],
+        [
+          20,
+          "code",
+          "general"
+        ],
+        [
+          39,
+          "research",
+          "general"
+        ],
+        [
+          42,
+          "research",
+          "general"
+        ],
+        [
+          44,
+          "research",
+          "general"
+        ],
+        [
+          50,
+          "writing",
+          "general"
+        ],
+        [
+          65,
+          "math",
+          "general"
+        ],
+        [
+          70,
+          "math",
+          "general"
+        ],
+        [
+          75,
+          "math",
+          "general"
+        ],
+        [
+          76,
+          "math",
+          "general"
+        ],
+        [
+          79,
+          "math",
+          "general"
+        ],
+        [
+          80,
+          "math",
+          "general"
+        ],
+        [
+          83,
+          "planning",
+          "general"
+        ],
+        [
+          87,
+          "planning",
+          "general"
+        ],
+        [
+          90,
+          "planning",
+          "general"
+        ],
+        [
+          94,
+          "planning",
+          "engineering"
+        ],
+        [
+          97,
+          "mixed",
+          "writing"
+        ],
+        [
+          98,
+          "mixed",
+          "general"
+        ],
+        [
+          99,
+          "mixed",
+          "general"
+        ],
+        [
+          100,
+          "mixed",
+          "code"
+        ],
+        [
+          107,
+          "mixed",
+          "research"
+        ]
+      ],
+      "exact": 102,
+      "invalid": 0,
+      "matrix": [
+        [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          15,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          15,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0,
+          13,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          0,
+          0,
+          0,
+          10,
+          1,
+          0,
+          0
+        ],
+        [
+          6,
+          0,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0,
+          0,
+          1,
+          0,
+          12,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          11
+        ]
+      ],
+      "policy_agreement": 2038,
+      "routes": 2048,
+      "split": "holdout",
+      "tasks": 128,
+      "version": "current",
+      "withheld": 640
+    }
+  ],
+  "legacy": [
+    "development original general/code/writing/research [9, 7, 5, 6] of [12, 12, 12, 12], agreement 549/576, ineligible 0, withheld 192, chose lower allowance when both eligible 20",
+    "development adr032 general/code/writing/research [12, 12, 12, 12] of [12, 12, 12, 12], agreement 576/576, ineligible 0, withheld 192, chose lower allowance when both eligible 24",
+    "development balanced general/code/writing/research [12, 12, 12, 12] of [12, 12, 12, 12], agreement 576/576, ineligible 0, withheld 192, chose lower allowance when both eligible 24",
+    "development task general/code/writing/research [12, 12, 12, 12] of [12, 12, 12, 12], agreement 576/576, ineligible 0, withheld 192, chose lower allowance when both eligible 48",
+    "development allowance general/code/writing/research [12, 12, 12, 12] of [12, 12, 12, 12], agreement 576/576, ineligible 0, withheld 192, chose lower allowance when both eligible 0",
+    "development local general/code/writing/research [12, 12, 12, 12] of [12, 12, 12, 12], agreement 576/576, ineligible 0, withheld 48, chose lower allowance when both eligible 0",
+    "challenge original general/code/writing/research [3, 2, 1, 3] of [4, 4, 4, 4], agreement 187/192, ineligible 0, withheld 64, chose lower allowance when both eligible 6",
+    "challenge adr032 general/code/writing/research [4, 3, 3, 3] of [4, 4, 4, 4], agreement 189/192, ineligible 0, withheld 64, chose lower allowance when both eligible 6",
+    "challenge balanced general/code/writing/research [4, 4, 4, 4] of [4, 4, 4, 4], agreement 192/192, ineligible 0, withheld 64, chose lower allowance when both eligible 8",
+    "challenge task general/code/writing/research [4, 4, 4, 4] of [4, 4, 4, 4], agreement 192/192, ineligible 0, withheld 64, chose lower allowance when both eligible 16",
+    "challenge allowance general/code/writing/research [4, 4, 4, 4] of [4, 4, 4, 4], agreement 192/192, ineligible 0, withheld 64, chose lower allowance when both eligible 0",
+    "challenge local general/code/writing/research [4, 4, 4, 4] of [4, 4, 4, 4], agreement 192/192, ineligible 0, withheld 16, chose lower allowance when both eligible 0"
+  ],
+  "method": "Offline routing policy tests. All provider status, history and future outcomes are synthetic.",
+  "shadow": [
+    {
+      "cases": {
+        "alternate": [
+          {
+            "changed": 0,
+            "elapsed_ms": 169622,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 3,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 61
+          },
+          {
+            "changed": 74,
+            "elapsed_ms": 211236,
+            "faster": 31,
+            "gained": 45,
+            "interrupted": 5,
+            "local_only": 31,
+            "lost": 2,
+            "selected": 128,
+            "slower": 43,
+            "useful": 104
+          },
+          {
+            "changed": 61,
+            "elapsed_ms": 96610,
+            "faster": 61,
+            "gained": 10,
+            "interrupted": 2,
+            "local_only": 31,
+            "lost": 13,
+            "selected": 128,
+            "slower": 0,
+            "useful": 58
+          }
+        ],
+        "cold": [
+          {
+            "changed": 0,
+            "elapsed_ms": 162284,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 68
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 162284,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 68
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 162284,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 68
+          }
+        ],
+        "conflict": [
+          {
+            "changed": 0,
+            "elapsed_ms": 179096,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 68
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 179096,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 68
+          },
+          {
+            "changed": 66,
+            "elapsed_ms": 111170,
+            "faster": 64,
+            "gained": 6,
+            "interrupted": 2,
+            "local_only": 28,
+            "lost": 33,
+            "selected": 128,
+            "slower": 2,
+            "useful": 41
+          }
+        ],
+        "credit": [
+          {
+            "changed": 0,
+            "elapsed_ms": 163952,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 64
+          },
+          {
+            "changed": 31,
+            "elapsed_ms": 157094,
+            "faster": 30,
+            "gained": 18,
+            "interrupted": 2,
+            "local_only": 31,
+            "lost": 1,
+            "selected": 128,
+            "slower": 1,
+            "useful": 81
+          },
+          {
+            "changed": 30,
+            "elapsed_ms": 131822,
+            "faster": 29,
+            "gained": 3,
+            "interrupted": 2,
+            "local_only": 30,
+            "lost": 18,
+            "selected": 128,
+            "slower": 1,
+            "useful": 49
+          }
+        ],
+        "disabled": [
+          {
+            "changed": 0,
+            "elapsed_ms": 164014,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 3,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 75
+          },
+          {
+            "changed": 33,
+            "elapsed_ms": 197068,
+            "faster": 2,
+            "gained": 16,
+            "interrupted": 4,
+            "local_only": 33,
+            "lost": 2,
+            "selected": 128,
+            "slower": 31,
+            "useful": 89
+          },
+          {
+            "changed": 27,
+            "elapsed_ms": 129000,
+            "faster": 27,
+            "gained": 7,
+            "interrupted": 2,
+            "local_only": 27,
+            "lost": 9,
+            "selected": 128,
+            "slower": 0,
+            "useful": 73
+          }
+        ],
+        "interruption": [
+          {
+            "changed": 0,
+            "elapsed_ms": 306116,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 17,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 62
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 306116,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 17,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 62
+          },
+          {
+            "changed": 70,
+            "elapsed_ms": 114276,
+            "faster": 69,
+            "gained": 13,
+            "interrupted": 3,
+            "local_only": 29,
+            "lost": 26,
+            "selected": 128,
+            "slower": 1,
+            "useful": 49
+          }
+        ],
+        "noise": [
+          {
+            "changed": 0,
+            "elapsed_ms": 197286,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 4,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 66
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 197286,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 4,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 66
+          },
+          {
+            "changed": 73,
+            "elapsed_ms": 119834,
+            "faster": 72,
+            "gained": 19,
+            "interrupted": 4,
+            "local_only": 27,
+            "lost": 21,
+            "selected": 128,
+            "slower": 1,
+            "useful": 64
+          }
+        ],
+        "offline": [
+          {
+            "changed": 0,
+            "elapsed_ms": 0,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 0,
+            "slower": 0,
+            "useful": 0
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 0,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 0,
+            "slower": 0,
+            "useful": 0
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 0,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 0,
+            "slower": 0,
+            "useful": 0
+          }
+        ],
+        "quota": [
+          {
+            "changed": 0,
+            "elapsed_ms": 175200,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 3,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 73
+          },
+          {
+            "changed": 29,
+            "elapsed_ms": 167638,
+            "faster": 29,
+            "gained": 19,
+            "interrupted": 3,
+            "local_only": 29,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 92
+          },
+          {
+            "changed": 27,
+            "elapsed_ms": 145366,
+            "faster": 27,
+            "gained": 0,
+            "interrupted": 3,
+            "local_only": 27,
+            "lost": 15,
+            "selected": 128,
+            "slower": 0,
+            "useful": 58
+          }
+        ],
+        "reserve": [
+          {
+            "changed": 0,
+            "elapsed_ms": 197684,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 4,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 77
+          },
+          {
+            "changed": 28,
+            "elapsed_ms": 189676,
+            "faster": 28,
+            "gained": 14,
+            "interrupted": 4,
+            "local_only": 28,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 91
+          },
+          {
+            "changed": 42,
+            "elapsed_ms": 145320,
+            "faster": 41,
+            "gained": 1,
+            "interrupted": 3,
+            "local_only": 27,
+            "lost": 21,
+            "selected": 128,
+            "slower": 1,
+            "useful": 57
+          }
+        ],
+        "shift": [
+          {
+            "changed": 0,
+            "elapsed_ms": 161076,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 59
+          },
+          {
+            "changed": 46,
+            "elapsed_ms": 202338,
+            "faster": 14,
+            "gained": 9,
+            "interrupted": 4,
+            "local_only": 31,
+            "lost": 17,
+            "selected": 128,
+            "slower": 32,
+            "useful": 51
+          },
+          {
+            "changed": 68,
+            "elapsed_ms": 200484,
+            "faster": 28,
+            "gained": 43,
+            "interrupted": 4,
+            "local_only": 26,
+            "lost": 1,
+            "selected": 128,
+            "slower": 40,
+            "useful": 101
+          }
+        ],
+        "sparse": [
+          {
+            "changed": 0,
+            "elapsed_ms": 172830,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 1,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 81
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 172830,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 1,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 81
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 172830,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 1,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 81
+          }
+        ],
+        "stable": [
+          {
+            "changed": 0,
+            "elapsed_ms": 187482,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 3,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 79
+          },
+          {
+            "changed": 40,
+            "elapsed_ms": 195640,
+            "faster": 26,
+            "gained": 22,
+            "interrupted": 3,
+            "local_only": 26,
+            "lost": 4,
+            "selected": 128,
+            "slower": 14,
+            "useful": 97
+          },
+          {
+            "changed": 69,
+            "elapsed_ms": 124832,
+            "faster": 67,
+            "gained": 8,
+            "interrupted": 4,
+            "local_only": 25,
+            "lost": 29,
+            "selected": 128,
+            "slower": 2,
+            "useful": 58
+          }
+        ],
+        "unavailable": [
+          {
+            "changed": 0,
+            "elapsed_ms": 162354,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 3,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 75
+          },
+          {
+            "changed": 26,
+            "elapsed_ms": 174382,
+            "faster": 1,
+            "gained": 16,
+            "interrupted": 2,
+            "local_only": 26,
+            "lost": 2,
+            "selected": 128,
+            "slower": 25,
+            "useful": 89
+          },
+          {
+            "changed": 29,
+            "elapsed_ms": 125726,
+            "faster": 29,
+            "gained": 4,
+            "interrupted": 2,
+            "local_only": 29,
+            "lost": 4,
+            "selected": 128,
+            "slower": 0,
+            "useful": 75
+          }
+        ]
+      },
+      "order": [
+        "balanced",
+        "quality",
+        "speed"
+      ],
+      "seed": 721,
+      "source": "simulation",
+      "split": "development",
+      "summary": [
+        {
+          "changed": 0,
+          "elapsed_ms": 2398996,
+          "faster": 0,
+          "gained": 0,
+          "interrupted": 47,
+          "local_only": 0,
+          "lost": 0,
+          "selected": 1664,
+          "slower": 0,
+          "useful": 908
+        },
+        {
+          "changed": 307,
+          "elapsed_ms": 2512684,
+          "faster": 161,
+          "gained": 159,
+          "interrupted": 51,
+          "local_only": 235,
+          "lost": 28,
+          "selected": 1664,
+          "slower": 146,
+          "useful": 1039
+        },
+        {
+          "changed": 562,
+          "elapsed_ms": 1779554,
+          "faster": 514,
+          "gained": 114,
+          "interrupted": 32,
+          "local_only": 306,
+          "lost": 190,
+          "selected": 1664,
+          "slower": 48,
+          "useful": 832
+        }
+      ],
+      "withheld": 128
+    },
+    {
+      "cases": {
+        "alternate": [
+          {
+            "changed": 0,
+            "elapsed_ms": 161794,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 67
+          },
+          {
+            "changed": 58,
+            "elapsed_ms": 185056,
+            "faster": 21,
+            "gained": 26,
+            "interrupted": 3,
+            "local_only": 22,
+            "lost": 2,
+            "selected": 128,
+            "slower": 37,
+            "useful": 91
+          },
+          {
+            "changed": 49,
+            "elapsed_ms": 105614,
+            "faster": 47,
+            "gained": 14,
+            "interrupted": 1,
+            "local_only": 25,
+            "lost": 12,
+            "selected": 128,
+            "slower": 2,
+            "useful": 69
+          }
+        ],
+        "cold": [
+          {
+            "changed": 0,
+            "elapsed_ms": 161540,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 76
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 161540,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 76
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 161540,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 76
+          }
+        ],
+        "conflict": [
+          {
+            "changed": 0,
+            "elapsed_ms": 180542,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 71
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 180542,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 71
+          },
+          {
+            "changed": 60,
+            "elapsed_ms": 123958,
+            "faster": 56,
+            "gained": 6,
+            "interrupted": 2,
+            "local_only": 24,
+            "lost": 27,
+            "selected": 128,
+            "slower": 4,
+            "useful": 50
+          }
+        ],
+        "credit": [
+          {
+            "changed": 0,
+            "elapsed_ms": 164560,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 61
+          },
+          {
+            "changed": 25,
+            "elapsed_ms": 151274,
+            "faster": 23,
+            "gained": 17,
+            "interrupted": 1,
+            "local_only": 25,
+            "lost": 0,
+            "selected": 128,
+            "slower": 2,
+            "useful": 78
+          },
+          {
+            "changed": 23,
+            "elapsed_ms": 142426,
+            "faster": 21,
+            "gained": 1,
+            "interrupted": 2,
+            "local_only": 23,
+            "lost": 11,
+            "selected": 128,
+            "slower": 2,
+            "useful": 51
+          }
+        ],
+        "disabled": [
+          {
+            "changed": 0,
+            "elapsed_ms": 136026,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 76
+          },
+          {
+            "changed": 22,
+            "elapsed_ms": 154162,
+            "faster": 0,
+            "gained": 12,
+            "interrupted": 0,
+            "local_only": 22,
+            "lost": 1,
+            "selected": 128,
+            "slower": 22,
+            "useful": 87
+          },
+          {
+            "changed": 26,
+            "elapsed_ms": 112588,
+            "faster": 26,
+            "gained": 6,
+            "interrupted": 0,
+            "local_only": 26,
+            "lost": 6,
+            "selected": 128,
+            "slower": 0,
+            "useful": 76
+          }
+        ],
+        "interruption": [
+          {
+            "changed": 0,
+            "elapsed_ms": 357692,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 23,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 55
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 357692,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 23,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 55
+          },
+          {
+            "changed": 63,
+            "elapsed_ms": 191698,
+            "faster": 55,
+            "gained": 12,
+            "interrupted": 10,
+            "local_only": 23,
+            "lost": 21,
+            "selected": 128,
+            "slower": 7,
+            "useful": 46
+          }
+        ],
+        "noise": [
+          {
+            "changed": 0,
+            "elapsed_ms": 178804,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 67
+          },
+          {
+            "changed": 1,
+            "elapsed_ms": 179602,
+            "faster": 0,
+            "gained": 1,
+            "interrupted": 2,
+            "local_only": 1,
+            "lost": 0,
+            "selected": 128,
+            "slower": 1,
+            "useful": 68
+          },
+          {
+            "changed": 64,
+            "elapsed_ms": 117026,
+            "faster": 60,
+            "gained": 18,
+            "interrupted": 2,
+            "local_only": 25,
+            "lost": 20,
+            "selected": 128,
+            "slower": 3,
+            "useful": 65
+          }
+        ],
+        "offline": [
+          {
+            "changed": 0,
+            "elapsed_ms": 0,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 0,
+            "slower": 0,
+            "useful": 0
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 0,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 0,
+            "slower": 0,
+            "useful": 0
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 0,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 0,
+            "slower": 0,
+            "useful": 0
+          }
+        ],
+        "quota": [
+          {
+            "changed": 0,
+            "elapsed_ms": 209146,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 7,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 64
+          },
+          {
+            "changed": 25,
+            "elapsed_ms": 197120,
+            "faster": 22,
+            "gained": 15,
+            "interrupted": 6,
+            "local_only": 25,
+            "lost": 2,
+            "selected": 128,
+            "slower": 3,
+            "useful": 77
+          },
+          {
+            "changed": 26,
+            "elapsed_ms": 166328,
+            "faster": 25,
+            "gained": 0,
+            "interrupted": 5,
+            "local_only": 26,
+            "lost": 15,
+            "selected": 128,
+            "slower": 1,
+            "useful": 49
+          }
+        ],
+        "reserve": [
+          {
+            "changed": 0,
+            "elapsed_ms": 162360,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 71
+          },
+          {
+            "changed": 23,
+            "elapsed_ms": 157986,
+            "faster": 22,
+            "gained": 16,
+            "interrupted": 0,
+            "local_only": 23,
+            "lost": 1,
+            "selected": 128,
+            "slower": 1,
+            "useful": 86
+          },
+          {
+            "changed": 36,
+            "elapsed_ms": 135904,
+            "faster": 34,
+            "gained": 0,
+            "interrupted": 1,
+            "local_only": 21,
+            "lost": 19,
+            "selected": 128,
+            "slower": 2,
+            "useful": 52
+          }
+        ],
+        "shift": [
+          {
+            "changed": 0,
+            "elapsed_ms": 163582,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 68
+          },
+          {
+            "changed": 32,
+            "elapsed_ms": 179032,
+            "faster": 10,
+            "gained": 4,
+            "interrupted": 2,
+            "local_only": 22,
+            "lost": 9,
+            "selected": 128,
+            "slower": 22,
+            "useful": 63
+          },
+          {
+            "changed": 66,
+            "elapsed_ms": 187552,
+            "faster": 29,
+            "gained": 33,
+            "interrupted": 3,
+            "local_only": 26,
+            "lost": 5,
+            "selected": 128,
+            "slower": 37,
+            "useful": 96
+          }
+        ],
+        "sparse": [
+          {
+            "changed": 0,
+            "elapsed_ms": 170090,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 1,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 80
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 170090,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 1,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 80
+          },
+          {
+            "changed": 0,
+            "elapsed_ms": 170090,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 1,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 80
+          }
+        ],
+        "stable": [
+          {
+            "changed": 0,
+            "elapsed_ms": 162396,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 0,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 72
+          },
+          {
+            "changed": 32,
+            "elapsed_ms": 164496,
+            "faster": 23,
+            "gained": 21,
+            "interrupted": 0,
+            "local_only": 23,
+            "lost": 0,
+            "selected": 128,
+            "slower": 9,
+            "useful": 93
+          },
+          {
+            "changed": 58,
+            "elapsed_ms": 123198,
+            "faster": 54,
+            "gained": 8,
+            "interrupted": 2,
+            "local_only": 19,
+            "lost": 28,
+            "selected": 128,
+            "slower": 4,
+            "useful": 52
+          }
+        ],
+        "unavailable": [
+          {
+            "changed": 0,
+            "elapsed_ms": 154598,
+            "faster": 0,
+            "gained": 0,
+            "interrupted": 2,
+            "local_only": 0,
+            "lost": 0,
+            "selected": 128,
+            "slower": 0,
+            "useful": 74
+          },
+          {
+            "changed": 23,
+            "elapsed_ms": 171320,
+            "faster": 3,
+            "gained": 15,
+            "interrupted": 2,
+            "local_only": 23,
+            "lost": 3,
+            "selected": 128,
+            "slower": 20,
+            "useful": 86
+          },
+          {
+            "changed": 24,
+            "elapsed_ms": 143320,
+            "faster": 23,
+            "gained": 5,
+            "interrupted": 3,
+            "local_only": 24,
+            "lost": 7,
+            "selected": 128,
+            "slower": 1,
+            "useful": 72
+          }
+        ]
+      },
+      "order": [
+        "balanced",
+        "quality",
+        "speed"
+      ],
+      "seed": 1381,
+      "source": "simulation",
+      "split": "holdout",
+      "summary": [
+        {
+          "changed": 0,
+          "elapsed_ms": 2363130,
+          "faster": 0,
+          "gained": 0,
+          "interrupted": 43,
+          "local_only": 0,
+          "lost": 0,
+          "selected": 1664,
+          "slower": 0,
+          "useful": 902
+        },
+        {
+          "changed": 241,
+          "elapsed_ms": 2409912,
+          "faster": 124,
+          "gained": 127,
+          "interrupted": 42,
+          "local_only": 186,
+          "lost": 18,
+          "selected": 1664,
+          "slower": 117,
+          "useful": 1011
+        },
+        {
+          "changed": 495,
+          "elapsed_ms": 1881242,
+          "faster": 430,
+          "gained": 103,
+          "interrupted": 32,
+          "local_only": 262,
+          "lost": 171,
+          "selected": 1664,
+          "slower": 63,
+          "useful": 834
+        }
+      ],
+      "withheld": 128
+    }
+  ],
+  "sources": {
+    "../task.rs": "78a734ec3a717e840676a5e4009bd5462d270507cba02f61a3248b45f36b42a0",
+    "history_trials.rs": "ec9fba0dfd454b41006de4e026408e9ab0877dc1e71e3a7fecfbadbde19e9c59",
+    "previous_detector.rs": "e7e94a01fc3ccdfc96f7863d1d50557c8c6f383c5a06a507bd538c8aed1c5cf7",
+    "router_challenge.tsv": "021fe1161762b7c40f6a2148dd6af635240aa31a6ff5ff81693560e19466dd40",
+    "router_tasks.tsv": "fa0f5a9b5e5c858b4b4fcaf68c1df591a88bd8f10db5c48d87324ea2486b967e",
+    "routing_development.tsv": "dc2e7e92dfd71dc9898fc5b68923d036a3863927519f4e6f287c656fffc4b67b",
+    "routing_holdout.tsv": "20578daedc5193c5f454365738a0ab16b557047e96a388623a7f151a7d679705",
+    "routing_trials.rs": "9598e2b9ba0754e558a54df751b24e020d1db8f65327285954e38e28ec4be29c"
+  }
+}

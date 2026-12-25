@@ -1,0 +1,1066 @@
+{
+  "schema": "formation.rattle-rust/1",
+  "source": {
+    "mix/BUILD.bazel": "48882d397bbc7a15fe06a95217aedb878f12f8e953727ec671d74714f51cb355",
+    "mix/baseline.rs": "eb4f68619513ce4c753a5235857afb53f5019bdd3f584efce166fe91c12ad5d2",
+    "mix/proofs/Lib.antt": "2424b0c1ff7beb7598c10cd1ad5c12ba502e3e56764f34bdae0fcb9377bf81a4",
+    "mix/specs/Lib.antt": "dc526035b382d17c741cbf50c50df7a665cb410a0629c6da7b7b064caeae882e",
+    "mix/src/driver.rs": "af8f9545fe745648336cb3d4905f8bc1ec6cd516efba400df8b8978d1cb254f2",
+    "mix/src/main.rt": "cfad26ef851f7f70d9a150b43a41996aa5571767d5c1bde70f83b5088c5770a8"
+  },
+  "memchr_src_sha256": "4aad72614b53067becd27de2e089264c2e0379c2969fce21ebd717033f27a141",
+  "plan_sha256": "be85dfb1ae60526c45da37ba7da01af16eb228de506241ac9754bfa811837956",
+  "rejected": "first byte skipped",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13) (built from a source tarball)",
+  "flags": [
+    "--edition=2021",
+    "-Copt-level=3",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Ccodegen-units=1",
+    "-Cpanic=abort",
+    "-Clto=fat"
+  ],
+  "builds": {
+    "predicate": {
+      "sha256": "7f8037d9778c671d89d49df898d0251de97b14bcc34681bb28fabc16097d073f",
+      "size": 121648
+    },
+    "rattle_baseline_build": {
+      "sha256": "02cd3b4cdc68345485bc25326e8b0b348686df1265bcbe6fedd4df306280d460",
+      "size": 142504
+    },
+    "rust": {
+      "sha256": "724eeec6a44ae257666e56bb3be00b846a96e1760c8227b297b508cac219fa4e",
+      "size": 383688
+    },
+    "rattle": {
+      "sha256": "297b4ef32ca705e42e9b5583c71fec97f58a7360241312d8d80c65b70b3507fe",
+      "size": 121744
+    }
+  },
+  "results": {
+    "cpu": 0,
+    "profiles": {
+      "front": {
+        "development": {
+          "seed": 80124763,
+          "batch_sha256": "53025b58222bfd1e7485fe44c5875e9cbf4c5469f68059223e8e0f5b3fd6e313",
+          "median_ns": {
+            "rattle-lead": 13105924,
+            "rattle-wide": 11935753,
+            "rust-lead": 8087905,
+            "rust-wide": 11288644
+          },
+          "paired_ns": [
+            {
+              "rust-wide": 11785652,
+              "rattle-lead": 13791138,
+              "rattle-wide": 12662390,
+              "rust-lead": 8483612
+            },
+            {
+              "rattle-wide": 12651848,
+              "rattle-lead": 13971430,
+              "rust-lead": 8428273,
+              "rust-wide": 11595031
+            },
+            {
+              "rust-wide": 12020139,
+              "rattle-wide": 12799733,
+              "rattle-lead": 13529960,
+              "rust-lead": 9498968
+            },
+            {
+              "rattle-wide": 12631414,
+              "rattle-lead": 13836274,
+              "rust-lead": 8470975,
+              "rust-wide": 12049469
+            },
+            {
+              "rust-wide": 12077393,
+              "rattle-lead": 13893721,
+              "rattle-wide": 12443931,
+              "rust-lead": 8664597
+            },
+            {
+              "rattle-lead": 13598093,
+              "rust-wide": 11636741,
+              "rust-lead": 8271150,
+              "rattle-wide": 11874043
+            },
+            {
+              "rattle-lead": 13565943,
+              "rust-wide": 11288644,
+              "rattle-wide": 11919796,
+              "rust-lead": 8087905
+            },
+            {
+              "rattle-wide": 11964551,
+              "rattle-lead": 13394891,
+              "rust-wide": 11509156,
+              "rust-lead": 8069265
+            },
+            {
+              "rust-lead": 9961874,
+              "rattle-lead": 13304689,
+              "rattle-wide": 11957076,
+              "rust-wide": 11361317
+            },
+            {
+              "rattle-wide": 11631836,
+              "rattle-lead": 12889566,
+              "rust-wide": 11115098,
+              "rust-lead": 7870301
+            },
+            {
+              "rust-lead": 7755662,
+              "rust-wide": 10897973,
+              "rattle-wide": 11935753,
+              "rattle-lead": 12637048
+            },
+            {
+              "rattle-wide": 11581907,
+              "rattle-lead": 12944541,
+              "rust-lead": 7951635,
+              "rust-wide": 10946880
+            },
+            {
+              "rattle-wide": 11632089,
+              "rattle-lead": 13167964,
+              "rust-wide": 10986653,
+              "rust-lead": 7857890
+            },
+            {
+              "rust-wide": 10960077,
+              "rattle-lead": 12689684,
+              "rust-lead": 9028467,
+              "rattle-wide": 11548807
+            },
+            {
+              "rust-lead": 7980809,
+              "rattle-lead": 12636842,
+              "rust-wide": 10918508,
+              "rattle-wide": 11470047
+            },
+            {
+              "rattle-lead": 12890828,
+              "rust-lead": 7921289,
+              "rust-wide": 10910613,
+              "rattle-wide": 12063078
+            },
+            {
+              "rattle-wide": 11542403,
+              "rust-lead": 8409701,
+              "rattle-lead": 12925710,
+              "rust-wide": 11410131
+            },
+            {
+              "rust-lead": 8391137,
+              "rust-wide": 10700361,
+              "rattle-wide": 11653343,
+              "rattle-lead": 12880939
+            },
+            {
+              "rust-wide": 10805389,
+              "rattle-lead": 12795015,
+              "rattle-wide": 11861291,
+              "rust-lead": 8018863
+            },
+            {
+              "rust-wide": 11220031,
+              "rattle-lead": 13105924,
+              "rattle-wide": 12264635,
+              "rust-lead": 8069911
+            },
+            {
+              "rust-wide": 11399293,
+              "rust-lead": 7977533,
+              "rattle-lead": 12983463,
+              "rattle-wide": 14621115
+            }
+          ]
+        },
+        "selected": {
+          "rust": "lead",
+          "rattle": "wide"
+        },
+        "confirmation": {
+          "seed": 80124863,
+          "batch_sha256": "bac9b9aeb034c5b0b8d7ad3f6032a14f18990c23c45f2a9241b07fc4315fe41a",
+          "median_ns": {
+            "rattle-wide": 14020492,
+            "rust-lead": 9573180
+          },
+          "paired_ns": [
+            {
+              "rattle-wide": 17006091,
+              "rust-lead": 9402224
+            },
+            {
+              "rust-lead": 9288092,
+              "rattle-wide": 13838340
+            },
+            {
+              "rust-lead": 9479825,
+              "rattle-wide": 13796741
+            },
+            {
+              "rattle-wide": 14020492,
+              "rust-lead": 9430049
+            },
+            {
+              "rattle-wide": 13676649,
+              "rust-lead": 10592385
+            },
+            {
+              "rattle-wide": 13667179,
+              "rust-lead": 9637759
+            },
+            {
+              "rust-lead": 10557054,
+              "rattle-wide": 16497622
+            },
+            {
+              "rust-lead": 9353547,
+              "rattle-wide": 14544399
+            },
+            {
+              "rattle-wide": 13741840,
+              "rust-lead": 9546678
+            },
+            {
+              "rust-lead": 9345540,
+              "rattle-wide": 13751810
+            },
+            {
+              "rust-lead": 9573180,
+              "rattle-wide": 13780499
+            },
+            {
+              "rattle-wide": 13708981,
+              "rust-lead": 9801054
+            },
+            {
+              "rattle-wide": 13711017,
+              "rust-lead": 13066268
+            },
+            {
+              "rattle-wide": 24887653,
+              "rust-lead": 13860212
+            },
+            {
+              "rust-lead": 9432487,
+              "rattle-wide": 17672780
+            },
+            {
+              "rust-lead": 9488675,
+              "rattle-wide": 13641225
+            },
+            {
+              "rust-lead": 9476856,
+              "rattle-wide": 14172925
+            },
+            {
+              "rattle-wide": 14328316,
+              "rust-lead": 9833155
+            },
+            {
+              "rust-lead": 9834579,
+              "rattle-wide": 14425860
+            },
+            {
+              "rust-lead": 9870718,
+              "rattle-wide": 15209664
+            },
+            {
+              "rust-lead": 10076714,
+              "rattle-wide": 14386048
+            }
+          ]
+        },
+        "relative_to_rust": {
+          "median_ms": 14.02,
+          "median_ratio_bp": 14669,
+          "upper_bp": 14956,
+          "clears_5pct": false
+        },
+        "trial": "rust",
+        "memory": {
+          "rust": {
+            "max_observed_pss_kib": 329,
+            "samples": 53
+          },
+          "rattle": {
+            "max_observed_pss_kib": 352,
+            "samples": 88
+          }
+        }
+      },
+      "short": {
+        "development": {
+          "seed": 80124764,
+          "batch_sha256": "288c3e02268fb19e38c02a53067979d25b98a0f19afae5922e1320b9d0913bb0",
+          "median_ns": {
+            "rattle-lead": 22427900,
+            "rattle-wide": 18456031,
+            "rust-lead": 19876428,
+            "rust-wide": 17329763
+          },
+          "paired_ns": [
+            {
+              "rattle-lead": 20109067,
+              "rust-lead": 18146973,
+              "rattle-wide": 16914262,
+              "rust-wide": 16312246
+            },
+            {
+              "rattle-wide": 17099610,
+              "rattle-lead": 21021513,
+              "rust-lead": 18632356,
+              "rust-wide": 15673350
+            },
+            {
+              "rust-lead": 19104714,
+              "rust-wide": 16322823,
+              "rattle-wide": 16591143,
+              "rattle-lead": 20597773
+            },
+            {
+              "rust-lead": 18452126,
+              "rattle-lead": 21079337,
+              "rust-wide": 16046459,
+              "rattle-wide": 20121387
+            },
+            {
+              "rust-wide": 16869546,
+              "rust-lead": 18884949,
+              "rattle-lead": 24759252,
+              "rattle-wide": 17550718
+            },
+            {
+              "rattle-wide": 20289931,
+              "rattle-lead": 22127691,
+              "rust-lead": 18871480,
+              "rust-wide": 16824338
+            },
+            {
+              "rust-lead": 21165230,
+              "rattle-wide": 17634132,
+              "rust-wide": 16659655,
+              "rattle-lead": 21909444
+            },
+            {
+              "rust-lead": 19748801,
+              "rattle-wide": 18958587,
+              "rattle-lead": 21899363,
+              "rust-wide": 17329763
+            },
+            {
+              "rust-lead": 19557540,
+              "rust-wide": 17269974,
+              "rattle-lead": 22427900,
+              "rattle-wide": 18502452
+            },
+            {
+              "rust-wide": 17387313,
+              "rattle-lead": 22322132,
+              "rust-lead": 20826603,
+              "rattle-wide": 17463295
+            },
+            {
+              "rattle-wide": 17422072,
+              "rattle-lead": 21900406,
+              "rust-lead": 18881180,
+              "rust-wide": 16889354
+            },
+            {
+              "rust-lead": 19065867,
+              "rust-wide": 16880562,
+              "rattle-wide": 18097241,
+              "rattle-lead": 22735819
+            },
+            {
+              "rust-wide": 17451501,
+              "rattle-lead": 22388429,
+              "rattle-wide": 18580772,
+              "rust-lead": 19876428
+            },
+            {
+              "rattle-wide": 17988078,
+              "rust-lead": 19958766,
+              "rattle-lead": 22617123,
+              "rust-wide": 17776000
+            },
+            {
+              "rattle-wide": 18702400,
+              "rust-wide": 19140397,
+              "rattle-lead": 23204851,
+              "rust-lead": 20570149
+            },
+            {
+              "rust-lead": 20384061,
+              "rust-wide": 17747684,
+              "rattle-wide": 18456031,
+              "rattle-lead": 25069338
+            },
+            {
+              "rust-wide": 19974423,
+              "rattle-wide": 19313856,
+              "rust-lead": 23681869,
+              "rattle-lead": 25884088
+            },
+            {
+              "rust-wide": 18786916,
+              "rattle-wide": 19130414,
+              "rattle-lead": 24356556,
+              "rust-lead": 23810932
+            },
+            {
+              "rattle-lead": 27460445,
+              "rattle-wide": 19258728,
+              "rust-wide": 18179667,
+              "rust-lead": 20648201
+            },
+            {
+              "rust-wide": 18135280,
+              "rattle-wide": 18435941,
+              "rust-lead": 21058922,
+              "rattle-lead": 23427537
+            },
+            {
+              "rattle-wide": 19252391,
+              "rattle-lead": 23383532,
+              "rust-wide": 17849579,
+              "rust-lead": 22821398
+            }
+          ]
+        },
+        "selected": {
+          "rust": "wide",
+          "rattle": "wide"
+        },
+        "confirmation": {
+          "seed": 80124864,
+          "batch_sha256": "a13949620d2dfa5b5d396c70c53d94d71c0bc53acd715a07bcd83c7579f621cb",
+          "median_ns": {
+            "rattle-wide": 18793710,
+            "rust-wide": 17643982
+          },
+          "paired_ns": [
+            {
+              "rattle-wide": 18181595,
+              "rust-wide": 17643982
+            },
+            {
+              "rattle-wide": 19058689,
+              "rust-wide": 19821623
+            },
+            {
+              "rattle-wide": 21982148,
+              "rust-wide": 17324494
+            },
+            {
+              "rust-wide": 17000207,
+              "rattle-wide": 22819505
+            },
+            {
+              "rattle-wide": 18793710,
+              "rust-wide": 19026831
+            },
+            {
+              "rattle-wide": 31545924,
+              "rust-wide": 25592663
+            },
+            {
+              "rust-wide": 18534932,
+              "rattle-wide": 18280196
+            },
+            {
+              "rust-wide": 18251162,
+              "rattle-wide": 21732102
+            },
+            {
+              "rattle-wide": 24650194,
+              "rust-wide": 17573246
+            },
+            {
+              "rattle-wide": 21722036,
+              "rust-wide": 17761400
+            },
+            {
+              "rust-wide": 17189028,
+              "rattle-wide": 18612598
+            },
+            {
+              "rust-wide": 17686722,
+              "rattle-wide": 18658424
+            },
+            {
+              "rattle-wide": 20519539,
+              "rust-wide": 17657902
+            },
+            {
+              "rattle-wide": 18555516,
+              "rust-wide": 20331149
+            },
+            {
+              "rust-wide": 18940695,
+              "rattle-wide": 18967260
+            },
+            {
+              "rattle-wide": 18506858,
+              "rust-wide": 16975880
+            },
+            {
+              "rust-wide": 17225075,
+              "rattle-wide": 18403063
+            },
+            {
+              "rust-wide": 17226207,
+              "rattle-wide": 18178861
+            },
+            {
+              "rattle-wide": 18069696,
+              "rust-wide": 17197637
+            },
+            {
+              "rust-wide": 17553102,
+              "rattle-wide": 20787979
+            },
+            {
+              "rattle-wide": 17776233,
+              "rust-wide": 16523543
+            }
+          ]
+        },
+        "relative_to_rust": {
+          "median_ms": 18.794,
+          "median_ratio_bp": 10759,
+          "upper_bp": 11843,
+          "clears_5pct": false
+        },
+        "trial": "rust",
+        "memory": {
+          "rust": {
+            "max_observed_pss_kib": 249,
+            "samples": 102
+          },
+          "rattle": {
+            "max_observed_pss_kib": 196,
+            "samples": 104
+          }
+        }
+      },
+      "mixed": {
+        "development": {
+          "seed": 80124765,
+          "batch_sha256": "29c518d162ea112d9138c4400b2a3b74378efcfcd958d156717b04ac612d5ad6",
+          "median_ns": {
+            "rattle-lead": 11542255,
+            "rattle-wide": 11333511,
+            "rust-lead": 9095443,
+            "rust-wide": 9119474
+          },
+          "paired_ns": [
+            {
+              "rattle-wide": 11206060,
+              "rattle-lead": 11900865,
+              "rust-lead": 8717437,
+              "rust-wide": 9076941
+            },
+            {
+              "rattle-wide": 11185374,
+              "rust-wide": 9275799,
+              "rattle-lead": 11707419,
+              "rust-lead": 8901307
+            },
+            {
+              "rust-wide": 9661975,
+              "rattle-lead": 11218496,
+              "rust-lead": 9259930,
+              "rattle-wide": 11559420
+            },
+            {
+              "rattle-lead": 11542255,
+              "rust-wide": 9129956,
+              "rattle-wide": 11721914,
+              "rust-lead": 9724825
+            },
+            {
+              "rattle-wide": 11883190,
+              "rust-lead": 9083388,
+              "rust-wide": 9600051,
+              "rattle-lead": 11891063
+            },
+            {
+              "rattle-wide": 11092802,
+              "rust-lead": 9273666,
+              "rust-wide": 9675933,
+              "rattle-lead": 11510129
+            },
+            {
+              "rattle-wide": 11462156,
+              "rust-wide": 9530660,
+              "rust-lead": 9216176,
+              "rattle-lead": 12203503
+            },
+            {
+              "rust-wide": 8832080,
+              "rust-lead": 9118698,
+              "rattle-wide": 11925486,
+              "rattle-lead": 11839674
+            },
+            {
+              "rattle-lead": 11652632,
+              "rust-wide": 9888978,
+              "rattle-wide": 11533965,
+              "rust-lead": 9606441
+            },
+            {
+              "rust-lead": 8937677,
+              "rattle-lead": 12016607,
+              "rust-wide": 9529958,
+              "rattle-wide": 11334544
+            },
+            {
+              "rattle-wide": 11556406,
+              "rattle-lead": 11668171,
+              "rust-lead": 9377633,
+              "rust-wide": 9294110
+            },
+            {
+              "rattle-wide": 11749387,
+              "rust-wide": 9119474,
+              "rust-lead": 9095443,
+              "rattle-lead": 12042429
+            },
+            {
+              "rattle-wide": 11333511,
+              "rattle-lead": 11773163,
+              "rust-wide": 9052461,
+              "rust-lead": 9673223
+            },
+            {
+              "rust-wide": 10833787,
+              "rattle-lead": 11367888,
+              "rattle-wide": 11223765,
+              "rust-lead": 16741219
+            },
+            {
+              "rust-lead": 14679773,
+              "rattle-wide": 11786996,
+              "rattle-lead": 11160655,
+              "rust-wide": 8502152
+            },
+            {
+              "rattle-wide": 10578988,
+              "rust-wide": 8744134,
+              "rust-lead": 8861085,
+              "rattle-lead": 10798480
+            },
+            {
+              "rattle-lead": 10846190,
+              "rust-lead": 8509355,
+              "rattle-wide": 10826070,
+              "rust-wide": 8558268
+            },
+            {
+              "rattle-wide": 10594059,
+              "rattle-lead": 10752921,
+              "rust-wide": 8555599,
+              "rust-lead": 8471761
+            },
+            {
+              "rust-lead": 8622911,
+              "rattle-wide": 10202734,
+              "rust-wide": 8273687,
+              "rattle-lead": 10373407
+            },
+            {
+              "rattle-wide": 10235717,
+              "rattle-lead": 10519708,
+              "rust-lead": 8430854,
+              "rust-wide": 8261055
+            },
+            {
+              "rust-wide": 8239806,
+              "rattle-wide": 10262683,
+              "rattle-lead": 10389640,
+              "rust-lead": 8474752
+            }
+          ]
+        },
+        "selected": {
+          "rust": "lead",
+          "rattle": "wide"
+        },
+        "confirmation": {
+          "seed": 80124865,
+          "batch_sha256": "be72d99c68b4ac807f96df37eb76581e97fea5ce38b186197fa12d6a36013ccd",
+          "median_ns": {
+            "rattle-wide": 16039716,
+            "rust-lead": 11493677
+          },
+          "paired_ns": [
+            {
+              "rattle-wide": 16816621,
+              "rust-lead": 11567538
+            },
+            {
+              "rust-lead": 12166428,
+              "rattle-wide": 16313197
+            },
+            {
+              "rattle-wide": 16034587,
+              "rust-lead": 11424241
+            },
+            {
+              "rattle-wide": 16039716,
+              "rust-lead": 11310460
+            },
+            {
+              "rattle-wide": 15924954,
+              "rust-lead": 11422012
+            },
+            {
+              "rust-lead": 11428221,
+              "rattle-wide": 15779399
+            },
+            {
+              "rust-lead": 11753201,
+              "rattle-wide": 16872824
+            },
+            {
+              "rattle-wide": 15889683,
+              "rust-lead": 12117477
+            },
+            {
+              "rattle-wide": 16228988,
+              "rust-lead": 11414172
+            },
+            {
+              "rattle-wide": 15970866,
+              "rust-lead": 11376118
+            },
+            {
+              "rattle-wide": 16027320,
+              "rust-lead": 11385027
+            },
+            {
+              "rust-lead": 11314461,
+              "rattle-wide": 16008266
+            },
+            {
+              "rattle-wide": 15934474,
+              "rust-lead": 11502405
+            },
+            {
+              "rust-lead": 11372773,
+              "rattle-wide": 16004584
+            },
+            {
+              "rattle-wide": 18179018,
+              "rust-lead": 11493677
+            },
+            {
+              "rattle-wide": 16068459,
+              "rust-lead": 11455915
+            },
+            {
+              "rattle-wide": 16036002,
+              "rust-lead": 11703782
+            },
+            {
+              "rust-lead": 11569286,
+              "rattle-wide": 16105155
+            },
+            {
+              "rattle-wide": 16246845,
+              "rust-lead": 12249254
+            },
+            {
+              "rust-lead": 11659728,
+              "rattle-wide": 16482499
+            },
+            {
+              "rattle-wide": 16701117,
+              "rust-lead": 11800184
+            }
+          ]
+        },
+        "relative_to_rust": {
+          "median_ms": 16.04,
+          "median_ratio_bp": 14039,
+          "upper_bp": 14149,
+          "clears_5pct": false
+        },
+        "trial": "rust",
+        "memory": {
+          "rust": {
+            "max_observed_pss_kib": 484,
+            "samples": 61
+          },
+          "rattle": {
+            "max_observed_pss_kib": 560,
+            "samples": 90
+          }
+        }
+      },
+      "long": {
+        "development": {
+          "seed": 80124766,
+          "batch_sha256": "b620f7c8a966c79a5d9ee9a5b2524e230fdf1acd4eb0d11e620572129b47aeff",
+          "median_ns": {
+            "rattle-lead": 15296443,
+            "rattle-wide": 15805213,
+            "rust-lead": 10153058,
+            "rust-wide": 9859540
+          },
+          "paired_ns": [
+            {
+              "rust-lead": 12422822,
+              "rattle-wide": 16165421,
+              "rust-wide": 10742979,
+              "rattle-lead": 18037739
+            },
+            {
+              "rust-wide": 10523677,
+              "rust-lead": 10566663,
+              "rattle-wide": 15838289,
+              "rattle-lead": 15794253
+            },
+            {
+              "rattle-wide": 15805213,
+              "rust-lead": 10405411,
+              "rattle-lead": 15704424,
+              "rust-wide": 10259169
+            },
+            {
+              "rust-wide": 10155978,
+              "rattle-lead": 15454301,
+              "rust-lead": 10578603,
+              "rattle-wide": 15289832
+            },
+            {
+              "rust-lead": 10336902,
+              "rattle-wide": 15293517,
+              "rattle-lead": 15322467,
+              "rust-wide": 10309774
+            },
+            {
+              "rust-wide": 10137405,
+              "rattle-wide": 15526771,
+              "rattle-lead": 15392804,
+              "rust-lead": 10293763
+            },
+            {
+              "rattle-lead": 15092143,
+              "rust-lead": 9887441,
+              "rust-wide": 9794147,
+              "rattle-wide": 15092526
+            },
+            {
+              "rust-lead": 9971139,
+              "rust-wide": 9835658,
+              "rattle-lead": 15083340,
+              "rattle-wide": 17189640
+            },
+            {
+              "rattle-lead": 17845803,
+              "rattle-wide": 14842969,
+              "rust-lead": 10153058,
+              "rust-wide": 9864293
+            },
+            {
+              "rattle-lead": 14919666,
+              "rust-lead": 10065560,
+              "rust-wide": 9859540,
+              "rattle-wide": 14804818
+            },
+            {
+              "rust-wide": 10136073,
+              "rust-lead": 9923041,
+              "rattle-lead": 15197162,
+              "rattle-wide": 15849852
+            },
+            {
+              "rattle-wide": 14807116,
+              "rust-lead": 10245952,
+              "rattle-lead": 15045311,
+              "rust-wide": 9913286
+            },
+            {
+              "rattle-lead": 14818743,
+              "rattle-wide": 14771262,
+              "rust-lead": 10051492,
+              "rust-wide": 9645756
+            },
+            {
+              "rattle-wide": 14663256,
+              "rattle-lead": 14740997,
+              "rust-lead": 9633064,
+              "rust-wide": 9633853
+            },
+            {
+              "rattle-lead": 14749924,
+              "rust-wide": 9594566,
+              "rattle-wide": 17027078,
+              "rust-lead": 13004848
+            },
+            {
+              "rust-lead": 14599409,
+              "rattle-wide": 22143153,
+              "rattle-lead": 19445521,
+              "rust-wide": 9724637
+            },
+            {
+              "rust-lead": 9572410,
+              "rattle-lead": 15296443,
+              "rust-wide": 9550773,
+              "rattle-wide": 17076974
+            },
+            {
+              "rust-wide": 9642824,
+              "rust-lead": 9527655,
+              "rattle-lead": 17322575,
+              "rattle-wide": 22003508
+            },
+            {
+              "rattle-wide": 22595236,
+              "rattle-lead": 14706519,
+              "rust-wide": 9798014,
+              "rust-lead": 9502955
+            },
+            {
+              "rattle-wide": 14395808,
+              "rust-wide": 9574596,
+              "rattle-lead": 18653849,
+              "rust-lead": 14631559
+            },
+            {
+              "rattle-wide": 22692386,
+              "rust-wide": 10087521,
+              "rattle-lead": 15094462,
+              "rust-lead": 9536769
+            }
+          ]
+        },
+        "selected": {
+          "rust": "wide",
+          "rattle": "lead"
+        },
+        "confirmation": {
+          "seed": 80124866,
+          "batch_sha256": "f2d6a1a26c19178a955f232ce95433444c508c4d1a4b6cf99146cb266988c038",
+          "median_ns": {
+            "rattle-lead": 15280505,
+            "rust-wide": 10349347
+          },
+          "paired_ns": [
+            {
+              "rattle-lead": 17120873,
+              "rust-wide": 9584545
+            },
+            {
+              "rust-wide": 9568352,
+              "rattle-lead": 15423683
+            },
+            {
+              "rattle-lead": 14646407,
+              "rust-wide": 12726186
+            },
+            {
+              "rust-wide": 9680715,
+              "rattle-lead": 15280505
+            },
+            {
+              "rattle-lead": 14563349,
+              "rust-wide": 9801449
+            },
+            {
+              "rust-wide": 9704010,
+              "rattle-lead": 14621116
+            },
+            {
+              "rattle-lead": 14555107,
+              "rust-wide": 12216247
+            },
+            {
+              "rust-wide": 9715716,
+              "rattle-lead": 14558498
+            },
+            {
+              "rattle-lead": 14553855,
+              "rust-wide": 9603986
+            },
+            {
+              "rust-wide": 9676664,
+              "rattle-lead": 14689019
+            },
+            {
+              "rattle-lead": 14603179,
+              "rust-wide": 12042598
+            },
+            {
+              "rust-wide": 12715174,
+              "rattle-lead": 22431256
+            },
+            {
+              "rust-wide": 14667754,
+              "rattle-lead": 17549093
+            },
+            {
+              "rust-wide": 10452011,
+              "rattle-lead": 14897678
+            },
+            {
+              "rattle-lead": 14815553,
+              "rust-wide": 10077875
+            },
+            {
+              "rattle-lead": 15814236,
+              "rust-wide": 10531012
+            },
+            {
+              "rattle-lead": 16661205,
+              "rust-wide": 18872634
+            },
+            {
+              "rust-wide": 15119496,
+              "rattle-lead": 20327307
+            },
+            {
+              "rust-wide": 14568221,
+              "rattle-lead": 21862329
+            },
+            {
+              "rust-wide": 10241816,
+              "rattle-lead": 15526041
+            },
+            {
+              "rust-wide": 10349347,
+              "rattle-lead": 16406705
+            }
+          ]
+        },
+        "relative_to_rust": {
+          "median_ms": 15.281,
+          "median_ratio_bp": 15007,
+          "upper_bp": 15160,
+          "clears_5pct": false
+        },
+        "trial": "rust",
+        "memory": {
+          "rust": {
+            "max_observed_pss_kib": 736,
+            "samples": 47
+          },
+          "rattle": {
+            "max_observed_pss_kib": 704,
+            "samples": 82
+          }
+        }
+      }
+    }
+  }
+}

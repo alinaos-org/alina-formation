@@ -1,0 +1,47 @@
+#![targets("x86_64-linux")]
+
+// Pure decision only. Zero denies, 1..8 names a reserved attempt within
+// this revision. Eligibility and observations are inputs, never side effects.
+#[total]
+fn slot(rev: u64, observed: u64, attempts: u64, misses: u64, seconds: u64, blockers: u64) -> u64
+    ensures { (result ≡ specs.slot rev observed attempts misses seconds blockers) × (result ≤ 8) × (0 < result → attempts < result) }
+{
+    if blockers != 0 || rev == 0 || observed != rev { return 0; }
+    if seconds >= 1800 || misses > attempts || misses >= 3 || attempts >= 8 {
+        return 0;
+    }
+    attempts + 1
+}
+
+// A reported win is relevant only if the fixed checks passed and the upper
+// paired latency ratio met the threshold. Saturate the counter at "sleep".
+#[total]
+fn streak(misses: u64, checks: u64, pairs: u64, upper: u64) -> u64
+    ensures { (result ≡ specs.streak misses checks pairs upper) × (result ≤ 3) }
+{
+    if misses >= 3 { return 3; }
+    if checks == 1 && pairs >= 21 && upper > 0 && upper <= 9500 { 0 }
+    else { misses + 1 }
+}
+
+fn run() -> Option<u8> {
+    let mut args = std::env::args().skip(1);
+    let action = args.next()?;
+    let a = args.next()?.parse::<u64>().ok()?;
+    let b = args.next()?.parse::<u64>().ok()?;
+    let c = args.next()?.parse::<u64>().ok()?;
+    let d = args.next()?.parse::<u64>().ok()?;
+    let n = if action == "slot" {
+        let e = args.next()?.parse::<u64>().ok()?;
+        let f = args.next()?.parse::<u64>().ok()?;
+        slot(a,b,c,d,e,f)
+    } else if action == "streak" {
+        streak(a,b,c,d)
+    } else { return None; };
+    if args.next().is_some() { return None; }
+    Some(n as u8)
+}
+
+fn main() -> u8 {
+    run().unwrap_or(64)
+}

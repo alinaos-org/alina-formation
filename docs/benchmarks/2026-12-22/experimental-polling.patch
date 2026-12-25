@@ -1,0 +1,44 @@
+--- a/desktop/gpui/src/comparison.rs
++++ b/desktop/gpui/src/comparison.rs
+@@ -145,6 +145,9 @@
+         }
+         false
+     }
++    pub(super) fn simultaneous(&self) -> bool {
++        self.clocks.iter().flatten().count() > 1
++    }
+ 
+     pub(super) fn time(&self, turn: &Turn, queued: bool) -> Option<String> {
+         if turn.state == "streaming" {
+--- a/desktop/gpui/src/local.rs
++++ b/desktop/gpui/src/local.rs
+@@ -1190,11 +1190,27 @@
+                 l.checking = checking;
+                 l.worker = Some(worker);
+                 cx.spawn(async move |view, cx| {
++                    let mut delay = 24;
+                     loop {
+                         cx.background_executor()
+-                            .timer(Duration::from_millis(24))
++                            .timer(Duration::from_millis(delay))
+                             .await;
+-                        if !matches!(view.update(cx, |this, cx| this.local.poll(cx)), Ok(true)) {
++                        let running = view.update(cx, |this, cx| {
++                            let running = this.local.poll(cx);
++                            let l = &this.local;
++                            delay = if l.comparison.simultaneous()
++                                && l.waiting.is_empty()
++                                && l.worker
++                                    .as_ref()
++                                    .is_some_and(|w| w.stop_requested.is_none())
++                            {
++                                40
++                            } else {
++                                24
++                            };
++                            running
++                        });
++                        if !matches!(running, Ok(true)) {
+                             break;
+                         }
+                     }

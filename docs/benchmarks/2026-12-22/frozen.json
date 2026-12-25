@@ -1,0 +1,2572 @@
+{
+  "format": "formation-local-timing/v1",
+  "seed": 31927,
+  "sources": {
+    "development": "dc2e7e92dfd71dc9898fc5b68923d036a3863927519f4e6f287c656fffc4b67b",
+    "holdout": "20578daedc5193c5f454365738a0ab16b557047e96a388623a7f151a7d679705"
+  },
+  "worker_sha256": "0ea48c047b6abd53d732a18c1bbf59243c3f554c9c62d661be99265b8a56fdd7",
+  "models": [
+    {
+      "name": "formation-qwen3:latest",
+      "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+    },
+    {
+      "name": "formation-qwen25:latest",
+      "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+    }
+  ],
+  "outcomes": "Model order, each [state, active milliseconds, output token count]. Simultaneous local comparisons. Recovery retained incomplete pairs with null missing timings. Wall time includes the interruption.",
+  "development": [
+    {
+      "row": 72,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 21842,
+      "outcomes": [
+        [
+          "complete",
+          21471,
+          174
+        ],
+        [
+          "complete",
+          12242,
+          392
+        ]
+      ]
+    },
+    {
+      "row": 53,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": 32946,
+      "outcomes": [
+        [
+          "complete",
+          32874,
+          449
+        ],
+        [
+          "complete",
+          21632,
+          432
+        ]
+      ]
+    },
+    {
+      "row": 94,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 32461,
+      "outcomes": [
+        [
+          "complete",
+          32383,
+          442
+        ],
+        [
+          "complete",
+          22899,
+          501
+        ]
+      ]
+    },
+    {
+      "row": 14,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 29109,
+      "outcomes": [
+        [
+          "complete",
+          29069,
+          334
+        ],
+        [
+          "length",
+          25335,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 128,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 13605,
+      "outcomes": [
+        [
+          "complete",
+          9877,
+          120
+        ],
+        [
+          "complete",
+          13575,
+          346
+        ]
+      ]
+    },
+    {
+      "row": 74,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 12183,
+      "outcomes": [
+        [
+          "complete",
+          12158,
+          165
+        ],
+        [
+          "complete",
+          9774,
+          243
+        ]
+      ]
+    },
+    {
+      "row": 111,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 18276,
+      "outcomes": [
+        [
+          "complete",
+          18210,
+          276
+        ],
+        [
+          "complete",
+          13106,
+          318
+        ]
+      ]
+    },
+    {
+      "row": 37,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 5630,
+      "outcomes": [
+        [
+          "complete",
+          4785,
+          59
+        ],
+        [
+          "complete",
+          5557,
+          138
+        ]
+      ]
+    },
+    {
+      "row": 18,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 30155,
+      "outcomes": [
+        [
+          "complete",
+          30100,
+          400
+        ],
+        [
+          "length",
+          22082,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 17,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 15162,
+      "outcomes": [
+        [
+          "complete",
+          15101,
+          229
+        ],
+        [
+          "complete",
+          4031,
+          77
+        ]
+      ]
+    },
+    {
+      "row": 52,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 51201,
+      "outcomes": [
+        [
+          "complete",
+          51160,
+          451
+        ],
+        [
+          "length",
+          32989,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 20,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 9506,
+      "outcomes": [
+        [
+          "complete",
+          8540,
+          81
+        ],
+        [
+          "complete",
+          9469,
+          151
+        ]
+      ]
+    },
+    {
+      "row": 112,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 25128,
+      "outcomes": [
+        [
+          "complete",
+          25082,
+          241
+        ],
+        [
+          "complete",
+          19185,
+          363
+        ]
+      ]
+    },
+    {
+      "row": 27,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 4581,
+      "outcomes": [
+        [
+          "complete",
+          4015,
+          34
+        ],
+        [
+          "complete",
+          4540,
+          67
+        ]
+      ]
+    },
+    {
+      "row": 7,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 34171,
+      "outcomes": [
+        [
+          "complete",
+          34134,
+          311
+        ],
+        [
+          "length",
+          28911,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 101,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 14616,
+      "outcomes": [
+        [
+          "complete",
+          14543,
+          196
+        ],
+        [
+          "complete",
+          2832,
+          48
+        ]
+      ]
+    },
+    {
+      "row": 25,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 16447,
+      "outcomes": [
+        [
+          "complete",
+          16389,
+          206
+        ],
+        [
+          "complete",
+          3329,
+          73
+        ]
+      ]
+    },
+    {
+      "row": 23,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 39690,
+      "outcomes": [
+        [
+          "length",
+          39656,
+          512
+        ],
+        [
+          "complete",
+          25006,
+          398
+        ]
+      ]
+    },
+    {
+      "row": 85,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 13480,
+      "outcomes": [
+        [
+          "complete",
+          13444,
+          179
+        ],
+        [
+          "complete",
+          2539,
+          14
+        ]
+      ]
+    },
+    {
+      "row": 84,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 46486,
+      "outcomes": [
+        [
+          "length",
+          46449,
+          512
+        ],
+        [
+          "complete",
+          27689,
+          396
+        ]
+      ]
+    },
+    {
+      "row": 79,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 15933,
+      "outcomes": [
+        [
+          "complete",
+          15593,
+          142
+        ],
+        [
+          "complete",
+          15899,
+          221
+        ]
+      ]
+    },
+    {
+      "row": 100,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 42770,
+      "outcomes": [
+        [
+          "length",
+          42721,
+          512
+        ],
+        [
+          "complete",
+          21436,
+          433
+        ]
+      ]
+    },
+    {
+      "row": 125,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 9247,
+      "outcomes": [
+        [
+          "complete",
+          9175,
+          103
+        ],
+        [
+          "complete",
+          5316,
+          101
+        ]
+      ]
+    },
+    {
+      "row": 71,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 36621,
+      "outcomes": [
+        [
+          "complete",
+          36563,
+          363
+        ],
+        [
+          "length",
+          30773,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 49,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": 37762,
+      "outcomes": [
+        [
+          "length",
+          37722,
+          512
+        ],
+        [
+          "complete",
+          19311,
+          355
+        ]
+      ]
+    },
+    {
+      "row": 41,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 6762,
+      "outcomes": [
+        [
+          "complete",
+          3595,
+          40
+        ],
+        [
+          "complete",
+          6722,
+          185
+        ]
+      ]
+    },
+    {
+      "row": 83,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 24420,
+      "outcomes": [
+        [
+          "complete",
+          24382,
+          270
+        ],
+        [
+          "complete",
+          19820,
+          421
+        ]
+      ]
+    },
+    {
+      "row": 76,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 24158,
+      "outcomes": [
+        [
+          "complete",
+          24116,
+          242
+        ],
+        [
+          "complete",
+          20165,
+          455
+        ]
+      ]
+    },
+    {
+      "row": 120,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 28287,
+      "outcomes": [
+        [
+          "complete",
+          28254,
+          343
+        ],
+        [
+          "complete",
+          16146,
+          301
+        ]
+      ]
+    },
+    {
+      "row": 50,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 43717,
+      "outcomes": [
+        [
+          "length",
+          43682,
+          512
+        ],
+        [
+          "length",
+          28594,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 59,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": 32293,
+      "outcomes": [
+        [
+          "complete",
+          32194,
+          411
+        ],
+        [
+          "complete",
+          24921,
+          462
+        ]
+      ]
+    },
+    {
+      "row": 31,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 25100,
+      "outcomes": [
+        [
+          "complete",
+          25062,
+          464
+        ],
+        [
+          "complete",
+          1793,
+          12
+        ]
+      ]
+    },
+    {
+      "row": 60,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 31510,
+      "outcomes": [
+        [
+          "complete",
+          31478,
+          443
+        ],
+        [
+          "complete",
+          19218,
+          461
+        ]
+      ]
+    },
+    {
+      "row": 48,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 16088,
+      "outcomes": [
+        [
+          "complete",
+          16055,
+          286
+        ],
+        [
+          "complete",
+          1019,
+          13
+        ]
+      ]
+    },
+    {
+      "row": 126,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 34590,
+      "outcomes": [
+        [
+          "length",
+          34560,
+          512
+        ],
+        [
+          "complete",
+          16131,
+          328
+        ]
+      ]
+    },
+    {
+      "row": 47,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 11519,
+      "outcomes": [
+        [
+          "complete",
+          10064,
+          112
+        ],
+        [
+          "complete",
+          11473,
+          214
+        ]
+      ]
+    },
+    {
+      "row": 66,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 2199,
+      "outcomes": [
+        [
+          "complete",
+          2169,
+          12
+        ],
+        [
+          "complete",
+          1987,
+          50
+        ]
+      ]
+    },
+    {
+      "row": 54,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": 17157,
+      "outcomes": [
+        [
+          "complete",
+          17111,
+          264
+        ],
+        [
+          "complete",
+          991,
+          13
+        ]
+      ]
+    },
+    {
+      "row": 121,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 37358,
+      "outcomes": [
+        [
+          "complete",
+          37318,
+          456
+        ],
+        [
+          "length",
+          30138,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 4,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 25849,
+      "outcomes": [
+        [
+          "complete",
+          25810,
+          222
+        ],
+        [
+          "length",
+          25350,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 117,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 9644,
+      "outcomes": [
+        [
+          "complete",
+          9605,
+          112
+        ],
+        [
+          "complete",
+          6575,
+          110
+        ]
+      ]
+    },
+    {
+      "row": 124,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 18654,
+      "outcomes": [
+        [
+          "complete",
+          17959,
+          185
+        ],
+        [
+          "complete",
+          18620,
+          389
+        ]
+      ]
+    },
+    {
+      "row": 99,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 4025,
+      "outcomes": [
+        [
+          "complete",
+          3982,
+          51
+        ],
+        [
+          "complete",
+          1356,
+          34
+        ]
+      ]
+    },
+    {
+      "row": 67,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 23449,
+      "outcomes": [
+        [
+          "complete",
+          23406,
+          256
+        ],
+        [
+          "complete",
+          16903,
+          382
+        ]
+      ]
+    },
+    {
+      "row": 69,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 25687,
+      "outcomes": [
+        [
+          "complete",
+          23760,
+          206
+        ],
+        [
+          "complete",
+          25642,
+          456
+        ]
+      ]
+    },
+    {
+      "row": 16,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 20133,
+      "outcomes": [
+        [
+          "complete",
+          20098,
+          225
+        ],
+        [
+          "complete",
+          15978,
+          244
+        ]
+      ]
+    },
+    {
+      "row": 32,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 33589,
+      "outcomes": [
+        [
+          "length",
+          33555,
+          512
+        ],
+        [
+          "complete",
+          6142,
+          85
+        ]
+      ]
+    },
+    {
+      "row": 113,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 32228,
+      "outcomes": [
+        [
+          "complete",
+          32196,
+          439
+        ],
+        [
+          "complete",
+          18168,
+          316
+        ]
+      ]
+    },
+    {
+      "row": 68,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 39229,
+      "outcomes": [
+        [
+          "complete",
+          39187,
+          430
+        ],
+        [
+          "length",
+          30173,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 97,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 27399,
+      "outcomes": [
+        [
+          "complete",
+          27361,
+          329
+        ],
+        [
+          "complete",
+          3924,
+          40
+        ]
+      ]
+    },
+    {
+      "row": 26,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 53954,
+      "outcomes": [
+        [
+          "length",
+          53905,
+          512
+        ],
+        [
+          "length",
+          38197,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 96,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 32563,
+      "outcomes": [
+        [
+          "complete",
+          32525,
+          415
+        ],
+        [
+          "complete",
+          1717,
+          13
+        ]
+      ]
+    },
+    {
+      "row": 55,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 59465,
+      "outcomes": [
+        [
+          "length",
+          59420,
+          512
+        ],
+        [
+          "complete",
+          19001,
+          326
+        ]
+      ]
+    },
+    {
+      "row": 91,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 66735,
+      "outcomes": [
+        [
+          "length",
+          66688,
+          512
+        ],
+        [
+          "length",
+          46765,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 75,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 11851,
+      "outcomes": [
+        [
+          "complete",
+          11811,
+          102
+        ],
+        [
+          "complete",
+          5911,
+          117
+        ]
+      ]
+    },
+    {
+      "row": 42,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 19121,
+      "outcomes": [
+        [
+          "complete",
+          19075,
+          257
+        ],
+        [
+          "complete",
+          4183,
+          46
+        ]
+      ]
+    },
+    {
+      "row": 127,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 8519,
+      "outcomes": [
+        [
+          "complete",
+          8484,
+          59
+        ],
+        [
+          "complete",
+          6701,
+          108
+        ]
+      ]
+    },
+    {
+      "row": 70,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 10833,
+      "outcomes": [
+        [
+          "complete",
+          10792,
+          102
+        ],
+        [
+          "complete",
+          10572,
+          162
+        ]
+      ]
+    },
+    {
+      "row": 102,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 15507,
+      "outcomes": [
+        [
+          "complete",
+          15465,
+          183
+        ],
+        [
+          "complete",
+          9969,
+          207
+        ]
+      ]
+    },
+    {
+      "row": 40,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 2424,
+      "outcomes": [
+        [
+          "complete",
+          2359,
+          31
+        ],
+        [
+          "complete",
+          1004,
+          12
+        ]
+      ]
+    },
+    {
+      "row": 122,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 27055,
+      "outcomes": [
+        [
+          "complete",
+          27024,
+          294
+        ],
+        [
+          "complete",
+          18797,
+          269
+        ]
+      ]
+    },
+    {
+      "row": 92,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 21539,
+      "outcomes": [
+        [
+          "complete",
+          21499,
+          170
+        ],
+        [
+          "complete",
+          18482,
+          282
+        ]
+      ]
+    },
+    {
+      "row": 63,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": null,
+      "outcomes": [
+        [
+          "interrupted",
+          null,
+          null
+        ],
+        [
+          "complete",
+          21999,
+          368
+        ]
+      ]
+    },
+    {
+      "row": 105,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 26895,
+      "outcomes": [
+        [
+          "complete",
+          26744,
+          270
+        ],
+        [
+          "complete",
+          23866,
+          410
+        ]
+      ]
+    },
+    {
+      "row": 1,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 29182,
+      "outcomes": [
+        [
+          "complete",
+          28971,
+          271
+        ],
+        [
+          "length",
+          28058,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 3,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 33347,
+      "outcomes": [
+        [
+          "complete",
+          33254,
+          309
+        ],
+        [
+          "length",
+          30679,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 29,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 40197,
+      "outcomes": [
+        [
+          "length",
+          40126,
+          512
+        ],
+        [
+          "complete",
+          23715,
+          416
+        ]
+      ]
+    },
+    {
+      "row": 6,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 17575,
+      "outcomes": [
+        [
+          "complete",
+          17535,
+          190
+        ],
+        [
+          "complete",
+          14322,
+          298
+        ]
+      ]
+    },
+    {
+      "row": 89,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 55121,
+      "outcomes": [
+        [
+          "length",
+          55048,
+          512
+        ],
+        [
+          "length",
+          32265,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 77,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 43634,
+      "outcomes": [
+        [
+          "complete",
+          43585,
+          394
+        ],
+        [
+          "length",
+          32921,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 33,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 3844,
+      "outcomes": [
+        [
+          "complete",
+          3805,
+          28
+        ],
+        [
+          "complete",
+          2277,
+          26
+        ]
+      ]
+    },
+    {
+      "row": 81,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 52940,
+      "outcomes": [
+        [
+          "length",
+          52882,
+          512
+        ],
+        [
+          "length",
+          34775,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 86,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 34298,
+      "outcomes": [
+        [
+          "complete",
+          34245,
+          375
+        ],
+        [
+          "complete",
+          19112,
+          319
+        ]
+      ]
+    },
+    {
+      "row": 34,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 9351,
+      "outcomes": [
+        [
+          "complete",
+          6454,
+          35
+        ],
+        [
+          "complete",
+          9298,
+          230
+        ]
+      ]
+    },
+    {
+      "row": 22,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 15381,
+      "outcomes": [
+        [
+          "complete",
+          15335,
+          210
+        ],
+        [
+          "complete",
+          2552,
+          37
+        ]
+      ]
+    },
+    {
+      "row": 35,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 10075,
+      "outcomes": [
+        [
+          "complete",
+          9751,
+          68
+        ],
+        [
+          "complete",
+          10031,
+          141
+        ]
+      ]
+    },
+    {
+      "row": 114,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 51575,
+      "outcomes": [
+        [
+          "length",
+          51519,
+          512
+        ],
+        [
+          "complete",
+          29290,
+          413
+        ]
+      ]
+    },
+    {
+      "row": 51,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 52375,
+      "outcomes": [
+        [
+          "length",
+          52335,
+          512
+        ],
+        [
+          "length",
+          29010,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 45,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 4717,
+      "outcomes": [
+        [
+          "complete",
+          4675,
+          53
+        ],
+        [
+          "complete",
+          3227,
+          35
+        ]
+      ]
+    },
+    {
+      "row": 61,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": 33772,
+      "outcomes": [
+        [
+          "complete",
+          33700,
+          349
+        ],
+        [
+          "complete",
+          13055,
+          252
+        ]
+      ]
+    },
+    {
+      "row": 38,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 21765,
+      "outcomes": [
+        [
+          "complete",
+          21404,
+          151
+        ],
+        [
+          "complete",
+          11642,
+          181
+        ]
+      ]
+    },
+    {
+      "row": 36,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 24155,
+      "outcomes": [
+        [
+          "complete",
+          20309,
+          120
+        ],
+        [
+          "complete",
+          24088,
+          293
+        ]
+      ]
+    },
+    {
+      "row": 108,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 53575,
+      "outcomes": [
+        [
+          "length",
+          53511,
+          512
+        ],
+        [
+          "length",
+          40468,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 10,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 41178,
+      "outcomes": [
+        [
+          "complete",
+          41112,
+          333
+        ],
+        [
+          "length",
+          38800,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 110,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 5586,
+      "outcomes": [
+        [
+          "complete",
+          5544,
+          48
+        ],
+        [
+          "complete",
+          3002,
+          59
+        ]
+      ]
+    },
+    {
+      "row": 64,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 26579,
+      "outcomes": [
+        [
+          "complete",
+          26531,
+          303
+        ],
+        [
+          "complete",
+          16754,
+          273
+        ]
+      ]
+    },
+    {
+      "row": 44,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 10448,
+      "outcomes": [
+        [
+          "complete",
+          10406,
+          122
+        ],
+        [
+          "complete",
+          6808,
+          119
+        ]
+      ]
+    },
+    {
+      "row": 109,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 43082,
+      "outcomes": [
+        [
+          "length",
+          43031,
+          512
+        ],
+        [
+          "length",
+          25622,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 5,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 19875,
+      "outcomes": [
+        [
+          "complete",
+          19829,
+          324
+        ],
+        [
+          "complete",
+          818,
+          13
+        ]
+      ]
+    },
+    {
+      "row": 73,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 44674,
+      "outcomes": [
+        [
+          "complete",
+          44631,
+          480
+        ],
+        [
+          "complete",
+          30074,
+          505
+        ]
+      ]
+    },
+    {
+      "row": 21,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 35206,
+      "outcomes": [
+        [
+          "complete",
+          35169,
+          443
+        ],
+        [
+          "length",
+          27161,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 88,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 31939,
+      "outcomes": [
+        [
+          "complete",
+          31901,
+          405
+        ],
+        [
+          "complete",
+          26749,
+          480
+        ]
+      ]
+    },
+    {
+      "row": 116,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 21524,
+      "outcomes": [
+        [
+          "complete",
+          21489,
+          293
+        ],
+        [
+          "complete",
+          17756,
+          242
+        ]
+      ]
+    },
+    {
+      "row": 11,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 26588,
+      "outcomes": [
+        [
+          "complete",
+          26554,
+          269
+        ],
+        [
+          "length",
+          25605,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 19,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 26331,
+      "outcomes": [
+        [
+          "complete",
+          25477,
+          256
+        ],
+        [
+          "complete",
+          26293,
+          457
+        ]
+      ]
+    },
+    {
+      "row": 123,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 16334,
+      "outcomes": [
+        [
+          "complete",
+          16295,
+          233
+        ],
+        [
+          "complete",
+          7755,
+          138
+        ]
+      ]
+    },
+    {
+      "row": 46,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 7895,
+      "outcomes": [
+        [
+          "complete",
+          7838,
+          77
+        ],
+        [
+          "complete",
+          6376,
+          99
+        ]
+      ]
+    },
+    {
+      "row": 82,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 30543,
+      "outcomes": [
+        [
+          "complete",
+          30493,
+          325
+        ],
+        [
+          "complete",
+          25087,
+          362
+        ]
+      ]
+    },
+    {
+      "row": 39,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 1,
+      "pair_ms": 7919,
+      "outcomes": [
+        [
+          "complete",
+          7879,
+          83
+        ],
+        [
+          "complete",
+          6513,
+          112
+        ]
+      ]
+    },
+    {
+      "row": 15,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 46193,
+      "outcomes": [
+        [
+          "length",
+          46142,
+          512
+        ],
+        [
+          "length",
+          28754,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 62,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": 39552,
+      "outcomes": [
+        [
+          "complete",
+          39503,
+          467
+        ],
+        [
+          "complete",
+          20915,
+          376
+        ]
+      ]
+    },
+    {
+      "row": 80,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 46545,
+      "outcomes": [
+        [
+          "length",
+          46493,
+          512
+        ],
+        [
+          "length",
+          34504,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 103,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 7295,
+      "outcomes": [
+        [
+          "complete",
+          7221,
+          90
+        ],
+        [
+          "complete",
+          4489,
+          77
+        ]
+      ]
+    },
+    {
+      "row": 104,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 9023,
+      "outcomes": [
+        [
+          "complete",
+          8983,
+          157
+        ],
+        [
+          "complete",
+          1165,
+          30
+        ]
+      ]
+    },
+    {
+      "row": 98,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 68045,
+      "outcomes": [
+        [
+          "length",
+          67990,
+          512
+        ],
+        [
+          "length",
+          38608,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 93,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 49976,
+      "outcomes": [
+        [
+          "length",
+          49885,
+          512
+        ],
+        [
+          "complete",
+          31536,
+          489
+        ]
+      ]
+    },
+    {
+      "row": 24,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 10138,
+      "outcomes": [
+        [
+          "complete",
+          10096,
+          110
+        ],
+        [
+          "complete",
+          3544,
+          59
+        ]
+      ]
+    },
+    {
+      "row": 90,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 36823,
+      "outcomes": [
+        [
+          "complete",
+          36780,
+          346
+        ],
+        [
+          "complete",
+          25539,
+          385
+        ]
+      ]
+    },
+    {
+      "row": 13,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 67683,
+      "outcomes": [
+        [
+          "length",
+          67632,
+          512
+        ],
+        [
+          "length",
+          47368,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 65,
+      "reference": "math",
+      "detected": "math",
+      "first": 1,
+      "pair_ms": 39037,
+      "outcomes": [
+        [
+          "length",
+          38993,
+          512
+        ],
+        [
+          "length",
+          23257,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 87,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 1,
+      "pair_ms": 39876,
+      "outcomes": [
+        [
+          "complete",
+          39819,
+          460
+        ],
+        [
+          "length",
+          26977,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 30,
+      "reference": "research",
+      "detected": "research",
+      "first": 1,
+      "pair_ms": 18262,
+      "outcomes": [
+        [
+          "complete",
+          11804,
+          105
+        ],
+        [
+          "complete",
+          18212,
+          454
+        ]
+      ]
+    },
+    {
+      "row": 12,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 23465,
+      "outcomes": [
+        [
+          "complete",
+          23413,
+          373
+        ],
+        [
+          "complete",
+          2519,
+          55
+        ]
+      ]
+    },
+    {
+      "row": 56,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 49118,
+      "outcomes": [
+        [
+          "length",
+          49078,
+          512
+        ],
+        [
+          "complete",
+          31045,
+          440
+        ]
+      ]
+    },
+    {
+      "row": 78,
+      "reference": "math",
+      "detected": "math",
+      "first": 0,
+      "pair_ms": 38367,
+      "outcomes": [
+        [
+          "complete",
+          38329,
+          330
+        ],
+        [
+          "length",
+          36977,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 106,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 1,
+      "pair_ms": 3616,
+      "outcomes": [
+        [
+          "complete",
+          3580,
+          43
+        ],
+        [
+          "complete",
+          835,
+          13
+        ]
+      ]
+    },
+    {
+      "row": 28,
+      "reference": "research",
+      "detected": "research",
+      "first": 0,
+      "pair_ms": 19619,
+      "outcomes": [
+        [
+          "complete",
+          19585,
+          234
+        ],
+        [
+          "complete",
+          10602,
+          218
+        ]
+      ]
+    },
+    {
+      "row": 8,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 17664,
+      "outcomes": [
+        [
+          "complete",
+          17624,
+          160
+        ],
+        [
+          "complete",
+          16063,
+          250
+        ]
+      ]
+    },
+    {
+      "row": 115,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 22132,
+      "outcomes": [
+        [
+          "complete",
+          22093,
+          299
+        ],
+        [
+          "complete",
+          3723,
+          53
+        ]
+      ]
+    },
+    {
+      "row": 9,
+      "reference": "code",
+      "detected": "code",
+      "first": 1,
+      "pair_ms": 31849,
+      "outcomes": [
+        [
+          "complete",
+          30981,
+          305
+        ],
+        [
+          "length",
+          31813,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 107,
+      "reference": "mixed",
+      "detected": "mixed",
+      "first": 0,
+      "pair_ms": 43435,
+      "outcomes": [
+        [
+          "length",
+          43386,
+          512
+        ],
+        [
+          "length",
+          28883,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 118,
+      "reference": "general",
+      "detected": "general",
+      "first": 1,
+      "pair_ms": 24622,
+      "outcomes": [
+        [
+          "complete",
+          24571,
+          356
+        ],
+        [
+          "complete",
+          14478,
+          257
+        ]
+      ]
+    },
+    {
+      "row": 43,
+      "reference": "writing",
+      "detected": "writing",
+      "first": 0,
+      "pair_ms": 2275,
+      "outcomes": [
+        [
+          "complete",
+          2091,
+          34
+        ],
+        [
+          "complete",
+          2239,
+          25
+        ]
+      ]
+    },
+    {
+      "row": 58,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 1,
+      "pair_ms": 43561,
+      "outcomes": [
+        [
+          "complete",
+          43513,
+          453
+        ],
+        [
+          "length",
+          36201,
+          512
+        ]
+      ]
+    },
+    {
+      "row": 2,
+      "reference": "code",
+      "detected": "code",
+      "first": 0,
+      "pair_ms": 24303,
+      "outcomes": [
+        [
+          "complete",
+          24262,
+          244
+        ],
+        [
+          "complete",
+          23743,
+          383
+        ]
+      ]
+    },
+    {
+      "row": 95,
+      "reference": "planning",
+      "detected": "planning",
+      "first": 0,
+      "pair_ms": 23633,
+      "outcomes": [
+        [
+          "complete",
+          21923,
+          193
+        ],
+        [
+          "complete",
+          23572,
+          393
+        ]
+      ]
+    },
+    {
+      "row": 57,
+      "reference": "engineering",
+      "detected": "engineering",
+      "first": 0,
+      "pair_ms": 43478,
+      "outcomes": [
+        [
+          "length",
+          43437,
+          512
+        ],
+        [
+          "complete",
+          20985,
+          403
+        ]
+      ]
+    },
+    {
+      "row": 119,
+      "reference": "general",
+      "detected": "general",
+      "first": 0,
+      "pair_ms": 18137,
+      "outcomes": [
+        [
+          "complete",
+          18102,
+          285
+        ],
+        [
+          "complete",
+          7516,
+          144
+        ]
+      ]
+    }
+  ],
+  "before": [
+    {
+      "model": {
+        "name": "formation-qwen25:latest",
+        "digest": "bc68f01f646cd9a7967f4033c30b7b19e9f1388bd487e5867a2cf63d1a739c5e"
+      },
+      "completion": {
+        "hits": 96,
+        "total": 128,
+        "interval": [
+          66,
+          82
+        ]
+      },
+      "truncated": 32,
+      "interrupted": 0,
+      "median_ms": 12648,
+      "p90_ms": 25087,
+      "arithmetic": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      }
+    },
+    {
+      "model": {
+        "name": "formation-qwen3:latest",
+        "digest": "ade509d602468bdada684bec8986916443f69586eef2c37312c7bfdfa701eb8c"
+      },
+      "completion": {
+        "hits": 101,
+        "total": 128,
+        "interval": [
+          71,
+          86
+        ]
+      },
+      "truncated": 26,
+      "interrupted": 1,
+      "median_ms": 21471,
+      "p90_ms": 36780,
+      "arithmetic": {
+        "hits": 0,
+        "total": 0,
+        "interval": null
+      }
+    }
+  ],
+  "advice": {
+    "code": {
+      "paired": 16,
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 timed pairs with a consistent 20% saving."
+      }
+    },
+    "engineering": {
+      "paired": 16,
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 timed pairs with a consistent 20% saving."
+      }
+    },
+    "research": {
+      "paired": 16,
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 timed pairs with a consistent 20% saving."
+      }
+    },
+    "writing": {
+      "paired": 16,
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 timed pairs with a consistent 20% saving."
+      }
+    },
+    "math": {
+      "paired": 16,
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 timed pairs with a consistent 20% saving."
+      }
+    },
+    "planning": {
+      "paired": 16,
+      "quality": {
+        "leader": null,
+        "reason": "No clear advantage in paired ratings or integer checks."
+      },
+      "speed": {
+        "leader": null,
+        "reason": "Need 8 timed pairs with a consistent 20% saving."
+      }
+    },
+    "mixed": null,
+    "general": null
+  }
+}

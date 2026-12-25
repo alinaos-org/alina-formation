@@ -1,0 +1,100 @@
+#![targets("x86_64-linux")]
+
+use core::hint::black_box;
+
+// These implementations must satisfy exactly the same claim for all u64 inputs.
+#[total]
+fn reference(baseline: u64, candidate: u64, min_gain: u64, peak: u64, cap: u64) -> bool
+    ensures { result ≡ specs.admit baseline candidate min_gain peak cap }
+{
+    candidate < baseline
+        && (candidate as u128) + (min_gain as u128) <= baseline as u128
+        && peak <= cap
+}
+
+#[total]
+fn early(baseline: u64, candidate: u64, min_gain: u64, peak: u64, cap: u64) -> bool
+    ensures { result ≡ specs.admit baseline candidate min_gain peak cap }
+{
+    if peak > cap { return false; }
+    if candidate >= baseline { return false; }
+    baseline - candidate >= min_gain
+}
+
+#[total]
+fn accept(baseline: u64, candidate: u64, min_gain: u64, peak: u64, cap: u64) -> bool
+    ensures { result ≡ specs.admit baseline candidate min_gain peak cap }
+{
+    let room = baseline.saturating_sub(candidate);
+    (peak <= cap) & (room > 0) & (room >= min_gain)
+}
+
+#[total]
+fn self_test() -> u8
+    ensures { result ≡ 0 }
+{
+    if accept(100, 90, 10, 20, 20)
+        && !accept(100, 100, 0, 20, 20)
+        && !accept(100, 90, 10, 21, 20)
+        && !accept(100, 99, 10, 20, 20)
+        && !accept(0, 18446744073709551615, 1, 0, 0)
+    { 0 } else { 1 }
+}
+
+#[total]
+fn spin(variant: u8, mut seed: u64, cap: u64) -> u8 {
+    let mut wins = 0u8;
+    let mut i = 0u32;
+    while i < 20_000_000 {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        let a = black_box((seed >> 16) & 1023);
+        let b = black_box((seed >> 32) & 1023);
+        let gain = black_box(16u64);
+        let peak = black_box(seed >> 56);
+        let keep = if variant == 0 {
+            reference(a, b, gain, peak, cap)
+        } else if variant == 1 {
+            early(a, b, gain, peak, cap)
+        } else {
+            accept(a, b, gain, peak, cap)
+        };
+        if black_box(keep) { wins = wins.wrapping_add(1); }
+        i += 1;
+    }
+    wins
+}
+
+fn run() -> Option<u8> {
+    let mut args = std::env::args().skip(1);
+    let action = args.next()?;
+    if action == "test" { return Some(self_test()); }
+    let first = args.next()?.parse::<u64>().ok()?;
+    let second = args.next()?.parse::<u64>().ok()?;
+    if action == "plain" || action == "early" || action == "flat" {
+        if args.next().is_some() { return None; }
+        let value = if action == "plain" {
+            spin(0, first, second)
+        } else if action == "early" {
+            spin(1, first, second)
+        } else {
+            spin(2, first, second)
+        };
+        return Some(value);
+    }
+    if action != "admit" { return None; }
+    let gain = args.next()?.parse::<u64>().ok()?;
+    let peak = args.next()?.parse::<u64>().ok()?;
+    let cap = args.next()?.parse::<u64>().ok()?;
+    if args.next().is_some() { return None; }
+    let expected = reference(first, second, gain, peak, cap);
+    if early(first, second, gain, peak, cap) != expected
+        || accept(first, second, gain, peak, cap) != expected
+    {
+        return Some(3);
+    }
+    Some(if accept(first, second, gain, peak, cap) { 0 } else { 1 })
+}
+
+fn main() -> u8 {
+    run().unwrap_or(2)
+}

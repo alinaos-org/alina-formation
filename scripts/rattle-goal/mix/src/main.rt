@@ -1,0 +1,16 @@
+#![targets("x86_64-linux")]
+
+mod driver;
+
+// Both branches must agree on the first position, including repeated matches.
+#[total]
+fn search(buf: &[u8], delim: u8, lead: bool) -> Option<usize>
+    ensures { specs.IsFirstPlace buf.now delim 0 result }
+{
+    if lead && !buf.is_empty() && buf[0] == delim { return Some(0); }
+    core::slice::words::find_byte(delim, buf)
+}
+
+fn main() -> u8 {
+    driver::run().unwrap_or(2)
+}
