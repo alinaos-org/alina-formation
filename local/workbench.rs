@@ -235,6 +235,14 @@ impl Stage {
     pub fn parse(code: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.code() == code)
     }
+    /// This stage's place in the run, counted from one.
+    pub fn number(self) -> usize {
+        self as usize + 1
+    }
+    /// How far along a run is, for speech and cards.
+    pub fn progress(self) -> String {
+        format!("stage {} of {}", self.number(), Self::ALL.len())
+    }
     /// A short phrase for speech and cards.
     pub fn doing(self) -> &'static str {
         match self {

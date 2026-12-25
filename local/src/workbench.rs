@@ -452,10 +452,11 @@ fn say(view: &View) -> String {
         View::Runs { runs, .. } => match runs.first() {
             None => "This project has no development runs.".into(),
             Some(latest) => format!(
-                "{} development {}. The latest is {} while {}.",
+                "{} development {}. The latest is {} at {}, {}.",
                 runs.len(),
                 if runs.len() == 1 { "run" } else { "runs" },
                 latest.state.code(),
+                latest.stage.progress(),
                 latest.stage.doing()
             ),
         },
