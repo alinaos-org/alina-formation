@@ -2,7 +2,7 @@
 
 Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. Your repository is only read. [ADR 077](adr/077-development-workbench.md) records the design.
 
-**Available in this preview.** The Linux worker, a native run window, four packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. Replies in the checks and the demonstration are recorded ahead of time. No model writes them yet, so Formation is not self-hosting. macOS and Windows have no check runner.
+**Available in this preview.** The Linux worker, a native run window, run controls for voice and glasses sessions, six packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies. That path was checked with synthetic clients only. No live model has answered a run, so Formation is not yet shown to be self-hosting. macOS and Windows have no check runner.
 
 ## How a run works
 
@@ -39,6 +39,7 @@ nix build .#bench-tools -o result-tools
 python3 -B scripts/check_workbench.py result-self-worker
 python3 -B scripts/check_runner.py result-self-worker
 python3 -B scripts/check_cycle.py result-self-worker
+result-tools/bin/python3 -B scripts/check_consult.py result-self-worker
 ```
 
 The window check needs the full package and the accessibility tools.
@@ -73,9 +74,10 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 | Ctrl K | Go to the improvement field |
 | Ctrl Enter | Start a run |
 | Ctrl 1 to 9 | Open a listed run |
-| Ctrl . | Stop |
+| Ctrl . | Stop a run, or the wait for a client |
 | Ctrl R | Resume |
 | Ctrl D | Show or hide details |
+| Ctrl G, then Ctrl Shift G | Ask a subscription client for the reply a run needs |
 | Ctrl E | Show or hide the recorded reply file field |
 | Ctrl Delete, then Ctrl Shift Delete | Remove a run and its private copy |
 | Esc | Back to all runs |
@@ -83,7 +85,9 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 
 A run belongs to the worker, not the window. Close the window and the run continues. Open it again and the run is there. The status line repeats the sentence the headless worker speaks, so a screen reader, a voice host and the window say the same thing.
 
-No model answers runs yet. A run started with only a goal says so and waits for replies from a trusted host. To see a whole run, enter the path of a recorded script under **Recorded replies**. Formation labels that run simulated.
+No model answers by itself. A run started with only a goal waits. Press Ctrl G to ask Claude Code. Formation says what that sends and how many requests the run still allows, and waits for Ctrl Shift G before anything leaves. Claude Code then answers this request and the ones that follow, and the run waits at the review of its own change, where the window offers Codex. To see a whole run without any client, enter the path of a recorded script under **Recorded replies**. Formation labels that run simulated.
+
+![The confirmation before a request is sent to a subscription client](previews/native-runs-ask.png)
 
 ![A run that Formation is working on, with a stop control](previews/native-runs-working.png)
 
@@ -108,12 +112,39 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `reply` | Answer the request a waiting run shows, with its step number |
+| `consult` | Ask one of the owner's subscription clients for that answer |
 | `halt`, `resume` | Stop a run at the next safe point, or continue one that stopped or lost its worker |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
 
 A waiting run shows one request: which files matter, the acceptance criteria, a change or a review. An answer to an older step is refused. A stopped or interrupted run keeps its journal, and `resume` continues from the last recorded transition. A stop request reports what Formation confirmed and nothing more.
 
 A model must never send these actions itself. The host that connects people and models sends them and labels who answered. Saving a runner is an owner action.
+
+## Ask a subscription client
+
+A waiting run shows one request. `consult` sends that request to Codex, Claude Code or Gemini through the native client you are signed in to, and treats the answer as a reply. Formation holds no credentials and has no metered API route here.
+
+```json
+{"v": 1, "action": {"action": "consult", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "advisor": {"client": "claude"}, "reviewer": {"client": "codex"}, "rounds": 6}}
+```
+
+| Rule | What Formation does |
+|---|---|
+| What leaves the computer | The request and the project text it carries: file names, the excerpts you or a model chose, check output, or the patch. Nothing else |
+| Your limits come first | Each request passes the same subscription settings, daily limits and included-usage check as a blind review. A paused or limited client is not asked |
+| A cap for each run | The run's `consults` policy sets how many requests it may send in total. The default is 12 and 0 keeps models out |
+| Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one |
+| One answer or nothing | The reply must be one JSON answer. Text around it, a second answer or an unknown field refuses the whole reply |
+| Never repeated | A request that did not move the run is not sent again. `rounds` only continues after progress |
+| A proposal like any other | Formation checks the answer against your policy and measures it with your checks. A model cannot verify anything |
+| Review by someone else | The client and model that proposed a change cannot review it. Name a `reviewer`, or the run waits at the review |
+| Who answered | The record marks replies Formation obtained itself. A typed reply carries only the name its sender gave |
+| Stop | `halt` ends the wait for a client. Formation then says the request was stopped and that its usage is not known |
+| Lost worker | The run says a request was interrupted and that its outcome is not known. Nothing sends it again by itself |
+
+A recorded run never reaches a client. Neither does `resume`, including a resume confirmed from a voice or glasses session.
+
+**The first live run is yours to start.** Nothing in this repository has sent a run's request to a real client. To try it, sign the client in with its own profile first, for Claude Code with `scripts/claude_profile.sh login`. Check the client's usage page and your limits under Subscriptions. Then begin a run with a small `consults` cap on a project whose text you are willing to send, and press Ctrl G in the run window or send `consult`. Stop with Ctrl . or `halt`. Read the journal afterwards. It records each request, who answered and what Formation did with the answer.
 
 ## Limits
 
@@ -129,9 +160,10 @@ A model must never send these actions itself. The host that connects people and 
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
 | Integration | Formation never writes, commits or publishes to the linked repository |
-| Models | No model supplies replies yet. Selection, live proposals and spending limits for runs are not built |
-| Desktop | The window starts, shows, stops, resumes and removes runs. Linking, runners and policy are headless. Checked on one private Wayland display, not on Hyprland hardware |
-| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md) do not carry run controls yet, and no device has been qualified |
+| Models | Replies can come from a subscription client on request, checked with synthetic clients only. No live client has answered a run. Formation does not choose the client or model, and there is no metered API route |
+| Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. Edits are whole files |
+| Desktop | The window starts, shows, stops, resumes and removes runs and asks Claude Code or Codex. Linking, runners, policy, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
+| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, request a stop and resume it after the host confirms. They cannot start a run, answer one or ask a model. No device has been qualified |
 
 ## Verification
 
@@ -143,6 +175,8 @@ All results below are from one NixOS x86_64 host on 2026-12-24 with synthetic da
 | [`check_runner.py`](../scripts/check_runner.py) | Pass and fail, isolation facts from inside a check, time, memory, process, output and disk ceilings, hidden folders, fresh and kept caches, stop including a detached child, a killed worker, refusal with no service manager |
 | [`check_cycle.py`](../scripts/check_cycle.py) | A scripted run through all thirteen stages with recovery from a wrong change and a change to a frozen test, a run answered step by step with a killed worker and a stopped check, refusals outside policy, review rules, a changed runner, removal |
 | [`check_runs_ui.py`](../scripts/check_runs_ui.py) | The packaged window on a private display, by keyboard and through an isolated accessibility bus: a run that waits honestly, removal with two keys, a verified run, details, a run that outlives its window, stop from a second window and resume |
+| [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
+| [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop and resume from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |
 
 ### What the self-development demonstration shows
@@ -160,5 +194,7 @@ The replies are simulated. Everything Formation measured is live. The record sta
 * Private copies: [`space.rs`](../local/src/workbench/space.rs) with sandboxed Git in [`gitbox.rs`](../local/src/workbench/gitbox.rs)
 * Checks: [`runner.rs`](../local/src/workbench/runner.rs)
 * Runs: [`cycle.rs`](../local/src/workbench/cycle.rs)
+* Model replies: [`consult.rs`](../local/src/workbench/consult.rs)
+* Session controls: [`runs.rs`](../local/src/interaction/runs.rs)
 * Run window: [`runs/mod.rs`](../desktop/gpui/src/runs/mod.rs) and [`runs/view.rs`](../desktop/gpui/src/runs/view.rs)
 * Formation's own grant: the `self-runner` output in [`flake.nix`](../flake.nix)

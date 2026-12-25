@@ -47,7 +47,7 @@ See the [command list, permissions, keyboard controls and integration guide](doc
 
 Link a project to a repository, describe an improvement and let Formation take it to a verified patch in a private copy. Formation freezes how success is measured, builds and tests each proposal with no network under limits you grant, rolls back what fails and keeps the evidence. Your repository is only read. Open the window with `formation-desktop --runs`, or drive the same steps with one JSON line each through `formation-local --workbench`.
 
-See [how a run works, the keys, the headless actions and the limits](docs/49-development-workbench.md). This preview needs Linux with a systemd user manager. No model writes the proposals yet. Formation runs the workflow on its own repository with recorded replies, so it is not self-hosting.
+See [how a run works, the keys, the headless actions and the limits](docs/49-development-workbench.md). This preview needs Linux with a systemd user manager. A run can ask one of your subscription clients for its proposals, inside a cap you set, and only after you confirm what will be sent. That path was checked with synthetic clients. No live model has answered a run, so Formation is not yet shown to be self-hosting. Voice and glasses sessions can read a run's status, request a stop and resume it.
 
 ## Try project goals offline
 

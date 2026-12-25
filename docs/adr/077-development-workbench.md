@@ -1,6 +1,6 @@
 # ADR 077 · A development workbench inside Formation
 
-**2026-12-24 · Implemented in the Linux worker and a native run window with packaged checks · Live model replies, physical qualification of the window, run controls in voice and glasses sessions, macOS and Windows open**
+**2026-12-24 · Implemented in the Linux worker and a native run window with packaged checks · Model replies checked with synthetic clients only · A live model reply, physical qualification, macOS and Windows open**
 
 ## Decision
 
@@ -25,6 +25,17 @@ The desktop adds a [run window](../../desktop/gpui/src/runs/mod.rs) and no rule 
 
 This record revises three earlier positions for the workbench alone. [Schema 23](../../local/src/v23.sql) says never to persist a local path. The workbench ledger stores the linked checkout's path, because a persistent project needs it. Develop applied only fixed, pre-reviewed patches. The workbench accepts a change that a model can write, because the change is validated, checkpointed and reversible. [ADR 072](072-fixed-patch-test.md) and [ADR 076](076-project-controls.md) kept execution outside the product. Execution now exists inside the two boundaries above, granted by the owner per project. The interaction contract of ADR 076 still grants no execution.
 
+### Model replies
+
+A waiting run can ask one of the owner's subscription clients for its reply. The [consult step](../../local/src/workbench/consult.rs) is the only place a run meets a model.
+
+* **Same route as a blind review.** The request goes through the native client with no tools, one turn and no saved session. It passes the owner's subscription settings, daily limits and included-usage check first. There is no metered API route.
+* **Asked for, capped and counted.** Only a trusted host sends `consult`. Each run has a cap on model requests. A request is counted and journaled before it leaves.
+* **Strict and never repeated.** The reply must be one JSON answer. Anything else is refused whole. A request that did not move the run is not sent again.
+* **Still only a proposal.** The answer goes through the same policy, frozen criteria and owner's checks as a typed reply. The engine receives it through a closure and knows no provider.
+* **Attested names.** The record marks replies Formation obtained itself. The client and model that proposed a change cannot review it.
+* **Uncertain outcomes are said.** After a stop or a lost worker Formation states that the request's usage is not known. Resume never asks a model.
+
 ## Alternatives
 
 * **Git worktrees of the user's checkout.** They share the object store, hooks and configuration with the user's repository. A worktree coordinates writers. It is not a security boundary.
@@ -33,10 +44,13 @@ This record revises three earlier positions for the workbench alone. [Schema 23]
 * **Letting the implementing model report success.** A model can then change the measure. Formation runs the checks itself.
 * **One table in the conversation database.** A long check would hold the conversation writer and a schema change would touch every profile.
 * **Free-form shell commands in a run.** The owner could not review what may execute. Checks are named and saved ahead of time.
+* **Any command as the model.** A configured program could answer requests. It would bypass the subscription limits, the included-usage check and the separation of billing routes.
+* **A metered API for replies.** The owner chose subscriptions first, and this work has no API budget.
+* **Repairing a model's reply.** Searching text for something that looks like an answer lets a model smuggle one past its own caveats. Formation takes one exact answer or none.
 
 ## Evidence
 
-Four packaged checks cover the layers on one NixOS host with synthetic repositories: [copies](../../scripts/check_workbench.py), [checks](../../scripts/check_runner.py), [runs](../../scripts/check_cycle.py) and the [run window](../../scripts/check_runs_ui.py). They cover success, failure, refusal, stale state, concurrent writers, stop, a killed worker, time, memory, process, output and disk ceilings, hidden folders, deletion and removal. The [self-development record](../benchmarks/2026-12-24/self-development-verification.json) shows the packaged worker completing one run on a disposable clone of this repository. Its replies were recorded ahead of time. No model was called. See [chapter 49](../49-development-workbench.md#verification).
+Six packaged checks cover the layers on one NixOS host with synthetic repositories: [copies](../../scripts/check_workbench.py), [checks](../../scripts/check_runner.py), [runs](../../scripts/check_cycle.py) and the [run window](../../scripts/check_runs_ui.py), [model replies](../../scripts/check_consult.py) with synthetic clients and [session controls](../../scripts/check_controls.py). They cover success, failure, refusal, stale state, concurrent writers, stop, a killed worker, time, memory, process, output and disk ceilings, hidden folders, deletion and removal. The [self-development record](../benchmarks/2026-12-24/self-development-verification.json) shows the packaged worker completing one run on a disposable clone of this repository. Its replies were recorded ahead of time. No model was called. See [chapter 49](../49-development-workbench.md#verification).
 
 These results are local software evidence on one host. No independent security assessment has been performed.
 
@@ -50,8 +64,10 @@ These results are local software evidence on one host. No independent security a
 * **Labels are recorded, not authenticated.** Formation records who answered each request. The host that routes requests to people and models must assign those labels. A model must never be allowed to send workbench actions itself. Saving a runner is an owner action.
 * **One driver per run.** A run holds its copy while a check executes. Other copies and conversations stay usable. A stop reaches a running check within about two seconds.
 * **Integration stays with the owner.** A verified run ends with a preserved patch and its evidence. Formation does not write the linked repository, commit to it or publish anything.
-* **No model writes the replies yet.** Provider selection, live proposals and spending limits for runs are not implemented. Until they are, Formation executes the development workflow and something else must supply the ideas. Formation is not self-hosting.
+* **A model reply sends project text away.** A consult sends the request, with the excerpts, check output or patch it carries, to the chosen provider. The owner allowed selected personal project data on chosen providers. Formation says what will be sent before the window sends anything.
+* **A model can write its own measure.** The same client may propose the criteria and the change. The criteria are frozen first and must fail before the change, and a different client or model must review. That limits the risk. It does not remove it.
+* **No live model has answered a run.** The consult step was checked with synthetic clients. Formation executes the development workflow, and whether a real model can carry it is not shown. Formation is not shown to be self-hosting until a live run succeeds.
 
 ## Revisit when
 
-Revisit before a model supplies replies without a person, before any run may write the linked repository, before checks get network access or credentials, and before runners exist for another operating system. Replace the sandbox if a check can observe or change anything outside its copy, cache and scratch folders, or if a ceiling can be exceeded without the check ending. Withdraw the verified state if a run can reach it with a failed check, a changed criterion or a changed runner.
+Revisit after the first live model run, before a run asks a model with no person starting it, before any run may write the linked repository, before checks get network access or credentials, and before runners exist for another operating system. Replace the sandbox if a check can observe or change anything outside its copy, cache and scratch folders, or if a ceiling can be exceeded without the check ending. Withdraw the verified state if a run can reach it with a failed check, a changed criterion or a changed runner.

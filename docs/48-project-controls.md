@@ -100,7 +100,7 @@ Three commands reach the selected project's [development run](../local/workbench
 | Command | Permission | Review | Result |
 |---|---|---|---|
 | `Run status` or `Development status` | Read only | None. The card is the answer | The goal, state, `Stage N of 13` with the current activity, attempts used, checks passed before and after the change, whether replies are simulated, the UTC time of the last update and one sentence about what the run needs |
-| `Stop the run` or `Stop development` | Edit goals | The goal, state and stage of the run. The owner confirms that run | `stop_requested`. The run's worker ends its current check and records the stop. `no_run` when that run is not working |
+| `Stop the run` or `Stop development` | Edit goals | The goal, state and stage of the run. The owner confirms that run | `stop_requested`. The run's worker ends its current check, or its wait for a subscription client, and records the stop. `no_run` when that run has nothing in progress |
 | `Resume the run` or `Resume development` | Manage projects | The fields of the status. The owner confirms that run at the step and time shown | `resume_requested`. One separate worker continues the run. `no_run` when the project has no open run |
 
 Each command is the whole phrase. `Stop`, `Resume`, `Yes`, `Confirm` and longer sentences containing a command are refused. Apart from the owner's own goal text, a card never contains source text, file names, patch text or check output. A goal that holds a home directory path, credential material or hidden characters is replaced by a notice.
@@ -110,6 +110,8 @@ A stop is a request. The session returns before the run's worker has ended its c
 Resume applies to a stopped run, or to a working run whose worker is gone. The review is bound to the run, its state, stage, attempt, step and last update. If any of them changed before the owner confirmed, the session closes as stale and nothing starts. A run that is working with a live worker, or waiting for a reply, answers `unchanged`. After confirmation the session starts `formation-local --workbench` once, in its own process group with only `HOME`, `XDG_DATA_HOME` and `PATH`, sends it one resume request and returns without waiting. The session can close while the run continues. Resume repeats what the development runs window's resume does: it continues the existing run in its private copy with the [checks the owner already granted](../local/src/workbench/cycle.rs), sandboxed and without a network. A simulated run keeps reading its recorded replies. A run that needs a reply waits for it again. No session command starts a run, writes a reply, changes the granted checks, discards a run or integrates a patch.
 
 These three commands write no change receipt. **Last change** stays as it was. The run's own journal records the stop and the resume.
+
+No session command asks a model, and a resumed run never asks one. Only a trusted host can [ask a subscription client](49-development-workbench.md#ask-a-subscription-client) for a run's reply. A session can stop such a request while it is out. Formation then says the request was stopped and that its usage is not known.
 
 ## Three different stops
 
