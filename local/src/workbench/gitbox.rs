@@ -12,13 +12,13 @@ use std::{
         unix::process::CommandExt,
     },
     path::Path,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     sync::mpsc,
     time::{Duration, Instant},
 };
 
 pub(super) const UNAVAILABLE: &str = "The workbench needs the packaged Linux sandbox and an ordinary checkout with its own .git directory.";
-const SLOW: &str = "Git took too long or produced too much output for the workbench.";
+const SLOW: &str = "A helper took too long or produced too much output for the workbench.";
 
 pub(super) struct Call<'a> {
     /// Checkout root. Mounted as a read-only object store at /source.
@@ -251,17 +251,22 @@ fn git(call: Call<'_>) -> Result<(bool, Vec<u8>)> {
             Ok(())
         });
     }
-    let mut child = cmd.spawn().map_err(|_| UNAVAILABLE)?;
+    let child = cmd.spawn().map_err(|_| UNAVAILABLE)?;
     drop(handles);
+    collect(child, call.limit, call.seconds)
+}
+
+/// Standard output and exit success of a child, within a byte and time bound.
+/// A child that exceeds either is killed and reported as too slow.
+pub(super) fn collect(mut child: Child, limit: usize, seconds: u64) -> Result<(bool, Vec<u8>)> {
     let pipe = child.stdout.take().ok_or(UNAVAILABLE)?;
-    let limit = call.limit;
     let (tx, rx) = mpsc::sync_channel(1);
     let reader = std::thread::spawn(move || {
         let mut bytes = Vec::new();
         let r = pipe.take((limit + 1) as u64).read_to_end(&mut bytes);
         let _ = tx.send(r.map(|_| bytes));
     });
-    let deadline = Instant::now() + Duration::from_secs(call.seconds);
+    let deadline = Instant::now() + Duration::from_secs(seconds);
     let result = (|| -> Result<(bool, Vec<u8>)> {
         let bytes = rx
             .recv_timeout(deadline.saturating_duration_since(Instant::now()))

@@ -3,6 +3,7 @@
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
 mod gitbox;
+mod runner;
 mod space;
 
 use crate::{Result, Store, bench::*, develop};
@@ -16,7 +17,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-const MIGRATIONS: &[&str] = &["
+const MIGRATIONS: &[&str] = &[
+    "
     CREATE TABLE links(
         project INTEGER PRIMARY KEY,
         root TEXT NOT NULL CHECK(length(root) BETWEEN 2 AND 4096),
@@ -36,7 +38,25 @@ const MIGRATIONS: &[&str] = &["
         summary TEXT NOT NULL, files INTEGER NOT NULL CHECK(files>=0),
         change TEXT NOT NULL, at INTEGER NOT NULL,
         PRIMARY KEY(space,seq)) STRICT;
-    PRAGMA user_version=1;"];
+    PRAGMA user_version=1;",
+    "
+    CREATE TABLE runners(
+        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
+        revision INTEGER NOT NULL CHECK(revision>0),
+        digest TEXT NOT NULL CHECK(length(digest)=64),
+        body TEXT NOT NULL, saved INTEGER NOT NULL) STRICT;
+    CREATE TABLE checks(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+        checkpoint TEXT NOT NULL, name TEXT NOT NULL, command TEXT NOT NULL,
+        outcome TEXT NOT NULL CHECK(outcome IN ('running','passed','failed',
+            'stopped','timed_out','limit','interrupted','refused')),
+        detail TEXT NOT NULL, output TEXT NOT NULL,
+        started INTEGER NOT NULL, finished INTEGER,
+        unit TEXT NOT NULL, settled INTEGER NOT NULL CHECK(settled IN (0,1))) STRICT;
+    CREATE INDEX space_checks ON checks(space,id);
+    PRAGMA user_version=2;",
+];
 
 fn now() -> i64 {
     SystemTime::now()
@@ -306,11 +326,83 @@ fn say(view: &View) -> String {
         ),
         View::Source { text, .. } => format!("Read {} lines.", text.lines().count()),
         View::Closed { .. } => "Removed the private copy and its checkpoints.".into(),
+        View::Runner { runner: None, .. } => "This project has no runner yet.".into(),
+        View::Runner {
+            runner: Some(runner),
+            revision,
+            ..
+        } => format!(
+            "Runner revision {revision} grants {} {}.",
+            runner.checks.len(),
+            if runner.checks.len() == 1 {
+                "check"
+            } else {
+                "checks"
+            },
+        ),
+        View::Toolchain { roots, missing, .. } if missing.is_empty() => {
+            format!(
+                "Every program was found. They need {} store paths.",
+                roots.len()
+            )
+        }
+        View::Toolchain { missing, .. } => format!(
+            "{} {} not found in the Nix store.",
+            missing.len(),
+            if missing.len() == 1 {
+                "program was"
+            } else {
+                "programs were"
+            },
+        ),
+        View::Checked { record } => format!("Check {}. {}", record.name, record.detail.reason),
+        View::Results { records, .. } => match records.first() {
+            None => "No check has run in this copy.".into(),
+            Some(latest) => format!(
+                "{} {}. The latest is {}. {}",
+                records.len(),
+                if records.len() == 1 {
+                    "result"
+                } else {
+                    "results"
+                },
+                latest.name,
+                latest.detail.reason
+            ),
+        },
+        View::Stopping {
+            requested: true, ..
+        } => "Asked the running check to stop. Read its result to learn what ended.".into(),
+        View::Stopping { .. } => "No check is running in this copy.".into(),
     }
 }
 
-pub fn handle(action: Action) -> Result<View> {
+/// The copy an action reads or changes, and whether it needs the copy quiet.
+fn target(action: &Action) -> Option<(&str, bool)> {
+    Some(match action {
+        Action::Space { space } | Action::Results { space } | Action::Stop { space } => {
+            (space, false)
+        }
+        Action::Apply { space, .. }
+        | Action::Rollback { space, .. }
+        | Action::Patch { space }
+        | Action::Files { space, .. }
+        | Action::Read { space, .. }
+        | Action::Close { space, .. }
+        | Action::Check { space, .. } => (space, true),
+        _ => return None,
+    })
+}
+
+/// `progress` receives a check's name, elapsed seconds and output bytes.
+pub fn handle(action: Action, progress: &mut dyn FnMut(&str, u64, u64)) -> Result<View> {
     let mut db = ledger()?;
+    if let Some((space, quiet)) = target(&action)
+        && !runner::settle(&db, space)?
+        && quiet
+    {
+        return Err(runner::UNCONFIRMED.into());
+    }
     match action {
         Action::Desk { project } => desk(&db, project),
         Action::Link { project, root } => {
@@ -354,7 +446,41 @@ pub fn handle(action: Action) -> Result<View> {
             space::close(&mut db, &space, confirmed)?;
             Ok(View::Closed { space })
         }
+        Action::Runner { project } => {
+            project_name(project)?;
+            runner::view(&db, project)
+        }
+        Action::SaveRunner {
+            project,
+            previous,
+            runner,
+        } => {
+            project_name(project)?;
+            runner::save(&mut db, project, previous, &runner)
+        }
+        Action::Toolchain { programs, extra } => runner::toolchain(&programs, &extra),
+        Action::Check { space, name } => {
+            let record = runner::check(&mut db, &space, &name, &mut |seconds, bytes| {
+                progress(&name, seconds, bytes)
+            })?;
+            Ok(View::Checked {
+                record: Box::new(record),
+            })
+        }
+        Action::Results { space } => Ok(View::Results {
+            records: runner::results(&db, &space)?,
+            space,
+        }),
+        Action::Stop { space } => Ok(View::Stopping {
+            requested: runner::stop(&db, &space)?,
+            space,
+        }),
     }
+}
+
+/// The supervisor half of a running check. See `runner::guard`.
+pub fn guard(dir: &std::ffi::OsStr) -> Result<()> {
+    runner::guard(Path::new(dir))
 }
 
 /// One request on stdin, one event line on stdout.
@@ -370,19 +496,27 @@ pub fn run() -> Result<()> {
     if request.v != VERSION {
         return Err("Unsupported workbench protocol version.".into());
     }
-    let view = handle(request.action)?;
-    let mut out = io::stdout().lock();
-    serde_json::to_writer(
-        &mut out,
-        &Event::View {
+    let send = |event: &Event| -> Result<()> {
+        let mut out = io::stdout().lock();
+        serde_json::to_writer(&mut out, event)?;
+        out.write_all(b"\n")?;
+        out.flush()?;
+        Ok(())
+    };
+    let view = handle(request.action, &mut |check, seconds, output_bytes| {
+        // A reader that went away does not end the check. Its result is kept.
+        let _ = send(&Event::Progress {
             v: VERSION,
-            say: say(&view),
-            view: Box::new(view),
-        },
-    )?;
-    out.write_all(b"\n")?;
-    out.flush()?;
-    Ok(())
+            check: check.to_owned(),
+            seconds,
+            output_bytes,
+        });
+    })?;
+    send(&Event::View {
+        v: VERSION,
+        say: say(&view),
+        view: Box::new(view),
+    })
 }
 
 #[cfg(test)]

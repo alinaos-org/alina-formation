@@ -5,12 +5,13 @@
 use super::{
     gitbox::{COPY, Call, SOURCE},
     now,
+    runner::wipe,
 };
 use crate::{Result, Store, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::{
     fs::{self, File},
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
 };
 
@@ -117,8 +118,32 @@ fn commit(text: &str) -> Result<String> {
     Ok(text.to_owned())
 }
 
+/// A check can leave folders their owner cannot enter, and Git cannot clean
+/// those. Give each folder back to its owner. Links are never followed.
+pub(super) fn unlock(root: &Path) {
+    let mut stack = vec![root.to_owned()];
+    while let Some(dir) = stack.pop() {
+        if let Ok(meta) = fs::symlink_metadata(&dir)
+            && meta.is_dir()
+            && meta.mode() & 0o700 != 0o700
+        {
+            let open = fs::Permissions::from_mode(meta.mode() & 0o7777 | 0o700);
+            let _ = fs::set_permissions(&dir, open);
+        }
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                stack.push(entry.path());
+            }
+        }
+    }
+}
+
 /// Make the tree and index equal the checkpoint and drop everything else.
 pub(super) fn restore(dir: &Path, head: &str) -> Result<()> {
+    unlock(&dir.join("tree"));
     // Git never tracks or cleans an entry named `.git`, so a build could leave
     // one behind for a later tool to find. The copy's real Git directory is
     // elsewhere. Remove the entry itself without following it.
@@ -252,7 +277,7 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
     let origin = match made {
         Ok(origin) => origin,
         Err(e) => {
-            let _ = fs::remove_dir_all(&dir);
+            let _ = wipe(&dir);
             return Err(e);
         }
     };
@@ -261,7 +286,7 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
         params![id, project, source, branch, origin, origin, now()],
     );
     if let Err(e) = saved {
-        let _ = fs::remove_dir_all(&dir);
+        let _ = wipe(&dir);
         return Err(e.into());
     }
     load(db, &id)
@@ -621,7 +646,7 @@ pub(super) fn close(db: &mut Connection, id: &str, confirmed: bool) -> Result<()
         let _writer = lock(&dir)?;
         db.execute("DELETE FROM spaces WHERE id=?", [id])?;
     }
-    fs::remove_dir_all(&dir)?;
+    wipe(&dir)?;
     Ok(())
 }
 

@@ -74,6 +74,11 @@ fn run() -> Result<()> {
     if args == ["--workbench"] {
         return workbench::run();
     }
+    if let [flag, dir] = &args[..]
+        && flag == "--workbench-guard"
+    {
+        return workbench::guard(dir);
+    }
     if args == ["--mac-lab"] || args == ["--grok-status"] {
         return cloud::run(args[0] == "--grok-status");
     }
