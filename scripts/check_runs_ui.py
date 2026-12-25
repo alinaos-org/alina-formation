@@ -19,6 +19,7 @@ import check_native
 import dbus
 from bench import ROOT, display, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
+from check_live import CLIENT
 from check_native import Walkthrough
 
 PACKAGE = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "result").resolve()
@@ -85,6 +86,23 @@ def run():
         found = runs()
         return bool(found) and found[0]["state"] == state
 
+    def consults():
+        return fx.ask(worker, action="run", run=runs()[0]["id"])["consults"]
+
+    # A synthetic Claude Code client in this profile. It answers every
+    # request with the same evidence choice and records what it was sent.
+    client = data / "formation/claude"
+    (client / "config").mkdir(parents=True, mode=0o700)
+    client.chmod(0o700)
+    (home / "claude").write_text(CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
+    (home / "claude").chmod(0o700)
+    (client / "claude").symlink_to(home / "claude")
+    (client / "synthesis").write_text(json.dumps(fx.EVIDENCE))
+
+    def asked():
+        sent = client / "requests"
+        return [json.loads(line) for line in sent.read_text().splitlines()] if sent.exists() else []
+
     addr, bus = accessibility_bus()
     with (
         (OUT / "session.log").open("w") as log,
@@ -131,10 +149,32 @@ def run():
                 p.shortcut("Return")
                 wait(lambda: latest("waiting"), "a run waiting for evidence")
                 said("It needs to know which files matter for this goal.")
-                said("No model is connected to development runs in this preview.")
+                said("No model answers by itself.")
                 said("Stage 3 of 13")
                 unsaid("Stop   Ctrl .")
                 shot("waiting")
+                # Asking a subscription client says what it sends, needs a
+                # second key and can be cancelled. The client is synthetic.
+                said("Ask Claude Code…   Ctrl G")
+                p.shortcut("g")
+                said("Each request sends this project's text to your Claude Code subscription client")
+                said("Send to Claude Code   Ctrl Shift G")
+                shot("ask")
+                p.press("Escape")
+                said("Ask Claude Code…   Ctrl G")
+                unsaid("Send to Claude Code")
+                assert not asked() and consults() == 0
+                p.shortcut("g")
+                said("Send to Claude Code   Ctrl Shift G")
+                p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", "g", "-m", "shift", "-m", "ctrl")
+                # It answers the first request. Its next reply does not fit
+                # the next request, so Formation sets it aside and waits.
+                wait(lambda: len(asked()) == 2, "two requests to the synthetic client", 40)
+                said("It needs acceptance criteria. They are frozen before any change.")
+                wait(lambda: consults() == 2, "both requests to be counted")
+                shot("asked")
+                brief = asked()[0]
+                assert brief.startswith("You are answering one request from Formation") and fx.GOAL in brief
                 # Removal needs a second, distinct key.
                 p.shortcut("Delete")
                 said("Remove this run and its private copy")

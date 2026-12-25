@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod consult;
 mod cycle;
 mod gitbox;
 mod runner;
@@ -468,8 +469,18 @@ fn say(view: &View) -> String {
                     "ended with nothing verified. Its copy is back at the starting point".into()
                 }
             };
+            let asked = if !run.asking.is_empty() {
+                format!(" {} is answering.", run.asking)
+            } else if !run.unconfirmed.is_empty() {
+                format!(
+                    " A request to {} was interrupted. Whether it was sent or counted is not known.",
+                    run.unconfirmed
+                )
+            } else {
+                String::new()
+            };
             format!(
-                "Run {} {said}.{}",
+                "Run {} {said}.{asked}{}",
                 short(&run.id),
                 if run.simulated {
                     " Its replies are simulated."
@@ -662,6 +673,23 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Reply { run, reply } => Ok(View::Run {
             run: Box::new(cycle::reply(&mut db, &run, *reply, emit)?),
         }),
+        Action::Consult {
+            run,
+            step,
+            advisor,
+            reviewer,
+            rounds,
+        } => Ok(View::Run {
+            run: Box::new(consult::run(
+                &mut db,
+                &run,
+                step,
+                &advisor,
+                reviewer.as_ref(),
+                rounds,
+                emit,
+            )?),
+        }),
         Action::Resume { run } => Ok(View::Run {
             run: Box::new(cycle::resume(&mut db, &run, emit)?),
         }),
@@ -788,9 +816,14 @@ pub(crate) fn halt(project: i64, run: &str) -> Result<bool> {
         return Ok(false);
     };
     if !db
-        .prepare("SELECT 1 FROM runs WHERE id=? AND project=? AND state='working'")?
+        .prepare("SELECT 1 FROM runs WHERE id=? AND project=? AND state IN ('working','waiting')")?
         .exists(params![run, project])?
     {
+        return Ok(false);
+    }
+    // A waiting run has nothing to end unless a client is still being asked.
+    let now = cycle::view(&db, run)?;
+    if now.state != RunState::Working && now.asking.is_empty() {
         return Ok(false);
     }
     cycle::halt(&mut db, run, &mut |_| {})?;
@@ -918,6 +951,9 @@ mod tests {
             simulated: false,
             active: false,
             halting: false,
+            consults: 0,
+            asking: String::new(),
+            unconfirmed: String::new(),
             ask: None,
             step: 3,
             criteria: None,

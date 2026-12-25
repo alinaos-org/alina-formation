@@ -163,6 +163,24 @@ pub enum Action {
         run: String,
         reply: Box<Reply>,
     },
+    /// Ask one of the owner's subscription clients for the reply a waiting
+    /// run needs. Only a trusted host sends this. It sends the request, with
+    /// the project text it carries, to that client. The answer is a proposal
+    /// like any other reply.
+    Consult {
+        run: String,
+        /// The request the owner saw. A consult for an older one is refused.
+        step: i64,
+        advisor: Advisor,
+        /// Who gives an opinion on a change this advisor proposed. Without
+        /// one the run waits at the review.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reviewer: Option<Advisor>,
+        /// Requests this one start may make, at least one. The run's policy
+        /// caps the total.
+        #[serde(default = "one")]
+        rounds: u32,
+    },
     /// Continue a run that was stopped or lost its worker.
     Resume {
         run: String,
@@ -180,6 +198,58 @@ pub enum Action {
     },
     /// Every project linked to a repository, to choose where to work.
     Projects,
+}
+
+fn one() -> u32 {
+    1
+}
+
+/// A native client signed in to one of the owner's subscriptions. Formation
+/// never holds its credentials and has no metered API route here.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Client {
+    Codex,
+    Claude,
+    Gemini,
+}
+
+impl Client {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Codex => "Codex",
+            Self::Claude => "Claude Code",
+            Self::Gemini => "Gemini",
+        }
+    }
+}
+
+/// One client and model to ask. An empty model means the client's default.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Advisor {
+    pub client: Client,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
+}
+
+impl Advisor {
+    /// The name recorded beside every reply this advisor gives.
+    pub fn label(&self) -> String {
+        if self.model.is_empty() {
+            self.client.name().into()
+        } else {
+            format!("{} {}", self.client.name(), self.model)
+        }
+    }
+
+    pub fn valid(&self) -> bool {
+        self.model.len() <= 48
+            && self
+                .model
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    }
 }
 
 /// The thirteen stages of a development run, in order.
@@ -328,6 +398,9 @@ pub struct Policy {
     /// Folders or files no change may touch.
     pub deny: Vec<String>,
     pub review: ReviewRule,
+    /// Requests this run may send to a model, in total. Zero keeps every
+    /// model out of the run.
+    pub consults: u32,
 }
 
 impl Default for Policy {
@@ -339,6 +412,7 @@ impl Default for Policy {
             allow: vec![],
             deny: vec![],
             review: ReviewRule::Required,
+            consults: 12,
         }
     }
 }
@@ -545,6 +619,16 @@ pub struct RunView {
     /// False while `working` means the worker was lost. Resume continues.
     pub active: bool,
     pub halting: bool,
+    /// Requests sent to a model so far. The policy caps them.
+    #[serde(default)]
+    pub consults: u32,
+    /// Who is being asked right now.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub asking: String,
+    /// Who was being asked when the worker was lost. Whether that request
+    /// was sent, answered or counted by the provider is not known.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub unconfirmed: String,
     /// The request waiting for a reply, with the step number to answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ask: Option<Box<Ask>>,
@@ -651,6 +735,10 @@ pub struct Author {
     pub step: i64,
     pub request: String,
     pub by: String,
+    /// True when Formation asked this client itself. Otherwise the name is
+    /// the word of whoever sent the reply.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asked: bool,
 }
 
 /// Ceilings for one check and everything it starts.
@@ -1203,6 +1291,9 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
         return Err(
             "A run allows 1 to 8 attempts within the supported change size, with plain paths.",
         );
+    }
+    if policy.consults > 64 {
+        return Err("A run allows at most 64 model requests.");
     }
     Ok(())
 }

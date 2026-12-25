@@ -153,6 +153,9 @@ fn launch(home: &Path, exe: &Path) -> Result<Command> {
 enum Output<'a> {
     Stream(&'a SyncSender<Update>),
     Review,
+    /// A review's rules with nothing written to the caller's output. A
+    /// development run reports in its own words.
+    Quiet,
 }
 struct Session<'a> {
     turn: Option<i64>,
@@ -189,7 +192,7 @@ impl Session<'_> {
     fn plan(&self, origin: Origin, status: PlanStatus) -> Result<()> {
         match self.output {
             Output::Stream(tx) => tx.send(Update::Plan(self.lane, origin, status))?,
-            Output::Review => {
+            Output::Review | Output::Quiet => {
                 let allowed = matches!(
                     status,
                     PlanStatus::Codex {
@@ -201,7 +204,9 @@ impl Session<'_> {
                             ..
                         }
                 );
-                crate::emit(Event::Plan { origin, status })?;
+                if matches!(self.output, Output::Review) {
+                    crate::emit(Event::Plan { origin, status })?;
+                }
                 if !allowed {
                     return Err(
                         "Included usage unavailable or unknown. Check the selected subscription."
@@ -441,13 +446,49 @@ pub(super) fn review_request(
     prompt: Option<&str>,
     stop: &AtomicBool,
 ) -> Result<String> {
+    turn(
+        origin,
+        model,
+        prompt,
+        stop,
+        Duration::from_secs(180),
+        Output::Review,
+    )
+}
+
+/// One reply for a development run: the same clients, admission and
+/// isolation as a review, with time to write a whole change.
+pub(super) fn consult(
+    origin: Origin,
+    model: &str,
+    prompt: &str,
+    stop: &AtomicBool,
+) -> Result<String> {
+    turn(
+        origin,
+        model,
+        Some(prompt),
+        stop,
+        Duration::from_secs(600),
+        Output::Quiet,
+    )
+}
+
+fn turn(
+    origin: Origin,
+    model: &str,
+    prompt: Option<&str>,
+    stop: &AtomicBool,
+    timeout: Duration,
+    output: Output,
+) -> Result<String> {
     let mut s = Session {
         turn: None,
         lane: 0,
-        output: Output::Review,
+        output,
         stop,
         start: Instant::now(),
-        timeout: Duration::from_secs(180),
+        timeout,
         tokens: (None, None),
         answer: String::new(),
     };

@@ -63,6 +63,12 @@ fn resumable(run: &RunView) -> bool {
     run.state == RunState::Stopped || (run.state == RunState::Working && !run.active)
 }
 
+/// Work a stop request can end: a run with a worker, or a request to a
+/// subscription client that is still out.
+fn stoppable(run: &RunView) -> bool {
+    run.state == RunState::Working || !run.asking.is_empty()
+}
+
 /// The one request a session can send a detached worker.
 fn request(run: &str) -> Answer<Vec<u8>> {
     let mut line = serde_json::to_vec(&bench::Request {
@@ -145,7 +151,7 @@ impl Control {
         let run = found.as_ref().map(|g| &g.run);
         match self.kind {
             Kind::Status => {}
-            Kind::Stop if run.is_some_and(|r| r.state == RunState::Working) => {}
+            Kind::Stop if run.is_some_and(stoppable) => {}
             Kind::Resume if run.is_some_and(resumable) => {}
             Kind::Resume
                 if run
@@ -220,6 +226,9 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         simulated: false,
         active: false,
         halting: false,
+        consults: 0,
+        asking: String::new(),
+        unconfirmed: String::new(),
         ask: None,
         step: 3,
         criteria: None,
@@ -264,6 +273,18 @@ mod tests {
             assert_ne!(mark(Kind::Resume, &moved).unwrap(), resume, "{n}");
             // Progress alone never makes a stop stale. Another run does.
             assert_eq!(mark(Kind::Stop, &moved).unwrap() == stop, n > 0, "{n}");
+        }
+    }
+
+    #[test]
+    fn a_request_to_a_client_can_be_stopped_like_a_working_run() {
+        assert!(stoppable(&run(RunState::Working, Stage::Test)));
+        let mut waiting = run(RunState::Waiting, Stage::Propose);
+        assert!(!stoppable(&waiting));
+        waiting.asking = "Claude Code".into();
+        assert!(stoppable(&waiting));
+        for state in [RunState::Stopped, RunState::Verified, RunState::Unverified] {
+            assert!(!stoppable(&run(state, Stage::Propose)));
         }
     }
 

@@ -21,6 +21,8 @@ use std::{
     fs::{self, File},
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
 };
 
 const FINISHED: &str = "This run has finished.";
@@ -28,6 +30,7 @@ const BUSY: &str = "This run is already working. Ask it to stop, or wait.";
 const MISSING: &str = "That development run no longer exists.";
 const STOPPED: &str = "Stopped on request. Resume continues from here.";
 const NO_GRANT: &str = "This project's runner was removed. Save it again, then resume.";
+const NOT_WAITING: &str = "That request is no longer waiting for a reply. Read the run again.";
 const OTHER_GRANT: &str = "The runner changed after the criteria were frozen. Restore it, then resume, or discard this run.";
 
 /// Receives stage and progress events while a run works.
@@ -71,6 +74,11 @@ struct Memo {
     authors: Vec<Author>,
     attempts: Vec<Attempt>,
     kept: Option<Kept>,
+    /// Requests sent to a model. Counted before each one leaves.
+    consults: u32,
+    /// Who is being asked. Still set after a restart means the worker was
+    /// lost with that request in flight.
+    consulting: String,
 }
 
 struct Run {
@@ -87,6 +95,9 @@ struct Run {
     memo: Memo,
     created: i64,
     updated: i64,
+    /// Formation obtained the reply it is accepting from a client itself.
+    /// Never stored.
+    asked: bool,
 }
 
 fn load(db: &Connection, id: &str) -> Result<Run> {
@@ -135,6 +146,7 @@ fn load(db: &Connection, id: &str) -> Result<Run> {
         policy: serde_json::from_str(&policy)?,
         script: script.map(|s| serde_json::from_str(&s)).transpose()?,
         cursor: cursor as usize,
+        asked: false,
         state: RunState::parse(&state).ok_or("Unknown run state.")?,
         stage: Stage::parse(&stage).ok_or("Unknown run stage.")?,
         attempt: attempt as u32,
@@ -250,10 +262,20 @@ fn touch(path: &Path) -> std::io::Result<()> {
 }
 
 fn view_of(db: &Connection, run: Run) -> Result<RunView> {
-    let active = run.state == RunState::Working && drive_lock(&run.space)?.is_none();
+    let driven = (run.state == RunState::Working || !run.memo.consulting.is_empty())
+        && drive_lock(&run.space)?.is_none();
+    let active = run.state == RunState::Working && driven;
+    let (asking, unconfirmed) = if driven {
+        (run.memo.consulting, String::new())
+    } else {
+        (String::new(), run.memo.consulting)
+    };
     Ok(RunView {
         journal: journal(db, &run.id)?,
         halting: halting(&run.space),
+        consults: run.memo.consults,
+        asking,
+        unconfirmed,
         id: run.id,
         project: run.project,
         space: run.space,
@@ -433,7 +455,7 @@ fn plain(text: &str, limit: usize) -> bool {
 /// as it was, still waiting.
 fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> Result<()> {
     if run.state != RunState::Waiting || reply.step != run.memo.step {
-        return Err("That request is no longer waiting for a reply. Read the run again.".into());
+        return Err(NOT_WAITING.into());
     }
     if !valid_label(&reply.by) {
         return Err("Say who is answering in up to 80 plain characters.".into());
@@ -448,7 +470,10 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
         step: reply.step,
         request: ask.code().into(),
         by: reply.by.clone(),
+        asked: run.asked,
     };
+    // Any reply settles a model request that was lost in flight.
+    run.memo.consulting.clear();
     let note = match (&ask, reply.answer) {
         (Ask::Evidence { .. }, Answer::Evidence { paths }) => {
             if paths.len() > MAX_EVIDENCE_FILES {
@@ -1134,6 +1159,150 @@ pub(super) fn reply(
             return Err(BUSY.into());
         };
         accept(db, &mut run, reply, emit)?;
+    }
+    drive(db, id, emit)?;
+    view(db, id)
+}
+
+/// What asking a model came to. A failure is one plain sentence of
+/// Formation's own and never carries the model's text.
+pub(super) type Asked = std::result::Result<Answer, String>;
+
+/// Put a waiting run's request to a model through `ask`, then treat what
+/// comes back like any other reply. The request is counted and journaled
+/// before it leaves, so a lost worker leaves a record that the outcome is
+/// unknown, and nothing sends it again by itself. A stop request ends the
+/// wait. An answer that arrived anyway is kept, because it was paid for.
+pub(super) fn consult(
+    db: &mut Connection,
+    id: &str,
+    step: i64,
+    by: &str,
+    ask: &mut dyn FnMut(&Ask, &AtomicBool) -> Asked,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    let mut run = load(db, id)?;
+    {
+        let Some(_driver) = drive_lock(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        if run.script.is_some() {
+            return Err(
+                "This run takes recorded replies. Start another run to ask a model.".into(),
+            );
+        }
+        if run.state != RunState::Waiting || step != run.memo.step {
+            return Err(NOT_WAITING.into());
+        }
+        if !valid_label(by) {
+            return Err("Say who is answering in up to 80 plain characters.".into());
+        }
+        let request = run
+            .memo
+            .ask
+            .clone()
+            .ok_or("This run has no open request.")?;
+        // Refuse before spending a request the run would not accept.
+        if matches!(request, Ask::Review { .. }) && by == run.memo.author {
+            return Err(
+                "The proposer cannot review its own change. Choose another client or model.".into(),
+            );
+        }
+        if run.policy.consults == 0 {
+            return Err("This run allows no model requests. Reply yourself, or start a run that allows them.".into());
+        }
+        if run.memo.consults >= run.policy.consults {
+            return Err(format!(
+                "This run has used its {}. Reply yourself, or start a run that allows more.",
+                count(
+                    run.policy.consults as usize,
+                    "model request",
+                    "model requests"
+                )
+            )
+            .into());
+        }
+        let did = run.stage;
+        if !run.memo.consulting.is_empty() {
+            let lost = format!(
+                "An earlier request to {} was interrupted. Whether it was sent or counted is not known.",
+                run.memo.consulting
+            );
+            save(db, &mut run, Some((did, &lost)), emit)?;
+        }
+        // A stop request nobody was left to honour must not end this one.
+        let _ = fs::remove_file(halt_file(&run.space)?);
+        run.memo.consults += 1;
+        run.memo.consulting = by.to_owned();
+        let note = format!(
+            "Asked {by} for {}. Model request {} of {}.",
+            match request {
+                Ask::Evidence { .. } => "the files that matter",
+                Ask::Criteria { .. } => "acceptance criteria",
+                Ask::Change { .. } => "a change",
+                Ask::Review { .. } => "an independent opinion",
+            },
+            run.memo.consults,
+            run.policy.consults
+        );
+        save(db, &mut run, Some((did, &note)), emit)?;
+
+        let (stop, done) = (AtomicBool::new(false), AtomicBool::new(false));
+        let space = run.space.clone();
+        let asked = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !done.load(Ordering::Acquire) {
+                    if halting(&space) {
+                        stop.store(true, Ordering::Release);
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            });
+            let asked = ask(&request, &stop);
+            done.store(true, Ordering::Release);
+            asked
+        });
+        let halted = stop.load(Ordering::Acquire) || halting(&run.space);
+        run.memo.consulting.clear();
+        let unused = match asked {
+            Ok(answer) => {
+                run.asked = true;
+                let reply = Reply {
+                    step,
+                    by: by.to_owned(),
+                    answer,
+                };
+                match accept(db, &mut run, reply, emit) {
+                    Ok(()) => None,
+                    Err(e) => {
+                        let e = e.to_string();
+                        let why = if plain(&e, 200) {
+                            e.as_str()
+                        } else {
+                            "It was not valid."
+                        };
+                        Some(format!(
+                            "{by} answered, and the reply could not be used. {why}"
+                        ))
+                    }
+                }
+            }
+            Err(why) => Some(format!("{by} gave no usable reply. {why}")),
+        };
+        if let Some(note) = unused {
+            // Nothing of an unused reply is kept. The request stays open.
+            run = load(db, id)?;
+            run.memo.consulting.clear();
+            save(db, &mut run, Some((did, &note)), emit)?;
+        }
+        if halted {
+            park(db, &mut run, STOPPED, emit)?;
+            return view(db, id);
+        }
+        if run.state == RunState::Waiting {
+            return view(db, id);
+        }
     }
     drive(db, id, emit)?;
     view(db, id)

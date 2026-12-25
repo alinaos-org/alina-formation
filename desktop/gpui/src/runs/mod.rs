@@ -98,15 +98,33 @@ struct Offer {
     resume: bool,
     reply: bool,
     remove: bool,
+    /// The subscription client this window would ask, and how many requests
+    /// the run's cap still allows.
+    consult: Option<(wb::Client, u32)>,
 }
 
 fn offer(run: &wb::RunView, driving: bool) -> Offer {
-    let busy = run.active || driving;
+    // A request to a client is work in progress, whoever started it.
+    let busy = run.active || driving || !run.asking.is_empty();
+    let waiting = !busy && run.state == wb::RunState::Waiting;
+    let left = run.policy.consults.saturating_sub(run.consults);
     Offer {
         stop: run.state == wb::RunState::Working && busy && !run.halting,
         resume: !busy && matches!(run.state, wb::RunState::Stopped | wb::RunState::Working),
-        reply: !busy && run.state == wb::RunState::Waiting,
+        reply: waiting,
         remove: !busy,
+        consult: (waiting && !run.simulated && left > 0)
+            .then(|| run.ask.as_deref().map(|ask| (advisor(ask), left)))
+            .flatten(),
+    }
+}
+
+/// Claude Code answers. A change it proposed is reviewed by Codex, because a
+/// proposer cannot review its own change.
+fn advisor(ask: &wb::Ask) -> wb::Client {
+    match ask {
+        wb::Ask::Review { author, .. } if author == wb::Client::Claude.name() => wb::Client::Codex,
+        _ => wb::Client::Claude,
     }
 }
 
@@ -149,6 +167,8 @@ enum Tap {
     Reply,
     Remove,
     ConfirmRemove,
+    Consult,
+    ConfirmConsult,
     Read,
 }
 
@@ -167,6 +187,8 @@ struct Panel {
     details: bool,
     advanced: bool,
     removing: bool,
+    /// The owner asked to consult a client and has not confirmed yet.
+    consulting: bool,
     loaded: bool,
     status: String,
     /// The last few things the driving worker said it did.
@@ -222,6 +244,7 @@ impl Panel {
             details: false,
             advanced: false,
             removing: false,
+            consulting: false,
             loaded: false,
             status: "Reading your linked projects…".into(),
             doing: Vec::new(),
@@ -391,6 +414,7 @@ impl Panel {
                         self.bundle = None;
                         self.details = false;
                         self.removing = false;
+                        self.consulting = false;
                         self.scroll.set_offset(Default::default());
                     }
                     if opening || self.open_run() == Some(run.id.as_str()) {
@@ -419,6 +443,7 @@ impl Panel {
         self.bundle = None;
         self.details = false;
         self.removing = false;
+        self.consulting = false;
         self.doing.clear();
         self.scroll.set_offset(Default::default());
     }
@@ -490,6 +515,39 @@ impl Panel {
             }
             (Tap::Remove, Some(_), Some(Offer { remove: true, .. })) => {
                 self.removing = !self.removing;
+                self.consulting = false;
+            }
+            (
+                Tap::Consult,
+                Some(_),
+                Some(Offer {
+                    consult: Some(_), ..
+                }),
+            ) => {
+                self.consulting = !self.consulting;
+                self.removing = false;
+            }
+            (
+                Tap::ConfirmConsult,
+                Some(run),
+                Some(Offer {
+                    consult: Some((client, left)),
+                    ..
+                }),
+            ) if self.consulting => {
+                self.consulting = false;
+                let step = self.run.as_ref().map_or(0, |r| r.step);
+                self.status = format!("Asking {}…", client.name());
+                self.drive(wb::Action::Consult {
+                    run,
+                    step,
+                    advisor: wb::Advisor {
+                        client,
+                        model: String::new(),
+                    },
+                    reviewer: None,
+                    rounds: left,
+                });
             }
             (Tap::ConfirmRemove, Some(run), Some(Offer { remove: true, .. })) if self.removing => {
                 self.ask(
@@ -572,6 +630,8 @@ impl Panel {
                 }
                 "delete" if k.modifiers.shift => Tap::ConfirmRemove,
                 "delete" => Tap::Remove,
+                "g" if k.modifiers.shift => Tap::ConfirmConsult,
+                "g" => Tap::Consult,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
                     return;
@@ -610,6 +670,7 @@ impl Panel {
                     return;
                 }
                 "escape" if self.removing => Tap::Remove,
+                "escape" if self.consulting => Tap::Consult,
                 "escape" if self.run.is_some() => Tap::Back,
                 "f5" => Tap::Refresh,
                 "f6" => Tap::Read,
@@ -639,6 +700,9 @@ mod tests {
             simulated: false,
             active,
             halting: false,
+            consults: 0,
+            asking: String::new(),
+            unconfirmed: String::new(),
             ask: None,
             step: 3,
             criteria: None,
@@ -651,6 +715,58 @@ mod tests {
     }
 
     #[test]
+    fn a_client_is_offered_only_for_an_open_request_within_the_cap() {
+        let goal = String::new;
+        let mut waiting = run(wb::RunState::Waiting, false);
+        // The fixture has no open request, so there is nothing to ask about.
+        assert_eq!(offer(&waiting, false).consult, None);
+        waiting.ask = Some(Box::new(wb::Ask::Evidence {
+            goal: goal(),
+            files: vec![],
+            truncated: false,
+        }));
+        let cap = waiting.policy.consults;
+        assert_eq!(
+            offer(&waiting, false).consult,
+            Some((wb::Client::Claude, cap))
+        );
+        waiting.consults = cap - 1;
+        assert_eq!(
+            offer(&waiting, false).consult,
+            Some((wb::Client::Claude, 1))
+        );
+        // Spent, simulated, already asking or driven here: no offer.
+        let mut spent = waiting.clone();
+        spent.consults = cap;
+        let mut simulated = waiting.clone();
+        simulated.simulated = true;
+        let mut asking = waiting.clone();
+        asking.asking = "Codex".into();
+        for closed in [&spent, &simulated, &asking] {
+            assert_eq!(offer(closed, false).consult, None);
+        }
+        assert_eq!(offer(&waiting, true).consult, None);
+        // Someone else is busy with it, so nothing else is offered either.
+        assert!(!offer(&asking, false).reply && !offer(&asking, false).remove);
+        // A proposer never reviews its own change.
+        let review = |author: &str| wb::Ask::Review {
+            goal: goal(),
+            criteria: Box::new(wb::Criteria {
+                schema: wb::CRITERIA_SCHEMA.into(),
+                statement: String::new(),
+                expect: vec![],
+                tests: vec![],
+                protect: vec![],
+            }),
+            patch: String::new(),
+            results: vec![],
+            author: author.into(),
+        };
+        assert_eq!(advisor(&review("Claude Code")), wb::Client::Codex);
+        assert_eq!(advisor(&review("Matt")), wb::Client::Claude);
+    }
+
+    #[test]
     fn controls_follow_who_is_advancing_the_run() {
         let offered = |state, active, driving| offer(&run(state, active), driving);
         let none = Offer {
@@ -658,6 +774,7 @@ mod tests {
             resume: false,
             reply: false,
             remove: false,
+            consult: None,
         };
         // Someone is working: only stop. It does not matter whose worker it is.
         for (active, driving) in [(true, false), (false, true), (true, true)] {

@@ -335,7 +335,7 @@ impl Panel {
             ));
         }
         if let Some(ask) = run.ask.as_deref().filter(|_| offer.reply) {
-            const NO_MODEL: &str = "No model is connected to development runs in this preview. A trusted host sends replies through the headless workbench.";
+            const NO_MODEL: &str = "No model answers by itself. You can ask a subscription client, or a trusted host can reply through the headless workbench.";
             let mut lines = vec![needs(ask)];
             if let wb::Ask::Change { feedback, .. } = ask {
                 lines.extend(
@@ -352,6 +352,43 @@ impl Panel {
             wait = wait.child(hint(NO_MODEL));
             lines.push(NO_MODEL.into());
             let mut wait = spoken(wait, "runs-needs", lines.join(" "));
+            if let Some((client, left)) = offer.consult {
+                let who = client.name();
+                wait = wait.child(if self.consulting {
+                    let warning = format!(
+                        "Ask {who}? It answers this request and the ones that follow, up to {left} more model {}, and waits at the review of its own change. Each request sends this project's text to your {who} subscription client and counts toward that subscription. Esc cancels.",
+                        if left == 1 { "request" } else { "requests" }
+                    );
+                    col()
+                        .gap_2()
+                        .child(spoken(
+                            div().child(label(&warning, 13., WARN)),
+                            "runs-consult-warning",
+                            warning.clone(),
+                        ))
+                        .child(row().child(
+                            button(
+                                cx,
+                                "confirm-consult",
+                                format!("Send to {who}   Ctrl Shift G"),
+                                Tap::ConfirmConsult,
+                                false,
+                            )
+                            .aria_keyshortcuts("Control+Shift+G"),
+                        ))
+                } else {
+                    col().child(row().child(
+                        button(
+                            cx,
+                            "consult",
+                            format!("Ask {who}…   Ctrl G"),
+                            Tap::Consult,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+G"),
+                    ))
+                });
+            }
             if self.advanced {
                 wait = wait
                     .child(views::field(&self.file, window, cx))
@@ -656,9 +693,14 @@ impl Render for Panel {
                     .border_color(rgb(EDGE))
                     .bg(rgb(PANEL))
                     .child(tag("Local", MINT))
-                    .child(hint(
-                        "Private copy   ·   Checks run with no network   ·   No provider calls",
-                    ))
+                    .child(hint(format!(
+                        "Private copy   ·   Checks run with no network   ·   {}",
+                        match self.run.as_ref().map_or(0, |r| r.consults) {
+                            0 => "No model requests unless you ask".into(),
+                            1 => "1 model request sent for this run".to_owned(),
+                            n => format!("{n} model requests sent for this run"),
+                        }
+                    )))
                     .when(!small, |r| {
                         r.child(spacer())
                             .child(hint("F6  Read status     Ctrl .  Stop     Ctrl R  Resume"))
