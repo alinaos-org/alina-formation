@@ -1,6 +1,6 @@
 # ADR 078 · A direct API route with a ceiling the owner sets
 
-**2026-12-25 · Implemented in the Linux worker and the run window · Checked with a synthetic provider only · No live metered call has been made**
+**2026-12-25 · Implemented in the Linux worker and the run window · Checked with a synthetic provider · Three live calls on 2026-12-26**
 
 This applies [ADR 004](004-access.md), [ADR 006](006-provider-policy.md) and [ADR 007](007-autonomy.md) to development runs. Ordinary chats still have no API route.
 
@@ -31,7 +31,7 @@ Requests use no tools, no proxy, no redirect and no stored conversation. Certifi
 
 [`check_api.py`](../../scripts/check_api.py) runs the packaged worker against a synthetic provider on the loopback address. It covers success, refusal, a reached ceiling, a timeout, a stop and a restart. That address is used only with a key marked synthetic. Unit tests cover the arithmetic. The seven added TLS packages were reviewed for the [notices](../40-native-notices.md). Prices and error rules were read on 2026-12-25 from [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing) and [OpenAI](https://developers.openai.com/api/docs/pricing).
 
-This does not show that either provider accepts the requests. One small live call to each is still needed.
+On 2026-12-26 each provider answered one small live call, and an OpenAI model reviewed a change that Claude had proposed. The three calls settled at $0.011236 in total. See the [status](../../PROJECT_STATUS.md#live-calls). The amounts come from reported tokens and list prices and were not compared with a bill. No live refusal, stop or timeout has been seen.
 
 ## Consequences
 

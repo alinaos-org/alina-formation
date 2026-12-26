@@ -1,0 +1,103 @@
+{
+  "schema": "formation.live-run/1",
+  "label": "live",
+  "date_local": "2026-12-26",
+  "worker": "pii6512jk86nyg4yfrpzi11cxvirkgy5-formation-local-0.1.0",
+  "runner_digest": "c0865072879aec7ecc012fcb5633d179d253d53b7ea8510bcd4ba7edab41e617",
+  "base_commit": "c6d23f352819f0339a49cdc07c6b81fea5c1050c",
+  "goal": "Warn before an API account runs out. The sentence that `formation-local --workbench` speaks for the `accounts` action gives each account's use, but nothing draws attention to an account that is nearly at its monthly ceiling. When an account is on and its settled plus held amount is at least 80 percent of its monthly ceiling, add one short plain sentence that names the account and says it is close to its ceiling. Add nothing for an account that is off, has a zero ceiling or is below 80 percent. Do not change any amount, any limit or any other sentence. Cover the boundary with tests.",
+  "state": "waiting",
+  "stage": "criteria",
+  "simulated": false,
+  "ended": "The run's request cap was reached.",
+  "models": {
+    "proposer": "openai_api:gpt-6-luna",
+    "reviewer": "claude-sonnet-5-6"
+  },
+  "routes": [
+    "claude",
+    "openai_api"
+  ],
+  "accounts": [
+    {
+      "provider": "anthropic",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    },
+    {
+      "provider": "openai",
+      "monthly": "2.00",
+      "spent": "0.001206",
+      "held": "0.00",
+      "requests": 1
+    }
+  ],
+  "requests_admitted": {},
+  "clients_paused_by_a_warning": [],
+  "exchanges": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "OpenAI API gpt-6-luna",
+      "served": "gpt-6-luna",
+      "sent": true,
+      "used": true,
+      "input_tokens": 7391,
+      "cached_tokens": 0,
+      "output_tokens": 564,
+      "cost": "0.001206",
+      "millis": 4605
+    }
+  ],
+  "authors": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "OpenAI API gpt-6-luna",
+      "asked": true
+    }
+  ],
+  "criteria": null,
+  "criteria_digest": "",
+  "table": [],
+  "attempts": [],
+  "opinions": [],
+  "journal": [
+    {
+      "seq": 1,
+      "stage": "understand",
+      "summary": "Recorded the goal.",
+      "at": 1798274158
+    },
+    {
+      "seq": 2,
+      "stage": "inspect",
+      "summary": "Opened a private copy of commit c6d23f352819 with 801 files. The owner's runner grants 3 checks.",
+      "at": 1798274158
+    },
+    {
+      "seq": 3,
+      "stage": "evidence",
+      "summary": "Asked OpenAI API gpt-6-luna for the files that matter. Model request 1 of 1.",
+      "at": 1798274158
+    },
+    {
+      "seq": 4,
+      "stage": "evidence",
+      "summary": "Read 6 files as evidence.",
+      "at": 1798274163
+    }
+  ],
+  "results": [],
+  "patch_sha256": "",
+  "files": [],
+  "wall_seconds": 6,
+  "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+  },
+  "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply."
+}

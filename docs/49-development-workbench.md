@@ -2,7 +2,7 @@
 
 Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. Your repository is only read. [ADR 077](adr/077-development-workbench.md) records the design.
 
-**Available in this preview.** The Linux worker, a native run window, a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. On 2026-12-25 one [live run](#the-first-live-run) with the Claude Code subscription client took a modest change to Formation's own code to a verified patch. That is one success on one change. It does not show that Formation can do this reliably. The API route has been checked with a synthetic provider only. macOS and Windows have no check runner.
+**Available in this preview.** The Linux worker, a native run window, a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. Two of three [live runs](#the-first-live-run) took a modest change to Formation's own code to a verified patch. That does not show that Formation can do this reliably. Both API routes have answered live. macOS and Windows have no check runner.
 
 ## How a run works
 
@@ -171,6 +171,10 @@ On 2026-12-25 Formation asked Claude Code for every reply of one run on its own 
 
 Formation inspected the code, froze the criteria, applied the change, built and tested it and kept the patch. ALINA supplied the goal, the granted checks, the limits and the choice of models. A fresh clone then passed formatting, lint and tests outside Formation, and the patch is commit `a1a41c3`. The [record](benchmarks/2026-12-25/live-run-1.json) has the journal. Both models come from one provider, so the review was by another model and not by another company.
 
+### Later live runs
+
+On 2026-12-26 a second run stopped without a patch. Its granted checks were out of date and could not compile the code, and two replies were unusable. Check a grant on the untouched code before you start. A third run had a current grant. Claude proposed a warning for API accounts near their ceiling, and an OpenAI model accepted it through the API for $0.0085. It was verified on the first attempt. The [stopped run](benchmarks/2026-12-26/live-run-2-stopped.json) and the [verified run](benchmarks/2026-12-26/live-run-3.json) are both recorded.
+
 ## Use an API account
 
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
@@ -189,7 +193,7 @@ Formation reserves the most a request could cost before it leaves, and refuses o
 
 ## Let results suggest a model
 
-`scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it, and it says when the suggested route is paid. With one live run there is nothing to suggest yet.
+`scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it, and it says when the suggested route is paid. Three live runs are not enough to suggest anything.
 
 ## Queue runs across projects
 
@@ -221,7 +225,7 @@ Add several improvements, in one project or many, then start the queue once. [AD
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
 | Integration | Formation never writes, commits or publishes to the linked repository |
-| Models | One live run with one subscription client. The API route has met only a synthetic provider. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
+| Models | Three live runs and two small API calls so far. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. Edits are whole files |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
 | Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, request a stop and resume it after the host confirms. They cannot start a run, answer one or ask a model. No device has been qualified |

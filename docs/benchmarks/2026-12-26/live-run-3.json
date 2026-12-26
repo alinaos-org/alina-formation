@@ -1,0 +1,446 @@
+{
+  "schema": "formation.live-run/1",
+  "label": "live",
+  "date_local": "2026-12-26",
+  "worker": "pii6512jk86nyg4yfrpzi11cxvirkgy5-formation-local-0.1.0",
+  "runner_digest": "8b8efb071a87808125f6ac9f0fb2d0eff5734210cc7fe7b006954c4fadb0ee0a",
+  "base_commit": "c6d23f352819f0339a49cdc07c6b81fea5c1050c",
+  "goal": "Warn before an API account runs out. The sentence that `formation-local --workbench` speaks for the `accounts` action gives each account's use, but nothing draws attention to an account that is nearly at its monthly ceiling. When an account is on and its settled plus held amount is at least 80 percent of its monthly ceiling, add one short plain sentence that names the account and says it is close to its ceiling. Add nothing for an account that is off, has a zero ceiling or is below 80 percent. Do not change any amount, any limit or any other sentence. Cover the boundary with tests.",
+  "state": "verified",
+  "stage": "prepare",
+  "simulated": false,
+  "ended": "The run finished.",
+  "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "openai_api:gpt-6.1-terra"
+  },
+  "routes": [
+    "claude",
+    "openai_api"
+  ],
+  "accounts": [
+    {
+      "provider": "anthropic",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    },
+    {
+      "provider": "openai",
+      "monthly": "2.00",
+      "spent": "0.008453",
+      "held": "0.00",
+      "requests": 1
+    }
+  ],
+  "requests_admitted": {
+    "claude_code": 3
+  },
+  "clients_paused_by_a_warning": [],
+  "exchanges": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "input_tokens": 14854,
+      "cached_tokens": 14539,
+      "output_tokens": 571,
+      "millis": 4004
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "input_tokens": 115876,
+      "cached_tokens": 1450,
+      "output_tokens": 15687,
+      "millis": 89504
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "input_tokens": 119374,
+      "cached_tokens": 1450,
+      "output_tokens": 21219,
+      "millis": 102820
+    },
+    {
+      "step": 4,
+      "request": "review",
+      "by": "OpenAI API gpt-6.1-terra",
+      "served": "gpt-6.1-terra",
+      "sent": true,
+      "used": true,
+      "input_tokens": 6211,
+      "cached_tokens": 0,
+      "output_tokens": 138,
+      "cost": "0.008453",
+      "millis": 3505
+    }
+  ],
+  "authors": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 4,
+      "request": "review",
+      "by": "OpenAI API gpt-6.1-terra",
+      "asked": true
+    }
+  ],
+  "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "The spoken accounts line adds one short sentence, containing the account name and the words 'close to its' and 'ceiling', for each account that is on (paused included) with a ceiling above zero and settled plus held at least 80 percent of it, adds nothing otherwise, and leaves every amount and existing sentence unchanged.",
+    "expect": [
+      {
+        "check": "worker-tests",
+        "before": "fails"
+      },
+      {
+        "check": "worker-lint",
+        "before": "passes"
+      },
+      {
+        "check": "worker-format",
+        "before": "passes"
+      }
+    ],
+    "tests": [
+      {
+        "edit": "write",
+        "path": "local/tests/account_warning.rs",
+        "text": "//! The spoken warning for an API account near its monthly ceiling. Synthetic\n//! data only.\nuse rusqlite::{Connection, params};\nuse serde_json::Value;\nuse std::{\n    fs,\n    io::Write,\n    path::PathBuf,\n    process::{Command, Stdio},\n};\n\nconst ANTHROPIC: &str = \"Anthropic API\";\nconst OPENAI: &str = \"OpenAI API\";\n\nstruct Home(PathBuf);\n\nimpl Home {\n    fn new(name: &str) -> Self {\n        let id = std::process::id();\n        let dir = format!(\"formation-warning-{name}-{id}\");\n        let path = std::env::temp_dir().join(dir);\n        let _ = fs::remove_dir_all(&path);\n        fs::create_dir_all(&path).unwrap();\n        let home = Self(path);\n        let history = r#\"{\"v\":1,\"command\":{\"op\":\"history\",\"id\":null}}\"#;\n        home.worker(&[], history);\n        let sql = \"INSERT INTO projects(id,name) VALUES(41,'Synthetic')\";\n        home.library().execute(sql, []).unwrap();\n        home\n    }\n\n    fn worker(&self, args: &[&str], input: &str) -> Vec<u8> {\n        let mut child = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n            .args(args)\n            .env_clear()\n            .env(\"HOME\", &self.0)\n            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n            .stdin(Stdio::piped())\n            .stdout(Stdio::piped())\n            .stderr(Stdio::piped())\n            .spawn()\n            .unwrap();\n        let mut stdin = child.stdin.take().unwrap();\n        stdin.write_all(input.as_bytes()).unwrap();\n        drop(stdin);\n        let output = child.wait_with_output().unwrap();\n        assert!(output.status.success(), \"{args:?} failed\");\n        output.stdout\n    }\n\n    fn library(&self) -> Connection {\n        let path = self.0.join(\"data/formation/chats.sqlite3\");\n        let db = Connection::open(path).unwrap();\n        let sql = \"PRAGMA ignore_check_constraints=ON\";\n        db.execute_batch(sql).unwrap();\n        db\n    }\n\n    fn account(&self, provider: &str, enabled: bool, monthly: i64) {\n        let sql = \"UPDATE api_accounts SET enabled=?,monthly=? WHERE provider=?\";\n        let db = self.library();\n        let changed = db.execute(sql, params![enabled, monthly, provider]);\n        assert_eq!(changed.unwrap(), 1);\n    }\n\n    /// One charge of this month, settled at `amount` or still held.\n    fn charge(&self, provider: &str, amount: i64, settled: bool) {\n        let db = self.library();\n        let sql = \"INSERT INTO reservations(project,revision,day,maximum,state)\n            SELECT 41,revision,date('now'),?,'started' FROM spending_policy\";\n        db.execute(sql, [amount]).unwrap();\n        let id = db.last_insert_rowid();\n        let sql = \"INSERT INTO api_charges(reservation,provider,model,month)\n            VALUES(?,?,'synthetic',strftime('%Y-%m','now'))\";\n        db.execute(sql, params![id, provider]).unwrap();\n        let sql = if settled {\n            \"UPDATE reservations SET state='settled',actual=maximum WHERE id=?\"\n        } else {\n            \"UPDATE reservations SET state='uncertain' WHERE id=?\"\n        };\n        db.execute(sql, [id]).unwrap();\n    }\n\n    /// What is spoken beyond each account's usual sentence, which must be\n    /// present unchanged, and the accounts as reported.\n    fn heard(&self) -> (String, Value) {\n        let request = r#\"{\"v\":1,\"action\":{\"action\":\"accounts\"}}\"#;\n        let bytes = self.worker(&[\"--workbench\"], request);\n        let event: Value = serde_json::from_slice(&bytes).unwrap();\n        let accounts = event[\"view\"][\"accounts\"].clone();\n        let mut rest = event[\"say\"].as_str().unwrap().to_owned();\n        for account in accounts.as_array().unwrap() {\n            let usual = usual(account);\n            assert!(rest.contains(&usual), \"{usual:?} missing from {rest:?}\");\n            rest = rest.replacen(&usual, \"\", 1);\n        }\n        let words: Vec<_> = rest.split_whitespace().collect();\n        (words.join(\" \"), accounts)\n    }\n}\n\nimpl Drop for Home {\n    fn drop(&mut self) {\n        let _ = fs::remove_dir_all(&self.0);\n    }\n}\n\n/// The sentence for one account without any warning.\nfn usual(account: &Value) -> String {\n    let text = |key: &str| account[key].as_str().unwrap_or_default().to_owned();\n    let name = match text(\"provider\").as_str() {\n        \"anthropic\" => ANTHROPIC,\n        _ => OPENAI,\n    };\n    if account[\"enabled\"] != true {\n        return format!(\"{name} is off.\");\n    }\n    let blocked = text(\"blocked\");\n    if !blocked.is_empty() {\n        return format!(\"{name} is paused. {blocked}\");\n    }\n    let (spent, monthly, held) = (text(\"spent\"), text(\"monthly\"), text(\"held\"));\n    format!(\"{name} has used ${spent} of ${monthly} this month, with ${held} held.\")\n}\n\n/// Exactly one short sentence for each named account, and nothing else.\nfn warns(rest: &str, names: &[&str]) {\n    let ends = rest.matches(\". \").count() + usize::from(rest.ends_with('.'));\n    assert_eq!(ends, names.len(), \"{rest:?}\");\n    for name in names {\n        assert_eq!(rest.matches(name).count(), 1, \"{rest:?}\");\n    }\n    let close = rest.matches(\"close to its\").count();\n    assert_eq!(close, names.len(), \"{rest:?}\");\n    assert_eq!(rest.matches(\"ceiling\").count(), names.len(), \"{rest:?}\");\n    assert!(rest.len() <= 100 * names.len(), \"{rest:?}\");\n}\n\n/// The reported ceiling, settled and held amounts, given in micro-dollars.\nfn amounts(account: &Value, micro: [i64; 3]) {\n    for (key, micro) in [\"monthly\", \"spent\", \"held\"].iter().zip(micro) {\n        let said: f64 = account[*key].as_str().unwrap().parse().unwrap();\n        assert_eq!((said * 1e6).round() as i64, micro, \"{key}\");\n    }\n}\n\n#[test]\nfn settled_plus_held_warns_from_exactly_eighty_percent() {\n    let cases = [\n        (1_000_000, 799_999, 0, false),\n        (1_000_000, 800_000, 0, true),\n        (1_000_000, 0, 799_999, false),\n        (1_000_000, 0, 800_000, true),\n        (1_000_000, 500_000, 299_999, false),\n        (1_000_000, 500_000, 300_000, true),\n        (1_000_000, 1_000_000, 0, true),\n        (1_000_001, 800_000, 0, false),\n        (1_000_001, 800_001, 0, true),\n    ];\n    for (n, (monthly, spent, held, near)) in cases.into_iter().enumerate() {\n        let home = Home::new(&format!(\"boundary-{n}\"));\n        home.account(\"openai\", true, monthly);\n        if spent > 0 {\n            home.charge(\"openai\", spent, true);\n        }\n        if held > 0 {\n            home.charge(\"openai\", held, false);\n        }\n        let (rest, accounts) = home.heard();\n        let expected: &[&str] = if near { &[OPENAI] } else { &[] };\n        warns(&rest, expected);\n        amounts(&accounts[1], [monthly, spent, held]);\n    }\n}\n\n#[test]\nfn an_off_or_zero_ceiling_account_is_never_warned_about() {\n    let home = Home::new(\"silent\");\n    home.account(\"openai\", false, 1_000_000);\n    home.charge(\"openai\", 1_000_000, true);\n    home.account(\"anthropic\", true, 0);\n    warns(&home.heard().0, &[]);\n    // Use against no ceiling is still no warning.\n    home.charge(\"anthropic\", 500_000, false);\n    warns(&home.heard().0, &[]);\n}\n\n#[test]\nfn each_near_account_gets_its_own_sentence_even_when_paused() {\n    let home = Home::new(\"both\");\n    for provider in [\"anthropic\", \"openai\"] {\n        home.account(provider, true, 2_000_000);\n        home.charge(provider, 1_700_000, true);\n    }\n    warns(&home.heard().0, &[ANTHROPIC, OPENAI]);\n    let sql = \"UPDATE api_accounts SET blocked='It refused the key.'\n        WHERE provider='openai'\";\n    home.library().execute(sql, []).unwrap();\n    warns(&home.heard().0, &[ANTHROPIC, OPENAI]);\n}\n"
+      }
+    ],
+    "protect": [
+      "local/src/meter.rs",
+      "local/Cargo.toml"
+    ]
+  },
+  "criteria_digest": "8b10f5a34c5d422d420d556afde5745cb568c48560bd9c13b46ed2b4d4109f87",
+  "table": [
+    {
+      "check": "worker-tests",
+      "expected_before": "fails",
+      "before": "failed",
+      "after": "passed",
+      "before_millis": 66448,
+      "after_millis": 10651,
+      "before_result": 1,
+      "after_result": 4
+    },
+    {
+      "check": "worker-lint",
+      "expected_before": "passes",
+      "before": "passed",
+      "after": "passed",
+      "before_millis": 29000,
+      "after_millis": 4970,
+      "before_result": 2,
+      "after_result": 5
+    },
+    {
+      "check": "worker-format",
+      "expected_before": "passes",
+      "before": "passed",
+      "after": "passed",
+      "before_millis": 847,
+      "after_millis": 769,
+      "before_result": 3,
+      "after_result": 6
+    }
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-sonnet-5-6",
+      "summary": "The spoken accounts line now warns when an account that is on has settled plus held use of at least 80 percent of its monthly ceiling.",
+      "checkpoint": "01c73cf0320193fe3348e37b2697d362a35e34e0",
+      "standing": "verified",
+      "reason": "Every frozen check passes.",
+      "table": [
+        {
+          "check": "worker-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 66448,
+          "after_millis": 10651,
+          "before_result": 1,
+          "after_result": 4
+        },
+        {
+          "check": "worker-lint",
+          "expected_before": "passes",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 29000,
+          "after_millis": 4970,
+          "before_result": 2,
+          "after_result": 5
+        },
+        {
+          "check": "worker-format",
+          "expected_before": "passes",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 847,
+          "after_millis": 769,
+          "before_result": 3,
+          "after_result": 6
+        }
+      ]
+    }
+  ],
+  "opinions": [
+    {
+      "attempt": 1,
+      "by": "OpenAI API gpt-6.1-terra",
+      "verdict": "accept",
+      "findings": [
+        "The patch preserves existing account sentences and adds boundary-tested warnings for enabled accounts at or above 80 percent of a positive ceiling."
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "seq": 1,
+      "stage": "understand",
+      "summary": "Recorded the goal.",
+      "at": 1798274423
+    },
+    {
+      "seq": 2,
+      "stage": "inspect",
+      "summary": "Opened a private copy of commit c6d23f352819 with 801 files. The owner's runner grants 3 checks.",
+      "at": 1798274423
+    },
+    {
+      "seq": 3,
+      "stage": "evidence",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+      "at": 1798274423
+    },
+    {
+      "seq": 4,
+      "stage": "evidence",
+      "summary": "Read 12 files as evidence.",
+      "at": 1798274427
+    },
+    {
+      "seq": 5,
+      "stage": "criteria",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+      "at": 1798274427
+    },
+    {
+      "seq": 6,
+      "stage": "criteria",
+      "summary": "Froze the acceptance criteria, digest 8b10f5a34c5d.",
+      "at": 1798274517
+    },
+    {
+      "seq": 7,
+      "stage": "criteria",
+      "summary": "Before the change, check worker-tests failed.",
+      "at": 1798274584
+    },
+    {
+      "seq": 8,
+      "stage": "criteria",
+      "summary": "Before the change, check worker-lint passed.",
+      "at": 1798274613
+    },
+    {
+      "seq": 9,
+      "stage": "criteria",
+      "summary": "Before the change, check worker-format passed.",
+      "at": 1798274614
+    },
+    {
+      "seq": 10,
+      "stage": "criteria",
+      "summary": "Before the change, 2 of 3 checks passed, as the criteria expect.",
+      "at": 1798274614
+    },
+    {
+      "seq": 11,
+      "stage": "criteria",
+      "summary": "Asked for a change, attempt 1 of 3.",
+      "at": 1798274614
+    },
+    {
+      "seq": 12,
+      "stage": "propose",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+      "at": 1798274614
+    },
+    {
+      "seq": 13,
+      "stage": "propose",
+      "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+      "at": 1798274717
+    },
+    {
+      "seq": 14,
+      "stage": "apply",
+      "summary": "Applied attempt 1 as checkpoint 2.",
+      "at": 1798274717
+    },
+    {
+      "seq": 15,
+      "stage": "test",
+      "summary": "After the change, check worker-tests passed.",
+      "at": 1798274728
+    },
+    {
+      "seq": 16,
+      "stage": "test",
+      "summary": "After the change, check worker-lint passed.",
+      "at": 1798274733
+    },
+    {
+      "seq": 17,
+      "stage": "test",
+      "summary": "After the change, check worker-format passed.",
+      "at": 1798274734
+    },
+    {
+      "seq": 18,
+      "stage": "test",
+      "summary": "After the change, 3 of 3 checks passed.",
+      "at": 1798274734
+    },
+    {
+      "seq": 19,
+      "stage": "evaluate",
+      "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+      "at": 1798274734
+    },
+    {
+      "seq": 20,
+      "stage": "evaluate",
+      "summary": "Asked OpenAI API gpt-6.1-terra for an independent opinion. Model request 4 of 8.",
+      "at": 1798274734
+    },
+    {
+      "seq": 21,
+      "stage": "evaluate",
+      "summary": "An independent reviewer accepted the change.",
+      "at": 1798274738
+    },
+    {
+      "seq": 22,
+      "stage": "defects",
+      "summary": "Found no regressions or defects.",
+      "at": 1798274738
+    },
+    {
+      "seq": 23,
+      "stage": "compare",
+      "summary": "Before the change 2 of 3 checks passed. After it 3 of 3 passed.",
+      "at": 1798274738
+    },
+    {
+      "seq": 24,
+      "stage": "preserve",
+      "summary": "Preserved a patch of 2 files, digest 43df327668fa.",
+      "at": 1798274738
+    },
+    {
+      "seq": 25,
+      "stage": "prepare",
+      "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+      "at": 1798274738
+    }
+  ],
+  "results": [
+    {
+      "check": "worker-tests",
+      "checkpoint": "88cbc6c719c0",
+      "outcome": "failed",
+      "reason": "Failed with exit code 101 after 66 seconds.",
+      "output_tail": "ok\ntest workbench::space::tests::the_import_stream_is_exact ... ok\ntest workbench::scorecard::tests::only_a_clear_lead_over_enough_runs_is_suggested ... ok\ntest workbench::suggest::tests::file_names_choose_fixed_checks_and_outside_code_is_never_guessed ... ok\ntest workbench::tests::a_run_is_spoken_by_state_and_always_names_simulation ... ok\ntest workbench::tests::spoken_lines_carry_no_paths_or_source ... ok\ntest workbench::suggest::tests::every_fixed_check_is_one_an_owner_could_save ... ok\ntest cloud::tests::cancellation_unused_and_restarted_history ... ok\ntest workbench::tests::the_ledger_migrates_once_and_refuses_newer_data ... ok\ntest workbench::consult::tests::every_request_has_a_brief_that_keeps_its_data_last ... ok\ntest native::queue_tests::upgrade_keeps_order_and_a_singleton_does_not_move_it ... ok\ntest routing::trials::development ... ok\ntest routing::trials::evaluation ... ok\ntest cloud::tests::approval_expires_and_unknown_machine_never_gets_a_packet ... ok\ntest cloud::tests::test_receipts_are_untrusted_bound_and_single_use ... ok\ntest cloud::tests::stale_window_lost_reply_and_confirmed_stop_are_distinct ... ok\ntest budget::tests::admission_matches_integer_oracle_under_contention ... ok\ntest meter::tests::every_ceiling_holds_and_an_unknown_outcome_keeps_its_hold ... ok\ntest cloud::tests::plan_recheck_and_five_scoped_approvals_are_mandatory ... ok\ntest meter::tests::an_account_is_off_until_every_limit_allows_it ... ok\ntest budget::tests::competing_writers_cannot_double_reserve ... ok\ntest learning::windows::prospective_windows ... ok\ntest learning::trials::development ... ok\ntest learning::trials::evaluation ... ok\ntest learning::advice_trials::no_implicit_local_baseline ... ok\n\ntest result: ok. 90 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s\n\n     Running tests/account_warning.rs (/cache/target/debug/deps/account_warning-13ac4a5a9890426c)\n\nrunning 3 tests\ntest an_off_or_zero_ceiling_account_is_never_warned_about ... ok\ntest each_near_account_gets_its_own_sentence_even_when_paused ... FAILED\ntest settled_plus_held_warns_from_exactly_eighty_percent ... FAILED\n\nfailures:\n\n---- each_near_account_gets_its_own_sentence_even_when_paused stdout ----\n\nthread 'each_near_account_gets_its_own_sentence_even_when_paused' (2121) panicked at tests/account_warning.rs:129:5:\nassertion `left == right` failed: \"\"\n  left: 0\n right: 2\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- settled_plus_held_warns_from_exactly_eighty_percent stdout ----\n\nthread 'settled_plus_held_warns_from_exactly_eighty_percent' (2122) panicked at tests/account_warning.rs:129:5:\nassertion `left == right` failed: \"\"\n  left: 0\n right: 1\n\n\nfailures:\n    each_near_account_gets_its_own_sentence_even_when_paused\n    settled_plus_held_warns_from_exactly_eighty_percent\n\ntest result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s\n\nerror: test failed, to rerun pass `--test account_warning`\n"
+    },
+    {
+      "check": "worker-lint",
+      "checkpoint": "88cbc6c719c0",
+      "outcome": "passed",
+      "reason": "Passed in 29 seconds.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-format",
+      "checkpoint": "88cbc6c719c0",
+      "outcome": "passed",
+      "reason": "Passed in under a second.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-tests",
+      "checkpoint": "01c73cf03201",
+      "outcome": "passed",
+      "reason": "Passed in 10 seconds.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-lint",
+      "checkpoint": "01c73cf03201",
+      "outcome": "passed",
+      "reason": "Passed in 4 seconds.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-format",
+      "checkpoint": "01c73cf03201",
+      "outcome": "passed",
+      "reason": "Passed in under a second.",
+      "output_tail": ""
+    }
+  ],
+  "patch_sha256": "43df327668fa6cbdde6aabda0b6f94e06f994a9f895c85caa557176f8ba4de50",
+  "files": [
+    {
+      "status": "M",
+      "path": "local/src/workbench.rs"
+    },
+    {
+      "status": "A",
+      "path": "local/tests/account_warning.rs"
+    }
+  ],
+  "wall_seconds": 317,
+  "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+  },
+  "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply."
+}

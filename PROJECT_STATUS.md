@@ -1,16 +1,16 @@
 # Project status
 
-**2026-12-25 · Phase 3 · native Linux developer preview · [Developer preview verification](docs/44-develop-verification.md) · [Earlier overnight report](docs/33-overnight-report.md)**
+**2026-12-26 · Phase 3 · native Linux developer preview · [Developer preview verification](docs/44-develop-verification.md) · [Earlier overnight report](docs/33-overnight-report.md)**
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
-## Development workbench · First live run, API route and queue · 2026-12-25
+## Development workbench · Live runs, API route and queue · 2026-12-25 and 2026-12-26
 
 Branch `development/claude-self-hosting`. These commits are local. `origin` is at `2cd74b8` and `main` is unchanged. Nothing was pushed, merged, released or deployed. ALINA did this work through Claude Code on the owner's Claude subscription. The owner authorized live model calls on 2026-12-25.
 
-* **One live run succeeded.** Formation asked the Claude Code subscription client for every reply of one run on its own repository and reached a verified patch in 387 seconds, on the second of three attempts. The patch is commit `a1a41c3`. ALINA supplied the goal, the granted checks, the limits and the models. This shows that the whole cycle can work once on a modest change. It does not show reliability. See the [record](docs/benchmarks/2026-12-25/live-run-1.json) and [what happened](docs/49-development-workbench.md#the-first-live-run).
+* **The first live run succeeded.** Formation asked the Claude Code subscription client for every reply of one run on its own repository and reached a verified patch in 387 seconds, on the second of three attempts. The patch is commit `a1a41c3`. ALINA supplied the goal, the granted checks, the limits and the models. This shows that the whole cycle can work once on a modest change. It does not show reliability. See the [record](docs/benchmarks/2026-12-25/live-run-1.json) and [what happened](docs/49-development-workbench.md#the-first-live-run).
 * **The run window sets a project up.** It links a repository, grants suggested checks and chooses who answers and who reviews. The headless actions are the same.
-* **API route, off by default.** Separate adapters for Anthropic and OpenAI, a monthly ceiling set by the owner, the most a request can cost reserved before it leaves, and no retry or fallback. [ADR 078](docs/adr/078-metered-api.md). Checked with a synthetic provider only.
+* **API route, off by default.** Separate adapters for Anthropic and OpenAI, a monthly ceiling set by the owner, the most a request can cost reserved before it leaves, and no retry or fallback. [ADR 078](docs/adr/078-metered-api.md).
 * **Suggestions from results.** Formation compares how clients and models did in finished runs and suggests one only on a clear lead with enough runs. It never applies the suggestion.
 * **A queue across projects.** Projects take turns, runs wait for memory, processor and power, and nothing uncertain is sent again. [ADR 079](docs/adr/079-run-queue.md).
 * **Found by using it.** Two requests from one worker collided over a private folder. A long queue entry ran past its card. Both are fixed and covered by checks.
@@ -25,14 +25,30 @@ Branch `development/claude-self-hosting`. These commits are local. `origin` is a
 | Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 1, change, accepted | 147,072 | 11,487 | Included |
 | Live | Claude Code subscription | Anthropic | claude-haiku-5-5 | Run 1, review | 14,312 | 3,333 | Included |
 
-No metered API call has been made. On 2026-12-26 the owner said each provider gives $200 of credit a month and approved as many calls as the work needs. Formation starts with a $2 ceiling for each provider. The first call waits for the owner to choose which stored keys Formation may use. Every other result below is synthetic.
+| Live | Anthropic API | Anthropic | claude-haiku-5-5 | First call, evidence | 12,822 | 589 | $0.001577 |
+| Live | OpenAI API | OpenAI | gpt-6-luna | First call, evidence | 7,391 | 564 | $0.001206 |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 2, evidence | 14,854 | 454 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 2, criteria, did not hold | 107,957 | 17,734 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 2, criteria, unusable | 108,233 | 969 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 2, criteria, unusable | 108,233 | 803 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 3, evidence | 14,854 | 571 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 3, criteria | 115,876 | 15,687 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 3, change, accepted | 119,374 | 21,219 | Included |
+| Live | OpenAI API | OpenAI | gpt-6.1-terra | Run 3, review | 6,211 | 138 | $0.008453 |
+
+API spending so far is $0.011236, computed from the providers' token counts and list prices. It has not been compared with either billing page. On 2026-12-26 the owner said each provider gives $200 of credit a month and approved the calls the work needs. Formation was given a $2 ceiling for each provider. It read the two keys from the entries the owner pointed to, in the process that made each call, and copied neither.
+
+* **Both API routes work.** One small call to each provider was answered and settled on 2026-12-26: [Anthropic](docs/benchmarks/2026-12-26/live-call-anthropic.json), [OpenAI](docs/benchmarks/2026-12-26/live-call-openai.json).
+* **Run 2 stopped and verified nothing.** ALINA had granted it checks built before the TLS dependency was added, so the code could not compile. Two later replies were unusable and Formation asked no more. The [record](docs/benchmarks/2026-12-26/live-run-2-stopped.json) is kept. It cost included usage that checking the grant first would have saved.
+* **Run 3 was reviewed across companies.** With a current grant, Claude proposed and an OpenAI model accepted a warning for accounts near their ceiling. It was verified on the first attempt in 317 seconds. The [record](docs/benchmarks/2026-12-26/live-run-3.json) has the journal and the next commit after `c6d23f3` has the patch. The review was one sentence, so it is weak evidence. The checks decided.
+
+Every other result below is synthetic.
 
 | Check | Result |
 |---|---|
-| Rust unit tests | Engine not changed or rerun. Worker 108, desktop 60. 0 failed, 0 ignored |
+| Rust unit tests | Worker 111, desktop 60. 0 failed, 0 ignored. Engine not changed or rerun |
 | Clippy with warnings denied, rustfmt | Clean for the worker and the desktop |
-| `verify_phase_two.py --text-only`, runner, worker, accessibility, package and replay groups, on the final package | 76 passed, 0 failed |
-| The same, desktop group | 37 passed, 0 failed. Run one worker build earlier. The desktop binary is identical. The worker then differed only in where one private helper lives |
+| `verify_phase_two.py --text-only`, every group, on the final package of 2026-12-26 | 113 passed, 0 failed |
 | `check_api.py`, `check_queue.py` | New, in the runner group. Passed, synthetic |
 | `check_runs_ui.py` | Passed with linking, grants, an API account, a paid reviewer choice and the queue, by keyboard |
 | Upgrade from the previous package's workbench ledger with an open run | The run was unchanged |
@@ -43,11 +59,11 @@ No metered API call has been made. On 2026-12-26 the owner said each provider gi
 | Item | State |
 |---|---|
 | 102 checks failed at once | Reproduced and fixed. With a socket as input and a cleared environment, Bash read the system start file and `-e` ended it silently. The suite now uses `--norc` and no input |
-| Fresh VM check not rerun | Passed twice. The last run was one worker build before the final package, with the same small difference as above |
+| Fresh VM check not rerun | Passed on the final package of 2026-12-26 |
 | No packaged check that a session stops a request in flight | Added to `check_controls.py --runs` |
 | Reading a run can briefly say it is already working | Open |
 
-**Next.** One small live call to each API provider, then an OpenAI review of a change Claude proposed. After that, more live runs, changes that edit part of a file, an owner's list of required checks, and queue controls for voice and glasses sessions. A test that only fails to compile still counts as failing before the change, which is weaker evidence than a failing assertion.
+**Next.** Run the granted checks on the untouched code before the first model request, so a broken grant costs nothing. Say when a model declines the criteria and why. Then more live runs, changes that edit part of a file, an owner's list of required checks, and queue controls for voice and glasses sessions. A test that only fails to compile still counts as failing before the change, which is weaker evidence than a failing assertion.
 
 ## Development workbench · Formation develops a copy of itself · 2026-12-24
 
@@ -560,13 +576,13 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [074 Autonomous projects](docs/adr/074-autonomous-projects.md) | Owner direction accepted, architecture proposed | Bounded improvements, cloud preference and automatic delivery within release policy. |
 | [075 Monitorless computing](docs/adr/075-monitorless-computing.md) | Owner requirement accepted, Linux worker slice | Verify private control and recovery separately on screenless AI glasses and AR glasses with no required monitor or keyboard. |
 | [076 Private project controls](docs/adr/076-project-controls.md) | Implemented in Linux preview | Keep untrusted input separate from private presentation, edits and stop. Confirm the current version on an authenticated route. Physical devices remain open. |
-| [077 Development workbench](docs/adr/077-development-workbench.md) | Implemented in Linux preview | Read the linked repository only. Change private copies. Run owner-granted checks under enforced limits. Freeze criteria before any change. One live run succeeded on 2026-12-25. |
-| [078 Direct API route](docs/adr/078-metered-api.md) | Implemented in Linux preview, no live call | Off until the owner sets a key file and a ceiling. Reserve the most a request can cost. Never fall back or retry. |
+| [077 Development workbench](docs/adr/077-development-workbench.md) | Implemented in Linux preview | Read the linked repository only. Change private copies. Run owner-granted checks under enforced limits. Freeze criteria before any change. Two of three live runs reached a verified patch. |
+| [078 Direct API route](docs/adr/078-metered-api.md) | Implemented in Linux preview, three live calls | Off until the owner sets a key file and a ceiling. Reserve the most a request can cost. Never fall back or retry. |
 | [079 Run queue](docs/adr/079-run-queue.md) | Implemented in Linux preview | Projects take turns and wait for room. Starting the queue is the approval. Never repeat an uncertain request. |
 
 ## Resume here
 
-Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. The next item needs the owner: which stored key Formation may use for each API provider. Then make one small live call to each provider. Until then, continue with subscription and offline work.
+Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. Nothing is waiting on the owner except any push, pull request, merge or release. Take the first item under **Next** in the 2026-12-25 section.
 
 Apply [F23 and N13](docs/47-monitorless-computing.md#qualification-matrix) as the [project evaluator](docs/45-persistent-projects.md#next-proof-of-usefulness) gains immutable revisions and restart recovery. Carry the same goal, status, evidence and authority to every surface. Next for [B25](docs/20-implementation-backlog.md), test a narrowly scoped, revocable client with synthetic data before allowing any sensor, playback or network integration.
 

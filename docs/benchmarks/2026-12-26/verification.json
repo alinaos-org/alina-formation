@@ -1,0 +1,27 @@
+{
+  "schema": "formation.verification/1",
+  "label": "synthetic",
+  "date_local": "2026-12-26",
+  "package": "1nqwrrgb3wq94qx6qyvcx9jnx76nk8ih-formation-desktop-0.1.0",
+  "host": "one NixOS x86_64 computer",
+  "suite": {
+    "command": "scripts/verify_phase_two.py --text-only",
+    "passed": 113,
+    "failed": 0
+  },
+  "fresh_vm": "passed",
+  "unit_tests": {
+    "worker": 111,
+    "desktop": 60,
+    "failed": 0
+  },
+  "live_records": [
+    "live-call-anthropic.json",
+    "live-call-openai.json",
+    "live-run-2-stopped.json",
+    "live-run-3.json"
+  ],
+  "metered_api_calls": 3,
+  "metered_api_cost_usd": "0.011236",
+  "cost_basis": "Reported tokens at list prices. Not compared with a bill"
+}
