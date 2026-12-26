@@ -11,7 +11,7 @@ mod scorecard;
 mod space;
 mod suggest;
 
-use crate::{Result, Store, bench::*, develop, meter};
+use crate::{Result, Store, bench::*, budget, develop, meter};
 use gitbox::{Call, SOURCE};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::{
@@ -369,6 +369,22 @@ fn short(id: &str) -> &str {
     &id[..id.len().min(8)]
 }
 
+/// Whether an account is on and its settled plus held amount is at least 80
+/// percent of a monthly ceiling above zero.
+fn near_ceiling(account: &Account) -> bool {
+    let micro = |text: &str| budget::parse(text).map(i128::from);
+    match (
+        micro(&account.monthly),
+        micro(&account.spent),
+        micro(&account.held),
+    ) {
+        (Ok(monthly), Ok(spent), Ok(held)) => {
+            account.enabled && monthly > 0 && (spent + held) * 5 >= monthly * 4
+        }
+        _ => false,
+    }
+}
+
 /// One sentence for speech or a compact card. No source text or paths.
 fn say(view: &View) -> String {
     match view {
@@ -642,7 +658,7 @@ fn say(view: &View) -> String {
             .iter()
             .map(|a| {
                 let name = a.provider.name();
-                if !a.enabled {
+                let line = if !a.enabled {
                     format!("{name} is off.")
                 } else if !a.blocked.is_empty() {
                     format!("{name} is paused. {}", a.blocked)
@@ -651,6 +667,11 @@ fn say(view: &View) -> String {
                         "{name} has used ${} of ${} this month, with ${} held.",
                         a.spent, a.monthly, a.held
                     )
+                };
+                if near_ceiling(a) {
+                    format!("{line} {name} is close to its ceiling.")
+                } else {
+                    line
                 }
             })
             .collect::<Vec<_>>()
