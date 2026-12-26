@@ -318,6 +318,15 @@ def test(home):
     assert stages[0]["say"].startswith("An earlier request to Claude Code was interrupted."), stages
     assert view["state"] == "verified" and "unconfirmed" not in view and view["consults"] == 6, view
 
+    # ---- Results are counted per run, a stop is not held against anyone and
+    # two runs are too few to suggest a model.
+    card = ask(env, action="scorecard", project=project)
+    rows = {row["by"]: row for row in card["scores"]}
+    claude = rows["Claude Code"]
+    assert (claude["changes"], claude["verified"], claude["runs"], claude["first"]) == (3, 2, 2, 1), card
+    assert rows["Codex"]["changes"] == 0 and "suggested" not in card, card
+    assert card["why"].startswith("Not enough results to suggest a model."), card
+
     # ---- A run that takes recorded replies, and one whose owner kept models
     # out, never reach a client.
     before = (len(sent("claude")), len(sent("codex")), starts())

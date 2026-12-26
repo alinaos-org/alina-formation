@@ -883,9 +883,27 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
 struct Workspace(PathBuf);
 impl Workspace {
     fn new(home: &Path) -> Result<Self> {
-        let dir = home.join(format!("question-{}", std::process::id()));
-        fs::DirBuilder::new().mode(0o700).create(&dir)?;
-        Ok(Self(dir))
+        // One worker may ask for several runs at once. The first has the
+        // plain name and the rest are numbered.
+        let pid = std::process::id();
+        for n in 0..64 {
+            let dir = home.join(match n {
+                0 => format!("question-{pid}"),
+                n => format!("question-{pid}-{n}"),
+            });
+            match fs::DirBuilder::new().mode(0o700).create(&dir) {
+                Ok(()) => return Ok(Self(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Err("Too many requests are running at once.".into())
+    }
+    /// What tells this request's files from another's.
+    fn tag(&self) -> &str {
+        let name = self.0.file_name().and_then(|n| n.to_str());
+        name.and_then(|n| n.strip_prefix("question-"))
+            .unwrap_or_default()
     }
 }
 impl Drop for Workspace {
@@ -1017,7 +1035,7 @@ fn gemini(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     if !available {
         return Err("No Gemini quota left. Check agy usage.".into());
     }
-    let agent = TextProfile::create(&home)?;
+    let agent = TextProfile::create(&home, work.tag())?;
     let mut c = Client::open(
         make()?.args([
             "--no-server",
@@ -1267,7 +1285,7 @@ tools: []
 Answer the user's question directly in plain text. Do not use tools.\n"
         )
     }
-    fn create(home: &Path) -> Result<Self> {
+    fn create(home: &Path, tag: &str) -> Result<Self> {
         use std::os::unix::fs::OpenOptionsExt;
         let mut dir = home.to_owned();
         for component in [".gemini", "config", "agents"] {
@@ -1281,7 +1299,7 @@ Answer the user's question directly in plain text. Do not use tools.\n"
                 return Err("Invalid agy profile directory".into());
             }
         }
-        let name = format!("formation-text-{}", std::process::id());
+        let name = format!("formation-text-{tag}");
         let path = dir.join(format!("{name}.md"));
         let mut file = fs::OpenOptions::new()
             .write(true)
@@ -1326,14 +1344,19 @@ pub(crate) fn recover_profiles(root: &Path) {
         let Some(name) = filename.to_str().and_then(|n| n.strip_suffix(".md")) else {
             continue;
         };
-        let Some(pid) = name
-            .strip_prefix("formation-text-")
-            .and_then(|id| id.parse::<u32>().ok())
-        else {
+        let Some(tag) = name.strip_prefix("formation-text-") else {
             continue;
         };
+        let (id, n) = tag.split_once('-').unwrap_or((tag, ""));
+        let Ok(pid) = id.parse::<u32>() else {
+            continue;
+        };
+        let expected = match n.parse::<u8>() {
+            Ok(n) if n > 0 => format!("{pid}-{n}"),
+            _ => pid.to_string(),
+        };
         if pid == 0
-            || name != format!("formation-text-{pid}")
+            || tag != expected
             || !matches!(
                 Path::new("/proc").join(pid.to_string()).try_exists(),
                 Ok(false)
@@ -1341,7 +1364,7 @@ pub(crate) fn recover_profiles(root: &Path) {
         {
             continue;
         }
-        let work = home.join(format!("question-{pid}"));
+        let work = home.join(format!("question-{tag}"));
         let definition = TextProfile::definition(name);
         if fs::symlink_metadata(&work).is_ok_and(|m| m.is_dir() && m.mode() & 0o077 == 0)
             && fs::symlink_metadata(entry.path()).is_ok_and(|m| {
@@ -1352,5 +1375,37 @@ pub(crate) fn recover_profiles(root: &Path) {
         {
             let _ = fs::remove_dir(work);
         }
+    }
+}
+
+#[cfg(test)]
+mod workspaces {
+    use super::*;
+
+    #[test]
+    fn requests_at_once_get_their_own_folders_and_a_lost_one_is_reclaimed() {
+        let root = std::env::temp_dir().join(format!("formation-work-{}", std::process::id()));
+        let home = root.join("antigravity");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&home)
+            .unwrap();
+        let (one, two) = (
+            Workspace::new(&home).unwrap(),
+            Workspace::new(&home).unwrap(),
+        );
+        assert_ne!(one.0, two.0);
+        let mine = TextProfile::create(&home, two.tag()).unwrap();
+        // The same pair, left by a process that no longer exists.
+        let lost = home.join("question-4000000-2");
+        fs::DirBuilder::new().mode(0o700).create(&lost).unwrap();
+        let left = TextProfile::create(&home, "4000000-2").unwrap();
+        let odd = TextProfile::create(&home, "4000000-02").unwrap();
+        recover_profiles(&root);
+        assert!(!left.path.exists() && !lost.exists());
+        assert!(mine.path.exists() && two.0.exists() && odd.path.exists());
+        drop((one, two, mine, left, odd));
+        fs::remove_dir_all(&root).unwrap();
     }
 }

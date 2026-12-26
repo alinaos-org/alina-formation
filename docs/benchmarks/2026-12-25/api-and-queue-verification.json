@@ -1,0 +1,17 @@
+{
+  "schema": "formation.verification/1",
+  "label": "synthetic",
+  "date_local": "2026-12-25",
+  "package": "f60isa6ag8zryhxxlp8z5jg68kzr94a0-formation-desktop-0.1.0",
+  "host": "one NixOS x86_64 computer",
+  "live_model_calls": 0,
+  "metered_api_calls": 0,
+  "suite": {
+    "command": "scripts/verify_phase_two.py --text-only",
+    "final_package": {"groups": ["runner", "worker", "accessibility", "package", "replay"], "passed": 76, "failed": 0},
+    "previous_worker_build": {"package": "ahv97y142n2r1bsxx3frnjnsr5adqi31-formation-desktop-0.1.0", "groups": ["desktop"], "passed": 37, "failed": 0, "same_desktop_binary": true}
+  },
+  "fresh_vm": {"package": "ahv97y142n2r1bsxx3frnjnsr5adqi31-formation-desktop-0.1.0", "result": "passed"},
+  "unit_tests": {"worker": 108, "desktop": 60, "failed": 0},
+  "not_shown": ["Either provider accepts a request", "Billing matches the settled amount", "Reliability of live runs", "Hyprland hardware, macOS, Windows or a physical glasses device"]
+}

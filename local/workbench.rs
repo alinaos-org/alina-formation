@@ -1,7 +1,8 @@
 //! The development workbench. A project links one source repository and
 //! Formation changes private copies only. Each copy starts at a pinned commit.
 //! Every accepted change is a checkpoint with one exact parent. Nothing in
-//! this contract dispatches a model, spends, publishes or writes the checkout.
+//! this contract publishes or writes the checkout. Only `Consult` asks a
+//! model, and only an API advisor the owner named there can spend.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -168,10 +169,11 @@ pub enum Action {
         run: String,
         reply: Box<Reply>,
     },
-    /// Ask one of the owner's subscription clients for the reply a waiting
-    /// run needs. Only a trusted host sends this. It sends the request, with
-    /// the project text it carries, to that client. The answer is a proposal
-    /// like any other reply.
+    /// Ask one of the owner's subscription clients or API accounts for the
+    /// reply a waiting run needs. Only a trusted host sends this. It sends the
+    /// request, with the project text it carries, to exactly that route. An
+    /// API account spends within the owner's ceilings. The answer is a
+    /// proposal like any other reply.
     Consult {
         run: String,
         /// The request the owner saw. A consult for an older one is refused.
@@ -203,20 +205,192 @@ pub enum Action {
     },
     /// Every project linked to a repository, to choose where to work.
     Projects,
+    /// Add a run to the owner's queue with exactly who it may ask. Nothing
+    /// starts until the queue is worked through.
+    Enqueue {
+        project: i64,
+        goal: String,
+        #[serde(default)]
+        policy: Policy,
+        advisor: Advisor,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reviewer: Option<Advisor>,
+    },
+    Queue,
+    /// Take an entry that is not running off the list. Its run stays.
+    Dequeue {
+        item: i64,
+    },
+    /// The owner's queue settings. `previous` is the revision last seen.
+    SetQueue {
+        previous: i64,
+        paused: bool,
+        /// Runs that may work at the same time, 1 to 4.
+        slots: u32,
+    },
+    /// Work through the queue as the computer has room, until it is empty or
+    /// paused. Only a trusted host sends this. It asks the advisors the owner
+    /// queued, and it outlives the window that started it.
+    WorkQueue,
+    /// Pause the queue and ask every run it started to stop.
+    StopQueue,
+    /// What each advisor's requests came to in this project, and which one
+    /// the results favour, if any. A proposal only.
+    Scorecard {
+        project: i64,
+    },
+    /// The owner's direct API accounts, their ceilings and this month's use.
+    Accounts,
+    /// The owner's choice for one API account. `previous` is the revision the
+    /// owner last saw. The key itself is never sent here.
+    SaveAccount {
+        provider: Provider,
+        previous: i64,
+        enabled: bool,
+        /// Full path of a private file that holds the key and nothing else.
+        key_file: String,
+        /// The most this account may spend in a calendar month (UTC), in USD.
+        monthly: String,
+    },
 }
 
 fn one() -> u32 {
     1
 }
 
-/// A native client signed in to one of the owner's subscriptions. Formation
-/// never holds its credentials and has no metered API route here.
+/// A provider reached through its own API and billed for each request.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Provider {
+    Anthropic,
+    Openai,
+}
+
+impl Provider {
+    pub const ALL: [Self; 2] = [Self::Anthropic, Self::Openai];
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Anthropic => "anthropic",
+            Self::Openai => "openai",
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Anthropic => "Anthropic API",
+            Self::Openai => "OpenAI API",
+        }
+    }
+}
+
+/// One direct API account. Amounts are USD for this calendar month in UTC.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Account {
+    pub provider: Provider,
+    pub revision: i64,
+    pub enabled: bool,
+    pub key_file: String,
+    pub monthly: String,
+    /// Settled from the provider's own token reports.
+    pub spent: String,
+    /// Held for requests in flight and for ones whose outcome is not known.
+    pub held: String,
+    pub requests: i64,
+    /// Why Formation stopped using it. Saving the account clears this.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub blocked: String,
+    /// Models with a known price. No other model can be asked.
+    pub models: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum QueueState {
+    Queued,
+    Running,
+    /// The queue has finished with it. Its run says how it ended.
+    Done,
+    /// No run could be started, or its worker failed.
+    Failed,
+}
+
+impl QueueState {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Done => "done",
+            Self::Failed => "failed",
+        }
+    }
+    pub fn parse(code: &str) -> Option<Self> {
+        [Self::Queued, Self::Running, Self::Done, Self::Failed]
+            .into_iter()
+            .find(|s| s.code() == code)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueueItem {
+    pub id: i64,
+    pub project: i64,
+    pub name: String,
+    pub goal: String,
+    pub policy: Policy,
+    pub advisor: Advisor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reviewer: Option<Advisor>,
+    pub state: QueueState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<String>,
+    /// Where that run stands now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<RunState>,
+    /// Why it is waiting, or what it left, in plain words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QueuePolicy {
+    pub revision: i64,
+    pub paused: bool,
+    pub slots: u32,
+}
+
+/// One advisor's results in one project. Only requests Formation sent itself.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Score {
+    pub by: String,
+    pub requests: u32,
+    /// Requests that gave nothing the run could use.
+    pub unusable: u32,
+    /// Changes asked for whose result is known, and how many were verified.
+    pub changes: u32,
+    pub verified: u32,
+    /// Runs in which it proposed, and how many had its first change verified.
+    pub runs: u32,
+    pub first: u32,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// Median time to answer a request for a change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub millis: Option<u64>,
+    /// USD settled for a metered route.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<String>,
+}
+
+/// Where a request goes. The first three are native clients signed in to the
+/// owner's subscriptions, whose credentials Formation never holds. The others
+/// are metered API accounts. Neither kind ever stands in for the other.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Client {
     Codex,
     Claude,
     Gemini,
+    AnthropicApi,
+    OpenaiApi,
 }
 
 impl Client {
@@ -225,6 +399,26 @@ impl Client {
             Self::Codex => "Codex",
             Self::Claude => "Claude Code",
             Self::Gemini => "Gemini",
+            Self::AnthropicApi => Provider::Anthropic.name(),
+            Self::OpenaiApi => Provider::Openai.name(),
+        }
+    }
+
+    /// The account that pays for each request, for a metered route.
+    pub fn metered(self) -> Option<Provider> {
+        match self {
+            Self::AnthropicApi => Some(Provider::Anthropic),
+            Self::OpenaiApi => Some(Provider::Openai),
+            Self::Codex | Self::Claude | Self::Gemini => None,
+        }
+    }
+
+    /// Whose models answer, whichever way they are reached.
+    fn maker(self) -> u8 {
+        match self {
+            Self::Claude | Self::AnthropicApi => 0,
+            Self::Codex | Self::OpenaiApi => 1,
+            Self::Gemini => 2,
         }
     }
 }
@@ -248,10 +442,36 @@ impl Advisor {
         }
     }
 
+    /// The advisor a recorded name stands for, if it is one.
+    pub fn parse(label: &str) -> Option<Self> {
+        [
+            Client::Codex,
+            Client::Claude,
+            Client::Gemini,
+            Client::AnthropicApi,
+            Client::OpenaiApi,
+        ]
+        .into_iter()
+        .find_map(|client| {
+            let rest = label.strip_prefix(client.name())?;
+            (rest.is_empty() || rest.starts_with(' ')).then(|| Self {
+                client,
+                model: rest.trim().into(),
+            })
+        })
+    }
+
     /// Whether an opinion from this advisor on that author's change comes from
     /// someone else. A client's default could be any of its models, so it is
-    /// never independent of a named one from the same client.
+    /// never independent of a named one from the same maker. One model is one
+    /// opinion, whether a subscription or an API account reached it.
     pub fn independent(&self, author: &str) -> bool {
+        if let Some(known) = Self::parse(author)
+            && known.client.maker() == self.client.maker()
+            && (known.model.is_empty() || self.model.is_empty() || known.model == self.model)
+        {
+            return false;
+        }
         let label = self.label();
         let within = |whole: &str, part: &str| {
             whole
@@ -790,6 +1010,9 @@ pub struct Exchange {
     pub sent: bool,
     /// The run accepted the reply. Acceptance is not verification.
     pub used: bool,
+    /// The owner stopped it before a usable reply arrived.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped: bool,
     /// All input tokens, including those the provider read from a cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_tokens: Option<u64>,
@@ -797,6 +1020,12 @@ pub struct Exchange {
     pub cached_tokens: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_tokens: Option<u64>,
+    /// USD settled for a metered request. Absent for a subscription.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<String>,
+    /// USD still held because a metered request's outcome is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<String>,
     pub millis: u64,
 }
 
@@ -1096,6 +1325,27 @@ pub enum View {
         notes: Vec<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         runner: Option<Box<Runner>>,
+    },
+    Queue {
+        items: Vec<QueueItem>,
+        policy: QueuePolicy,
+        /// A worker is taking entries now.
+        working: bool,
+    },
+    Scorecard {
+        project: i64,
+        /// How far back the results go.
+        days: i64,
+        scores: Vec<Score>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        suggested: Option<Advisor>,
+        /// Why that advisor, or why none, in plain sentences.
+        why: String,
+    },
+    Accounts {
+        accounts: Vec<Account>,
+        /// The day the built-in price list was read from the providers.
+        priced: String,
     },
 }
 

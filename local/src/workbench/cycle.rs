@@ -335,6 +335,35 @@ pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<RunBrief>> {
         .collect()
 }
 
+/// What was asked and how it ended, for runs that asked a real model.
+#[derive(Clone)]
+pub(super) struct History {
+    pub exchanges: Vec<Exchange>,
+    pub authors: Vec<Author>,
+    pub attempts: Vec<Attempt>,
+}
+
+pub(super) fn histories(db: &Connection, project: i64, days: i64) -> Result<Vec<History>> {
+    let ids = db
+        .prepare(
+            "SELECT id FROM runs WHERE project=? AND script IS NULL
+                AND updated>=unixepoch()-?*86400
+             ORDER BY updated DESC,id LIMIT 1000",
+        )?
+        .query_map([project, days], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    ids.iter()
+        .map(|id| {
+            let memo = load(db, id)?.memo;
+            Ok(History {
+                exchanges: memo.exchanges,
+                authors: memo.authors,
+                attempts: memo.attempts,
+            })
+        })
+        .collect()
+}
+
 /// True while a development run owns this copy.
 pub(super) fn owns(db: &Connection, space: &str) -> Result<bool> {
     Ok(db
@@ -448,7 +477,7 @@ fn refuse(run: &mut Run, reason: String) {
     run.stage = Stage::Correct;
 }
 
-fn plain(text: &str, limit: usize) -> bool {
+pub(super) fn plain(text: &str, limit: usize) -> bool {
     text.len() <= limit && !text.chars().any(|c| hidden(c) && c != '\n')
 }
 
@@ -1330,6 +1359,7 @@ pub(super) fn consult(
             // Nothing of an unused reply is kept. The request stays open.
             run = load(db, id)?;
             run.memo.consulting.clear();
+            exchange.stopped = halted;
             run.memo.exchanges.push(exchange);
             save(db, &mut run, Some((did, &note)), emit)?;
         }

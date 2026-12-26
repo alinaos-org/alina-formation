@@ -113,5 +113,5 @@ def collect(out, review, roots):
 if __name__ == "__main__":
     inventory = collect(Path(sys.argv[1]), Path(sys.argv[2]), map(Path, sys.argv[3:]))
     # A change in version, license expression or notice coverage needs fresh review.
-    if inventory != "13b5aa8d77d6318f0870923fa0a387303e24a3c0ef9418fb058142a7a39367c5":
+    if inventory != "028160641ccd25de92715d0d1b87b3e7cfba225e1258fb4e0a1408ffbf3267c7":
         raise SystemExit(f"Review updated native dependency inventory {inventory}")

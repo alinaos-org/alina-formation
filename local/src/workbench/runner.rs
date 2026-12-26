@@ -96,6 +96,13 @@ fn saved(db: &Connection, project: i64) -> Result<Option<Saved>> {
     }))
 }
 
+/// The ceilings of a project's granted checks. Empty without a grant.
+pub(super) fn limits(db: &Connection, project: i64) -> Result<Vec<Limits>> {
+    Ok(saved(db, project)?.map_or_else(Vec::new, |s| {
+        s.runner.checks.into_iter().map(|c| c.limits).collect()
+    }))
+}
+
 /// The grant's digest and the checks it names, for a development run.
 pub(super) fn grant(db: &Connection, project: i64) -> Result<Option<(String, Vec<Granted>)>> {
     Ok(saved(db, project)?.map(|s| {

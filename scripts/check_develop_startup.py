@@ -60,11 +60,11 @@ def measure(previous, current, reuse=False):
                 op="history",
                 id=None,
             )
-        assert contents(migrated, 31) == expected
+        assert contents(migrated, 32) == expected
         cases = {
             "previous": (previous, original, 22),
-            "upgrade": (current, original, 31),
-            "current": (current, migrated, 31),
+            "upgrade": (current, original, 32),
+            "current": (current, migrated, 32),
         }
         # One warmup followed by five complete cycles of the six orders.
         orders = [tuple(cases), *list(itertools.permutations(cases)) * 5]
@@ -99,7 +99,7 @@ def measure(previous, current, reuse=False):
             print(number, record, file=sys.stderr, flush=True)
             if number:
                 rows.append(record)
-        assert contents(original, 22) == contents(migrated, 31) == expected
+        assert contents(original, 22) == contents(migrated, 32) == expected
     summary = {}
     for name in cases:
         values = list(zip(*(r[name] for r in rows), strict=True))

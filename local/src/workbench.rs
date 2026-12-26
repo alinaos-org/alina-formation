@@ -5,11 +5,13 @@
 mod consult;
 mod cycle;
 mod gitbox;
+mod queue;
 mod runner;
+mod scorecard;
 mod space;
 mod suggest;
 
-use crate::{Result, Store, bench::*, develop};
+use crate::{Result, Store, bench::*, develop, meter};
 use gitbox::{Call, SOURCE};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::{
@@ -79,6 +81,25 @@ const MIGRATIONS: &[&str] = &[
         stage TEXT NOT NULL, summary TEXT NOT NULL, at INTEGER NOT NULL,
         PRIMARY KEY(run,seq)) STRICT;
     PRAGMA user_version=3;",
+    "
+    CREATE TABLE queue(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        goal TEXT NOT NULL, policy TEXT NOT NULL,
+        advisor TEXT NOT NULL, reviewer TEXT,
+        state TEXT NOT NULL DEFAULT 'queued'
+            CHECK(state IN ('queued','running','done','failed')),
+        run TEXT REFERENCES runs(id) ON DELETE SET NULL,
+        note TEXT NOT NULL DEFAULT '', started INTEGER,
+        created INTEGER NOT NULL, changed INTEGER NOT NULL) STRICT;
+    CREATE INDEX queue_order ON queue(state,id);
+    CREATE TABLE queue_policy(
+        singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+        revision INTEGER NOT NULL, slots INTEGER NOT NULL CHECK(slots BETWEEN 1 AND 4),
+        paused INTEGER NOT NULL CHECK(paused IN (0,1)),
+        stopping INTEGER NOT NULL CHECK(stopping IN (0,1))) STRICT;
+    INSERT INTO queue_policy VALUES(1,0,1,0,0);
+    PRAGMA user_version=4;",
 ];
 
 fn now() -> i64 {
@@ -573,7 +594,7 @@ fn say(view: &View) -> String {
             notes,
             ..
         } => format!(
-            "Suggested {} {} for {}. Nothing is granted until you save them.{}",
+            "Suggested {} {} for {}. Nothing is granted until you save.{}",
             runner.checks.len(),
             if runner.checks.len() == 1 {
                 "check"
@@ -591,6 +612,49 @@ fn say(view: &View) -> String {
             .first()
             .cloned()
             .unwrap_or_else(|| "No checks to suggest.".into()),
+        View::Scorecard { why, .. } => why.clone(),
+        View::Queue {
+            items,
+            policy,
+            working,
+        } => {
+            let count = |s| items.iter().filter(|i| i.state == s).count();
+            let (queued, running) = (count(QueueState::Queued), count(QueueState::Running));
+            if queued + running == 0 {
+                return "The queue is empty.".into();
+            }
+            let doing = if policy.paused && running > 0 {
+                "It is paused and starts nothing more."
+            } else if policy.paused {
+                "It is paused."
+            } else if *working {
+                "It is being worked through."
+            } else {
+                "Nothing is working through it."
+            };
+            let waits = items
+                .iter()
+                .find(|i| *working && i.state == QueueState::Queued && !i.note.is_empty())
+                .map_or_else(String::new, |i| format!(" {}", i.note));
+            format!("{queued} queued and {running} running. {doing}{waits}")
+        }
+        View::Accounts { accounts, .. } => accounts
+            .iter()
+            .map(|a| {
+                let name = a.provider.name();
+                if !a.enabled {
+                    format!("{name} is off.")
+                } else if !a.blocked.is_empty() {
+                    format!("{name} is paused. {}", a.blocked)
+                } else {
+                    format!(
+                        "{name} has used ${} of ${} this month, with ${} held.",
+                        a.spent, a.monthly, a.held
+                    )
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
         View::Projects { projects, .. } => {
             let open: usize = projects.iter().map(|p| p.open).sum();
             match projects.len() {
@@ -647,6 +711,9 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             desk(&db, project)
         }
         Action::Unlink { project, confirmed } => {
+            if queue::holds(&db, project)? {
+                return Err("This project has queued runs. Remove them first.".into());
+            }
             unlink(&db, project, confirmed)?;
             desk(&db, project)
         }
@@ -738,6 +805,44 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             runs: cycle::list(&db, project)?,
             project,
         }),
+        Action::Enqueue {
+            project,
+            goal,
+            policy,
+            advisor,
+            reviewer,
+        } => {
+            project_name(project)?;
+            queue::add(
+                &mut db,
+                project,
+                &goal,
+                &policy,
+                &advisor,
+                reviewer.as_ref(),
+            )
+        }
+        Action::Queue => queue::list(&db),
+        Action::Dequeue { item } => queue::remove(&db, item),
+        Action::SetQueue {
+            previous,
+            paused,
+            slots,
+        } => queue::set(&db, previous, paused, slots),
+        Action::WorkQueue => queue::work(&mut db, emit),
+        Action::StopQueue => queue::stop(&mut db, emit),
+        Action::Accounts => meter::accounts(),
+        Action::Scorecard { project } => {
+            project_name(project)?;
+            scorecard::scorecard(&db, project)
+        }
+        Action::SaveAccount {
+            provider,
+            previous,
+            enabled,
+            key_file,
+            monthly,
+        } => meter::save(provider, previous, enabled, &key_file, &monthly),
         Action::Reply { run, reply } => Ok(View::Run {
             run: Box::new(cycle::reply(&mut db, &run, *reply, emit)?),
         }),

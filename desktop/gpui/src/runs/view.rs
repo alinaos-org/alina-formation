@@ -176,7 +176,27 @@ impl Panel {
             )
             .aria_keyshortcuts("Control+L"),
         );
+        picker = picker.child(
+            button(
+                cx,
+                "accounts",
+                if self.accounts.open {
+                    "Close API accounts   Ctrl B"
+                } else {
+                    "API accounts…   Ctrl B"
+                },
+                Tap::Accounts,
+                false,
+            )
+            .aria_keyshortcuts("Control+B"),
+        );
         body = body.child(col().gap_2().child(hint("PROJECT")).child(picker));
+        if self.accounts.open {
+            body = body.child(self.accounts_card(window, cx));
+        }
+        if self.lines.open {
+            body = body.child(self.queue_card(cx));
+        }
         if self.setup.linking {
             body = body.child(self.link_card(window, cx));
         }
@@ -233,6 +253,7 @@ impl Panel {
                     ))
                     .child(views::field(&self.goal, window, cx))
                     .child(self.team_row(cx))
+                    .children(self.advice_row(cx))
                     .child(
                         row()
                             .flex_wrap()
@@ -240,6 +261,30 @@ impl Panel {
                             .child(
                                 button(cx, "begin", "Start   Ctrl Enter", Tap::Begin, true)
                                     .aria_keyshortcuts("Control+Enter"),
+                            )
+                            .child(
+                                button(
+                                    cx,
+                                    "enqueue",
+                                    "Add to queue   Ctrl Shift Enter",
+                                    Tap::Enqueue,
+                                    false,
+                                )
+                                .aria_keyshortcuts("Control+Shift+Enter"),
+                            )
+                            .child(
+                                button(
+                                    cx,
+                                    "queue",
+                                    if self.lines.open {
+                                        "Hide queue   Ctrl J"
+                                    } else {
+                                        "Queue   Ctrl J"
+                                    },
+                                    Tap::Lines,
+                                    false,
+                                )
+                                .aria_keyshortcuts("Control+J"),
                             )
                             .child(button(
                                 cx,
@@ -396,7 +441,7 @@ impl Panel {
             ));
         }
         if let Some(ask) = run.ask.as_deref().filter(|_| offer.reply) {
-            const NO_MODEL: &str = "No model answers by itself. You can ask a subscription client, or a trusted host can reply through the headless workbench.";
+            const NO_MODEL: &str = "No model answers by itself. You can ask a subscription client or an API account you turned on, or a trusted host can reply through the headless workbench.";
             let mut lines = vec![needs(ask)];
             if let wb::Ask::Change { feedback, .. } = ask {
                 lines.extend(
@@ -427,9 +472,11 @@ impl Panel {
             if let Some((asked, left)) = offer.consult {
                 let who = asked.label();
                 let mut clients = vec![asked.client.name()];
+                let mut advisors = vec![asked.clone()];
                 let review = matches!(ask, wb::Ask::Review { .. });
                 let then = if review {
                     let next = self.setup.team.answers();
+                    advisors.push(next.clone());
                     if !clients.contains(&next.client.name()) {
                         clients.push(next.client.name());
                     }
@@ -438,6 +485,7 @@ impl Panel {
                         next.label()
                     )
                 } else if let Some(reviewer) = self.setup.team.reviews() {
+                    advisors.push(reviewer.clone());
                     if !clients.contains(&reviewer.client.name()) {
                         clients.push(reviewer.client.name());
                     }
@@ -446,9 +494,17 @@ impl Panel {
                     "The run waits at the review of the change".into()
                 };
                 let clients = clients.join(" and ");
+                let price = self.accounts.price(&advisors);
+                let counts = if advisors.iter().all(|a| a.client.metered().is_some()) {
+                    ""
+                } else if price.is_empty() {
+                    " and counts toward that subscription"
+                } else {
+                    ", and counts toward a subscription where one is used"
+                };
                 wait = wait.child(if self.consulting {
                     let warning = format!(
-                        "Ask {who}? It answers this request and the ones that follow, up to {left} more model {}. {then}. Each request sends this project's text to your {clients} subscription client and counts toward that subscription. Esc cancels.",
+                        "Ask {who}? It answers this request and the ones that follow, up to {left} more model {}. {then}. Each request sends this project's text to your {clients}{counts}.{price} Esc cancels.",
                         if left == 1 { "request" } else { "requests" }
                     );
                     col()

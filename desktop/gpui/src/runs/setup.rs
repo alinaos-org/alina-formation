@@ -4,14 +4,21 @@
 use super::{view::*, *};
 
 /// Clients and models the owner can name. An empty model is the client's own
-/// default. Nothing here is asked until the owner confirms a request.
-pub(super) const CHOICES: [(wb::Client, &str); 6] = [
+/// default. An API account's models are offered only while the owner has that
+/// account on. Nothing here is asked until the owner confirms a request.
+pub(super) const CHOICES: [(wb::Client, &str); 12] = [
     (wb::Client::Claude, ""),
     (wb::Client::Claude, "claude-haiku-5-5"),
     (wb::Client::Claude, "claude-sonnet-5-6"),
     (wb::Client::Claude, "claude-opus-5-6"),
     (wb::Client::Claude, "claude-fable-5-2"),
     (wb::Client::Codex, ""),
+    (wb::Client::AnthropicApi, "claude-haiku-5-5"),
+    (wb::Client::AnthropicApi, "claude-sonnet-5-6"),
+    (wb::Client::AnthropicApi, "claude-opus-5-6"),
+    (wb::Client::OpenaiApi, "gpt-6-luna"),
+    (wb::Client::OpenaiApi, "gpt-6.1-terra"),
+    (wb::Client::OpenaiApi, "gpt-6.2-sol"),
 ];
 
 fn advisor(i: usize) -> wb::Advisor {
@@ -28,9 +35,49 @@ fn advisor(i: usize) -> wb::Advisor {
 pub(super) struct Team {
     answers: usize,
     reviews: Option<usize>,
+    /// Which API accounts are on, in `Provider::ALL` order.
+    on: [bool; 2],
 }
 
 impl Team {
+    fn offered(self, i: usize) -> bool {
+        match advisor(i).client.metered() {
+            Some(p) => wb::Provider::ALL
+                .iter()
+                .zip(self.on)
+                .any(|(q, on)| *q == p && on),
+            None => true,
+        }
+    }
+
+    /// The place of an advisor this window can offer now and is not using.
+    fn place(self, wanted: &wb::Advisor) -> Option<usize> {
+        (0..CHOICES.len())
+            .find(|i| advisor(*i) == *wanted)
+            .filter(|i| self.offered(*i) && *i != self.answers)
+    }
+
+    fn answer_with(&mut self, i: usize) {
+        self.answers = i;
+        let author = self.answers().label();
+        if self.reviews().is_some_and(|r| !r.independent(&author)) {
+            self.reviews = None;
+        }
+    }
+
+    /// Take which API accounts are on. A choice that is no longer offered
+    /// falls back to the first one and to no reviewer, never to a paid route.
+    pub(super) fn allow(&mut self, on: [bool; 2]) {
+        self.on = on;
+        if !self.offered(self.answers) {
+            self.answers = 0;
+            self.reviews = None;
+        }
+        if self.reviews.is_some_and(|i| !self.offered(i)) {
+            self.reviews = None;
+        }
+    }
+
     pub(super) fn answers(self) -> wb::Advisor {
         advisor(self.answers)
     }
@@ -48,18 +95,19 @@ impl Team {
     }
 
     pub(super) fn next_answers(&mut self) {
-        self.answers = (self.answers + 1) % CHOICES.len();
-        let author = self.answers().label();
-        if self.reviews().is_some_and(|r| !r.independent(&author)) {
-            self.reviews = None;
-        }
+        let next = (1..=CHOICES.len())
+            .map(|n| (self.answers + n) % CHOICES.len())
+            .find(|i| self.offered(*i))
+            .unwrap_or(0);
+        self.answer_with(next);
     }
 
     /// The next reviewer who is not the author, then nobody.
     pub(super) fn next_reviews(&mut self, author: Option<&str>) {
         let author = author.map_or_else(|| self.answers().label(), str::to_owned);
         let from = self.reviews.map_or(0, |i| i + 1);
-        self.reviews = (from..CHOICES.len()).find(|i| advisor(*i).independent(&author));
+        self.reviews =
+            (from..CHOICES.len()).find(|i| self.offered(*i) && advisor(*i).independent(&author));
     }
 }
 
@@ -82,6 +130,8 @@ pub(super) struct Setup {
     pub(super) linking: bool,
     pub(super) grant: Option<Grant>,
     pub(super) team: Team,
+    /// What this project's own results favour, and why.
+    pub(super) advice: Option<(Option<wb::Advisor>, String)>,
 }
 
 impl Setup {
@@ -103,6 +153,7 @@ impl Setup {
             linking: false,
             grant: None,
             team: Team::default(),
+            advice: None,
         }
     }
 
@@ -165,6 +216,7 @@ impl Panel {
                 self.setup.linking = !self.setup.linking || self.projects.is_empty();
                 if self.setup.linking {
                     self.setup.grant = None;
+                    self.accounts.open = false;
                     cx.on_next_frame(window, |this, window, cx| {
                         this.setup.root.read(cx).focus.clone().focus(window, cx);
                     });
@@ -194,6 +246,7 @@ impl Panel {
             Tap::Suggest => match (self.setup.grant.take(), self.project) {
                 (None, Some(project)) => {
                     self.setup.linking = false;
+                    self.accounts.open = false;
                     self.status = "Reading the project's build files…".into();
                     self.suggest(project);
                 }
@@ -237,6 +290,13 @@ impl Panel {
                 self.consulting = false;
                 self.status = self.team_line();
             }
+            Tap::Suggested => {
+                if let Some(i) = self.suggested() {
+                    self.setup.team.answer_with(i);
+                    self.consulting = false;
+                    self.status = self.team_line();
+                }
+            }
             Tap::Reviews => {
                 let author = self.run.as_ref().and_then(|r| match r.ask.as_deref() {
                     Some(wb::Ask::Review { author, .. }) => Some(author.clone()),
@@ -248,6 +308,32 @@ impl Panel {
             }
             _ => {}
         }
+    }
+
+    fn suggested(&self) -> Option<usize> {
+        let (wanted, _) = self.setup.advice.as_ref()?;
+        self.setup.team.place(wanted.as_ref()?)
+    }
+
+    /// What this project's results say about who should answer. The owner
+    /// takes the suggestion with its own control. Nothing changes by itself.
+    pub(super) fn advice_row(&self, cx: &Context<Self>) -> Option<Div> {
+        let (wanted, why) = self.setup.advice.as_ref()?;
+        let mut line = row().flex_wrap().gap_3().child(spoken(
+            div().child(hint(why)),
+            "runs-advice",
+            why.clone(),
+        ));
+        if let Some(wanted) = wanted.as_ref().filter(|_| self.suggested().is_some()) {
+            line = line.child(button(
+                cx,
+                "suggested",
+                format!("Answer with {}", wanted.label()),
+                Tap::Suggested,
+                false,
+            ));
+        }
+        Some(line)
     }
 
     fn team_line(&self) -> String {
@@ -572,6 +658,27 @@ mod tests {
         assert_eq!(team.reviews().unwrap().model, "claude-sonnet-5-6");
         team.next_answers();
         assert_eq!(team.reviews(), None);
+        // A suggestion is offered only when this window could ask it.
+        let luna = wb::Advisor::parse("OpenAI API gpt-6-luna").unwrap();
+        assert_eq!(Team::default().place(&luna), None);
+        assert_eq!(Team::default().place(&Team::default().answers()), None);
+        // A paid model is offered only while its account is on.
+        let mut paid = Team::default();
+        paid.allow([false, true]);
+        assert_eq!(advisor(paid.place(&luna).unwrap()), luna);
+        let mut offered = vec![];
+        loop {
+            paid.next_reviews(Some("Matt"));
+            let Some(r) = paid.reviews() else { break };
+            offered.push(r.client);
+        }
+        assert_eq!(offered.len(), 9);
+        assert!(!offered.contains(&wb::Client::AnthropicApi));
+        paid.next_reviews(Some("Claude Code"));
+        paid.next_reviews(Some("Claude Code"));
+        assert_eq!(paid.reviews().unwrap().label(), "OpenAI API gpt-6-luna");
+        paid.allow([false, false]);
+        assert_eq!(paid.reviews(), None);
         // The recorded author decides once there is one.
         team.next_reviews(Some("Matt"));
         assert_eq!(team.reviews().unwrap().label(), "Claude Code");

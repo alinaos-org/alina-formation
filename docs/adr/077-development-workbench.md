@@ -1,6 +1,6 @@
 # ADR 077 · A development workbench inside Formation
 
-**2026-12-24 · Implemented in the Linux worker and a native run window with packaged checks · Model replies checked with synthetic clients only · A live model reply, physical qualification, macOS and Windows open**
+**2026-12-24 · Implemented in the Linux worker and a native run window with packaged checks · One live run on 2026-12-25 with the Claude Code subscription client · [ADR 078](078-metered-api.md) adds an API route and [ADR 079](079-run-queue.md) a queue · Physical qualification, macOS and Windows open**
 
 ## Decision
 
@@ -29,7 +29,7 @@ This record revises three earlier positions for the workbench alone. [Schema 23]
 
 A waiting run can ask one of the owner's subscription clients for its reply. The [consult step](../../local/src/workbench/consult.rs) is the only place a run meets a model.
 
-* **Same route as a blind review.** The request goes through the native client with no tools, one turn and no saved session. It passes the owner's subscription settings, daily limits and included-usage check first. There is no metered API route.
+* **Same route as a blind review.** The request goes through the native client with no tools, one turn and no saved session. It passes the owner's subscription settings, daily limits and included-usage check first. [ADR 078](078-metered-api.md) later added a separate metered route that the owner turns on.
 * **Asked for, capped and counted.** Only a trusted host sends `consult`. Each run has a cap on model requests. A request is counted and journaled before it leaves.
 * **Strict and never repeated.** The reply must be one JSON answer. Anything else is refused whole. A request that did not move the run is not sent again.
 * **Still only a proposal.** The answer goes through the same policy, frozen criteria and owner's checks as a typed reply. The engine receives it through a closure and knows no provider.
@@ -45,7 +45,7 @@ A waiting run can ask one of the owner's subscription clients for its reply. The
 * **One table in the conversation database.** A long check would hold the conversation writer and a schema change would touch every profile.
 * **Free-form shell commands in a run.** The owner could not review what may execute. Checks are named and saved ahead of time.
 * **Any command as the model.** A configured program could answer requests. It would bypass the subscription limits, the included-usage check and the separation of billing routes.
-* **A metered API for replies.** The owner chose subscriptions first, and this work has no API budget.
+* **A metered API for replies.** Left out at first because the owner chose subscriptions and there was no API budget. [ADR 078](078-metered-api.md) replaces this on 2026-12-25.
 * **Repairing a model's reply.** Searching text for something that looks like an answer lets a model smuggle one past its own caveats. Formation takes one exact answer or none.
 
 ## Evidence

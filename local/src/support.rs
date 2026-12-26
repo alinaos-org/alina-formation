@@ -14,7 +14,7 @@ use std::{
 
 /// The workbench ledger version this build writes: one for each of its
 /// migrations. The support tests fail if the two differ.
-const LEDGER_SCHEMA: i64 = 3;
+const LEDGER_SCHEMA: i64 = 4;
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]

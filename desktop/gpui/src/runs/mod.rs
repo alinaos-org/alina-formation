@@ -1,6 +1,8 @@
 //! Development runs. Choose a linked project, describe an improvement, watch
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this window adds no rule of its own.
+mod accounts;
+mod queue;
 mod setup;
 mod view;
 
@@ -174,6 +176,17 @@ enum Tap {
     Grant,
     Answers,
     Reviews,
+    Suggested,
+    Accounts,
+    Account(usize),
+    AccountOn,
+    AccountOff,
+    Enqueue,
+    Lines,
+    WorkQueue,
+    StopQueue,
+    Slots,
+    Dequeue(usize),
 }
 
 struct Panel {
@@ -183,6 +196,12 @@ struct Panel {
     goal: Entity<Editor>,
     file: Entity<Editor>,
     setup: setup::Setup,
+    accounts: accounts::Accounts,
+    lines: queue::Queue,
+    /// The queue answer that is due adds the described improvement.
+    adding: bool,
+    /// The queue answer that is due ends a pause so the queue can start.
+    starting: bool,
     projects: Vec<wb::Linked>,
     project: Option<i64>,
     runs: Vec<wb::RunBrief>,
@@ -241,6 +260,10 @@ impl Panel {
             goal,
             file,
             setup: setup::Setup::new(cx),
+            accounts: accounts::Accounts::new(cx),
+            lines: queue::Queue::default(),
+            adding: false,
+            starting: false,
             projects: Vec::new(),
             project,
             runs: Vec::new(),
@@ -261,6 +284,8 @@ impl Panel {
             refreshed: Instant::now(),
         };
         panel.ask(wb::Action::Projects, true);
+        panel.ask(wb::Action::Accounts, true);
+        panel.ask(wb::Action::Queue, true);
         panel
     }
 
@@ -284,11 +309,13 @@ impl Panel {
     }
 
     /// What is open. A change can take the focused field off the screen.
-    fn screen(&self) -> (bool, bool, bool) {
+    fn screen(&self) -> (bool, bool, bool, bool, bool) {
         (
             self.run.is_some(),
             self.setup.linking,
             self.setup.grant.is_some(),
+            self.accounts.open,
+            self.lines.open,
         )
     }
 
@@ -308,7 +335,7 @@ impl Panel {
             let ended = loop {
                 match job.events.try_recv() {
                     Ok(event) => {
-                        self.heard(event, driving, job.quiet);
+                        self.heard(event, driving, job.quiet, cx);
                         changed = true;
                     }
                     Err(mpsc::TryRecvError::Empty) => break false,
@@ -325,6 +352,7 @@ impl Panel {
                 changed = true;
                 self.checking = None;
                 self.ask(wb::Action::Projects, true);
+                self.ask(wb::Action::Accounts, true);
                 if let Some(run) = self.open_run().map(str::to_owned) {
                     self.ask(wb::Action::Run { run: run.clone() }, true);
                     if self.details {
@@ -345,6 +373,9 @@ impl Panel {
             && let Some(run) = self.open_run().map(str::to_owned)
         {
             self.ask(wb::Action::Run { run }, true);
+        }
+        if self.quick.is_none() && self.queue.is_empty() && self.lines.stale() {
+            self.ask(wb::Action::Queue, true);
         }
         if self.quick.is_none()
             && let Some((action, quiet)) = self.queue.pop_front()
@@ -373,12 +404,15 @@ impl Panel {
         }
     }
 
-    fn heard(&mut self, event: wb::Event, driving: bool, quiet: bool) {
+    fn heard(&mut self, event: wb::Event, driving: bool, quiet: bool, cx: &mut Context<Self>) {
         match event {
             wb::Event::Error { message } => {
                 self.status = message;
                 self.opening = None;
                 self.unprepared();
+                self.unaccounted();
+                self.adding = false;
+                self.starting = false;
             }
             wb::Event::Progress { check, seconds, .. } => self.checking = Some((check, seconds)),
             wb::Event::Stage {
@@ -400,13 +434,13 @@ impl Panel {
             }
             wb::Event::View { say, view, .. } => {
                 if let Some(view) = self.prepared(&say, *view) {
-                    self.shown(say, view, quiet);
+                    self.shown(say, view, quiet, cx);
                 }
             }
         }
     }
 
-    fn shown(&mut self, say: String, view: wb::View, quiet: bool) {
+    fn shown(&mut self, say: String, view: wb::View, quiet: bool, cx: &mut Context<Self>) {
         match view {
             wb::View::Projects { projects, unlinked } => {
                 self.loaded = true;
@@ -420,7 +454,10 @@ impl Panel {
                     self.project = self.projects.first().map(|p| p.project);
                 }
                 match self.project {
-                    Some(project) => self.ask(wb::Action::Runs { project }, true),
+                    Some(project) => {
+                        self.ask(wb::Action::Runs { project }, true);
+                        self.ask(wb::Action::Scorecard { project }, true);
+                    }
                     None => self.runs.clear(),
                 }
                 if self.run.is_none() && self.driver.is_none() && self.setup.grant.is_none() {
@@ -448,6 +485,18 @@ impl Panel {
                     self.run = Some(run);
                 }
             }
+            wb::View::Scorecard {
+                project,
+                suggested,
+                why,
+                ..
+            } if Some(project) == self.project => self.setup.advice = Some((suggested, why)),
+            wb::View::Queue {
+                items,
+                policy,
+                working,
+            } => self.queued(say, items, policy, working, quiet, cx),
+            wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 self.bundle = Some(bundle);
             }
@@ -483,6 +532,7 @@ impl Panel {
         match (tap, run, offer) {
             (Tap::Refresh, run, _) => {
                 self.ask(wb::Action::Projects, true);
+                self.ask(wb::Action::Accounts, true);
                 if let Some(run) = run {
                     self.ask(wb::Action::Run { run }, false);
                 }
@@ -492,7 +542,10 @@ impl Panel {
                     self.project = Some(p.project);
                     self.setup.grant = None;
                     self.runs.clear();
+                    self.setup.advice = None;
                     self.ask(wb::Action::Runs { project: p.project }, false);
+                    let project = self.projects[i].project;
+                    self.ask(wb::Action::Scorecard { project }, true);
                 }
             }
             (Tap::Begin, None, _) => self.begin(cx),
@@ -585,7 +638,22 @@ impl Panel {
                 );
             }
             (Tap::Read, ..) => self.result.focus(window, cx),
-            (Tap::Answers | Tap::Reviews, ..) if !driving => self.prepare(tap, window, cx),
+            (Tap::Accounts | Tap::Account(_) | Tap::AccountOn | Tap::AccountOff, None, _) => {
+                self.account(tap, window, cx)
+            }
+            (
+                Tap::Enqueue
+                | Tap::Lines
+                | Tap::WorkQueue
+                | Tap::StopQueue
+                | Tap::Slots
+                | Tap::Dequeue(_),
+                None,
+                _,
+            ) => self.queueing(tap, window, cx),
+            (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !driving => {
+                self.prepare(tap, window, cx)
+            }
             (
                 Tap::Linking
                 | Tap::Target(_)
@@ -647,7 +715,11 @@ impl Panel {
         }
         let tap = if k.modifiers.control || k.modifiers.platform {
             match k.key.as_str() {
+                "enter" if self.run.is_none() && k.modifiers.shift => Tap::Enqueue,
                 "enter" if self.run.is_none() => Tap::Begin,
+                "j" if self.run.is_none() && k.modifiers.shift => Tap::WorkQueue,
+                "j" if self.run.is_none() => Tap::Lines,
+                "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
                 "r" => Tap::Resume,
                 "d" => Tap::Details,
@@ -674,6 +746,8 @@ impl Panel {
                 "l" if self.run.is_none() => Tap::Linking,
                 "u" if self.run.is_none() && k.modifiers.shift => Tap::Grant,
                 "u" if self.run.is_none() => Tap::Suggest,
+                "b" if self.run.is_none() && k.modifiers.shift => Tap::AccountOn,
+                "b" if self.run.is_none() => Tap::Accounts,
                 "m" if k.modifiers.shift => Tap::Reviews,
                 "m" => Tap::Answers,
                 "k" if self.run.is_none() => {
@@ -718,6 +792,8 @@ impl Panel {
                 "escape" if self.run.is_some() => Tap::Back,
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
                 "escape" if self.setup.linking => Tap::Linking,
+                "escape" if self.accounts.open => Tap::Accounts,
+                "escape" if self.lines.open => Tap::Lines,
                 "f5" => Tap::Refresh,
                 "f6" => Tap::Read,
                 _ => return,

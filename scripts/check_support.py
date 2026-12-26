@@ -47,7 +47,10 @@ def test(home):
             "expected_schema",
             "database",
             "totals",
+            "workbench",
         }
+        # Nothing here links a repository, so there is no second ledger.
+        assert result["workbench"]["totals"] is None
         assert result["format"] == "formation-support/v1"
         assert result["database"] == expected, result
         if expected != "ready":

@@ -2,7 +2,7 @@
 
 **Linux preview · 2026-12-23 · Packaging evidence only**
 
-Keep the preview private. The [original inventory](../scripts/native_notices.py) covers both Cargo dependency trees, including test tools and other targets. It records 641 crate versions. A top-level filename matched for 589. For the remaining 52, the package now includes the following additional evidence.
+Keep the preview private. The [original inventory](../scripts/native_notices.py) covers both Cargo dependency trees, including test tools and other targets. It records 648 crate versions. A top-level filename matched for 596. For the remaining 52, the package now includes the following additional evidence.
 
 | Evidence | Versions | What the check establishes |
 |---|---:|---|

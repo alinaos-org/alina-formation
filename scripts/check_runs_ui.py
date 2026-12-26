@@ -127,6 +127,22 @@ def run():
                 # The registry is still starting, or a node went away mid-read.
                 return []
 
+        def width(text):
+            """How wide the part of the window that says this is."""
+            found = []
+
+            def visit(name, path):
+                node = bus.get_object(name, path, introspect=False)
+                label = node.Get("org.a11y.atspi.Accessible", "Name", dbus_interface="org.freedesktop.DBus.Properties")
+                if str(label).startswith(text):
+                    found.append(int(node.GetExtents(dbus.UInt32(1), dbus_interface="org.a11y.atspi.Component")[2]))
+                for child in node.GetChildren(dbus_interface="org.a11y.atspi.Accessible"):
+                    visit(*map(str, child))
+
+            visit("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")
+            assert found, text
+            return found[0]
+
         def said(text, seconds=12):
             try:
                 wait(lambda: any(text in name for name in names()), text, seconds)
@@ -195,7 +211,45 @@ def run():
                 said("Project Calculator, selected")
                 said("1 linked project. 0 development runs are open.")
                 said("This project has no development runs yet.")
+                said("No model has proposed a change in this project yet.")
                 shot("home")
+
+                # An API account is off until the owner names a private key file
+                # and a ceiling. The window never shows the key, and a paid
+                # model is offered only after that. Nothing is sent here.
+                key = home / "openai.key"
+                key.write_text("synthetic-window-key-SENTINEL\n")
+                key.chmod(0o600)
+
+                def account():
+                    found = fx.ask(worker, action="accounts")["accounts"]
+                    return next(a for a in found if a["provider"] == "openai")
+
+                p.shortcut("b")
+                said("Anthropic API is off. Used $0.00 of $0.00 this month")
+                p.press("Escape")
+                p.shortcut("b")
+                said("a subscription never falls back to one.")
+                # The provider buttons come before the two fields.
+                sleep(0.4)
+                p.call("wtype", "-M", "shift", "-k", "Tab", "-m", "shift")
+                p.press("Return")
+                said("OpenAI API is off.")
+                p.press("Tab")
+                p.shortcut("a")
+                p.type_text(str(key))
+                shifted("b")
+                said("Set a monthly ceiling above zero for this account.")
+                assert not account()["enabled"]
+                p.press("Tab")
+                p.shortcut("a")
+                p.type_text("0.50")
+                shot("accounts")
+                shifted("b")
+                wait(lambda: account()["enabled"], "the account to be on")
+                said("OpenAI API is on. Its models can be chosen to answer or review.")
+                assert account()["monthly"] == "0.50" and account()["requests"] == 0
+                unsaid("SENTINEL")
 
                 # No model answers yet. A run without recorded replies says so and waits.
                 p.shortcut("k")
@@ -206,6 +260,19 @@ def run():
                 said("No model answers by itself.")
                 # The owner names who answers and who reviews. Nothing is asked.
                 said("Answers: Claude Code   Ctrl M")
+                said("Reviews: wait for me   Ctrl Shift M")
+                # Two reviewers on: the subscription one, then the account's.
+                shifted("m")
+                said("Reviews: Codex   Ctrl Shift M")
+                shifted("m")
+                said("Reviews: OpenAI API gpt-6-luna   Ctrl Shift M")
+                p.shortcut("g")
+                said("OpenAI API bills for each request. It has used $0.00 of its $0.50 ceiling this month.")
+                p.press("Escape")
+                assert not asked() and account()["requests"] == 0
+                for _ in range(3):
+                    shifted("m")
+                    sleep(0.2)
                 said("Reviews: wait for me   Ctrl Shift M")
                 p.shortcut("m")
                 said("Answers: Claude Code claude-haiku-5-5   Ctrl M")
@@ -221,7 +288,7 @@ def run():
                 # second key and can be cancelled. The client is synthetic.
                 said("Ask Claude Code claude-sonnet-5-6…   Ctrl G")
                 p.shortcut("g")
-                said("Each request sends this project's text to your Claude Code subscription client")
+                said("Each request sends this project's text to your Claude Code and counts toward that subscription.")
                 said("Send to Claude Code claude-sonnet-5-6   Ctrl Shift G")
                 shot("ask")
                 p.press("Escape")
@@ -247,6 +314,34 @@ def run():
                 assert len(runs()) == 1
                 p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", "Delete", "-m", "shift", "-m", "ctrl")
                 wait(lambda: not runs(), "the run to be removed")
+                said("This project has no development runs yet.")
+
+                # The queue says who it would ask, starts with a second key and
+                # leaves a run that needs the owner. The client is synthetic.
+                before = len(asked())
+                p.shortcut("k")
+                p.type_text(fx.GOAL)
+                shifted("Return")
+                said("Added. Nothing starts until you start the queue. 1 queued and 0 running.")
+                said("Queued. Calculator: " + fx.GOAL)
+                said("Starting sends each project's text to Claude Code claude-sonnet-5-6, Claude Code claude-haiku-5-5")
+                shot("queue")
+                # A long entry wraps inside its card, which has a 1 pixel edge.
+                entry, card = width("Queued. Calculator: "), width("Starting sends each project's text")
+                assert 0 < entry <= card + 1, (entry, card)
+                assert len(asked()) == before and not runs()
+                shifted("j")
+                said("Working through the queue. It continues if you close this window.")
+                wait(lambda: len(asked()) == before + 2, "the queued run's two requests", 60)
+                said("Needs you. Calculator: " + fx.GOAL)
+                said("The queue is empty.")
+                shot("queue-done")
+                ended = fx.ask(worker, action="queue")
+                assert not ended["working"] and ended["items"][0]["outcome"] == "waiting", ended
+                fx.ask(worker, action="discard", run=runs()[0]["id"], confirmed=True)
+                fx.ask(worker, action="dequeue", item=ended["items"][0]["id"])
+                p.press("Escape")
+                p.press("F5")
                 said("This project has no development runs yet.")
 
                 # Recorded replies: a wrong change is rolled back, then a good one is verified.
@@ -356,7 +451,7 @@ def run():
     assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
     assert fx.scopes() == scopes, "a check scope was left behind"
     print(
-        "The run window linked a repository, granted suggested checks and named a reviewer. It began, showed, stopped, resumed and removed runs by keyboard. A run outlived its window. "
+        "The run window linked a repository, granted suggested checks, set up an API account and named a reviewer. It began, showed, stopped, resumed and removed runs by keyboard. A run outlived its window. "
         "What it said matched the headless worker. The linked repository was only read."
     )
 

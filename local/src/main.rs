@@ -1,5 +1,6 @@
 //! A fresh process owns one operation. The main thread is the sole SQLite writer.
 mod advise;
+mod api;
 mod archive_check;
 mod attempts;
 mod backup;
@@ -24,6 +25,7 @@ mod interaction;
 mod learning;
 mod live;
 mod local_queue;
+mod meter;
 mod native;
 mod ollama;
 #[path = "../protocol.rs"]

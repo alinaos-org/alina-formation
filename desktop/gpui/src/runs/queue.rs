@@ -1,0 +1,322 @@
+//! Runs waiting their turn, across projects. Adding one sends nothing. The
+//! owner starts the queue with a second key after reading who it may ask, and
+//! it keeps going when this window closes.
+use super::{view::*, *};
+
+#[derive(Default)]
+pub(super) struct Queue {
+    items: Vec<wb::QueueItem>,
+    policy: Option<wb::QueuePolicy>,
+    working: bool,
+    pub(super) open: bool,
+    /// The headless worker's own sentence about the queue.
+    say: String,
+    read: Option<Instant>,
+}
+
+impl Queue {
+    fn count(&self, state: wb::QueueState) -> usize {
+        self.items.iter().filter(|i| i.state == state).count()
+    }
+
+    /// Whether it should be read again now.
+    pub(super) fn stale(&self) -> bool {
+        (self.open || self.working)
+            && self
+                .read
+                .is_none_or(|at| at.elapsed() >= Duration::from_secs(2))
+    }
+
+    /// Everyone the waiting entries may ask, once each.
+    fn asked(&self) -> Vec<wb::Advisor> {
+        let mut all = Vec::<wb::Advisor>::new();
+        for i in &self.items {
+            if matches!(i.state, wb::QueueState::Queued | wb::QueueState::Running) {
+                for a in std::iter::once(&i.advisor).chain(&i.reviewer) {
+                    if !all.contains(a) {
+                        all.push(a.clone());
+                    }
+                }
+            }
+        }
+        all
+    }
+}
+
+/// One entry in a sentence.
+fn entry(i: &wb::QueueItem) -> String {
+    let state = match (i.state, i.outcome) {
+        (wb::QueueState::Queued, _) => "Queued",
+        (wb::QueueState::Running, _) => "Running",
+        (wb::QueueState::Failed, _) => "Not started",
+        (_, Some(wb::RunState::Verified)) => "Verified",
+        (_, Some(wb::RunState::Unverified)) => "Not verified",
+        (_, Some(wb::RunState::Stopped)) => "Stopped",
+        (_, Some(_)) => "Needs you",
+        (_, None) => "Removed",
+    };
+    let who = match &i.reviewer {
+        Some(r) => format!("{} answers and {} reviews.", i.advisor.label(), r.label()),
+        None => format!("{} answers and you choose the review.", i.advisor.label()),
+    };
+    let mut line = format!("{state}. {}: {} {who}", i.name, closed(&i.goal));
+    if !i.note.is_empty() {
+        line.push(' ');
+        line.push_str(&i.note);
+    }
+    line
+}
+
+/// The goal's first line, ended like a sentence.
+fn closed(goal: &str) -> String {
+    let line = goal.lines().next().unwrap_or_default().trim();
+    let mut short: String = line.chars().take(120).collect();
+    if short.len() < line.len() {
+        short.push('…');
+    } else if !short.ends_with(['.', '!', '?']) {
+        short.push('.');
+    }
+    short
+}
+
+impl Panel {
+    /// Handle a queue control. Anything else is ignored.
+    pub(super) fn queueing(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
+        match tap {
+            Tap::Enqueue => {
+                let goal = self.goal.read(cx).value().trim().to_owned();
+                let Some(project) = self.project else {
+                    self.status = "Link a project to a repository first.".into();
+                    return;
+                };
+                if !wb::valid_goal(&goal) {
+                    self.status = "Describe the improvement in a sentence or two first.".into();
+                    return;
+                }
+                self.lines.open = true;
+                self.adding = true;
+                self.ask(
+                    wb::Action::Enqueue {
+                        project,
+                        goal,
+                        policy: wb::Policy::default(),
+                        advisor: self.setup.team.answers(),
+                        reviewer: self.setup.team.reviews(),
+                    },
+                    false,
+                );
+            }
+            Tap::Lines => {
+                self.lines.open = !self.lines.open;
+                if self.lines.open {
+                    self.ask(wb::Action::Queue, false);
+                } else {
+                    self.root.focus(window, cx);
+                }
+            }
+            Tap::WorkQueue if self.lines.open && !self.lines.working => {
+                let paused = self.lines.policy.filter(|p| p.paused);
+                if self.lines.count(wb::QueueState::Queued) == 0
+                    && self.lines.count(wb::QueueState::Running) == 0
+                {
+                    self.status = "The queue is empty.".into();
+                    return;
+                }
+                if let Some(p) = paused {
+                    // The owner is starting it, which ends the pause first.
+                    self.starting = true;
+                    self.ask(
+                        wb::Action::SetQueue {
+                            previous: p.revision,
+                            paused: false,
+                            slots: p.slots,
+                        },
+                        false,
+                    );
+                } else {
+                    self.start_queue();
+                }
+            }
+            Tap::StopQueue if self.lines.working => {
+                self.ask(wb::Action::StopQueue, false);
+            }
+            Tap::Slots => {
+                if let Some(p) = self.lines.policy {
+                    self.ask(
+                        wb::Action::SetQueue {
+                            previous: p.revision,
+                            paused: p.paused,
+                            slots: p.slots % 4 + 1,
+                        },
+                        false,
+                    );
+                }
+            }
+            Tap::Dequeue(i) => {
+                if let Some(item) = self.lines.items.get(i) {
+                    self.ask(wb::Action::Dequeue { item: item.id }, false);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn start_queue(&mut self) {
+        // Its events are for whoever follows a run. The queue itself is read
+        // from the ledger, so this window can close at any time.
+        match request(wb::Action::WorkQueue, true) {
+            Ok(_) => {
+                self.lines.working = true;
+                self.status =
+                    "Working through the queue. It continues if you close this window.".into();
+            }
+            Err(_) => self.status = UNAVAILABLE.into(),
+        }
+    }
+
+    pub(super) fn queued(
+        &mut self,
+        say: String,
+        items: Vec<wb::QueueItem>,
+        policy: wb::QueuePolicy,
+        working: bool,
+        quiet: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let ended = self.lines.working && !working;
+        self.lines.items = items;
+        self.lines.policy = Some(policy);
+        self.lines.working = working;
+        self.lines.read = Some(Instant::now());
+        if std::mem::take(&mut self.adding) {
+            self.goal.update(cx, |e, cx| e.set("", cx));
+            self.status = format!("Added. Nothing starts until you start the queue. {say}");
+        } else if std::mem::take(&mut self.starting) {
+            self.start_queue();
+        } else if !quiet || ended {
+            self.status = say.clone();
+        }
+        if ended {
+            self.ask(wb::Action::Projects, true);
+        }
+        self.lines.say = say;
+    }
+
+    pub(super) fn queue_card(&self, cx: &Context<Self>) -> Div {
+        let mut body = card().p_4().gap_3().child(heading("Queue", 17.));
+        body = body.child(spoken(
+            div().child(label(&self.lines.say, 14., INK)),
+            "queue-say",
+            self.lines.say.clone(),
+        ));
+        for (i, item) in self.lines.items.iter().take(20).enumerate() {
+            let text = entry(item);
+            // The text has the card's width to wrap in, with its button below.
+            let mut line = div().w_full().flex().flex_col().gap_2().child(
+                spoken(
+                    div().w_full().child(label(&text, 14., INK)),
+                    gpui::SharedString::from(format!("queue-{}", item.id)),
+                    text.clone(),
+                )
+                .role(Role::ListItem),
+            );
+            if item.state != wb::QueueState::Running {
+                line = line.child(
+                    row().child(
+                        button(
+                            cx,
+                            gpui::SharedString::from(format!("dequeue-{}", item.id)),
+                            "Remove",
+                            Tap::Dequeue(i),
+                            false,
+                        )
+                        .aria_label(format!("Remove from the queue: {}", closed(&item.goal))),
+                    ),
+                );
+            }
+            body = body.child(line);
+        }
+        let asked = self.lines.asked();
+        if !asked.is_empty() && !self.lines.working {
+            let names: Vec<String> = asked.iter().map(wb::Advisor::label).collect();
+            let warning = format!(
+                "Starting sends each project's text to {}, within each run's limit of requests.{} Runs start only while this computer has memory, processor and power to spare.",
+                names.join(", "),
+                self.accounts.price(&asked)
+            );
+            body = body.child(spoken(
+                div().child(label(&warning, 13., WARN)),
+                "queue-warning",
+                warning.clone(),
+            ));
+        }
+        let mut controls = row().flex_wrap().gap_2();
+        if self.lines.working {
+            controls = controls.child(
+                button(
+                    cx,
+                    "queue-stop",
+                    "Stop the queue   Ctrl .",
+                    Tap::StopQueue,
+                    false,
+                )
+                .aria_keyshortcuts("Control+."),
+            );
+        } else if !asked.is_empty() {
+            controls = controls.child(
+                button(
+                    cx,
+                    "queue-start",
+                    "Start the queue   Ctrl Shift J",
+                    Tap::WorkQueue,
+                    true,
+                )
+                .aria_keyshortcuts("Control+Shift+J"),
+            );
+        }
+        if let Some(p) = self.lines.policy {
+            controls = controls.child(button(
+                cx,
+                "queue-slots",
+                format!("At most {} at once", p.slots),
+                Tap::Slots,
+                false,
+            ));
+        }
+        body.child(controls)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_entry_says_where_it_stands_and_who_it_asks() {
+        let mut i = wb::QueueItem {
+            id: 1,
+            project: 1,
+            name: "Calculator".into(),
+            goal: "Add triple".into(),
+            policy: wb::Policy::default(),
+            advisor: wb::Advisor::parse("Claude Code").unwrap(),
+            reviewer: None,
+            state: wb::QueueState::Queued,
+            run: None,
+            outcome: None,
+            note: "Waiting for power.".into(),
+        };
+        assert_eq!(
+            entry(&i),
+            "Queued. Calculator: Add triple. Claude Code answers and you choose the review. Waiting for power."
+        );
+        i.state = wb::QueueState::Done;
+        i.outcome = Some(wb::RunState::Waiting);
+        i.note.clear();
+        i.reviewer = wb::Advisor::parse("Codex");
+        assert_eq!(
+            entry(&i),
+            "Needs you. Calculator: Add triple. Claude Code answers and Codex reviews."
+        );
+    }
+}

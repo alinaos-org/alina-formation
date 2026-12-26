@@ -1,8 +1,53 @@
 # Project status
 
-**2026-12-24 · Phase 3 · native Linux developer preview · [Developer preview verification](docs/44-develop-verification.md) · [Earlier overnight report](docs/33-overnight-report.md)**
+**2026-12-25 · Phase 3 · native Linux developer preview · [Developer preview verification](docs/44-develop-verification.md) · [Earlier overnight report](docs/33-overnight-report.md)**
 
-[Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off. Native clients have external billing settings.
+[Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
+
+## Development workbench · First live run, API route and queue · 2026-12-25
+
+Branch `development/claude-self-hosting`. These commits are local. `origin` is at `2cd74b8` and `main` is unchanged. Nothing was pushed, merged, released or deployed. ALINA did this work through Claude Code on the owner's Claude subscription. The owner authorized live model calls on 2026-12-25.
+
+* **One live run succeeded.** Formation asked the Claude Code subscription client for every reply of one run on its own repository and reached a verified patch in 387 seconds, on the second of three attempts. The patch is commit `a1a41c3`. ALINA supplied the goal, the granted checks, the limits and the models. This shows that the whole cycle can work once on a modest change. It does not show reliability. See the [record](docs/benchmarks/2026-12-25/live-run-1.json) and [what happened](docs/49-development-workbench.md#the-first-live-run).
+* **The run window sets a project up.** It links a repository, grants suggested checks and chooses who answers and who reviews. The headless actions are the same.
+* **API route, off by default.** Separate adapters for Anthropic and OpenAI, a monthly ceiling set by the owner, the most a request can cost reserved before it leaves, and no retry or fallback. [ADR 078](docs/adr/078-metered-api.md). Checked with a synthetic provider only.
+* **Suggestions from results.** Formation compares how clients and models did in finished runs and suggests one only on a clear lead with enough runs. It never applies the suggestion.
+* **A queue across projects.** Projects take turns, runs wait for memory, processor and power, and nothing uncertain is sent again. [ADR 079](docs/adr/079-run-queue.md).
+* **Found by using it.** Two requests from one worker collided over a private folder. A long queue entry ran past its card. Both are fixed and covered by checks.
+
+### Live calls
+
+| Label | Route | Provider | Model | Purpose | Input tokens | Output tokens | Cost |
+|---|---|---|---|---|---:|---:|---|
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 1, evidence | 14,565 | 451 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 1, criteria | 143,619 | 21,082 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 1, change, refused | 147,034 | 16,583 | Included |
+| Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 1, change, accepted | 147,072 | 11,487 | Included |
+| Live | Claude Code subscription | Anthropic | claude-haiku-5-5 | Run 1, review | 14,312 | 3,333 | Included |
+
+No metered API call has been made. The first one waits for the owner to say how much monthly credit each provider gives and where each key is kept. Every other result below is synthetic.
+
+| Check | Result |
+|---|---|
+| Rust unit tests | Engine not changed or rerun. Worker 108, desktop 60. 0 failed, 0 ignored |
+| Clippy with warnings denied, rustfmt | Clean for the worker and the desktop |
+| `verify_phase_two.py --text-only`, runner, worker, accessibility, package and replay groups, on the final package | 76 passed, 0 failed |
+| The same, desktop group | 37 passed, 0 failed. Run one worker build earlier. The desktop binary is identical. The worker then differed only in where one private helper lives |
+| `check_api.py`, `check_queue.py` | New, in the runner group. Passed, synthetic |
+| `check_runs_ui.py` | Passed with linking, grants, an API account, a paid reviewer choice and the queue, by keyboard |
+| Upgrade from the previous package's workbench ledger with an open run | The run was unchanged |
+| Earlier suite attempts in this session | Six checks failed for expecting old versions, sections or library formats, and one for reading a file before it existed. One failed because the test tools held the old dependencies, then because a saved record pins the source of `scores.rs`. The checks were corrected, and the edit to `scores.rs` was undone. The record was not changed |
+
+### Loose ends from 2026-12-24
+
+| Item | State |
+|---|---|
+| 102 checks failed at once | Reproduced and fixed. With a socket as input and a cleared environment, Bash read the system start file and `-e` ended it silently. The suite now uses `--norc` and no input |
+| Fresh VM check not rerun | Passed twice. The last run was one worker build before the final package, with the same small difference as above |
+| No packaged check that a session stops a request in flight | Added to `check_controls.py --runs` |
+| Reading a run can briefly say it is already working | Open |
+
+**Next.** One small live call to each API provider, then an OpenAI review of a change Claude proposed. After that, more live runs, changes that edit part of a file, an owner's list of required checks, and queue controls for voice and glasses sessions. A test that only fails to compile still counts as failing before the change, which is weaker evidence than a failing assertion.
 
 ## Development workbench · Formation develops a copy of itself · 2026-12-24
 
@@ -17,7 +62,7 @@ Branch `development/claude-self-hosting`. At the owner's request it was pushed t
 * **Voice and glasses.** The [private sessions](docs/48-project-controls.md#development-runs) read a run's status, request a stop and resume a run after the host confirms the exact run shown. They cannot start a run, answer one or ask a model.
 * **Found by using it.** Developing its own worker exposed a real defect: a build killed midway left read-only files in the kept cache and the next build failed for an unrelated reason. A kept cache is now discarded after any check Formation had to end.
 
-**Not claimed.** Formation executes the workflow and can ask a subscription client for the proposals. No live model has answered a run, so Formation is not shown to be self-hosting. The demonstration and every check used recorded replies or synthetic clients. They show the machinery and not a model's ability.
+**Not claimed.** Formation executes the workflow and can ask a subscription client for the proposals. No live model had answered a run by 2026-12-24. The demonstration and every check used recorded replies or synthetic clients. They show the machinery and not a model's ability.
 
 | Check | Result |
 |---|---|
@@ -33,8 +78,6 @@ Branch `development/claude-self-hosting`. At the owner's request it was pushed t
 **Limits.** Linux with a systemd user manager, unprivileged user namespaces and a Nix store. No runner on macOS or Windows. The sandbox and limits were tested on one NixOS host with no independent security assessment. Reply labels are recorded and not authenticated. A change can still alter build configuration outside the protected paths. Linking a repository and granting a runner are headless. The window was checked on a private Wayland display and not on Hyprland hardware. Model replies were checked with synthetic clients, send project text to the chosen provider and judge independence by client and model name. Sessions act on the most recently updated open run. See the [limits table](docs/49-development-workbench.md#limits).
 
 **Reproduce.** See [try it with synthetic data](docs/49-development-workbench.md#try-it-with-synthetic-data). Build outputs from this work use their own links (`result-self-worker`, `result-self-runner`, `result-runs`). The earlier reference links were not touched.
-
-**Next.** Run one development run with a live subscription client, started by the owner, and record what a real model does with the requests. Then add linking and runner grants to the window, let Formation suggest the client and model from measured results, and schedule runs in the background across projects.
 
 ## Foundation · Run controls in private sessions · 2026-12-24
 
@@ -517,11 +560,13 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [074 Autonomous projects](docs/adr/074-autonomous-projects.md) | Owner direction accepted, architecture proposed | Bounded improvements, cloud preference and automatic delivery within release policy. |
 | [075 Monitorless computing](docs/adr/075-monitorless-computing.md) | Owner requirement accepted, Linux worker slice | Verify private control and recovery separately on screenless AI glasses and AR glasses with no required monitor or keyboard. |
 | [076 Private project controls](docs/adr/076-project-controls.md) | Implemented in Linux preview | Keep untrusted input separate from private presentation, edits and stop. Confirm the current version on an authenticated route. Physical devices remain open. |
-| [077 Development workbench](docs/adr/077-development-workbench.md) | Implemented in Linux preview | Read the linked repository only. Change private copies. Run owner-granted checks under enforced limits. Freeze criteria before any change. Model replies remain open. |
+| [077 Development workbench](docs/adr/077-development-workbench.md) | Implemented in Linux preview | Read the linked repository only. Change private copies. Run owner-granted checks under enforced limits. Freeze criteria before any change. One live run succeeded on 2026-12-25. |
+| [078 Direct API route](docs/adr/078-metered-api.md) | Implemented in Linux preview, no live call | Off until the owner sets a key file and a ceiling. Reserve the most a request can cost. Never fall back or retry. |
+| [079 Run queue](docs/adr/079-run-queue.md) | Implemented in Linux preview | Projects take turns and wait for room. Starting the queue is the approval. Never repeat an uncertain request. |
 
 ## Resume here
 
-Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. The next item needs the owner: one development run answered by a live subscription client through `consult` or Ctrl G in the run window. Every check so far used recorded replies or synthetic clients, so Formation is not shown to be self-hosting. After that add linking and runner grants to the run window, client and model suggestions from measured results, and background scheduling across projects.
+Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. The next item needs the owner: the monthly credit for each API provider and the path of each key file. Then make one small live call to each provider. Until then, continue with subscription and offline work.
 
 Apply [F23 and N13](docs/47-monitorless-computing.md#qualification-matrix) as the [project evaluator](docs/45-persistent-projects.md#next-proof-of-usefulness) gains immutable revisions and restart recovery. Carry the same goal, status, evidence and authority to every surface. Next for [B25](docs/20-implementation-backlog.md), test a narrowly scoped, revocable client with synthetic data before allowing any sensor, playback or network integration.
 

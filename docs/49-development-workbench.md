@@ -2,7 +2,7 @@
 
 Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. Your repository is only read. [ADR 077](adr/077-development-workbench.md) records the design.
 
-**Available in this preview.** The Linux worker, a native run window, run controls for voice and glasses sessions, six packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies. That path was checked with synthetic clients only. No live model has answered a run, so Formation is not yet shown to be self-hosting. macOS and Windows have no check runner.
+**Available in this preview.** The Linux worker, a native run window, a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. On 2026-12-25 one [live run](#the-first-live-run) with the Claude Code subscription client took a modest change to Formation's own code to a verified patch. That is one success on one change. It does not show that Formation can do this reliably. The API route has been checked with a synthetic provider only. macOS and Windows have no check runner.
 
 ## How a run works
 
@@ -58,11 +58,11 @@ python3 -B scripts/demo_self_development.py result-self-worker
 
 ## Use the run window
 
-Open it with `formation-desktop --runs`, with **Development runs** in Develop or with Ctrl Shift U there. It needs a project that is already linked and has a runner. Linking a repository and granting a runner are headless actions in this preview.
+Open it with `formation-desktop --runs`, with **Development runs** in Develop or with Ctrl Shift U there. A project needs a linked repository and a runner. Both can be set up in the window or [without a display](#use-it-without-a-display).
 
 ![A verified run with its checks, frozen criteria, attempts, opinion and patch](previews/native-runs-details.png)
 
-1. Choose a linked project.
+1. Choose a project. Press Ctrl L, enter the repository folder and press Ctrl Shift L to link it. Press Ctrl U to see the checks Formation suggests for it and Ctrl Shift U to grant them.
 2. Describe one improvement and press Ctrl Enter. Formation opens a private copy and shows each step as it happens.
 3. Watch the stage, the checks before and after, and what Formation is doing now.
 4. Press Ctrl . to stop. Formation ends the check in progress and reports stopped only once that is confirmed.
@@ -73,8 +73,14 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 |---|---|
 | Ctrl K | Go to the improvement field |
 | Ctrl Enter | Start a run |
+| Ctrl L, then Ctrl Shift L | Link a repository |
+| Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
+| Ctrl M, Ctrl Shift M | Change who answers and who reviews |
+| Ctrl Shift Enter | Add the described improvement to the queue |
+| Ctrl J, then Ctrl Shift J | Show the queue, then start it |
+| Ctrl B, then Ctrl Shift B | Show API accounts, then turn one on or save it |
 | Ctrl 1 to 9 | Open a listed run |
-| Ctrl . | Stop a run, or the wait for a client |
+| Ctrl . | Stop a run, the wait for a client or the queue |
 | Ctrl R | Resume |
 | Ctrl D | Show or hide details |
 | Ctrl G, then Ctrl Shift G | Ask a subscription client for the reply a run needs |
@@ -85,7 +91,7 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 
 A run belongs to the worker, not the window. Close the window and the run continues. Open it again and the run is there. The status line repeats the sentence the headless worker speaks, so a screen reader, a voice host and the window say the same thing.
 
-No model answers by itself. A run started with only a goal waits. Press Ctrl G to ask Claude Code. Formation says what that sends and how many requests the run still allows, and waits for Ctrl Shift G before anything leaves. Claude Code then answers this request and the ones that follow, and the run waits at the review of its own change, where the window offers Codex. To see a whole run without any client, enter the path of a recorded script under **Recorded replies**. Formation labels that run simulated.
+No model answers by itself. A run started with only a goal waits. Press Ctrl G to ask Claude Code. Formation says what that sends and how many requests the run still allows, and waits for Ctrl Shift G before anything leaves. Claude Code then answers this request and the ones that follow, and the reviewer you chose is asked about the change. With no reviewer chosen the run waits at the review. To see a whole run without any client, enter the path of a recorded script under **Recorded replies**. Formation labels that run simulated.
 
 ![The confirmation before a request is sent to a subscription client](previews/native-runs-ask.png)
 
@@ -112,7 +118,12 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `reply` | Answer the request a waiting run shows, with its step number |
-| `consult` | Ask one of the owner's subscription clients for that answer |
+| `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
+| `suggest` | Propose a runner from the files a repository already has. Nothing is granted |
+| `accounts`, `save_account` | Read or set an API account, its key file and its monthly ceiling |
+| `scorecard` | Compare how clients and models did in earlier runs |
+| `enqueue`, `queue`, `dequeue`, `set_queue` | Add, read and remove queued runs, pause them or change how many run at once |
+| `work_queue`, `stop_queue` | Work through the queue, or stop it and what it started |
 | `halt`, `resume` | Stop a run at the next safe point, or continue one that stopped or lost its worker |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
 
@@ -122,7 +133,7 @@ A model must never send these actions itself. The host that connects people and 
 
 ## Ask a subscription client
 
-A waiting run shows one request. `consult` sends that request to Codex, Claude Code or Gemini through the native client you are signed in to, and treats the answer as a reply. Formation holds no credentials and has no metered API route here.
+A waiting run shows one request. `consult` sends that request to Codex, Claude Code or Gemini through the native client you are signed in to, and treats the answer as a reply. Formation holds no credentials for these clients. An [API account](#use-an-api-account) is a separate choice.
 
 ```json
 {"v": 1, "action": {"action": "consult", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "advisor": {"client": "claude"}, "reviewer": {"client": "codex"}, "rounds": 6}}
@@ -144,7 +155,57 @@ A waiting run shows one request. `consult` sends that request to Codex, Claude C
 
 A recorded run never reaches a client. Neither does `resume`, including a resume confirmed from a voice or glasses session.
 
-**The first live run is yours to start.** Nothing in this repository has sent a run's request to a real client. To try it, sign the client in with its own profile first, for Claude Code with `scripts/claude_profile.sh login`. Check the client's usage page and your limits under Subscriptions. Then begin a run with a small `consults` cap on a project whose text you are willing to send, and press Ctrl G in the run window or send `consult`. Stop with Ctrl . or `halt`. Read the journal afterwards. It records each request, who answered and what Formation did with the answer.
+To try it, sign the client in with its own profile first, for Claude Code with `scripts/claude_profile.sh login`. Check the client's usage page and your limits under Subscriptions. Then begin a run with a small `consults` cap on a project whose text you are willing to send.
+
+### The first live run
+
+On 2026-12-25 Formation asked Claude Code for every reply of one run on its own repository. The goal was to include the workbench ledger in the support summary. The cap was eight requests and it used five, in 387 seconds. The included subscription paid.
+
+| Request | Model | Input tokens | Output tokens | Outcome |
+|---|---|---:|---:|---|
+| Evidence | claude-sonnet-5-6 | 14,565 | 451 | Used |
+| Criteria | claude-sonnet-5-6 | 143,619 | 21,082 | Used |
+| Change | claude-sonnet-5-6 | 147,034 | 16,583 | Refused. Its summary was longer than allowed |
+| Change | claude-sonnet-5-6 | 147,072 | 11,487 | Passed every check |
+| Review | claude-haiku-5-5 | 14,312 | 3,333 | Accepted, with two findings |
+
+Formation inspected the code, froze the criteria, applied the change, built and tested it and kept the patch. ALINA supplied the goal, the granted checks, the limits and the choice of models. A fresh clone then passed formatting, lint and tests outside Formation, and the patch is commit `a1a41c3`. The [record](benchmarks/2026-12-25/live-run-1.json) has the journal. Both models come from one provider, so the review was by another model and not by another company.
+
+## Use an API account
+
+An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
+
+1. Put the key in a file that only you can read, by itself on one line. Formation asks for the path and never for the key.
+2. Press Ctrl B in the run window. Choose the provider, enter the path and set a monthly ceiling.
+3. Press Ctrl Shift B to turn it on. The account's models then appear among the choices for who answers and who reviews.
+
+![An API account with its key file and monthly ceiling, before it is turned on](previews/native-runs-accounts.png)
+
+```json
+{"v": 1, "action": {"action": "accounts"}}
+```
+
+Formation reserves the most a request could cost before it leaves, and refuses one that does not fit under the ceiling. It settles at the reported use. After a stop or a timeout the reservation stays held, because the provider may still bill it. A credit, quota or key refusal pauses the account. Nothing is retried and nothing moves to another account. Set a limit on the provider's own page as well, because Formation counts only what it sends.
+
+## Let results suggest a model
+
+`scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it, and it says when the suggested route is paid. With one live run there is nothing to suggest yet.
+
+## Queue runs across projects
+
+Add several improvements, in one project or many, then start the queue once. [ADR 079](adr/079-run-queue.md) records the rules.
+
+![The queue, with the clients it may ask named before it starts](previews/native-runs-queue.png)
+
+* Adding an entry sends nothing. Before you start, the window names every client the queue may ask.
+* Projects take turns. One project has one run at a time. Up to four projects can run together, and one is the default.
+* A run starts only when the computer has enough memory, processor and power for its checks. A waiting entry says what it waits for.
+* The queue continues when the window closes. After a restart of the computer, start it again.
+* A run that needs you is marked and the queue goes on. A request whose outcome is unknown is never sent again.
+
+```json
+{"v": 1, "action": {"action": "work_queue"}}
+```
 
 ## Limits
 
@@ -160,14 +221,14 @@ A recorded run never reaches a client. Neither does `resume`, including a resume
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
 | Integration | Formation never writes, commits or publishes to the linked repository |
-| Models | Replies can come from a subscription client on request, checked with synthetic clients only. No live client has answered a run. Formation does not choose the client or model, and there is no metered API route |
+| Models | One live run with one subscription client. The API route has met only a synthetic provider. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. Edits are whole files |
-| Desktop | The window starts, shows, stops, resumes and removes runs and asks Claude Code or Codex. Linking, runners, policy, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
+| Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
 | Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, request a stop and resume it after the host confirms. They cannot start a run, answer one or ask a model. No device has been qualified |
 
 ## Verification
 
-All results below are from one NixOS x86_64 host on 2026-12-24 with synthetic data, offline. They are software checks on one machine. They are not a security assessment.
+All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 with synthetic data, offline. They are software checks on one machine. They are not a security assessment. The [live run](#the-first-live-run) is reported separately.
 
 | Check | What it covers |
 |---|---|
@@ -176,6 +237,8 @@ All results below are from one NixOS x86_64 host on 2026-12-24 with synthetic da
 | [`check_cycle.py`](../scripts/check_cycle.py) | A scripted run through all thirteen stages with recovery from a wrong change and a change to a frozen test, a run answered step by step with a killed worker and a stopped check, refusals outside policy, review rules, a changed runner, removal |
 | [`check_runs_ui.py`](../scripts/check_runs_ui.py) | The packaged window on a private display, by keyboard and through an isolated accessibility bus: a run that waits honestly, removal with two keys, a verified run, details, a run that outlives its window, stop from a second window and resume |
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
+| [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
+| [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop and resume from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |
 

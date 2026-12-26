@@ -8,7 +8,7 @@ Formation is an open-source, local-first workstation for developing software wit
 
 **[Develop with a team](docs/42-develop.md)** brings roles, project files, Git changes, independent replies and checked patches together. Start with one task. Choose a supported subscription client or a local model, or bring back a reply from an external tool. Each handoff shows the exact message before it leaves Formation.
 
-**Rust and GPUI are the primary desktop.** Local chats save projects, conversations and cited decisions on this device. [Ask once](#ask-multiple-models-live) to watch Ollama, Codex, Claude Code and Google Gemini side by side. You can also compare two local models or review existing replies offline. The demo workspace and both web versions use scripted responses. Direct metered API access is off. Native clients use their own plans. [Set subscription limits](#set-subscription-limits) before comparing.
+**Rust and GPUI are the primary desktop.** Local chats save projects, conversations and cited decisions on this device. [Ask once](#ask-multiple-models-live) to watch Ollama, Codex, Claude Code and Google Gemini side by side. You can also compare two local models or review existing replies offline. The demo workspace and both web versions use scripted responses. Direct metered API access is off for chats, and off for development runs until you turn it on. Native clients use their own plans. [Set subscription limits](#set-subscription-limits) before comparing.
 
 ![A new developer task on the native Linux desktop](docs/previews/native-develop-start.png)
 
@@ -47,7 +47,7 @@ See the [command list, permissions, keyboard controls and integration guide](doc
 
 Link a project to a repository, describe an improvement and let Formation take it to a verified patch in a private copy. Formation freezes how success is measured, builds and tests each proposal with no network under limits you grant, rolls back what fails and keeps the evidence. Your repository is only read. Open the window with `formation-desktop --runs`, or drive the same steps with one JSON line each through `formation-local --workbench`.
 
-See [how a run works, the keys, the headless actions and the limits](docs/49-development-workbench.md). This preview needs Linux with a systemd user manager. A run can ask one of your subscription clients for its proposals, inside a cap you set, and only after you confirm what will be sent. That path was checked with synthetic clients. No live model has answered a run, so Formation is not yet shown to be self-hosting. Voice and glasses sessions can read a run's status, request a stop and resume it.
+See [how a run works, the keys, the headless actions and the limits](docs/49-development-workbench.md). This preview needs Linux with a systemd user manager. A run can ask one of your subscription clients for its proposals, inside a cap you set, and only after you confirm what will be sent. One live run with the Claude Code subscription client took a modest change to Formation itself to a verified patch. That is one success, not evidence of reliability. You can also turn on an Anthropic or OpenAI API account with a monthly ceiling, which has been checked with a synthetic provider only, and queue runs across projects. Voice and glasses sessions can read a run's status, request a stop and resume it.
 
 ## Try project goals offline
 

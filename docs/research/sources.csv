@@ -660,3 +660,5 @@ https://zed.dev/docs/ai/agent-panel,2026-12-16,docs/research/workstations.md
 https://zed.dev/docs/ai/external-agents,2026-12-16,docs/research/workstations.md
 https://zed.dev/docs/ai/overview,2026-12-16,docs/research/workstations.md
 https://zed.dev/pricing,2026-12-16,docs/research/workstations.md
+https://platform.claude.com/docs/en/about-claude/pricing,2026-12-25,docs/adr/078-metered-api.md
+https://developers.openai.com/api/docs/pricing,2026-12-25,docs/adr/078-metered-api.md
