@@ -110,6 +110,9 @@ def test(home):
     def authors(run):
         return ask(env, action="evidence", run=run)["bundle"]["authors"]
 
+    def exchanges(run):
+        return ask(env, action="evidence", run=run)["bundle"]["exchanges"]
+
     def starts():
         with sqlite3.connect(profile / "chats.sqlite3") as db:
             return dict(db.execute("SELECT origin,sum(starts) FROM native_usage GROUP BY origin"))
@@ -175,6 +178,8 @@ def test(home):
     view, stages, say = consult(run, step)
     assert view["state"] == "waiting" and view["step"] == step and view["consults"] == 5, view
     assert journal(run)[-1].startswith("Claude Code answered, and the reply could not be used."), journal(run)
+    # The paused request never left. The rest did, and none was usable.
+    assert [(e["sent"], e["used"]) for e in exchanges(run)] == [(False, False)] + [(True, False)] * 4, exchanges(run)
     answers("claude", EVIDENCE)
     refuse(env, "used its 5 model requests", **request, advisor={"client": "claude"})
     assert len(sent("claude")) == 4
@@ -222,6 +227,16 @@ def test(home):
         ("change", "Claude Code", True),
         ("review", "Codex", True),
     ], authors(run)
+    # What each client reported is kept apart from what the run made of it.
+    assert [
+        (e["request"], e["by"], e.get("served"), e["sent"], e["used"], e.get("input_tokens"), e.get("output_tokens"))
+        for e in exchanges(run)
+    ] == [
+        ("evidence", "Claude Code", "claude-example", True, True, 14, 9),
+        ("criteria", "Claude Code", "claude-example", True, True, 14, 9),
+        ("change", "Claude Code", "claude-example", True, True, 14, 9),
+        ("review", "Codex", "codex-example", True, True, None, None),
+    ], exchanges(run)
     review = json.loads(sent("codex")[-1].split("REQUEST\n")[1])
     assert review["ask"] == "review" and review["author"] == "Claude Code" and "def triple" in review["patch"]
     assert starts() == {"claude_code": 7, "codex": 1}, starts()

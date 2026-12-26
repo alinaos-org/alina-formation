@@ -166,11 +166,27 @@ struct Session<'a> {
     answer: String,
     timeout: Duration,
     tokens: (Option<i64>, Option<i64>),
+    receipt: Receipt,
+}
+
+/// What a client reported about one request, kept whether or not the answer
+/// was usable. Absent counts were not reported and are never guessed.
+#[derive(Clone, Default)]
+pub(super) struct Receipt {
+    /// The prompt was admitted and counted. False means nothing left.
+    pub sent: bool,
+    /// The model the provider says answered.
+    pub model: String,
+    /// All input tokens, including any the provider served from a cache.
+    pub input: Option<u64>,
+    pub cached: Option<u64>,
+    pub output: Option<u64>,
 }
 impl Session<'_> {
-    fn admit(&self, origin: Origin) -> Result<()> {
+    fn admit(&mut self, origin: Origin) -> Result<()> {
         self.active()?;
         crate::native::admit(origin, self.turn)?;
+        self.receipt.sent = true;
         self.active()
     }
     fn reserve(&self, origin: Origin, prompt: Option<&str>) -> Result<u8> {
@@ -217,7 +233,7 @@ impl Session<'_> {
         }
         Ok(())
     }
-    fn identify(&self, name: &Value) -> Result<()> {
+    fn identify(&mut self, name: &Value) -> Result<()> {
         let name = name
             .as_str()
             .filter(|s| {
@@ -227,6 +243,7 @@ impl Session<'_> {
                         .all(|b| b.is_ascii_alphanumeric() || b"-_./:".contains(&b))
             })
             .ok_or("Invalid model label")?;
+        self.receipt.model = name.into();
         if let Output::Stream(tx) = self.output {
             tx.send(Update::Model(self.lane, name.into()))?;
         }
@@ -234,8 +251,15 @@ impl Session<'_> {
     }
     fn text(&mut self, s: &str) -> Result<()> {
         self.active()?;
-        if self.answer.len() + s.len() > 65536 {
-            return Err("Answer exceeded 64 KiB".into());
+        // A development run's reply can carry whole files. A chat cannot.
+        let quiet = matches!(self.output, Output::Quiet);
+        if self.answer.len() + s.len() > if quiet { 1024 * 1024 } else { 65536 } {
+            return Err(if quiet {
+                "Answer exceeded 1 MiB"
+            } else {
+                "Answer exceeded 64 KiB"
+            }
+            .into());
         }
         if !s.is_empty() {
             self.answer.push_str(s);
@@ -279,8 +303,8 @@ impl Client {
         let stdout = child.stdout.take().unwrap();
         let (tx, lines) = mpsc::sync_channel(12);
         std::thread::spawn(move || {
-            for line in BufReader::new(stdout.take(8 * 1024 * 1024)).lines() {
-                let Some(line) = line.ok().filter(|line| line.len() <= 1024 * 1024) else {
+            for line in BufReader::new(stdout.take(64 * 1024 * 1024)).lines() {
+                let Some(line) = line.ok().filter(|line| line.len() <= 4 * 1024 * 1024) else {
                     let _ = tx.send(None);
                     break;
                 };
@@ -409,6 +433,7 @@ impl Route {
             turn: Some(turn),
             timeout: Duration::from_secs(180),
             tokens: (None, None),
+            receipt: Receipt::default(),
             lane,
             output: Output::Stream(tx),
             stop,
@@ -457,14 +482,15 @@ pub(super) fn review_request(
 }
 
 /// One reply for a development run: the same clients, admission and
-/// isolation as a review, with time to write a whole change.
+/// isolation as a review, with time to write a whole change. The receipt
+/// comes back even when the answer does not.
 pub(super) fn consult(
     origin: Origin,
     model: &str,
     prompt: &str,
     stop: &AtomicBool,
-) -> Result<String> {
-    turn(
+) -> (Result<String>, Receipt) {
+    settled(
         origin,
         model,
         Some(prompt),
@@ -482,6 +508,17 @@ fn turn(
     timeout: Duration,
     output: Output,
 ) -> Result<String> {
+    settled(origin, model, prompt, stop, timeout, output).0
+}
+
+fn settled(
+    origin: Origin,
+    model: &str,
+    prompt: Option<&str>,
+    stop: &AtomicBool,
+    timeout: Duration,
+    output: Output,
+) -> (Result<String>, Receipt) {
     let mut s = Session {
         turn: None,
         lane: 0,
@@ -490,16 +527,17 @@ fn turn(
         start: Instant::now(),
         timeout,
         tokens: (None, None),
+        receipt: Receipt::default(),
         answer: String::new(),
     };
-    match origin {
-        Origin::Codex => codex(&mut s, prompt, model)?,
-        Origin::ClaudeCode => claude(&mut s, prompt, model)?,
-        Origin::Gemini => gemini(&mut s, prompt, model)?,
-        _ => return Err("Choose a subscription reviewer".into()),
+    let done = match origin {
+        Origin::Codex => codex(&mut s, prompt, model),
+        Origin::ClaudeCode => claude(&mut s, prompt, model),
+        Origin::Gemini => gemini(&mut s, prompt, model),
+        _ => Err("Choose a subscription reviewer".into()),
     }
-    s.active()?;
-    Ok(s.answer)
+    .and_then(|()| s.active());
+    (done.map(|()| s.answer), s.receipt)
 }
 
 fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
@@ -743,6 +781,16 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     loop {
         let msg = c.next(s)?;
         let event = &msg["event"];
+        // Usage first, so an answer that is refused below still counts.
+        if msg["type"] == "result" {
+            let count = |key: &str| msg["usage"][key].as_u64();
+            s.receipt.output = count("output_tokens");
+            s.receipt.cached = count("cache_read_input_tokens");
+            s.receipt.input = count("input_tokens").map(|n| {
+                n.saturating_add(s.receipt.cached.unwrap_or(0))
+                    .saturating_add(count("cache_creation_input_tokens").unwrap_or(0))
+            });
+        }
         match (msg["type"].as_str(), msg["subtype"].as_str()) {
             (Some("rate_limit_event"), _) => {
                 let info = &msg["rate_limit_info"];
@@ -1174,6 +1222,7 @@ pub fn probe([codex_on, claude_on, google_on]: [bool; 3]) -> Result<[Option<Plan
                 start: Instant::now(),
                 timeout: Duration::from_secs(18),
                 tokens: (None, None),
+                receipt: Receipt::default(),
                 answer: String::new(),
             };
             let result = match origin {

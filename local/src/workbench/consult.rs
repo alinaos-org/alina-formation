@@ -109,10 +109,25 @@ fn parse(text: &str) -> Option<Answer> {
     serde_json::from_str(body.trim()).ok()
 }
 
-fn put(advisor: &Advisor, ask: &Ask, stop: &AtomicBool) -> cycle::Asked {
-    let (origin, model) = route(advisor).map_err(|e| e.to_string())?;
-    let brief = brief(ask).map_err(|e| e.to_string())?;
-    let text = live::consult(origin, model, &brief, stop).map_err(|e| {
+fn put(advisor: &Advisor, ask: &Ask, stop: &AtomicBool) -> cycle::Outcomes {
+    let (origin, model, brief) = match route(advisor).and_then(|(o, m)| Ok((o, m, brief(ask)?))) {
+        Ok(ready) => ready,
+        Err(e) => return (Err(e.to_string()), Exchange::default()),
+    };
+    let (text, receipt) = live::consult(origin, model, &brief, stop);
+    let exchange = Exchange {
+        served: receipt.model,
+        sent: receipt.sent,
+        input_tokens: receipt.input,
+        cached_tokens: receipt.cached,
+        output_tokens: receipt.output,
+        ..Exchange::default()
+    };
+    (settle(text, stop), exchange)
+}
+
+fn settle(text: Result<String>, stop: &AtomicBool) -> cycle::Asked {
+    let text = text.map_err(|e| {
         // A client's failure is Formation's own sentence. Anything else that
         // reached here is not repeated.
         let e = e.to_string();

@@ -22,7 +22,7 @@ use std::{
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 const FINISHED: &str = "This run has finished.";
@@ -74,6 +74,7 @@ struct Memo {
     authors: Vec<Author>,
     attempts: Vec<Attempt>,
     kept: Option<Kept>,
+    exchanges: Vec<Exchange>,
     /// Requests sent to a model. Counted before each one leaves.
     consults: u32,
     /// Who is being asked. Still set after a restart means the worker was
@@ -1168,6 +1169,9 @@ pub(super) fn reply(
 /// Formation's own and never carries the model's text.
 pub(super) type Asked = std::result::Result<Answer, String>;
 
+/// What a request came to, with whatever the client reported about it.
+pub(super) type Outcomes = (Asked, Exchange);
+
 /// Put a waiting run's request to a model through `ask`, then treat what
 /// comes back like any other reply. The request is counted and journaled
 /// before it leaves, so a lost worker leaves a record that the outcome is
@@ -1178,7 +1182,7 @@ pub(super) fn consult(
     id: &str,
     step: i64,
     by: &str,
-    ask: &mut dyn FnMut(&Ask, &AtomicBool) -> Asked,
+    ask: &mut dyn FnMut(&Ask, &AtomicBool) -> Outcomes,
     emit: &mut Emit,
 ) -> Result<RunView> {
     let mut run = load(db, id)?;
@@ -1249,7 +1253,8 @@ pub(super) fn consult(
 
         let (stop, done) = (AtomicBool::new(false), AtomicBool::new(false));
         let space = run.space.clone();
-        let asked = std::thread::scope(|scope| {
+        let started = Instant::now();
+        let (asked, mut exchange) = std::thread::scope(|scope| {
             scope.spawn(|| {
                 while !done.load(Ordering::Acquire) {
                     if halting(&space) {
@@ -1265,9 +1270,21 @@ pub(super) fn consult(
         });
         let halted = stop.load(Ordering::Acquire) || halting(&run.space);
         run.memo.consulting.clear();
+        exchange = Exchange {
+            step,
+            request: request.code().into(),
+            by: by.to_owned(),
+            millis: started.elapsed().as_millis() as u64,
+            used: false,
+            ..exchange
+        };
         let unused = match asked {
             Ok(answer) => {
                 run.asked = true;
+                run.memo.exchanges.push(Exchange {
+                    used: true,
+                    ..exchange.clone()
+                });
                 let reply = Reply {
                     step,
                     by: by.to_owned(),
@@ -1294,6 +1311,7 @@ pub(super) fn consult(
             // Nothing of an unused reply is kept. The request stays open.
             run = load(db, id)?;
             run.memo.consulting.clear();
+            run.memo.exchanges.push(exchange);
             save(db, &mut run, Some((did, &note)), emit)?;
         }
         if halted {
@@ -1396,6 +1414,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         results,
         opinions: run.memo.opinions,
         authors: run.memo.authors,
+        exchanges: run.memo.exchanges,
         attempts: run.memo.attempts,
         files: kept.as_ref().map(|k| k.files.clone()).unwrap_or_default(),
         patch_sha256: kept.as_ref().map(|k| k.sha256.clone()).unwrap_or_default(),

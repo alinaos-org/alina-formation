@@ -685,6 +685,9 @@ pub struct Bundle {
     pub opinions: Vec<Opinion>,
     /// Who answered each request.
     pub authors: Vec<Author>,
+    /// Every request Formation sent to a model, including unusable ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exchanges: Vec<Exchange>,
     /// Every proposed change, including those that did not stand.
     pub attempts: Vec<Attempt>,
     pub journal: Vec<Step>,
@@ -739,6 +742,31 @@ pub struct Author {
     /// the word of whoever sent the reply.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub asked: bool,
+}
+
+/// One request to a model and what came of it, usable or not. Counts are the
+/// provider's own report. An absent count was not reported.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Exchange {
+    pub step: i64,
+    pub request: String,
+    /// The advisor asked, as recorded beside its reply.
+    pub by: String,
+    /// The model the provider says answered. Empty when it never said.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub served: String,
+    /// The request left for the provider and counts against its limits.
+    pub sent: bool,
+    /// The run accepted the reply. Acceptance is not verification.
+    pub used: bool,
+    /// All input tokens, including those the provider read from a cache.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_tokens: Option<u64>,
+    pub millis: u64,
 }
 
 /// Ceilings for one check and everything it starts.
