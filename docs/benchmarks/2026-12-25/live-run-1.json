@@ -1,0 +1,471 @@
+{
+  "schema": "formation.live-run/1",
+  "label": "live",
+  "date_local": "2026-12-25",
+  "worker": "4mbpksw8r0rjbhwj04w9shahvp4jfjx5-formation-local-0.1.0",
+  "runner_digest": "c0865072879aec7ecc012fcb5633d179d253d53b7ea8510bcd4ba7edab41e617",
+  "base_commit": "e1274c9299a1e7ee27bd02678b9d6fcdbc638861",
+  "goal": "Include the development workbench in the support summary. `formation-local --support` describes only the conversation library today, so a problem with development runs leaves no trace in it. Add a `workbench` object that says whether the workbench ledger is missing, needs private permissions, is older or newer than this build expects, or is ready. When it is ready, include aggregate counts of linked projects, private copies, saved runners and development runs by state. Read the ledger without creating, migrating or changing it. Names, goals, paths and identifiers must never appear. The existing fields keep their meaning.",
+  "state": "verified",
+  "stage": "prepare",
+  "simulated": false,
+  "ended": "The run finished.",
+  "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "claude-haiku-5-5"
+  },
+  "route": "Claude Code subscription client, included usage only",
+  "requests_admitted": {
+    "claude_code": 5
+  },
+  "clients_paused_by_a_warning": [],
+  "exchanges": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "input_tokens": 14565,
+      "cached_tokens": 649,
+      "output_tokens": 451,
+      "millis": 3604
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "input_tokens": 143619,
+      "cached_tokens": 1450,
+      "output_tokens": 21082,
+      "millis": 123524
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "input_tokens": 147034,
+      "cached_tokens": 1450,
+      "output_tokens": 16583,
+      "millis": 92437
+    },
+    {
+      "step": 4,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "input_tokens": 147072,
+      "cached_tokens": 1450,
+      "output_tokens": 11487,
+      "millis": 65183
+    },
+    {
+      "step": 5,
+      "request": "review",
+      "by": "Claude Code claude-haiku-5-5",
+      "served": "claude-haiku-5-5",
+      "sent": true,
+      "used": true,
+      "input_tokens": 14312,
+      "cached_tokens": 649,
+      "output_tokens": 3333,
+      "millis": 15617
+    }
+  ],
+  "authors": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 4,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 5,
+      "request": "review",
+      "by": "Claude Code claude-haiku-5-5",
+      "asked": true
+    }
+  ],
+  "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "The support summary gains a `workbench` object with `expected_schema`, `database` and `totals`, which reports the ledger's state and, only when ready, private-free aggregate counts, read without creating, migrating or changing the ledger, while the existing fields keep their meaning.",
+    "expect": [
+      {
+        "check": "worker-tests",
+        "before": "fails"
+      },
+      {
+        "check": "worker-lint",
+        "before": "passes"
+      },
+      {
+        "check": "worker-format",
+        "before": "passes"
+      }
+    ],
+    "tests": [
+      {
+        "edit": "write",
+        "path": "local/tests/support_workbench.rs",
+        "text": "//! Acceptance tests for the workbench part of `--support`. Synthetic data only.\nuse rusqlite::{Connection, params};\nuse serde_json::{Value, json};\nuse std::{\n    fs,\n    io::Write,\n    iter::repeat_n,\n    os::unix::fs::{PermissionsExt, symlink},\n    path::{Path, PathBuf},\n    process::{Command, Stdio},\n};\n\nconst MARKER: &str = \"PRIVATE_MARKER_never_in_diagnostics\";\nconst RUNS: [(&str, usize); 4] = [\n    (\"working\", 1),\n    (\"waiting\", 2),\n    (\"stopped\", 3),\n    (\"verified\", 4),\n];\n\nstruct Home(PathBuf);\n\nimpl Home {\n    fn new(name: &str) -> Self {\n        let id = std::process::id();\n        let dir = format!(\"formation-{name}-{id}-{MARKER}\");\n        let path = std::env::temp_dir().join(dir);\n        let _ = fs::remove_dir_all(&path);\n        fs::create_dir_all(&path).unwrap();\n        Self(path)\n    }\n\n    fn root(&self) -> PathBuf {\n        self.0.join(\"data/formation\")\n    }\n\n    fn ledger(&self) -> PathBuf {\n        self.root().join(\"workbench.sqlite3\")\n    }\n\n    fn worker(&self, args: &[&str], input: &str) -> Vec<u8> {\n        let mut child = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n            .args(args)\n            .env_clear()\n            .env(\"HOME\", &self.0)\n            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n            .stdin(Stdio::piped())\n            .stdout(Stdio::piped())\n            .stderr(Stdio::piped())\n            .spawn()\n            .unwrap();\n        let mut stdin = child.stdin.take().unwrap();\n        stdin.write_all(input.as_bytes()).unwrap();\n        drop(stdin);\n        let output = child.wait_with_output().unwrap();\n        assert!(output.status.success(), \"{args:?} failed\");\n        output.stdout\n    }\n\n    /// The parsed summary, after checking that nothing private is in it.\n    fn support(&self) -> Value {\n        let bytes = self.worker(&[\"--support\"], \"\");\n        let text = String::from_utf8(bytes).unwrap();\n        for secret in [MARKER, \"cccccccc\", \"dddddddd\", \"00000000\"] {\n            assert!(!text.contains(secret), \"{text}\");\n        }\n        serde_json::from_str(&text).unwrap()\n    }\n}\n\nimpl Drop for Home {\n    fn drop(&mut self) {\n        let _ = fs::remove_dir_all(&self.0);\n    }\n}\n\nfn chmod(path: &Path, mode: u32) {\n    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();\n}\n\n/// A current ledger, written by the workbench itself.\nfn current_ledger(home: &Home) -> Connection {\n    let request = r#\"{\"v\":1,\"action\":{\"action\":\"projects\"}}\"#;\n    home.worker(&[\"--workbench\"], request);\n    Connection::open(home.ledger()).unwrap()\n}\n\nfn version(db: &Connection) -> i64 {\n    let query = \"PRAGMA user_version\";\n    db.query_row(query, [], |r| r.get(0)).unwrap()\n}\n\nfn fill(db: &Connection) {\n    let root = format!(\"/{MARKER}\");\n    let identity = \"c\".repeat(40);\n    let link = \"INSERT INTO links VALUES(?,?,?,0)\";\n    for project in [1, 2] {\n        db.execute(link, params![project, root, identity]).unwrap();\n    }\n    let space = \"INSERT INTO spaces VALUES(?1,1,?2,?2,?2,?2,0)\";\n    let run = \"INSERT INTO runs(id,project,space,goal,policy,state,stage,memo,created,updated)\n        VALUES(?1,1,?1,?2,?2,?3,?2,?2,0,0)\";\n    let states = RUNS.iter().flat_map(|&(s, n)| repeat_n(s, n));\n    for (n, state) in states.enumerate() {\n        let id = format!(\"{n:032x}\");\n        db.execute(space, params![id, MARKER]).unwrap();\n        db.execute(run, params![id, MARKER, state]).unwrap();\n    }\n    // One copy that no run owns.\n    let spare = format!(\"{:032x}\", 99);\n    db.execute(space, params![spare, MARKER]).unwrap();\n    let runner = \"INSERT INTO runners VALUES(1,1,?,?,0)\";\n    let digest = \"d\".repeat(64);\n    db.execute(runner, params![digest, MARKER]).unwrap();\n}\n\n/// Asserts a ledger state that carries no counts.\nfn expect(home: &Home, state: &str) -> Value {\n    let summary = home.support();\n    assert_eq!(summary[\"workbench\"][\"database\"], state);\n    assert_eq!(summary[\"workbench\"][\"totals\"], Value::Null);\n    summary\n}\n\n#[test]\nfn an_absent_ledger_is_never_created_and_a_broken_one_stays_apart() {\n    let home = Home::new(\"missing\");\n    expect(&home, \"missing\");\n    assert!(!home.0.join(\"data\").exists());\n    let history = r#\"{\"v\":1,\"command\":{\"op\":\"history\",\"id\":null}}\"#;\n    home.worker(&[], history);\n    let summary = expect(&home, \"missing\");\n    assert!(!home.ledger().exists());\n    assert_eq!(summary.as_object().unwrap().len(), 8);\n    assert_eq!(summary[\"format\"], \"formation-support/v1\");\n    assert_eq!(summary[\"database\"], \"ready\");\n    assert_eq!(summary[\"totals\"][\"projects\"], 1);\n\n    fs::write(home.ledger(), [7u8; 512]).unwrap();\n    chmod(&home.ledger(), 0o600);\n    let summary = home.support();\n    let state = summary[\"workbench\"][\"database\"].as_str().unwrap();\n    assert_ne!(state, \"ready\");\n    assert_ne!(state, \"missing\");\n    assert_eq!(summary[\"workbench\"][\"totals\"], Value::Null);\n    assert_eq!(summary[\"database\"], \"ready\");\n    assert_eq!(summary[\"totals\"][\"projects\"], 1);\n    assert_eq!(fs::read(home.ledger()).unwrap(), [7u8; 512]);\n}\n\n#[test]\nfn a_ready_ledger_is_counted_without_being_changed() {\n    let home = Home::new(\"ready\");\n    let db = current_ledger(&home);\n    // The writer stays open, so the newest rows are still in its log.\n    fill(&db);\n    let wal = home.root().join(\"workbench.sqlite3-wal\");\n    let bytes = || [home.ledger(), wal.clone()].map(|p| fs::read(p).unwrap());\n    let before = bytes();\n    let summary = home.support();\n    let expected = json!({\n        \"expected_schema\": version(&db),\n        \"database\": \"ready\",\n        \"totals\": {\n            \"linked_projects\": 2,\n            \"private_copies\": 11,\n            \"saved_runners\": 1,\n            \"runs\": {\n                \"working\": 1,\n                \"waiting\": 2,\n                \"stopped\": 3,\n                \"verified\": 4,\n                \"unverified\": 0,\n            },\n        },\n    });\n    assert_eq!(summary[\"workbench\"], expected);\n    assert_eq!(summary[\"database\"], \"missing\");\n    assert_eq!(summary[\"totals\"], Value::Null);\n    assert!(bytes() == before, \"the ledger changed\");\n}\n\n#[test]\nfn other_ledger_states_are_named_and_left_alone() {\n    let home = Home::new(\"states\");\n    let db = current_ledger(&home);\n    let current = version(&db);\n    for (set, state) in [(current - 1, \"older_schema\"), (99, \"newer_schema\")] {\n        let sql = format!(\"PRAGMA user_version={set}\");\n        db.execute_batch(&sql).unwrap();\n        expect(&home, state);\n        assert_eq!(version(&db), set);\n    }\n    drop(db);\n\n    let private = \"private_directory_required\";\n    chmod(&home.ledger(), 0o644);\n    expect(&home, private);\n    chmod(&home.ledger(), 0o600);\n\n    let moved = home.root().join(\"ledger.real\");\n    fs::rename(home.ledger(), &moved).unwrap();\n    symlink(&moved, home.ledger()).unwrap();\n    expect(&home, private);\n\n    chmod(&home.root(), 0o755);\n    let summary = expect(&home, private);\n    assert_eq!(summary[\"database\"], private);\n    chmod(&home.root(), 0o700);\n}\n"
+      }
+    ],
+    "protect": [
+      "local/Cargo.toml",
+      "local/Cargo.lock"
+    ]
+  },
+  "criteria_digest": "71e819eedf86d50c72af18da791a6119d7686434e9f97d97a31c946a0225e542",
+  "table": [
+    {
+      "check": "worker-tests",
+      "expected_before": "fails",
+      "before": "failed",
+      "after": "passed",
+      "before_millis": 47580,
+      "after_millis": 10844,
+      "before_result": 1,
+      "after_result": 4
+    },
+    {
+      "check": "worker-lint",
+      "expected_before": "passes",
+      "before": "passed",
+      "after": "passed",
+      "before_millis": 18199,
+      "after_millis": 5095,
+      "before_result": 2,
+      "after_result": 5
+    },
+    {
+      "check": "worker-format",
+      "expected_before": "passes",
+      "before": "passed",
+      "after": "passed",
+      "before_millis": 543,
+      "after_millis": 626,
+      "before_result": 3,
+      "after_result": 6
+    }
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-sonnet-5-6",
+      "summary": "",
+      "standing": "refused",
+      "reason": "Describe the change in one plain line of at most 200 characters.",
+      "table": []
+    },
+    {
+      "attempt": 2,
+      "by": "Claude Code claude-sonnet-5-6",
+      "summary": "Add a read-only workbench object to the support summary; the ledger version is repeated in support.rs, and scripts/check_support.py still needs the new key.",
+      "checkpoint": "bd4a2c7ab4b09753e895c699d2a48af9b279b4ee",
+      "standing": "verified",
+      "reason": "Every frozen check passes.",
+      "table": [
+        {
+          "check": "worker-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 47580,
+          "after_millis": 10844,
+          "before_result": 1,
+          "after_result": 4
+        },
+        {
+          "check": "worker-lint",
+          "expected_before": "passes",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 18199,
+          "after_millis": 5095,
+          "before_result": 2,
+          "after_result": 5
+        },
+        {
+          "check": "worker-format",
+          "expected_before": "passes",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 543,
+          "after_millis": 626,
+          "before_result": 3,
+          "after_result": 6
+        }
+      ]
+    }
+  ],
+  "opinions": [
+    {
+      "attempt": 2,
+      "by": "Claude Code claude-haiku-5-5",
+      "verdict": "accept",
+      "findings": [
+        "The patch adds a `workbench` object that reports missing, private-permission, older-schema, newer-schema, and ready states, returns counts only when ready, and reads the ledger through the same barrier and read-only connection used for the chats database, so the goal and the listed criteria are met.",
+        "Two residual risks are not covered by the tests: a read-only open of a WAL ledger with no -shm file is never exercised, and LEDGER_SCHEMA is a hand-kept copy of the workbench version that only the tests guard against drift."
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "seq": 1,
+      "stage": "understand",
+      "summary": "Recorded the goal.",
+      "at": 1798264690
+    },
+    {
+      "seq": 2,
+      "stage": "inspect",
+      "summary": "Opened a private copy of commit e1274c9299a1 with 783 files. The owner's runner grants 3 checks.",
+      "at": 1798264690
+    },
+    {
+      "seq": 3,
+      "stage": "evidence",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+      "at": 1798264690
+    },
+    {
+      "seq": 4,
+      "stage": "evidence",
+      "summary": "Read 12 files as evidence.",
+      "at": 1798264693
+    },
+    {
+      "seq": 5,
+      "stage": "criteria",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+      "at": 1798264693
+    },
+    {
+      "seq": 6,
+      "stage": "criteria",
+      "summary": "Froze the acceptance criteria, digest 71e819eedf86.",
+      "at": 1798264817
+    },
+    {
+      "seq": 7,
+      "stage": "criteria",
+      "summary": "Before the change, check worker-tests failed.",
+      "at": 1798264865
+    },
+    {
+      "seq": 8,
+      "stage": "criteria",
+      "summary": "Before the change, check worker-lint passed.",
+      "at": 1798264883
+    },
+    {
+      "seq": 9,
+      "stage": "criteria",
+      "summary": "Before the change, check worker-format passed.",
+      "at": 1798264884
+    },
+    {
+      "seq": 10,
+      "stage": "criteria",
+      "summary": "Before the change, 2 of 3 checks passed, as the criteria expect.",
+      "at": 1798264884
+    },
+    {
+      "seq": 11,
+      "stage": "criteria",
+      "summary": "Asked for a change, attempt 1 of 3.",
+      "at": 1798264884
+    },
+    {
+      "seq": 12,
+      "stage": "propose",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+      "at": 1798264884
+    },
+    {
+      "seq": 13,
+      "stage": "propose",
+      "summary": "Refused attempt 1. Describe the change in one plain line of at most 200 characters.",
+      "at": 1798264976
+    },
+    {
+      "seq": 14,
+      "stage": "correct",
+      "summary": "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "at": 1798264976
+    },
+    {
+      "seq": 15,
+      "stage": "propose",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 4 of 8.",
+      "at": 1798264976
+    },
+    {
+      "seq": 16,
+      "stage": "propose",
+      "summary": "Accepted attempt 2 for checking. It changes 1 file.",
+      "at": 1798265042
+    },
+    {
+      "seq": 17,
+      "stage": "apply",
+      "summary": "Applied attempt 2 as checkpoint 2.",
+      "at": 1798265042
+    },
+    {
+      "seq": 18,
+      "stage": "test",
+      "summary": "After the change, check worker-tests passed.",
+      "at": 1798265053
+    },
+    {
+      "seq": 19,
+      "stage": "test",
+      "summary": "After the change, check worker-lint passed.",
+      "at": 1798265059
+    },
+    {
+      "seq": 20,
+      "stage": "test",
+      "summary": "After the change, check worker-format passed.",
+      "at": 1798265060
+    },
+    {
+      "seq": 21,
+      "stage": "test",
+      "summary": "After the change, 3 of 3 checks passed.",
+      "at": 1798265060
+    },
+    {
+      "seq": 22,
+      "stage": "evaluate",
+      "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+      "at": 1798265060
+    },
+    {
+      "seq": 23,
+      "stage": "evaluate",
+      "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 5 of 8.",
+      "at": 1798265060
+    },
+    {
+      "seq": 24,
+      "stage": "evaluate",
+      "summary": "An independent reviewer accepted the change.",
+      "at": 1798265075
+    },
+    {
+      "seq": 25,
+      "stage": "defects",
+      "summary": "Found no regressions or defects.",
+      "at": 1798265075
+    },
+    {
+      "seq": 26,
+      "stage": "compare",
+      "summary": "Before the change 2 of 3 checks passed. After it 3 of 3 passed.",
+      "at": 1798265075
+    },
+    {
+      "seq": 27,
+      "stage": "preserve",
+      "summary": "Preserved a patch of 2 files, digest 1f73b9f12abb.",
+      "at": 1798265075
+    },
+    {
+      "seq": 28,
+      "stage": "prepare",
+      "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+      "at": 1798265075
+    }
+  ],
+  "results": [
+    {
+      "check": "worker-tests",
+      "checkpoint": "95d45a2e7f5b",
+      "outcome": "failed",
+      "reason": "Failed with exit code 101 after 47 seconds.",
+      "output_tail": "ests\ntest fixture_request_forbids_implicit_permission_and_tool_access ... ok\ntest distinguish_a_refusal_even_with_usage ... ok\ntest reject_duplicate_reordered_unrelated_and_unsupported_events ... ok\ntest no_partial_answer_on_disconnect_stop_or_provider_failure ... ok\ntest text_can_complete_without_reconcilable_usage ... ok\ntest completion_matches_fragments_and_charges_reasoning_only_once ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n     Running tests/stage_progress.rs (/cache/target/debug/deps/stage_progress-aa4971beb51c0259)\n\nrunning 8 tests\ntest bench::tests::rules_cover_a_path_and_everything_beneath_it ... ok\ntest every_stage_says_how_far_along_it_is ... ok\ntest bench::tests::paths_stay_inside_the_copy ... ok\ntest bench::tests::outcomes_round_trip_through_their_codes ... ok\ntest bench::tests::criteria_and_policy_are_bounded ... ok\ntest bench::tests::runners_name_whole_store_paths_and_bare_programs ... ok\ntest bench::tests::unknown_fields_and_edits_are_refused ... ok\ntest bench::tests::changes_are_bounded_and_unambiguous ... ok\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/support_workbench.rs (/cache/target/debug/deps/support_workbench-99c0f7b43a9b25c3)\n\nrunning 3 tests\ntest an_absent_ledger_is_never_created_and_a_broken_one_stays_apart ... FAILED\ntest other_ledger_states_are_named_and_left_alone ... FAILED\ntest a_ready_ledger_is_counted_without_being_changed ... FAILED\n\nfailures:\n\n---- an_absent_ledger_is_never_created_and_a_broken_one_stays_apart stdout ----\n\nthread 'an_absent_ledger_is_never_created_and_a_broken_one_stays_apart' (1764) panicked at tests/support_workbench.rs:120:5:\nassertion `left == right` failed\n  left: Null\n right: \"missing\"\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- other_ledger_states_are_named_and_left_alone stdout ----\n\nthread 'other_ledger_states_are_named_and_left_alone' (1765) panicked at tests/support_workbench.rs:120:5:\nassertion `left == right` failed\n  left: Null\n right: \"older_schema\"\n\n---- a_ready_ledger_is_counted_without_being_changed stdout ----\n\nthread 'a_ready_ledger_is_counted_without_being_changed' (1763) panicked at tests/support_workbench.rs:177:5:\nassertion `left == right` failed\n  left: Null\n right: Object {\"database\": String(\"ready\"), \"expected_schema\": Number(3), \"totals\": Object {\"linked_projects\": Number(2), \"private_copies\": Number(11), \"runs\": Object {\"stopped\": Number(3), \"unverified\": Number(0), \"verified\": Number(4), \"waiting\": Number(2), \"working\": Number(1)}, \"saved_runners\": Number(1)}}\n\n\nfailures:\n    a_ready_ledger_is_counted_without_being_changed\n    an_absent_ledger_is_never_created_and_a_broken_one_stays_apart\n    other_ledger_states_are_named_and_left_alone\n\ntest result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s\n\nerror: test failed, to rerun pass `--test support_workbench`\n"
+    },
+    {
+      "check": "worker-lint",
+      "checkpoint": "95d45a2e7f5b",
+      "outcome": "passed",
+      "reason": "Passed in 18 seconds.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-format",
+      "checkpoint": "95d45a2e7f5b",
+      "outcome": "passed",
+      "reason": "Passed in under a second.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-tests",
+      "checkpoint": "bd4a2c7ab4b0",
+      "outcome": "passed",
+      "reason": "Passed in 10 seconds.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-lint",
+      "checkpoint": "bd4a2c7ab4b0",
+      "outcome": "passed",
+      "reason": "Passed in 5 seconds.",
+      "output_tail": ""
+    },
+    {
+      "check": "worker-format",
+      "checkpoint": "bd4a2c7ab4b0",
+      "outcome": "passed",
+      "reason": "Passed in under a second.",
+      "output_tail": ""
+    }
+  ],
+  "patch_sha256": "1f73b9f12abb9b3f4ce0b3ffb56a5401ded1f2d8c9a426984468946a9d74917c",
+  "files": [
+    {
+      "status": "M",
+      "path": "local/src/support.rs"
+    },
+    {
+      "status": "A",
+      "path": "local/tests/support_workbench.rs"
+    }
+  ],
+  "wall_seconds": 387,
+  "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+  },
+  "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply."
+}
