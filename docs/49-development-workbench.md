@@ -175,7 +175,7 @@ Formation inspected the code, froze the criteria, applied the change, built and 
 
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
 
-1. Put the key in a file that only you can read, by itself on one line. Formation asks for the path and never for the key.
+1. Put the key in a file that only you can read, by itself on one line. Formation asks for the path and never for the key. If the key is already one entry of a private settings file, give `/full/path#NAME` instead of making a copy.
 2. Press Ctrl B in the run window. Choose the provider, enter the path and set a monthly ceiling.
 3. Press Ctrl Shift B to turn it on. The account's models then appear among the choices for who answers and who reviews.
 

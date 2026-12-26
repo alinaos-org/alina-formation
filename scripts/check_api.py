@@ -224,6 +224,17 @@ def test(home, port):
     (home / "two.key").write_text("synthetic-one\nsynthetic-two\n")
     (home / "two.key").chmod(0o600)
     save("openai", key=home / "two.key", needle="one key")
+    # One named entry of a private settings file is enough. No copy is needed.
+    shared = home / "shared.env"
+    shared.write_text(
+        f"OTHER_KEY=other-SENTINEL\nexport OPENAI_API_KEY='{KEYS['openai']}'\nOPENAI_API_KEY_OLD=old-SENTINEL\n"
+        "TWICE=synthetic-one\nTWICE=synthetic-two\n"
+    )
+    save("openai", key=f"{shared}#OPENAI_API_KEY", needle="private file")
+    shared.chmod(0o600)
+    for name in ("MISSING", "TWICE", "OPENAI_API"):
+        save("openai", key=f"{shared}#{name}", needle="exactly once")
+    save("openai", key=shared, needle="one key")
     save("anthropic")
     save("openai")
     refuse(
@@ -305,9 +316,11 @@ def test(home, port):
     assert not failed(view, A, "Anthropic API is paused.")["sent"]
     # The other route was not tried in its place.
     assert len(seen) == before and accounts()["openai"]["blocked"]
-    save("openai")
+    save("openai", key=f"{shared}#OPENAI_API_KEY")
     save("anthropic")
     assert "blocked" not in accounts()["openai"]
+    refused(O, 429, {"code": "slow_down"}, "busy or rate limited")
+    assert seen[-1]["headers"]["authorization"] == f"Bearer {KEYS['openai']}"
 
     # ---- An unknown outcome keeps its whole hold: a dropped stream, a
     # timeout, a server error, a stop and a lost worker.

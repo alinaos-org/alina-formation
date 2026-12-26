@@ -26,7 +26,10 @@ impl Accounts {
             e
         };
         Self {
-            key_file: field("Full path of a private key file…", "Key file"),
+            key_file: field(
+                "Full path of a private key file, or /path#NAME for one entry…",
+                "Key file",
+            ),
             monthly: field("Most to spend in a month, in USD…", "Monthly ceiling"),
             list: Vec::new(),
             priced: String::new(),

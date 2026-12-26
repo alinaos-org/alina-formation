@@ -1,6 +1,7 @@
 """One live development run: real models answer, Formation does the rest.
 
-Formation asks the owner's signed-in Claude Code client for every reply. This
+Formation asks the owner's signed-in Claude Code client, or an API account the
+owner chose for this run, for every reply. This
 script stands in for the owner. It makes a disposable profile and clone, links
 the clone, grants the runner, sets the subscription limits, starts one run and
 sends `consult`. It writes no reply, repairs none and never answers for a
@@ -10,8 +11,13 @@ The conversation library and the workbench ledger are disposable. Only the
 managed Claude profile is real. It is mounted at its usual place in a private
 mount namespace, so its sign-in is used where it is and copied nowhere.
 
-This spends included subscription usage. It never runs without --live, and it
+This spends included subscription usage, and API credit when a route is named
+anthropic_api or openai_api. Formation reads the key itself from the place given
+by --key and holds each request against --ceiling. This script never opens it.
+It never runs without --live, and it
 is not part of any test suite.
+
+A model is NAME for Claude Code or ROUTE:NAME for an API account.
 
 Usage:
     nix build .#local-worker -o result-live-worker
@@ -59,6 +65,11 @@ def enter(home):
     ).returncode
 
 
+def advisor(name):
+    client, _, model = name.rpartition(":")
+    return {"client": client or "claude", "model": model}
+
+
 def live(home, options):
     started = time.monotonic()
     env = {
@@ -99,6 +110,21 @@ def live(home, options):
         [(project,)] = db.execute("SELECT id FROM projects WHERE name='Formation'")
 
     formation = Formation(worker, env)
+    accounts = {a["provider"]: a for a in formation.ask(action="accounts")["accounts"]}
+    for place in options.key:
+        provider, _, path = place.partition("=")
+        formation.ask(
+            action="save_account",
+            provider=provider,
+            previous=accounts[provider]["revision"],
+            enabled=True,
+            key_file=path,
+            monthly=options.ceiling,
+        )
+    if options.key:
+        limits = main(op="limits", project=project)
+        caps = {"profile": options.ceiling, "project": options.ceiling, "comparison": "0"}
+        main(op="set_limits", project=project, revision=limits["revision"], caps=caps)
     formation.ask(action="link", project=project, root=str(clone))
     runner = json.loads(Path(options.runner).read_text())
     grant = formation.ask(action="save_runner", project=project, previous=0, runner=runner)
@@ -111,8 +137,7 @@ def live(home, options):
         policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow},
     )
     run = view["id"]
-    proposer = {"client": "claude", "model": options.proposer}
-    reviewer = {"client": "claude", "model": options.reviewer}
+    proposer, reviewer = advisor(options.proposer), advisor(options.reviewer)
     ended, unusable = "", 0
     while view["state"] == "waiting":
         if view["consults"] >= options.consults:
@@ -167,7 +192,11 @@ def live(home, options):
         "simulated": bundle["simulated"],
         "ended": ended or "The run finished.",
         "models": {"proposer": options.proposer, "reviewer": options.reviewer},
-        "route": "Claude Code subscription client, included usage only",
+        "routes": sorted({advisor(options.proposer)["client"], advisor(options.reviewer)["client"]}),
+        "accounts": [
+            {k: a[k] for k in ("provider", "monthly", "spent", "held", "requests") if k in a}
+            for a in formation.ask(action="accounts")["accounts"]
+        ],
         "requests_admitted": starts,
         "clients_paused_by_a_warning": blocked,
         "exchanges": bundle["exchanges"],
@@ -221,6 +250,8 @@ if __name__ == "__main__":
     parser.add_argument("--goal-file", required=True)
     parser.add_argument("--proposer", required=True)
     parser.add_argument("--reviewer", required=True)
+    parser.add_argument("--key", action="append", default=[], help="PROVIDER=/full/path or PROVIDER=/full/path#NAME")
+    parser.add_argument("--ceiling", default="2", help="US dollars for each API account and for the day")
     parser.add_argument("--consults", type=int, required=True)
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--allow", action="append", default=[])

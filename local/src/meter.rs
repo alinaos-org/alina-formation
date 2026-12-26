@@ -264,11 +264,29 @@ pub fn save(
     list(&mut db)
 }
 
+/// A key's place is a file that holds only the key, or one named entry of a
+/// private settings file, written `/full/path#NAME`.
+fn place(text: &str) -> (&str, Option<&str>) {
+    match text.rsplit_once('#') {
+        Some((path, name))
+            if name.starts_with(|c: char| c.is_ascii_uppercase())
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_') =>
+        {
+            (path, Some(name))
+        }
+        _ => (text, None),
+    }
+}
+
 /// Read a key for the one request that needs it. No error repeats any of it.
-pub fn key(path: &str) -> Result<String> {
+/// From a settings file only the named entry is kept.
+pub fn key(text: &str) -> Result<String> {
     const WHERE: &str =
         "The API key file must be a full path to a private file you own, readable by you alone.";
-    if !Path::new(path).is_absolute() || path.len() > 4096 || path.chars().any(hidden) {
+    let (path, name) = place(text);
+    if !Path::new(path).is_absolute() || text.len() > 4096 || text.chars().any(hidden) {
         return Err(WHERE.into());
     }
     let file = fs::OpenOptions::new()
@@ -281,12 +299,33 @@ pub fn key(path: &str) -> Result<String> {
         return Err(WHERE.into());
     }
     let mut text = String::new();
-    file.take(1024)
+    file.take(if name.is_some() { 256 * 1024 } else { 1024 })
         .read_to_string(&mut text)
         .map_err(|_| WHERE)?;
-    let key = text.trim();
+    let key = match name {
+        None => text.trim(),
+        Some(name) => {
+            let mut found = text.lines().filter_map(|line| {
+                let line = line.trim();
+                let line = line.strip_prefix("export ").unwrap_or(line);
+                line.strip_prefix(name)?.strip_prefix('=')
+            });
+            let (Some(value), None) = (found.next(), found.next()) else {
+                return Err("The settings file must have that entry exactly once.".into());
+            };
+            ['"', '\'']
+                .iter()
+                .find_map(|q| value.strip_prefix(*q)?.strip_suffix(*q))
+                .unwrap_or(value)
+        }
+    };
     if !(8..=512).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err("The API key file must hold one key and nothing else.".into());
+        return Err(if name.is_some() {
+            "That entry must hold one key and nothing else."
+        } else {
+            "The API key file must hold one key and nothing else."
+        }
+        .into());
     }
     Ok(key.to_owned())
 }
