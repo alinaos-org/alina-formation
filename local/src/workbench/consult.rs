@@ -56,7 +56,7 @@ SHAPE
         .into(),
         Ask::Criteria { .. } => format!(
             "TASK
-Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. Each test is a whole file. `protect` lists further paths that no later change may touch. Do not implement the goal.
+Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. Each test is a whole file. `protect` lists further paths that no later change may touch. Do not implement the goal. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria did not hold.
 SHAPE
 {{\"answer\":\"criteria\",\"criteria\":{{\"schema\":\"{CRITERIA_SCHEMA}\",\"statement\":\"one plain sentence\",\"expect\":[{{\"check\":\"name\",\"before\":\"fails\"}}],\"tests\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}],\"protect\":[]}}}}
 "
@@ -256,6 +256,7 @@ mod tests {
                 goal: goal.clone(),
                 evidence: vec![],
                 checks: vec![],
+                feedback: vec![],
             },
             Ask::Change {
                 goal: goal.clone(),

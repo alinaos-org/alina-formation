@@ -504,6 +504,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 goal: run.goal.clone(),
                 evidence,
                 checks,
+                feedback: vec![],
             });
             run.memo.step += 1;
             run.stage = Stage::Criteria;
@@ -843,7 +844,22 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
                         Before::Any => false,
                     });
                     if let Some(row) = wrong {
-                        // The criteria do not measure what they claim.
+                        // The criteria do not measure what they claim. The
+                        // output says why, so a second set need not guess.
+                        let surprise = Feedback {
+                            kind: "check".into(),
+                            name: row.check.clone(),
+                            detail: match row.expected_before {
+                                Before::Passes => "You said this check passes before the change. With your tests added it did not.",
+                                _ => "You said this check fails before the change. With your tests added it did not fail.",
+                            }
+                            .into(),
+                            output: row
+                                .before_result
+                                .and_then(|id| runner::record(db, id).ok())
+                                .map(|r| tail(&r.output, 4096))
+                                .unwrap_or_default(),
+                        };
                         let mut note = format!(
                             "The criteria did not hold before the change. Check {} {}.",
                             row.check,
@@ -867,6 +883,7 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
                                 goal: run.goal.clone(),
                                 evidence: run.memo.evidence.clone(),
                                 checks,
+                                feedback: vec![surprise],
                             };
                             ask(&mut run, Stage::Criteria, request);
                         }

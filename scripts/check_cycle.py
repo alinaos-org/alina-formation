@@ -465,6 +465,9 @@ def test(home):
     )
     assert view["state"] == "waiting" and view["stage"] == "criteria" and view["step"] == step + 1, view
     assert "criteria" not in view and view["table"] == [], view
+    # The next request says what happened, with the check's own output.
+    [why] = view["ask"]["feedback"]
+    assert why["name"] == "unit" and "did not" in why["detail"] and "FAILED" in why["output"], why
     assert any("did not hold before the change. Check unit failed." in s["say"] for s in stages), stages
     assert ask(env, action="patch", space=view["space"])["files"] == [], "unfrozen tests stayed in the copy"
     step += 1

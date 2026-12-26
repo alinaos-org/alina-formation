@@ -515,6 +515,9 @@ pub enum Ask {
         goal: String,
         evidence: Vec<Excerpt>,
         checks: Vec<Granted>,
+        /// Why an earlier set did not hold on the original.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        feedback: Vec<Feedback>,
     },
     Change {
         goal: String,
