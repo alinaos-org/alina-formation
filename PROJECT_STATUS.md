@@ -25,7 +25,7 @@ Branch `development/claude-self-hosting`. These commits are local. `origin` is a
 | Live | Claude Code subscription | Anthropic | claude-sonnet-5-6 | Run 1, change, accepted | 147,072 | 11,487 | Included |
 | Live | Claude Code subscription | Anthropic | claude-haiku-5-5 | Run 1, review | 14,312 | 3,333 | Included |
 
-No metered API call has been made. The first one waits for the owner to say how much monthly credit each provider gives and where each key is kept. Every other result below is synthetic.
+No metered API call has been made. On 2026-12-26 the owner said each provider gives $200 of credit a month and approved as many calls as the work needs. Formation starts with a $2 ceiling for each provider. The first call waits for the owner to choose which stored keys Formation may use. Every other result below is synthetic.
 
 | Check | Result |
 |---|---|
@@ -566,7 +566,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 
 ## Resume here
 
-Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. The next item needs the owner: the monthly credit for each API provider and the path of each key file. Then make one small live call to each provider. Until then, continue with subscription and offline work.
+Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. The next item needs the owner: which stored key Formation may use for each API provider. Then make one small live call to each provider. Until then, continue with subscription and offline work.
 
 Apply [F23 and N13](docs/47-monitorless-computing.md#qualification-matrix) as the [project evaluator](docs/45-persistent-projects.md#next-proof-of-usefulness) gains immutable revisions and restart recovery. Carry the same goal, status, evidence and authority to every surface. Next for [B25](docs/20-implementation-backlog.md), test a narrowly scoped, revocable client with synthetic data before allowing any sensor, playback or network integration.
 
