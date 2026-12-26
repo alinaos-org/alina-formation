@@ -7,6 +7,7 @@ mod cycle;
 mod gitbox;
 mod runner;
 mod space;
+mod suggest;
 
 use crate::{Result, Store, bench::*, develop};
 use gitbox::{Call, SOURCE};
@@ -155,6 +156,33 @@ fn project_name(project: i64) -> Result<String> {
     name.ok_or_else(|| "That project no longer exists.".into())
 }
 
+/// Every project in the conversation library, newest first. Read-only. A
+/// library that was never opened, or needs an upgrade, is not touched here.
+fn library_projects() -> Result<Vec<Unlinked>> {
+    let path = Store::private_root()?.join("chats.sqlite3");
+    if !path.try_exists()? {
+        return Ok(vec![]);
+    }
+    let db = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    db.busy_timeout(Duration::from_secs(2))?;
+    db.execute_batch("PRAGMA trusted_schema=OFF;")?;
+    let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version != crate::store::SCHEMA_VERSION {
+        return Ok(vec![]);
+    }
+    let mut q = db.prepare("SELECT id,name FROM projects ORDER BY id DESC")?;
+    let rows = q.query_map([], |r| {
+        Ok(Unlinked {
+            project: r.get(0)?,
+            name: r.get(1)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 fn checkout(root: &Path) -> Checkout {
     let read = || -> Result<Checkout> {
         let head = Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
@@ -202,9 +230,21 @@ fn projects(db: &Connection) -> Result<View> {
             name: project_name(project)?,
             runs: runs as usize,
             open: open as usize,
+            checks: runner::grant(db, project)?.map_or(0, |g| g.1.len()),
         });
     }
-    Ok(View::Projects { projects })
+    let taken = db
+        .prepare("SELECT project FROM links")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<i64>>>()?;
+    Ok(View::Projects {
+        projects,
+        unlinked: library_projects()?
+            .into_iter()
+            .filter(|p| !taken.contains(&p.project))
+            .take(50)
+            .collect(),
+    })
 }
 
 fn desk(db: &Connection, project: i64) -> Result<View> {
@@ -527,7 +567,31 @@ fn say(view: &View) -> String {
             }
         ),
         View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
-        View::Projects { projects } => {
+        View::Suggested {
+            runner: Some(runner),
+            kinds,
+            notes,
+            ..
+        } => format!(
+            "Suggested {} {} for {}. Nothing is granted until you save them.{}",
+            runner.checks.len(),
+            if runner.checks.len() == 1 {
+                "check"
+            } else {
+                "checks"
+            },
+            kinds.join(" and "),
+            if notes.is_empty() {
+                ""
+            } else {
+                " Some checks were left out."
+            }
+        ),
+        View::Suggested { notes, .. } => notes
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "No checks to suggest.".into()),
+        View::Projects { projects, .. } => {
             let open: usize = projects.iter().map(|p| p.open).sum();
             match projects.len() {
                 0 => "No project is linked to a repository.".into(),
@@ -622,6 +686,10 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Runner { project } => {
             project_name(project)?;
             runner::view(&db, project)
+        }
+        Action::Suggest { project } => {
+            project_name(project)?;
+            suggest::suggest(&db, project)
         }
         Action::SaveRunner {
             project,

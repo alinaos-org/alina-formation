@@ -260,6 +260,15 @@ def test(home):
         step=view["step"],
         advisor={"client": "claude"},
     )
+    # The client's default could be that same model, so naming one is refused too.
+    refuse(
+        env,
+        "cannot review its own change",
+        action="consult",
+        run=run,
+        step=view["step"],
+        advisor={"client": "claude", "model": "claude-example"},
+    )
     assert len(sent("claude")) == before + 1 and ask(env, action="run", run=run)["consults"] == 1
     assert [(a["by"], a.get("asked", False)) for a in authors(run)] == [
         ("Matt", False),

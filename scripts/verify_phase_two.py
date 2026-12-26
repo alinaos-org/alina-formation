@@ -97,7 +97,10 @@ def run(name, group, text_only=False):
                 "-Un",
                 "--map-current-user",
                 "--keep-caps",
+                # Bash reads the system's start file when its input is a
+                # socket, and -e then ends it silently before the check.
                 "bash",
+                "--norc",
                 "-ec",
                 'ip link set lo up; exec "$@"',
                 "bash",
@@ -107,6 +110,7 @@ def run(name, group, text_only=False):
             ["timeout", "-k", "10s", "600s", *command],
             cwd=ROOT,
             env=env,
+            stdin=subprocess.DEVNULL,
             check=False,
         ).returncode
 

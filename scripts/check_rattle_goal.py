@@ -449,6 +449,7 @@ def offline_project(script):
                     "--map-current-user",
                     "--keep-caps",
                     "bash",
+                    "--norc",
                     "-ec",
                     (
                         "ip link set lo up\nexec setpriv --bounding-set=-all "

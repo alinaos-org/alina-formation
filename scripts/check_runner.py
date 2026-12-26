@@ -303,7 +303,31 @@ def test(home):
     # A grant belongs to a linked project and is replaced only knowingly.
     assert ask(env, action="runner", project=project) == {"kind": "runner", "project": project, "revision": 0, "digest": ""}
     refuse(env, "Link a repository", action="save_runner", project=project, previous=0, runner=runner)
+    refuse(env, "Link a repository", action="suggest", project=project)
     ask(env, action="link", project=project, root=str(source))
+
+    # A suggestion comes from file names in the commit. It saves nothing, and
+    # a program that cannot be found is said rather than granted.
+    searching = {**env, "PATH": os.pathsep.join([str(tools), os.environ.get("PATH", "")])}
+    offered = ask(searching, action="suggest", project=project)
+    assert offered["kinds"] == ["Python"] and offered["notes"] == [], offered
+    [proposal] = offered["runner"]["checks"]
+    assert proposal["argv"] == ["python3", "-B", "-m", "unittest", "discover", "-s", "tests"], proposal
+    without = ask(env, action="suggest", project=project)
+    assert "runner" not in without and "did not find in the Nix store" in without["notes"][0], without
+    assert ask(env, action="runner", project=project)["revision"] == 0
+    [listed] = ask(env, action="projects")["projects"]
+    assert listed["checks"] == 0 and project not in [
+        p["project"] for p in ask(env, action="projects")["unlinked"]
+    ], listed
+    # The owner can grant it as it stands, and it runs.
+    trial = ask(env, action="open", project=project)["space"]["id"]
+    ask(env, action="save_runner", project=project, previous=0, runner=offered["runner"])
+    assert check(env, trial, "python-tests")["outcome"] == "passed"
+    ask(env, action="close", space=trial, confirmed=True)
+    with sqlite3.connect(ledger) as db:
+        db.execute("DELETE FROM runners")
+
     space = ask(env, action="open", project=project)["space"]
     sid, origin = space["id"], space["origin"]
     refuse(env, "Save a runner", action="check", space=sid, name="unit")

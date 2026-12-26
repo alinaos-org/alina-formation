@@ -1,0 +1,601 @@
+//! Getting a project ready for development runs: link its repository, grant
+//! the exact checks that may run and choose who answers and who reviews.
+//! Every step is a headless workbench request the owner confirms here.
+use super::{view::*, *};
+
+/// Clients and models the owner can name. An empty model is the client's own
+/// default. Nothing here is asked until the owner confirms a request.
+pub(super) const CHOICES: [(wb::Client, &str); 6] = [
+    (wb::Client::Claude, ""),
+    (wb::Client::Claude, "claude-haiku-5-5"),
+    (wb::Client::Claude, "claude-sonnet-5-6"),
+    (wb::Client::Claude, "claude-opus-5-6"),
+    (wb::Client::Claude, "claude-fable-5-2"),
+    (wb::Client::Codex, ""),
+];
+
+fn advisor(i: usize) -> wb::Advisor {
+    let (client, model) = CHOICES[i % CHOICES.len()];
+    wb::Advisor {
+        client,
+        model: model.into(),
+    }
+}
+
+/// Who answers requests and who gives an opinion on the result. Without a
+/// reviewer a run waits at the review for the owner.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Team {
+    answers: usize,
+    reviews: Option<usize>,
+}
+
+impl Team {
+    pub(super) fn answers(self) -> wb::Advisor {
+        advisor(self.answers)
+    }
+
+    pub(super) fn reviews(self) -> Option<wb::Advisor> {
+        self.reviews.map(advisor)
+    }
+
+    /// Who would be asked for this request, if anyone may be.
+    pub(super) fn asked(self, ask: &wb::Ask) -> Option<wb::Advisor> {
+        match ask {
+            wb::Ask::Review { author, .. } => self.reviews().filter(|r| r.independent(author)),
+            _ => Some(self.answers()),
+        }
+    }
+
+    pub(super) fn next_answers(&mut self) {
+        self.answers = (self.answers + 1) % CHOICES.len();
+        let author = self.answers().label();
+        if self.reviews().is_some_and(|r| !r.independent(&author)) {
+            self.reviews = None;
+        }
+    }
+
+    /// The next reviewer who is not the author, then nobody.
+    pub(super) fn next_reviews(&mut self, author: Option<&str>) {
+        let author = author.map_or_else(|| self.answers().label(), str::to_owned);
+        let from = self.reviews.map_or(0, |i| i + 1);
+        self.reviews = (from..CHOICES.len()).find(|i| advisor(*i).independent(&author));
+    }
+}
+
+/// Checks being reviewed before they are granted.
+pub(super) struct Grant {
+    project: i64,
+    /// The revision these would replace, once it has been read.
+    previous: Option<i64>,
+    notes: Vec<String>,
+    runner: Option<Box<wb::Runner>>,
+    /// The owner confirmed and the worker has not answered yet.
+    sent: bool,
+}
+
+pub(super) struct Setup {
+    pub(super) root: Entity<Editor>,
+    pub(super) runner: Entity<Editor>,
+    pub(super) unlinked: Vec<wb::Unlinked>,
+    target: Option<i64>,
+    pub(super) linking: bool,
+    pub(super) grant: Option<Grant>,
+    pub(super) team: Team,
+}
+
+impl Setup {
+    pub(super) fn new(cx: &mut Context<Panel>) -> Self {
+        let mut field = |hint, name| {
+            let e = cx.new(|cx| {
+                let mut e = Editor::new(hint, 1, 4096, cx);
+                e.entry(1, name);
+                e
+            });
+            cx.observe(&e, |_, _, cx| cx.notify()).detach();
+            e
+        };
+        Self {
+            root: field("Full path of the repository folder…", "Repository folder"),
+            runner: field("Full path of a runner file…", "Runner file"),
+            unlinked: Vec::new(),
+            target: None,
+            linking: false,
+            grant: None,
+            team: Team::default(),
+        }
+    }
+
+    fn target(&self) -> Option<&wb::Unlinked> {
+        self.unlinked
+            .iter()
+            .find(|p| Some(p.project) == self.target)
+            .or(self.unlinked.first())
+    }
+}
+
+/// One check as the owner reads it before granting it.
+fn spelled(check: &wb::Check) -> String {
+    let l = &check.limits;
+    let command: Vec<String> = check
+        .argv
+        .iter()
+        .map(|a| {
+            if a.is_empty() || a.chars().any(char::is_whitespace) {
+                format!("{a:?}")
+            } else {
+                a.clone()
+            }
+        })
+        .collect();
+    format!(
+        "{}. Runs {}{}. At most {} s, {} MiB of memory and {} processors.",
+        check.name,
+        command.join(" "),
+        if check.folder.is_empty() {
+            String::new()
+        } else {
+            format!(" in {}", check.folder)
+        },
+        l.seconds,
+        l.memory_mib,
+        l.cpus
+    )
+}
+
+impl Panel {
+    /// Read the project's build files and show checks the owner could grant.
+    pub(super) fn suggest(&mut self, project: i64) {
+        self.setup.grant = Some(Grant {
+            project,
+            previous: None,
+            notes: Vec::new(),
+            runner: None,
+            sent: false,
+        });
+        self.ask(wb::Action::Runner { project }, true);
+        self.ask(wb::Action::Suggest { project }, false);
+    }
+
+    /// Handle a setup control. Anything else is ignored.
+    pub(super) fn prepare(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
+        match tap {
+            Tap::Linking => {
+                // With nothing linked yet the card is always open.
+                self.setup.linking = !self.setup.linking || self.projects.is_empty();
+                if self.setup.linking {
+                    self.setup.grant = None;
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.setup.root.read(cx).focus.clone().focus(window, cx);
+                    });
+                } else {
+                    self.root.focus(window, cx);
+                }
+            }
+            Tap::Target(i) => {
+                self.setup.target = self.setup.unlinked.get(i).map(|p| p.project);
+            }
+            Tap::Pick => self.pick(cx),
+            Tap::Link => {
+                let root = self.setup.root.read(cx).value().trim().to_owned();
+                let target = self.setup.target().map(|p| p.project);
+                match target {
+                    None => self.status = "Create a project in the main window first.".into(),
+                    Some(_) if root.is_empty() => {
+                        self.status = "Give the full path of the repository folder first.".into();
+                    }
+                    Some(project) => {
+                        self.setup.linking = true;
+                        self.status = "Reading that repository…".into();
+                        self.ask(wb::Action::Link { project, root }, false);
+                    }
+                }
+            }
+            Tap::Suggest => match (self.setup.grant.take(), self.project) {
+                (None, Some(project)) => {
+                    self.setup.linking = false;
+                    self.status = "Reading the project's build files…".into();
+                    self.suggest(project);
+                }
+                _ => self.root.focus(window, cx),
+            },
+            Tap::LoadRunner => {
+                let path = self.setup.runner.read(cx).value().trim().to_owned();
+                if let Some(grant) = &mut self.setup.grant {
+                    match document::<wb::Runner>(&path).filter(|r| wb::validate_runner(r).is_ok()) {
+                        Some(runner) => {
+                            grant.notes.clear();
+                            grant.runner = Some(Box::new(runner));
+                            self.status = "Read that runner file. Review each command, then grant them. Nothing is granted yet.".into();
+                        }
+                        None => {
+                            self.status =
+                                "That file is not a valid runner. Nothing was granted.".into();
+                        }
+                    }
+                }
+            }
+            Tap::Grant => {
+                if let Some(grant) = &mut self.setup.grant
+                    && !grant.sent
+                    && let (Some(previous), Some(runner)) = (grant.previous, grant.runner.clone())
+                {
+                    grant.sent = true;
+                    let project = grant.project;
+                    self.ask(
+                        wb::Action::SaveRunner {
+                            project,
+                            previous,
+                            runner,
+                        },
+                        false,
+                    );
+                }
+            }
+            Tap::Answers => {
+                self.setup.team.next_answers();
+                self.consulting = false;
+                self.status = self.team_line();
+            }
+            Tap::Reviews => {
+                let author = self.run.as_ref().and_then(|r| match r.ask.as_deref() {
+                    Some(wb::Ask::Review { author, .. }) => Some(author.clone()),
+                    _ => None,
+                });
+                self.setup.team.next_reviews(author.as_deref());
+                self.consulting = false;
+                self.status = self.team_line();
+            }
+            _ => {}
+        }
+    }
+
+    fn team_line(&self) -> String {
+        let team = self.setup.team;
+        format!(
+            "{} answers when you ask. {}",
+            team.answers().label(),
+            match team.reviews() {
+                Some(r) => format!("{} reviews the change.", r.label()),
+                None => "The run waits for you to choose a reviewer.".into(),
+            }
+        )
+    }
+
+    fn pick(&mut self, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Use repository folder".into()),
+        });
+        cx.spawn(async move |view, cx| {
+            let result = picker.await;
+            let _ = view.update(cx, |this, cx| {
+                match result {
+                    Ok(Ok(Some(paths))) => {
+                        if let [path] = paths.as_slice()
+                            && let Some(path) = path.to_str()
+                        {
+                            this.setup.root.update(cx, |e, cx| e.set(path, cx));
+                            this.status = "Chose a folder. Link it to continue.".into();
+                        }
+                    }
+                    Ok(Ok(None)) => {}
+                    _ => this.status = "Type the full path of the repository folder.".into(),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Take a setup answer. Returns it unless this window was waiting for it.
+    pub(super) fn prepared(&mut self, say: &str, view: wb::View) -> Option<wb::View> {
+        match view {
+            wb::View::Desk {
+                project,
+                repository: Some(_),
+                ..
+            } if self.setup.linking => {
+                self.setup.linking = false;
+                self.project = Some(project);
+                self.runs.clear();
+                self.status = say.to_owned();
+                self.ask(wb::Action::Projects, true);
+                self.suggest(project);
+                None
+            }
+            wb::View::Runner {
+                project, revision, ..
+            } if self
+                .setup
+                .grant
+                .as_ref()
+                .is_some_and(|g| g.project == project) =>
+            {
+                if self.setup.grant.as_ref().is_some_and(|g| g.sent) {
+                    self.setup.grant = None;
+                    self.status = format!("{say} You can describe an improvement now.");
+                    self.ask(wb::Action::Projects, true);
+                } else if let Some(grant) = &mut self.setup.grant {
+                    grant.previous = Some(revision);
+                }
+                None
+            }
+            wb::View::Suggested {
+                project,
+                notes,
+                runner,
+                ..
+            } => {
+                if let Some(grant) = &mut self.setup.grant
+                    && grant.project == project
+                    && grant.runner.is_none()
+                {
+                    grant.notes = notes;
+                    grant.runner = runner;
+                    self.status = say.to_owned();
+                }
+                None
+            }
+            other => Some(other),
+        }
+    }
+
+    /// A refused grant is reviewed again from the start.
+    pub(super) fn unprepared(&mut self) {
+        if self.setup.grant.as_ref().is_some_and(|g| g.sent) {
+            self.setup.grant = None;
+        }
+    }
+
+    pub(super) fn link_card(&self, window: &Window, cx: &Context<Self>) -> Div {
+        let mut body = card()
+            .p_4()
+            .gap_3()
+            .child(heading("Link a repository", 17.));
+        let Some(target) = self.setup.target() else {
+            const NONE: &str = "Every project is linked, or there is none yet. Create a project in the main window, then press F5.";
+            return body.child(spoken(
+                div().child(hint(NONE)),
+                "runs-link-none",
+                NONE.into(),
+            ));
+        };
+        let mut picker = row().flex_wrap().gap_2();
+        for (i, p) in self.setup.unlinked.iter().enumerate() {
+            let chosen = p.project == target.project;
+            picker = picker.child(
+                button(
+                    cx,
+                    gpui::SharedString::from(format!("target-{i}")),
+                    p.name.clone(),
+                    Tap::Target(i),
+                    chosen,
+                )
+                .aria_label(format!(
+                    "Link to project {}{}",
+                    p.name,
+                    if chosen { ", selected" } else { "" }
+                )),
+            );
+        }
+        const READS: &str = "Formation reads the folder's last commit. It never writes to it.";
+        body = body
+            .child(picker)
+            .child(spoken(
+                div().child(hint(READS)),
+                "runs-link-reads",
+                READS.into(),
+            ))
+            .child(views::field(&self.setup.root, window, cx))
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        button(
+                            cx,
+                            "link",
+                            format!("Link to {}   Ctrl Shift L", target.name),
+                            Tap::Link,
+                            true,
+                        )
+                        .aria_keyshortcuts("Control+Shift+L"),
+                    )
+                    .child(button(cx, "pick", "Choose folder…", Tap::Pick, false)),
+            );
+        body
+    }
+
+    pub(super) fn grant_card(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
+        let grant = self.setup.grant.as_ref()?;
+        let mut body = card().p_4().gap_3().child(heading("Grant checks", 17.));
+        for (i, note) in grant.notes.iter().enumerate() {
+            body = body.child(spoken(
+                div().child(label(note, 14., WARN)),
+                gpui::SharedString::from(format!("grant-note-{i}")),
+                note.clone(),
+            ));
+        }
+        if let Some(runner) = &grant.runner {
+            let now = self
+                .projects
+                .iter()
+                .find(|p| p.project == grant.project)
+                .map_or(0, |p| p.checks);
+            let about = format!(
+                "These exact commands may run in private copies of this project, with no network and no access to your files.{}",
+                match now {
+                    0 => String::new(),
+                    1 => " Granting them replaces the 1 check granted now.".into(),
+                    n => format!(" Granting them replaces the {n} checks granted now."),
+                }
+            );
+            body = body.child(spoken(
+                div().child(hint(&about)),
+                "grant-about",
+                about.clone(),
+            ));
+            for check in &runner.checks {
+                let text = spelled(check);
+                body = body.child(
+                    spoken(
+                        div().child(label(&text, 14., INK)),
+                        gpui::SharedString::from(format!("grant-{}", check.name)),
+                        format!("Check {text}"),
+                    )
+                    .role(Role::ListItem),
+                );
+            }
+            // What else the grant opens to those commands.
+            let mut also = format!("They can read {} store paths.", runner.roots.len());
+            if !runner.files.is_empty() {
+                also.push_str(&format!(
+                    " They can also read these files: {}.",
+                    runner.files.keys().cloned().collect::<Vec<_>>().join(", ")
+                ));
+            }
+            if !runner.env.is_empty() {
+                let set: Vec<String> = runner.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                also.push_str(&format!(" Settings: {}.", set.join(", ")));
+            }
+            body = body.child(spoken(div().child(hint(&also)), "grant-also", also.clone()));
+            if grant.previous.is_some() && !grant.sent {
+                body = body.child(
+                    row().child(
+                        button(
+                            cx,
+                            "grant",
+                            format!(
+                                "Grant {}   Ctrl Shift U",
+                                if runner.checks.len() == 1 {
+                                    "this check".into()
+                                } else {
+                                    format!("these {} checks", runner.checks.len())
+                                }
+                            ),
+                            Tap::Grant,
+                            true,
+                        )
+                        .aria_keyshortcuts("Control+Shift+U"),
+                    ),
+                );
+            }
+        }
+        Some(
+            body.child(hint("Or grant the checks a runner file describes."))
+                .child(views::field(&self.setup.runner, window, cx))
+                .child(
+                    row()
+                        .flex_wrap()
+                        .gap_2()
+                        .child(button(
+                            cx,
+                            "load-runner",
+                            "Read runner file",
+                            Tap::LoadRunner,
+                            false,
+                        ))
+                        .child(
+                            button(cx, "grant-close", "Not now   Ctrl U", Tap::Suggest, false)
+                                .aria_keyshortcuts("Control+U"),
+                        ),
+                ),
+        )
+    }
+
+    /// Who answers and who reviews. One control each, so a key, a click or a
+    /// spoken button name all reach them.
+    pub(super) fn team_row(&self, cx: &Context<Self>) -> Div {
+        let team = self.setup.team;
+        row()
+            .flex_wrap()
+            .gap_2()
+            .child(
+                button(
+                    cx,
+                    "answers",
+                    format!("Answers: {}   Ctrl M", team.answers().label()),
+                    Tap::Answers,
+                    false,
+                )
+                .aria_keyshortcuts("Control+M"),
+            )
+            .child(
+                button(
+                    cx,
+                    "reviews",
+                    format!(
+                        "Reviews: {}   Ctrl Shift M",
+                        team.reviews()
+                            .map_or_else(|| "wait for me".into(), |r| r.label())
+                    ),
+                    Tap::Reviews,
+                    false,
+                )
+                .aria_keyshortcuts("Control+Shift+M"),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reviewer_is_never_the_author_or_the_authors_default() {
+        let mut team = Team::default();
+        assert!(CHOICES.iter().enumerate().all(|(i, _)| advisor(i).valid()));
+        assert_eq!(team.reviews(), None);
+        // The client's default could be any of its models.
+        team.next_reviews(None);
+        assert_eq!(team.reviews().unwrap().client, wb::Client::Codex);
+        team.next_reviews(None);
+        assert_eq!(team.reviews(), None);
+        // A named model can be reviewed by another named one.
+        team.next_answers();
+        let author = team.answers().label();
+        let mut seen = vec![];
+        loop {
+            team.next_reviews(None);
+            let Some(r) = team.reviews() else { break };
+            assert!(
+                r.independent(&author) && !r.model.is_empty() || r.client != wb::Client::Claude
+            );
+            seen.push(r.label());
+        }
+        assert_eq!(seen.len(), 4, "{seen:?}");
+        // Choosing the reviewer's model to answer clears the reviewer.
+        team.next_reviews(None);
+        assert_eq!(team.reviews().unwrap().model, "claude-sonnet-5-6");
+        team.next_answers();
+        assert_eq!(team.reviews(), None);
+        // The recorded author decides once there is one.
+        team.next_reviews(Some("Matt"));
+        assert_eq!(team.reviews().unwrap().label(), "Claude Code");
+    }
+
+    #[test]
+    fn a_check_is_spelled_out_before_it_is_granted() {
+        let check = wb::Check {
+            name: "unit".into(),
+            argv: vec!["sh".into(), "-c".into(), "a b".into()],
+            folder: "local".into(),
+            cache: wb::Cache::Fresh,
+            limits: wb::Limits {
+                seconds: 60,
+                memory_mib: 512,
+                tasks: 8,
+                cpus: 2,
+                output_kib: 64,
+                disk_mib: 64,
+            },
+        };
+        assert_eq!(
+            spelled(&check),
+            "unit. Runs sh -c \"a b\" in local. At most 60 s, 512 MiB of memory and 2 processors."
+        );
+    }
+}

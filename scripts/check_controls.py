@@ -10,6 +10,7 @@ import signal
 import socket
 import sqlite3
 import subprocess
+import sys
 import tempfile
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -868,6 +869,7 @@ def runs(home):
     namespace. The checks themselves have no network.
     """
     import check_cycle as fx
+    from check_live import CLIENT
     from formation_controls import Wearable
 
     fx.WORKER = local.WORKER
@@ -1162,6 +1164,41 @@ def runs(home):
         assert fx.git(source, "rev-parse", "HEAD").strip() == first
         assert fx.git(source, "status", "--porcelain") == ""
         assert fx.scopes() == scopes, "a check scope was left behind"
+
+        # A session also ends the wait for a subscription client. The client
+        # is synthetic and holds its answer until it is stopped.
+        profile = ledger.parent
+        (profile / "claude/config").mkdir(parents=True, mode=0o700, exist_ok=True)
+        (profile / "claude").chmod(0o700)
+        client = home / "claude-client"
+        client.write_text(CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
+        client.chmod(0o700)
+        (profile / "claude/claude").symlink_to(client)
+        (profile / "claude/synthesis").write_text(json.dumps(fx.EVIDENCE))
+        (profile / "claude/hold").touch()
+        asked = fx.ask(env, action="begin", project=project, goal=fx.GOAL)
+        assert asked["state"] == "waiting", asked
+        consult = fx.start(
+            env, action="consult", run=asked["id"], step=asked["step"], advisor={"client": "claude"}
+        )
+        fx.wait_for(
+            lambda: fx.ask(env, action="run", run=asked["id"]).get("asking") == "Claude Code",
+            "the request to leave",
+        )
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            card = h.review("run status")
+            private(card)
+            item = h.review("stop the run")
+            assert item.review and item.title == "Stop this development run?", item
+            assert h.confirm(item) == {"kind": "stop_requested"}
+        view, _, _ = fx.finish(consult)
+        assert view["state"] == "stopped" and "asking" not in view and view["consults"] == 1, view
+        steps = [step["summary"] for step in view["journal"]]
+        assert "Whether it was counted is not known." in steps[-2], steps
+        assert len((profile / "claude/requests").read_text().splitlines()) == 1
+        fx.ask(env, action="discard", run=asked["id"], confirmed=True)
+
         fx.ask(env, action="discard", run=run, confirmed=True)
         fx.ask(env, action="unlink", project=project, confirmed=True)
     finally:
@@ -1175,7 +1212,7 @@ def runs(home):
                 pass
         subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
     print(
-        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. Words alone, a narrower grant and a stale card changed nothing."
+        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight. Words alone, a narrower grant and a stale card changed nothing."
     )
 
 

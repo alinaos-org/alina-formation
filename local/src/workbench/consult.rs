@@ -56,19 +56,19 @@ SHAPE
         .into(),
         Ask::Criteria { .. } => format!(
             "TASK
-Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. Each test is a whole file. `protect` lists further paths that no later change may touch. Do not implement the goal. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria did not hold.
+Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. Each test is a whole file. `protect` lists further paths that no later change may touch. Do not implement the goal. The statement is one plain line of at most 2000 characters. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria did not hold.
 SHAPE
 {{\"answer\":\"criteria\",\"criteria\":{{\"schema\":\"{CRITERIA_SCHEMA}\",\"statement\":\"one plain sentence\",\"expect\":[{{\"check\":\"name\",\"before\":\"fails\"}}],\"tests\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}],\"protect\":[]}}}}
 "
         ),
         Ask::Change { .. } => "TASK
-Propose the smallest change that makes every check in `criteria` pass. Each edit writes a whole file or deletes one. You cannot touch the tests or the protected paths. `feedback` says why earlier attempts did not stand.
+Propose the smallest change that makes every check in `criteria` pass. Each edit writes a whole file or deletes one. You cannot touch the tests or the protected paths. The summary is one plain line of at most 200 characters, and a longer one is refused with the change. `feedback` says why earlier attempts did not stand.
 SHAPE
 {\"answer\":\"change\",\"summary\":\"one plain sentence\",\"edits\":[{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"},{\"edit\":\"delete\",\"path\":\"path\"}]}
 "
         .into(),
         Ask::Review { .. } => "TASK
-Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. Use the verdict \"reject\" when it should not be kept.
+Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
 SHAPE
 {\"answer\":\"review\",\"verdict\":\"accept\",\"findings\":[\"one plain sentence\"]}
 "
@@ -169,7 +169,7 @@ pub(super) fn run(
                 let who = reviewer.unwrap_or(advisor);
                 // The first request is the owner's exact choice, so the run
                 // itself says why it is refused. Later ones just wait.
-                if round > 0 && who.label() == *author {
+                if round > 0 && !who.independent(author) {
                     break;
                 }
                 who
@@ -182,7 +182,7 @@ pub(super) fn run(
             db,
             id,
             step,
-            &who.label(),
+            who,
             &mut |ask, stop| put(who, ask, stop),
             emit,
         )?;

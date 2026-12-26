@@ -1,12 +1,12 @@
 use super::*;
 
-const WARN: u32 = 0xffce94;
+pub(super) const WARN: u32 = 0xffce94;
 const BAD: u32 = 0xffaf9c;
 const BLUE: u32 = 0x8fc4ff;
 /// A patch is shown for review, not edited. Longer ones are read headlessly.
 const PATCH_LINES: usize = 400;
 
-fn button(
+pub(super) fn button(
     cx: &Context<Panel>,
     id: impl Into<gpui::ElementId>,
     text: impl Into<String>,
@@ -36,11 +36,11 @@ fn button(
 }
 
 /// Plain text is not announced. A block that matters gets one spoken label.
-fn spoken(block: Div, id: impl Into<gpui::ElementId>, text: String) -> Stateful<Div> {
+pub(super) fn spoken(block: Div, id: impl Into<gpui::ElementId>, text: String) -> Stateful<Div> {
     block.id(id).role(Role::Group).aria_label(text)
 }
 
-fn hint(text: impl Into<String>) -> Div {
+pub(super) fn hint(text: impl Into<String>) -> Div {
     label(text, 13., MUTED)
 }
 
@@ -136,11 +136,11 @@ impl Panel {
     fn home(&self, window: &Window, cx: &Context<Self>) -> Div {
         let mut body = col().gap_4().child(self.status_line());
         if self.projects.is_empty() {
-            return body.child(card().p_4().gap_2().child(hint(if self.loaded {
-                "No project is linked to a repository yet. Link one with the headless workbench, then press F5. Formation only reads a linked repository."
+            return if self.loaded {
+                body.child(self.link_card(window, cx))
             } else {
-                "Reading your linked projects…"
-            })));
+                body.child(card().p_4().child(hint("Reading your linked projects…")))
+            };
         }
         let mut picker = row().flex_wrap().gap_2();
         for (i, p) in self.projects.iter().enumerate() {
@@ -162,8 +162,68 @@ impl Panel {
                 )),
             );
         }
+        picker = picker.child(
+            button(
+                cx,
+                "linking",
+                if self.setup.linking {
+                    "Not now   Ctrl L"
+                } else {
+                    "Link a repository…   Ctrl L"
+                },
+                Tap::Linking,
+                false,
+            )
+            .aria_keyshortcuts("Control+L"),
+        );
+        body = body.child(col().gap_2().child(hint("PROJECT")).child(picker));
+        if self.setup.linking {
+            body = body.child(self.link_card(window, cx));
+        }
+        let granted = self
+            .projects
+            .iter()
+            .find(|p| Some(p.project) == self.project)
+            .map_or(0, |p| p.checks);
+        if let Some(card) = self.grant_card(window, cx) {
+            body = body.child(card);
+        } else {
+            let standing = match granted {
+                0 => "No checks are granted for this project. A run can prove nothing without one."
+                    .to_owned(),
+                1 => "1 check is granted for this project.".into(),
+                n => format!("{n} checks are granted for this project."),
+            };
+            body = body.child(
+                row()
+                    .flex_wrap()
+                    .gap_3()
+                    .child(spoken(
+                        div().child(label(
+                            &standing,
+                            14.,
+                            if granted == 0 { WARN } else { MUTED },
+                        )),
+                        "runs-granted",
+                        standing.clone(),
+                    ))
+                    .child(
+                        button(
+                            cx,
+                            "suggest",
+                            if granted == 0 {
+                                "Suggest checks   Ctrl U"
+                            } else {
+                                "Change checks…   Ctrl U"
+                            },
+                            Tap::Suggest,
+                            granted == 0,
+                        )
+                        .aria_keyshortcuts("Control+U"),
+                    ),
+            );
+        }
         body = body
-            .child(col().gap_2().child(hint("PROJECT")).child(picker))
             .child(
                 col()
                     .gap_2()
@@ -172,6 +232,7 @@ impl Panel {
                         "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your repository is only read.",
                     ))
                     .child(views::field(&self.goal, window, cx))
+                    .child(self.team_row(cx))
                     .child(
                         row()
                             .flex_wrap()
@@ -199,7 +260,7 @@ impl Panel {
                     .p_4()
                     .gap_2()
                     .child(hint(
-                        "No model answers development runs in this preview. A recorded script supplies every reply, and the run is labelled simulated. Without one, the run waits for replies from a trusted host.",
+                        "A recorded script supplies every reply, and the run is labelled simulated. Without one, the run waits until you ask a client or a trusted host replies.",
                     ))
                     .child(views::field(&self.file, window, cx)),
             );
@@ -260,7 +321,7 @@ impl Panel {
 
     fn opened(&self, run: &wb::RunView, window: &Window, cx: &Context<Self>) -> Div {
         let driving = self.driver.is_some();
-        let offer = offer(run, driving);
+        let offer = offer(run, driving, self.setup.team);
         let (name, color) = state_name(run.state);
         let at = run.stage.number();
         let mut bar = row()
@@ -352,11 +413,42 @@ impl Panel {
             wait = wait.child(hint(NO_MODEL));
             lines.push(NO_MODEL.into());
             let mut wait = spoken(wait, "runs-needs", lines.join(" "));
-            if let Some((client, left)) = offer.consult {
-                let who = client.name();
+            if !run.simulated && run.consults < run.policy.consults {
+                wait = wait.child(self.team_row(cx));
+                if offer.consult.is_none() {
+                    const CHOOSE: &str = "Choose who reviews this change. Its author cannot.";
+                    wait = wait.child(spoken(
+                        div().child(hint(CHOOSE)),
+                        "runs-choose-reviewer",
+                        CHOOSE.into(),
+                    ));
+                }
+            }
+            if let Some((asked, left)) = offer.consult {
+                let who = asked.label();
+                let mut clients = vec![asked.client.name()];
+                let review = matches!(ask, wb::Ask::Review { .. });
+                let then = if review {
+                    let next = self.setup.team.answers();
+                    if !clients.contains(&next.client.name()) {
+                        clients.push(next.client.name());
+                    }
+                    format!(
+                        "If it rejects the change, {} may be asked for another",
+                        next.label()
+                    )
+                } else if let Some(reviewer) = self.setup.team.reviews() {
+                    if !clients.contains(&reviewer.client.name()) {
+                        clients.push(reviewer.client.name());
+                    }
+                    format!("{} reviews the change", reviewer.label())
+                } else {
+                    "The run waits at the review of the change".into()
+                };
+                let clients = clients.join(" and ");
                 wait = wait.child(if self.consulting {
                     let warning = format!(
-                        "Ask {who}? It answers this request and the ones that follow, up to {left} more model {}, and waits at the review of its own change. Each request sends this project's text to your {who} subscription client and counts toward that subscription. Esc cancels.",
+                        "Ask {who}? It answers this request and the ones that follow, up to {left} more model {}. {then}. Each request sends this project's text to your {clients} subscription client and counts toward that subscription. Esc cancels.",
                         if left == 1 { "request" } else { "requests" }
                     );
                     col()

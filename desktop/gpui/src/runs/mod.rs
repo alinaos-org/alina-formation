@@ -1,6 +1,7 @@
 //! Development runs. Choose a linked project, describe an improvement, watch
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this window adds no rule of its own.
+mod setup;
 mod view;
 
 use super::{bench as wb, *};
@@ -92,18 +93,18 @@ fn document<T: serde::de::DeserializeOwned>(path: &str) -> Option<T> {
 
 /// Which controls a run offers. `driving` is true while this window's own
 /// worker is advancing it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Offer {
     stop: bool,
     resume: bool,
     reply: bool,
     remove: bool,
-    /// The subscription client this window would ask, and how many requests
-    /// the run's cap still allows.
-    consult: Option<(wb::Client, u32)>,
+    /// Who this window would ask, and how many requests the run's cap still
+    /// allows.
+    consult: Option<(wb::Advisor, u32)>,
 }
 
-fn offer(run: &wb::RunView, driving: bool) -> Offer {
+fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
     // A request to a client is work in progress, whoever started it.
     let busy = run.active || driving || !run.asking.is_empty();
     let waiting = !busy && run.state == wb::RunState::Waiting;
@@ -117,17 +118,8 @@ fn offer(run: &wb::RunView, driving: bool) -> Offer {
         reply: waiting,
         remove: !busy,
         consult: (waiting && !run.simulated && left > 0)
-            .then(|| run.ask.as_deref().map(|ask| (advisor(ask), left)))
+            .then(|| Some((team.asked(run.ask.as_deref()?)?, left)))
             .flatten(),
-    }
-}
-
-/// Claude Code answers. A change it proposed is reviewed by Codex, because a
-/// proposer cannot review its own change.
-fn advisor(ask: &wb::Ask) -> wb::Client {
-    match ask {
-        wb::Ask::Review { author, .. } if author == wb::Client::Claude.name() => wb::Client::Codex,
-        _ => wb::Client::Claude,
     }
 }
 
@@ -173,6 +165,15 @@ enum Tap {
     Consult,
     ConfirmConsult,
     Read,
+    Linking,
+    Target(usize),
+    Pick,
+    Link,
+    Suggest,
+    LoadRunner,
+    Grant,
+    Answers,
+    Reviews,
 }
 
 struct Panel {
@@ -181,6 +182,7 @@ struct Panel {
     scroll: gpui::ScrollHandle,
     goal: Entity<Editor>,
     file: Entity<Editor>,
+    setup: setup::Setup,
     projects: Vec<wb::Linked>,
     project: Option<i64>,
     runs: Vec<wb::RunBrief>,
@@ -238,6 +240,7 @@ impl Panel {
             scroll: gpui::ScrollHandle::default(),
             goal,
             file,
+            setup: setup::Setup::new(cx),
             projects: Vec::new(),
             project,
             runs: Vec::new(),
@@ -280,10 +283,19 @@ impl Panel {
         self.run.as_ref().map(|r| r.id.as_str())
     }
 
+    /// What is open. A change can take the focused field off the screen.
+    fn screen(&self) -> (bool, bool, bool) {
+        (
+            self.run.is_some(),
+            self.setup.linking,
+            self.setup.grant.is_some(),
+        )
+    }
+
     /// Drain both workers. Returns the delay before the next look.
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> u64 {
         let mut changed = false;
-        let opened = self.run.is_some();
+        let screen = self.screen();
         for driving in [true, false] {
             let slot = if driving {
                 &mut self.driver
@@ -347,7 +359,7 @@ impl Panel {
                 }
             }
         }
-        if opened != self.run.is_some() {
+        if screen != self.screen() {
             // The focused field left the screen. Keep the keys reachable.
             self.root.focus(window, cx);
         }
@@ -366,6 +378,7 @@ impl Panel {
             wb::Event::Error { message } => {
                 self.status = message;
                 self.opening = None;
+                self.unprepared();
             }
             wb::Event::Progress { check, seconds, .. } => self.checking = Some((check, seconds)),
             wb::Event::Stage {
@@ -385,58 +398,67 @@ impl Panel {
                     _ => {}
                 }
             }
-            wb::Event::View { say, view, .. } => match *view {
-                wb::View::Projects { projects } => {
-                    self.loaded = true;
-                    self.projects = projects;
-                    if !self
-                        .projects
-                        .iter()
-                        .any(|p| Some(p.project) == self.project)
-                    {
-                        self.project = self.projects.first().map(|p| p.project);
-                    }
-                    match self.project {
-                        Some(project) => self.ask(wb::Action::Runs { project }, true),
-                        None => self.runs.clear(),
-                    }
-                    if self.run.is_none() && self.driver.is_none() {
-                        self.status = say;
-                    }
+            wb::Event::View { say, view, .. } => {
+                if let Some(view) = self.prepared(&say, *view) {
+                    self.shown(say, view, quiet);
                 }
-                wb::View::Runs { project, runs } if Some(project) == self.project => {
-                    self.runs = runs;
-                    if !quiet {
-                        self.status = say;
-                    }
+            }
+        }
+    }
+
+    fn shown(&mut self, say: String, view: wb::View, quiet: bool) {
+        match view {
+            wb::View::Projects { projects, unlinked } => {
+                self.loaded = true;
+                self.setup.unlinked = unlinked;
+                self.projects = projects;
+                if !self
+                    .projects
+                    .iter()
+                    .any(|p| Some(p.project) == self.project)
+                {
+                    self.project = self.projects.first().map(|p| p.project);
                 }
-                wb::View::Run { run } => {
-                    let opening = self.opening.as_deref() == Some(run.id.as_str());
-                    if opening {
-                        self.opening = None;
-                        self.bundle = None;
-                        self.details = false;
-                        self.removing = false;
-                        self.consulting = false;
-                        self.scroll.set_offset(Default::default());
-                    }
-                    if opening || self.open_run() == Some(run.id.as_str()) {
-                        self.status = say;
-                        self.run = Some(run);
-                    }
+                match self.project {
+                    Some(project) => self.ask(wb::Action::Runs { project }, true),
+                    None => self.runs.clear(),
                 }
-                wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
-                    self.bundle = Some(bundle);
-                }
-                wb::View::Discarded { run } => {
-                    if self.open_run() == Some(run.as_str()) {
-                        self.close();
-                    }
+                if self.run.is_none() && self.driver.is_none() && self.setup.grant.is_none() {
                     self.status = say;
-                    self.ask(wb::Action::Projects, true);
                 }
-                _ => {}
-            },
+            }
+            wb::View::Runs { project, runs } if Some(project) == self.project => {
+                self.runs = runs;
+                if !quiet {
+                    self.status = say;
+                }
+            }
+            wb::View::Run { run } => {
+                let opening = self.opening.as_deref() == Some(run.id.as_str());
+                if opening {
+                    self.opening = None;
+                    self.bundle = None;
+                    self.details = false;
+                    self.removing = false;
+                    self.consulting = false;
+                    self.scroll.set_offset(Default::default());
+                }
+                if opening || self.open_run() == Some(run.id.as_str()) {
+                    self.status = say;
+                    self.run = Some(run);
+                }
+            }
+            wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
+                self.bundle = Some(bundle);
+            }
+            wb::View::Discarded { run } => {
+                if self.open_run() == Some(run.as_str()) {
+                    self.close();
+                }
+                self.status = say;
+                self.ask(wb::Action::Projects, true);
+            }
+            _ => {}
         }
     }
 
@@ -453,7 +475,10 @@ impl Panel {
 
     fn act(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
         let driving = self.driver.is_some();
-        let offer = self.run.as_ref().map(|r| offer(r, driving));
+        let offer = self
+            .run
+            .as_ref()
+            .map(|r| offer(r, driving, self.setup.team));
         let run = self.open_run().map(str::to_owned);
         match (tap, run, offer) {
             (Tap::Refresh, run, _) => {
@@ -465,6 +490,7 @@ impl Panel {
             (Tap::Project(i), None, _) if !driving => {
                 if let Some(p) = self.projects.get(i) {
                     self.project = Some(p.project);
+                    self.setup.grant = None;
                     self.runs.clear();
                     self.ask(wb::Action::Runs { project: p.project }, false);
                 }
@@ -534,21 +560,18 @@ impl Panel {
                 Tap::ConfirmConsult,
                 Some(run),
                 Some(Offer {
-                    consult: Some((client, left)),
+                    consult: Some((asked, left)),
                     ..
                 }),
             ) if self.consulting => {
                 self.consulting = false;
                 let step = self.run.as_ref().map_or(0, |r| r.step);
-                self.status = format!("Asking {}…", client.name());
+                self.status = format!("Asking {}…", asked.label());
                 self.drive(wb::Action::Consult {
                     run,
                     step,
-                    advisor: wb::Advisor {
-                        client,
-                        model: String::new(),
-                    },
-                    reviewer: None,
+                    advisor: self.setup.team.answers(),
+                    reviewer: self.setup.team.reviews(),
                     rounds: left,
                 });
             }
@@ -562,6 +585,18 @@ impl Panel {
                 );
             }
             (Tap::Read, ..) => self.result.focus(window, cx),
+            (Tap::Answers | Tap::Reviews, ..) if !driving => self.prepare(tap, window, cx),
+            (
+                Tap::Linking
+                | Tap::Target(_)
+                | Tap::Pick
+                | Tap::Link
+                | Tap::Suggest
+                | Tap::LoadRunner
+                | Tap::Grant,
+                None,
+                _,
+            ) => self.prepare(tap, window, cx),
             _ => {}
         }
         cx.notify();
@@ -635,6 +670,12 @@ impl Panel {
                 "delete" => Tap::Remove,
                 "g" if k.modifiers.shift => Tap::ConfirmConsult,
                 "g" => Tap::Consult,
+                "l" if self.run.is_none() && k.modifiers.shift => Tap::Link,
+                "l" if self.run.is_none() => Tap::Linking,
+                "u" if self.run.is_none() && k.modifiers.shift => Tap::Grant,
+                "u" if self.run.is_none() => Tap::Suggest,
+                "m" if k.modifiers.shift => Tap::Reviews,
+                "m" => Tap::Answers,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
                     return;
@@ -675,6 +716,8 @@ impl Panel {
                 "escape" if self.removing => Tap::Remove,
                 "escape" if self.consulting => Tap::Consult,
                 "escape" if self.run.is_some() => Tap::Back,
+                "escape" if self.setup.grant.is_some() => Tap::Suggest,
+                "escape" if self.setup.linking => Tap::Linking,
                 "f5" => Tap::Refresh,
                 "f6" => Tap::Read,
                 _ => return,
@@ -720,24 +763,21 @@ mod tests {
     #[test]
     fn a_client_is_offered_only_for_an_open_request_within_the_cap() {
         let goal = String::new;
+        let team = setup::Team::default();
+        let offered = |run: &wb::RunView, driving| offer(run, driving, team);
+        let claude = || team.answers();
         let mut waiting = run(wb::RunState::Waiting, false);
         // The fixture has no open request, so there is nothing to ask about.
-        assert_eq!(offer(&waiting, false).consult, None);
+        assert_eq!(offered(&waiting, false).consult, None);
         waiting.ask = Some(Box::new(wb::Ask::Evidence {
             goal: goal(),
             files: vec![],
             truncated: false,
         }));
         let cap = waiting.policy.consults;
-        assert_eq!(
-            offer(&waiting, false).consult,
-            Some((wb::Client::Claude, cap))
-        );
+        assert_eq!(offered(&waiting, false).consult, Some((claude(), cap)));
         waiting.consults = cap - 1;
-        assert_eq!(
-            offer(&waiting, false).consult,
-            Some((wb::Client::Claude, 1))
-        );
+        assert_eq!(offered(&waiting, false).consult, Some((claude(), 1)));
         // Spent, simulated, already asking or driven here: no offer.
         let mut spent = waiting.clone();
         spent.consults = cap;
@@ -746,14 +786,14 @@ mod tests {
         let mut asking = waiting.clone();
         asking.asking = "Codex".into();
         for closed in [&spent, &simulated, &asking] {
-            assert_eq!(offer(closed, false).consult, None);
+            assert_eq!(offered(closed, false).consult, None);
         }
-        assert_eq!(offer(&waiting, true).consult, None);
+        assert_eq!(offered(&waiting, true).consult, None);
         // Someone is busy with it: it can be stopped and nothing else.
-        for busy in [offer(&asking, false), offer(&waiting, true)] {
+        for busy in [offered(&asking, false), offered(&waiting, true)] {
             assert!(busy.stop && !busy.reply && !busy.remove && !busy.resume);
         }
-        assert!(!offer(&waiting, false).stop);
+        assert!(!offered(&waiting, false).stop);
         // A proposer never reviews its own change.
         let review = |author: &str| wb::Ask::Review {
             goal: goal(),
@@ -768,13 +808,19 @@ mod tests {
             results: vec![],
             author: author.into(),
         };
-        assert_eq!(advisor(&review("Claude Code")), wb::Client::Codex);
-        assert_eq!(advisor(&review("Matt")), wb::Client::Claude);
+        // Nobody is asked for a review until the owner names a reviewer.
+        assert_eq!(team.asked(&review("Claude Code")), None);
+        let mut chosen = team;
+        chosen.next_reviews(None);
+        let codex = chosen.asked(&review("Claude Code")).unwrap();
+        assert_eq!(codex.client, wb::Client::Codex);
+        assert_eq!(chosen.asked(&review("Codex gpt")), None);
     }
 
     #[test]
     fn controls_follow_who_is_advancing_the_run() {
-        let offered = |state, active, driving| offer(&run(state, active), driving);
+        let offered =
+            |state, active, driving| offer(&run(state, active), driving, setup::Team::default());
         let none = Offer {
             stop: false,
             resume: false,
@@ -786,14 +832,17 @@ mod tests {
         for (active, driving) in [(true, false), (false, true), (true, true)] {
             assert_eq!(
                 offered(wb::RunState::Working, active, driving),
-                Offer { stop: true, ..none }
+                Offer {
+                    stop: true,
+                    ..none.clone()
+                }
             );
         }
         // A working run with no worker was interrupted. It can resume or go.
         let lost = Offer {
             resume: true,
             remove: true,
-            ..none
+            ..none.clone()
         };
         assert_eq!(offered(wb::RunState::Working, false, false), lost);
         assert_eq!(offered(wb::RunState::Stopped, false, false), lost);
@@ -802,7 +851,7 @@ mod tests {
             Offer {
                 reply: true,
                 remove: true,
-                ..none
+                ..none.clone()
             }
         );
         for done in [wb::RunState::Verified, wb::RunState::Unverified] {
@@ -810,14 +859,14 @@ mod tests {
                 offered(done, false, false),
                 Offer {
                     remove: true,
-                    ..none
+                    ..none.clone()
                 }
             );
         }
         // A stop already asked for is not offered twice.
         let mut halting = run(wb::RunState::Working, true);
         halting.halting = true;
-        assert_eq!(offer(&halting, false), none);
+        assert_eq!(offer(&halting, false, setup::Team::default()), none);
     }
 
     #[test]

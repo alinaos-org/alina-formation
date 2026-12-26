@@ -117,6 +117,11 @@ pub enum Action {
     Runner {
         project: i64,
     },
+    /// Propose checks from the build files in the linked commit. Nothing is
+    /// saved or run. The owner reviews the result and saves it.
+    Suggest {
+        project: i64,
+    },
     /// The owner's grant of exact commands. No change or model reply can
     /// alter it. `previous` is the revision the owner last saw, 0 for none.
     SaveRunner {
@@ -241,6 +246,19 @@ impl Advisor {
         } else {
             format!("{} {}", self.client.name(), self.model)
         }
+    }
+
+    /// Whether an opinion from this advisor on that author's change comes from
+    /// someone else. A client's default could be any of its models, so it is
+    /// never independent of a named one from the same client.
+    pub fn independent(&self, author: &str) -> bool {
+        let label = self.label();
+        let within = |whole: &str, part: &str| {
+            whole
+                .strip_prefix(part)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        };
+        !within(&label, author) && !within(author, &label)
     }
 
     pub fn valid(&self) -> bool {
@@ -664,6 +682,16 @@ pub struct Linked {
     pub runs: usize,
     /// Runs that are working, waiting or stopped.
     pub open: usize,
+    /// Checks the owner has granted. Without one a run can prove nothing.
+    #[serde(default)]
+    pub checks: usize,
+}
+
+/// A project with no repository yet.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Unlinked {
+    pub project: i64,
+    pub name: String,
 }
 
 /// Everything needed to review a finished run without trusting its summary.
@@ -1055,6 +1083,19 @@ pub enum View {
     },
     Projects {
         projects: Vec<Linked>,
+        /// Projects a repository could be linked to, newest first.
+        #[serde(default)]
+        unlinked: Vec<Unlinked>,
+    },
+    /// Checks the owner could grant. A proposal only.
+    Suggested {
+        project: i64,
+        /// The kinds of project recognised, such as Rust.
+        kinds: Vec<String>,
+        /// Why something was left out, in plain sentences.
+        notes: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        runner: Option<Box<Runner>>,
     },
 }
 

@@ -53,7 +53,7 @@ def enter(home):
         'mount --bind "$1" "$2"; shift 2; '
         'exec setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- "$@"'
     )
-    command = ["unshare", "-Um", "--map-current-user", "--keep-caps", "bash", "-ec", script, "bash"]
+    command = ["unshare", "-Um", "--map-current-user", "--keep-caps", "bash", "--norc", "-ec", script, "bash"]
     return subprocess.run(
         [*command, str(real), str(place), sys.executable, "-B", *sys.argv], env=env, check=False
     ).returncode

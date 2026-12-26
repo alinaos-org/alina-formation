@@ -1198,10 +1198,12 @@ pub(super) fn consult(
     db: &mut Connection,
     id: &str,
     step: i64,
-    by: &str,
+    who: &Advisor,
     ask: &mut dyn FnMut(&Ask, &AtomicBool) -> Outcomes,
     emit: &mut Emit,
 ) -> Result<RunView> {
+    let label = who.label();
+    let by = label.as_str();
     let mut run = load(db, id)?;
     {
         let Some(_driver) = drive_lock(&run.space)? else {
@@ -1224,7 +1226,7 @@ pub(super) fn consult(
             .clone()
             .ok_or("This run has no open request.")?;
         // Refuse before spending a request the run would not accept.
-        if matches!(request, Ask::Review { .. }) && by == run.memo.author {
+        if matches!(request, Ask::Review { .. }) && !who.independent(&run.memo.author) {
             return Err(
                 "The proposer cannot review its own change. Choose another client or model.".into(),
             );

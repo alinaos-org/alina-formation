@@ -1,6 +1,7 @@
 """Walk through development runs in the packaged desktop on a private display.
 
-A synthetic repository and recorded replies. No model, account or network is
+A project is linked, its checks are granted and a reviewer is chosen by
+keyboard. A synthetic repository and recorded replies. No model, account or network is
 used. The check reads what the window says through an isolated accessibility
 bus, compares it with the headless worker and saves screenshots under
 target/runs-check. Pass a package root to check a build other than ./result.
@@ -57,9 +58,10 @@ def run():
     )
     with sqlite3.connect(data / "formation/chats.sqlite3") as db:
         [(project,)] = db.execute("SELECT id FROM projects WHERE name='Calculator'")
-    fx.ask(worker, action="link", project=project, root=str(source))
+    # Where Formation looks for the programs a suggested check needs.
+    path = os.pathsep.join([str(ROOT / "result-tools/bin"), os.environ.get("PATH", "")])
     found = fx.ask(
-        {**worker, "PATH": os.pathsep.join([str(ROOT / "result-tools/bin"), os.environ.get("PATH", "")])},
+        {**worker, "PATH": path},
         action="toolchain",
         programs=["python3", "sh", "env"],
     )
@@ -74,7 +76,6 @@ def run():
             {"name": "soak", "argv": ["python3", "-B", "-c", fx.SOAK], "cache": "kept", "limits": fx.limits(seconds=120)},
         ],
     }
-    fx.ask(worker, action="save_runner", project=project, previous=0, runner=runner)
     scopes = fx.scopes()
     script = home / "replies.json"
     tests = [fx.write("tests/test_triple.py", fx.TRIPLE_TEST)]
@@ -94,7 +95,15 @@ def run():
     client = data / "formation/claude"
     (client / "config").mkdir(parents=True, mode=0o700)
     client.chmod(0o700)
-    (home / "claude").write_text(CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
+    # It serves whichever model it was asked for.
+    fake = CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}")
+    for old, new in [
+        ('assert flag("--model")=="claude-example"', 'assert flag("--model").startswith("claude-")'),
+        ('message={"model":"claude-example"}', 'message={"model":flag("--model") if "--model" in a else "claude-example"}'),
+    ]:
+        assert fake.count(old) == 1, old
+        fake = fake.replace(old, new)
+    (home / "claude").write_text(fake)
     (home / "claude").chmod(0o700)
     (client / "claude").symlink_to(home / "claude")
     (client / "synthesis").write_text(json.dumps(fx.EVIDENCE))
@@ -109,7 +118,7 @@ def run():
         display(log) as seat,
         process([TOOLS / "libexec/at-spi2-registryd"], dict(seat, AT_SPI_BUS_ADDRESS=addr), log),
     ):
-        env = host_env(seat, "gpui", home / "profile")
+        env = dict(host_env(seat, "gpui", home / "profile"), PATH=os.pathsep.join([path, seat["PATH"]]))
 
         def names():
             try:
@@ -137,6 +146,51 @@ def run():
                     assert proc.poll() is None
                     p.capture("runs-" + name)
 
+                def shifted(key):
+                    p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", key, "-m", "shift", "-m", "ctrl")
+
+                def granted():
+                    return fx.ask(worker, action="runner", project=project)
+
+                # Nothing is linked. A folder that is not a repository is refused.
+                said("Link to project Calculator, selected")
+                said("It never writes to it.")
+                p.shortcut("l")
+                sleep(0.4)
+                p.type_text(str(home))
+                shifted("l")
+                wait(lambda: not any("No project is linked" in n or "Reading that repository" in n for n in names()), "a refusal")
+                assert fx.ask(worker, action="projects")["projects"] == []
+                shot("link")
+                p.shortcut("l")
+                sleep(0.4)
+                p.shortcut("a")
+                p.type_text(str(source))
+                shifted("l")
+
+                # Linking shows checks to grant. Nothing is granted until a second key.
+                said("Check python-tests. Runs python3 -B -m unittest discover -s tests. At most 600 s")
+                said("with no network and no access to your files.")
+                said("Grant this check   Ctrl Shift U")
+                shot("grant")
+                assert granted()["revision"] == 0
+                p.press("Escape")
+                said("No checks are granted for this project.")
+                shifted("u")
+                sleep(0.5)
+                assert granted()["revision"] == 0, "a closed grant was saved"
+                p.shortcut("u")
+                said("Grant this check   Ctrl Shift U")
+                shifted("u")
+                wait(lambda: granted()["revision"] == 1, "the grant")
+                said("1 check is granted for this project.")
+                assert [c["name"] for c in granted()["runner"]["checks"]] == ["python-tests"]
+
+                # A host replaces the grant with the checks the rest of this walk needs.
+                fx.ask(worker, action="save_runner", project=project, previous=1, runner=runner)
+                p.press("F5")
+                said("2 checks are granted for this project.")
+
                 # Home: the linked project is chosen and nothing has run.
                 said("Project Calculator, selected")
                 said("1 linked project. 0 development runs are open.")
@@ -150,29 +204,41 @@ def run():
                 wait(lambda: latest("waiting"), "a run waiting for evidence")
                 said("It needs to know which files matter for this goal.")
                 said("No model answers by itself.")
+                # The owner names who answers and who reviews. Nothing is asked.
+                said("Answers: Claude Code   Ctrl M")
+                said("Reviews: wait for me   Ctrl Shift M")
+                p.shortcut("m")
+                said("Answers: Claude Code claude-haiku-5-5   Ctrl M")
+                p.shortcut("m")
+                said("Answers: Claude Code claude-sonnet-5-6   Ctrl M")
+                shifted("m")
+                said("Claude Code claude-sonnet-5-6 answers when you ask. Claude Code claude-haiku-5-5 reviews the change.")
+                assert not asked()
                 said("Stage 3 of 13")
                 unsaid("Stop   Ctrl .")
                 shot("waiting")
                 # Asking a subscription client says what it sends, needs a
                 # second key and can be cancelled. The client is synthetic.
-                said("Ask Claude Code…   Ctrl G")
+                said("Ask Claude Code claude-sonnet-5-6…   Ctrl G")
                 p.shortcut("g")
                 said("Each request sends this project's text to your Claude Code subscription client")
-                said("Send to Claude Code   Ctrl Shift G")
+                said("Send to Claude Code claude-sonnet-5-6   Ctrl Shift G")
                 shot("ask")
                 p.press("Escape")
-                said("Ask Claude Code…   Ctrl G")
+                said("Ask Claude Code claude-sonnet-5-6…   Ctrl G")
                 unsaid("Send to Claude Code")
                 assert not asked() and consults() == 0
                 p.shortcut("g")
-                said("Send to Claude Code   Ctrl Shift G")
-                p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", "g", "-m", "shift", "-m", "ctrl")
+                said("Send to Claude Code claude-sonnet-5-6   Ctrl Shift G")
+                shifted("g")
                 # It answers the first request. Its next reply does not fit
                 # the next request, so Formation sets it aside and waits.
                 wait(lambda: len(asked()) == 2, "two requests to the synthetic client", 40)
                 said("It needs acceptance criteria. They are frozen before any change.")
                 wait(lambda: consults() == 2, "both requests to be counted")
                 shot("asked")
+                spent = fx.ask(worker, action="evidence", run=runs()[0]["id"])["bundle"]["exchanges"]
+                assert [e["by"] for e in spent] == ["Claude Code claude-sonnet-5-6"] * 2, spent
                 brief = asked()[0]
                 assert brief.startswith("You are answering one request from Formation") and fx.GOAL in brief
                 # Removal needs a second, distinct key.
@@ -290,7 +356,7 @@ def run():
     assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
     assert fx.scopes() == scopes, "a check scope was left behind"
     print(
-        "The run window began, showed, stopped, resumed and removed runs by keyboard. A run outlived its window. "
+        "The run window linked a repository, granted suggested checks and named a reviewer. It began, showed, stopped, resumed and removed runs by keyboard. A run outlived its window. "
         "What it said matched the headless worker. The linked repository was only read."
     )
 
