@@ -263,6 +263,8 @@ pub(super) fn list(db: &Connection) -> Result<View> {
         items,
         policy,
         working: lock()?.is_none(),
+        repeats: super::repeat::list(db)?,
+        background: super::background::state(),
     })
 }
 
@@ -282,17 +284,27 @@ pub(super) fn glance(db: &Connection, project: i64) -> Result<super::QueueGlance
         own_running: count("running", true)?,
         working,
         stopping: working && settings(db)?.1,
+        own_repeats: if super::background::state().on {
+            db.query_row(
+                "SELECT count(*) FROM repeats WHERE project=?",
+                [project],
+                |r| r.get::<_, i64>(0),
+            )? as usize
+        } else {
+            0
+        },
     })
 }
 
-pub(super) fn add(
-    db: &mut Connection,
+/// Whether this work could be queued at all.
+pub(super) fn fit(
+    db: &Connection,
     project: i64,
     goal: &str,
     policy: &Policy,
     advisor: &Advisor,
     reviewer: Option<&Advisor>,
-) -> Result<View> {
+) -> Result<()> {
     if !valid_goal(goal) {
         return Err("Describe the goal in up to 4000 plain characters.".into());
     }
@@ -310,13 +322,30 @@ pub(super) fn add(
         }
     }
     need(db, project)?;
-    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-    let queued: i64 = tx.query_row(
+    let (_, checks) = runner::grant(db, project)?.ok_or(cycle::NO_GRANT)?;
+    cycle::granting(policy, &checks)
+}
+
+pub(super) fn full(db: &Connection) -> Result<bool> {
+    let queued: i64 = db.query_row(
         "SELECT count(*) FROM queue WHERE state IN ('queued','running')",
         [],
         |r| r.get(0),
     )?;
-    if queued >= MAX_QUEUED {
+    Ok(queued >= MAX_QUEUED)
+}
+
+pub(super) fn add(
+    db: &mut Connection,
+    project: i64,
+    goal: &str,
+    policy: &Policy,
+    advisor: &Advisor,
+    reviewer: Option<&Advisor>,
+) -> Result<View> {
+    fit(db, project, goal, policy, advisor, reviewer)?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if full(&tx)? {
         return Err(format!("The queue holds {MAX_QUEUED} runs. Remove one first.").into());
     }
     tx.execute(
@@ -362,7 +391,7 @@ pub(super) fn set(db: &Connection, previous: i64, paused: bool, slots: u32) -> R
 /// that was asked for is not yet a stop, so the entries say when it is.
 pub(super) fn stop(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> {
     db.execute(
-        "UPDATE queue_policy SET revision=revision+1,paused=1,stopping=1",
+        "UPDATE queue_policy SET revision=revision+1,paused=1,stopping=1,open=0",
         [],
     )?;
     let runs = db
@@ -433,7 +462,7 @@ fn advance(job: &Job, emit: &mut cycle::Emit) -> Result<RunView> {
         view.step,
         &job.advisor,
         job.reviewer.as_ref(),
-        left.min(64),
+        left.min(MAX_SHIFT_CONSULTS),
         emit,
     )
 }
@@ -501,6 +530,7 @@ fn next(db: &Connection, busy: &BTreeSet<i64>) -> Result<Option<Job>> {
     let ids = db
         .prepare(
             "SELECT q.id,q.project FROM queue q WHERE q.state='queued'
+                AND (q.cleared OR (SELECT open FROM queue_policy))
              ORDER BY coalesce((SELECT max(p.started) FROM queue p
                 WHERE p.project=q.project),0),q.id",
         )?
@@ -515,9 +545,37 @@ fn next(db: &Connection, busy: &BTreeSet<i64>) -> Result<Option<Job>> {
 /// Work through the queue until it is empty or paused and nothing is left
 /// running. This is the only thing that starts a queued run.
 pub(super) fn work(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> {
-    let Some(_worker) = lock()? else {
-        return Err("The queue is already being worked through.".into());
-    };
+    // The start is written down first, so a worker lost later is replaced.
+    let fresh = db.execute("UPDATE queue_policy SET open=1 WHERE NOT open", [])? == 1;
+    match lock()? {
+        Some(worker) => drive(db, &worker, emit),
+        // Whoever is working takes the rest as well.
+        None if fresh => list(db),
+        None => Err("The queue is already being worked through.".into()),
+    }
+}
+
+/// Woken by the service manager. Queue what repeats and is due, then go on
+/// with what its owner started or approved ahead of time. Anything merely
+/// waiting in the queue still waits for its owner.
+pub(super) fn attend(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> {
+    if settings(db)?.0.paused {
+        return list(db);
+    }
+    super::repeat::due(db)?;
+    let some: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM queue WHERE state IN ('queued','running')
+            AND (cleared OR (SELECT open FROM queue_policy)))",
+        [],
+        |r| r.get(0),
+    )?;
+    match lock()? {
+        Some(worker) if some => drive(db, &worker, emit),
+        _ => list(db),
+    }
+}
+
+fn drive(db: &mut Connection, _worker: &File, emit: &mut cycle::Emit) -> Result<View> {
     recover(db)?;
     let (tx, rx) = mpsc::channel::<Heard>();
     let mut running = Vec::<(i64, i64, Need)>::new();
@@ -563,7 +621,15 @@ pub(super) fn work(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> 
         };
         let Some(job) = job else {
             if running.is_empty() {
-                return list(db);
+                // Nothing is left of the owner's start, unless more came now.
+                db.execute(
+                    "UPDATE queue_policy SET open=0 WHERE paused
+                        OR NOT EXISTS(SELECT 1 FROM queue WHERE state='queued')",
+                    [],
+                )?;
+                if policy.paused || next(db, &busy)?.is_none() {
+                    return list(db);
+                }
             }
             continue;
         };

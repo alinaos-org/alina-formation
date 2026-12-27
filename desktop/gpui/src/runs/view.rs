@@ -65,14 +65,49 @@ fn standing(run: &wb::RunView) -> (&'static str, u32) {
     }
 }
 
+/// Why each improvement that waits for the owner was proposed.
+fn reasons(run: &wb::RunView) -> Option<Stateful<Div>> {
+    let whys: Vec<String> = run
+        .parts
+        .iter()
+        .filter(|p| !settled(p) && !p.why.is_empty())
+        .map(|p| p.why.clone())
+        .collect();
+    if whys.is_empty() {
+        return None;
+    }
+    let mut list = col().gap_1().child(hint("WHY, IN THE SAME ORDER"));
+    for (i, why) in whys.iter().enumerate() {
+        list = list.child(label(format!("{}. {why}", i + 1), 13., MUTED));
+    }
+    Some(spoken(
+        list,
+        "runs-reasons",
+        format!("Why, in the same order. {}", whys.join(" ")),
+    ))
+}
+
 /// The parts of a split goal, each with where it stands.
 fn portions(run: &wb::RunView) -> Div {
-    let mut list = col().gap_1().child(heading("Parts", 17.)).child(hint(
-        "Each part is a run of its own, on top of the parts before it. At the end the whole change is checked and reviewed once more.",
-    ));
+    let shift = run.policy.shift.is_some();
+    let (title, one, about) = if shift {
+        (
+            "Improvements",
+            "Improvement",
+            "Each one is a run of its own, on top of those before it. What does not stand is left out, and at the end every check runs on all of them at once.",
+        )
+    } else {
+        (
+            "Parts",
+            "Part",
+            "Each part is a run of its own, on top of the parts before it. At the end the whole change is checked and reviewed once more.",
+        )
+    };
+    let mut list = col().gap_1().child(heading(title, 17.)).child(hint(about));
     for (i, p) in run.parts.iter().enumerate() {
         let (name, color) = match p.state {
             _ if p.done => ("Done", MINT),
+            _ if !p.left.is_empty() => ("Left out", WARN),
             Some(state) if run.state != wb::RunState::Unverified => match state {
                 wb::RunState::Waiting | wb::RunState::Working => ("In progress", BLUE),
                 other => state_name(other),
@@ -80,6 +115,7 @@ fn portions(run: &wb::RunView) -> Div {
             _ => ("Not started", MUTED),
         };
         let tries = match p.failed.len() {
+            _ if !p.left.is_empty() => p.left.clone(),
             0 => String::new(),
             1 => " One earlier run did not stand.".into(),
             n => format!(" {n} earlier runs did not stand."),
@@ -88,6 +124,11 @@ fn portions(run: &wb::RunView) -> Div {
             tries
         } else {
             format!("{}.{tries}", p.summary.trim_end_matches('.'))
+        };
+        let what = if p.why.is_empty() {
+            what
+        } else {
+            format!("Why: {}. {what}", p.why.trim_end_matches('.'))
         };
         list = list.child(
             spoken(
@@ -106,7 +147,7 @@ fn portions(run: &wb::RunView) -> Div {
                     .child(label(name, 13., color)),
                 gpui::SharedString::from(format!("part-{i}")),
                 format!(
-                    "Part {}. {}. {name}. {}",
+                    "{one} {}. {}. {name}. {}",
                     i + 1,
                     p.goal.trim_end_matches('.'),
                     what.trim()
@@ -364,30 +405,7 @@ impl Panel {
                     .child(views::field(&self.goal, window, cx))
                     .child(self.team_row(cx))
                     .children(self.advice_row(cx))
-                    .child(
-                        row()
-                            .flex_wrap()
-                            .gap_3()
-                            .child(
-                                button(
-                                    cx,
-                                    "split",
-                                    if self.split {
-                                        "Split into parts: on   Ctrl S"
-                                    } else {
-                                        "Split into parts: off   Ctrl S"
-                                    },
-                                    Tap::Split,
-                                    self.split,
-                                )
-                                .aria_keyshortcuts("Control+S"),
-                            )
-                            .child(hint(if self.split {
-                                "For a larger goal. A model proposes up to 6 parts and you approve them."
-                            } else {
-                                "One run, for a change that fits one step."
-                            })),
-                    )
+                    .child(self.plan_card(cx))
                     .child(
                         row()
                             .flex_wrap()
@@ -400,7 +418,11 @@ impl Panel {
                                 button(
                                     cx,
                                     "enqueue",
-                                    "Add to queue   Ctrl Shift Enter",
+                                    if self.plan.every().is_some() {
+                                        "Repeat it   Ctrl Shift Enter"
+                                    } else {
+                                        "Add to queue   Ctrl Shift Enter"
+                                    },
                                     Tap::Enqueue,
                                     false,
                                 )
@@ -533,12 +555,14 @@ impl Panel {
                     .child(tag(name, color))
                     .child(tag(format!("Stage {at} of {}", wb::Stage::ALL.len()), INK))
                     .when(!run.parts.is_empty(), |r| {
+                        let done = run.parts.iter().filter(|p| p.done).count();
+                        let left = run.parts.iter().filter(|p| !p.left.is_empty()).count();
                         r.child(tag(
-                            format!(
-                                "{} of {} parts done",
-                                run.parts.iter().filter(|p| p.done).count(),
-                                run.parts.len()
-                            ),
+                            if run.policy.shift.is_some() {
+                                format!("{done} done, {left} left out")
+                            } else {
+                                format!("{done} of {} parts done", run.parts.len())
+                            },
                             INK,
                         ))
                     })
@@ -766,7 +790,9 @@ impl Panel {
                 let said = format!(
                     "Add branch {} to your repository? It adds {} on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
                     run.branch,
-                    if run.parts.len() > 1 {
+                    if run.policy.shift.is_some() {
+                        "one commit for each improvement,"
+                    } else if run.parts.len() > 1 {
                         "one commit for each part,"
                     } else {
                         "one commit"
@@ -893,7 +919,13 @@ impl Panel {
                 );
             }
         }
-        let said = if first {
+        let shift = run.policy.shift.is_some();
+        if first && run.parts.iter().any(settled) {
+            body = body.child(portions(run));
+        }
+        let said = if first && shift {
+            "Formation proposes these improvements, one on each line. Change or remove any of them. Nothing is written until you start them, and starting them asks no model."
+        } else if first {
             "Read the proposed parts and change them if you like, one on each line. They are done in this order. Nothing is written until you start them, and starting them asks no model."
         } else {
             "Write the parts that are left, one on each line. Parts that are done stay as they are."
@@ -902,17 +934,25 @@ impl Panel {
             button(
                 cx,
                 "start-parts",
-                "Start these parts   Ctrl Shift S",
+                if shift {
+                    "Start these improvements   Ctrl Shift S"
+                } else {
+                    "Start these parts   Ctrl Shift S"
+                },
                 Tap::StartParts,
                 true,
             )
             .aria_keyshortcuts("Control+Shift+S"),
         );
-        if done > 0 {
+        if done > 0 || shift {
             controls = controls.child(button(
                 cx,
                 "end-parts",
-                "End with the parts that are done",
+                match (shift, done) {
+                    (true, 0) => "Make none of them",
+                    (true, _) => "End with the improvements that are done",
+                    _ => "End with the parts that are done",
+                },
                 Tap::EndParts,
                 false,
             ));
@@ -927,6 +967,7 @@ impl Panel {
                     said.into(),
                 ))
                 .child(views::field(&self.parts, window, cx))
+                .children(reasons(run))
                 .child(controls),
         )
     }
@@ -1003,6 +1044,21 @@ impl Panel {
                 gpui::SharedString::from(format!("declined-{i}")),
                 text,
             ));
+        }
+        for (i, e) in bundle.exchanges.iter().enumerate() {
+            if !e.unseen.is_empty() {
+                let text = format!(
+                    "{} did not see all the evidence when asked for {}. These files did not fit: {}.",
+                    e.by,
+                    e.request,
+                    e.unseen.join(", ")
+                );
+                d = d.child(spoken(
+                    div().child(label(&text, 14., WARN)),
+                    gpui::SharedString::from(format!("unseen-{i}")),
+                    text,
+                ));
+            }
         }
         if !bundle.opinions.is_empty() {
             let mut opinions = col()

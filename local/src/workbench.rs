@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod background;
 mod beside;
 mod consult;
 mod cycle;
@@ -10,6 +11,7 @@ mod outside;
 mod parts;
 mod queue;
 mod ready;
+mod repeat;
 mod runner;
 mod scorecard;
 mod space;
@@ -109,6 +111,24 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE runs ADD COLUMN part INTEGER;
     CREATE INDEX run_parts ON runs(whole,part);
     PRAGMA user_version=5;",
+    // A policy may now hold what an older Formation cannot read.
+    "PRAGMA user_version=6;",
+    // `open` is an owner's start that is not finished. `cleared` marks work
+    // its owner approved ahead of time, by repeating it.
+    "
+    CREATE TABLE repeats(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        goal TEXT NOT NULL, policy TEXT NOT NULL,
+        advisor TEXT NOT NULL, reviewer TEXT,
+        days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 30),
+        at INTEGER NOT NULL CHECK(at BETWEEN 0 AND 1439),
+        due INTEGER NOT NULL, base TEXT,
+        note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL) STRICT;
+    ALTER TABLE queue ADD COLUMN repeat INTEGER REFERENCES repeats(id) ON DELETE SET NULL;
+    ALTER TABLE queue ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0 CHECK(cleared IN (0,1));
+    ALTER TABLE queue_policy ADD COLUMN open INTEGER NOT NULL DEFAULT 0 CHECK(open IN (0,1));
+    PRAGMA user_version=7;",
 ];
 
 fn now() -> i64 {
@@ -443,6 +463,18 @@ fn near_ceiling(account: &Account) -> bool {
     }
 }
 
+fn tally(n: usize) -> String {
+    cycle::count(n, "improvement", "improvements")
+}
+
+/// What a shift has done up to now, to end a clause.
+fn so_far(run: &RunView) -> String {
+    match run.parts.iter().filter(|p| p.done).count() {
+        0 => String::new(),
+        n => format!(", after {n} done"),
+    }
+}
+
 /// Where a run stands, to follow its name in a sentence.
 fn stands(run: &RunView) -> String {
     match (run.state, run.ask.as_deref()) {
@@ -464,11 +496,30 @@ fn stands(run: &RunView) -> String {
             "passes every check and needs an independent review".into()
         }
         (RunState::Waiting, Some(Ask::Split { .. })) => "needs the goal split into parts".into(),
+        (RunState::Waiting, Some(Ask::Survey { .. })) => {
+            "needs to know what is worth improving".into()
+        }
+        (RunState::Waiting, Some(Ask::Approve { parts, .. })) if run.policy.shift.is_some() => {
+            format!(
+                "found {} worth making{}. Approve or change {} before anything is written",
+                tally(parts.len()),
+                so_far(run),
+                if parts.len() == 1 { "it" } else { "them" }
+            )
+        }
         (RunState::Waiting, Some(Ask::Approve { parts, .. })) => format!(
             "proposes {} {}. Approve or change them before anything is written",
             parts.len(),
             if parts.len() == 1 { "part" } else { "parts" }
         ),
+        (RunState::Waiting, Some(Ask::Part { number, .. })) if run.policy.shift.is_some() => {
+            let part = run.current.as_deref();
+            format!(
+                "is on improvement {number}{}{}",
+                part.map_or(String::new(), |p| format!(", which {}", stands(p))),
+                so_far(run)
+            )
+        }
         (RunState::Waiting, Some(Ask::Part { number, of, .. })) => match run.current.as_deref() {
             Some(part) => format!("is on part {number} of {of}, which {}", stands(part)),
             None => format!("is on part {number} of {of}"),
@@ -486,6 +537,31 @@ fn stands(run: &RunView) -> String {
             "is stopped while {}. Resume continues from there",
             run.stage.doing()
         ),
+        (RunState::Verified, _) if run.policy.shift.is_some() => {
+            let left = run.parts.iter().filter(|p| !p.left.is_empty()).count();
+            format!(
+                "is finished. It made {}{}. {}, and {}",
+                tally(run.parts.iter().filter(|p| p.done).count()),
+                match left {
+                    0 => String::new(),
+                    n => format!(" and left out {n}"),
+                },
+                if run.table.len() == 1 {
+                    "The check passes on the result".into()
+                } else {
+                    format!("All {} checks pass on the result", run.table.len())
+                },
+                if run.delivered.is_some() {
+                    "it is on its own branch in your repository"
+                } else {
+                    "it waits for you to add it as a branch"
+                }
+            )
+        }
+        (RunState::Unverified, _) if run.policy.shift.is_some() => match run.parts.len() {
+            0 => "ended. It found nothing worth changing".into(),
+            n => format!("ended. It tried {} and kept none", tally(n)),
+        },
         (RunState::Verified, _) => format!(
             "is verified. {} of {} checks passed and {}{}",
             run.table
@@ -716,11 +792,22 @@ fn say(view: &View) -> String {
             items,
             policy,
             working,
+            repeats,
+            background,
         } => {
+            let more = match (repeats.len(), background.on) {
+                (0, false) => String::new(),
+                (0, true) => " Work you start goes on after a restart.".into(),
+                (1, true) => format!(" One piece of work repeats {}.", repeats[0].every.say()),
+                (n, true) => format!(" {n} pieces of work repeat by themselves."),
+                (_, false) => {
+                    " Repeated work does not start until you let Formation go on by itself.".into()
+                }
+            };
             let count = |s| items.iter().filter(|i| i.state == s).count();
             let (queued, running) = (count(QueueState::Queued), count(QueueState::Running));
             if queued + running == 0 {
-                return "The queue is empty.".into();
+                return format!("The queue is empty.{more}");
             }
             let doing = if policy.paused && running > 0 {
                 "It is paused and starts nothing more."
@@ -735,7 +822,7 @@ fn say(view: &View) -> String {
                 .iter()
                 .find(|i| *working && i.state == QueueState::Queued && !i.note.is_empty())
                 .map_or_else(String::new, |i| format!(" {}", i.note));
-            format!("{queued} queued and {running} running. {doing}{waits}")
+            format!("{queued} queued and {running} running. {doing}{waits}{more}")
         }
         View::Ready { next, .. } => match next {
             Some(next) => format!("Next step. {next}"),
@@ -943,6 +1030,35 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => queue::set(&db, previous, paused, slots),
         Action::WorkQueue => queue::work(&mut db, emit),
         Action::StopQueue => queue::stop(&mut db, emit),
+        Action::Repeat {
+            project,
+            goal,
+            policy,
+            advisor,
+            reviewer,
+            every,
+        } => {
+            project_name(project)?;
+            repeat::add(
+                &mut db,
+                project,
+                &goal,
+                &policy,
+                &advisor,
+                reviewer.as_ref(),
+                every,
+            )
+        }
+        Action::RepeatNow { repeat, confirmed } => {
+            repeat::once(&mut db, repeat, confirmed)?;
+            queue::attend(&mut db, emit)
+        }
+        Action::EndRepeat { repeat } => repeat::end(&db, repeat),
+        Action::SetBackground { on } => {
+            background::set(on)?;
+            queue::list(&db)
+        }
+        Action::Attend => queue::attend(&mut db, emit),
         Action::Accounts => meter::accounts(),
         Action::Scorecard { project } => {
             project_name(project)?;
@@ -1129,6 +1245,8 @@ pub(crate) struct QueueGlance {
     pub own_running: usize,
     pub working: bool,
     pub stopping: bool,
+    /// This project's repeated work, counted only when it can start.
+    pub own_repeats: usize,
 }
 
 pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
@@ -1136,6 +1254,21 @@ pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
         return Ok(None);
     };
     queue::glance(&db, project).map(Some)
+}
+
+/// The newest work a project repeats, and whether it is already under way.
+pub(crate) fn repeated(project: i64) -> Result<Option<(Repeated, bool)>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let last = repeat::list(&db)?
+        .into_iter()
+        .rfind(|r| r.project == project);
+    last.map(|r| {
+        let busy = repeat::open(&db, r.id)?;
+        Ok((r, busy))
+    })
+    .transpose()
 }
 
 /// Ask the queue to stop. `false` when nothing was working.

@@ -45,7 +45,7 @@ impl Client {
             .arg("--interaction")
             .env_clear()
             .envs(
-                ["HOME", "XDG_DATA_HOME"]
+                ["HOME", "XDG_DATA_HOME", "PATH"]
                     .into_iter()
                     .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
             )

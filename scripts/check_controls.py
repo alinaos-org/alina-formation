@@ -1117,7 +1117,7 @@ def runs(home):
             # the session: not its sockets, its locale or its output.
             session = h.child.pid
             assert os.getpgid(pid) == pid != os.getpgid(session)
-            assert names == {b"XDG_DATA_HOME"}, names
+            assert names == {b"XDG_DATA_HOME", b"PATH"}, names
 
             def inode(process, n):
                 found = os.stat(f"/proc/{process}/fd/{n}")
@@ -1269,6 +1269,54 @@ def runs(home):
             reason(h.review("approve the parts"), "unchanged")
         fx.ask(env, action="discard", run=whole["id"], confirmed=True)
 
+        # Work the owner saved to repeat can be started once from a private
+        # session, after it was read out with whom it asks and what it may use.
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            assert h.review("start the repeated work") == {"kind": "no_run"}
+        looking = {"shift": {"most": 3, "minutes": 60}, "consults": 20}
+        fx.ask(
+            env,
+            action="repeat",
+            project=project,
+            goal=fx.GOAL,
+            policy=looking,
+            advisor={"client": "claude"},
+            every={"days": 1, "at": 120},
+        )
+        (profile / "claude/hold").touch()
+        already = len((profile / "claude/requests").read_text().splitlines())
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            reason(h.review("start the repeated work"), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            for text in ("repeat", "start the queue", "start a run"):
+                reason(h.review(text), "ambiguous")
+            item = h.review("start the repeated work")
+            fields = dict(item.fields)
+            assert item.review and item.title == "Do this repeated work once now?", item
+            assert fields["Goal"] == fx.GOAL and fields["Answers"] == "Claude Code", fields
+            assert fields["Limits"] == "At most 20 model requests. Up to 3 improvements. None starts after 60 minutes.", fields
+            assert not workers() and fx.ask(env, action="queue")["items"] == []
+            assert h.confirm(item) == {"kind": "repeat_requested"}
+        try:
+            fx.wait_for(
+                lambda: len((profile / "claude/requests").read_text().splitlines()) == already + 1,
+                "the repeated work to ask",
+            )
+        except AssertionError as e:
+            raise AssertionError(str(e), fx.ask(env, action="queue")) from None
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            assert dict(h.review("queue status").fields)["This project"] == "0 waiting, 1 running"
+            reason(h.review("start the repeated work"), "unchanged")
+            assert h.confirm(h.review("stop the queue")) == {"kind": "stop_requested"}
+        fx.wait_for(lambda: not workers(), "the queue to stop")
+        [entry] = fx.ask(env, action="queue")["items"]
+        assert entry["outcome"] == "stopped", entry
+        fx.ask(env, action="discard", run=entry["run"], confirmed=True)
+
         fx.ask(env, action="discard", run=run, confirmed=True)
         fx.ask(env, action="unlink", project=project, confirmed=True)
     finally:
@@ -1282,7 +1330,7 @@ def runs(home):
                 pass
         subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
     print(
-        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them. Words alone, a narrower grant and a stale card changed nothing."
+        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them, and work they had saved to repeat. Words alone, a narrower grant and a stale card changed nothing."
     )
 
 

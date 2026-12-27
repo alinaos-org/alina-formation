@@ -1,8 +1,9 @@
 //! Controls for the selected project's development run: read where it stands,
 //! ask it to stop, continue the checks its owner already granted and put a
 //! verified change on a new local branch. The queue can be read and stopped.
-//! A session never starts a run, answers one, reaches a model, spends or
-//! publishes. A stop is a request. A resume or a branch is one separate worker
+//! A session can start work its owner already saved to repeat, once, with the
+//! models and limits saved then. It never starts any other run, answers one,
+//! chooses a model or a limit, or publishes. A stop is a request. A resume or a branch is one separate worker
 //! that this session starts and never waits for.
 use super::{intent::plain, library::Available, *};
 use crate::{
@@ -122,7 +123,10 @@ fn request(kind: Kind, run: &str, step: i64) -> Answer<Vec<u8>> {
 /// its own process group, so it outlives the session and the session never
 /// waits for it. Its results are in the run's journal.
 fn start(kind: Kind, run: &str, step: i64) -> Answer<()> {
-    let line = request(kind, run, step)?;
+    send(&request(kind, run, step)?)
+}
+
+fn send(line: &[u8]) -> Answer<()> {
     let mut worker = Command::new(std::env::current_exe().available()?);
     worker
         .arg("--workbench")
@@ -160,7 +164,7 @@ fn start(kind: Kind, run: &str, step: i64) -> Answer<()> {
         .stdin
         .take()
         .ok_or(Reason::Unavailable)
-        .and_then(|mut input| input.write_all(&line).available());
+        .and_then(|mut input| input.write_all(line).available());
     // Collect its exit status whenever it comes. Nothing reads the outcome.
     let _ = std::thread::Builder::new()
         .name("formation-resume".into())
@@ -268,6 +272,41 @@ pub(super) fn queue(project: i64, stop: bool) -> Answer<Option<(Card, Option<Str
         prepare::queue(Some(&q), stop),
         stop.then(|| "stop queue".into()),
     )))
+}
+
+/// The work this project repeats, read out in full before it starts. `None`
+/// when it repeats nothing.
+pub(super) fn repeat(project: i64) -> Answer<Option<(Card, Option<String>)>> {
+    let Some((saved, busy)) = workbench::repeated(project).available()? else {
+        return Ok(None);
+    };
+    if busy {
+        return Err(Reason::Unchanged);
+    }
+    let binding = saved.id.to_string();
+    Ok(Some((prepare::repeat(&saved), Some(binding))))
+}
+
+/// Start exactly the saved work that was read out.
+pub(super) fn repeat_now(project: i64, seen: &str, live: impl Fn() -> Answer<()>) -> Answer<Reply> {
+    let (saved, busy) = workbench::repeated(project)
+        .available()?
+        .ok_or(Reason::Stale)?;
+    if busy || saved.id.to_string() != seen {
+        return Err(Reason::Stale);
+    }
+    let mut line = serde_json::to_vec(&bench::Request {
+        v: bench::VERSION,
+        action: bench::Action::RepeatNow {
+            repeat: saved.id,
+            confirmed: true,
+        },
+    })
+    .available()?;
+    line.push(b'\n');
+    live()?;
+    send(&line)?;
+    Ok(Reply::RepeatRequested)
 }
 
 #[cfg(test)]

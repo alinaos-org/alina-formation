@@ -297,6 +297,7 @@ impl Panel {
             | Reply::ResumeRequested
             | Reply::DeliverRequested
             | Reply::ApproveRequested
+            | Reply::RepeatRequested
             | Reply::NoRun => {
                 self.saving = false;
                 self.reset(cx);
@@ -315,6 +316,9 @@ impl Panel {
                     }
                     Reply::ApproveRequested => {
                         "Parts approved. Ask for the run status to see the first one start."
+                    }
+                    Reply::RepeatRequested => {
+                        "Repeated work requested. Ask for the run status to see how far it gets."
                     }
                     _ => "Nothing reachable to stop, resume or put on a branch. External work and billing are unconfirmed.",
                 }

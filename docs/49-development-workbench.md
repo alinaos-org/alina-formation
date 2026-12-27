@@ -60,6 +60,27 @@ Without a display, set `parts` in the policy to the most parts you allow. Approv
 {"v": 1, "action": {"action": "approve", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "confirmed": true}}
 ```
 
+## Let Formation find the work
+
+A shift needs no goal. Formation looks at the project, names what is most worth improving and does one improvement after another. [ADR 083](adr/083-shifts.md) records the design.
+
+1. In the run window, press **Ctrl+F**. Choose how many improvements it may try, how long it may start new ones and whether it may start without asking you. Say what to look for, or leave the field empty.
+2. Press **Ctrl+Enter** to start, or **Ctrl+Shift+Enter** to queue it. Confirm who is asked, as for any run.
+3. Unless you let it start by itself, it waits with its list and the reason for each. Change or remove lines, then press **Ctrl+Shift+S**. A private voice or glasses session can start the list as it stands.
+4. Each improvement gets its own frozen test, change and independent review. One that does not stand is left out with the reason. Every check that worked before must go on working.
+5. When a round is done it looks again. It ends when it finds nothing more or reaches a limit.
+6. Press **Ctrl+P** to put everything that stood on one branch, with one commit for each improvement.
+
+Without a display, send `begin` or `enqueue` with a policy such as this one. `preapproved` lets it start what it finds. `minutes` 0 sets no time.
+
+```json
+{"shift": {"most": 6, "minutes": 120}, "consults": 56, "preapproved": true, "must": ["tests"]}
+```
+
+![A finished shift with what it did, what it left out and why](previews/native-runs-shift.png)
+
+`must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
+
 ## Try it with synthetic data
 
 Build the worker and the test tools from a complete checkout. The checks need Linux, the user's systemd service manager and unprivileged user namespaces. They use temporary profiles and synthetic repositories. They call no model and no network.
@@ -280,6 +301,24 @@ The reviewer rejected the first change mostly for faults it believed it saw in t
 
 No reply was cut off in these runs. What a model is told after that has only been checked with a synthetic client.
 
+### Shifts, live
+
+On 2026-12-27 Claude Sonnet 5.6 looked for work and did it, and Claude Haiku 5.5 reviewed. Nobody told them about any fault. The [record](benchmarks/2026-12-27/live-shifts.json) has every improvement, request, journal and patch.
+
+| Project | Found and done | Requests | Time |
+|---|---|---:|---:|
+| A small Python project made for this, with three faults its README contradicts | All three, then two more on a second look. Each of three hidden tests passed | 24 | 100 seconds |
+| pico-args, Rust | Five: values out of order, two cases of text that is not UTF-8, a false match on `--`, and its lint failures | 24 | 387 seconds |
+| go-humanize, Go | Four: a number destroyed by formatting it, inexact byte counts, and wrong output for very large numbers in two places. A fifth was left out | 20 | 248 seconds |
+| Formation's own worker, Rust | Three: removed work that the queue could start again, a time limit that counted a pause, and a step that failed when the copy was being read | 14 | 766 seconds |
+The original tests of both libraries still passed on the delivered branches, in pico-args with five sets of features. ALINA read the changes and judged each fault to be real. The authors of the libraries have not seen them.
+
+The improvement left out in go-humanize is the most useful result. The model had named a fault from reading. When it had to write a test for it, it found that the fault was not there and declined.
+
+The first shift on Formation's own worker stopped after one request it could not send. The evidence and the new tests together were larger than one request may be. Formation now leaves out whole files until a request fits, starting with those the goal does not name, tells the model which ones and keeps their names in the evidence. If a request still cannot be sent, the shift leaves out that improvement and goes on. The second shift is the one in the table. ALINA read its three changes, judged each fault to be real and took them into this source unchanged, with the tests Formation wrote for them.
+
+Read this with care. Three small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
+
 ## Use an API account
 
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
@@ -309,12 +348,35 @@ Add several improvements, in one project or many, then start the queue once. [AD
 * Adding an entry sends nothing. Before you start, the window names every client the queue may ask.
 * Projects take turns. One project has one run at a time. Up to four projects can run together, and one is the default.
 * A run starts only when the computer has enough memory, processor and power for its checks. A waiting entry says what it waits for.
-* The queue continues when the window closes. After a restart of the computer, start it again.
+* The queue continues when the window closes. After a restart of the computer, start it again, or let Formation [go on by itself](#go-on-after-a-restart-and-repeat).
 * A run that needs you is marked and the queue goes on. A request whose outcome is unknown is never sent again.
 
 ```json
 {"v": 1, "action": {"action": "work_queue"}}
 ```
+
+### Go on after a restart, and repeat
+
+![A shift that repeats every night, with going on by itself turned on](previews/native-runs-repeats.png)
+
+* Press **Ctrl+Shift+H** in the queue to let this computer go on by itself. Formation adds one timer to your account's service manager. Every quarter of an hour it goes on with a queue you started and with work you repeat, and otherwise ends at once. Press the keys again to remove it. It is off until you turn it on.
+* To repeat a [shift](#let-formation-find-the-work), choose **Repeat** with **Ctrl+Shift+F** and a time of day, then press **Ctrl+Shift+Enter**. Saving it sends nothing.
+* A repeat waits until the project has a new commit since the last time. So work that you have not taken up yet is not done again. The queue says so.
+* Once a project holds more than 50 private copies, a repeat removes its own oldest results. The last three stay, and so does a verified change that is on no branch yet.
+* An entry you only added still waits for you. A pause or a stop holds repeats too, until you start the queue again.
+* **Do it once now** starts saved work at once, whether or not the project changed. So does `Start the repeated work` in a [private voice or glasses session](48-project-controls.md#development-runs), after it reads out the goal, the models and the limits.
+* It runs while you are logged in. To run it before anyone logs in, turn on `loginctl enable-linger` for your account yourself.
+
+```json
+{"v": 1, "action": {"action": "repeat", "project": 1, "goal": "Find and fix what matters most.",
+  "policy": {"shift": {"most": 6, "minutes": 120}, "consults": 56, "preapproved": true},
+  "advisor": {"client": "claude", "model": "claude-sonnet-5-6"},
+  "reviewer": {"client": "claude", "model": "claude-haiku-5-5"},
+  "every": {"days": 1, "at": 120}}}
+{"v": 1, "action": {"action": "set_background", "on": true}}
+```
+
+`at` counts minutes after midnight. End a repeat with `end_repeat` and its number. [ADR 084](adr/084-going-on-alone.md) records the rules.
 
 ## Limits
 
@@ -353,6 +415,8 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
+| [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
+| [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, and a Rust library without a lock file, prepared offline and tested in the sandbox |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |

@@ -2,6 +2,7 @@
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this window adds no rule of its own.
 mod accounts;
+mod plan;
 mod queue;
 mod setup;
 mod view;
@@ -50,9 +51,16 @@ fn request(action: wb::Action, quiet: bool) -> io::Result<Job> {
         .arg("--workbench")
         .env_clear()
         .envs(
-            ["HOME", "XDG_DATA_HOME", "PATH"]
-                .into_iter()
-                .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
+            [
+                "HOME",
+                "XDG_DATA_HOME",
+                "XDG_CONFIG_HOME",
+                "PATH",
+                // A check's folder that stands in for the service manager.
+                "FORMATION_SYNTHETIC_SERVICES",
+            ]
+            .into_iter()
+            .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")
         // Its own process group, so closing the desktop does not end a run.
@@ -114,19 +122,6 @@ fn front(run: &wb::RunView) -> &wb::RunView {
     }
 }
 
-/// The policy a new run starts with. A split goal has more to ask about.
-fn policy(split: bool) -> wb::Policy {
-    if split {
-        wb::Policy {
-            parts: 6,
-            consults: 48,
-            ..wb::Policy::default()
-        }
-    } else {
-        wb::Policy::default()
-    }
-}
-
 /// One part for each line that holds text.
 fn lines(text: &str) -> Vec<String> {
     text.lines()
@@ -165,12 +160,17 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
     // A part whose worker was lost needs a resume, not a reply.
     let lost = at.id != run.id && at.state == wb::RunState::Working;
     let open = waiting && !approve && !lost;
+    let most = if run.policy.shift.is_some() {
+        wb::MAX_SHIFT_CONSULTS
+    } else {
+        wb::MAX_CONSULTS
+    };
     let left =
         run.policy
             .consults
             .saturating_sub(run.consults)
             .min(if at.policy.consults > at.consults {
-                64
+                most
             } else {
                 0
             });
@@ -186,19 +186,24 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
         parts: !busy
             && (waiting && approve
                 || run.state == wb::RunState::Stopped
-                    && run.parts.iter().any(|p| !p.done)
+                    && run.parts.iter().any(|p| !settled(p))
                     && run
                         .ask
                         .as_deref()
                         .is_none_or(|a| matches!(a, wb::Ask::Part { .. }))),
-        allow: (open && !run.simulated && left == 0 && run.policy.consults < 64)
-            .then(|| (run.policy.consults + 12).min(64)),
+        allow: (open && !run.simulated && left == 0 && run.policy.consults < most)
+            .then(|| (run.policy.consults + 12).min(most)),
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
         consult: (open && !run.simulated && left > 0)
             .then(|| Some((team.asked(at.ask.as_deref()?)?, left)))
             .flatten(),
     }
+}
+
+/// Nothing more happens to this part: it joined, or a shift left it out.
+fn settled(part: &wb::Portion) -> bool {
+    part.done || !part.left.is_empty()
 }
 
 /// What a waiting run needs, without source text or paths.
@@ -217,6 +222,7 @@ fn needs(ask: &wb::Ask) -> String {
         wb::Ask::Split { most, .. } => {
             format!("It needs the goal split into at most {most} parts.")
         }
+        wb::Ask::Survey { .. } => "It needs to know what is worth improving.".into(),
         wb::Ask::Approve { .. } => {
             "Read the proposed parts. Nothing is written until you start them.".into()
         }
@@ -265,6 +271,13 @@ enum Tap {
     Reviews,
     Suggested,
     Split,
+    Find,
+    Most,
+    Minutes,
+    Alone,
+    Every,
+    Hour,
+    Must(usize),
     Parts,
     StartParts,
     EndParts,
@@ -279,6 +292,9 @@ enum Tap {
     StopQueue,
     Slots,
     Dequeue(usize),
+    EndRepeat(usize),
+    RepeatNow(usize),
+    Background,
 }
 
 struct Panel {
@@ -289,8 +305,8 @@ struct Panel {
     file: Entity<Editor>,
     /// The parts of a split goal, one for each line.
     parts: Entity<Editor>,
-    /// The next run splits its goal.
-    split: bool,
+    /// How the next run works.
+    plan: plan::Plan,
     /// The owner is changing the parts of a stopped run.
     changing: bool,
     setup: setup::Setup,
@@ -323,6 +339,10 @@ struct Panel {
     quick: Option<Job>,
     queue: VecDeque<(wb::Action, bool)>,
     driver: Option<Job>,
+    /// A queue worker this window started. Only a refusal is read from it.
+    launched: Option<Job>,
+    /// The button just pressed leaves the screen.
+    unfocused: bool,
     refreshed: Instant,
 }
 
@@ -368,7 +388,7 @@ impl Panel {
             goal,
             file,
             parts,
-            split: false,
+            plan: plan::Plan::default(),
             changing: false,
             setup: setup::Setup::new(cx),
             accounts: accounts::Accounts::new(cx),
@@ -394,6 +414,8 @@ impl Panel {
             quick: None,
             queue: VecDeque::new(),
             driver: None,
+            launched: None,
+            unfocused: false,
             refreshed: Instant::now(),
         };
         panel.ask(wb::Action::Projects, true);
@@ -474,6 +496,22 @@ impl Panel {
                 }
             }
         }
+        if let Some(job) = self.launched.take() {
+            let ended = loop {
+                match job.events.try_recv() {
+                    Ok(wb::Event::Error { message }) => {
+                        self.status = message;
+                        self.lines.working = false;
+                        changed = true;
+                    }
+                    Ok(_) => {}
+                    Err(e) => break e == mpsc::TryRecvError::Disconnected,
+                }
+            };
+            if !ended {
+                self.launched = Some(job);
+            }
+        }
         // A run someone is advancing is read again once a second.
         let watched = self
             .run
@@ -503,7 +541,7 @@ impl Panel {
                 }
             }
         }
-        if screen != self.screen() {
+        if std::mem::take(&mut self.unfocused) || screen != self.screen() {
             // The focused field left the screen. Keep the keys reachable.
             self.root.focus(window, cx);
         }
@@ -569,6 +607,7 @@ impl Panel {
                 match self.project {
                     Some(project) => {
                         self.ask(wb::Action::Runs { project }, true);
+                        self.ask(wb::Action::Runner { project }, true);
                         self.ask(wb::Action::Scorecard { project }, true);
                     }
                     None => self.runs.clear(),
@@ -607,6 +646,13 @@ impl Panel {
                     self.run = Some(run);
                 }
             }
+            wb::View::Runner {
+                project, runner, ..
+            } if Some(project) == self.project => {
+                let checks = runner.map(|r| r.checks).unwrap_or_default();
+                self.plan
+                    .checks(checks.into_iter().map(|c| c.name).collect());
+            }
             wb::View::Scorecard {
                 project,
                 suggested,
@@ -617,7 +663,13 @@ impl Panel {
                 items,
                 policy,
                 working,
-            } => self.queued(say, items, policy, working, quiet, cx),
+                repeats,
+                background,
+            } => {
+                self.lines.repeats = repeats;
+                self.lines.background = background;
+                self.queued(say, items, policy, working, quiet, cx)
+            }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 self.bundle = Some(bundle);
@@ -670,6 +722,8 @@ impl Panel {
                     self.ask(wb::Action::Runs { project: p.project }, false);
                     let project = self.projects[i].project;
                     self.ask(wb::Action::Scorecard { project }, true);
+                    self.plan.checks(vec![]);
+                    self.ask(wb::Action::Runner { project }, true);
                 }
             }
             (Tap::Begin, None, _) => self.begin(cx),
@@ -795,14 +849,18 @@ impl Panel {
                 }
             }
             (Tap::Read, ..) => self.result.focus(window, cx),
-            (Tap::Split, None, _) => {
-                self.split = !self.split;
-                self.status = if self.split {
-                    "The goal will be split into parts. You approve them before any starts.".into()
-                } else {
-                    "The goal will be one run.".into()
-                };
-            }
+            (
+                Tap::Split
+                | Tap::Find
+                | Tap::Most
+                | Tap::Minutes
+                | Tap::Alone
+                | Tap::Every
+                | Tap::Hour
+                | Tap::Must(_),
+                None,
+                _,
+            ) => self.status = self.plan.tap(tap),
             (Tap::Parts, Some(_), Some(Offer { parts: true, .. })) => {
                 self.changing = !self.changing;
                 if self.changing {
@@ -866,7 +924,10 @@ impl Panel {
                 | Tap::WorkQueue
                 | Tap::StopQueue
                 | Tap::Slots
-                | Tap::Dequeue(_),
+                | Tap::Dequeue(_)
+                | Tap::EndRepeat(_)
+                | Tap::RepeatNow(_)
+                | Tap::Background,
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
@@ -900,14 +961,14 @@ impl Panel {
         let left: Vec<&str> = run
             .parts
             .iter()
-            .filter(|p| !p.done)
+            .filter(|p| !settled(p))
             .map(|p| p.goal.as_str())
             .collect();
         self.parts.update(cx, |e, cx| e.set(&left.join("\n"), cx));
     }
 
     fn begin(&mut self, cx: &mut Context<Self>) {
-        let goal = self.goal.read(cx).value().trim().to_owned();
+        let goal = self.plan.aim(self.goal.read(cx).value().trim());
         let path = self.file.read(cx).value().trim().to_owned();
         let Some(project) = self.project else {
             self.status = "Link a project to a repository first.".into();
@@ -919,6 +980,10 @@ impl Panel {
         }
         if !wb::valid_goal(&goal) {
             self.status = "Describe the improvement in a sentence or two first.".into();
+            return;
+        }
+        if let Some(why) = self.plan.refuses(self.setup.team.reviews().is_some()) {
+            self.status = why.into();
             return;
         }
         let script = if path.is_empty() {
@@ -936,7 +1001,7 @@ impl Panel {
         self.drive(wb::Action::Begin {
             project,
             goal,
-            policy: policy(self.split),
+            policy: self.plan.policy(),
             script,
         });
         self.begun = self.driver.is_some();
@@ -956,6 +1021,7 @@ impl Panel {
                 "enter" if self.run.is_none() => Tap::Begin,
                 "j" if self.run.is_none() && k.modifiers.shift => Tap::WorkQueue,
                 "j" if self.run.is_none() => Tap::Lines,
+                "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
                 "r" => Tap::Resume,
@@ -987,6 +1053,8 @@ impl Panel {
                 "u" if self.run.is_none() => Tap::Suggest,
                 "b" if self.run.is_none() && k.modifiers.shift => Tap::AccountOn,
                 "b" if self.run.is_none() => Tap::Accounts,
+                "f" if self.run.is_none() && k.modifiers.shift => Tap::Every,
+                "f" if self.run.is_none() => Tap::Find,
                 "s" if self.run.is_none() => Tap::Split,
                 "s" if k.modifiers.shift => Tap::StartParts,
                 "s" => Tap::Parts,
@@ -1217,12 +1285,18 @@ mod tests {
             run: String::new(),
             state: None,
             summary: String::new(),
+            why: String::new(),
+            left: String::new(),
             done,
             failed: vec![],
         };
         // Only the owner answers the proposal. No model or file is offered.
         let mut whole = run(wb::RunState::Waiting, false);
-        whole.policy = policy(true);
+        whole.policy = wb::Policy {
+            parts: 6,
+            consults: 48,
+            ..wb::Policy::default()
+        };
         whole.parts = vec![portion("One.", false), portion("Two.", false)];
         whole.ask = Some(Box::new(wb::Ask::Approve {
             goal: String::new(),
@@ -1279,8 +1353,6 @@ mod tests {
         assert!(!offered(&stopped).parts);
 
         assert_eq!(lines(" One. \n\n\tTwo.\n"), ["One.", "Two."]);
-        assert_eq!(policy(false), wb::Policy::default());
-        assert!(wb::validate_policy(&policy(true)).is_ok());
     }
 
     #[test]

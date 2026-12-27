@@ -13,6 +13,8 @@ use std::{
     fs::{self, File},
     os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
 };
 
 const STALE: &str = "This change was written against an older checkpoint. Read the copy again.";
@@ -49,9 +51,22 @@ pub(super) fn dir(id: &str) -> Result<PathBuf> {
     Ok(home()?.join(id))
 }
 
+/// How long an operation waits for a short holder, such as a read, to finish.
+const PATIENCE: Duration = Duration::from_secs(1);
+
 /// One writer per copy. The lock is released when the process ends, so a
 /// crashed writer never blocks the next one.
 pub(super) fn lock(dir: &Path) -> Result<File> {
+    acquire(dir, PATIENCE)?.ok_or_else(|| BUSY.into())
+}
+
+/// The same lock without waiting, to learn whether someone holds it now.
+/// `None` when someone does.
+pub(super) fn try_lock(dir: &Path) -> Result<Option<File>> {
+    acquire(dir, Duration::ZERO)
+}
+
+fn acquire(dir: &Path, wait: Duration) -> Result<Option<File>> {
     let file = File::options()
         .read(true)
         .write(true)
@@ -61,10 +76,16 @@ pub(super) fn lock(dir: &Path) -> Result<File> {
         .custom_flags(libc::O_NOFOLLOW)
         .open(dir.join("lock"))
         .map_err(|_| MISSING)?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(fs::TryLockError::WouldBlock) => Err(BUSY.into()),
-        Err(fs::TryLockError::Error(e)) => Err(e.into()),
+    let deadline = Instant::now() + wait;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(15));
+            }
+            Err(fs::TryLockError::WouldBlock) => return Ok(None),
+            Err(fs::TryLockError::Error(e)) => return Err(e.into()),
+        }
     }
 }
 
@@ -980,6 +1001,42 @@ pub(super) fn inventory(db: &Connection, id: &str) -> Result<(Vec<String>, usize
         }
     }
     Ok((names, total))
+}
+
+/// Open tasks and skipped tests the project's own files mark, as
+/// `path:line: text`. Few enough for one request.
+pub(super) fn signs(db: &Connection, id: &str) -> Result<Vec<String>> {
+    const MARKS: &str = r"\b(TODO|FIXME|HACK|XXX)\b|#\[ignore|mark\.(skip|xfail)|@unittest\.skip|\bt\.Skip\(|\b(it|test|describe)\.(skip|todo)\(";
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let (found, out) = Call::new(&["grep", "-n", "-I", "-z", "-E", "-e", MARKS, &space.head])
+        .space(&dir)
+        .env(COPY)
+        .limit(4 * 1024 * 1024)
+        .status()?;
+    // No match is a refusal too, and neither is a reason to stop a run.
+    if !found {
+        return Ok(vec![]);
+    }
+    let text = String::from_utf8_lossy(&out);
+    Ok(text
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.splitn(3, '\0');
+            let path = fields.next()?.split_once(':')?.1;
+            let (at, said) = (fields.next()?, fields.next()?);
+            let said: String = said
+                .trim()
+                .chars()
+                .filter(|c| !hidden(*c))
+                .take(160)
+                .collect();
+            valid_path(path).ok()?;
+            Some(format!("{path}:{at}: {said}"))
+        })
+        .take(60)
+        .collect())
 }
 
 pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {

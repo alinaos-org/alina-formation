@@ -7,9 +7,14 @@
 //! whole as one checkpoint. When every part has joined, the whole runs the
 //! checks and the review again on everything together, and only that can
 //! verify it. A model can propose parts. It cannot approve them.
+//!
+//! A shift uses the same machinery with no goal to split. A model says what is
+//! worth improving, each improvement is one part, and one that does not stand
+//! is left out instead of stopping the rest. When its parts are done it looks
+//! again, until nothing is left to do or a limit the owner set is reached.
 use super::{
     cycle::{self, BUSY, Emit, Memo, NOT_WAITING, Rehearsed, Run},
-    runner, space,
+    now, runner, space,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension};
@@ -34,6 +39,10 @@ pub(super) struct Piece {
     failed: Vec<String>,
     /// Why the last failed run did not stand, for the next one.
     lesson: String,
+    /// Why a shift chose it, in the words of whoever proposed it.
+    why: String,
+    /// Why a shift left it out. Nothing of it is in the whole.
+    left: String,
 }
 
 impl Piece {
@@ -45,6 +54,9 @@ impl Piece {
     }
     fn done(&self) -> bool {
         !self.head.is_empty()
+    }
+    fn settled(&self) -> bool {
+        self.done() || !self.left.is_empty()
     }
 }
 
@@ -91,7 +103,7 @@ pub(super) fn current(db: &Connection, run: &Run) -> Result<Option<RunView>> {
     if !run.memo.approved || run.memo.together {
         return Ok(None);
     }
-    match run.memo.portions.iter().find(|p| !p.done()) {
+    match run.memo.portions.iter().find(|p| !p.settled()) {
         Some(p) if !p.run.is_empty() && exists(db, &p.run)? => cycle::view(db, &p.run).map(Some),
         _ => Ok(None),
     }
@@ -110,6 +122,8 @@ pub(super) fn views(db: &Connection, run: &Run) -> Result<Vec<Portion>> {
                 run: p.run.clone(),
                 state: state.as_deref().and_then(RunState::parse),
                 summary: p.summary.clone(),
+                why: p.why.clone(),
+                left: p.left.clone(),
                 done: p.done(),
                 failed: p.failed.clone(),
             })
@@ -158,25 +172,41 @@ pub(super) fn approve(
         let first =
             run.state == RunState::Waiting && matches!(run.memo.ask, Some(Ask::Approve { .. }));
         let later = run.state == RunState::Stopped && run.memo.approved && !run.memo.together;
+        let shift = run.policy.shift;
         if step != run.memo.step || !(first || later) {
             return Err(NOT_WAITING.into());
         }
         if let Some(goals) = goals {
-            let done = run.memo.portions.iter().filter(|p| p.done()).count();
-            if done + goals.len() == 0 {
+            // Finished parts come first, so these are the ones that are left.
+            let done = run.memo.portions.iter().filter(|p| p.settled()).count();
+            if done + goals.len() == 0 && shift.is_none() {
                 return Err("Name at least one part.".into());
             }
-            validate_parts(&goals, MAX_SPLIT - done)?;
+            let most = shift.map_or(MAX_SPLIT, |s| s.most as usize);
+            validate_parts(&goals, most.saturating_sub(done))?;
             if let Some(part) = current(db, &run)? {
                 if part.state == RunState::Verified {
                     return Err(
                         "The part this run is on is verified. Resume to join it first.".into(),
                     );
                 }
-                set_aside(db, &part.id, emit)?;
+                set_aside(
+                    db,
+                    &part.id,
+                    "Set aside because the owner changed the parts.",
+                    emit,
+                )?;
             }
-            run.memo.portions.truncate(done);
-            run.memo.portions.extend(goals.into_iter().map(Piece::new));
+            // An owner who wants none of them has ended the shift.
+            run.memo.dry |= goals.is_empty();
+            let before = run.memo.portions.split_off(done);
+            run.memo.portions.extend(goals.into_iter().map(|goal| {
+                let why = before.iter().find(|p| p.goal == goal);
+                Piece {
+                    why: why.map(|p| p.why.clone()).unwrap_or_default(),
+                    ..Piece::new(goal)
+                }
+            }));
         } else if later {
             return Err("Name the parts that are left, or resume.".into());
         }
@@ -184,9 +214,16 @@ pub(super) fn approve(
         run.memo.ask = None;
         run.state = RunState::Working;
         run.stage = Stage::Propose;
-        let left = run.memo.portions.iter().filter(|p| !p.done()).count();
+        // The time a shift waited for its owner or sat stopped is not time it worked.
+        waited(&mut run);
+        let left = run.memo.portions.iter().filter(|p| !p.settled()).count();
         let note = match left {
+            0 if shift.is_some() => "You chose to end with the improvements that are done.".into(),
             0 => "You chose to end with the parts that are done.".into(),
+            n if shift.is_some() => format!(
+                "You approved {}.",
+                cycle::count(n, "improvement", "improvements")
+            ),
             n => format!("You approved {}.", cycle::count(n, "part", "parts")),
         };
         cycle::save(db, &mut run, Some((Stage::Criteria, &note)), emit)?;
@@ -195,8 +232,8 @@ pub(super) fn approve(
     cycle::view(db, id)
 }
 
-/// End a part's run that the owner replaced. Its record stays.
-fn set_aside(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
+/// End a part's run that nobody will finish. Its record stays.
+fn set_aside(db: &mut Connection, id: &str, why: &str, emit: &mut Emit) -> Result<()> {
     let mut run = cycle::load(db, id)?;
     let Some(_driver) = cycle::take(&run.space)? else {
         return Err(BUSY.into());
@@ -204,9 +241,9 @@ fn set_aside(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     if run.state != RunState::Unverified {
         run.state = RunState::Unverified;
         run.memo.ask = None;
+        run.memo.aside = why.to_owned();
         let did = run.stage;
-        let note = "Set aside because the owner changed the parts.";
-        cycle::save(db, &mut run, Some((did, note)), emit)?;
+        cycle::save(db, &mut run, Some((did, why)), emit)?;
     }
     Ok(())
 }
@@ -231,17 +268,37 @@ pub(super) fn follow(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<(
 /// false when nothing more can happen without someone else.
 pub(super) fn tend(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
     let of = run.memo.portions.len();
-    let Some(at) = run.memo.portions.iter().position(|p| !p.done()) else {
+    let Some(at) = run.memo.portions.iter().position(|p| !p.settled()) else {
+        if look_again(db, run, emit)? {
+            return Ok(true);
+        }
         return gather(db, run, emit);
     };
-    let name = format!("Part {} of {of}", at + 1);
+    let shift = run.policy.shift.is_some();
+    let name = if shift {
+        format!("Improvement {}", at + 1)
+    } else {
+        format!("Part {} of {of}", at + 1)
+    };
     let part = run.memo.portions[at].run.clone();
     if part.is_empty() {
+        if let Some(why) = over(db, run, SHIFT_PIECE)? {
+            for piece in &mut run.memo.portions[at..] {
+                piece.left = format!("Not started. {why}");
+            }
+            let note = format!("{why} Nothing new is started.");
+            cycle::save(db, run, Some((Stage::Propose, &note)), emit)?;
+            return Ok(true);
+        }
         run.memo.portions[at].run = nonce()?;
         run.memo.portions[at].space = nonce()?;
         run.memo.ask = None;
         run.state = RunState::Working;
-        let note = format!("Starting part {} of {of}.", at + 1);
+        let note = if shift {
+            format!("Starting improvement {}.", at + 1)
+        } else {
+            format!("Starting part {} of {of}.", at + 1)
+        };
         cycle::save(db, run, Some((Stage::Propose, &note)), emit)?;
         return Ok(true);
     }
@@ -274,6 +331,16 @@ pub(super) fn tend(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Resul
             let why = format!("{name} was stopped. Resume continues from here.");
             cycle::park(db, run, &why, emit)?;
             Ok(false)
+        }
+        RunState::Unverified if shift => {
+            let piece = &mut run.memo.portions[at];
+            piece.failed.push(piece.run.clone());
+            piece.left = shortfall(&child);
+            run.memo.ask = None;
+            run.state = RunState::Working;
+            let note = format!("{name} was left out. {}", piece.left);
+            cycle::save(db, run, Some((Stage::Propose, &note)), emit)?;
+            Ok(true)
         }
         RunState::Unverified => {
             let piece = &mut run.memo.portions[at];
@@ -332,8 +399,188 @@ pub(super) fn tend(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Resul
 /// request is kept for the review of the whole.
 fn share(db: &Connection, run: &Run) -> Result<u32> {
     let used = run.memo.consults + spent(db, &run.id)?;
-    let review = u32::from(run.policy.review != ReviewRule::Off);
-    Ok(run.policy.consults.saturating_sub(used + review))
+    // A shift has no larger goal to review its parts against.
+    let review = run.policy.review != ReviewRule::Off && run.policy.shift.is_none();
+    Ok(run.policy.consults.saturating_sub(used + u32::from(review)))
+}
+
+/// Take what a survey found. Returns its journal line.
+pub(super) fn survey(run: &mut Run, mut ideas: Vec<Idea>) -> String {
+    let memo = &mut run.memo;
+    ideas.retain(|i| !memo.portions.iter().any(|p| p.goal == i.goal));
+    memo.round = memo.portions.len();
+    let found = cycle::count(ideas.len(), "improvement", "improvements");
+    memo.dry = ideas.is_empty();
+    memo.portions.extend(ideas.into_iter().map(|i| Piece {
+        why: i.why,
+        ..Piece::new(i.goal)
+    }));
+    if memo.dry || run.policy.preapproved {
+        memo.approved = true;
+        memo.ask = None;
+        run.stage = Stage::Propose;
+        run.state = RunState::Working;
+        return if memo.dry {
+            "Found nothing more that is worth changing.".into()
+        } else {
+            format!("Found {found} worth making. The policy approved them in advance.")
+        };
+    }
+    memo.ask = Some(Ask::Approve {
+        goal: run.goal.clone(),
+        parts: memo.portions[memo.round..]
+            .iter()
+            .map(|p| p.goal.clone())
+            .collect(),
+    });
+    memo.step += 1;
+    format!("Found {found} worth making. They wait for your approval.")
+}
+
+/// Leave out the time a shift spent waiting or stopped.
+pub(super) fn waited(run: &mut Run) {
+    if run.memo.began > 0 {
+        run.memo.began += (now() - run.updated).max(0);
+    }
+}
+
+/// The limit of its owner's that a shift has reached, if any, for work that
+/// takes this many requests.
+fn over(db: &Connection, run: &Run, needs: u32) -> Result<Option<&'static str>> {
+    let Some(shift) = run.policy.shift else {
+        return Ok(None);
+    };
+    let seconds = i64::from(shift.minutes) * 60;
+    if seconds > 0 && run.memo.began > 0 && now() - run.memo.began >= seconds {
+        return Ok(Some("The time you set is over."));
+    }
+    // With no model requests at all, a person or a script answers.
+    if run.policy.consults > 0 && share(db, run)? < needs {
+        return Ok(Some("Too few model requests are left."));
+    }
+    Ok(None)
+}
+
+/// How many improvements a survey may name.
+pub(super) fn room(db: &Connection, run: &Run) -> Result<u32> {
+    let shift = run.policy.shift.ok_or("This run is not a shift.")?;
+    let left = shift.most.saturating_sub(run.memo.portions.len() as u32);
+    let paid = match run.policy.consults {
+        0 => u32::MAX,
+        _ => share(db, run)?.saturating_sub(1) / SHIFT_PIECE,
+    };
+    Ok(left.min(paid).clamp(1, MAX_SPLIT as u32))
+}
+
+/// Once every improvement a shift found is settled, look for more. Returns
+/// false when it should end instead.
+fn look_again(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
+    let Some(shift) = run.policy.shift else {
+        return Ok(false);
+    };
+    let last = &run.memo.portions[run.memo.round.min(run.memo.portions.len())..];
+    // A round in which nothing stood is a reason to stop spending.
+    if run.memo.dry
+        || run.memo.portions.len() >= shift.most as usize
+        || !last.iter().any(Piece::done)
+        || over(db, run, 2 + SHIFT_PIECE)?.is_some()
+    {
+        return Ok(false);
+    }
+    run.memo.approved = false;
+    cycle::look(db, run)?;
+    let note = "Every improvement found so far is settled. Looking for more.";
+    cycle::save(db, run, Some((Stage::Propose, note)), emit)?;
+    Ok(true)
+}
+
+/// What a request in a shift should know besides the owner's words.
+pub(super) fn outlook(run: &Run) -> String {
+    let mut text = "Formation is looking for improvements to make to this project by itself. The line above says what the owner wants it to look for.".to_owned();
+    let list = |title: &str, pick: &dyn Fn(&Piece) -> bool| {
+        let chosen = run
+            .memo
+            .portions
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| pick(p));
+        let goals = numbered(chosen.map(|(i, p)| (i, p.goal.as_str())));
+        if goals.is_empty() {
+            goals
+        } else {
+            format!("\n{title}:{goals}")
+        }
+    };
+    text.push_str(&list("Done already", &Piece::done));
+    text.push_str(&list(
+        "Tried and left out, so do not propose it again",
+        &|p| !p.left.is_empty(),
+    ));
+    text
+}
+
+/// Why an improvement did not stand, in Formation's own words.
+fn shortfall(child: &Run) -> String {
+    if !child.memo.aside.is_empty() {
+        return child.memo.aside.clone();
+    }
+    match child.memo.attempts.last().map(|a| a.standing) {
+        Some(Standing::Rejected) => "The reviewer rejected it.",
+        Some(Standing::Failed) => "Its checks did not pass.",
+        Some(_) => "No usable change was proposed.",
+        None => "Its acceptance test did not show the fault it was meant to.",
+    }
+    .into()
+}
+
+pub(super) const USELESS: &str = "No usable answer came back for it.";
+pub(super) const LOST: &str =
+    "A request for it failed on the way. It was not sent again, because it may have been counted.";
+
+/// The model's own reason for leaving one out, cut to fit a line.
+pub(super) fn declined(db: &Connection, id: &str) -> Result<String> {
+    let memo = cycle::load(db, id)?.memo;
+    let reason = memo.exchanges.last().map_or("", |e| e.declined.as_str());
+    let mut short: String = reason.chars().take(200).collect();
+    if short.len() < reason.len() {
+        short.push('…');
+    }
+    Ok(format!("Looking closer, the model declined it. {short}"))
+}
+
+/// Whether the last improvement a shift settled was lost to a failed request.
+pub(super) fn lost_last(db: &Connection, id: &str) -> Result<bool> {
+    let run = cycle::load(db, id)?;
+    let last = run.memo.portions.iter().rfind(|p| p.settled());
+    Ok(last.is_some_and(|p| p.left == LOST))
+}
+
+/// End the improvement a shift is on and let the shift go on without it.
+pub(super) fn give_up(db: &mut Connection, id: &str, why: &str, emit: &mut Emit) -> Result<()> {
+    set_aside(db, id, why, emit)?;
+    follow(db, id, emit)
+}
+
+/// Stop a shift from looking for more work and finish with what it has.
+pub(super) fn enough(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
+    {
+        let space = cycle::load(db, id)?.space;
+        let Some(_driver) = cycle::take(&space)? else {
+            return Err(BUSY.into());
+        };
+        let mut run = cycle::load(db, id)?;
+        if run.policy.shift.is_none() || run.memo.approved || run.state != RunState::Waiting {
+            return Ok(());
+        }
+        let did = run.stage;
+        run.memo.dry = true;
+        run.memo.approved = true;
+        run.memo.ask = None;
+        run.state = RunState::Working;
+        let note = "No usable answer said what to improve next, so nothing more is started.";
+        cycle::save(db, &mut run, Some((did, note)), emit)?;
+    }
+    cycle::drive(db, id, emit)
 }
 
 /// Raise a run's ceiling on model requests, and that of the part it is on.
@@ -390,19 +637,57 @@ pub(super) fn allow(
     cycle::view(db, id)
 }
 
+/// What each granted check does on the code this part starts from.
+pub(super) fn standing(db: &Connection, run: &Run, at: usize) -> Result<(Vec<Rehearsed>, String)> {
+    let Some(last) = run.memo.portions[..at].iter().rev().find(|p| p.done()) else {
+        return Ok((
+            run.memo.rehearsed.clone(),
+            run.memo.rehearsed_digest.clone(),
+        ));
+    };
+    let before = cycle::load(db, &last.run)?.memo;
+    let inside = before.table.iter().filter_map(|r| {
+        Some(Rehearsed {
+            check: r.check.clone(),
+            outcome: r.after?,
+            result: r.after_result?,
+        })
+    });
+    let outside = before.beside.iter().filter_map(|a| {
+        Some(Rehearsed {
+            check: a.check.clone(),
+            outcome: a.after,
+            result: a.after_result?,
+        })
+    });
+    Ok((inside.chain(outside).collect(), before.runner_digest))
+}
+
 /// Open the run of one part, in a copy that starts where the last one ended.
 fn open(db: &mut Connection, run: &Run, at: usize) -> Result<()> {
     let pieces = &run.memo.portions;
     let piece = &pieces[at];
-    let goals = |from: usize, to: usize| numbered((from..to).map(|i| (i, pieces[i].goal.as_str())));
-    let mut context = format!(
-        "This is part {} of {} of a larger goal. Do only this part.\nThe larger goal: {}",
-        at + 1,
-        pieces.len(),
-        run.goal
-    );
-    if at > 0 {
-        context.push_str(&format!("\nDone already:{}", goals(0, at)));
+    let shift = run.policy.shift.is_some();
+    let goals = |from: usize, to: usize| {
+        let chosen = (from..to).filter(|i| *i >= at || pieces[*i].done());
+        numbered(chosen.map(|i| (i, pieces[i].goal.as_str())))
+    };
+    let mut context = if shift {
+        format!(
+            "This is one of several improvements made one after another. Do only this one.\nWhy it was chosen: {}",
+            piece.why
+        )
+    } else {
+        format!(
+            "This is part {} of {} of a larger goal. Do only this part.\nThe larger goal: {}",
+            at + 1,
+            pieces.len(),
+            run.goal
+        )
+    };
+    let done = goals(0, at);
+    if !done.is_empty() {
+        context.push_str(&format!("\nDone already:{done}"));
     }
     if at + 1 < pieces.len() {
         context.push_str(&format!(
@@ -416,43 +701,40 @@ fn open(db: &mut Connection, run: &Run, at: usize) -> Result<()> {
             piece.lesson
         ));
     }
+    // The last part measured these files already.
+    let (rehearsed, digest) = if run.policy.rehearse {
+        standing(db, run, at)?
+    } else {
+        (vec![], String::new())
+    };
     let mut policy = Policy {
         parts: 0,
         preapproved: false,
-        consults: share(db, run)?,
+        shift: None,
+        // One hard improvement must not use up what the others need.
+        consults: if shift {
+            share(db, run)?.min(3 * SHIFT_PIECE)
+        } else {
+            share(db, run)?
+        },
         ..run.policy.clone()
     };
+    if shift {
+        // Nobody watches a shift, so what works has to go on working.
+        for seen in &rehearsed {
+            if seen.outcome == Outcome::Passed
+                && policy.must.len() < 16
+                && !policy.must.contains(&seen.check)
+            {
+                policy.must.push(seen.check.clone());
+            }
+        }
+    }
     for test in pieces[..at].iter().flat_map(|p| &p.tests) {
         if policy.deny.len() < 64 && !policy.deny.iter().any(|d| covers(d, test)) {
             policy.deny.push(test.clone());
         }
     }
-    // The last part measured these files already.
-    let (rehearsed, digest) = if !run.policy.rehearse {
-        (vec![], String::new())
-    } else if at == 0 {
-        (
-            run.memo.rehearsed.clone(),
-            run.memo.rehearsed_digest.clone(),
-        )
-    } else {
-        let before = cycle::load(db, &pieces[at - 1].run)?.memo;
-        let inside = before.table.iter().filter_map(|r| {
-            Some(Rehearsed {
-                check: r.check.clone(),
-                outcome: r.after?,
-                result: r.after_result?,
-            })
-        });
-        let outside = before.beside.iter().filter_map(|a| {
-            Some(Rehearsed {
-                check: a.check.clone(),
-                outcome: a.after,
-                result: a.after_result?,
-            })
-        });
-        (inside.chain(outside).collect(), before.runner_digest)
-    };
     let memo = Memo {
         context,
         rehearsed,
@@ -482,12 +764,26 @@ fn open(db: &mut Connection, run: &Run, at: usize) -> Result<()> {
 /// Every part has joined. Check the whole change as one, by every check that
 /// passed on the untouched code or that a part had to pass.
 fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
+    let shift = run.policy.shift.is_some();
+    if shift && !run.memo.portions.iter().any(Piece::done) {
+        run.state = RunState::Unverified;
+        run.memo.ask = None;
+        let note = match run.memo.portions.len() {
+            0 => "Nothing was changed.".into(),
+            n => format!(
+                "None of {} stood, so nothing was changed.",
+                cycle::count(n, "improvement", "improvements")
+            ),
+        };
+        cycle::save(db, run, Some((Stage::Preserve, &note)), emit)?;
+        return Ok(false);
+    }
     let Some((digest, checks)) = runner::grant(db, run.project)? else {
         cycle::park(db, run, cycle::NO_GRANT, emit)?;
         return Ok(false);
     };
-    let mut asked = vec![];
-    for piece in &run.memo.portions {
+    let mut asked = run.policy.must.clone();
+    for piece in run.memo.portions.iter().filter(|p| p.done()) {
         let part = cycle::load(db, &piece.run)?.memo;
         asked.extend(part.table.into_iter().map(|r| r.check));
     }
@@ -542,13 +838,17 @@ fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
         }
     }
     let head = space::load(db, &run.space)?.head;
-    let pieces = &run.memo.portions;
+    let pieces: Vec<&Piece> = run.memo.portions.iter().filter(|p| p.done()).collect();
     let tests: Vec<String> = pieces.iter().flat_map(|p| p.tests.clone()).collect();
     let criteria = Criteria {
         schema: CRITERIA_SCHEMA.into(),
         statement:
-            "The parts together meet the goal, and every check passes on all of them at once."
-                .into(),
+            if shift {
+                "Each improvement was checked and reviewed alone, and every check passes on all of them at once."
+            } else {
+                "The parts together meet the goal, and every check passes on all of them at once."
+            }
+            .into(),
         expect: table
             .iter()
             .map(|r| Expect {
@@ -561,7 +861,11 @@ fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
     };
     let done = numbered(pieces.iter().map(|p| p.goal.as_str()).enumerate());
     let author = pieces.last().map(|p| p.author.clone()).unwrap_or_default();
-    let parts = cycle::count(pieces.len(), "part", "parts");
+    let parts = if shift {
+        cycle::count(pieces.len(), "improvement", "improvements")
+    } else {
+        cycle::count(pieces.len(), "part", "parts")
+    };
     let memo = &mut run.memo;
     memo.evidence = evidence;
     memo.criteria_digest = snapshot::hash(&serde_json::to_vec(&criteria)?);
@@ -572,9 +876,17 @@ fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
     memo.protect = tests;
     memo.ask = None;
     memo.table = table;
-    memo.context = format!("It was done in these parts:{done}");
+    memo.context = if shift {
+        format!("These improvements were made one after another:{done}")
+    } else {
+        format!("It was done in these parts:{done}")
+    };
     memo.author = author;
-    memo.summary = format!("The whole goal, in {parts}");
+    memo.summary = if shift {
+        format!("Made {parts}")
+    } else {
+        format!("The whole goal, in {parts}")
+    };
     memo.together = true;
     run.attempt = 1;
     run.state = RunState::Working;
@@ -586,12 +898,13 @@ fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
 
 /// One checkpoint and commit message for each part that joined.
 pub(super) fn commits(run: &Run) -> Vec<(String, String)> {
-    let of = run.memo.portions.len();
+    let shift = run.policy.shift.is_some();
+    let of = run.memo.portions.iter().filter(|p| p.done()).count();
     run.memo
         .portions
         .iter()
+        .filter(|p| p.done())
         .enumerate()
-        .filter(|(_, p)| p.done())
         .map(|(i, p)| {
             let reviewer = if p.reviewer.is_empty() {
                 "nobody"
@@ -601,10 +914,16 @@ pub(super) fn commits(run: &Run) -> Vec<(String, String)> {
             (
                 p.head.clone(),
                 format!(
-                    "{}\n\nPart {} of {of}: {}\n\nProposed by {}. Reviewed by {reviewer}.{}\n\nFormation-Run: {}\n",
+                    "{}\n\n{} {} of {of}: {}{}\n\nProposed by {}. Reviewed by {reviewer}.{}\n\nFormation-Run: {}\n",
                     p.summary,
+                    if shift { "Improvement" } else { "Part" },
                     i + 1,
                     p.goal,
+                    if p.why.is_empty() {
+                        String::new()
+                    } else {
+                        format!("\nWhy: {}", p.why)
+                    },
                     p.author,
                     if run.script.is_some() {
                         " Their replies are simulated."
