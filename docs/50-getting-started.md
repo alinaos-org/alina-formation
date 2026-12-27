@@ -41,7 +41,7 @@ echo '{"v":1,"action":{"action":"ready"}}' | formation-local --workbench
 ## Improve a project
 
 1. Choose **+ Improve a project** and give the folder of a Git repository. **New project** names it after the folder. Commit your work first, because a run starts from the current commit.
-2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store. Nothing is downloaded. Fetch missing ones yourself first, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
+2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. Fetch missing ones yourself first, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
 3. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
 4. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
 5. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.

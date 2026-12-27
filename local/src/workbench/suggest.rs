@@ -78,6 +78,35 @@ const RUST: Kind = Kind {
         ),
     ],
 };
+/// A library that commits no lock file. Its crates come only from the copy
+/// made for the grant, which holds one version of each, so a check that writes
+/// its own lock file gets the same versions every time.
+const RUST_OPEN: Kind = Kind {
+    checks: &[
+        (
+            "rust-tests",
+            &["cargo", "test", "--offline"],
+            Cache::Kept,
+            1800,
+        ),
+        (
+            "rust-lint",
+            &[
+                "cargo",
+                "clippy",
+                "--offline",
+                "--all-targets",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            Cache::Kept,
+            1800,
+        ),
+        RUST.checks[2],
+    ],
+    ..RUST
+};
 const PYTHON: Kind = Kind {
     name: "Python",
     programs: &["python3", "env", "sh"],
@@ -146,6 +175,8 @@ const GO: Kind = Kind {
 enum Need {
     Nothing,
     Crates,
+    /// Versions to choose first, because the project commits no lock file.
+    Unlocked,
     Modules,
     /// pytest and whatever the tests import.
     Python,
@@ -228,10 +259,10 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
         };
         if has("Cargo.toml") {
             match read(&at("Cargo.lock")) {
-                None => notes.push("The Rust project has no Cargo.lock at its top, so its checks cannot be repeated. Commit one, or choose a runner file.".into()),
+                None => add(&RUST_OPEN, Need::Unlocked),
                 Some(lock) => add(
                     &RUST,
-                    if lock.lines().any(|l| l.trim_start().starts_with("source = ")) {
+                    if outside::outside_crates(&lock) {
                         Need::Crates
                     } else {
                         Need::Nothing
@@ -523,6 +554,10 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         if need != Need::Nothing {
             let Some(stage) = &mut stage else {
                 more = true;
+                if need == Need::Unlocked {
+                    notes.push("The Rust project has no Cargo.lock in its last commit. Formation can choose versions from the crates on this computer and copy them into its Nix store, where every account on it can read them. Nothing is downloaded, and your repository does not change.".into());
+                    continue;
+                }
                 notes.push(format!(
                     "The {} checks{} use packages from outside the repository. Formation can copy them from this computer into its Nix store, where every account on it can read them. Nothing is downloaded.",
                     site.kind.name,
@@ -531,6 +566,19 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                 continue;
             };
             let gained = match need {
+                Need::Unlocked => match stage.lock(&needs, &at) {
+                    Ok(Some(outside)) => {
+                        notes.push("The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer.".into());
+                        if outside {
+                            crates.push(site);
+                            held.push(site);
+                            continue;
+                        }
+                        Some(Ok(outside::Gained::default()))
+                    }
+                    Ok(None) => Some(Err("The Rust project has no Cargo.lock in its last commit, and a crate it names is not on this computer. Run cargo fetch there once, then read the build files again.".into())),
+                    Err(e) => Some(Err(e)),
+                },
                 // These two are gathered once for every folder.
                 Need::Crates => {
                     crates.push(site);
@@ -670,7 +718,7 @@ mod tests {
             found(&["Cargo.toml", "Cargo.lock"], outside),
             (top("Rust", Need::Crates), 0)
         );
-        assert_eq!(found(&["Cargo.toml"], ""), (vec![], 1));
+        assert_eq!(found(&["Cargo.toml"], ""), (top("Rust", Need::Unlocked), 0));
         assert_eq!(
             found(&["app/Cargo.toml", "app/Cargo.lock", "a/b/c/go.mod"], ""),
             (vec![("app".into(), "Rust", Need::Nothing)], 0)
@@ -717,7 +765,7 @@ mod tests {
 
     #[test]
     fn every_fixed_check_is_one_an_owner_could_save() {
-        for kind in [&RUST, &PYTHON, &PYTEST, &NODE, &NPM, &GO] {
+        for kind in [&RUST, &RUST_OPEN, &PYTHON, &PYTEST, &NODE, &NPM, &GO] {
             let runner = Runner {
                 schema: RUNNER_SCHEMA.into(),
                 roots: vec!["/nix/store/tool".into()],

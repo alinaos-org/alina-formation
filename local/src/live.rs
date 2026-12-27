@@ -781,15 +781,24 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     loop {
         let msg = c.next(s)?;
         let event = &msg["event"];
+        // The client would go on and ask again by itself, and one whole answer
+        // could not come of it. Stop here, so nothing more of the plan is used.
+        let cut = msg["type"] == "stream_event"
+            && event["type"] == "message_delta"
+            && event["delta"]["stop_reason"] == "max_tokens";
         // Usage first, so an answer that is refused below still counts.
-        if msg["type"] == "result" {
-            let count = |key: &str| msg["usage"][key].as_u64();
+        if msg["type"] == "result" || cut {
+            let usage = if cut { &event["usage"] } else { &msg["usage"] };
+            let count = |key: &str| usage[key].as_u64();
             s.receipt.output = count("output_tokens");
             s.receipt.cached = count("cache_read_input_tokens");
             s.receipt.input = count("input_tokens").map(|n| {
                 n.saturating_add(s.receipt.cached.unwrap_or(0))
                     .saturating_add(count("cache_creation_input_tokens").unwrap_or(0))
             });
+        }
+        if cut {
+            return Err("The answer reached the output limit before it was complete.".into());
         }
         match (msg["type"].as_str(), msg["subtype"].as_str()) {
             (Some("rate_limit_event"), _) => {

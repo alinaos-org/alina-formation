@@ -1,6 +1,6 @@
 """Test projects that use outside packages, copied offline into the Nix store.
 
-Go, Python and Node.js projects are made here with the caches their own tools
+Go, Python, Node.js and Rust projects are made here with the caches their own tools
 would have left. Formation offers to copy the packages, grants nothing by
 itself, and the checks then pass with no network. A link that leaves the
 packages is not followed. Pass a worker to test another build.
@@ -21,6 +21,34 @@ if len(sys.argv) > 1:
 FOUND = {"go": "Go", "python": "Python", "node": "Node.js"}
 
 
+def library(env, base):
+    """A Rust library that commits no lock file, as many do."""
+    root = base / "rust"
+    packages.rust(fx.git, root, "")
+    project = fx.ask(env, action="adopt", root=str(root))["project"]
+    offer = fx.ask(env, action="suggest", project=project)
+    assert offer["prepare"] and "runner" not in offer and "no Cargo.lock" in offer["notes"][0], offer
+    ready = fx.ask(env, action="suggest", project=project, prepare=True)
+    assert ready["kinds"] == ["Rust"] and len(ready["notes"]) == 1, ready
+    assert "versions Formation chose" in ready["notes"][0], ready
+    assert not any("--locked" in check["argv"] for check in ready["runner"]["checks"]), ready
+    fx.ask(env, action="save_runner", project=project, previous=0, runner=ready["runner"])
+    space = fx.ask(env, action="open", project=project)["space"]["id"]
+    for _ in range(2):
+        # The lock file each check writes is dropped before the next one.
+        done = fx.ask(env, action="check", space=space, name="rust-tests")
+        assert "'outcome': 'passed'" in str(done), done
+    fx.ask(env, action="close", space=space, confirmed=True)
+    assert fx.git(root, "status", "--porcelain") == "" and not (root / "Cargo.lock").exists()
+
+    # A crate this computer does not have is named as the reason.
+    root = base / "rust-missing"
+    packages.rust(fx.git, root, 'formation-no-such-crate = "1"\n')
+    project = fx.ask(env, action="adopt", root=str(root))["project"]
+    ready = fx.ask(env, action="suggest", project=project, prepare=True)
+    assert "runner" not in ready and "not on this computer" in ready["notes"][0], ready
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="formation-packages-") as folder:
         base = Path(folder)
@@ -32,8 +60,9 @@ def main():
             "LANG": "C.UTF-8",
             "PATH": os.pathsep.join([str(ROOT / "result-tools/bin"), "/run/current-system/sw/bin", os.environ["PATH"]]),
             "GOMODCACHE": str(base / "gomod"),
+            "CARGO_HOME": str(base / "cargo"),
         }
-        tools = fx.ask(env, action="toolchain", programs=["go", "npm", "node", "python3", "sh", "env"])
+        tools = fx.ask(env, action="toolchain", programs=["cargo", "rustc", "go", "npm", "node", "python3", "sh", "env"])
         packages.go(fx.git, base / "go", base / "gomod")
         packages.python(fx.git, base / "python", Path(os.path.realpath(sys.executable)).parent)
         packages.node(fx.git, base / "node")
@@ -75,6 +104,11 @@ def main():
             assert "'outcome': 'failed'" in str(done), done
             fx.ask(env, action="close", space=space, confirmed=True)
             assert fx.git(base / name, "status", "--porcelain") == ""
+        if {"cargo", "rustc"} & set(tools["missing"]):
+            print("SKIPPED Rust: its tools are not in this computer's Nix store")
+        else:
+            library(env, base)
+            tested.append("rust-tests")
         assert not list((data / "formation/workbench").glob("prepare-*")), "a preparation folder was left behind"
         subprocess.run(["chmod", "-R", "u+rwX", str(base)], check=True)
     assert "python-tests" in tested

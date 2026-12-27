@@ -15,6 +15,7 @@ A run asks for one change and measures it once. That suits a small improvement. 
 * **A later part cannot weaken an earlier one.** The tests that earlier parts added are closed to it.
 * **The whole is judged once more.** When every part has joined, Formation runs the granted checks on the whole change and asks for a review against the whole goal. A rejection is corrected on the joined change, within the attempt limit.
 * **One ceiling on requests.** It covers the whole goal and every part, and keeps one request for the last review. The owner can raise it on an open run.
+* **Old faults are not swept in** (added 2026-12-27). A check that already fails on the untouched code stays out of the parts unless the goal asks for it to be fixed. The first live run on a larger library showed why. The request said every granted check had to pass after each part, so the model added lint and format repairs across the whole library to the first part. Its reply then passed the output limit twice.
 * **A failure stops there.** Verified parts are kept. The owner can try the part again, change the parts that are left, or end with what is done.
 * **One branch, one commit for each part.** A part cannot be delivered or removed by itself.
 

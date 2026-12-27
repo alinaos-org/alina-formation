@@ -195,6 +195,10 @@ elif who=="claude":
     event("content_block_delta",delta={"type":"thinking_delta","thinking":"PRIVATE_SENTINEL"})
     event("content_block_start",content_block={"type":"text"})
     event("content_block_delta",delta={"type":"text_delta","text":reply("Record the rationale")})
+    if (root/"long").exists():
+        event("message_delta",delta={"stop_reason":"max_tokens"},usage=dict(input_tokens=14,output_tokens=32000))
+        # The real client goes on by itself. Formation must not wait for it.
+        time.sleep(60)
     pause()
     emit(type="result",subtype="success",is_error=False,num_turns=1,stop_reason="end_turn",usage=dict(input_tokens=14,output_tokens=9),result=reply("Record the rationale and any dissent."))
 elif who=="antigravity":
