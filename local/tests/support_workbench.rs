@@ -131,7 +131,7 @@ fn an_absent_ledger_is_never_created_and_a_broken_one_stays_apart() {
     home.worker(&[], history);
     let summary = expect(&home, "missing");
     assert!(!home.ledger().exists());
-    assert_eq!(summary.as_object().unwrap().len(), 8);
+    assert_eq!(summary.as_object().unwrap().len(), 9);
     assert_eq!(summary["format"], "formation-support/v1");
     assert_eq!(summary["database"], "ready");
     assert_eq!(summary["totals"]["projects"], 1);
@@ -207,4 +207,70 @@ fn other_ledger_states_are_named_and_left_alone() {
     let summary = expect(&home, private);
     assert_eq!(summary["database"], private);
     chmod(&home.root(), 0o700);
+}
+
+#[test]
+fn a_new_data_folder_has_no_upgrade_copies() {
+    let home = Home::new("no-copies");
+    let none = json!({"count": 0, "bytes": 0});
+    assert_eq!(home.support()["upgrade_copies"], none);
+    assert!(!home.0.join("data").exists());
+    let history = r#"{"v":1,"command":{"op":"history","id":null}}"#;
+    home.worker(&[], history);
+    assert_eq!(home.support()["upgrade_copies"], none);
+}
+
+#[test]
+fn upgrade_copies_are_counted_without_being_opened_followed_or_named() {
+    let home = Home::new("copies");
+    let root = home.root();
+    fs::create_dir_all(&root).unwrap();
+    chmod(&root, 0o700);
+    let named = format!("before-upgrade-{MARKER}.sqlite3");
+    let copies = [
+        ("before-upgrade-chats-v31.sqlite3", 100),
+        ("before-upgrade-workbench-v3.sqlite3", 2000),
+        (named.as_str(), 30),
+    ];
+    for (name, size) in copies {
+        let path = root.join(name);
+        let body: Vec<u8> = MARKER.bytes().cycle().take(size).collect();
+        fs::write(&path, body).unwrap();
+        // Counting needs the size only, never the contents.
+        chmod(&path, 0o000);
+    }
+    for name in [
+        "before-upgrade-chats-v31.4242.part",
+        "before-upgrade-chats-v31.sqlite3-wal",
+        "kept-before-upgrade-chats.sqlite3",
+    ] {
+        fs::write(root.join(name), [2u8; 700]).unwrap();
+    }
+    let outside = home.0.join("outside");
+    fs::write(&outside, [1u8; 5000]).unwrap();
+    let link = |to: &Path, name: &str| symlink(to, root.join(name)).unwrap();
+    link(&outside, "before-upgrade-link-v1.sqlite3");
+    link(&home.0.join("gone"), "before-upgrade-gone-v1.sqlite3");
+    let folder = root.join("before-upgrade-folder-v1.sqlite3");
+    fs::create_dir(&folder).unwrap();
+    chmod(&folder, 0o700);
+    let inner = folder.join("before-upgrade-inner-v1.sqlite3");
+    fs::write(inner, [3u8; 900]).unwrap();
+
+    let text = String::from_utf8(home.worker(&["--support"], "")).unwrap();
+    for secret in ["before-upgrade", ".sqlite3"] {
+        assert!(!text.contains(secret), "{text}");
+    }
+    let summary = home.support();
+    let expected = json!({"count": 3, "bytes": 2130});
+    assert_eq!(summary["upgrade_copies"], expected);
+
+    // A linked data folder is not followed.
+    let moved = home.0.join("moved");
+    fs::rename(&root, &moved).unwrap();
+    symlink(&moved, &root).unwrap();
+    let linked = home.support();
+    let seen = &linked["upgrade_copies"];
+    let none = json!({"count": 0, "bytes": 0});
+    assert!(seen.is_null() || *seen == none, "{seen}");
 }
