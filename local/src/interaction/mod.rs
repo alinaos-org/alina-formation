@@ -22,6 +22,7 @@ enum Item {
     Stop(stop::Target),
     Run(runs::Control),
     Queue { stop: bool },
+    Repeat,
 }
 struct Pending {
     ticket: String,
@@ -121,6 +122,7 @@ impl Session {
             Intent::ApproveParts => Item::Run(runs::Control::new(runs::Kind::Approve)),
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },
+            Intent::RepeatNow => Item::Repeat,
             _ => Item::Text(intent),
         };
         let ticket = nonce()?;
@@ -185,6 +187,12 @@ impl Session {
                         };
                         shown
                     }
+                    Item::Repeat => {
+                        let Some(shown) = runs::repeat(self.library.target()?)? else {
+                            return Ok(Reply::NoRun);
+                        };
+                        shown
+                    }
                 };
                 remaining(self.deadline().min(p.until))?;
                 live()?;
@@ -228,6 +236,9 @@ impl Session {
                         target.request()
                     }
                     Item::Run(control) => control.confirm(self.library.target()?, guard),
+                    Item::Repeat => {
+                        runs::repeat_now(self.library.target()?, &reviewed.binding, guard)
+                    }
                     Item::Queue { .. } => {
                         self.library.target()?;
                         guard()?;

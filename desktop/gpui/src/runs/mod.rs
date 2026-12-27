@@ -293,6 +293,7 @@ enum Tap {
     Slots,
     Dequeue(usize),
     EndRepeat(usize),
+    RepeatNow(usize),
     Background,
 }
 
@@ -338,6 +339,10 @@ struct Panel {
     quick: Option<Job>,
     queue: VecDeque<(wb::Action, bool)>,
     driver: Option<Job>,
+    /// A queue worker this window started. Only a refusal is read from it.
+    launched: Option<Job>,
+    /// The button just pressed leaves the screen.
+    unfocused: bool,
     refreshed: Instant,
 }
 
@@ -409,6 +414,8 @@ impl Panel {
             quick: None,
             queue: VecDeque::new(),
             driver: None,
+            launched: None,
+            unfocused: false,
             refreshed: Instant::now(),
         };
         panel.ask(wb::Action::Projects, true);
@@ -489,6 +496,22 @@ impl Panel {
                 }
             }
         }
+        if let Some(job) = self.launched.take() {
+            let ended = loop {
+                match job.events.try_recv() {
+                    Ok(wb::Event::Error { message }) => {
+                        self.status = message;
+                        self.lines.working = false;
+                        changed = true;
+                    }
+                    Ok(_) => {}
+                    Err(e) => break e == mpsc::TryRecvError::Disconnected,
+                }
+            };
+            if !ended {
+                self.launched = Some(job);
+            }
+        }
         // A run someone is advancing is read again once a second.
         let watched = self
             .run
@@ -518,7 +541,7 @@ impl Panel {
                 }
             }
         }
-        if screen != self.screen() {
+        if std::mem::take(&mut self.unfocused) || screen != self.screen() {
             // The focused field left the screen. Keep the keys reachable.
             self.root.focus(window, cx);
         }
@@ -903,6 +926,7 @@ impl Panel {
                 | Tap::Slots
                 | Tap::Dequeue(_)
                 | Tap::EndRepeat(_)
+                | Tap::RepeatNow(_)
                 | Tap::Background,
                 None,
                 _,

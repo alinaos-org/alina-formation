@@ -336,6 +336,15 @@ def test(home):
     git(sources[1], "commit", "-q", "-m", "Second")
     attend()
     assert [i["outcome"] for i in queue()["items"]] == ["verified"] * 2 and sent() == before + 6, queue()["items"]
+    # Its owner can ask for it once now, changed or not. Its rhythm stays.
+    refuse(env, "Confirm what this work asks", action="repeat_now", repeat=made["id"])
+    was = due(False)["due"]
+    ask(env, action="repeat_now", repeat=made["id"], confirmed=True)
+    assert len(queue()["items"]) == 3 and sent() == before + 9 and due(False)["due"] == was
+    [old] = [i for i in queue()["items"] if i["id"] == max(states())]
+    assert old["outcome"] == "verified", old
+    ask(env, action="discard", run=old["run"], confirmed=True)
+    ask(env, action="dequeue", item=old["id"])
     # In a crowded project a repeat clears its own oldest results. The last
     # three stay, and so does a verified change that is on no branch yet.
     ledger = profile / "workbench.sqlite3"

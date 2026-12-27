@@ -46,6 +46,7 @@ fn recognize(text: String) -> Answer<Intent> {
         "approve the parts" | "start the parts" => ApproveParts,
         "queue status" => QueueStatus,
         "stop the queue" => StopQueue,
+        "start the repeated work" | "repeat the work now" => RepeatNow,
         _ => {
             if let Some(name) = command.strip_prefix("read goal named ") {
                 return Ok(GoalNamed {
@@ -151,6 +152,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | ResumeRun
         | DeliverRun
         | ApproveParts
+        | RepeatNow
             if access != Access::Projects =>
         {
             return Err(Reason::Denied);
@@ -245,6 +247,7 @@ mod tests {
             ("Approve the parts.", Intent::ApproveParts),
             ("Queue status?", Intent::QueueStatus),
             ("stop the queue", Intent::StopQueue),
+            ("Start the repeated work.", Intent::RepeatNow),
         ] {
             assert!(matches!(hear(text), Ok(heard) if heard == intent), "{text}");
         }
@@ -271,6 +274,8 @@ mod tests {
             "reply to the run",
             "discard the run",
             "start the queue",
+            "repeat",
+            "start the work",
             "add to the queue",
             "queue",
             "merge the run",
@@ -293,6 +298,8 @@ mod tests {
             (Intent::QueueStatus, Inspect, true),
             (Intent::StopQueue, Inspect, false),
             (Intent::StopQueue, Goals, true),
+            (Intent::RepeatNow, Goals, false),
+            (Intent::RepeatNow, Projects, true),
         ] {
             let answer = validate(intent, access);
             assert_eq!(answer.is_ok(), allowed);

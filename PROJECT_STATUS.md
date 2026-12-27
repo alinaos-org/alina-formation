@@ -11,6 +11,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com
 * **A shift needs no goal.** Formation reads a project, names what is most worth improving and does one improvement after another, each with its own test, change and independent review. What does not stand is left out with the reason. It ends when it finds nothing more or reaches a limit the owner set, and leaves one branch with one commit for each improvement. [How to use it](docs/49-development-workbench.md#let-formation-find-the-work) and [ADR 083](docs/adr/083-shifts.md).
 * **Checks that must pass.** The owner can require granted checks by name in any run. In a shift, every check that worked must go on working.
 * **It goes on after a restart, and repeats.** The owner can turn on a timer in this computer's own service manager. It goes on with a queue the owner started and with work the owner repeats. A repeat waits until the project has a new commit, and clears its own old results. [ADR 084](docs/adr/084-going-on-alone.md).
+* **Without a display.** A private voice or glasses session can start work the owner saved, after it reads out the goal, the models and the limits. [Commands](docs/48-project-controls.md#development-runs).
 * **A request that is too large leaves out whole files** and says which, instead of failing. A live shift on Formation's own code showed the need.
 * **The workbench ledger is now version 7.** An older Formation will not open it.
 
@@ -20,12 +21,12 @@ Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com
 | Clippy with warnings denied, rustfmt | Clean for both |
 | `verify_phase_two.py`, every group, on the final package | SUITE |
 | The timer's service | Run once by this computer's real service manager, under another name and on a disposable library. Nothing was installed. A real restart was not tried |
-| Live shifts, Claude Code subscription | SHIFTS [Record](docs/benchmarks/2026-12-27/live-shifts.json) |
-| Live usage | USAGE Included in the subscription, with usage credits off. No API call was made |
+| Live shifts, Claude Code subscription | Five. Four verified, with 17 improvements done and one rightly left out. Three of the 17 are faults in Formation's own worker, now fixed here. The first shift on that worker stopped on a request that was too large. [Record](docs/benchmarks/2026-12-27/live-shifts.json) |
+| Live usage | Sonnet 5.6: 69 requests, 2,128,628 input and 156,009 output tokens. Haiku 5.5: 18 requests, 124,381 and 30,606. Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** Nobody outside this project has judged what the shifts did. A repeat has not run for several nights in a row. Voice and glasses sessions can start a proposed list, but cannot begin a shift or a repeat.
+**Not done.** Nobody outside this project has judged what the shifts did. A repeat has not run for several nights in a row. A voice or glasses session can start saved work, but cannot describe new work for a model.
 
-**Next.** Let a private voice or glasses session begin a shift, and system libraries for compiled Python packages.
+**Next.** System libraries for compiled Python packages.
 
 ## Checks outside the criteria · 2026-12-27
 

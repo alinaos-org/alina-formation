@@ -8,7 +8,7 @@ use super::{
     now, project_name, queue,
 };
 use crate::{Result, bench::*};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 
 const MAX_REPEATS: i64 = 32;
 /// A project's private copies above which its repeats clear old results.
@@ -155,6 +155,61 @@ fn head(db: &Connection, project: i64) -> Result<String> {
         .map_err(|_| "Its repository could not be read.".into())
 }
 
+/// Whether its last entry is still waiting or running.
+pub(super) fn open(db: &Connection, repeat: i64) -> Result<bool> {
+    Ok(db
+        .prepare("SELECT 1 FROM queue WHERE repeat=? AND state IN ('queued','running')")?
+        .exists([repeat])?)
+}
+
+/// Put it in the queue, already started by its owner.
+fn join(db: &Connection, repeat: i64) -> Result<()> {
+    db.execute(
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,repeat,cleared)
+         SELECT project,goal,policy,advisor,reviewer,?1,?1,id,1 FROM repeats WHERE id=?2",
+        params![now(), repeat],
+    )?;
+    Ok(())
+}
+
+/// Queue it once now, because its owner asked. Its rhythm stays.
+pub(super) fn once(db: &mut Connection, repeat: i64, confirmed: bool) -> Result<()> {
+    if !confirmed {
+        return Err("Confirm what this work asks and may use before it starts.".into());
+    }
+    let r = list(db)?
+        .into_iter()
+        .find(|r| r.id == repeat)
+        .ok_or("That repeat is no longer listed.")?;
+    queue::fit(
+        db,
+        r.project,
+        &r.goal,
+        &r.policy,
+        &r.advisor,
+        r.reviewer.as_ref(),
+    )?;
+    let at = head(db, r.project)?;
+    tidy(db, r.id, r.project)?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if open(&tx, r.id)? {
+        return Err("The last one is not finished yet.".into());
+    }
+    if tx.query_row("SELECT paused FROM queue_policy", [], |p| p.get(0))? {
+        return Err("The queue is paused. Start it again first.".into());
+    }
+    if queue::full(&tx)? {
+        return Err("The queue is full.".into());
+    }
+    tx.execute(
+        "UPDATE repeats SET base=?1,note='' WHERE id=?2",
+        params![at, r.id],
+    )?;
+    join(&tx, r.id)?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Make room by removing this repeat's oldest finished results. A verified
 /// change that is on no branch yet always stays, and so do the last few.
 fn tidy(db: &mut Connection, repeat: i64, project: i64) -> Result<()> {
@@ -196,14 +251,7 @@ pub(super) fn due(db: &mut Connection) -> Result<()> {
     let now = now();
     for r in list(db)?.into_iter().filter(|r| r.due <= now) {
         let ready = || -> Result<std::result::Result<String, String>> {
-            let open = db
-                .query_row(
-                    "SELECT 1 FROM queue WHERE repeat=? AND state IN ('queued','running')",
-                    [r.id],
-                    |_| Ok(()),
-                )
-                .optional()?;
-            if open.is_some() {
+            if open(db, r.id)? {
                 return Ok(Err("The last one is not finished yet.".into()));
             }
             queue::fit(
@@ -243,11 +291,7 @@ pub(super) fn due(db: &mut Connection) -> Result<()> {
                     params![next(r.due, now, r.every), at, r.id, r.due],
                 )? == 1
                 {
-                    tx.execute(
-                        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,repeat,cleared)
-                         SELECT project,goal,policy,advisor,reviewer,?1,?1,id,1 FROM repeats WHERE id=?2",
-                        params![now, r.id],
-                    )?;
+                    join(&tx, r.id)?;
                 }
                 tx.commit()?;
             }

@@ -27,7 +27,7 @@ This changes two consequences of [ADR 079](079-run-queue.md): the queue lasted o
 * It runs while the owner is logged in. Running it after a restart before anyone logs in needs `loginctl enable-linger`, which is the owner's choice and not Formation's.
 * A computer that sleeps at the chosen time starts the work soon after it wakes. Formation does not wake it.
 * A repeat clears its own oldest results once a project holds more than 50 private copies. The last three always stay, and so does any verified change that is on no branch yet. Saving a repeat accepts this. If a project reaches its 100 copies anyway, the repeat says so and waits.
-* Voice and glasses sessions can read that work repeats and can stop the queue. They cannot add a repeat or turn this on.
+* A private voice or glasses session with the widest grant can start saved work once, after it read out the goal, the models and every limit and the owner confirmed. This is the first session command that reaches a model. It can only repeat what the owner chose on a trusted host. Sessions can also read that work repeats and stop the queue. They cannot add a repeat, change one or turn this on.
 * On NixOS the program is found through the profile it is installed in. Started from a store path, for example with `nix run`, it stops working when that path is collected, and the queue says so.
 
 ## Reversal trigger

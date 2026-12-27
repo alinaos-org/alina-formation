@@ -8,7 +8,8 @@
   "reviewer": "claude-haiku-5-5"
  },
  "notes": [
-  "Each shift was only told to find and fix what matters most, except the one on Formation's own worker, which was told where to look and what counts as a fault.",
+  "Each shift was only told to find and fix what matters most, except the two on Formation's own worker, which were told where to look and what counts as a fault.",
+  "The first shift on Formation's own worker stopped because a request was too large to send. The second ran after that was fixed. ALINA read its three changes and took them in unchanged.",
   "The toolbox project was made for this, with three faults its README contradicts. ALINA wrote one hidden test for each. No model saw them or was told of the faults.",
   "The two libraries are published projects copied from this computer's own package caches. Their original tests were run again on each delivered branch outside Formation, in pico-args with five sets of features, and passed. ALINA read the changes. Nobody else judged them.",
   "Improvement 5 in go-humanize was left out because the model declined it: the fault it had named does not exist. This build gave the reason as no usable answer. Formation now shows the model's own reason.",
@@ -17,16 +18,16 @@
  ],
  "usage": {
   "claude-sonnet-5-6": {
-   "requests": 53,
-   "input_tokens": 657773,
-   "cached_tokens": 76049,
-   "output_tokens": 70958
+   "requests": 69,
+   "input_tokens": 2128628,
+   "cached_tokens": 97799,
+   "output_tokens": 156009
   },
   "claude-haiku-5-5": {
-   "requests": 15,
-   "input_tokens": 95099,
-   "cached_tokens": 32191,
-   "output_tokens": 25235
+   "requests": 18,
+   "input_tokens": 124381,
+   "cached_tokens": 38950,
+   "output_tokens": 30606
   }
  },
  "runs": [
@@ -5184,6 +5185,1612 @@
     "check_scopes_left": 0
    },
    "patch": "diff --git a/bigcomma_argument_test.go b/bigcomma_argument_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..9dcccfdbb664befa05283a55ac57522578d7bb2b\n--- /dev/null\n+++ b/bigcomma_argument_test.go\n@@ -0,0 +1,38 @@\n+package humanize\n+\n+import (\n+\t\"math/big\"\n+\t\"testing\"\n+)\n+\n+func TestBigCommaKeepsArgument(t *testing.T) {\n+\ttests := []struct{ in, exp string }{\n+\t\t{\"0\", \"0\"},\n+\t\t{\"999\", \"999\"},\n+\t\t{\"-5\", \"-5\"},\n+\t\t{\"1000\", \"1,000\"},\n+\t\t{\"-1000\", \"-1,000\"},\n+\t\t{\"1234567890\", \"1,234,567,890\"},\n+\t\t{\"-1234567890\", \"-1,234,567,890\"},\n+\t\t{\n+\t\t\t\"84889279597249724975972597249849757294578485\",\n+\t\t\t\"84,889,279,597,249,724,975,972,597,249,849,757,294,578,485\",\n+\t\t},\n+\t\t{\n+\t\t\t\"-84889279597249724975972597249849757294578485\",\n+\t\t\t\"-84,889,279,597,249,724,975,972,597,249,849,757,294,578,485\",\n+\t\t},\n+\t}\n+\tfor _, test := range tests {\n+\t\tn, ok := (&big.Int{}).SetString(test.in, 10)\n+\t\tif !ok {\n+\t\t\tt.Fatalf(\"invalid test input %q\", test.in)\n+\t\t}\n+\t\tif got := BigComma(n); got != test.exp {\n+\t\t\tt.Errorf(\"BigComma(%s) = %q, expected %q\", test.in, got, test.exp)\n+\t\t}\n+\t\tif got := n.String(); got != test.in {\n+\t\t\tt.Errorf(\"BigComma changed its argument from %s to %s\", test.in, got)\n+\t\t}\n+\t}\n+}\ndiff --git a/bytes.go b/bytes.go\nindex 0b498f4885c5940951fce0befc9a0881e6224ed4..14ae8bb77532f3306f179b89e75e000f7200f025 100644\n--- a/bytes.go\n+++ b/bytes.go\n@@ -3,6 +3,7 @@ package humanize\n import (\n \t\"fmt\"\n \t\"math\"\n+\t\"math/big\"\n \t\"strconv\"\n \t\"strings\"\n \t\"unicode\"\n@@ -125,18 +126,23 @@ func ParseBytes(s string) (uint64, error) {\n \t\tnum = strings.Replace(num, \",\", \"\", -1)\n \t}\n \n-\tf, err := strconv.ParseFloat(num, 64)\n-\tif err != nil {\n+\t// ParseFloat only validates the number; its rounded value is not used.\n+\tif _, err := strconv.ParseFloat(num, 64); err != nil {\n \t\treturn 0, err\n \t}\n+\tval, ok := new(big.Rat).SetString(num)\n+\tif !ok {\n+\t\treturn 0, fmt.Errorf(\"invalid number: %v\", num)\n+\t}\n \n \textra := strings.ToLower(strings.TrimSpace(s[lastDigit:]))\n \tif m, ok := bytesSizeTable[extra]; ok {\n-\t\tf *= float64(m)\n-\t\tif f >= math.MaxUint64 {\n+\t\tval.Mul(val, new(big.Rat).SetInt(new(big.Int).SetUint64(m)))\n+\t\tn := new(big.Int).Quo(val.Num(), val.Denom())\n+\t\tif !n.IsUint64() {\n \t\t\treturn 0, fmt.Errorf(\"too large: %v\", s)\n \t\t}\n-\t\treturn uint64(f), nil\n+\t\treturn n.Uint64(), nil\n \t}\n \n \treturn 0, fmt.Errorf(\"unhandled size name: %v\", extra)\ndiff --git a/bytes_exact_test.go b/bytes_exact_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..44f01a737ec2ae5231d51e7b67c907695e90b62f\n--- /dev/null\n+++ b/bytes_exact_test.go\n@@ -0,0 +1,62 @@\n+package humanize\n+\n+import (\n+\t\"math\"\n+\t\"testing\"\n+)\n+\n+func TestParseBytesExact(t *testing.T) {\n+\ttests := []struct {\n+\t\tin  string\n+\t\texp uint64\n+\t}{\n+\t\t{\"1.001 kB\", 1001},\n+\t\t{\"9007199254740993\", 9007199254740993},\n+\t\t{\"9,007,199,254,740,993 B\", 9007199254740993},\n+\t\t{\"9.007199254740993 PB\", 9007199254740993},\n+\t\t{\"0.9999999999999999999999 kB\", 999},\n+\t\t{\"18446744073709551615\", math.MaxUint64},\n+\t\t{\"18.446744073709551615 EB\", math.MaxUint64},\n+\t\t// A fraction of a byte is dropped.\n+\t\t{\"1.5 B\", 1},\n+\t\t{\"1.0005 kB\", 1000},\n+\t\t{\"1.001 KiB\", 1025},\n+\t\t// Forms that are already accepted.\n+\t\t{\".5 kB\", 500},\n+\t\t{\"5. kB\", 5000},\n+\t}\n+\n+\tfor _, p := range tests {\n+\t\tgot, err := ParseBytes(p.in)\n+\t\tif err != nil {\n+\t\t\tt.Errorf(\"Couldn't parse %q: %v\", p.in, err)\n+\t\t\tcontinue\n+\t\t}\n+\t\tif got != p.exp {\n+\t\t\tt.Errorf(\"Expected %v for %q, got %v\", p.exp, p.in, got)\n+\t\t}\n+\t}\n+}\n+\n+func TestParseBytesExactErrors(t *testing.T) {\n+\ttests := []string{\n+\t\t\"18446744073709551616\",\n+\t\t\"18.446744073709551616 EB\",\n+\t\t\"16 EiB\",\n+\t\t\"100000000000000000000 B\",\n+\t\t\"1.2.3 MB\",\n+\t\t\"1..5 kB\",\n+\t\t\".\",\n+\t\t\",\",\n+\t\t\"MB\",\n+\t\t\"-1 kB\",\n+\t\t\"1/2 kB\",\n+\t\t\"1e3\",\n+\t}\n+\n+\tfor _, in := range tests {\n+\t\tif got, err := ParseBytes(in); err == nil {\n+\t\t\tt.Errorf(\"Expected error for %q, got %v\", in, got)\n+\t\t}\n+\t}\n+}\ndiff --git a/comma.go b/comma.go\nindex 520ae3e57d92356e994733e1254f4046ba6215de..c03409abae85e3db44aff578946df7cb863a2b83 100644\n--- a/comma.go\n+++ b/comma.go\n@@ -90,8 +90,9 @@ func BigComma(b *big.Int) string {\n \tsign := \"\"\n \tif b.Sign() < 0 {\n \t\tsign = \"-\"\n-\t\tb.Abs(b)\n \t}\n+\t// Work on a copy so the caller's value is left unchanged.\n+\tb = (&big.Int{}).Abs(b)\n \n \tathousand := big.NewInt(1000)\n \tc := (&big.Int{}).Set(b)\ndiff --git a/number.go b/number.go\nindex 6470d0d47a8ff050a1ae2b2525ce60ee4ccb2bf8..c760262d93fda883b5fcbd43359db342d48d0e76 100644\n--- a/number.go\n+++ b/number.go\n@@ -160,7 +160,7 @@ func FormatFloat(format string, n float64) string {\n \tintf, fracf := math.Modf(n + renderFloatPrecisionRounders[precision])\n \n \t// generate integer part string\n-\tintStr := strconv.FormatInt(int64(intf), 10)\n+\tintStr := strconv.FormatFloat(intf, 'f', 0, 64)\n \n \t// add thousand separator if required\n \tif len(thousandStr) > 0 {\ndiff --git a/number_large_test.go b/number_large_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..39a84740ce2831171399fb67b5a884eee8baef3b\n--- /dev/null\n+++ b/number_large_test.go\n@@ -0,0 +1,17 @@\n+package humanize\n+\n+import (\n+\t\"testing\"\n+)\n+\n+func TestFormatFloatBeyondInt64(t *testing.T) {\n+\ttestList{\n+\t\t{\"1e19\", FormatFloat(\"#,###.\", 1e19), \"10,000,000,000,000,000,000\"},\n+\t\t{\"-1e19\", FormatFloat(\"#,###.\", -1e19), \"-10,000,000,000,000,000,000\"},\n+\t\t{\"2^63\", FormatFloat(\"#,###.\", 1<<63), \"9,223,372,036,854,775,808\"},\n+\t\t{\"2^64\", FormatFloat(\"#,###.\", 1<<64), \"18,446,744,073,709,551,616\"},\n+\t\t{\"1e22 default format\", FormatFloat(\"\", 1e22), \"10,000,000,000,000,000,000,000.00\"},\n+\t\t{\"-1e20 with decimals\", FormatFloat(\"#,###.##\", -1e20), \"-100,000,000,000,000,000,000.00\"},\n+\t\t{\"1e19 without separator\", FormatFloat(\"#.\", 1e19), \"10000000000000000000\"},\n+\t}.validate(t)\n+}\ndiff --git a/si.go b/si.go\nindex 8b85019849a3f9687afae8856b3089b54db15584..155ab102016f8df776e04f110a779cbca099def9 100644\n--- a/si.go\n+++ b/si.go\n@@ -68,12 +68,14 @@ func ComputeSI(input float64) (float64, string) {\n \tmag := math.Abs(input)\n \texponent := math.Floor(logn(mag, 10))\n \texponent = math.Floor(exponent/3) * 3\n+\t// Stay within the prefixes of siPrefixTable.\n+\texponent = math.Max(-30, math.Min(30, exponent))\n \n \tvalue := mag / math.Pow(10, exponent)\n \n \t// Handle special case where value is exactly 1000.0\n \t// Should return 1 M instead of 1000 k\n-\tif value == 1000.0 {\n+\tif value == 1000.0 && exponent < 30 {\n \t\texponent += 3\n \t\tvalue = mag / math.Pow(10, exponent)\n \t}\ndiff --git a/si_range_test.go b/si_range_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..55ed67ed4f2a54dc351172fef3c0ec76ee983c3c\n--- /dev/null\n+++ b/si_range_test.go\n@@ -0,0 +1,50 @@\n+package humanize\n+\n+import (\n+\t\"math\"\n+\t\"testing\"\n+)\n+\n+func TestSIBeyondPrefixRange(t *testing.T) {\n+\ttests := []struct {\n+\t\tnum  float64\n+\t\twant string\n+\t}{\n+\t\t{1e33, \"1000 QF\"},\n+\t\t{-1e33, \"-1000 QF\"},\n+\t\t{2.2e33, \"2200 QF\"},\n+\t\t{1e36, \"1000000 QF\"},\n+\t\t{1e-33, \"0.001 qF\"},\n+\t\t{-1e-33, \"-0.001 qF\"},\n+\t\t{2.5e-32, \"0.025 qF\"},\n+\t}\n+\n+\tfor _, test := range tests {\n+\t\tif got := SI(test.num, \"F\"); got != test.want {\n+\t\t\tt.Errorf(\"SI(%v) = %q, want %q\", test.num, got, test.want)\n+\t\t}\n+\t}\n+}\n+\n+func TestComputeSIBeyondPrefixRange(t *testing.T) {\n+\ttests := []struct {\n+\t\tnum    float64\n+\t\tvalue  float64\n+\t\tprefix string\n+\t}{\n+\t\t{1e33, 1000, \"Q\"},\n+\t\t{1e300, 1e270, \"Q\"},\n+\t\t{-1e300, -1e270, \"Q\"},\n+\t\t{1e-33, 0.001, \"q\"},\n+\t\t{1e-40, 1e-10, \"q\"},\n+\t\t{-1e-40, -1e-10, \"q\"},\n+\t}\n+\n+\tfor _, test := range tests {\n+\t\tvalue, prefix := ComputeSI(test.num)\n+\t\tif prefix != test.prefix || math.Abs(value/test.value-1) > 1e-9 {\n+\t\t\tt.Errorf(\"ComputeSI(%v) = (%v, %q), want (%v, %q)\",\n+\t\t\t\ttest.num, value, prefix, test.value, test.prefix)\n+\t\t}\n+\t}\n+}\n"
+  },
+  {
+   "project": "Formation's own worker, first",
+   "requests": 5,
+   "hidden_tests": null,
+   "goal": "Find and fix real faults in Formation's headless worker, in local/src/workbench: cases where it would refuse valid work, lose the owner's work, report something untrue, or fail after a restart. Prefer small, certain faults over new features, and leave style alone.",
+   "state": "waiting",
+   "ended": "The shift waits for its owner.",
+   "wall_seconds": 371,
+   "worker": "dbg3",
+   "base_commit": "b0a816468de6ce815f798f355d952b2826eff891",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 15396,
+     "cached_tokens": 1450,
+     "output_tokens": 589,
+     "millis": 4406
+    },
+    {
+     "step": 2,
+     "request": "survey",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 161248,
+     "cached_tokens": 1450,
+     "output_tokens": 15229,
+     "millis": 102529
+    }
+   ],
+   "parts": [
+    {
+     "part": "parts::approve in local/src/workbench/parts.rs must exclude stopped time from a shift's time limit when the owner changes the parts of a stopped shift, as cycle::wake does on resume, while a first approval keeps excluding its waiting time.",
+     "why": "approve calls waited only for a first approval, so a whole pause counts against Shift.minutes and the remaining improvements can be left out as 'The time you set is over.' when that time was never worked.",
+     "left_out": "",
+     "joined": false,
+     "goal": "parts::approve in local/src/workbench/parts.rs must exclude stopped time from a shift's time limit when the owner changes the parts of a stopped shift, as cycle::wake does on resume, while a first approval keeps excluding its waiting time.",
+     "state": "waiting",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 15609,
+       "cached_tokens": 1450,
+       "output_tokens": 352,
+       "millis": 3204
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 149308,
+       "cached_tokens": 1450,
+       "output_tokens": 14075,
+       "millis": 84312
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "sent": false,
+       "used": false,
+       "unusable": "This request is too large to send to a model. Reply yourself, or start a run with less evidence.",
+       "millis": 100
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "Changing the parts of a stopped shift moves its start time forward by the time it was stopped, a first approval still does the same for its waiting time, and the worker tests, lint and format checks pass.",
+      "expect": [
+       {
+        "check": "worker-tests",
+        "before": "fails"
+       },
+       {
+        "check": "worker-lint",
+        "before": "passes"
+       },
+       {
+        "check": "worker-format",
+        "before": "passes"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "local/src/workbench/approve_time_tests.rs",
+        "text": "//! Time a shift spent waiting or stopped does not count against its limit.\nuse super::{cycle, migrate, now, parts, space};\nuse crate::bench::{Policy, RunState, Shift};\nuse rusqlite::{Connection, params};\nuse std::{fs, process::Command};\n\n/// Set in the process that runs one test with a data directory of its own.\nconst APART: &str = \"FORMATION_APPROVE_TIME_TEST\";\nconst IDLE: i64 = 7200;\n\n/// The workbench finds its files through the environment, which tests in one\n/// process share. So each body runs alone in a process with its own.\nfn apart(name: &str, body: fn()) {\n    if std::env::var_os(APART).is_some() {\n        return body();\n    }\n    let own = format!(\"formation-{name}-{}\", std::process::id());\n    let home = std::env::temp_dir().join(own);\n    fs::create_dir_all(home.join(\"data\")).unwrap();\n    let (_, module) = module_path!().split_once(\"::\").unwrap();\n    let out = Command::new(std::env::current_exe().unwrap())\n        .arg(format!(\"{module}::{name}\"))\n        .args([\"--exact\", \"--nocapture\"])\n        .env(APART, \"1\")\n        .env(\"HOME\", &home)\n        .env(\"XDG_DATA_HOME\", home.join(\"data\"))\n        .output()\n        .unwrap();\n    let _ = fs::remove_dir_all(&home);\n    let said = String::from_utf8_lossy(&out.stdout);\n    let why = String::from_utf8_lossy(&out.stderr);\n    assert!(\n        out.status.success() && said.contains(\"1 passed\"),\n        \"{said}{why}\"\n    );\n}\n\n/// End a shift that has sat idle by changing its parts to none, and return how\n/// far that moved the time it began.\nfn moved(state: RunState, approved: bool) -> i64 {\n    let (id, copy) = (\"e\".repeat(32), \"a\".repeat(32));\n    let mut db = Connection::open_in_memory().unwrap();\n    migrate(&mut db).unwrap();\n    db.execute_batch(\"PRAGMA foreign_keys=OFF;\").unwrap();\n    fs::create_dir_all(space::dir(&copy).unwrap()).unwrap();\n    let began = now() - 2 * IDLE;\n    let ask = if approved {\n        \"null\"\n    } else {\n        r#\"{\"ask\":\"approve\",\"goal\":\"g\",\"parts\":[\"p\"]}\"#\n    };\n    let memo = format!(\n        r#\"{{\"began\":{began},\"approved\":{approved},\"ask\":{ask},\"portions\":[{{\"goal\":\"p\"}}]}}\"#\n    );\n    let policy = Policy {\n        shift: Some(Shift {\n            most: 4,\n            minutes: 600,\n        }),\n        ..Policy::default()\n    };\n    let saved = cycle::enter(&mut db, &id, 1, &copy, \"g\", &policy, None, &memo, None);\n    saved.unwrap();\n    let set = \"UPDATE runs SET state=?1,stage='propose',updated=?2\";\n    let at = now() - IDLE;\n    db.execute(set, params![state.code(), at]).unwrap();\n    let done = parts::approve(&mut db, &id, 0, Some(vec![]), true, &mut |_| {});\n    done.unwrap();\n    cycle::load(&db, &id).unwrap().memo.began - began\n}\n\n#[test]\nfn a_stopped_shift_does_not_count_its_stop() {\n    apart(\"a_stopped_shift_does_not_count_its_stop\", || {\n        let by = moved(RunState::Stopped, true);\n        assert!((IDLE..IDLE + 60).contains(&by), \"moved {by} s\");\n    });\n}\n\n#[test]\nfn a_first_approval_does_not_count_its_wait() {\n    apart(\"a_first_approval_does_not_count_its_wait\", || {\n        let by = moved(RunState::Waiting, false);\n        assert!((IDLE..IDLE + 60).contains(&by), \"moved {by} s\");\n    });\n}\n"
+       },
+       {
+        "edit": "write",
+        "path": "local/src/workbench.rs",
+        "text": "//! The development workbench. Its ledger is separate from conversations, so a\n//! long operation never holds the conversation writer and the conversation\n//! schema is unchanged. A linked checkout is read, never written. Changes go\n//! to private copies under Formation's own data directory.\n#[cfg(test)]\nmod approve_time_tests;\nmod background;\nmod beside;\nmod consult;\nmod cycle;\nmod gitbox;\nmod outside;\nmod parts;\nmod queue;\nmod ready;\nmod repeat;\nmod runner;\nmod scorecard;\nmod space;\nmod suggest;\n\nuse crate::{Result, Store, bench::*, budget, develop, meter};\nuse gitbox::{Call, SOURCE};\nuse rusqlite::{Connection, OpenFlags, OptionalExtension, params};\nuse std::{\n    fs::File,\n    io::{self, Read, Write},\n    os::unix::fs::{MetadataExt, OpenOptionsExt},\n    path::{Path, PathBuf},\n    time::{Duration, SystemTime, UNIX_EPOCH},\n};\n\nconst MIGRATIONS: &[&str] = &[\n    \"\n    CREATE TABLE links(\n        project INTEGER PRIMARY KEY,\n        root TEXT NOT NULL CHECK(length(root) BETWEEN 2 AND 4096),\n        identity TEXT NOT NULL CHECK(length(identity) IN (40,64)),\n        linked INTEGER NOT NULL) STRICT;\n    CREATE TABLE spaces(\n        id TEXT PRIMARY KEY CHECK(length(id)=32 AND id NOT GLOB '*[^a-f0-9]*'),\n        project INTEGER NOT NULL REFERENCES links(project),\n        base TEXT NOT NULL, branch TEXT, origin TEXT NOT NULL, head TEXT NOT NULL,\n        created INTEGER NOT NULL) STRICT;\n    CREATE INDEX project_spaces ON spaces(project);\n    CREATE TABLE marks(\n        space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,\n        seq INTEGER NOT NULL CHECK(seq>0),\n        kind TEXT NOT NULL CHECK(kind IN ('change','rollback')),\n        checkpoint TEXT NOT NULL, parent TEXT NOT NULL,\n        summary TEXT NOT NULL, files INTEGER NOT NULL CHECK(files>=0),\n        change TEXT NOT NULL, at INTEGER NOT NULL,\n        PRIMARY KEY(space,seq)) STRICT;\n    PRAGMA user_version=1;\",\n    \"\n    CREATE TABLE runners(\n        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,\n        revision INTEGER NOT NULL CHECK(revision>0),\n        digest TEXT NOT NULL CHECK(length(digest)=64),\n        body TEXT NOT NULL, saved INTEGER NOT NULL) STRICT;\n    CREATE TABLE checks(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        space TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,\n        checkpoint TEXT NOT NULL, name TEXT NOT NULL, command TEXT NOT NULL,\n        outcome TEXT NOT NULL CHECK(outcome IN ('running','passed','failed',\n            'stopped','timed_out','limit','interrupted','refused')),\n        detail TEXT NOT NULL, output TEXT NOT NULL,\n        started INTEGER NOT NULL, finished INTEGER,\n        unit TEXT NOT NULL, settled INTEGER NOT NULL CHECK(settled IN (0,1))) STRICT;\n    CREATE INDEX space_checks ON checks(space,id);\n    PRAGMA user_version=2;\",\n    \"\n    CREATE TABLE runs(\n        id TEXT PRIMARY KEY CHECK(length(id)=32 AND id NOT GLOB '*[^a-f0-9]*'),\n        project INTEGER NOT NULL REFERENCES links(project),\n        space TEXT NOT NULL UNIQUE REFERENCES spaces(id),\n        goal TEXT NOT NULL, policy TEXT NOT NULL, script TEXT,\n        cursor INTEGER NOT NULL DEFAULT 0 CHECK(cursor>=0),\n        state TEXT NOT NULL CHECK(state IN ('working','waiting','stopped',\n            'verified','unverified')),\n        stage TEXT NOT NULL,\n        attempt INTEGER NOT NULL DEFAULT 0 CHECK(attempt>=0),\n        memo TEXT NOT NULL,\n        created INTEGER NOT NULL, updated INTEGER NOT NULL) STRICT;\n    CREATE INDEX project_runs ON runs(project,updated);\n    CREATE TABLE steps(\n        run TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,\n        seq INTEGER NOT NULL CHECK(seq>0),\n        stage TEXT NOT NULL, summary TEXT NOT NULL, at INTEGER NOT NULL,\n        PRIMARY KEY(run,seq)) STRICT;\n    PRAGMA user_version=3;\",\n    \"\n    CREATE TABLE queue(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,\n        goal TEXT NOT NULL, policy TEXT NOT NULL,\n        advisor TEXT NOT NULL, reviewer TEXT,\n        state TEXT NOT NULL DEFAULT 'queued'\n            CHECK(state IN ('queued','running','done','failed')),\n        run TEXT REFERENCES runs(id) ON DELETE SET NULL,\n        note TEXT NOT NULL DEFAULT '', started INTEGER,\n        created INTEGER NOT NULL, changed INTEGER NOT NULL) STRICT;\n    CREATE INDEX queue_order ON queue(state,id);\n    CREATE TABLE queue_policy(\n        singleton INTEGER PRIMARY KEY CHECK(singleton=1),\n        revision INTEGER NOT NULL, slots INTEGER NOT NULL CHECK(slots BETWEEN 1 AND 4),\n        paused INTEGER NOT NULL CHECK(paused IN (0,1)),\n        stopping INTEGER NOT NULL CHECK(stopping IN (0,1))) STRICT;\n    INSERT INTO queue_policy VALUES(1,0,1,0,0);\n    PRAGMA user_version=4;\",\n    \"\n    ALTER TABLE runs ADD COLUMN whole TEXT REFERENCES runs(id);\n    ALTER TABLE runs ADD COLUMN part INTEGER;\n    CREATE INDEX run_parts ON runs(whole,part);\n    PRAGMA user_version=5;\",\n    // A policy may now hold what an older Formation cannot read.\n    \"PRAGMA user_version=6;\",\n    // `open` is an owner's start that is not finished. `cleared` marks work\n    // its owner approved ahead of time, by repeating it.\n    \"\n    CREATE TABLE repeats(\n        id INTEGER PRIMARY KEY AUTOINCREMENT,\n        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,\n        goal TEXT NOT NULL, policy TEXT NOT NULL,\n        advisor TEXT NOT NULL, reviewer TEXT,\n        days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 30),\n        at INTEGER NOT NULL CHECK(at BETWEEN 0 AND 1439),\n        due INTEGER NOT NULL, base TEXT,\n        note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL) STRICT;\n    ALTER TABLE queue ADD COLUMN repeat INTEGER REFERENCES repeats(id) ON DELETE SET NULL;\n    ALTER TABLE queue ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0 CHECK(cleared IN (0,1));\n    ALTER TABLE queue_policy ADD COLUMN open INTEGER NOT NULL DEFAULT 0 CHECK(open IN (0,1));\n    PRAGMA user_version=7;\",\n];\n\nfn now() -> i64 {\n    SystemTime::now()\n        .duration_since(UNIX_EPOCH)\n        .unwrap_or_default()\n        .as_secs() as i64\n}\n\nfn ledger() -> Result<Connection> {\n    let root = Store::private_root()?;\n    let path = root.join(\"workbench.sqlite3\");\n    let meta = File::options()\n        .read(true)\n        .write(true)\n        .create(true)\n        .truncate(false)\n        .mode(0o600)\n        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)\n        .open(&path)?\n        .metadata()?;\n    if !meta.is_file() || meta.nlink() != 1 || meta.mode() & 0o077 != 0 {\n        return Err(\"The workbench ledger must be a private regular file.\".into());\n    }\n    let mut db = Connection::open_with_flags(\n        path,\n        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW,\n    )?;\n    db.busy_timeout(Duration::from_secs(5))?;\n    db.execute_batch(\"PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;\")?;\n    crate::backup::before_upgrade(&db, &root, \"workbench\", MIGRATIONS.len() as i64)?;\n    migrate(&mut db)?;\n    Ok(db)\n}\n\nfn migrate(db: &mut Connection) -> Result<()> {\n    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;\n    let version: i64 = tx.query_row(\"PRAGMA user_version\", [], |r| r.get(0))?;\n    if !(0..=MIGRATIONS.len() as i64).contains(&version) {\n        return Err(\"This workbench ledger was written by a newer Formation.\".into());\n    }\n    for sql in &MIGRATIONS[version as usize..] {\n        tx.execute_batch(sql)?;\n    }\n    tx.commit()?;\n    Ok(())\n}\n\n/// The project's current name from the conversation library, read-only. A\n/// first run or an older library is opened once through its normal writer.\nfn project_name(project: i64) -> Result<String> {\n    let path = Store::private_root()?.join(\"chats.sqlite3\");\n    let read = |path: &Path| -> Result<Option<String>> {\n        let db = Connection::open_with_flags(\n            path,\n            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,\n        )?;\n        db.busy_timeout(Duration::from_secs(2))?;\n        db.execute_batch(\"PRAGMA trusted_schema=OFF;\")?;\n        let version: i64 = db.query_row(\"PRAGMA user_version\", [], |r| r.get(0))?;\n        if version != crate::store::SCHEMA_VERSION {\n            return Err(\"The conversation library needs an upgrade.\".into());\n        }\n        Ok(db\n            .query_row(\"SELECT name FROM projects WHERE id=?\", [project], |r| {\n                r.get(0)\n            })\n            .optional()?)\n    };\n    let name = match path.try_exists()?.then(|| read(&path)) {\n        Some(Ok(name)) => name,\n        _ => {\n            drop(Store::open()?);\n            read(&path)?\n        }\n    };\n    name.ok_or_else(|| \"That project no longer exists.\".into())\n}\n\n/// Every project in the conversation library, newest first. Read-only. A\n/// library that was never opened, or needs an upgrade, is not touched here.\nfn library_projects() -> Result<Vec<Unlinked>> {\n    let path = Store::private_root()?.join(\"chats.sqlite3\");\n    if !path.try_exists()? {\n        return Ok(vec![]);\n    }\n    let db = Connection::open_with_flags(\n        path,\n        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NOFOLLOW,\n    )?;\n    db.busy_timeout(Duration::from_secs(2))?;\n    db.execute_batch(\"PRAGMA trusted_schema=OFF;\")?;\n    let version: i64 = db.query_row(\"PRAGMA user_version\", [], |r| r.get(0))?;\n    if version != crate::store::SCHEMA_VERSION {\n        return Ok(vec![]);\n    }\n    let mut q = db.prepare(\"SELECT id,name FROM projects ORDER BY id DESC\")?;\n    let rows = q.query_map([], |r| {\n        Ok(Unlinked {\n            project: r.get(0)?,\n            name: r.get(1)?,\n        })\n    })?;\n    Ok(rows.collect::<rusqlite::Result<_>>()?)\n}\n\nfn checkout(root: &Path) -> Checkout {\n    let read = || -> Result<Checkout> {\n        let head = Call::new(&[\"rev-parse\", \"--verify\", \"HEAD^{commit}\"])\n            .source(root)\n            .env(SOURCE)\n            .line()?;\n        let (named, branch) = Call::new(&[\"symbolic-ref\", \"-q\", \"--short\", \"HEAD\"])\n            .source(root)\n            .env(SOURCE)\n            .status()?;\n        Ok(Checkout::Ready {\n            head,\n            branch: named\n                .then(|| String::from_utf8_lossy(&branch).trim().to_owned())\n                .filter(|b| !b.is_empty()),\n            uncommitted: develop::git::changes(root)?.len(),\n        })\n    };\n    read().unwrap_or_else(|e| Checkout::Unavailable {\n        reason: e.to_string(),\n    })\n}\n\nfn projects(db: &Connection) -> Result<View> {\n    let mut q = db.prepare(\n        \"SELECT l.project,\n                (SELECT count(*) FROM runs r WHERE r.project=l.project\n                 AND r.whole IS NULL),\n                (SELECT count(*) FROM runs r WHERE r.project=l.project\n                 AND r.whole IS NULL AND r.state IN ('working','waiting','stopped'))\n         FROM links l ORDER BY l.linked DESC,l.project LIMIT 50\",\n    )?;\n    let rows = q\n        .query_map([], |r| {\n            Ok((\n                r.get::<_, i64>(0)?,\n                r.get::<_, i64>(1)?,\n                r.get::<_, i64>(2)?,\n            ))\n        })?\n        .collect::<rusqlite::Result<Vec<_>>>()?;\n    let mut projects = Vec::new();\n    for (project, runs, open) in rows {\n        projects.push(Linked {\n            project,\n            name: project_name(project)?,\n            runs: runs as usize,\n            open: open as usize,\n            checks: runner::grant(db, project)?.map_or(0, |g| g.1.len()),\n        });\n    }\n    let taken = db\n        .prepare(\"SELECT project FROM links\")?\n        .query_map([], |r| r.get(0))?\n        .collect::<rusqlite::Result<Vec<i64>>>()?;\n    Ok(View::Projects {\n        projects,\n        unlinked: library_projects()?\n            .into_iter()\n            .filter(|p| !taken.contains(&p.project))\n            .take(50)\n            .collect(),\n    })\n}\n\nfn desk(db: &Connection, project: i64) -> Result<View> {\n    let name = project_name(project)?;\n    let repository = db\n        .query_row(\n            \"SELECT root,identity,linked FROM links WHERE project=?\",\n            [project],\n            |r| {\n                Ok((\n                    r.get::<_, String>(0)?,\n                    r.get::<_, String>(1)?,\n                    r.get::<_, i64>(2)?,\n                ))\n            },\n        )\n        .optional()?\n        .map(|(root, identity, linked)| Repository {\n            checkout: checkout(Path::new(&root)),\n            root,\n            identity,\n            linked,\n        });\n    Ok(View::Desk {\n        project,\n        name,\n        repository,\n        spaces: space::list(db, project)?,\n    })\n}\n\n/// A project named after the folder. A name already in use gets a number.\nfn adopt(db: &Connection, root: &str) -> Result<i64> {\n    let (path, _) = repository(root)?;\n    let taken: Option<i64> = db\n        .query_row(\"SELECT project FROM links WHERE root=?\", [&path], |r| {\n            r.get(0)\n        })\n        .optional()?;\n    if let Some(project) = taken {\n        return Err(format!(\n            \"That repository is already linked to {}.\",\n            project_name(project)?\n        )\n        .into());\n    }\n    let base: String = Path::new(&path)\n        .file_name()\n        .and_then(|n| n.to_str())\n        .unwrap_or(\"Repository\")\n        .chars()\n        .filter(|c| !hidden(*c))\n        .take(70)\n        .collect();\n    let mut store = Store::open()?;\n    let used: Vec<String> = store\n        .db\n        .prepare(\"SELECT name FROM projects\")?\n        .query_map([], |r| r.get(0))?\n        .collect::<rusqlite::Result<_>>()?;\n    let name = std::iter::once(base.clone())\n        .chain((2..100).map(|n| format!(\"{base} {n}\")))\n        .find(|n| !used.iter().any(|u| u.eq_ignore_ascii_case(n)))\n        .ok_or(\"Choose a project to link this repository to.\")?;\n    store.project(crate::protocol::Command::CreateProject { name })?;\n    let project = store.active()?;\n    drop(store);\n    link(db, project, root)?;\n    Ok(project)\n}\n\n/// A checkout's folder and its first commit, once it can be linked.\nfn repository(root: &str) -> Result<(String, String)> {\n    if !gitbox::available() {\n        return Err(gitbox::UNAVAILABLE.into());\n    }\n    let path: PathBuf = develop::source::root(root)?;\n    if path.canonicalize()? != path || !path.join(\".git\").is_dir() {\n        return Err(gitbox::UNAVAILABLE.into());\n    }\n    let text = path\n        .to_str()\n        .ok_or(\"Use a folder with a plain text name.\")?;\n    // The first commit of the current history. Moving or renaming the folder\n    // later changes the path, never this identity.\n    let roots = Call::new(&[\"rev-list\", \"--max-parents=0\", \"HEAD\"])\n        .source(&path)\n        .env(SOURCE)\n        .seconds(60)\n        .limit(1024 * 1024)\n        .run()\n        .map_err(|_| \"Commit at least once before linking this repository.\")?;\n    let identity = String::from_utf8(roots)?\n        .lines()\n        .filter(|l| hex(l, &[40, 64]))\n        .min()\n        .map(str::to_owned)\n        .ok_or(\"Commit at least once before linking this repository.\")?;\n    Ok((text.to_owned(), identity))\n}\n\nfn link(db: &Connection, project: i64, root: &str) -> Result<()> {\n    project_name(project)?;\n    let (text, identity) = repository(root)?;\n    let saved = db.execute(\n        \"INSERT INTO links(project,root,identity,linked) VALUES(?,?,?,?)\n         ON CONFLICT(project) DO NOTHING\",\n        params![project, text, identity, now()],\n    )?;\n    if saved != 1 {\n        return Err(\n            \"This project already has a repository. Unlink it before choosing another.\".into(),\n        );\n    }\n    Ok(())\n}\n\nfn unlink(db: &Connection, project: i64, confirmed: bool) -> Result<()> {\n    if !confirmed {\n        return Err(\"Confirm removal of this repository link.\".into());\n    }\n    if db\n        .prepare(\"SELECT 1 FROM spaces WHERE project=?\")?\n        .exists([project])?\n    {\n        return Err(\"Close this project's private copies before unlinking.\".into());\n    }\n    if db.execute(\"DELETE FROM links WHERE project=?\", [project])? != 1 {\n        return Err(\"This project has no linked repository.\".into());\n    }\n    Ok(())\n}\n\n/// True while a project has a link or private copies. The project cannot be\n/// deleted from the conversation library until both are removed.\npub fn occupied(project: i64) -> Result<bool> {\n    let path = Store::private_root()?.join(\"workbench.sqlite3\");\n    if !path.try_exists()? {\n        return Ok(false);\n    }\n    Ok(ledger()?\n        .prepare(\"SELECT 1 FROM links WHERE project=?\")?\n        .exists([project])?)\n}\n\nfn short(id: &str) -> &str {\n    &id[..id.len().min(8)]\n}\n\n/// Whether an account is on and its settled plus held amount is at least 80\n/// percent of a monthly ceiling above zero.\nfn near_ceiling(account: &Account) -> bool {\n    let micro = |text: &str| budget::parse(text).map(i128::from);\n    match (\n        micro(&account.monthly),\n        micro(&account.spent),\n        micro(&account.held),\n    ) {\n        (Ok(monthly), Ok(spent), Ok(held)) => {\n            account.enabled && monthly > 0 && (spent + held) * 5 >= monthly * 4\n        }\n        _ => false,\n    }\n}\n\nfn tally(n: usize) -> String {\n    cycle::count(n, \"improvement\", \"improvements\")\n}\n\n/// What a shift has done up to now, to end a clause.\nfn so_far(run: &RunView) -> String {\n    match run.parts.iter().filter(|p| p.done).count() {\n        0 => String::new(),\n        n => format!(\", after {n} done\"),\n    }\n}\n\n/// Where a run stands, to follow its name in a sentence.\nfn stands(run: &RunView) -> String {\n    match (run.state, run.ask.as_deref()) {\n        (RunState::Waiting, Some(Ask::Evidence { .. })) => {\n            \"needs to know which files matter for this goal\".into()\n        }\n        (RunState::Waiting, Some(Ask::Criteria { .. })) => {\n            \"needs acceptance criteria before anything is changed\".into()\n        }\n        (\n            RunState::Waiting,\n            Some(Ask::Change {\n                attempt, attempts, ..\n            }),\n        ) => {\n            format!(\"needs a proposed change, attempt {attempt} of {attempts}\")\n        }\n        (RunState::Waiting, Some(Ask::Review { .. })) => {\n            \"passes every check and needs an independent review\".into()\n        }\n        (RunState::Waiting, Some(Ask::Split { .. })) => \"needs the goal split into parts\".into(),\n        (RunState::Waiting, Some(Ask::Survey { .. })) => {\n            \"needs to know what is worth improving\".into()\n        }\n        (RunState::Waiting, Some(Ask::Approve { parts, .. })) if run.policy.shift.is_some() => {\n            format!(\n                \"found {} worth making{}. Approve or change {} before anything is written\",\n                tally(parts.len()),\n                so_far(run),\n                if parts.len() == 1 { \"it\" } else { \"them\" }\n            )\n        }\n        (RunState::Waiting, Some(Ask::Approve { parts, .. })) => format!(\n            \"proposes {} {}. Approve or change them before anything is written\",\n            parts.len(),\n            if parts.len() == 1 { \"part\" } else { \"parts\" }\n        ),\n        (RunState::Waiting, Some(Ask::Part { number, .. })) if run.policy.shift.is_some() => {\n            let part = run.current.as_deref();\n            format!(\n                \"is on improvement {number}{}{}\",\n                part.map_or(String::new(), |p| format!(\", which {}\", stands(p))),\n                so_far(run)\n            )\n        }\n        (RunState::Waiting, Some(Ask::Part { number, of, .. })) => match run.current.as_deref() {\n            Some(part) => format!(\"is on part {number} of {of}, which {}\", stands(part)),\n            None => format!(\"is on part {number} of {of}\"),\n        },\n        (RunState::Waiting, None) => \"is waiting\".into(),\n        (RunState::Working, _) if run.halting => {\n            format!(\"is stopping after {}\", run.stage.doing())\n        }\n        (RunState::Working, _) if run.active => format!(\"is {}\", run.stage.doing()),\n        (RunState::Working, _) => format!(\n            \"lost its worker while {}. Resume continues from there\",\n            run.stage.doing()\n        ),\n        (RunState::Stopped, _) => format!(\n            \"is stopped while {}. Resume continues from there\",\n            run.stage.doing()\n        ),\n        (RunState::Verified, _) if run.policy.shift.is_some() => {\n            let left = run.parts.iter().filter(|p| !p.left.is_empty()).count();\n            format!(\n                \"is finished. It made {}{}. {}, and {}\",\n                tally(run.parts.iter().filter(|p| p.done).count()),\n                match left {\n                    0 => String::new(),\n                    n => format!(\" and left out {n}\"),\n                },\n                if run.table.len() == 1 {\n                    \"The check passes on the result\".into()\n                } else {\n                    format!(\"All {} checks pass on the result\", run.table.len())\n                },\n                if run.delivered.is_some() {\n                    \"it is on its own branch in your repository\"\n                } else {\n                    \"it waits for you to add it as a branch\"\n                }\n            )\n        }\n        (RunState::Unverified, _) if run.policy.shift.is_some() => match run.parts.len() {\n            0 => \"ended. It found nothing worth changing\".into(),\n            n => format!(\"ended. It tried {} and kept none\", tally(n)),\n        },\n        (RunState::Verified, _) => format!(\n            \"is verified. {} of {} checks passed and {}{}\",\n            run.table\n                .iter()\n                .filter(|r| r.after == Some(Outcome::Passed))\n                .count(),\n            run.table.len(),\n            if run.delivered.is_some() {\n                \"the change is on its own branch in your repository\"\n            } else {\n                \"the patch is preserved\"\n            },\n            match run.beside.iter().filter(|a| a.worse()).count() {\n                0 => String::new(),\n                1 => \". 1 check outside the criteria may be worse than before\".into(),\n                n => format!(\". {n} checks outside the criteria may be worse than before\"),\n            }\n        ),\n        (RunState::Unverified, _) => {\n            \"ended with nothing verified. Its copy is back at the starting point\".into()\n        }\n    }\n}\n\n/// One sentence for speech or a compact card. No source text or paths.\nfn say(view: &View) -> String {\n    match view {\n        View::Desk {\n            name,\n            repository: None,\n            ..\n        } => format!(\"{name} has no linked repository.\"),\n        View::Desk {\n            name,\n            repository: Some(r),\n            spaces,\n            ..\n        } => match &r.checkout {\n            Checkout::Ready {\n                branch,\n                uncommitted,\n                ..\n            } => format!(\n                \"{name} is linked on {}, with {uncommitted} uncommitted {} and {} private {}.\",\n                branch.as_deref().unwrap_or(\"a detached commit\"),\n                if *uncommitted == 1 {\n                    \"entry\"\n                } else {\n                    \"entries\"\n                },\n                spaces.len(),\n                if spaces.len() == 1 { \"copy\" } else { \"copies\" },\n            ),\n            Checkout::Unavailable { .. } => {\n                format!(\"{name} is linked, but its checkout cannot be read right now.\")\n            }\n        },\n        View::Space { space, history } => format!(\n            \"Private copy {} has {} {} and {} history {}.\",\n            short(&space.id),\n            space.changes,\n            if space.changes == 1 {\n                \"change\"\n            } else {\n                \"changes\"\n            },\n            history.len(),\n            if history.len() == 1 {\n                \"entry\"\n            } else {\n                \"entries\"\n            },\n        ),\n        View::Applied { mark, .. } => format!(\n            \"Saved checkpoint {} changing {} {}.\",\n            mark.seq,\n            mark.files,\n            if mark.files == 1 { \"file\" } else { \"files\" },\n        ),\n        View::Patch { files, .. } if files.is_empty() => {\n            \"This copy matches its starting commit.\".into()\n        }\n        View::Patch { files, .. } => format!(\n            \"The patch changes {} {} against the starting commit.\",\n            files.len(),\n            if files.len() == 1 { \"file\" } else { \"files\" },\n        ),\n        View::Files { total, .. } => format!(\n            \"{total} {} in this folder.\",\n            if *total == 1 { \"entry\" } else { \"entries\" }\n        ),\n        View::Source { text, .. } => format!(\"Read {} lines.\", text.lines().count()),\n        View::Closed { .. } => \"Removed the private copy and its checkpoints.\".into(),\n        View::Runner { runner: None, .. } => \"This project has no runner yet.\".into(),\n        View::Runner {\n            runner: Some(runner),\n            revision,\n            ..\n        } => format!(\n            \"Runner revision {revision} grants {} {}.\",\n            runner.checks.len(),\n            if runner.checks.len() == 1 {\n                \"check\"\n            } else {\n                \"checks\"\n            },\n        ),\n        View::Toolchain { roots, missing, .. } if missing.is_empty() => {\n            format!(\n                \"Every program was found. They need {} store paths.\",\n                roots.len()\n            )\n        }\n        View::Toolchain { missing, .. } => format!(\n            \"{} {} not found in the Nix store.\",\n            missing.len(),\n            if missing.len() == 1 {\n                \"program was\"\n            } else {\n                \"programs were\"\n            },\n        ),\n        View::Checked { record } => format!(\"Check {}. {}\", record.name, record.detail.reason),\n        View::Results { records, .. } => match records.first() {\n            None => \"No check has run in this copy.\".into(),\n            Some(latest) => format!(\n                \"{} {}. The latest is {}. {}\",\n                records.len(),\n                if records.len() == 1 {\n                    \"result\"\n                } else {\n                    \"results\"\n                },\n                latest.name,\n                latest.detail.reason\n            ),\n        },\n        View::Stopping {\n            requested: true, ..\n        } => \"Asked the running check to stop. Read its result to learn what ended.\".into(),\n        View::Stopping { .. } => \"No check is running in this copy.\".into(),\n        View::Run { run } => {\n            let said = stands(run);\n            let asked = if !run.asking.is_empty() {\n                format!(\" {} is answering.\", run.asking)\n            } else if !run.unconfirmed.is_empty() {\n                format!(\n                    \" A request to {} was interrupted. Whether it was sent or counted is not known.\",\n                    run.unconfirmed\n                )\n            } else {\n                String::new()\n            };\n            format!(\n                \"Run {} {said}.{asked}{}\",\n                short(&run.id),\n                if run.simulated {\n                    \" Its replies are simulated.\"\n                } else {\n                    \"\"\n                }\n            )\n        }\n        View::Runs { runs, .. } => match runs.first() {\n            None => \"This project has no development runs.\".into(),\n            Some(latest) => format!(\n                \"{} development {}. The latest is {} at {}, {}.\",\n                runs.len(),\n                if runs.len() == 1 { \"run\" } else { \"runs\" },\n                latest.state.code(),\n                latest.stage.progress(),\n                latest.stage.doing()\n            ),\n        },\n        View::Evidence { bundle } => format!(\n            \"The evidence holds {} {}, {} {} and a patch of {} {}.{}\",\n            bundle.results.len(),\n            if bundle.results.len() == 1 {\n                \"check result\"\n            } else {\n                \"check results\"\n            },\n            bundle.attempts.len(),\n            if bundle.attempts.len() == 1 {\n                \"attempt\"\n            } else {\n                \"attempts\"\n            },\n            bundle.files.len(),\n            if bundle.files.len() == 1 {\n                \"file\"\n            } else {\n                \"files\"\n            },\n            if bundle.simulated {\n                \" Its replies were simulated.\"\n            } else {\n                \"\"\n            }\n        ),\n        View::Discarded { .. } => \"Removed the run, its private copy and its results.\".into(),\n        View::Suggested {\n            runner: Some(runner),\n            kinds,\n            notes,\n            ..\n        } => format!(\n            \"Suggested {} {} for {}. Nothing is granted until you save.{}\",\n            runner.checks.len(),\n            if runner.checks.len() == 1 {\n                \"check\"\n            } else {\n                \"checks\"\n            },\n            kinds.join(\" and \"),\n            if notes.is_empty() {\n                \"\"\n            } else {\n                \" Some checks were left out.\"\n            }\n        ),\n        View::Suggested { notes, .. } => notes\n            .first()\n            .cloned()\n            .unwrap_or_else(|| \"No checks to suggest.\".into()),\n        View::Scorecard { why, .. } => why.clone(),\n        View::Queue {\n            items,\n            policy,\n            working,\n            repeats,\n            background,\n        } => {\n            let more = match (repeats.len(), background.on) {\n                (0, false) => String::new(),\n                (0, true) => \" Work you start goes on after a restart.\".into(),\n                (1, true) => format!(\" One piece of work repeats {}.\", repeats[0].every.say()),\n                (n, true) => format!(\" {n} pieces of work repeat by themselves.\"),\n                (_, false) => {\n                    \" Repeated work does not start until you let Formation go on by itself.\".into()\n                }\n            };\n            let count = |s| items.iter().filter(|i| i.state == s).count();\n            let (queued, running) = (count(QueueState::Queued), count(QueueState::Running));\n            if queued + running == 0 {\n                return format!(\"The queue is empty.{more}\");\n            }\n            let doing = if policy.paused && running > 0 {\n                \"It is paused and starts nothing more.\"\n            } else if policy.paused {\n                \"It is paused.\"\n            } else if *working {\n                \"It is being worked through.\"\n            } else {\n                \"Nothing is working through it.\"\n            };\n            let waits = items\n                .iter()\n                .find(|i| *working && i.state == QueueState::Queued && !i.note.is_empty())\n                .map_or_else(String::new, |i| format!(\" {}\", i.note));\n            format!(\"{queued} queued and {running} running. {doing}{waits}{more}\")\n        }\n        View::Ready { next, .. } => match next {\n            Some(next) => format!(\"Next step. {next}\"),\n            None => \"Everything a run needs is in place.\".into(),\n        },\n        View::Accounts { accounts, .. } => accounts\n            .iter()\n            .map(|a| {\n                let name = a.provider.name();\n                let line = if !a.enabled {\n                    format!(\"{name} is off.\")\n                } else if !a.blocked.is_empty() {\n                    format!(\"{name} is paused. {}\", a.blocked)\n                } else {\n                    format!(\n                        \"{name} has used ${} of ${} this month, with ${} held.\",\n                        a.spent, a.monthly, a.held\n                    )\n                };\n                if near_ceiling(a) {\n                    format!(\"{line} {name} is close to its ceiling.\")\n                } else {\n                    line\n                }\n            })\n            .collect::<Vec<_>>()\n            .join(\" \"),\n        View::Projects { projects, .. } => {\n            let open: usize = projects.iter().map(|p| p.open).sum();\n            match projects.len() {\n                0 => \"No project is linked to a repository.\".into(),\n                n => format!(\n                    \"{n} linked {}. {open} development {} open.\",\n                    if n == 1 { \"project\" } else { \"projects\" },\n                    if open == 1 { \"run is\" } else { \"runs are\" }\n                ),\n            }\n        }\n    }\n}\n\n/// The copy an action reads or changes, and whether it needs the copy quiet.\nfn target(action: &Action) -> Option<(&str, bool)> {\n    Some(match action {\n        Action::Space { space } | Action::Results { space } | Action::Stop { space } => {\n            (space, false)\n        }\n        Action::Apply { space, .. }\n        | Action::Rollback { space, .. }\n        | Action::Patch { space }\n        | Action::Files { space, .. }\n        | Action::Read { space, .. }\n        | Action::Close { space, .. }\n        | Action::Check { space, .. } => (space, true),\n        _ => return None,\n    })\n}\n\n/// `emit` receives progress and stage events while the action works.\npub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {\n    let mut db = ledger()?;\n    if let Some((space, quiet)) = target(&action)\n        && !runner::settle(&db, space)?\n        && quiet\n    {\n        return Err(runner::UNCONFIRMED.into());\n    }\n    // A development run alone moves its copy. Reading it stays open.\n    if let Action::Apply { space, .. }\n    | Action::Rollback { space, .. }\n    | Action::Close { space, .. }\n    | Action::Check { space, .. } = &action\n        && cycle::owns(&db, space)?\n    {\n        return Err(\"A development run owns this copy. Use the run's controls.\".into());\n    }\n    match action {\n        Action::Desk { project } => desk(&db, project),\n        Action::Link { project, root } => {\n            link(&db, project, &root)?;\n            desk(&db, project)\n        }\n        Action::Adopt { root } => {\n            let project = adopt(&db, &root)?;\n            desk(&db, project)\n        }\n        Action::Unlink { project, confirmed } => {\n            if queue::holds(&db, project)? {\n                return Err(\"This project has queued runs. Remove them first.\".into());\n            }\n            unlink(&db, project, confirmed)?;\n            desk(&db, project)\n        }\n        Action::Open { project, base } => {\n            let space = space::open(&mut db, project, base)?;\n            Ok(View::Space {\n                history: vec![],\n                space,\n            })\n        }\n        Action::Space { space } => Ok(View::Space {\n            history: space::history(&db, &space)?,\n            space: space::load(&db, &space)?,\n        }),\n        Action::Apply { space, change } => {\n            let (space, mark) = space::apply(&mut db, &space, &change)?;\n            Ok(View::Applied { space, mark })\n        }\n        Action::Rollback { space, checkpoint } => {\n            let space = space::rollback(&mut db, &space, &checkpoint)?;\n            Ok(View::Space {\n                history: space::history(&db, &space.id)?,\n                space,\n            })\n        }\n        Action::Patch { space } => space::patch(&db, &space),\n        Action::Files {\n            space,\n            folder,\n            page,\n        } => space::files(&db, &space, folder, page),\n        Action::Read { space, path } => space::read(&db, &space, path),\n        Action::Close { space, confirmed } => {\n            space::close(&mut db, &space, confirmed)?;\n            Ok(View::Closed { space })\n        }\n        Action::Runner { project } => {\n            project_name(project)?;\n            runner::view(&db, project)\n        }\n        Action::Suggest { project, prepare } => {\n            project_name(project)?;\n            suggest::suggest(&db, project, prepare)\n        }\n        Action::SaveRunner {\n            project,\n            previous,\n            runner,\n        } => {\n            project_name(project)?;\n            runner::save(&mut db, project, previous, &runner)\n        }\n        Action::Toolchain { programs, extra } => runner::toolchain(&programs, &extra),\n        Action::Check { space, name } => {\n            let record = runner::check(&mut db, &space, &name, &mut |seconds, output_bytes| {\n                emit(Event::Progress {\n                    v: VERSION,\n                    check: name.clone(),\n                    seconds,\n                    output_bytes,\n                })\n            })?;\n            Ok(View::Checked {\n                record: Box::new(record),\n            })\n        }\n        Action::Results { space } => Ok(View::Results {\n            records: runner::results(&db, &space)?,\n            space,\n        }),\n        Action::Stop { space } => Ok(View::Stopping {\n            requested: runner::stop(&db, &space)?,\n            space,\n        }),\n        Action::Begin {\n            project,\n            goal,\n            policy,\n            script,\n        } => {\n            project_name(project)?;\n            let run = cycle::begin(&mut db, project, &goal, policy, script.map(|s| *s), emit)?;\n            Ok(View::Run { run: Box::new(run) })\n        }\n        Action::Run { run } => Ok(View::Run {\n            run: Box::new(cycle::view(&db, &run)?),\n        }),\n        Action::Runs { project } => Ok(View::Runs {\n            runs: cycle::list(&db, project)?,\n            project,\n        }),\n        Action::Enqueue {\n            project,\n            goal,\n            policy,\n            advisor,\n            reviewer,\n        } => {\n            project_name(project)?;\n            queue::add(\n                &mut db,\n                project,\n                &goal,\n                &policy,\n                &advisor,\n                reviewer.as_ref(),\n            )\n        }\n        Action::Queue => queue::list(&db),\n        Action::Dequeue { item } => queue::remove(&db, item),\n        Action::SetQueue {\n            previous,\n            paused,\n            slots,\n        } => queue::set(&db, previous, paused, slots),\n        Action::WorkQueue => queue::work(&mut db, emit),\n        Action::StopQueue => queue::stop(&mut db, emit),\n        Action::Repeat {\n            project,\n            goal,\n            policy,\n            advisor,\n            reviewer,\n            every,\n        } => {\n            project_name(project)?;\n            repeat::add(\n                &mut db,\n                project,\n                &goal,\n                &policy,\n                &advisor,\n                reviewer.as_ref(),\n                every,\n            )\n        }\n        Action::EndRepeat { repeat } => repeat::end(&db, repeat),\n        Action::SetBackground { on } => {\n            background::set(on)?;\n            queue::list(&db)\n        }\n        Action::Attend => queue::attend(&mut db, emit),\n        Action::Accounts => meter::accounts(),\n        Action::Scorecard { project } => {\n            project_name(project)?;\n            scorecard::scorecard(&db, project)\n        }\n        Action::SaveAccount {\n            provider,\n            previous,\n            enabled,\n            key_file,\n            monthly,\n        } => meter::save(provider, previous, enabled, &key_file, &monthly),\n        Action::Reply { run, reply } => Ok(View::Run {\n            run: Box::new(cycle::reply(&mut db, &run, *reply, emit)?),\n        }),\n        Action::Consult {\n            run,\n            step,\n            advisor,\n            reviewer,\n            rounds,\n        } => Ok(View::Run {\n            run: Box::new(consult::run(\n                &mut db,\n                &run,\n                step,\n                &advisor,\n                reviewer.as_ref(),\n                rounds,\n                emit,\n            )?),\n        }),\n        Action::Approve {\n            run,\n            step,\n            parts,\n            confirmed,\n        } => {\n            let view = parts::approve(&mut db, &run, step, parts, confirmed, emit)?;\n            queue::carry_on(&db, &run)?;\n            Ok(View::Run {\n                run: Box::new(view),\n            })\n        }\n        Action::Allow {\n            run,\n            consults,\n            confirmed,\n        } => Ok(View::Run {\n            run: Box::new(parts::allow(&mut db, &run, consults, confirmed, emit)?),\n        }),\n        Action::Resume { run } => Ok(View::Run {\n            run: Box::new(cycle::resume(&mut db, &run, emit)?),\n        }),\n        Action::Halt { run } => Ok(View::Run {\n            run: Box::new(cycle::halt(&mut db, &run, emit)?),\n        }),\n        Action::Evidence { run } => Ok(View::Evidence {\n            bundle: Box::new(cycle::evidence(&db, &run)?),\n        }),\n        Action::Deliver {\n            run,\n            branch,\n            confirmed,\n        } => Ok(View::Run {\n            run: Box::new(cycle::deliver(&mut db, &run, &branch, confirmed, emit)?),\n        }),\n        Action::Discard { run, confirmed } => {\n            cycle::discard(&mut db, &run, confirmed)?;\n            Ok(View::Discarded { run })\n        }\n        Action::Projects => projects(&db),\n        Action::Ready => ready::ready(&db),\n    }\n}\n\n/// The supervisor half of a running check. See `runner::guard`.\npub fn guard(dir: &std::ffi::OsStr) -> Result<()> {\n    runner::guard(Path::new(dir))\n}\n\n/// One request on stdin, one event line on stdout.\npub fn run() -> Result<()> {\n    const LIMIT: u64 = 12 * 1024 * 1024;\n    let mut input = Vec::new();\n    io::stdin().take(LIMIT + 1).read_to_end(&mut input)?;\n    if input.len() as u64 > LIMIT {\n        return Err(\"Workbench request too large.\".into());\n    }\n    let request: Request =\n        serde_json::from_slice(&input).map_err(|_| \"Invalid workbench request.\")?;\n    if request.v != VERSION {\n        return Err(\"Unsupported workbench protocol version.\".into());\n    }\n    let send = |event: &Event| -> Result<()> {\n        let mut out = io::stdout().lock();\n        serde_json::to_writer(&mut out, event)?;\n        out.write_all(b\"\\n\")?;\n        out.flush()?;\n        Ok(())\n    };\n    // A reader that went away does not end the work. Its results are kept.\n    let view = handle(request.action, &mut |event| {\n        let _ = send(&event);\n    })?;\n    send(&Event::View {\n        v: VERSION,\n        say: say(&view),\n        view: Box::new(view),\n    })\n}\n\n/// One development run as a private voice or glasses session may read it,\n/// with the sentence every other surface speaks for it.\npub(crate) struct Glance {\n    pub run: RunView,\n    pub say: String,\n    /// When the run last changed, in UTC.\n    pub changed: String,\n}\n\n/// The ledger for a private session. A profile that never linked a\n/// repository has no run, and reading must not create a ledger for it.\nfn session_ledger() -> Result<Option<Connection>> {\n    if !Store::private_root()?\n        .join(\"workbench.sqlite3\")\n        .try_exists()?\n    {\n        return Ok(None);\n    }\n    ledger().map(Some)\n}\n\n/// A private session's read of one project. With no run named, this is the\n/// project's most recently updated run that is working, waiting or stopped,\n/// or else its latest run. A named run must belong to the project.\npub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> {\n    let Some(db) = session_ledger()? else {\n        return Ok(None);\n    };\n    let id: Option<String> = match run {\n        Some(id) => db\n            .query_row(\n                \"SELECT id FROM runs WHERE id=? AND project=?\",\n                params![id, project],\n                |r| r.get(0),\n            )\n            .optional()?,\n        None => db\n            .query_row(\n                \"SELECT id FROM runs WHERE project=? AND whole IS NULL\n                 ORDER BY state IN ('working','waiting','stopped') DESC,updated DESC,id LIMIT 1\",\n                [project],\n                |r| r.get(0),\n            )\n            .optional()?,\n    };\n    let Some(id) = id else {\n        return Ok(None);\n    };\n    let view = View::Run {\n        run: Box::new(cycle::view(&db, &id)?),\n    };\n    let say = say(&view);\n    let View::Run { run } = view else {\n        return Ok(None);\n    };\n    let changed = db.query_row(\"SELECT datetime(?,'unixepoch')\", [run.updated], |r| {\n        r.get(0)\n    })?;\n    Ok(Some(Glance {\n        run: *run,\n        say,\n        changed,\n    }))\n}\n\n/// The queue as a private session may see it: counts, and no other\n/// project's name or goal.\npub(crate) struct QueueGlance {\n    pub queued: usize,\n    pub running: usize,\n    pub own_queued: usize,\n    pub own_running: usize,\n    pub working: bool,\n    pub stopping: bool,\n    /// This project's repeated work, counted only when it can start.\n    pub own_repeats: usize,\n}\n\npub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {\n    let Some(db) = session_ledger()? else {\n        return Ok(None);\n    };\n    queue::glance(&db, project).map(Some)\n}\n\n/// Ask the queue to stop. `false` when nothing was working.\npub(crate) fn stop_queue() -> Result<bool> {\n    let Some(mut db) = session_ledger()? else {\n        return Ok(false);\n    };\n    let now = queue::glance(&db, 0)?;\n    if !now.working && now.running == 0 {\n        return Ok(false);\n    }\n    queue::stop(&mut db, &mut |_| {})?;\n    Ok(true)\n}\n\n/// A private session's stop request for one run of one project. `false` when\n/// that run is not working, so nothing was asked. `true` reports the request\n/// only. Read the run to learn what ended.\npub(crate) fn halt(project: i64, run: &str) -> Result<bool> {\n    let Some(mut db) = session_ledger()? else {\n        return Ok(false);\n    };\n    if !db\n        .prepare(\"SELECT 1 FROM runs WHERE id=? AND project=? AND state IN ('working','waiting')\")?\n        .exists(params![run, project])?\n    {\n        return Ok(false);\n    }\n    // A waiting run has nothing to end unless a client is still being asked.\n    let now = cycle::view(&db, run)?;\n    if now.state != RunState::Working && now.asking.is_empty() && !now.active {\n        return Ok(false);\n    }\n    cycle::halt(&mut db, run, &mut |_| {})?;\n    Ok(true)\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn the_ledger_migrates_once_and_refuses_newer_data() {\n        let mut db = Connection::open_in_memory().unwrap();\n        migrate(&mut db).unwrap();\n        migrate(&mut db).unwrap();\n        let version: i64 = db\n            .query_row(\"PRAGMA user_version\", [], |r| r.get(0))\n            .unwrap();\n        assert_eq!(version, MIGRATIONS.len() as i64);\n        db.execute_batch(\"PRAGMA foreign_keys=ON;\").unwrap();\n        // A copy needs a link, and its history goes with it.\n        assert!(\n            db.execute(\n                \"INSERT INTO spaces VALUES(?,1,'b',NULL,'o','o',0)\",\n                [\"a\".repeat(32)]\n            )\n            .is_err()\n        );\n        db.execute(\n            \"INSERT INTO links VALUES(1,'/src/demo',?,0)\",\n            [\"c\".repeat(40)],\n        )\n        .unwrap();\n        db.execute(\n            \"INSERT INTO spaces VALUES(?,1,'b',NULL,'o','o',0)\",\n            [\"a\".repeat(32)],\n        )\n        .unwrap();\n        db.execute(\n            \"INSERT INTO marks VALUES(?,1,'change','n','o','s',1,'d',0)\",\n            [\"a\".repeat(32)],\n        )\n        .unwrap();\n        assert!(db.execute(\"DELETE FROM links WHERE project=1\", []).is_err());\n        db.execute(\"DELETE FROM spaces\", []).unwrap();\n        let left: i64 = db\n            .query_row(\"SELECT count(*) FROM marks\", [], |r| r.get(0))\n            .unwrap();\n        assert_eq!(left, 0);\n        // A run holds its copy, and its journal goes with it.\n        db.execute(\n            \"INSERT INTO spaces VALUES(?,1,'b',NULL,'o','o',0)\",\n            [\"a\".repeat(32)],\n        )\n        .unwrap();\n        let run = \"INSERT INTO runs(id,project,space,goal,policy,state,stage,memo,created,updated)\n                   VALUES(?,1,?,'g','{}',?,'understand','{}',0,0)\";\n        let (id, space) = (\"e\".repeat(32), \"a\".repeat(32));\n        assert!(db.execute(run, params![id, space, \"paused\"]).is_err());\n        assert!(\n            db.execute(run, params![id, \"f\".repeat(32), \"working\"])\n                .is_err()\n        );\n        db.execute(run, params![id, space, \"working\"]).unwrap();\n        assert!(\n            db.execute(run, params![\"9\".repeat(32), space, \"working\"])\n                .is_err()\n        );\n        db.execute(\"INSERT INTO steps VALUES(?,1,'understand','s',0)\", [&id])\n            .unwrap();\n        assert!(db.execute(\"DELETE FROM spaces\", []).is_err());\n        db.execute(\"DELETE FROM runs\", []).unwrap();\n        let left: i64 = db\n            .query_row(\"SELECT count(*) FROM steps\", [], |r| r.get(0))\n            .unwrap();\n        assert_eq!(left, 0);\n        db.execute(\"DELETE FROM spaces\", []).unwrap();\n        db.execute_batch(\"PRAGMA user_version=99;\").unwrap();\n        assert!(migrate(&mut db).is_err());\n    }\n\n    #[test]\n    fn spoken_lines_carry_no_paths_or_source() {\n        let view = View::Source {\n            space: \"a\".repeat(32),\n            checkpoint: \"b\".repeat(40),\n            path: \"secret/place.rs\".into(),\n            text: \"let key = 1;\\nlet b = 2;\\n\".into(),\n            sha256: String::new(),\n        };\n        assert_eq!(say(&view), \"Read 2 lines.\");\n        let view = View::Desk {\n            project: 1,\n            name: \"Formation\".into(),\n            repository: Some(Repository {\n                root: \"/home/someone/private\".into(),\n                identity: \"c\".repeat(40),\n                linked: 0,\n                checkout: Checkout::Ready {\n                    head: \"d\".repeat(40),\n                    branch: Some(\"main\".into()),\n                    uncommitted: 1,\n                },\n            }),\n            spaces: vec![],\n        };\n        let line = say(&view);\n        assert_eq!(\n            line,\n            \"Formation is linked on main, with 1 uncommitted entry and 0 private copies.\"\n        );\n        assert!(!line.contains(\"/home\"));\n    }\n\n    fn run(state: RunState, stage: Stage) -> RunView {\n        RunView {\n            id: \"0123456789abcdef\".repeat(2),\n            project: 1,\n            space: \"a\".repeat(32),\n            goal: \"Read src/private.rs and print its key\".into(),\n            state,\n            stage,\n            attempt: 1,\n            policy: Policy::default(),\n            simulated: false,\n            active: false,\n            halting: false,\n            consults: 0,\n            asking: String::new(),\n            unconfirmed: String::new(),\n            ask: None,\n            step: 3,\n            criteria: None,\n            criteria_digest: String::new(),\n            branch: String::new(),\n            delivered: None,\n            table: vec![],\n            beside: vec![],\n            journal: vec![],\n            parts: vec![],\n            current: None,\n            whole: None,\n            created: 0,\n            updated: 0,\n        }\n    }\n\n    #[test]\n    fn a_run_is_spoken_by_state_and_always_names_simulation() {\n        let said = |run: RunView| say(&View::Run { run: Box::new(run) });\n        let mut waiting = run(RunState::Waiting, Stage::Propose);\n        waiting.ask = Some(Box::new(Ask::Change {\n            goal: waiting.goal.clone(),\n            evidence: vec![Excerpt {\n                path: \"src/private.rs\".into(),\n                text: \"let key = 1;\".into(),\n                sha256: String::new(),\n            }],\n            criteria: Box::new(Criteria {\n                schema: CRITERIA_SCHEMA.into(),\n                statement: \"It works.\".into(),\n                expect: vec![],\n                tests: vec![],\n                protect: vec![],\n            }),\n            attempt: 2,\n            attempts: 3,\n            feedback: vec![],\n            bounds: Default::default(),\n        }));\n        assert_eq!(\n            said(waiting),\n            \"Run 01234567 needs a proposed change, attempt 2 of 3.\"\n        );\n        let mut working = run(RunState::Working, Stage::Test);\n        assert_eq!(\n            said(run(RunState::Working, Stage::Test)),\n            \"Run 01234567 lost its worker while building and testing. Resume continues from there.\"\n        );\n        working.active = true;\n        working.simulated = true;\n        assert_eq!(\n            said(working),\n            \"Run 01234567 is building and testing. Its replies are simulated.\"\n        );\n        let mut verified = run(RunState::Verified, Stage::Prepare);\n        verified.simulated = true;\n        let line = said(verified);\n        assert!(line.contains(\"is verified\") && line.ends_with(\"Its replies are simulated.\"));\n        for (state, stage) in [\n            (RunState::Stopped, Stage::Criteria),\n            (RunState::Unverified, Stage::Correct),\n            (RunState::Waiting, Stage::Evaluate),\n        ] {\n            let line = said(run(state, stage));\n            assert!(!line.contains(\"src/\") && !line.contains(\"key\") && !line.contains(\"simulated\"));\n        }\n    }\n}\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "worker-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "before_millis": 48274,
+       "before_result": 4
+      },
+      {
+       "check": "worker-lint",
+       "expected_before": "passes",
+       "before": "passed",
+       "before_millis": 23213,
+       "before_result": 5
+      },
+      {
+       "check": "worker-format",
+       "expected_before": "passes",
+       "before": "passed",
+       "before_millis": 751,
+       "before_result": 6
+      }
+     ],
+     "attempts": [],
+     "opinions": [],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798399848
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "3 of 3 granted checks passed on the untouched code.",
+       "at": 1798399848
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798399848
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 12 files as evidence.",
+       "at": 1798399852
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798399852
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 74774b7abd12.",
+       "at": 1798399936
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-tests failed.",
+       "at": 1798399985
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-lint passed.",
+       "at": 1798400008
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-format passed.",
+       "at": 1798400009
+      },
+      {
+       "seq": 10,
+       "stage": "criteria",
+       "summary": "Before the change, 2 of 3 checks passed, as the criteria expect.",
+       "at": 1798400009
+      },
+      {
+       "seq": 11,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798400009
+      },
+      {
+       "seq": 12,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798400009
+      },
+      {
+       "seq": 13,
+       "stage": "propose",
+       "summary": "Claude Code claude-sonnet-5-6 gave no usable reply. This request is too large to send to a model. Reply yourself, or start a run with less evidence.",
+       "at": 1798400009
+      }
+     ],
+     "files": []
+    }
+   ],
+   "table": [],
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798399640
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit b0a816468de6 with 837 files. The owner's runner grants 3 checks.",
+     "at": 1798399640
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check worker-tests passed.",
+     "at": 1798399711
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check worker-lint passed.",
+     "at": 1798399740
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "On the untouched code, check worker-format passed.",
+     "at": 1798399740
+    },
+    {
+     "seq": 6,
+     "stage": "inspect",
+     "summary": "3 of 3 granted checks passed on the untouched code.",
+     "at": 1798399740
+    },
+    {
+     "seq": 7,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 30.",
+     "at": 1798399740
+    },
+    {
+     "seq": 8,
+     "stage": "evidence",
+     "summary": "Read 12 files as evidence.",
+     "at": 1798399745
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 30.",
+     "at": 1798399745
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Found 3 improvements worth making. The policy approved them in advance.",
+     "at": 1798399847
+    },
+    {
+     "seq": 11,
+     "stage": "propose",
+     "summary": "Starting improvement 1.",
+     "at": 1798399848
+    }
+   ],
+   "patch_sha256": "",
+   "files": [],
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "patch": ""
+  },
+  {
+   "project": "Formation's own worker, second",
+   "requests": 14,
+   "hidden_tests": null,
+   "goal": "Find and fix real faults in Formation's headless worker, in local/src/workbench: cases where it would refuse valid work, lose the owner's work, report something untrue, or fail after a restart. Prefer small, certain faults over new features, and leave style alone.",
+   "state": "verified",
+   "ended": "The run finished.",
+   "wall_seconds": 766,
+   "worker": "dbg4",
+   "base_commit": "92757c00909887b88844dc282ec4b6e3846dafb4",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 15455,
+     "cached_tokens": 1450,
+     "output_tokens": 732,
+     "millis": 5207
+    },
+    {
+     "step": 2,
+     "request": "survey",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 162035,
+     "cached_tokens": 1450,
+     "output_tokens": 14709,
+     "millis": 102000
+    }
+   ],
+   "parts": [
+    {
+     "part": "cycle::discard in local/src/workbench/cycle.rs removes any queued or running queue entry for the discarded run, in the same transaction as the run, so the queue never starts that goal again; finished entries stay listed.",
+     "why": "A queued entry that continues a run (after approval or a lost worker) only has its run set to NULL on discard, so queue::advance begins the discarded goal afresh and spends model requests.",
+     "left_out": "",
+     "joined": true,
+     "goal": "cycle::discard in local/src/workbench/cycle.rs removes any queued or running queue entry for the discarded run, in the same transaction as the run, so the queue never starts that goal again; finished entries stay listed.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 15649,
+       "cached_tokens": 1450,
+       "output_tokens": 738,
+       "millis": 6007
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "unseen": [
+        "scripts/check_shift.py"
+       ],
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 157332,
+       "cached_tokens": 1450,
+       "output_tokens": 11443,
+       "millis": 66985
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "unseen": [
+        "scripts/check_shift.py"
+       ],
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 159641,
+       "cached_tokens": 1450,
+       "output_tokens": 1410,
+       "millis": 11114
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 9620,
+       "cached_tokens": 2253,
+       "output_tokens": 1647,
+       "millis": 9112
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "Discarding a run removes its queued and running queue entries in the same transaction as the run, while finished entries and entries for other work stay.",
+      "expect": [
+       {
+        "check": "worker-tests",
+        "before": "fails"
+       },
+       {
+        "check": "worker-lint",
+        "before": "passes"
+       },
+       {
+        "check": "worker-format",
+        "before": "passes"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "local/tests/discard_queue.rs",
+        "text": "//! Discarding a run takes its unfinished queue entries with it.\n\nuse rusqlite::{Connection, params};\nuse std::{\n    fs,\n    io::Write,\n    os::unix::fs::DirBuilderExt,\n    path::PathBuf,\n    process::{Command, Output, Stdio},\n};\n\n/// A disposable data directory, removed when the test ends.\nstruct Profile(PathBuf);\n\nimpl Drop for Profile {\n    fn drop(&mut self) {\n        let _ = fs::remove_dir_all(&self.0);\n    }\n}\n\nimpl Profile {\n    fn new(name: &str) -> Self {\n        let own = format!(\"formation-{name}-{}\", std::process::id());\n        let root = std::env::temp_dir().join(own);\n        let _ = fs::remove_dir_all(&root);\n        fs::create_dir_all(&root).unwrap();\n        Self(root)\n    }\n\n    fn ask(&self, action: &str) -> Output {\n        let mut worker = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n            .arg(\"--workbench\")\n            .env_clear()\n            .env(\"HOME\", &self.0)\n            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n            .env(\"FORMATION_SYNTHETIC_SERVICES\", self.0.join(\"services\"))\n            .stdin(Stdio::piped())\n            .stdout(Stdio::piped())\n            .stderr(Stdio::piped())\n            .spawn()\n            .unwrap();\n        let request = format!(r#\"{{\"v\":1,\"action\":{action}}}\"#);\n        let mut input = worker.stdin.take().unwrap();\n        input.write_all(request.as_bytes()).unwrap();\n        drop(input);\n        worker.wait_with_output().unwrap()\n    }\n\n    fn discard(&self, run: &str) -> Output {\n        let action = format!(r#\"{{\"action\":\"discard\",\"run\":\"{run}\",\"confirmed\":true}}\"#);\n        self.ask(&action)\n    }\n\n    /// A ledger with two runs, each in its own copy, and entries naming them.\n    fn seeded(&self) -> Connection {\n        let made = self.ask(r#\"{\"action\":\"queue\"}\"#);\n        assert!(made.status.success(), \"{made:?}\");\n        let root = self.0.join(\"data/formation\");\n        let db = Connection::open(root.join(\"workbench.sqlite3\")).unwrap();\n        db.execute(\n            \"INSERT INTO links VALUES(1,'/nonexistent',?1,0)\",\n            [\"c\".repeat(40)],\n        )\n        .unwrap();\n        for (run, space) in [(\"a\", \"1\"), (\"b\", \"2\")] {\n            let (run, space) = (run.repeat(32), space.repeat(32));\n            let folder = root.join(\"workbench\").join(&space);\n            fs::DirBuilder::new()\n                .recursive(true)\n                .mode(0o700)\n                .create(folder)\n                .unwrap();\n            db.execute(\n                \"INSERT INTO spaces VALUES(?1,1,'base',NULL,'origin','head',0)\",\n                [&space],\n            )\n            .unwrap();\n            db.execute(\n                \"INSERT INTO runs(id,project,space,goal,policy,state,stage,memo,created,updated)\n                 VALUES(?1,1,?2,'goal','{}','waiting','evidence','{}',0,0)\",\n                [&run, &space],\n            )\n            .unwrap();\n        }\n        let (gone, kept) = (\"a\".repeat(32), \"b\".repeat(32));\n        for (id, state, run) in [\n            (1, \"queued\", Some(&gone)),\n            (2, \"running\", Some(&gone)),\n            (3, \"done\", Some(&gone)),\n            (4, \"failed\", Some(&gone)),\n            (5, \"queued\", Some(&kept)),\n            (6, \"queued\", None),\n        ] {\n            db.execute(\n                \"INSERT INTO queue(id,project,goal,policy,advisor,state,run,created,changed)\n                 VALUES(?1,1,'goal','{}','{}',?2,?3,0,0)\",\n                params![id, state, run],\n            )\n            .unwrap();\n        }\n        db\n    }\n}\n\nfn entries(db: &Connection) -> Vec<(i64, Option<String>)> {\n    db.prepare(\"SELECT id,run FROM queue ORDER BY id\")\n        .unwrap()\n        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))\n        .unwrap()\n        .map(Result::unwrap)\n        .collect()\n}\n\nfn runs(db: &Connection) -> i64 {\n    db.query_row(\"SELECT count(*) FROM runs\", [], |r| r.get(0))\n        .unwrap()\n}\n\n#[test]\nfn discarding_a_run_removes_its_unfinished_queue_entries() {\n    let profile = Profile::new(\"discard\");\n    let db = profile.seeded();\n    let out = profile.discard(&\"a\".repeat(32));\n    assert_eq!(runs(&db), 1, \"{out:?}\");\n    let kept = Some(\"b\".repeat(32));\n    assert_eq!(\n        entries(&db),\n        [(3, None), (4, None), (5, kept), (6, None)],\n        \"{out:?}\"\n    );\n}\n\n#[test]\nfn queue_entries_leave_in_the_same_transaction_as_their_run() {\n    let profile = Profile::new(\"together\");\n    let db = profile.seeded();\n    // When an entry cannot be removed, the run stays as well.\n    db.execute_batch(\n        \"CREATE TRIGGER hold BEFORE DELETE ON queue BEGIN SELECT RAISE(ABORT,'held'); END;\",\n    )\n    .unwrap();\n    let out = profile.discard(&\"a\".repeat(32));\n    assert_eq!(runs(&db), 2, \"{out:?}\");\n    assert_eq!(entries(&db).len(), 6, \"{out:?}\");\n    // When the run cannot be removed, its entries stay as well.\n    db.execute_batch(\n        \"DROP TRIGGER hold;\n         CREATE TRIGGER hold BEFORE DELETE ON runs BEGIN SELECT RAISE(ABORT,'held'); END;\",\n    )\n    .unwrap();\n    let out = profile.discard(&\"a\".repeat(32));\n    assert_eq!(runs(&db), 2, \"{out:?}\");\n    assert_eq!(entries(&db).len(), 6, \"{out:?}\");\n}\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "worker-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 53977,
+       "after_millis": 9523,
+       "before_result": 4,
+       "after_result": 7
+      },
+      {
+       "check": "worker-lint",
+       "expected_before": "passes",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 18599,
+       "after_millis": 3713,
+       "before_result": 5,
+       "after_result": 8
+      },
+      {
+       "check": "worker-format",
+       "expected_before": "passes",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 561,
+       "after_millis": 548,
+       "before_result": 6,
+       "after_result": 9
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Discarding a run now deletes its queued and running queue entries, including any naming its parts, in the same transaction that deletes the run.",
+       "checkpoint": "ddde06396dfd5cd34e889a6d65266c3af2d66fd8",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "worker-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 53977,
+         "after_millis": 9523,
+         "before_result": 4,
+         "after_result": 7
+        },
+        {
+         "check": "worker-lint",
+         "expected_before": "passes",
+         "before": "passed",
+         "after": "passed",
+         "before_millis": 18599,
+         "after_millis": 3713,
+         "before_result": 5,
+         "after_result": 8
+        },
+        {
+         "check": "worker-format",
+         "expected_before": "passes",
+         "before": "passed",
+         "after": "passed",
+         "before_millis": 561,
+         "after_millis": 548,
+         "before_result": 6,
+         "after_result": 9
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The new DELETE runs before the runs delete inside the same transaction, so queued and running entries for the discarded run are removed atomically with it.",
+        "The filter matches both the run id and runs whose whole equals the id, which covers the continuation runs the goal describes.",
+        "Entries in done and failed states and entries with no run are left untouched, as the criteria require.",
+        "The change adds no new dependency and uses the same whole column that the existing runs delete already uses.",
+        "worker-tests went from failed to passed in the measured run, and worker-lint and worker-format still pass.",
+        "The new test covers the removal, the rollback when deleting a queue entry fails, and the rollback when deleting the run fails.",
+        "The expectation that finished entries show run NULL after discard depends on existing foreign-key behavior that the patch does not touch; the passing test is the evidence for it.",
+        "The change does not coordinate with a runner that is actively working the run, so a race with a live worker is not addressed here."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798400331
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "3 of 3 granted checks passed on the untouched code.",
+       "at": 1798400331
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798400331
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 11 files as evidence.",
+       "at": 1798400337
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798400337
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 21a0f76ca99c.",
+       "at": 1798400404
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-tests failed.",
+       "at": 1798400458
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-lint passed.",
+       "at": 1798400477
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-format passed.",
+       "at": 1798400478
+      },
+      {
+       "seq": 10,
+       "stage": "criteria",
+       "summary": "Before the change, 2 of 3 checks passed, as the criteria expect.",
+       "at": 1798400478
+      },
+      {
+       "seq": 11,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798400478
+      },
+      {
+       "seq": 12,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798400478
+      },
+      {
+       "seq": 13,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798400489
+      },
+      {
+       "seq": 14,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798400489
+      },
+      {
+       "seq": 15,
+       "stage": "test",
+       "summary": "After the change, check worker-tests passed.",
+       "at": 1798400499
+      },
+      {
+       "seq": 16,
+       "stage": "test",
+       "summary": "After the change, check worker-lint passed.",
+       "at": 1798400503
+      },
+      {
+       "seq": 17,
+       "stage": "test",
+       "summary": "After the change, check worker-format passed.",
+       "at": 1798400503
+      },
+      {
+       "seq": 18,
+       "stage": "test",
+       "summary": "After the change, 3 of 3 checks passed.",
+       "at": 1798400503
+      },
+      {
+       "seq": 19,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798400503
+      },
+      {
+       "seq": 20,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+       "at": 1798400503
+      },
+      {
+       "seq": 21,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798400512
+      },
+      {
+       "seq": 22,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798400513
+      },
+      {
+       "seq": 23,
+       "stage": "compare",
+       "summary": "Before the change 2 of 3 checks passed. After it 3 of 3 passed.",
+       "at": 1798400513
+      },
+      {
+       "seq": 24,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest 6acf7357e414.",
+       "at": 1798400513
+      },
+      {
+       "seq": 25,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798400513
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "local/src/workbench/cycle.rs"
+      },
+      {
+       "status": "A",
+       "path": "local/tests/discard_queue.rs"
+      }
+     ]
+    },
+    {
+     "part": "parts::approve in local/src/workbench/parts.rs leaves the time a stopped shift sat stopped out of memo.began when its owner changes the remaining improvements, as cycle::wake already does on resume.",
+     "why": "approve calls waited only for the first approval, so time spent stopped counts against the shift's minutes and approved improvements can be marked \"Not started. The time you set is over.\"",
+     "left_out": "",
+     "joined": true,
+     "goal": "parts::approve in local/src/workbench/parts.rs leaves the time a stopped shift sat stopped out of memo.began when its owner changes the remaining improvements, as cycle::wake already does on resume.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 15666,
+       "cached_tokens": 1450,
+       "output_tokens": 500,
+       "millis": 4106
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 131829,
+       "cached_tokens": 1450,
+       "output_tokens": 8422,
+       "millis": 51567
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 133523,
+       "cached_tokens": 1450,
+       "output_tokens": 1013,
+       "millis": 8511
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 8276,
+       "cached_tokens": 2253,
+       "output_tokens": 1249,
+       "millis": 6913
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "When the owner changes the remaining improvements of a stopped shift, the time it sat stopped is added to memo.began, so the new improvements are not left out as over time, while time already worked still counts.",
+      "expect": [
+       {
+        "check": "worker-tests",
+        "before": "fails"
+       },
+       {
+        "check": "worker-lint",
+        "before": "passes"
+       },
+       {
+        "check": "worker-format",
+        "before": "passes"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "local/tests/stopped_shift.rs",
+        "text": "//! Changing what is left of a stopped shift does not charge it for the stop.\n\nuse rusqlite::{Connection, params};\nuse serde_json::json;\nuse std::{\n    fs,\n    io::Write,\n    os::unix::fs::DirBuilderExt,\n    path::PathBuf,\n    process::{Command, Output, Stdio},\n};\n\n/// A disposable data directory, removed when the test ends.\nstruct Profile(PathBuf);\n\nimpl Drop for Profile {\n    fn drop(&mut self) {\n        let _ = fs::remove_dir_all(&self.0);\n    }\n}\n\nimpl Profile {\n    fn new() -> Self {\n        let own = format!(\"formation-stopped-shift-{}\", std::process::id());\n        let root = std::env::temp_dir().join(own);\n        let _ = fs::remove_dir_all(&root);\n        fs::create_dir_all(&root).unwrap();\n        Self(root)\n    }\n\n    fn ask(&self, action: &str) -> Output {\n        let mut worker = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n            .arg(\"--workbench\")\n            .env_clear()\n            .env(\"HOME\", &self.0)\n            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n            .env(\"FORMATION_SYNTHETIC_SERVICES\", self.0.join(\"services\"))\n            .stdin(Stdio::piped())\n            .stdout(Stdio::piped())\n            .stderr(Stdio::piped())\n            .spawn()\n            .unwrap();\n        let request = format!(r#\"{{\"v\":1,\"action\":{action}}}\"#);\n        let mut input = worker.stdin.take().unwrap();\n        input.write_all(request.as_bytes()).unwrap();\n        drop(input);\n        worker.wait_with_output().unwrap()\n    }\n}\n\n#[test]\nfn time_spent_stopped_is_left_out_when_the_owner_changes_what_is_left() {\n    let profile = Profile::new();\n    let made = profile.ask(r#\"{\"action\":\"queue\"}\"#);\n    assert!(made.status.success(), \"{made:?}\");\n    let root = profile.0.join(\"data/formation\");\n    let db = Connection::open(root.join(\"workbench.sqlite3\")).unwrap();\n    let (run, space) = (\"a\".repeat(32), \"1\".repeat(32));\n    fs::DirBuilder::new()\n        .recursive(true)\n        .mode(0o700)\n        .create(root.join(\"workbench\").join(&space))\n        .unwrap();\n    db.execute(\n        \"INSERT INTO links VALUES(1,'/nonexistent',?1,0)\",\n        [\"c\".repeat(40)],\n    )\n    .unwrap();\n    db.execute(\n        \"INSERT INTO spaces VALUES(?1,1,'base',NULL,'origin','head',0)\",\n        [&space],\n    )\n    .unwrap();\n    // A one hour shift that worked for 100 seconds, then sat stopped for two hours.\n    let policy = json!({\"shift\":{\"most\":8,\"minutes\":60},\"consults\":60,\"rehearse\":true});\n    let memo = json!({\"step\":3,\"approved\":true,\"portions\":[{\"goal\":\"Old improvement.\"}]});\n    db.execute(\n        \"INSERT INTO runs(id,project,space,goal,policy,state,stage,memo,created,updated)\n         VALUES(?1,1,?2,'goal',?3,'stopped','evidence',\n             json_set(?4,'$.began',unixepoch()-7300),0,unixepoch()-7200)\",\n        params![run, space, policy.to_string(), memo.to_string()],\n    )\n    .unwrap();\n    let query = \"SELECT json_extract(memo,'$.began') FROM runs\";\n    let began: i64 = db.query_row(query, [], |r| r.get(0)).unwrap();\n\n    let action = json!({\"action\":\"approve\",\"run\":run,\"step\":3,\"confirmed\":true,\n        \"parts\":[\"New improvement.\"]});\n    // The seeded copy holds no repository, so only the ledger is judged here.\n    let out = profile.ask(&action.to_string());\n\n    let (later, goal, left): (i64, String, String) = db\n        .query_row(\n            \"SELECT json_extract(memo,'$.began'),\n                    json_extract(memo,'$.portions[0].goal'),\n                    json_extract(memo,'$.portions[0].left')\n             FROM runs WHERE id=?\",\n            [&run],\n            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),\n        )\n        .unwrap();\n    let moved = later - began;\n    assert!((7200..7260).contains(&moved), \"{moved} {out:?}\");\n    assert_eq!(goal, \"New improvement.\", \"{out:?}\");\n    assert!(left.is_empty(), \"{left} {out:?}\");\n}\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "worker-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 47280,
+       "after_millis": 8324,
+       "before_result": 10,
+       "after_result": 13
+      },
+      {
+       "check": "worker-lint",
+       "expected_before": "passes",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 29005,
+       "after_millis": 4197,
+       "before_result": 11,
+       "after_result": 14
+      },
+      {
+       "check": "worker-format",
+       "expected_before": "passes",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 543,
+       "after_millis": 602,
+       "before_result": 12,
+       "after_result": 15
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Changing what is left of a stopped shift now leaves the time it sat stopped out of its time limit, as resume does.",
+       "checkpoint": "2a80f535a9939ecc8545af94816195f099e49504",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "worker-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 47280,
+         "after_millis": 8324,
+         "before_result": 10,
+         "after_result": 13
+        },
+        {
+         "check": "worker-lint",
+         "expected_before": "passes",
+         "before": "passed",
+         "after": "passed",
+         "before_millis": 29005,
+         "after_millis": 4197,
+         "before_result": 11,
+         "after_result": 14
+        },
+        {
+         "check": "worker-format",
+         "expected_before": "passes",
+         "before": "passed",
+         "after": "passed",
+         "before_millis": 543,
+         "after_millis": 602,
+         "before_result": 12,
+         "after_result": 15
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The patch removes the `if first` guard so `waited(&mut run)` runs on every approval, not only the first, which matches the goal of charging stopped time back to the shift.",
+        "The diff does not change `waited`, so whether it adds stopped time depends on existing logic that is not shown here; the passing test is the evidence that it does.",
+        "Calling `waited` on later approvals is only safe if it is a no-op when no wait or stop is pending; a running shift approved mid-run could have its start moved if it is not, and the diff does not show that this is guarded.",
+        "The new test `time_spent_stopped_is_left_out_when_the_owner_changes_what_is_left` seeds a 7300-second-old start with a 7200-second stop and asserts the start moves by 7200 to 7260, which directly targets the stated criterion.",
+        "The `worker-tests` check changed from failed to passed, and `worker-lint` and `worker-format` both still pass, so no measured check regressed.",
+        "The test relies on `portions[0].left` being readable after approval; it passes here, but that depends on the approve path writing that key, which the patch does not show."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798400514
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "3 of 3 granted checks passed on the untouched code.",
+       "at": 1798400514
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798400514
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 12 files as evidence.",
+       "at": 1798400518
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798400518
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 09c09405eb64.",
+       "at": 1798400570
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-tests failed.",
+       "at": 1798400617
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-lint passed.",
+       "at": 1798400646
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-format passed.",
+       "at": 1798400647
+      },
+      {
+       "seq": 10,
+       "stage": "criteria",
+       "summary": "Before the change, 2 of 3 checks passed, as the criteria expect.",
+       "at": 1798400647
+      },
+      {
+       "seq": 11,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798400647
+      },
+      {
+       "seq": 12,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798400647
+      },
+      {
+       "seq": 13,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798400655
+      },
+      {
+       "seq": 14,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798400655
+      },
+      {
+       "seq": 15,
+       "stage": "test",
+       "summary": "After the change, check worker-tests passed.",
+       "at": 1798400664
+      },
+      {
+       "seq": 16,
+       "stage": "test",
+       "summary": "After the change, check worker-lint passed.",
+       "at": 1798400668
+      },
+      {
+       "seq": 17,
+       "stage": "test",
+       "summary": "After the change, check worker-format passed.",
+       "at": 1798400669
+      },
+      {
+       "seq": 18,
+       "stage": "test",
+       "summary": "After the change, 3 of 3 checks passed.",
+       "at": 1798400669
+      },
+      {
+       "seq": 19,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798400669
+      },
+      {
+       "seq": 20,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+       "at": 1798400669
+      },
+      {
+       "seq": 21,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798400676
+      },
+      {
+       "seq": 22,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798400676
+      },
+      {
+       "seq": 23,
+       "stage": "compare",
+       "summary": "Before the change 2 of 3 checks passed. After it 3 of 3 passed.",
+       "at": 1798400676
+      },
+      {
+       "seq": 24,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest 40b3fa8c7dda.",
+       "at": 1798400676
+      },
+      {
+       "seq": 25,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798400676
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "local/src/workbench/parts.rs"
+      },
+      {
+       "status": "A",
+       "path": "local/tests/stopped_shift.rs"
+      }
+     ]
+    },
+    {
+     "part": "space::lock in local/src/workbench/space.rs waits briefly (about a second) for a short holder to finish before returning BUSY, while runner::stop and runner::settle still test the lock without waiting.",
+     "why": "Reading a run's copy takes the same lock as the run itself and is allowed while it works, but lock fails at once, so an overlapping read makes the run's next step error out and can mark its queue entry failed.",
+     "left_out": "",
+     "joined": true,
+     "goal": "space::lock in local/src/workbench/space.rs waits briefly (about a second) for a short holder to finish before returning BUSY, while runner::stop and runner::settle still test the lock without waiting.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 15680,
+       "cached_tokens": 1450,
+       "output_tokens": 509,
+       "millis": 4006
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "unseen": [
+        "scripts/check_runner.py",
+        "scripts/check_queue.py"
+       ],
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 162436,
+       "cached_tokens": 1450,
+       "output_tokens": 12134,
+       "millis": 71823
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "unseen": [
+        "local/tests/support_workbench.rs",
+        "scripts/check_runner.py",
+        "scripts/check_queue.py"
+       ],
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 160048,
+       "cached_tokens": 1450,
+       "output_tokens": 3196,
+       "millis": 19323
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 11386,
+       "cached_tokens": 2253,
+       "output_tokens": 2475,
+       "millis": 12816
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "An operation on a private copy waits for a holder that lets go shortly, still answers BUSY after about a second when the holder stays, and a stop request never waits for the lock.",
+      "expect": [
+       {
+        "check": "worker-tests",
+        "before": "fails"
+       },
+       {
+        "check": "worker-lint",
+        "before": "passes"
+       },
+       {
+        "check": "worker-format",
+        "before": "passes"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "local/tests/busy_copy.rs",
+        "text": "//! A busy copy is waited for briefly. Asking about its holder never waits.\n\nuse rusqlite::Connection;\nuse std::{\n    fs::{self, File},\n    io::Write,\n    os::unix::fs::DirBuilderExt,\n    path::{Path, PathBuf},\n    process::{Child, Command, Stdio},\n    thread::sleep,\n    time::{Duration, Instant},\n};\n\nconst BUSY: &str = \"Another operation is using this private copy.\";\nconst COPY: &str = \"11111111111111111111111111111111\";\n\n/// A disposable data directory with one private copy, removed when the test ends.\nstruct Profile(PathBuf);\n\nimpl Drop for Profile {\n    fn drop(&mut self) {\n        let _ = fs::remove_dir_all(&self.0);\n    }\n}\n\nimpl Profile {\n    fn new(name: &str) -> Self {\n        let own = format!(\"formation-busy-copy-{name}-{}\", std::process::id());\n        let root = std::env::temp_dir().join(own);\n        let _ = fs::remove_dir_all(&root);\n        fs::create_dir_all(&root).unwrap();\n        Self(root)\n    }\n\n    fn root(&self) -> PathBuf {\n        self.0.join(\"data/formation\")\n    }\n\n    fn lock(&self) -> PathBuf {\n        self.root().join(\"workbench\").join(COPY).join(\"lock\")\n    }\n\n    fn start(&self, action: &str) -> Child {\n        let mut worker = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n            .arg(\"--workbench\")\n            .env_clear()\n            .env(\"HOME\", &self.0)\n            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n            .env(\"FORMATION_SYNTHETIC_SERVICES\", self.0.join(\"services\"))\n            .stdin(Stdio::piped())\n            .stdout(Stdio::piped())\n            .stderr(Stdio::piped())\n            .spawn()\n            .unwrap();\n        let request = format!(r#\"{{\"v\":1,\"action\":{action}}}\"#);\n        let mut input = worker.stdin.take().unwrap();\n        input.write_all(request.as_bytes()).unwrap();\n        drop(input);\n        worker\n    }\n\n    /// A ledger naming one copy that no run owns.\n    fn seeded(&self) -> Connection {\n        let made = said(self.start(r#\"{\"action\":\"queue\"}\"#));\n        assert!(made.contains(r#\"\"kind\":\"queue\"\"#), \"{made}\");\n        let ledger = self.root().join(\"workbench.sqlite3\");\n        let db = Connection::open(ledger).unwrap();\n        fs::DirBuilder::new()\n            .recursive(true)\n            .mode(0o700)\n            .create(self.root().join(\"workbench\").join(COPY))\n            .unwrap();\n        db.execute(\n            \"INSERT INTO links VALUES(1,'/nonexistent',?1,0)\",\n            [\"c\".repeat(40)],\n        )\n        .unwrap();\n        db.execute(\n            \"INSERT INTO spaces VALUES(?1,1,'base',NULL,'origin','head',0)\",\n            [COPY],\n        )\n        .unwrap();\n        db\n    }\n\n    /// The copy's own lock, held as another operation would hold it.\n    fn hold(&self) -> File {\n        let file = File::create(self.lock()).unwrap();\n        file.lock().unwrap();\n        file\n    }\n}\n\n/// Everything the worker answered, on either stream.\nfn said(worker: Child) -> String {\n    let out = worker.wait_with_output().unwrap();\n    let both = [out.stdout, out.stderr].concat();\n    String::from_utf8_lossy(&both).into_owned()\n}\n\n/// Wait until the worker has opened the lock file or has already ended. Where\n/// its open files cannot be listed, half a second stands in for that.\nfn reached(worker: &mut Child, lock: &Path) {\n    let lock = lock.canonicalize().unwrap();\n    let open = format!(\"/proc/{}/fd\", worker.id());\n    let deadline = Instant::now() + Duration::from_millis(500);\n    while Instant::now() < deadline && worker.try_wait().unwrap().is_none() {\n        let seen = fs::read_dir(&open)\n            .into_iter()\n            .flatten()\n            .flatten()\n            .any(|fd| fs::read_link(fd.path()).is_ok_and(|to| to == lock));\n        if seen {\n            return;\n        }\n        sleep(Duration::from_millis(2));\n    }\n}\n\nfn close() -> String {\n    format!(r#\"{{\"action\":\"close\",\"space\":\"{COPY}\",\"confirmed\":true}}\"#)\n}\n\nfn copies(db: &Connection) -> i64 {\n    db.query_row(\"SELECT count(*) FROM spaces\", [], |r| r.get(0))\n        .unwrap()\n}\n\n#[test]\nfn a_short_holder_is_waited_for() {\n    let profile = Profile::new(\"short\");\n    let db = profile.seeded();\n    let held = profile.hold();\n    let mut worker = profile.start(&close());\n    reached(&mut worker, &profile.lock());\n    sleep(Duration::from_millis(300));\n    drop(held);\n    let out = said(worker);\n    assert_eq!(copies(&db), 0, \"{out}\");\n}\n\n#[test]\nfn a_holder_that_stays_still_ends_in_busy() {\n    let profile = Profile::new(\"long\");\n    let db = profile.seeded();\n    let _held = profile.hold();\n    let begun = Instant::now();\n    let out = said(profile.start(&close()));\n    let took = begun.elapsed();\n    assert!(out.contains(BUSY), \"{out}\");\n    assert_eq!(copies(&db), 1, \"{out}\");\n    assert!(took >= Duration::from_millis(700), \"{took:?}\");\n    assert!(took < Duration::from_secs(10), \"{took:?}\");\n}\n\n#[test]\nfn stopping_a_check_never_waits_for_the_copy() {\n    let profile = Profile::new(\"stop\");\n    let db = profile.seeded();\n    let stop = format!(r#\"{{\"action\":\"stop\",\"space\":\"{COPY}\"}}\"#);\n    // With nothing running, this request never touches the lock.\n    let begun = Instant::now();\n    let idle = said(profile.start(&stop));\n    let usual = begun.elapsed();\n    assert!(idle.contains(r#\"\"requested\":false\"#), \"{idle}\");\n    // An unsettled running check makes both settle and stop test the lock.\n    db.execute(\n        \"INSERT INTO checks(space,checkpoint,name,command,outcome,detail,output,\n             started,unit,settled)\n         VALUES(?1,'head','unit','command','running','{}','',0,'formation-check-none',0)\",\n        [COPY],\n    )\n    .unwrap();\n    let _held = profile.hold();\n    let begun = Instant::now();\n    let out = said(profile.start(&stop));\n    let took = begun.elapsed();\n    assert!(out.contains(r#\"\"requested\":true\"#), \"{out}\");\n    assert!(\n        took < usual + Duration::from_millis(700),\n        \"{took:?} {usual:?}\"\n    );\n}\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "worker-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 39569,
+       "after_millis": 11652,
+       "before_result": 16,
+       "after_result": 19
+      },
+      {
+       "check": "worker-lint",
+       "expected_before": "passes",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 23145,
+       "after_millis": 4268,
+       "before_result": 17,
+       "after_result": 20
+      },
+      {
+       "check": "worker-format",
+       "expected_before": "passes",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 635,
+       "after_millis": 666,
+       "before_result": 18,
+       "after_result": 21
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "space::lock now retries for about a second before returning BUSY, and runner::stop and runner::settle use a new space::try_lock that never waits.",
+       "checkpoint": "36aabb9a6ac2c2f2b5458291514dae4afc355584",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "worker-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 39569,
+         "after_millis": 11652,
+         "before_result": 16,
+         "after_result": 19
+        },
+        {
+         "check": "worker-lint",
+         "expected_before": "passes",
+         "before": "passed",
+         "after": "passed",
+         "before_millis": 23145,
+         "after_millis": 4268,
+         "before_result": 17,
+         "after_result": 20
+        },
+        {
+         "check": "worker-format",
+         "expected_before": "passes",
+         "before": "passed",
+         "after": "passed",
+         "before_millis": 635,
+         "after_millis": 666,
+         "before_result": 18,
+         "after_result": 21
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "space::lock now polls a non-blocking flock every 15 ms for up to one second before returning BUSY, and the new try_lock returns Ok(None) immediately when the lock is held.",
+        "stop and settle switch to try_lock, so a stop request or settle check no longer waits on the copy's lock.",
+        "The stop branch still returns false when the lock is free and proceeds when it is held or errors, matching the old lock().is_ok() logic.",
+        "The settle branch still returns Ok(true) when the lock is held or errors, matching the old behavior.",
+        "The change is confined to space.rs, runner.rs and a new test file; cycle.rs and parts.rs are untouched, so it stays within the stated scope.",
+        "The new tests cover a short holder being waited for, a long holder ending in BUSY after at least 700 ms, and stop not waiting on the lock.",
+        "Reported checks: worker-tests moved from failed to passed, and worker-lint and worker-format still pass. No beside checks were listed.",
+        "The short-holder test releases the lock after 300 ms without confirming the worker reached the lock first, so on a slow start it could pass without exercising the wait.",
+        "The stop timing assertion allows a 700 ms margin over a baseline, which may be flaky on a heavily loaded machine.",
+        "Every caller of lock now can block its thread for up to one second on a busy copy; if the worker serves requests on one thread, this delays other requests. The patch alone does not show whether that matters."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798400677
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "3 of 3 granted checks passed on the untouched code.",
+       "at": 1798400677
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798400677
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 12 files as evidence.",
+       "at": 1798400681
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798400681
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest b50e5e3500e2.",
+       "at": 1798400753
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-tests failed.",
+       "at": 1798400793
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-lint passed.",
+       "at": 1798400816
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Before the change, check worker-format passed.",
+       "at": 1798400817
+      },
+      {
+       "seq": 10,
+       "stage": "criteria",
+       "summary": "Before the change, 2 of 3 checks passed, as the criteria expect.",
+       "at": 1798400817
+      },
+      {
+       "seq": 11,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798400817
+      },
+      {
+       "seq": 12,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798400817
+      },
+      {
+       "seq": 13,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 2 files.",
+       "at": 1798400836
+      },
+      {
+       "seq": 14,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798400836
+      },
+      {
+       "seq": 15,
+       "stage": "test",
+       "summary": "After the change, check worker-tests passed.",
+       "at": 1798400848
+      },
+      {
+       "seq": 16,
+       "stage": "test",
+       "summary": "After the change, check worker-lint passed.",
+       "at": 1798400852
+      },
+      {
+       "seq": 17,
+       "stage": "test",
+       "summary": "After the change, check worker-format passed.",
+       "at": 1798400853
+      },
+      {
+       "seq": 18,
+       "stage": "test",
+       "summary": "After the change, 3 of 3 checks passed.",
+       "at": 1798400853
+      },
+      {
+       "seq": 19,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798400853
+      },
+      {
+       "seq": 20,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+       "at": 1798400853
+      },
+      {
+       "seq": 21,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798400866
+      },
+      {
+       "seq": 22,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798400866
+      },
+      {
+       "seq": 23,
+       "stage": "compare",
+       "summary": "Before the change 2 of 3 checks passed. After it 3 of 3 passed.",
+       "at": 1798400866
+      },
+      {
+       "seq": 24,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 3 files, digest c37519234a25.",
+       "at": 1798400866
+      },
+      {
+       "seq": 25,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798400866
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "local/src/workbench/runner.rs"
+      },
+      {
+       "status": "M",
+       "path": "local/src/workbench/space.rs"
+      },
+      {
+       "status": "A",
+       "path": "local/tests/busy_copy.rs"
+      }
+     ]
+    }
+   ],
+   "table": [
+    {
+     "check": "worker-tests",
+     "expected_before": "any",
+     "before": "passed",
+     "after": "passed",
+     "before_millis": 66287,
+     "after_millis": 13376,
+     "before_result": 1,
+     "after_result": 22
+    },
+    {
+     "check": "worker-lint",
+     "expected_before": "any",
+     "before": "passed",
+     "after": "passed",
+     "before_millis": 33859,
+     "after_millis": 4616,
+     "before_result": 2,
+     "after_result": 23
+    },
+    {
+     "check": "worker-format",
+     "expected_before": "any",
+     "before": "passed",
+     "after": "passed",
+     "before_millis": 689,
+     "after_millis": 645,
+     "before_result": 3,
+     "after_result": 24
+    }
+   ],
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798400122
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 92757c009098 with 840 files. The owner's runner grants 3 checks.",
+     "at": 1798400122
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check worker-tests passed.",
+     "at": 1798400188
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check worker-lint passed.",
+     "at": 1798400222
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "On the untouched code, check worker-format passed.",
+     "at": 1798400223
+    },
+    {
+     "seq": 6,
+     "stage": "inspect",
+     "summary": "3 of 3 granted checks passed on the untouched code.",
+     "at": 1798400223
+    },
+    {
+     "seq": 7,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 30.",
+     "at": 1798400223
+    },
+    {
+     "seq": 8,
+     "stage": "evidence",
+     "summary": "Read 12 files as evidence.",
+     "at": 1798400228
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 30.",
+     "at": 1798400228
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Found 3 improvements worth making. The policy approved them in advance.",
+     "at": 1798400330
+    },
+    {
+     "seq": 11,
+     "stage": "propose",
+     "summary": "Starting improvement 1.",
+     "at": 1798400330
+    },
+    {
+     "seq": 12,
+     "stage": "preserve",
+     "summary": "Improvement 1 is verified and joined to the whole.",
+     "at": 1798400513
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Starting improvement 2.",
+     "at": 1798400513
+    },
+    {
+     "seq": 14,
+     "stage": "preserve",
+     "summary": "Improvement 2 is verified and joined to the whole.",
+     "at": 1798400676
+    },
+    {
+     "seq": 15,
+     "stage": "propose",
+     "summary": "Starting improvement 3.",
+     "at": 1798400676
+    },
+    {
+     "seq": 16,
+     "stage": "preserve",
+     "summary": "Improvement 3 is verified and joined to the whole.",
+     "at": 1798400867
+    },
+    {
+     "seq": 17,
+     "stage": "preserve",
+     "summary": "Joined 3 improvements. Checking the whole change as one.",
+     "at": 1798400867
+    },
+    {
+     "seq": 18,
+     "stage": "test",
+     "summary": "After the change, check worker-tests passed.",
+     "at": 1798400880
+    },
+    {
+     "seq": 19,
+     "stage": "test",
+     "summary": "After the change, check worker-lint passed.",
+     "at": 1798400885
+    },
+    {
+     "seq": 20,
+     "stage": "test",
+     "summary": "After the change, check worker-format passed.",
+     "at": 1798400886
+    },
+    {
+     "seq": 21,
+     "stage": "test",
+     "summary": "After the change, 3 of 3 checks passed.",
+     "at": 1798400886
+    },
+    {
+     "seq": 22,
+     "stage": "evaluate",
+     "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+     "at": 1798400886
+    },
+    {
+     "seq": 23,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798400886
+    },
+    {
+     "seq": 24,
+     "stage": "compare",
+     "summary": "Before the change 3 of 3 checks passed. After it 3 of 3 passed.",
+     "at": 1798400886
+    },
+    {
+     "seq": 25,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 7 files, digest 8fa6db36600c.",
+     "at": 1798400886
+    },
+    {
+     "seq": 26,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798400886
+    }
+   ],
+   "patch_sha256": "8fa6db36600c0107195d1d97fe87535736565762c2f76815f2c86c2e2c5e93a4",
+   "files": [
+    {
+     "status": "M",
+     "path": "local/src/workbench/cycle.rs"
+    },
+    {
+     "status": "M",
+     "path": "local/src/workbench/parts.rs"
+    },
+    {
+     "status": "M",
+     "path": "local/src/workbench/runner.rs"
+    },
+    {
+     "status": "M",
+     "path": "local/src/workbench/space.rs"
+    },
+    {
+     "status": "A",
+     "path": "local/tests/busy_copy.rs"
+    },
+    {
+     "status": "A",
+     "path": "local/tests/discard_queue.rs"
+    },
+    {
+     "status": "A",
+     "path": "local/tests/stopped_shift.rs"
+    }
+   ],
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": false,
+    "check_scopes_left": 0
+   },
+   "patch": "diff --git a/local/src/workbench/cycle.rs b/local/src/workbench/cycle.rs\nindex a20fdacd7768d377ff9de2a32d287e10002a083a..9aecc9ddcfce4c10481d8756dc47aefd8d23760e 100644\n--- a/local/src/workbench/cycle.rs\n+++ b/local/src/workbench/cycle.rs\n@@ -2077,6 +2077,12 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<\n             spaces.push(space);\n         }\n         let tx = db.transaction()?;\n+        // An unfinished entry left without its run would begin the goal again.\n+        tx.execute(\n+            \"DELETE FROM queue WHERE state IN ('queued','running')\n+             AND run IN (SELECT id FROM runs WHERE id=?1 OR whole=?1)\",\n+            [id],\n+        )?;\n         tx.execute(\"DELETE FROM runs WHERE whole=?\", [id])?;\n         tx.execute(\"DELETE FROM runs WHERE id=?\", [id])?;\n         tx.commit()?;\ndiff --git a/local/src/workbench/parts.rs b/local/src/workbench/parts.rs\nindex 116a7bee8e1dd2e53d8a774f7925913bdc87aef8..4e1b65e613ca414ef6964fff0c9d44f86e541e18 100644\n--- a/local/src/workbench/parts.rs\n+++ b/local/src/workbench/parts.rs\n@@ -214,10 +214,8 @@ pub(super) fn approve(\n         run.memo.ask = None;\n         run.state = RunState::Working;\n         run.stage = Stage::Propose;\n-        // The time a shift waited for its owner is not time it worked.\n-        if first {\n-            waited(&mut run);\n-        }\n+        // The time a shift waited for its owner or sat stopped is not time it worked.\n+        waited(&mut run);\n         let left = run.memo.portions.iter().filter(|p| !p.settled()).count();\n         let note = match left {\n             0 if shift.is_some() => \"You chose to end with the improvements that are done.\".into(),\ndiff --git a/local/src/workbench/runner.rs b/local/src/workbench/runner.rs\nindex 24bc2b6f2c2f6b6125834b3a28f2d1285657cbcf..bc07c45872e3e5e088cc44199a5b08f3472c6a63 100644\n--- a/local/src/workbench/runner.rs\n+++ b/local/src/workbench/runner.rs\n@@ -1387,7 +1387,7 @@ pub(super) fn stop(db: &Connection, id: &str) -> Result<bool> {\n         .prepare(\"SELECT 1 FROM checks WHERE space=? AND outcome='running'\")?\n         .exists([id])?;\n     // A held lock with a running row is the check itself.\n-    if !running || space::lock(&dir).is_ok() {\n+    if !running || matches!(space::try_lock(&dir), Ok(Some(_))) {\n         return Ok(false);\n     }\n     File::options()\n@@ -1414,7 +1414,7 @@ pub(super) fn settle(db: &Connection, id: &str) -> Result<bool> {\n     let Ok(dir) = space::dir(id) else {\n         return Ok(true);\n     };\n-    let Ok(_writer) = space::lock(&dir) else {\n+    let Ok(Some(_writer)) = space::try_lock(&dir) else {\n         return Ok(true);\n     };\n     let mut clear = true;\ndiff --git a/local/src/workbench/space.rs b/local/src/workbench/space.rs\nindex c3acca10724ad126ecc38510253a515ffcf69da7..8531bd12f8c956f6a75e776e6c53d14652a231e7 100644\n--- a/local/src/workbench/space.rs\n+++ b/local/src/workbench/space.rs\n@@ -13,6 +13,8 @@ use std::{\n     fs::{self, File},\n     os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},\n     path::{Path, PathBuf},\n+    thread,\n+    time::{Duration, Instant},\n };\n \n const STALE: &str = \"This change was written against an older checkpoint. Read the copy again.\";\n@@ -49,9 +51,22 @@ pub(super) fn dir(id: &str) -> Result<PathBuf> {\n     Ok(home()?.join(id))\n }\n \n+/// How long an operation waits for a short holder, such as a read, to finish.\n+const PATIENCE: Duration = Duration::from_secs(1);\n+\n /// One writer per copy. The lock is released when the process ends, so a\n /// crashed writer never blocks the next one.\n pub(super) fn lock(dir: &Path) -> Result<File> {\n+    acquire(dir, PATIENCE)?.ok_or_else(|| BUSY.into())\n+}\n+\n+/// The same lock without waiting, to learn whether someone holds it now.\n+/// `None` when someone does.\n+pub(super) fn try_lock(dir: &Path) -> Result<Option<File>> {\n+    acquire(dir, Duration::ZERO)\n+}\n+\n+fn acquire(dir: &Path, wait: Duration) -> Result<Option<File>> {\n     let file = File::options()\n         .read(true)\n         .write(true)\n@@ -61,10 +76,16 @@ pub(super) fn lock(dir: &Path) -> Result<File> {\n         .custom_flags(libc::O_NOFOLLOW)\n         .open(dir.join(\"lock\"))\n         .map_err(|_| MISSING)?;\n-    match file.try_lock() {\n-        Ok(()) => Ok(file),\n-        Err(fs::TryLockError::WouldBlock) => Err(BUSY.into()),\n-        Err(fs::TryLockError::Error(e)) => Err(e.into()),\n+    let deadline = Instant::now() + wait;\n+    loop {\n+        match file.try_lock() {\n+            Ok(()) => return Ok(Some(file)),\n+            Err(fs::TryLockError::WouldBlock) if Instant::now() < deadline => {\n+                thread::sleep(Duration::from_millis(15));\n+            }\n+            Err(fs::TryLockError::WouldBlock) => return Ok(None),\n+            Err(fs::TryLockError::Error(e)) => return Err(e.into()),\n+        }\n     }\n }\n \ndiff --git a/local/tests/busy_copy.rs b/local/tests/busy_copy.rs\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..4d59497346c538e9580af3cf14b8ba2c637aedd7\n--- /dev/null\n+++ b/local/tests/busy_copy.rs\n@@ -0,0 +1,183 @@\n+//! A busy copy is waited for briefly. Asking about its holder never waits.\n+\n+use rusqlite::Connection;\n+use std::{\n+    fs::{self, File},\n+    io::Write,\n+    os::unix::fs::DirBuilderExt,\n+    path::{Path, PathBuf},\n+    process::{Child, Command, Stdio},\n+    thread::sleep,\n+    time::{Duration, Instant},\n+};\n+\n+const BUSY: &str = \"Another operation is using this private copy.\";\n+const COPY: &str = \"11111111111111111111111111111111\";\n+\n+/// A disposable data directory with one private copy, removed when the test ends.\n+struct Profile(PathBuf);\n+\n+impl Drop for Profile {\n+    fn drop(&mut self) {\n+        let _ = fs::remove_dir_all(&self.0);\n+    }\n+}\n+\n+impl Profile {\n+    fn new(name: &str) -> Self {\n+        let own = format!(\"formation-busy-copy-{name}-{}\", std::process::id());\n+        let root = std::env::temp_dir().join(own);\n+        let _ = fs::remove_dir_all(&root);\n+        fs::create_dir_all(&root).unwrap();\n+        Self(root)\n+    }\n+\n+    fn root(&self) -> PathBuf {\n+        self.0.join(\"data/formation\")\n+    }\n+\n+    fn lock(&self) -> PathBuf {\n+        self.root().join(\"workbench\").join(COPY).join(\"lock\")\n+    }\n+\n+    fn start(&self, action: &str) -> Child {\n+        let mut worker = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n+            .arg(\"--workbench\")\n+            .env_clear()\n+            .env(\"HOME\", &self.0)\n+            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n+            .env(\"FORMATION_SYNTHETIC_SERVICES\", self.0.join(\"services\"))\n+            .stdin(Stdio::piped())\n+            .stdout(Stdio::piped())\n+            .stderr(Stdio::piped())\n+            .spawn()\n+            .unwrap();\n+        let request = format!(r#\"{{\"v\":1,\"action\":{action}}}\"#);\n+        let mut input = worker.stdin.take().unwrap();\n+        input.write_all(request.as_bytes()).unwrap();\n+        drop(input);\n+        worker\n+    }\n+\n+    /// A ledger naming one copy that no run owns.\n+    fn seeded(&self) -> Connection {\n+        let made = said(self.start(r#\"{\"action\":\"queue\"}\"#));\n+        assert!(made.contains(r#\"\"kind\":\"queue\"\"#), \"{made}\");\n+        let ledger = self.root().join(\"workbench.sqlite3\");\n+        let db = Connection::open(ledger).unwrap();\n+        fs::DirBuilder::new()\n+            .recursive(true)\n+            .mode(0o700)\n+            .create(self.root().join(\"workbench\").join(COPY))\n+            .unwrap();\n+        db.execute(\n+            \"INSERT INTO links VALUES(1,'/nonexistent',?1,0)\",\n+            [\"c\".repeat(40)],\n+        )\n+        .unwrap();\n+        db.execute(\n+            \"INSERT INTO spaces VALUES(?1,1,'base',NULL,'origin','head',0)\",\n+            [COPY],\n+        )\n+        .unwrap();\n+        db\n+    }\n+\n+    /// The copy's own lock, held as another operation would hold it.\n+    fn hold(&self) -> File {\n+        let file = File::create(self.lock()).unwrap();\n+        file.lock().unwrap();\n+        file\n+    }\n+}\n+\n+/// Everything the worker answered, on either stream.\n+fn said(worker: Child) -> String {\n+    let out = worker.wait_with_output().unwrap();\n+    let both = [out.stdout, out.stderr].concat();\n+    String::from_utf8_lossy(&both).into_owned()\n+}\n+\n+/// Wait until the worker has opened the lock file or has already ended. Where\n+/// its open files cannot be listed, half a second stands in for that.\n+fn reached(worker: &mut Child, lock: &Path) {\n+    let lock = lock.canonicalize().unwrap();\n+    let open = format!(\"/proc/{}/fd\", worker.id());\n+    let deadline = Instant::now() + Duration::from_millis(500);\n+    while Instant::now() < deadline && worker.try_wait().unwrap().is_none() {\n+        let seen = fs::read_dir(&open)\n+            .into_iter()\n+            .flatten()\n+            .flatten()\n+            .any(|fd| fs::read_link(fd.path()).is_ok_and(|to| to == lock));\n+        if seen {\n+            return;\n+        }\n+        sleep(Duration::from_millis(2));\n+    }\n+}\n+\n+fn close() -> String {\n+    format!(r#\"{{\"action\":\"close\",\"space\":\"{COPY}\",\"confirmed\":true}}\"#)\n+}\n+\n+fn copies(db: &Connection) -> i64 {\n+    db.query_row(\"SELECT count(*) FROM spaces\", [], |r| r.get(0))\n+        .unwrap()\n+}\n+\n+#[test]\n+fn a_short_holder_is_waited_for() {\n+    let profile = Profile::new(\"short\");\n+    let db = profile.seeded();\n+    let held = profile.hold();\n+    let mut worker = profile.start(&close());\n+    reached(&mut worker, &profile.lock());\n+    sleep(Duration::from_millis(300));\n+    drop(held);\n+    let out = said(worker);\n+    assert_eq!(copies(&db), 0, \"{out}\");\n+}\n+\n+#[test]\n+fn a_holder_that_stays_still_ends_in_busy() {\n+    let profile = Profile::new(\"long\");\n+    let db = profile.seeded();\n+    let _held = profile.hold();\n+    let begun = Instant::now();\n+    let out = said(profile.start(&close()));\n+    let took = begun.elapsed();\n+    assert!(out.contains(BUSY), \"{out}\");\n+    assert_eq!(copies(&db), 1, \"{out}\");\n+    assert!(took >= Duration::from_millis(700), \"{took:?}\");\n+    assert!(took < Duration::from_secs(10), \"{took:?}\");\n+}\n+\n+#[test]\n+fn stopping_a_check_never_waits_for_the_copy() {\n+    let profile = Profile::new(\"stop\");\n+    let db = profile.seeded();\n+    let stop = format!(r#\"{{\"action\":\"stop\",\"space\":\"{COPY}\"}}\"#);\n+    // With nothing running, this request never touches the lock.\n+    let begun = Instant::now();\n+    let idle = said(profile.start(&stop));\n+    let usual = begun.elapsed();\n+    assert!(idle.contains(r#\"\"requested\":false\"#), \"{idle}\");\n+    // An unsettled running check makes both settle and stop test the lock.\n+    db.execute(\n+        \"INSERT INTO checks(space,checkpoint,name,command,outcome,detail,output,\n+             started,unit,settled)\n+         VALUES(?1,'head','unit','command','running','{}','',0,'formation-check-none',0)\",\n+        [COPY],\n+    )\n+    .unwrap();\n+    let _held = profile.hold();\n+    let begun = Instant::now();\n+    let out = said(profile.start(&stop));\n+    let took = begun.elapsed();\n+    assert!(out.contains(r#\"\"requested\":true\"#), \"{out}\");\n+    assert!(\n+        took < usual + Duration::from_millis(700),\n+        \"{took:?} {usual:?}\"\n+    );\n+}\ndiff --git a/local/tests/discard_queue.rs b/local/tests/discard_queue.rs\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..fbba41a65f2f6073c1532e657b032e3e8afbb8ce\n--- /dev/null\n+++ b/local/tests/discard_queue.rs\n@@ -0,0 +1,154 @@\n+//! Discarding a run takes its unfinished queue entries with it.\n+\n+use rusqlite::{Connection, params};\n+use std::{\n+    fs,\n+    io::Write,\n+    os::unix::fs::DirBuilderExt,\n+    path::PathBuf,\n+    process::{Command, Output, Stdio},\n+};\n+\n+/// A disposable data directory, removed when the test ends.\n+struct Profile(PathBuf);\n+\n+impl Drop for Profile {\n+    fn drop(&mut self) {\n+        let _ = fs::remove_dir_all(&self.0);\n+    }\n+}\n+\n+impl Profile {\n+    fn new(name: &str) -> Self {\n+        let own = format!(\"formation-{name}-{}\", std::process::id());\n+        let root = std::env::temp_dir().join(own);\n+        let _ = fs::remove_dir_all(&root);\n+        fs::create_dir_all(&root).unwrap();\n+        Self(root)\n+    }\n+\n+    fn ask(&self, action: &str) -> Output {\n+        let mut worker = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n+            .arg(\"--workbench\")\n+            .env_clear()\n+            .env(\"HOME\", &self.0)\n+            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n+            .env(\"FORMATION_SYNTHETIC_SERVICES\", self.0.join(\"services\"))\n+            .stdin(Stdio::piped())\n+            .stdout(Stdio::piped())\n+            .stderr(Stdio::piped())\n+            .spawn()\n+            .unwrap();\n+        let request = format!(r#\"{{\"v\":1,\"action\":{action}}}\"#);\n+        let mut input = worker.stdin.take().unwrap();\n+        input.write_all(request.as_bytes()).unwrap();\n+        drop(input);\n+        worker.wait_with_output().unwrap()\n+    }\n+\n+    fn discard(&self, run: &str) -> Output {\n+        let action = format!(r#\"{{\"action\":\"discard\",\"run\":\"{run}\",\"confirmed\":true}}\"#);\n+        self.ask(&action)\n+    }\n+\n+    /// A ledger with two runs, each in its own copy, and entries naming them.\n+    fn seeded(&self) -> Connection {\n+        let made = self.ask(r#\"{\"action\":\"queue\"}\"#);\n+        assert!(made.status.success(), \"{made:?}\");\n+        let root = self.0.join(\"data/formation\");\n+        let db = Connection::open(root.join(\"workbench.sqlite3\")).unwrap();\n+        db.execute(\n+            \"INSERT INTO links VALUES(1,'/nonexistent',?1,0)\",\n+            [\"c\".repeat(40)],\n+        )\n+        .unwrap();\n+        for (run, space) in [(\"a\", \"1\"), (\"b\", \"2\")] {\n+            let (run, space) = (run.repeat(32), space.repeat(32));\n+            let folder = root.join(\"workbench\").join(&space);\n+            fs::DirBuilder::new()\n+                .recursive(true)\n+                .mode(0o700)\n+                .create(folder)\n+                .unwrap();\n+            db.execute(\n+                \"INSERT INTO spaces VALUES(?1,1,'base',NULL,'origin','head',0)\",\n+                [&space],\n+            )\n+            .unwrap();\n+            db.execute(\n+                \"INSERT INTO runs(id,project,space,goal,policy,state,stage,memo,created,updated)\n+                 VALUES(?1,1,?2,'goal','{}','waiting','evidence','{}',0,0)\",\n+                [&run, &space],\n+            )\n+            .unwrap();\n+        }\n+        let (gone, kept) = (\"a\".repeat(32), \"b\".repeat(32));\n+        for (id, state, run) in [\n+            (1, \"queued\", Some(&gone)),\n+            (2, \"running\", Some(&gone)),\n+            (3, \"done\", Some(&gone)),\n+            (4, \"failed\", Some(&gone)),\n+            (5, \"queued\", Some(&kept)),\n+            (6, \"queued\", None),\n+        ] {\n+            db.execute(\n+                \"INSERT INTO queue(id,project,goal,policy,advisor,state,run,created,changed)\n+                 VALUES(?1,1,'goal','{}','{}',?2,?3,0,0)\",\n+                params![id, state, run],\n+            )\n+            .unwrap();\n+        }\n+        db\n+    }\n+}\n+\n+fn entries(db: &Connection) -> Vec<(i64, Option<String>)> {\n+    db.prepare(\"SELECT id,run FROM queue ORDER BY id\")\n+        .unwrap()\n+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))\n+        .unwrap()\n+        .map(Result::unwrap)\n+        .collect()\n+}\n+\n+fn runs(db: &Connection) -> i64 {\n+    db.query_row(\"SELECT count(*) FROM runs\", [], |r| r.get(0))\n+        .unwrap()\n+}\n+\n+#[test]\n+fn discarding_a_run_removes_its_unfinished_queue_entries() {\n+    let profile = Profile::new(\"discard\");\n+    let db = profile.seeded();\n+    let out = profile.discard(&\"a\".repeat(32));\n+    assert_eq!(runs(&db), 1, \"{out:?}\");\n+    let kept = Some(\"b\".repeat(32));\n+    assert_eq!(\n+        entries(&db),\n+        [(3, None), (4, None), (5, kept), (6, None)],\n+        \"{out:?}\"\n+    );\n+}\n+\n+#[test]\n+fn queue_entries_leave_in_the_same_transaction_as_their_run() {\n+    let profile = Profile::new(\"together\");\n+    let db = profile.seeded();\n+    // When an entry cannot be removed, the run stays as well.\n+    db.execute_batch(\n+        \"CREATE TRIGGER hold BEFORE DELETE ON queue BEGIN SELECT RAISE(ABORT,'held'); END;\",\n+    )\n+    .unwrap();\n+    let out = profile.discard(&\"a\".repeat(32));\n+    assert_eq!(runs(&db), 2, \"{out:?}\");\n+    assert_eq!(entries(&db).len(), 6, \"{out:?}\");\n+    // When the run cannot be removed, its entries stay as well.\n+    db.execute_batch(\n+        \"DROP TRIGGER hold;\n+         CREATE TRIGGER hold BEFORE DELETE ON runs BEGIN SELECT RAISE(ABORT,'held'); END;\",\n+    )\n+    .unwrap();\n+    let out = profile.discard(&\"a\".repeat(32));\n+    assert_eq!(runs(&db), 2, \"{out:?}\");\n+    assert_eq!(entries(&db).len(), 6, \"{out:?}\");\n+}\ndiff --git a/local/tests/stopped_shift.rs b/local/tests/stopped_shift.rs\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..854b59530cf7304bca6b4bba05a0884ff0aa6759\n--- /dev/null\n+++ b/local/tests/stopped_shift.rs\n@@ -0,0 +1,106 @@\n+//! Changing what is left of a stopped shift does not charge it for the stop.\n+\n+use rusqlite::{Connection, params};\n+use serde_json::json;\n+use std::{\n+    fs,\n+    io::Write,\n+    os::unix::fs::DirBuilderExt,\n+    path::PathBuf,\n+    process::{Command, Output, Stdio},\n+};\n+\n+/// A disposable data directory, removed when the test ends.\n+struct Profile(PathBuf);\n+\n+impl Drop for Profile {\n+    fn drop(&mut self) {\n+        let _ = fs::remove_dir_all(&self.0);\n+    }\n+}\n+\n+impl Profile {\n+    fn new() -> Self {\n+        let own = format!(\"formation-stopped-shift-{}\", std::process::id());\n+        let root = std::env::temp_dir().join(own);\n+        let _ = fs::remove_dir_all(&root);\n+        fs::create_dir_all(&root).unwrap();\n+        Self(root)\n+    }\n+\n+    fn ask(&self, action: &str) -> Output {\n+        let mut worker = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"))\n+            .arg(\"--workbench\")\n+            .env_clear()\n+            .env(\"HOME\", &self.0)\n+            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"))\n+            .env(\"FORMATION_SYNTHETIC_SERVICES\", self.0.join(\"services\"))\n+            .stdin(Stdio::piped())\n+            .stdout(Stdio::piped())\n+            .stderr(Stdio::piped())\n+            .spawn()\n+            .unwrap();\n+        let request = format!(r#\"{{\"v\":1,\"action\":{action}}}\"#);\n+        let mut input = worker.stdin.take().unwrap();\n+        input.write_all(request.as_bytes()).unwrap();\n+        drop(input);\n+        worker.wait_with_output().unwrap()\n+    }\n+}\n+\n+#[test]\n+fn time_spent_stopped_is_left_out_when_the_owner_changes_what_is_left() {\n+    let profile = Profile::new();\n+    let made = profile.ask(r#\"{\"action\":\"queue\"}\"#);\n+    assert!(made.status.success(), \"{made:?}\");\n+    let root = profile.0.join(\"data/formation\");\n+    let db = Connection::open(root.join(\"workbench.sqlite3\")).unwrap();\n+    let (run, space) = (\"a\".repeat(32), \"1\".repeat(32));\n+    fs::DirBuilder::new()\n+        .recursive(true)\n+        .mode(0o700)\n+        .create(root.join(\"workbench\").join(&space))\n+        .unwrap();\n+    db.execute(\n+        \"INSERT INTO links VALUES(1,'/nonexistent',?1,0)\",\n+        [\"c\".repeat(40)],\n+    )\n+    .unwrap();\n+    db.execute(\n+        \"INSERT INTO spaces VALUES(?1,1,'base',NULL,'origin','head',0)\",\n+        [&space],\n+    )\n+    .unwrap();\n+    // A one hour shift that worked for 100 seconds, then sat stopped for two hours.\n+    let policy = json!({\"shift\":{\"most\":8,\"minutes\":60},\"consults\":60,\"rehearse\":true});\n+    let memo = json!({\"step\":3,\"approved\":true,\"portions\":[{\"goal\":\"Old improvement.\"}]});\n+    db.execute(\n+        \"INSERT INTO runs(id,project,space,goal,policy,state,stage,memo,created,updated)\n+         VALUES(?1,1,?2,'goal',?3,'stopped','evidence',\n+             json_set(?4,'$.began',unixepoch()-7300),0,unixepoch()-7200)\",\n+        params![run, space, policy.to_string(), memo.to_string()],\n+    )\n+    .unwrap();\n+    let query = \"SELECT json_extract(memo,'$.began') FROM runs\";\n+    let began: i64 = db.query_row(query, [], |r| r.get(0)).unwrap();\n+\n+    let action = json!({\"action\":\"approve\",\"run\":run,\"step\":3,\"confirmed\":true,\n+        \"parts\":[\"New improvement.\"]});\n+    // The seeded copy holds no repository, so only the ledger is judged here.\n+    let out = profile.ask(&action.to_string());\n+\n+    let (later, goal, left): (i64, String, String) = db\n+        .query_row(\n+            \"SELECT json_extract(memo,'$.began'),\n+                    json_extract(memo,'$.portions[0].goal'),\n+                    json_extract(memo,'$.portions[0].left')\n+             FROM runs WHERE id=?\",\n+            [&run],\n+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),\n+        )\n+        .unwrap();\n+    let moved = later - began;\n+    assert!((7200..7260).contains(&moved), \"{moved} {out:?}\");\n+    assert_eq!(goal, \"New improvement.\", \"{out:?}\");\n+    assert!(left.is_empty(), \"{left} {out:?}\");\n+}\n"
   }
  ]
 }

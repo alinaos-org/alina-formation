@@ -7,7 +7,7 @@ use super::{view::*, *};
 pub(super) struct Queue {
     items: Vec<wb::QueueItem>,
     policy: Option<wb::QueuePolicy>,
-    working: bool,
+    pub(super) working: bool,
     pub(super) repeats: Vec<wb::Repeated>,
     pub(super) background: wb::Background,
     pub(super) open: bool,
@@ -196,6 +196,14 @@ impl Panel {
                     self.ask(wb::Action::EndRepeat { repeat: repeat.id }, false);
                 }
             }
+            Tap::RepeatNow(i) if !self.lines.working => {
+                if let Some(repeat) = self.lines.repeats.get(i) {
+                    self.launch(wb::Action::RepeatNow {
+                        repeat: repeat.id,
+                        confirmed: true,
+                    });
+                }
+            }
             Tap::Background if self.lines.open => {
                 self.ask(
                     wb::Action::SetBackground {
@@ -214,10 +222,16 @@ impl Panel {
     }
 
     fn start_queue(&mut self) {
+        self.launch(wb::Action::WorkQueue);
+    }
+
+    fn launch(&mut self, action: wb::Action) {
         // Its events are for whoever follows a run. The queue itself is read
         // from the ledger, so this window can close at any time.
-        match request(wb::Action::WorkQueue, true) {
-            Ok(_) => {
+        match request(action, true) {
+            Ok(job) => {
+                self.launched = Some(job);
+                self.unfocused = true;
                 self.lines.working = true;
                 self.status =
                     "Working through the queue. It continues if you close this window.".into();
@@ -309,16 +323,32 @@ impl Panel {
                         .role(Role::ListItem),
                     )
                     .child(
-                        row().child(
-                            button(
-                                cx,
-                                gpui::SharedString::from(format!("end-repeat-{}", r.id)),
-                                "End this repeat",
-                                Tap::EndRepeat(i),
-                                false,
-                            )
-                            .aria_label(format!("End the repeat: {}", closed(&r.goal))),
-                        ),
+                        row()
+                            .gap_2()
+                            .children((!self.lines.working).then(|| {
+                                button(
+                                    cx,
+                                    gpui::SharedString::from(format!("repeat-now-{}", r.id)),
+                                    "Do it once now",
+                                    Tap::RepeatNow(i),
+                                    false,
+                                )
+                                .aria_label(format!(
+                                    "Do this once now, sending the project's text to {}: {}",
+                                    r.advisor.label(),
+                                    closed(&r.goal)
+                                ))
+                            }))
+                            .child(
+                                button(
+                                    cx,
+                                    gpui::SharedString::from(format!("end-repeat-{}", r.id)),
+                                    "End this repeat",
+                                    Tap::EndRepeat(i),
+                                    false,
+                                )
+                                .aria_label(format!("End the repeat: {}", closed(&r.goal))),
+                            ),
                     ),
             );
         }

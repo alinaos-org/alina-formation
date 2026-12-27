@@ -187,6 +187,28 @@ def run():
             said("Go on by itself: off   Ctrl Shift H")
             assert [f.name for f in services.iterdir()] == ["asked"]
 
+            # It can also be done once now. A refusal is shown, and work that
+            # cannot reach its client waits and says so. No client is set up
+            # here, so nothing is sent.
+            def choose(start):
+                for _ in range(60):
+                    if any(focus and name.startswith(start) for name, focus in inspect(bus)):
+                        return p.press("Return")
+                    p.press("Tab")
+                    sleep(0.3)
+                raise AssertionError(f"no focus on {start}")
+
+            held = listed()["policy"]
+            fx.ask(worker, action="set_queue", previous=held["revision"], paused=True, slots=held["slots"])
+            choose("Do this once now, sending the project's text to Claude Code")
+            said("The queue is paused. Start it again first.")
+            held = listed()["policy"]
+            fx.ask(worker, action="set_queue", previous=held["revision"], paused=False, slots=held["slots"])
+            sleep(2)
+            choose("Do this once now")
+            wait(lambda: [i.get("outcome") for i in listed()["items"]] == ["waiting"], "the work to wait")
+            said("Set up the personal Claude Code client")
+
     assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
     assert fx.scopes() <= scopes, "a check scope was left behind"
     print(

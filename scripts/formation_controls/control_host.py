@@ -93,7 +93,12 @@ class Host:
                     stdout=input_side,
                     stderr=subprocess.DEVNULL,
                     cwd="/",
-                    env={"XDG_DATA_HOME": os.fspath(profile), "LANG": "C.UTF-8"},
+                    # A session starts saved work through a client found on PATH.
+                    env={
+                        "XDG_DATA_HOME": os.fspath(profile),
+                        "LANG": "C.UTF-8",
+                        "PATH": os.environ.get("PATH", ""),
+                    },
                     start_new_session=True,
                     close_fds=True,
                 )

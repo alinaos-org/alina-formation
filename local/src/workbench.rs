@@ -1049,6 +1049,10 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 every,
             )
         }
+        Action::RepeatNow { repeat, confirmed } => {
+            repeat::once(&mut db, repeat, confirmed)?;
+            queue::attend(&mut db, emit)
+        }
         Action::EndRepeat { repeat } => repeat::end(&db, repeat),
         Action::SetBackground { on } => {
             background::set(on)?;
@@ -1250,6 +1254,21 @@ pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
         return Ok(None);
     };
     queue::glance(&db, project).map(Some)
+}
+
+/// The newest work a project repeats, and whether it is already under way.
+pub(crate) fn repeated(project: i64) -> Result<Option<(Repeated, bool)>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let last = repeat::list(&db)?
+        .into_iter()
+        .rfind(|r| r.project == project);
+    last.map(|r| {
+        let busy = repeat::open(&db, r.id)?;
+        Ok((r, busy))
+    })
+    .transpose()
 }
 
 /// Ask the queue to stop. `false` when nothing was working.

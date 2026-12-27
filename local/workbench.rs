@@ -350,6 +350,13 @@ pub enum Action {
         reviewer: Option<Advisor>,
         every: Every,
     },
+    /// Do repeated work once now, whether or not the project changed. Only a
+    /// trusted host sends this, after the owner read what it asks and may use.
+    RepeatNow {
+        repeat: i64,
+        #[serde(default)]
+        confirmed: bool,
+    },
     /// Take repeated work off the list. What it already made stays.
     EndRepeat {
         repeat: i64,

@@ -151,6 +151,8 @@ pub enum Intent {
     /// Propose that the queue starts nothing more and its runs stop. Only the
     /// host can confirm it. No intent adds to the queue or starts it.
     StopQueue,
+    /// Do the work this project repeats once now.
+    RepeatNow,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -227,6 +229,9 @@ pub enum Reply {
     DeliverRequested,
     /// A separate worker was started to open the first approved part.
     ApproveRequested,
+    /// A separate worker was started for work its owner had saved to repeat.
+    /// Read the run's status for how far it gets.
+    RepeatRequested,
     NoRun,
     Rejected {
         reason: Reason,

@@ -535,6 +535,37 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
     }
 }
 
+/// Saved work, with everyone it asks and every limit it has.
+pub(super) fn repeat(saved: &crate::bench::Repeated) -> Card {
+    let safe = plain(&saved.goal, 400, false).is_ok();
+    let goal = if safe {
+        saved.goal.as_str()
+    } else {
+        "Read it on the screen"
+    };
+    let mut limits = format!("At most {} model requests.", saved.policy.consults);
+    if let Some(shift) = saved.policy.shift {
+        limits.push_str(&format!(" Up to {} improvements.", shift.most));
+        if shift.minutes > 0 {
+            limits.push_str(&format!(" None starts after {} minutes.", shift.minutes));
+        }
+    }
+    let mut fields = vec![
+        part("Goal", goal),
+        part("Answers", &saved.advisor.label()),
+        part("Limits", &limits),
+        part("Repeats", &saved.every.say()),
+    ];
+    if let Some(reviewer) = &saved.reviewer {
+        fields.insert(2, part("Reviews", &reviewer.label()));
+    }
+    Card {
+        title: "Do this repeated work once now?".into(),
+        fields,
+        note: "Sends this project's text to the models named, as you saved it, within these limits. It works in private copies. Nothing goes on a branch until you ask.".into(),
+    }
+}
+
 /// The queue, in counts.
 pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) -> Card {
     let Some(q) = seen.filter(|q| q.queued + q.running + q.own_repeats > 0 || q.working) else {
