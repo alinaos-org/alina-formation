@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod aside;
 mod background;
 mod beside;
 mod consult;
@@ -558,7 +559,7 @@ fn stands(run: &RunView) -> String {
         (RunState::Verified, _) if run.policy.shift.is_some() => {
             let left = run.parts.iter().filter(|p| !p.left.is_empty()).count();
             format!(
-                "is finished. It made {}{}. {}, and {}",
+                "is finished. It made {}{}. {}, and {}{}",
                 tally(run.parts.iter().filter(|p| p.done).count()),
                 match left {
                     0 => String::new(),
@@ -573,7 +574,8 @@ fn stands(run: &RunView) -> String {
                     "it is on its own branch in your repository"
                 } else {
                     "it waits for you to add it as a branch"
-                }
+                },
+                rewritten(run)
             )
         }
         (RunState::Unverified, _) if run.policy.shift.is_some() => match run.parts.len() {
@@ -581,7 +583,7 @@ fn stands(run: &RunView) -> String {
             n => format!("ended. It tried {} and kept none", tally(n)),
         },
         (RunState::Verified, _) => format!(
-            "is verified. {} of {} checks passed and {}{}",
+            "is verified. {} of {} checks passed and {}{}{}",
             run.table
                 .iter()
                 .filter(|r| r.after == Some(Outcome::Passed))
@@ -596,11 +598,21 @@ fn stands(run: &RunView) -> String {
                 0 => String::new(),
                 1 => ". 1 check outside the criteria may be worse than before".into(),
                 n => format!(". {n} checks outside the criteria may be worse than before"),
-            }
+            },
+            rewritten(run)
         ),
         (RunState::Unverified, _) => {
             "ended with nothing verified. Its copy is back at the starting point".into()
         }
+    }
+}
+
+/// Tests can pass because the change rewrote them. The owner hears of it.
+fn rewritten(run: &RunView) -> String {
+    match run.altered.len() {
+        0 => String::new(),
+        1 => ". It removes or rewrites lines in 1 test file you already had".into(),
+        n => format!(". It removes or rewrites lines in {n} test files you already had"),
     }
 }
 
@@ -781,6 +793,15 @@ fn say(view: &View) -> String {
             }
         ),
         View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
+        // The same checks without the tests that already fail.
+        View::Suggested {
+            runner: Some(_),
+            kinds,
+            notes,
+            ..
+        } if kinds.is_empty() => {
+            format!("{} Nothing is granted until you save.", notes.join(" "))
+        }
         View::Suggested {
             runner: Some(runner),
             kinds,
@@ -975,6 +996,21 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Suggest { project, prepare } => {
             project_name(project)?;
             suggest::suggest(&db, project, prepare)
+        }
+        Action::StopChecks { project } => {
+            project_name(project)?;
+            aside::stop(&db, project)
+        }
+        Action::SetAside { project } => {
+            project_name(project)?;
+            aside::set_aside(&mut db, project, &mut |check, seconds, output_bytes| {
+                emit(Event::Progress {
+                    v: VERSION,
+                    check: check.to_owned(),
+                    seconds,
+                    output_bytes,
+                })
+            })
         }
         Action::SaveRunner {
             project,
@@ -1513,6 +1549,7 @@ mod tests {
             delivered: None,
             table: vec![],
             beside: vec![],
+            altered: vec![],
             journal: vec![],
             parts: vec![],
             current: None,

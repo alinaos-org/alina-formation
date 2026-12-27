@@ -1,0 +1,271 @@
+//! Tests that already fail before anyone changes anything. One of them makes
+//! a whole check fail, and then the check can say nothing about a change.
+//! When the owner asks, Formation runs the granted test checks on a private
+//! copy, reads which tests fail and proposes the same commands without them.
+//! It proposes only what then passed. The owner reads it and grants it.
+use super::{cycle, runner, space};
+use crate::{Result, bench::*};
+use rusqlite::Connection;
+
+/// Many failures mean that the setup is wrong, not the tests.
+const MOST: usize = 40;
+/// Some tools stop at the first group of tests that fails.
+const ROUNDS: usize = 8;
+const SHOWN: usize = 6;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Tool {
+    Pytest,
+    Cargo,
+    Go,
+}
+
+fn tool(argv: &[String]) -> Option<Tool> {
+    let words: Vec<&str> = argv.iter().map(String::as_str).collect();
+    match words[..] {
+        ["cargo", "test", ..] => Some(Tool::Cargo),
+        ["go", "test", ..] => Some(Tool::Go),
+        ["pytest", ..] => Some(Tool::Pytest),
+        _ if words.windows(2).any(|w| w == ["-m", "pytest"]) => Some(Tool::Pytest),
+        _ => None,
+    }
+}
+
+/// The tests a tool reports as failed, in its own names for them.
+fn failed(tool: Tool, output: &str) -> Vec<String> {
+    let mut names: Vec<String> = vec![];
+    for line in output.lines() {
+        let name = match tool {
+            Tool::Pytest => line
+                .strip_prefix("FAILED ")
+                .or_else(|| line.strip_prefix("ERROR "))
+                .map(|l| l.split(" - ").next().unwrap_or(l))
+                // A log line can start with the same word.
+                .filter(|n| n.contains("::") || n.ends_with(".py")),
+            Tool::Cargo => line
+                .strip_prefix("test ")
+                .and_then(|l| l.strip_suffix(" ... FAILED")),
+            Tool::Go => line
+                .strip_prefix("--- FAIL: ")
+                .and_then(|l| l.split(' ').next()),
+        };
+        let Some(name) = name.map(str::trim) else {
+            continue;
+        };
+        let good = !name.is_empty() && name.len() <= 400 && !name.chars().any(char::is_control);
+        if good && !names.iter().any(|n| n == name) {
+            names.push(name.to_owned());
+        }
+    }
+    names
+}
+
+/// The same command without these tests.
+fn without(tool: Tool, argv: &[String], names: &[String]) -> Vec<String> {
+    let mut argv = argv.to_vec();
+    match tool {
+        Tool::Pytest => argv.extend(names.iter().map(|n| {
+            // A file that cannot be loaded has no tests to name.
+            let how = if n.contains("::") {
+                "deselect"
+            } else {
+                "ignore"
+            };
+            format!("--{how}={n}")
+        })),
+        Tool::Cargo => {
+            if !argv.iter().any(|a| a == "--") {
+                argv.push("--".into());
+            }
+            argv.extend(names.iter().map(|n| format!("--skip={n}")));
+        }
+        Tool::Go => argv.insert(2, format!("-skip=^({})$", names.join("|"))),
+    }
+    argv
+}
+
+fn listed(names: &[String]) -> String {
+    let shown: Vec<&str> = names.iter().take(SHOWN).map(String::as_str).collect();
+    let more = match names.len().saturating_sub(SHOWN) {
+        0 => String::new(),
+        n => format!(" and {n} more"),
+    };
+    format!("{}{more}", shown.join(", "))
+}
+
+/// A grant whose test checks leave out what already fails. Nothing is saved.
+pub(super) fn set_aside(
+    db: &mut Connection,
+    project: i64,
+    progress: &mut dyn FnMut(&str, u64, u64),
+) -> Result<View> {
+    let mut saved = runner::saved(db, project)?
+        .ok_or("Grant this project's checks first. Then Formation can try them.")?;
+    let copy = space::open(db, project, None)?.id;
+    let tried = attempt(db, &copy, &mut saved, progress);
+    // A copy that something may still be using is kept.
+    if !runner::settle(db, &copy)? {
+        return Err(runner::UNCONFIRMED.into());
+    }
+    let closed = space::close(db, &copy, true);
+    let (changed, mut notes) = tried?;
+    closed?;
+    if notes.is_empty() {
+        let known = saved.runner.checks.iter().any(|c| tool(&c.argv).is_some());
+        notes.push(if known {
+            "The granted tests pass, so there is nothing to leave out.".into()
+        } else {
+            "Formation can leave out single tests only from pytest, cargo test and go test. No granted check runs one of those.".into()
+        });
+    }
+    if changed {
+        validate_runner(&saved.runner)?;
+    }
+    Ok(View::Suggested {
+        project,
+        kinds: vec![],
+        notes,
+        prepare: false,
+        runner: changed.then(|| Box::new(saved.runner)),
+    })
+}
+
+/// Ask what is running in this project's copies to end. A development run has
+/// its own stop, and its checks are left alone.
+pub(super) fn stop(db: &Connection, project: i64) -> Result<View> {
+    let running: Vec<String> = db
+        .prepare(
+            "SELECT DISTINCT s.id FROM spaces s JOIN checks c ON c.space=s.id
+             WHERE s.project=? AND c.outcome='running'",
+        )?
+        .query_map([project], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut asked = None;
+    for space in running {
+        if !cycle::owns(db, &space)? && runner::stop(db, &space)? {
+            asked = Some(space);
+        }
+    }
+    let space = asked.ok_or("None of this project's own copies is running a check now.")?;
+    Ok(View::Stopping {
+        space,
+        requested: true,
+    })
+}
+
+fn attempt(
+    db: &mut Connection,
+    copy: &str,
+    saved: &mut runner::Saved,
+    progress: &mut dyn FnMut(&str, u64, u64),
+) -> Result<(bool, Vec<String>)> {
+    let (mut changed, mut notes) = (false, vec![]);
+    for at in 0..saved.runner.checks.len() {
+        let granted = saved.runner.checks[at].argv.clone();
+        let name = saved.runner.checks[at].name.clone();
+        let Some(tool) = tool(&granted) else { continue };
+        let mut out: Vec<String> = vec![];
+        let why = 'tries: {
+            for _ in 0..ROUNDS {
+                let record = runner::check_with(db, copy, saved, &name, &mut |s, b| {
+                    progress(&name, s, b);
+                })?;
+                if !record.detail.ended {
+                    return Err(runner::UNCONFIRMED.into());
+                }
+                match record.outcome {
+                    Outcome::Passed => break 'tries None,
+                    Outcome::Failed => {}
+                    Outcome::Stopped => return Err("Stopped on request. Nothing changed.".into()),
+                    _ => break 'tries Some(record.detail.reason),
+                }
+                let before = out.len();
+                for test in failed(tool, &record.output) {
+                    if !out.contains(&test) {
+                        out.push(test);
+                    }
+                }
+                if out.len() == before {
+                    break 'tries Some("Its output names no test that could be left out.".into());
+                }
+                if out.len() > MOST {
+                    break 'tries Some(format!(
+                        "More than {MOST} of its tests fail, so its setup may be wrong."
+                    ));
+                }
+                saved.runner.checks[at].argv = without(tool, &granted, &out);
+            }
+            Some("New tests failed each time.".into())
+        };
+        if let Some(why) = why {
+            saved.runner.checks[at].argv = granted;
+            notes.push(format!("The check {name} still fails. {why}"));
+        } else if !out.is_empty() {
+            changed = true;
+            let (count, verb, them) = match out.len() {
+                1 => (
+                    "1 test".to_owned(),
+                    "fails",
+                    "it, or to tests whose names contain its name",
+                ),
+                n => (
+                    format!("{n} tests"),
+                    "fail",
+                    "them, or to tests whose names contain theirs",
+                ),
+            };
+            notes.push(format!(
+                "Without {count} that already {verb}, the check {name} passes: {}. Formation will not see what a change does to {them}.",
+                listed(&out)
+            ));
+        }
+    }
+    Ok((changed, notes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(text: &str) -> Vec<String> {
+        text.split(' ').map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn each_tool_names_its_failed_tests_and_leaves_them_out() {
+        let argv = words("python3 -B -m pytest -q");
+        let tool_ = tool(&argv).unwrap();
+        let names = failed(
+            tool_,
+            "FAILED tests/a.py::test_x[one two] - assert 1 == 2 - no\nFAILED tests/a.py::test_x[one two]\nERROR tests/b.py - ModuleNotFoundError\nERROR root: a log line\n1 failed\n",
+        );
+        assert_eq!(names, ["tests/a.py::test_x[one two]", "tests/b.py"]);
+        assert_eq!(
+            without(tool_, &argv, &names)[5..],
+            [
+                "--deselect=tests/a.py::test_x[one two]",
+                "--ignore=tests/b.py"
+            ]
+        );
+        let argv = words("cargo test --locked");
+        let names = failed(
+            tool(&argv).unwrap(),
+            "test a::b ... ok\ntest a::c ... FAILED\n",
+        );
+        assert_eq!(
+            without(Tool::Cargo, &argv, &names),
+            words("cargo test --locked -- --skip=a::c")
+        );
+        let argv = words("go test ./...");
+        let names = failed(
+            tool(&argv).unwrap(),
+            "--- FAIL: TestA (0.00s)\n    --- FAIL: TestA/sub (0.00s)\n--- FAIL: TestB (0.01s)\nFAIL\n",
+        );
+        assert_eq!(
+            without(Tool::Go, &argv, &names),
+            words("go test -skip=^(TestA|TestB)$ ./...")
+        );
+        assert_eq!(tool(&words("npm test")), None);
+        assert_eq!(tool(&words("cargo clippy")), None);
+    }
+}

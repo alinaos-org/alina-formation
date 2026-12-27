@@ -754,6 +754,17 @@ impl Panel {
                     .child(checks(&run.table)),
             );
         }
+        if !run.altered.is_empty() {
+            let said = format!(
+                "This change removes or rewrites lines in tests you already had: {}. The checks pass with the new versions. Read what the old ones expected before you keep it.",
+                run.altered.join(", ")
+            );
+            body = body.child(spoken(
+                card().p_3().child(label(&said, 14., WARN)),
+                "runs-altered",
+                said.clone(),
+            ));
+        }
         if !run.beside.is_empty() {
             body = body.child(
                 col()

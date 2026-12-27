@@ -196,6 +196,16 @@ pub enum Action {
         #[serde(default)]
         prepare: bool,
     },
+    /// Try the granted test checks on the untouched code and propose them
+    /// without the tests that already fail. Nothing is saved.
+    SetAside {
+        project: i64,
+    },
+    /// Ask the checks running in this project's own copies to end, such as
+    /// those `SetAside` is trying. Development runs have their own stop.
+    StopChecks {
+        project: i64,
+    },
     /// The owner's grant of exact commands. No change or model reply can
     /// alter it. `previous` is the revision the owner last saw, 0 for none.
     SaveRunner {
@@ -1280,6 +1290,11 @@ pub struct RunView {
     /// Granted checks outside the criteria, once the others pass.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beside: Vec<Aside>,
+    /// Test files from before this run in which the kept change removes or
+    /// rewrites lines. Passing checks say nothing about what those tests
+    /// expected before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub altered: Vec<String>,
     /// The branch name Formation suggests for a verified change.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub branch: String,
@@ -1396,6 +1411,9 @@ pub struct Bundle {
     /// Granted checks outside the criteria. They decide nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beside: Vec<Aside>,
+    /// Earlier test files in which the change removes or rewrites lines.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub altered: Vec<String>,
     pub results: Vec<Record>,
     /// Opinions from reviewers. Recorded apart from the results.
     pub opinions: Vec<Opinion>,

@@ -30,6 +30,16 @@ A reply is a proposal. Formation decides nothing on its word.
 * **The owner's bounds hold.** Policy limits attempts, files, bytes and folders. The runner that defines the checks is pinned when the criteria freeze.
 * **Simulation is named.** A run driven by a recorded script says so in every view and spoken line.
 
+### Leave out tests that already fail
+
+One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test` and `go test` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
+
+Formation then no longer sees what a change does to those tests. If more than 40 fail, it says the setup may be wrong and proposes nothing. It cannot do this for other test tools yet.
+
+### When a change rewrites tests you already had
+
+Checks can pass because the change altered what a test expects. When a kept change removes or rewrites lines in a test file from before the run, the result says so in the window, in the spoken status and before a session puts it on a branch. The window and the evidence name the files. Adding tests to such a file is ordinary and is not reported. Formation knows a test file by the usual names and folders, and by the edits its own criteria made. It counts lost lines and does not judge them.
+
 ## Split a larger goal
 
 A goal that needs several steps can be done as several runs, each on top of the last. [ADR 081](adr/081-split-goals.md) records the rules.
@@ -135,6 +145,7 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 | Ctrl Shift Enter | Add the described improvement to the queue |
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it |
 | Ctrl Shift K | Copy the outside packages the suggested checks need |
+| Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
 | Ctrl B, then Ctrl Shift B | Show API accounts, then turn one on or save it |
 | Ctrl 1 to 9 | Open a listed run |
@@ -178,6 +189,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
 | `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |
+| `set_aside`, `stop_checks` | Try the granted tests on the untouched code and propose the grant without those that already fail. Stop such a trial |
 | `accounts`, `save_account` | Read or set an API account, its key file and its monthly ceiling |
 | `scorecard` | Compare how clients and models did in earlier runs |
 | `enqueue`, `queue`, `dequeue`, `set_queue` | Add, read and remove queued runs, pause them or change how many run at once |
@@ -317,7 +329,20 @@ The improvement left out in go-humanize is the most useful result. The model had
 
 The first shift on Formation's own worker stopped after one request it could not send. The evidence and the new tests together were larger than one request may be. Formation now leaves out whole files until a request fits, starting with those the goal does not name, tells the model which ones and keeps their names in the evidence. If a request still cannot be sent, the shift leaves out that improvement and goes on. The second shift is the one in the table. ALINA read its three changes, judged each fault to be real and took them into this source unchanged, with the tests Formation wrote for them.
 
-Read this with care. Three small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
+Later that day the same models worked on cyclopts, a Python command-line library of about 27,000 lines and 4,400 tests. **Formation suggested its check, found three faults and fixed them in 8 minutes with 14 requests.** ALINA reproduced each fault before the change and saw it gone after. The [record](benchmarks/2026-12-27/live-python-library.json) has every request and the patch.
+
+| Fault | Before | After |
+|---|---|---|
+| `-vo=out.txt`, short options written together | The value is `=out.txt` | `out.txt`, as with `-o=out.txt` |
+| `--d.key=false` for a dictionary of yes or no values | An error that the value is missing | `False` |
+| Three numbers for a list of pairs, from an environment variable | The third number is dropped silently | An error |
+
+The trial also showed two things that were missing:
+
+* **One fix rewrote a test that was already there.** That test recorded that a nested list gives an empty result, and the fix makes it an error. The new version may well be better, but it is a choice for the library's authors. The reviewer mentioned it among its findings, and Formation's own result did not. It [does now](#when-a-change-rewrites-tests-you-already-had).
+* **The first start ended before any request.** It ran with a different `bash`, and 7 of the 4,443 tests fail there. The only granted check failed, so there was nothing to measure a change with. The owner can now [leave out tests that already fail](#leave-out-tests-that-already-fail).
+
+Read this with care. A few small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 
 ## Use an API account
 
@@ -440,7 +465,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
-| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox |
+| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |

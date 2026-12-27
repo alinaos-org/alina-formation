@@ -10,6 +10,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 import check_cycle as fx
@@ -76,6 +78,75 @@ def compiled(env, base):
         fx.ask(env, action="close", space=space, confirmed=True)
 
 
+def already(env, base):
+    """Tests that fail before anyone changes anything are found and left out."""
+
+    def adopt(name, files):
+        root = base / name
+        packages.commit(fx.git, root, files)
+        project = fx.ask(env, action="adopt", root=str(root))["project"]
+        runner = fx.ask(env, action="suggest", project=project)["runner"]
+        fx.refuse(env, "Grant this project's checks first", action="set_aside", project=project)
+        fx.ask(env, action="save_runner", project=project, previous=0, runner=runner)
+        return root, project, runner
+
+    def test(name, body):
+        return f"#[test]\nfn {name}() {{\n    {body}\n}}\n"
+
+    manifest = '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n'
+    files = {
+        "Cargo.toml": manifest,
+        "Cargo.lock": 'version = 4\n\n[[package]]\nname = "app"\nversion = "0.1.0"\n',
+        "src/lib.rs": test("adds", "assert_eq!(1 + 1, 2);") + test("broken_here", "assert_eq!(1, 2);"),
+        # Cargo stops at the first group that fails, so this one shows later.
+        "tests/more.rs": test("holds", "assert!(true);") + test("broken_there", "panic!();"),
+        ".gitignore": "target\n",
+    }
+    root, project, granted = adopt("failing", files)
+    offer = fx.ask(env, action="set_aside", project=project)
+    tests = {c["name"]: c["argv"] for c in offer["runner"]["checks"]}
+    before = {c["name"]: c["argv"] for c in granted["checks"]}
+    assert tests["rust-tests"] == [*before["rust-tests"], "--", "--skip=broken_here", "--skip=broken_there"], tests
+    assert {**tests, "rust-tests": 0} == {**before, "rust-tests": 0}, "another check changed"
+    assert "Without 2 tests that already fail" in offer["notes"][0] and "will not see" in offer["notes"][0], offer
+    # Trying grants nothing and leaves nothing behind.
+    held = fx.ask(env, action="runner", project=project)
+    assert held["revision"] == 1 and held["runner"] == granted, held
+    assert fx.ask(env, action="desk", project=project)["spaces"] == [], "the copy was left"
+    assert fx.git(root, "status", "--porcelain") == ""
+    fx.ask(env, action="save_runner", project=project, previous=1, runner=offer["runner"])
+    again = fx.ask(env, action="set_aside", project=project)
+    assert "runner" not in again and "The granted tests pass" in again["notes"][0], again
+
+    # A failure that names no test is reported, and the check stays as it is.
+    _, project, _ = adopt("unbuilt", {**files, "src/lib.rs": "fn broken( {}\n"})
+    offer = fx.ask(env, action="set_aside", project=project)
+    assert "runner" not in offer and "names no test" in offer["notes"][0], offer
+
+    # A trial can be stopped from anywhere. It then proposes nothing.
+    slow = test("waits", "std::thread::sleep(std::time::Duration::from_secs(300));")
+    _, project, _ = adopt("slow", {**files, "src/lib.rs": slow})
+    fx.refuse(env, "running a check now", action="stop_checks", project=project)
+    said = []
+
+    def attempt():
+        fx.refuse(env, "Stopped on request", action="set_aside", project=project)
+        said.append(True)
+
+    trial = threading.Thread(target=attempt)
+    trial.start()
+    for _ in range(200):
+        time.sleep(0.1)
+        spaces = fx.ask(env, action="desk", project=project)["spaces"]
+        if spaces and "running" in str(fx.ask(env, action="results", space=spaces[0]["id"])):
+            break
+    time.sleep(1)
+    assert fx.ask(env, action="stop_checks", project=project)["requested"]
+    trial.join(60)
+    assert said and not trial.is_alive(), "the trial did not stop"
+    assert fx.ask(env, action="desk", project=project)["spaces"] == [], "the stopped copy was left"
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="formation-packages-") as folder:
         base = Path(folder)
@@ -135,13 +206,14 @@ def main():
             print("SKIPPED Rust: its tools are not in this computer's Nix store")
         else:
             library(env, base)
+            already(env, base)
             tested.append("rust-tests")
         compiled(env, base)
         tested.append("python-tests with a compiled package")
         assert not list((data / "formation/workbench").glob("prepare-*")), "a preparation folder was left behind"
         subprocess.run(["chmod", "-R", "u+rwX", str(base)], check=True)
     assert "python-tests" in tested
-    print(f"Outside packages were copied offline and these checks passed with no network: {', '.join(tested)}.")
+    print(f"Outside packages were copied offline and these checks passed with no network: {', '.join(tested)}. Tests that already failed were left out only in a proposal.")
 
 
 if __name__ == "__main__":

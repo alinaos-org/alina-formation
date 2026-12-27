@@ -202,8 +202,34 @@ def run():
                 said("1 check is granted for this project.")
                 assert [c["name"] for c in granted()["runner"]["checks"]] == ["python-tests"]
 
+                # Tests that already fail can be left out. These stand in for pytest.
+                def pretend(before, seconds):
+                    told = "import sys,time;ok='--deselect=tests/a.py::test_old' in sys.argv;"
+                    told += f"time.sleep(0 if ok else {seconds});ok or print('FAILED tests/a.py::test_old - no');sys.exit(not ok)"
+                    checks = [{**runner["checks"][0], "name": "tests", "argv": ["python3", "-c", told, "-m", "pytest"]}]
+                    fx.ask(worker, action="save_runner", project=project, previous=before, runner={**runner, "checks": checks})
+
+                pretend(1, 300)
+                p.shortcut("u")
+                said("Leave out tests that already fail. Tries the granted test checks first and grants nothing")
+                shifted("o")
+                said("Trying the check tests on the untouched code.")
+                shot("trying")
+                p.shortcut("period")
+                said("Stopped on request. Nothing changed.")
+                pretend(2, 1)
+                p.shortcut("u")
+                said("Leave out tests that already fail. Tries the granted test checks first and grants nothing")
+                shifted("o")
+                said("Without 1 test that already fails, the check tests passes: tests/a.py::test_old.")
+                shot("left-out")
+                assert granted()["revision"] == 3, "trying changed the grant"
+                shifted("u")
+                wait(lambda: granted()["revision"] == 4, "the grant without the failing test")
+                assert granted()["runner"]["checks"][0]["argv"][-1] == "--deselect=tests/a.py::test_old"
+
                 # A host replaces the grant with the checks the rest of this walk needs.
-                fx.ask(worker, action="save_runner", project=project, previous=1, runner=runner)
+                fx.ask(worker, action="save_runner", project=project, previous=4, runner=runner)
                 p.press("F5")
                 said("2 checks are granted for this project.")
 
@@ -429,7 +455,7 @@ def run():
                 shot("list")
 
                 # A slow check holds the next run so it can be stopped from another window.
-                fx.ask(worker, action="save_runner", project=project, previous=2, runner={**runner, "checks": [runner["checks"][0], soak]})
+                fx.ask(worker, action="save_runner", project=project, previous=5, runner={**runner, "checks": [runner["checks"][0], soak]})
                 script.write_text(
                     json.dumps(
                         fx.scripted(

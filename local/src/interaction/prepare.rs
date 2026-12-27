@@ -472,6 +472,9 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         if worse > 0 {
             fields.push(part("Outside the criteria", &worsened(worse)));
         }
+        if !run.altered.is_empty() {
+            fields.push(part("Earlier tests", &rewritten(run.altered.len())));
+        }
         if run.simulated {
             fields.push(part("Replies", "Simulated from a recorded script"));
         }
@@ -541,6 +544,15 @@ fn worsened(count: usize) -> String {
     )
 }
 
+/// By number only, for the same reason.
+fn rewritten(count: usize) -> String {
+    format!(
+        "It removes or rewrites lines in {count} test {} you already had. Read {} before you keep it.",
+        if count == 1 { "file" } else { "files" },
+        if count == 1 { "that" } else { "those" }
+    )
+}
+
 /// Text of up to `most` characters, or that it is withheld.
 fn cut(text: &str, most: usize) -> String {
     let text = text.trim();
@@ -597,6 +609,9 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
     let worse = run.beside.iter().filter(|a| a.worse()).count();
     if worse > 0 {
         fields.push(part("Outside the criteria", &worsened(worse)));
+    }
+    if !run.altered.is_empty() {
+        fields.push(part("Earlier tests", &rewritten(run.altered.len())));
     }
     if run.simulated {
         fields.push(part("Replies", "Simulated from a recorded script"));

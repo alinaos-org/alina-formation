@@ -207,7 +207,7 @@ fn lacking(names: &[String]) -> String {
     };
     let names: Vec<&str> = names.iter().take(SHOWN).map(String::as_str).collect();
     format!(
-        "Some Python packages ask for {}{more}, which this Python does not come with. Tests that use them will fail. Add the library to the project's Nix development shell if they do.",
+        "Some Python packages ask for {}{more}, which this Python does not come with. Tests that use them may fail. If they do, add the library to the project's Nix development shell.",
         names.join(", ")
     )
 }

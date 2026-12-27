@@ -266,6 +266,8 @@ enum Tap {
     Suggest,
     LoadRunner,
     Packages,
+    SetAside,
+    StopTrying,
     Grant,
     Answers,
     Reviews,
@@ -342,6 +344,9 @@ struct Panel {
     quick: Option<Job>,
     queue: VecDeque<(wb::Action, bool)>,
     driver: Option<Job>,
+    /// How the last long request ended is still to be read. The refresh that
+    /// follows it leaves that sentence in place.
+    ended: bool,
     /// A queue worker this window started. Only a refusal is read from it.
     launched: Option<Job>,
     /// The button just pressed leaves the screen.
@@ -417,6 +422,7 @@ impl Panel {
             quick: None,
             queue: VecDeque::new(),
             driver: None,
+            ended: false,
             launched: None,
             unfocused: false,
             refreshed: Instant::now(),
@@ -489,6 +495,7 @@ impl Panel {
             } else if driving {
                 changed = true;
                 self.checking = None;
+                self.ended = self.run.is_none();
                 self.ask(wb::Action::Projects, true);
                 self.ask(wb::Action::Accounts, true);
                 if let Some(run) = self.open_run().map(str::to_owned) {
@@ -615,7 +622,11 @@ impl Panel {
                     }
                     None => self.runs.clear(),
                 }
-                if self.run.is_none() && self.driver.is_none() && self.setup.grant.is_none() {
+                if !std::mem::take(&mut self.ended)
+                    && self.run.is_none()
+                    && self.driver.is_none()
+                    && self.setup.grant.is_none()
+                {
                     self.status = say;
                 }
             }
@@ -950,6 +961,8 @@ impl Panel {
                 | Tap::Suggest
                 | Tap::LoadRunner
                 | Tap::Packages
+                | Tap::SetAside
+                | Tap::StopTrying
                 | Tap::Grant,
                 None,
                 _,
@@ -1032,6 +1045,7 @@ impl Panel {
                 "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
                 "t" if self.run.is_none() && k.modifiers.shift => Tap::Notice,
                 "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
+                "." if self.trying() => Tap::StopTrying,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
                 "r" => Tap::Resume,
@@ -1071,6 +1085,7 @@ impl Panel {
                 "m" if k.modifiers.shift => Tap::Reviews,
                 "m" => Tap::Answers,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
+                "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
                     return;
@@ -1154,6 +1169,7 @@ mod tests {
             criteria_digest: String::new(),
             table: Vec::new(),
             beside: Vec::new(),
+            altered: Vec::new(),
             branch: String::new(),
             delivered: None,
             journal: Vec::new(),
