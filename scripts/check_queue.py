@@ -420,8 +420,13 @@ def test(home):
         unit.write_text(service.replace("[Service]\n", "[Service]\n" + extra))
         before, seen = sent(), {i["id"] for i in queue()["items"]}
 
+        # The suite hides the session's runtime directory from its checks.
+        bus = {**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{os.getuid()}"}
+
         def manage(*args):
-            return cyc.subprocess.run([control, "--user", *args], capture_output=True, text=True, timeout=90, check=True).stdout
+            return cyc.subprocess.run(
+                [control, "--user", *args], env=bus, capture_output=True, text=True, timeout=90, check=True
+            ).stdout
 
         manage("link", "--runtime", str(unit))
         try:
