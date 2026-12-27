@@ -3,6 +3,7 @@
 //! waits while the project is as it was the last time, so work nobody took up
 //! yet is not done twice.
 use super::{
+    cycle,
     gitbox::{Call, SOURCE},
     now, project_name, queue,
 };
@@ -10,6 +11,10 @@ use crate::{Result, bench::*};
 use rusqlite::{Connection, OptionalExtension, params};
 
 const MAX_REPEATS: i64 = 32;
+/// A project's private copies above which its repeats clear old results.
+const CROWDED: i64 = MAX_KEPT_SPACES as i64 / 2;
+/// Results of each repeat that always stay.
+const KEEP: usize = 3;
 
 /// The next moment after `from` with this time of day, `days` later at least.
 /// The clock may change in between. This follows the time the owner reads.
@@ -150,6 +155,41 @@ fn head(db: &Connection, project: i64) -> Result<String> {
         .map_err(|_| "Its repository could not be read.".into())
 }
 
+/// Make room by removing this repeat's oldest finished results. A verified
+/// change that is on no branch yet always stays, and so do the last few.
+fn tidy(db: &mut Connection, repeat: i64, project: i64) -> Result<()> {
+    let runs = db
+        .prepare(
+            "SELECT r.id FROM queue q JOIN runs r ON r.id=q.run
+             WHERE q.repeat=? AND q.state='done' ORDER BY q.id DESC",
+        )?
+        .query_map([repeat], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for run in runs.into_iter().skip(KEEP).rev() {
+        let copies: i64 = db.query_row(
+            "SELECT count(*) FROM spaces WHERE project=?",
+            [project],
+            |r| r.get(0),
+        )?;
+        if copies <= CROWDED {
+            break;
+        }
+        let view = cycle::view(db, &run)?;
+        let done = match view.state {
+            RunState::Verified => view.delivered.is_some(),
+            state => state == RunState::Unverified,
+        };
+        // One that cannot be removed now is tried again the next time.
+        if done && cycle::discard(db, &run, true).is_ok() {
+            db.execute(
+                "DELETE FROM queue WHERE repeat=? AND run IS NULL AND state='done'",
+                [repeat],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// Queue what is due. Something that cannot start says why and stays due, so
 /// it starts soon after its owner has dealt with it.
 pub(super) fn due(db: &mut Connection) -> Result<()> {
@@ -195,6 +235,7 @@ pub(super) fn due(db: &mut Connection) -> Result<()> {
                 )?;
             }
             Ok(at) => {
+                tidy(db, r.id, r.project)?;
                 let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 // Another worker may have taken it since it was read.
                 if tx.execute(

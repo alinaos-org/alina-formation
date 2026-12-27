@@ -10,7 +10,8 @@ Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com
 
 * **A shift needs no goal.** Formation reads a project, names what is most worth improving and does one improvement after another, each with its own test, change and independent review. What does not stand is left out with the reason. It ends when it finds nothing more or reaches a limit the owner set, and leaves one branch with one commit for each improvement. [How to use it](docs/49-development-workbench.md#let-formation-find-the-work) and [ADR 083](docs/adr/083-shifts.md).
 * **Checks that must pass.** The owner can require granted checks by name in any run. In a shift, every check that worked must go on working.
-* **It goes on after a restart, and repeats.** The owner can turn on a timer in this computer's own service manager. It goes on with a queue the owner started and with work the owner repeats. A repeat waits until the project has a new commit. [ADR 084](docs/adr/084-going-on-alone.md).
+* **It goes on after a restart, and repeats.** The owner can turn on a timer in this computer's own service manager. It goes on with a queue the owner started and with work the owner repeats. A repeat waits until the project has a new commit, and clears its own old results. [ADR 084](docs/adr/084-going-on-alone.md).
+* **A request that is too large leaves out whole files** and says which, instead of failing. A live shift on Formation's own code showed the need.
 * **The workbench ledger is now version 7.** An older Formation will not open it.
 
 | Check | Result |
@@ -22,9 +23,9 @@ Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com
 | Live shifts, Claude Code subscription | SHIFTS [Record](docs/benchmarks/2026-12-27/live-shifts.json) |
 | Live usage | USAGE Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** Nobody outside this project has judged what the shifts did. A repeat has not run for several nights in a row. Each improvement keeps its private copy, so a project that repeats often reaches its 100 copies and then waits. Voice and glasses sessions can start a proposed list, but cannot begin a shift or a repeat.
+**Not done.** Nobody outside this project has judged what the shifts did. A repeat has not run for several nights in a row. Voice and glasses sessions can start a proposed list, but cannot begin a shift or a repeat.
 
-**Next.** A report of what a night did that a voice or glasses session can read, and private copies that clear themselves.
+**Next.** Let a private voice or glasses session begin a shift, and system libraries for compiled Python packages.
 
 ## Checks outside the criteria · 2026-12-27
 

@@ -1045,6 +1045,21 @@ impl Panel {
                 text,
             ));
         }
+        for (i, e) in bundle.exchanges.iter().enumerate() {
+            if !e.unseen.is_empty() {
+                let text = format!(
+                    "{} did not see all the evidence when asked for {}. These files did not fit: {}.",
+                    e.by,
+                    e.request,
+                    e.unseen.join(", ")
+                );
+                d = d.child(spoken(
+                    div().child(label(&text, 14., WARN)),
+                    gpui::SharedString::from(format!("unseen-{i}")),
+                    text,
+                ));
+            }
+        }
         if !bundle.opinions.is_empty() {
             let mut opinions = col()
                 .gap_1()

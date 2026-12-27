@@ -315,6 +315,8 @@ The original tests of both libraries still passed on the delivered branches, in 
 
 The improvement left out in go-humanize is the most useful result. The model had named a fault from reading. When it had to write a test for it, it found that the fault was not there and declined.
 
+The first shift on Formation's own worker stopped after one request it could not send. The evidence and the new tests together were larger than one request may be. Formation now leaves out whole files until a request fits, starting with those the goal does not name, tells the model which ones and keeps their names in the evidence. If a request still cannot be sent, the shift leaves out that improvement and goes on.
+
 Read this with care. Three small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 
 ## Use an API account
@@ -360,6 +362,7 @@ Add several improvements, in one project or many, then start the queue once. [AD
 * Press **Ctrl+Shift+H** in the queue to let this computer go on by itself. Formation adds one timer to your account's service manager. Every quarter of an hour it goes on with a queue you started and with work you repeat, and otherwise ends at once. Press the keys again to remove it. It is off until you turn it on.
 * To repeat a [shift](#let-formation-find-the-work), choose **Repeat** with **Ctrl+Shift+F** and a time of day, then press **Ctrl+Shift+Enter**. Saving it sends nothing.
 * A repeat waits until the project has a new commit since the last time. So work that you have not taken up yet is not done again. The queue says so.
+* Once a project holds more than 50 private copies, a repeat removes its own oldest results. The last three stay, and so does a verified change that is on no branch yet.
 * An entry you only added still waits for you. A pause or a stop holds repeats too, until you start the queue again.
 * It runs while you are logged in. To run it before anyone logs in, turn on `loginctl enable-linger` for your account yourself.
 

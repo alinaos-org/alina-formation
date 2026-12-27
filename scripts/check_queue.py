@@ -336,6 +336,39 @@ def test(home):
     git(sources[1], "commit", "-q", "-m", "Second")
     attend()
     assert [i["outcome"] for i in queue()["items"]] == ["verified"] * 2 and sent() == before + 6, queue()["items"]
+    # In a crowded project a repeat clears its own oldest results. The last
+    # three stay, and so does a verified change that is on no branch yet.
+    ledger = profile / "workbench.sqlite3"
+
+    def again(n):
+        (sources[1] / "note.txt").write_text(f"{n}\n")
+        git(sources[1], "commit", "-q", "-am", f"More {n}")
+        due()
+        attend()
+        return max(queue()["items"], key=lambda i: i["id"])["run"]
+
+    rounds = [i["run"] for i in sorted(queue()["items"], key=lambda i: i["id"])] + [again(n) for n in range(3)]
+    ask(env, action="deliver", run=rounds[1], branch="", confirmed=True)
+    with sqlite3.connect(ledger) as db:
+        # Copies of one finished run and its private copy stand in for many.
+        for n in range(60):
+            for table, key in (("spaces", "id"), ("runs", "id")):
+                rest = [f[1] for f in db.execute(f"PRAGMA table_info({table})") if f[1] not in ("id", "space")]
+                own = "id,space" if table == "runs" else key
+                put = (f"{n:032x}",) * (2 if table == "runs" else 1)
+                where = "id=?" if table == "runs" else "id=(SELECT space FROM runs WHERE id=?)"
+                db.execute(
+                    f"INSERT INTO {table}({own},{','.join(rest)}) SELECT {','.join('?' * len(put))},{','.join(rest)} FROM {table} WHERE {where}",
+                    (*put, rounds[0]),
+                )
+    newest = again(3)
+    left = [i.get("run") for i in sorted(queue()["items"], key=lambda i: i["id"])]
+    assert left == [rounds[0], *rounds[2:], newest], (rounds, left)
+    refuse(env, "", action="run", run=rounds[1])
+    with sqlite3.connect(ledger) as db:
+        for table in ("runs", "spaces"):
+            db.execute(f"DELETE FROM {table} WHERE id GLOB '00000000000000000000*'")
+    before = sent() - 6
     # A pause holds repeats as well, and ending one ends it.
     due()
     ask(env, action="stop_queue")
@@ -396,7 +429,7 @@ def test(home):
     assert queue()["background"] == {"on": False} and {p.name for p in services.iterdir()} == {"asked"}
 
     # The linked repositories were only read and no check outlived its run.
-    for source, commits in zip(sources, "121", strict=True):
+    for source, commits in zip(sources, "161", strict=True):
         assert git(source, "status", "--porcelain") == "" and git(source, "rev-list", "--count", "HEAD").strip() == commits
     deadline = time.monotonic() + 5
     while cyc.scopes() - scopes and time.monotonic() < deadline:
