@@ -22,6 +22,13 @@ HOSTS = {
     "tauri": [ROOT / "desktop/tauri/target/release/formation-tauri"],
     "gpui": [ROOT / "result/bin/formation-desktop"],
 }
+
+
+def example(name="gpui"):
+    """The command that opens the scripted example, which the timing probes read."""
+    return [*HOSTS[name], *(["--demo"] if name == "gpui" else [])]
+
+
 TICKS = os.sysconf("SC_CLK_TCK")
 
 
@@ -252,7 +259,7 @@ def trials(args, log):
                         profile = profile / str(i)
                     app_env = host_env(env, name, profile)
                     start = now()
-                    with process(HOSTS[name], app_env, log) as proc:
+                    with process(example(name), app_env, log) as proc:
                         probe = Probe(env, name, proc)
                         ready = probe.ready()
                         if i == 0:
@@ -274,10 +281,10 @@ def idle(args, log):
     # One private, unobscured output per host. All three windows stay mapped.
     with ExitStack() as stack:
         hosts = {}
-        for name, command in HOSTS.items():
+        for name in HOSTS:
             env = stack.enter_context(display(log))
             app_env = host_env(env, name, Path(env["XDG_RUNTIME_DIR"]) / name)
-            proc = stack.enter_context(process(command, app_env, log))
+            proc = stack.enter_context(process(example(name), app_env, log))
             Probe(env, name, proc).ready()
             hosts[name] = proc.pid
         sleep(5)

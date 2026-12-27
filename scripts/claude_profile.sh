@@ -14,14 +14,29 @@ for dir in "$base/formation" "$profile" "$profile/config" "$profile/work"; do
   fi
 done
 cli="$profile/claude"
+me=scripts/claude_profile.sh
+[[ ${0##*/} != formation-claude ]] || me=formation-claude
+if [[ ${1:-} == connect && $# -le 2 ]]; then
+  # Point the profile at the installed client, then sign in there. Repeating
+  # this after an update keeps the sign-in.
+  found=${2:-$(command -v claude || true)}
+  [[ $found == /* && -f $found && -x $found ]] || { echo "Claude Code was not found. Install it, or give its full path: $me connect /path/to/claude" >&2; exit 1; }
+  "$0" setup "$found"
+  if [[ -f "$profile/config/.credentials.json" ]] && "$0" status; then
+    echo 'Claude Code is connected to Formation.'
+    exit 0
+  fi
+  echo 'Sign in with your Claude subscription in the page that opens. Formation never sees the sign-in.'
+  exec "$0" login
+fi
 if [[ ${1:-} == setup && $# == 2 ]]; then
   [[ $2 == /* && -f $2 && -x $2 ]] || { echo 'Supply an absolute Claude Code executable path.' >&2; exit 2; }
   [[ ! -e $cli || -L $cli ]] || { echo "Refusing to replace a regular file." >&2; exit 1; }
   ln -sfnT -- "$(realpath -- "$2")" "$cli"
   exit 0
 fi
-[[ $# == 1 ]] || { echo 'Usage: scripts/claude_profile.sh setup /absolute/path/to/claude | login | status | open' >&2; exit 2; }
-[[ -L $cli && -x $cli ]] || { echo 'Run scripts/claude_profile.sh setup /absolute/path/to/claude with an unmodified Claude Code installation.' >&2; exit 1; }
+[[ $# == 1 ]] || { echo "Usage: $me connect [/path/to/claude] | setup /path/to/claude | login | status | open" >&2; exit 2; }
+[[ -L $cli && -x $cli ]] || { echo "Run $me connect with an unmodified Claude Code installation." >&2; exit 1; }
 cd "$profile/work"
 run_client() {
   env -i HOME="$profile" CLAUDE_CONFIG_DIR="$profile/config" PATH="$PATH" \

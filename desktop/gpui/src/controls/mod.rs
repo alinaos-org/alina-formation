@@ -293,7 +293,10 @@ impl Panel {
                 .into();
                 self.editor.read(cx).focus.clone().focus(window, cx);
             }
-            Reply::StopRequested | Reply::ResumeRequested | Reply::NoRun => {
+            Reply::StopRequested
+            | Reply::ResumeRequested
+            | Reply::DeliverRequested
+            | Reply::NoRun => {
                 self.saving = false;
                 self.reset(cx);
                 self.editor.read(cx).focus.clone().focus(window, cx);
@@ -306,7 +309,10 @@ impl Panel {
                     Reply::ResumeRequested => {
                         "Resume requested. Ask for the run status to see how far it gets."
                     }
-                    _ => "Nothing reachable to stop or resume. External work and billing are unconfirmed.",
+                    Reply::DeliverRequested => {
+                        "Branch requested. Ask for the run status to see its name."
+                    }
+                    _ => "Nothing reachable to stop, resume or put on a branch. External work and billing are unconfirmed.",
                 }
                 .into();
             }

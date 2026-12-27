@@ -130,6 +130,10 @@ pub enum Action {
         project: i64,
         root: String,
     },
+    /// Start a project named after a repository folder and link it.
+    Adopt {
+        root: String,
+    },
     Unlink {
         project: i64,
         confirmed: bool,
@@ -172,9 +176,13 @@ pub enum Action {
         project: i64,
     },
     /// Propose checks from the build files in the linked commit. Nothing is
-    /// saved or run. The owner reviews the result and saves it.
+    /// saved or run. The owner reviews the result and saves it. With
+    /// `prepare`, packages from outside the repository are first copied from
+    /// this computer's own caches into its Nix store. Nothing is downloaded.
     Suggest {
         project: i64,
+        #[serde(default)]
+        prepare: bool,
     },
     /// The owner's grant of exact commands. No change or model reply can
     /// alter it. `previous` is the revision the owner last saw, 0 for none.
@@ -269,6 +277,8 @@ pub enum Action {
     },
     /// Every project linked to a repository, to choose where to work.
     Projects,
+    /// What is set up and what a first run still needs. Contacts nobody.
+    Ready,
     /// Add a run to the owner's queue with exactly who it may ask. Nothing
     /// starts until the queue is worked through.
     Enqueue {
@@ -995,6 +1005,19 @@ pub struct Linked {
     pub checks: usize,
 }
 
+/// One thing a run needs, or one way to reach a model.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Need {
+    pub key: String,
+    pub title: String,
+    pub done: bool,
+    /// One plain sentence.
+    pub detail: String,
+    /// A terminal command that settles it, when there is one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub command: String,
+}
+
 /// A project with no repository yet.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Unlinked {
@@ -1168,6 +1191,10 @@ pub struct Runner {
     pub env: BTreeMap<String, String>,
     #[serde(default)]
     pub files: BTreeMap<String, String>,
+    /// A `node_modules` folder in a listed store path. Checks find it above
+    /// the project, where Node.js also looks.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub modules: String,
     pub checks: Vec<Check>,
 }
 
@@ -1427,6 +1454,9 @@ pub enum View {
         kinds: Vec<String>,
         /// Why something was left out, in plain sentences.
         notes: Vec<String>,
+        /// Asking again with `prepare` could add more checks.
+        #[serde(default)]
+        prepare: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         runner: Option<Box<Runner>>,
     },
@@ -1445,6 +1475,13 @@ pub enum View {
         suggested: Option<Advisor>,
         /// Why that advisor, or why none, in plain sentences.
         why: String,
+    },
+    Ready {
+        /// What a run needs, in order, then each way to reach a model.
+        needs: Vec<Need>,
+        /// The first thing still missing. Absent when a run can start.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        next: Option<String>,
     },
     Accounts {
         accounts: Vec<Account>,
@@ -1703,6 +1740,11 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
     {
         return Err("A runner places up to 16 small text files in the private home.");
     }
+    if !runner.modules.is_empty()
+        && !(inside(&runner.modules) && runner.modules.ends_with("/node_modules"))
+    {
+        return Err("Outside Node.js packages are a node_modules folder in a listed store path.");
+    }
     if runner.checks.is_empty() || runner.checks.len() > 32 {
         return Err("A runner defines between 1 and 32 checks.");
     }
@@ -1890,6 +1932,7 @@ mod tests {
             roots: vec![root],
             env: BTreeMap::from([("CARGO_NET_OFFLINE".into(), "true".into())]),
             files: BTreeMap::from([(".cargo/config.toml".into(), "[net]\n".into())]),
+            modules: String::new(),
             checks: vec![Check {
                 name: "unit-tests".into(),
                 argv: vec!["cargo".into(), "test".into(), "--offline".into()],

@@ -85,6 +85,19 @@ fn request(action: wb::Action, quiet: bool) -> io::Result<Job> {
     Ok(Job { events, quiet })
 }
 
+/// One request that is answered at once, for a page that only reads.
+pub(super) fn once(action: wb::Action) -> Result<(String, wb::View), String> {
+    let job = request(action, true).map_err(|_| UNAVAILABLE.to_owned())?;
+    for event in job.events {
+        match event {
+            wb::Event::View { say, view, .. } => return Ok((say, *view)),
+            wb::Event::Error { message } => return Err(message),
+            _ => {}
+        }
+    }
+    Err(UNAVAILABLE.into())
+}
+
 fn document<T: serde::de::DeserializeOwned>(path: &str) -> Option<T> {
     let file = std::fs::File::open(path).ok()?;
     if !file.metadata().ok()?.is_file() || file.metadata().ok()?.len() > MAX_FILE {
@@ -101,6 +114,8 @@ struct Offer {
     resume: bool,
     reply: bool,
     remove: bool,
+    /// A verified change that is not on a branch yet.
+    deliver: bool,
     /// Who this window would ask, and how many requests the run's cap still
     /// allows.
     consult: Option<(wb::Advisor, u32)>,
@@ -119,6 +134,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
         resume: !busy && matches!(run.state, wb::RunState::Stopped | wb::RunState::Working),
         reply: waiting,
         remove: !busy,
+        deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
         consult: (waiting && !run.simulated && left > 0)
             .then(|| Some((team.asked(run.ask.as_deref()?)?, left)))
             .flatten(),
@@ -166,6 +182,9 @@ enum Tap {
     ConfirmRemove,
     Consult,
     ConfirmConsult,
+    Deliver,
+    ConfirmDeliver,
+    CopyMerge,
     Read,
     Linking,
     Target(usize),
@@ -173,6 +192,7 @@ enum Tap {
     Link,
     Suggest,
     LoadRunner,
+    Packages,
     Grant,
     Answers,
     Reviews,
@@ -213,6 +233,10 @@ struct Panel {
     removing: bool,
     /// The owner asked to consult a client and has not confirmed yet.
     consulting: bool,
+    /// The owner asked to add a branch and has not confirmed yet.
+    delivering: bool,
+    /// This window began a run and has not offered to ask a client for it.
+    begun: bool,
     loaded: bool,
     status: String,
     /// The last few things the driving worker said it did.
@@ -274,6 +298,8 @@ impl Panel {
             advanced: false,
             removing: false,
             consulting: false,
+            delivering: false,
+            begun: false,
             loaded: false,
             status: "Reading your linked projects…".into(),
             doing: Vec::new(),
@@ -478,10 +504,17 @@ impl Panel {
                     self.details = false;
                     self.removing = false;
                     self.consulting = false;
+                    self.delivering = false;
                     self.scroll.set_offset(Default::default());
                 }
                 if opening || self.open_run() == Some(run.id.as_str()) {
                     self.status = say;
+                    if run.state != wb::RunState::Working && self.driver.is_none() && self.begun {
+                        // The next step of a new run is to ask. Show what
+                        // that sends, and wait for the owner to confirm.
+                        self.begun = false;
+                        self.consulting = offer(&run, false, self.setup.team).consult.is_some();
+                    }
                     self.run = Some(run);
                 }
             }
@@ -518,6 +551,8 @@ impl Panel {
         self.details = false;
         self.removing = false;
         self.consulting = false;
+        self.delivering = false;
+        self.begun = false;
         self.doing.clear();
         self.scroll.set_offset(Default::default());
     }
@@ -637,6 +672,33 @@ impl Panel {
                     false,
                 );
             }
+            (Tap::Deliver, Some(_), Some(Offer { deliver: true, .. })) => {
+                self.delivering = !self.delivering;
+                self.removing = false;
+            }
+            (Tap::ConfirmDeliver, Some(run), Some(Offer { deliver: true, .. }))
+                if self.delivering =>
+            {
+                self.delivering = false;
+                self.status = "Adding a branch to your repository…".into();
+                self.ask(
+                    wb::Action::Deliver {
+                        run,
+                        branch: String::new(),
+                        confirmed: true,
+                    },
+                    false,
+                );
+            }
+            (Tap::CopyMerge, Some(_), _) => {
+                if let Some(there) = self.run.as_ref().and_then(|r| r.delivered.as_ref()) {
+                    cx.write_to_clipboard(ClipboardItem::new_string(format!(
+                        "git merge {}",
+                        there.branch
+                    )));
+                    self.status = "Copied. Run it in your repository when you are ready.".into();
+                }
+            }
             (Tap::Read, ..) => self.result.focus(window, cx),
             (Tap::Accounts | Tap::Account(_) | Tap::AccountOn | Tap::AccountOff, None, _) => {
                 self.account(tap, window, cx)
@@ -661,6 +723,7 @@ impl Panel {
                 | Tap::Link
                 | Tap::Suggest
                 | Tap::LoadRunner
+                | Tap::Packages
                 | Tap::Grant,
                 None,
                 _,
@@ -703,7 +766,8 @@ impl Panel {
             policy: wb::Policy::default(),
             script,
         });
-        if self.driver.is_some() {
+        self.begun = self.driver.is_some();
+        if self.begun {
             self.goal.update(cx, |e, cx| e.set("", cx));
         }
     }
@@ -742,6 +806,8 @@ impl Panel {
                 "delete" => Tap::Remove,
                 "g" if k.modifiers.shift => Tap::ConfirmConsult,
                 "g" => Tap::Consult,
+                "p" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmDeliver,
+                "p" if self.run.is_some() => Tap::Deliver,
                 "l" if self.run.is_none() && k.modifiers.shift => Tap::Link,
                 "l" if self.run.is_none() => Tap::Linking,
                 "u" if self.run.is_none() && k.modifiers.shift => Tap::Grant,
@@ -750,6 +816,7 @@ impl Panel {
                 "b" if self.run.is_none() => Tap::Accounts,
                 "m" if k.modifiers.shift => Tap::Reviews,
                 "m" => Tap::Answers,
+                "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
                     return;
@@ -789,6 +856,7 @@ impl Panel {
                 }
                 "escape" if self.removing => Tap::Remove,
                 "escape" if self.consulting => Tap::Consult,
+                "escape" if self.delivering => Tap::Deliver,
                 "escape" if self.run.is_some() => Tap::Back,
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
                 "escape" if self.setup.linking => Tap::Linking,
@@ -904,6 +972,7 @@ mod tests {
             resume: false,
             reply: false,
             remove: false,
+            deliver: false,
             consult: None,
         };
         // Someone is working: only stop. It does not matter whose worker it is.
@@ -937,10 +1006,19 @@ mod tests {
                 offered(done, false, false),
                 Offer {
                     remove: true,
+                    deliver: done == wb::RunState::Verified,
                     ..none.clone()
                 }
             );
         }
+        // A change goes on one branch, once.
+        let mut placed = run(wb::RunState::Verified, false);
+        placed.delivered = Some(wb::Delivered {
+            branch: "formation/x".into(),
+            commit: String::new(),
+            at: 0,
+        });
+        assert!(!offer(&placed, false, setup::Team::default()).deliver);
         // A stop already asked for is not offered twice.
         let mut halting = run(wb::RunState::Working, true);
         halting.halting = true;

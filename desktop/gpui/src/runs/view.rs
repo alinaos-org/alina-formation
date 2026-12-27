@@ -249,7 +249,7 @@ impl Panel {
                     .gap_2()
                     .child(heading("Describe an improvement", 20.))
                     .child(hint(
-                        "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your repository is only read.",
+                        "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your files are only read.",
                     ))
                     .child(views::field(&self.goal, window, cx))
                     .child(self.team_row(cx))
@@ -561,6 +561,67 @@ impl Panel {
                     .child(checks(&run.table)),
             );
         }
+        if let Some(there) = &run.delivered {
+            let said = format!(
+                "The change is on branch {} in your repository, on top of the commit this run started from. Your files and current branch are as they were.",
+                there.branch
+            );
+            body = body.child(spoken(
+                card()
+                    .p_4()
+                    .gap_2()
+                    .child(heading("Ready to merge", 17.))
+                    .child(label(&said, 14., INK))
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .child(tag(format!("git merge {}", there.branch), INK))
+                            .child(button(cx, "copy-merge", "Copy", Tap::CopyMerge, false)),
+                    ),
+                "runs-delivered",
+                said.clone(),
+            ));
+        } else if offer.deliver {
+            let ask = if self.delivering {
+                let said = format!(
+                    "Add branch {} to your repository? It adds one commit on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
+                    run.branch
+                );
+                col()
+                    .gap_2()
+                    .child(spoken(
+                        div().child(label(&said, 14., WARN)),
+                        "runs-deliver-warning",
+                        said.clone(),
+                    ))
+                    .child(
+                        row().child(
+                            button(
+                                cx,
+                                "confirm-deliver",
+                                "Add the branch   Ctrl Shift P",
+                                Tap::ConfirmDeliver,
+                                true,
+                            )
+                            .aria_keyshortcuts("Control+Shift+P"),
+                        ),
+                    )
+            } else {
+                col().child(
+                    row().child(
+                        button(
+                            cx,
+                            "deliver",
+                            "Put it on a branch…   Ctrl P",
+                            Tap::Deliver,
+                            true,
+                        )
+                        .aria_keyshortcuts("Control+P"),
+                    ),
+                )
+            };
+            body = body.child(ask);
+        }
         let mut controls = row().flex_wrap().gap_2();
         if offer.stop {
             controls = controls.child(
@@ -680,6 +741,24 @@ impl Panel {
             }
             d = d.child(attempts);
         }
+        let declined: Vec<String> = bundle
+            .exchanges
+            .iter()
+            .filter(|e| !e.declined.is_empty() && e.request != "change")
+            .map(|e| {
+                format!(
+                    "{} declined the request for {}: {}",
+                    e.by, e.request, e.declined
+                )
+            })
+            .collect();
+        for (i, text) in declined.into_iter().enumerate() {
+            d = d.child(spoken(
+                div().child(label(&text, 14., WARN)),
+                gpui::SharedString::from(format!("declined-{i}")),
+                text,
+            ));
+        }
         if !bundle.opinions.is_empty() {
             let mut opinions = col()
                 .gap_1()
@@ -721,7 +800,7 @@ impl Panel {
             );
         } else {
             let about = format!(
-                "{} {} against commit {}. Digest {}. Formation has not changed your repository.",
+                "{} {} against commit {}. Digest {}.",
                 bundle.files.len(),
                 if bundle.files.len() == 1 {
                     "file"

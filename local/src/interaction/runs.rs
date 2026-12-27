@@ -1,8 +1,9 @@
-//! Three controls for the selected project's development run: read where it
-//! stands, ask it to stop and continue the checks its owner already granted.
+//! Controls for the selected project's development run: read where it stands,
+//! ask it to stop, continue the checks its owner already granted and put a
+//! verified change on a new local branch. The queue can be read and stopped.
 //! A session never starts a run, answers one, reaches a model, spends or
-//! publishes. A stop is a request. A resume is one separate worker that this
-//! session starts and never waits for.
+//! publishes. A stop is a request. A resume or a branch is one separate worker
+//! that this session starts and never waits for.
 use super::{intent::plain, library::Available, *};
 use crate::{
     bench::{self, RunState, RunView},
@@ -19,6 +20,7 @@ pub(super) enum Kind {
     Status,
     Stop,
     Resume,
+    Deliver,
 }
 
 /// The exact run its owner was shown.
@@ -37,7 +39,7 @@ pub(super) struct Control {
 /// where the run stood. Every transition adds a journal line, so any change
 /// since the card makes the confirmation stale.
 fn mark(kind: Kind, run: &RunView) -> Answer<String> {
-    let place = (kind == Kind::Resume).then(|| {
+    let place = matches!(kind, Kind::Resume | Kind::Deliver).then(|| {
         (
             run.state.code(),
             run.stage.code(),
@@ -51,6 +53,7 @@ fn mark(kind: Kind, run: &RunView) -> Answer<String> {
         Kind::Status => "status",
         Kind::Stop => "stop",
         Kind::Resume => "resume",
+        Kind::Deliver => "deliver",
     };
     Ok(snapshot::hash(
         &serde_json::to_vec(&(action, &run.id, place)).available()?,
@@ -69,12 +72,26 @@ fn stoppable(run: &RunView) -> bool {
     run.state == RunState::Working || !run.asking.is_empty()
 }
 
-/// The one request a session can send a detached worker.
-fn request(run: &str) -> Answer<Vec<u8>> {
+/// A verified change that is not on a branch yet.
+fn deliverable(run: &RunView) -> bool {
+    run.state == RunState::Verified && run.delivered.is_none()
+}
+
+/// The two requests a session can send a detached worker.
+fn request(kind: Kind, run: &str) -> Answer<Vec<u8>> {
     let mut line = serde_json::to_vec(&bench::Request {
         v: bench::VERSION,
-        action: bench::Action::Resume {
-            run: run.to_owned(),
+        action: match kind {
+            Kind::Resume => bench::Action::Resume {
+                run: run.to_owned(),
+            },
+            // The branch the card named is the one Formation picks itself.
+            Kind::Deliver => bench::Action::Deliver {
+                run: run.to_owned(),
+                branch: String::new(),
+                confirmed: true,
+            },
+            Kind::Status | Kind::Stop => return Err(Reason::Denied),
         },
     })
     .available()?;
@@ -82,12 +99,12 @@ fn request(run: &str) -> Answer<Vec<u8>> {
     Ok(line)
 }
 
-/// Start this same program as a workbench worker for one resume. It gets one
+/// Start this same program as a workbench worker for one request. It gets one
 /// request line, three variables and no descriptor of this session. It has
 /// its own process group, so it outlives the session and the session never
 /// waits for it. Its results are in the run's journal.
-fn start(run: &str) -> Answer<()> {
-    let line = request(run)?;
+fn start(kind: Kind, run: &str) -> Answer<()> {
+    let line = request(kind, run)?;
     let mut worker = Command::new(std::env::current_exe().available()?);
     worker
         .arg("--workbench")
@@ -153,13 +170,15 @@ impl Control {
             Kind::Status => {}
             Kind::Stop if run.is_some_and(stoppable) => {}
             Kind::Resume if run.is_some_and(resumable) => {}
+            Kind::Deliver if run.is_some_and(deliverable) => {}
+            Kind::Deliver if run.is_some() => return Err(Reason::Unchanged),
             Kind::Resume
                 if run
                     .is_some_and(|r| matches!(r.state, RunState::Working | RunState::Waiting)) =>
             {
                 return Err(Reason::Unchanged);
             }
-            Kind::Stop | Kind::Resume => return Ok(None),
+            Kind::Stop | Kind::Resume | Kind::Deliver => return Ok(None),
         }
         let card = prepare::run(self.kind, found.as_ref());
         // The same plain-text rule as every other card, whatever built it.
@@ -171,7 +190,7 @@ impl Control {
             }
         }
         let binding = match (self.kind, run) {
-            (Kind::Stop | Kind::Resume, Some(run)) => {
+            (Kind::Stop | Kind::Resume | Kind::Deliver, Some(run)) => {
                 let mark = mark(self.kind, run)?;
                 self.reviewed = Some(Reviewed {
                     run: run.id.clone(),
@@ -197,19 +216,43 @@ impl Control {
                     Ok(Reply::NoRun)
                 }
             }
-            Kind::Resume => {
+            kind @ (Kind::Resume | Kind::Deliver) => {
                 let now = workbench::glance(project, Some(&seen.run))
                     .available()?
                     .ok_or(Reason::Stale)?;
-                if !resumable(&now.run) || mark(Kind::Resume, &now.run)? != seen.mark {
+                let fits = if kind == Kind::Resume {
+                    resumable(&now.run)
+                } else {
+                    deliverable(&now.run)
+                };
+                if !fits || mark(kind, &now.run)? != seen.mark {
                     return Err(Reason::Stale);
                 }
                 live()?;
-                start(&seen.run)?;
-                Ok(Reply::ResumeRequested)
+                start(kind, &seen.run)?;
+                Ok(if kind == Kind::Resume {
+                    Reply::ResumeRequested
+                } else {
+                    Reply::DeliverRequested
+                })
             }
         }
     }
+}
+
+/// The queue in counts. Other projects are counted and never named. `None`
+/// when a stop has nothing to act on.
+pub(super) fn queue(project: i64, stop: bool) -> Answer<Option<(Card, Option<String>)>> {
+    let Some(q) = workbench::queue_glance(project).available()? else {
+        return Ok((!stop).then(|| (prepare::queue(None, false), None)));
+    };
+    if stop && !q.working && q.running == 0 {
+        return Ok(None);
+    }
+    Ok(Some((
+        prepare::queue(Some(&q), stop),
+        stop.then(|| "stop queue".into()),
+    )))
 }
 
 #[cfg(test)]
@@ -305,12 +348,23 @@ mod tests {
     fn the_detached_worker_gets_one_resume_line_and_nothing_else() {
         let id = "0123456789abcdef".repeat(2);
         assert_eq!(
-            request(&id).unwrap(),
+            request(Kind::Resume, &id).unwrap(),
             format!("{{\"v\":1,\"action\":{{\"action\":\"resume\",\"run\":\"{id}\"}}}}\n")
                 .into_bytes()
         );
+        let branch = String::from_utf8(request(Kind::Deliver, &id).unwrap()).unwrap();
+        assert!(branch.contains("\"confirmed\":true") && branch.contains(&id));
+        assert!(request(Kind::Stop, &id).is_err());
+        let mut done = run(RunState::Verified, Stage::Prepare);
+        assert!(deliverable(&done));
+        done.delivered = Some(bench::Delivered {
+            branch: "formation/x".into(),
+            commit: String::new(),
+            at: 1,
+        });
+        assert!(!deliverable(&done) && !deliverable(&run(RunState::Stopped, Stage::Test)));
         // Unreviewed controls cannot be confirmed.
-        for kind in [Kind::Status, Kind::Stop, Kind::Resume] {
+        for kind in [Kind::Status, Kind::Stop, Kind::Resume, Kind::Deliver] {
             let unseen = Control::new(kind).confirm(1, || Ok(()));
             assert!(matches!(unseen, Err(Reason::Stale)));
         }

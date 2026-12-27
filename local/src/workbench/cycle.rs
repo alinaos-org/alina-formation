@@ -258,6 +258,18 @@ fn drive_lock(space: &str) -> Result<Option<File>> {
 
 /// A stop request is a file beside the copy, so a driver can see it while
 /// its ledger connection is busy with a check.
+/// The same lock for a driver. A reader holds it for an instant to see if
+/// anyone drives, so a short wait tells that apart from a real driver.
+fn take(space: &str) -> Result<Option<File>> {
+    for _ in 0..20 {
+        if let Some(lock) = drive_lock(space)? {
+            return Ok(Some(lock));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    drive_lock(space)
+}
+
 fn halt_file(space: &str) -> Result<PathBuf> {
     Ok(space::dir(space)?.join("halt"))
 }
@@ -850,7 +862,7 @@ fn park(db: &mut Connection, run: &mut Run, why: &str, emit: &mut Emit) -> Resul
 /// Do deterministic work until the run needs a reply or ends.
 fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     let space = load(db, id)?.space;
-    let Some(_driver) = drive_lock(&space)? else {
+    let Some(_driver) = take(&space)? else {
         return Err(BUSY.into());
     };
     if !runner::settle(db, &space)? {
@@ -1315,7 +1327,7 @@ pub(super) fn reply(
 ) -> Result<RunView> {
     let mut run = load(db, id)?;
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         accept(db, &mut run, reply, emit)?;
@@ -1348,7 +1360,7 @@ pub(super) fn consult(
     let by = label.as_str();
     let mut run = load(db, id)?;
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         if run.script.is_some() {
@@ -1505,7 +1517,7 @@ pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<R
         return Err(FINISHED.into());
     }
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         // A stop request nobody is left to honour must not end the resume.
@@ -1547,7 +1559,7 @@ pub(super) fn deliver(
     }
     let mut run = load(db, id)?;
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         run = load(db, id)?;
@@ -1674,7 +1686,7 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
     }
     let run = load(db, id)?;
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         db.execute("DELETE FROM runs WHERE id=?", [id])?;

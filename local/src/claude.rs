@@ -10,8 +10,8 @@ use std::{
     process::{Command, Stdio},
 };
 
-const SETUP: &str = "Set up the personal Claude Code client with scripts/claude_profile.sh first";
-const LOGIN: &str = "Use scripts/claude_profile.sh login with a personal Claude subscription";
+const SETUP: &str = "Set up the personal Claude Code client with formation-claude connect first";
+const LOGIN: &str = "Use formation-claude login with a personal Claude subscription";
 const INVALID: &str = "Choose one finished, text-only Claude Code session with this exact question and no tool actions";
 
 fn directory(path: &Path) -> Result<()> {

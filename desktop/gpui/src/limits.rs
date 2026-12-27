@@ -114,6 +114,6 @@ impl Desktop {
             .child(separator())
             .child(row().flex_wrap().child(heading("Claude Code",17.)).child(spacer())
                 .child(self.button(cx,"check-claude","Check Claude Code login",false,action(ReviewAction::CheckClaude))))
-            .child(label("Use scripts/claude_profile.sh login in a separate terminal after setup. The offline check confirms the login type. Review plan and extra usage in Claude Code before asking.",14.,MUTED))
+            .child(label("Use formation-claude login in a separate terminal after setup. The offline check confirms the login type. Review plan and extra usage in Claude Code before asking.",14.,MUTED))
     }
 }

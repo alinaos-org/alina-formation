@@ -4,7 +4,7 @@ import subprocess as sp
 from pathlib import Path
 from time import sleep
 
-from bench import HOSTS, ROOT, Probe, display, host_env, process
+from bench import ROOT, Probe, display, example, host_env, process
 
 
 class Walkthrough(Probe):
@@ -186,5 +186,5 @@ if __name__ == "__main__":
             sleep(0.2)
             if pointer.poll() is not None:
                 raise RuntimeError("No test pointer")
-            with process(HOSTS["gpui"], env, log) as proc:
+            with process(example(), env, log) as proc:
                 Walkthrough(env, "gpui", proc).run()

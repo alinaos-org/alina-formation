@@ -446,6 +446,14 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         if run.simulated {
             fields.push(part("Replies", "Simulated from a recorded script"));
         }
+        // The goal is part of a branch's name, so it is held to the same rule.
+        let branch = run.delivered.as_ref().map(|d| ("Branch", &d.branch));
+        let branch = branch.or((kind == Kind::Deliver).then_some(("New branch", &run.branch)));
+        if let Some((name, branch)) = branch {
+            let safe = plain(branch, 420, true).is_ok();
+            let text = if safe { branch } else { "Named after the goal" };
+            fields.push(part(name, text));
+        }
         fields.push(part("Updated (UTC)", changed));
     }
     let (title, note) = match kind {
@@ -458,6 +466,52 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             "Resume this development run?",
             "Continues this run in its private copy with the checks you already granted, sandboxed and offline. No model, spending or publication.",
         ),
+        Kind::Deliver => (
+            "Put this change on a new branch?",
+            "Adds one commit and one branch to the linked repository on this computer. Your files, current branch and other branches stay as they are. Nothing is pushed.",
+        ),
+    };
+    Card {
+        title: title.into(),
+        fields,
+        note: note.into(),
+    }
+}
+
+/// The queue, in counts.
+pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) -> Card {
+    let Some(q) = seen.filter(|q| q.queued + q.running > 0 || q.working) else {
+        return Card {
+            title: "The queue is empty".into(),
+            fields: vec![],
+            note: "No development run is waiting its turn.".into(),
+        };
+    };
+    let count = |queued: usize, running: usize| format!("{queued} waiting, {running} running");
+    let fields = vec![
+        part(
+            "State",
+            if q.stopping {
+                "Stopping"
+            } else if q.working {
+                "Working through the queue"
+            } else {
+                "Not started"
+            },
+        ),
+        part("This project", &count(q.own_queued, q.own_running)),
+        part("All projects", &count(q.queued, q.running)),
+    ];
+    let (title, note) = if stop {
+        (
+            "Stop the queue?",
+            "Starts nothing more and asks its running runs, in every project, to stop. Waiting runs stay listed. Ask for the queue status to learn what ended.",
+        )
+    } else {
+        (
+            "Development queue",
+            "Only the desktop or a headless request can add to the queue or start it.",
+        )
     };
     Card {
         title: title.into(),
@@ -533,7 +587,7 @@ mod tests {
         ];
         stopped.simulated = true;
         let seen = glance(stopped);
-        for kind in [Kind::Status, Kind::Stop, Kind::Resume] {
+        for kind in [Kind::Status, Kind::Stop, Kind::Resume, Kind::Deliver] {
             let card = run(kind, Some(&seen));
             let all = serde_json::to_string(&card).unwrap();
             for leak in ["SECRET", "src/", "tests/", "diff --git", "model:"] {
@@ -547,7 +601,14 @@ mod tests {
                 "Stage 7 of 13, building and testing"
             );
             // A stop has the shortest review. The others show where it stands.
-            assert_eq!(card.fields.len(), if kind == Kind::Stop { 3 } else { 7 });
+            assert_eq!(
+                card.fields.len(),
+                match kind {
+                    Kind::Stop => 3,
+                    Kind::Deliver => 8,
+                    _ => 7,
+                }
+            );
             if kind != Kind::Stop {
                 assert_eq!(text(&card, "Attempts").unwrap(), "1 of 3 used");
                 assert_eq!(

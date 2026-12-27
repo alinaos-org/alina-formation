@@ -53,6 +53,15 @@ const NIX_STORE: &[&str] = &[
     "/nix/var/nix/profiles/default/bin/nix-store",
     "/usr/bin/nix-store",
 ];
+
+/// Whether a service manager for this user is there to hold a check.
+pub(super) fn contained() -> bool {
+    // SAFETY: getuid cannot fail and touches no memory.
+    let user = unsafe { libc::getuid() };
+    SCOPE.iter().any(|p| Path::new(p).exists())
+        && Path::new(&format!("/run/user/{user}/systemd/private")).exists()
+}
+
 const CGROUPS: &str = "/sys/fs/cgroup";
 /// The supervisor, the sandbox monitor and the sandbox's first process count
 /// toward the scope's task ceiling beside the check itself.
@@ -200,7 +209,7 @@ pub(super) fn save(
 
 /// Follow a program name from a search folder into the Nix store, keeping the
 /// folder that still holds an entry of that name.
-fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
+pub(super) fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
     for dir in search {
         let mut at = dir.join(name);
         for _ in 0..40 {
@@ -226,7 +235,35 @@ fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
 /// Nix which paths each program needs. Nothing is saved and nothing runs in a
 /// project.
 pub(super) fn toolchain(programs: &[String], extra: &[String]) -> Result<View> {
-    if programs.is_empty() || programs.len() > 64 || extra.len() > 64 {
+    toolchain_in(&search(), programs, extra)
+}
+
+/// The worker's own search path.
+pub(super) fn search() -> Vec<PathBuf> {
+    std::env::var_os("PATH")
+        .map(|p| {
+            std::env::split_paths(&p)
+                .filter(|d| d.is_absolute())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The computer's own Nix store program.
+pub(super) fn nix_store() -> Result<&'static str> {
+    NIX_STORE
+        .iter()
+        .find(|p| Path::new(p).is_file())
+        .copied()
+        .ok_or_else(|| "This needs Nix. No store query program was found.".into())
+}
+
+pub(super) fn toolchain_in(
+    search: &[PathBuf],
+    programs: &[String],
+    extra: &[String],
+) -> Result<View> {
+    if programs.is_empty() || programs.len() > 64 || extra.len() > 1024 {
         return Err("Name between 1 and 64 programs.".into());
     }
     if programs.iter().any(|n| {
@@ -237,17 +274,10 @@ pub(super) fn toolchain(programs: &[String], extra: &[String]) -> Result<View> {
     if !extra.iter().all(|p| store_path(p)) {
         return Err("Extra entries must be whole Nix store paths.".into());
     }
-    let search: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|p| {
-            std::env::split_paths(&p)
-                .filter(|d| d.is_absolute())
-                .collect()
-        })
-        .unwrap_or_default();
     let (mut wanted, mut path, mut missing): (Vec<String>, Vec<String>, Vec<String>) =
         (extra.to_vec(), vec![], vec![]);
     for name in programs {
-        let found = locate(&search, name).and_then(|at| {
+        let found = locate(search, name).and_then(|at| {
             let folder = at.parent()?.to_str()?.to_owned();
             let entry = folder.strip_prefix("/nix/store/")?.split('/').next()?;
             Some((format!("/nix/store/{entry}"), folder))
@@ -266,11 +296,7 @@ pub(super) fn toolchain(programs: &[String], extra: &[String]) -> Result<View> {
     wanted.dedup();
     let mut roots = vec![];
     if !wanted.is_empty() {
-        let nix = NIX_STORE
-            .iter()
-            .find(|p| Path::new(p).is_file())
-            .ok_or("This needs Nix. No store query program was found.")?;
-        let child = Command::new(nix)
+        let child = Command::new(nix_store()?)
             .env_clear()
             .env("HOME", "/var/empty")
             .args(["--query", "--requisites", "--"])
@@ -712,6 +738,9 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
         if let Some(found) = resolve(runner, name) {
             add(&["--symlink", &found, to]);
         }
+    }
+    if !runner.modules.is_empty() {
+        add(&["--symlink", &runner.modules, "/node_modules"]);
     }
     let path = runner.path.join(":");
     for (key, value) in [
