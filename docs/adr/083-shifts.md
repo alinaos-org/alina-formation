@@ -23,6 +23,16 @@ Every run so far began with a goal its owner wrote. Someone had to find each fau
 
 The ledger is now version 6, because an older Formation cannot read these policies.
 
+## Leaving one out (added 2026-12-27)
+
+[Two live trials](../49-development-workbench.md#shifts-live) gave results of which an owner might want most but not all. Until then the whole was kept or dropped, or the owner undid a commit by hand and tested the rest alone.
+
+* **The owner can take improvements out of a verified shift that is on no branch yet.** At least one stays.
+* **Git puts the others together again**, each as its own step, by the usual three-way merge. If two of them change the same lines, nothing moves and Formation names both. No model resolves a conflict, because nobody would have reviewed the outcome.
+* **Every check runs again on what is left.** If one fails, the finished work comes back as it was. The kept improvements were each reviewed, and their own changes are the same.
+* **No model is asked,** and the shift does not look for more work afterwards.
+* **It cannot be taken back once the rest passed.** The confirmation says so.
+
 ## Alternatives
 
 * **A separate engine for unattended work.** It would repeat the recovery, limits and evidence that parts already have.
@@ -31,6 +41,8 @@ The ledger is now version 6, because an older Formation cannot read these polici
 * **Letting a shift add the branch itself.** Rejected for now. The owner's confirmation is one key, and it is the point where the work reaches the repository.
 
 ## Consequences
+
+An improvement that relied on another without a test for it can lose something when the other is left out. The checks are what decides.
 
 A shift can find only what the models see in the files they choose and what a test can show. It will miss faults, and it can spend requests on improvements that are small. The review of each improvement is one model's opinion. A project whose checks are weak gets weak protection, whatever the review says.
 

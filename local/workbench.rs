@@ -201,6 +201,15 @@ pub enum Action {
     SetAside {
         project: i64,
     },
+    /// Take improvements out of a finished shift that is on no branch yet, by
+    /// their numbers. The others are put together again without them and every
+    /// check runs again. No model is asked. If that fails, nothing changes.
+    LeaveOut {
+        run: String,
+        numbers: Vec<u32>,
+        #[serde(default)]
+        confirmed: bool,
+    },
     /// Ask the checks running in this project's own copies to end, such as
     /// those `SetAside` is trying. Development runs have their own stop.
     StopChecks {

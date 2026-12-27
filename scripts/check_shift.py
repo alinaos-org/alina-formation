@@ -241,6 +241,75 @@ def test(home):
     git(source, "branch", "-D", there["branch"])
     discard(run)
 
+    # ---- The owner can take one out of the finished work and keep the rest.
+    # No model is asked, and everything that stays is checked again.
+    def drop(run, *numbers):
+        return dict(action="leave_out", run=run, numbers=list(numbers), confirmed=True)
+
+    run = begin(preapproved=False)
+    refuse(env, "once the work is finished", **drop(run, 1))
+    ask(env, **asking(run))
+    ask(env, **approve(run))
+    view = ask(env, **asking(run))
+    before = sent()
+    refuse(env, "Confirm", **{**drop(run, 2), "confirmed": False})
+    for wrong in ([], [0], [3], [1, 3]):
+        refuse(env, "by number", **drop(run, *wrong))
+    refuse(env, "Nothing would be left", **drop(run, 1, 2))
+    # Both add to the same place in one file.
+    refuse(env, "changes the same lines as improvement 1", **drop(run, 1))
+    now = look(run)
+    assert "The finished work is as it was." in now["journal"].pop()["summary"], now["journal"]
+    view.pop("updated"), now.pop("updated")
+    assert now == view, "a refusal changed the finished work"
+    view, _, say = call(env, **drop(run, 2))
+    assert view["state"] == "verified" and kept(view) == [goals["triple"]], (say, journal(run))
+    assert left(view) == {goals["quadruple"]: "You left it out of the finished work."} and "left out 1" in say, (say, left(view))
+    assert view["table"][0]["after"] == "passed" and sent() == before, "a model was asked"
+    there = ask(env, action="deliver", run=run, branch="formation/fewer", confirmed=True)["delivered"]
+    assert git(source, "show", f"{there['branch']}:src/calc.py") == GOOD
+    assert "test_quadruple" not in git(source, "ls-tree", "-r", "--name-only", there["branch"])
+    refuse(env, "already on a branch", **drop(run, 1))
+    git(source, "branch", "-D", there["branch"])
+    discard(run)
+
+    # One that others need cannot go: they fail without it, and the finished
+    # work comes back. A lost worker does not get in the way.
+    uses = cyc.TRIPLE_TEST.replace("import calc", "import more").replace("Tripling", "Quadrupling")
+    uses = uses.replace("calc.triple", "more.quadruple").replace("test_triple", "test_quadruple").replace("12", "16").replace("-3", "-4")
+    needed = {"answer": "criteria", "criteria": criteria([("unit", "fails")], tests=[write("tests/test_quadruple.py", uses)])}
+    more = "import calc\n\n\ndef quadruple(n):\n    return calc.triple(n) + n\n"
+    other = "def half(n):\n    return n / 2\n"
+    halves = {"answer": "criteria", "criteria": criteria([("unit", "fails")], tests=[write("tests/test_half.py", HALF_TEST.replace("calc", "other"))])}
+    answers(
+        survey_whole=survey("triple", "quadruple", "half"),
+        criteria_quadruple=needed,
+        change_quadruple=change(more, "Add quadruple", "src/more.py"),
+        criteria_half=halves,
+        change_half=change(other, "Add half", "src/other.py"),
+    )
+    run = begin()
+    view = ask(env, **asking(run))
+    assert len(kept(view)) == 3, journal(run)
+    before = sent()
+    refuse(env, "1 check does not pass without it, so nothing was left out", **drop(run, 1))
+    view = look(run)
+    assert view["state"] == "verified" and len(kept(view)) == 3 and not left(view), view["parts"]
+    lost = start(env, **drop(run, 1, 2))
+    wait_for(lambda: "The owner left out" in journal(run)[-1] or look(run)["stage"] != "prepare", "the improvements to be left out")
+    lost.kill()
+    lost.wait()
+    if look(run)["state"] == "working":
+        ask(env, action="resume", run=run)
+    view = look(run)
+    assert view["state"] == "verified" and kept(view) == [goals["half"]] and sent() == before, journal(run)
+    there = ask(env, action="deliver", run=run, branch="formation/half", confirmed=True)["delivered"]
+    names = git(source, "ls-tree", "-r", "--name-only", there["branch"]).split()
+    assert "src/other.py" in names and "src/more.py" not in names and "tests/test_triple.py" not in names, names
+    git(source, "branch", "-D", there["branch"])
+    discard(run)
+    answers()
+
     # ---- One that breaks a check that worked is left out, as is one the
     # reviewer rejects. The others stand, and a later look knows about both.
     answers(survey_whole=survey("half", "triple"), survey_again=survey("quadruple", "half"), review_quadruple=REJECT)
@@ -425,7 +494,7 @@ def test(home):
     assert cyc.scopes() <= scopes, "a check scope was left behind"
     print(
         "Synthetic clients found and did work by themselves: approval, two looks, improvements that stood and ones left out, "
-        "checks that must pass, useless and uncertain replies, each limit, a stop, lost workers, the queue and one branch passed."
+        "checks that must pass, one taken out of finished work, useless and uncertain replies, each limit, a stop, lost workers, the queue and one branch passed."
     )
 
 

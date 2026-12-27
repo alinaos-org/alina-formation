@@ -116,6 +116,15 @@ pub(super) struct Memo {
     pub round: usize,
     /// A shift has nothing more to look for.
     pub dry: bool,
+    /// The finished shift as it was before its owner left something out. It
+    /// comes back if the rest does not pass.
+    pub undo: Option<Box<Undo>>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Undo {
+    pub memo: Memo,
+    pub attempt: u32,
 }
 
 pub(super) struct Run {
@@ -306,7 +315,7 @@ pub(super) fn take(space: &str) -> Result<Option<File>> {
     drive_lock(space)
 }
 
-fn halt_file(space: &str) -> Result<PathBuf> {
+pub(super) fn halt_file(space: &str) -> Result<PathBuf> {
     Ok(space::dir(space)?.join("halt"))
 }
 
@@ -1512,6 +1521,13 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         output: record.map(|r| tail(&r.output, 4096)).unwrap_or_default(),
                     });
                 }
+                if !feedback.is_empty()
+                    && let Some(undo) = run.memo.undo.take()
+                {
+                    let note = parts::put_back(db, &mut run, *undo, feedback.len())?;
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                }
                 let mut standing = Standing::Failed;
                 let rejected = run
                     .memo
@@ -1632,6 +1648,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     reason: "Every frozen check passes.".into(),
                     table: run.memo.table.clone(),
                 });
+                run.memo.undo = None;
                 run.memo.kept = Some(Kept {
                     head,
                     files,

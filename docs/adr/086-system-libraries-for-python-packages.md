@@ -26,7 +26,7 @@ A compiled Python package from an index brings most of its libraries, and expect
 
 * The check's own programs see the same few libraries. They come from the same Nix closure as Python.
 * A package that needs graphics, a GPU driver or a database client still needs that library in the project's Nix development shell.
-* Only Python packages are covered. Compiled Node.js packages are not.
+* Only Python packages are covered. Compiled Node.js packages are not. (2026-12-27: vitest 5 with its compiled rolldown part [ran without this](../49-development-workbench.md#shifts-live).)
 
 ## Reversal trigger
 

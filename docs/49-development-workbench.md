@@ -79,7 +79,8 @@ A shift needs no goal. Formation looks at the project, names what is most worth 
 3. Unless you let it start by itself, it waits with its list and the reason for each. Change or remove lines, then press **Ctrl+Shift+S**. A private voice or glasses session can start the list as it stands.
 4. Each improvement gets its own frozen test, change and independent review. One that does not stand is left out with the reason. Every check that worked before must go on working.
 5. When a round is done it looks again. It ends when it finds nothing more or reaches a limit.
-6. Press **Ctrl+P** to put everything that stood on one branch, with one commit for each improvement.
+6. If you do not want one of them, [leave it out](#leave-one-improvement-out) and keep the rest.
+7. Press **Ctrl+P** to put everything that stood on one branch, with one commit for each improvement.
 
 Without a display, send `begin` or `enqueue` with a policy such as this one. `preapproved` lets it start what it finds. `minutes` 0 sets no time.
 
@@ -88,6 +89,24 @@ Without a display, send `begin` or `enqueue` with a policy such as this one. `pr
 ```
 
 ![A finished shift with what it did, what it left out and why](previews/native-runs-shift.png)
+
+### Leave one improvement out
+
+You may like three improvements and not the fourth. Before the work is on a branch, open it in the run window and press **Ctrl** with the improvement's number. Mark more if you like, then press **Ctrl+Shift+X**. Formation puts the others together again in the private copy and runs every check on them. It asks no model.
+
+![A finished shift with one improvement marked to be left out](previews/native-runs-leave-out.png)
+
+* **If the others pass**, the result holds only them. This cannot be taken back.
+* **If they do not pass without it**, nothing changes and Formation says how many checks failed.
+* **If a later improvement changes the same lines**, nothing changes and Formation names the two. Leave out both or neither.
+
+At least one has to stay. From a private voice or glasses session, say `Leave out improvement two`, or `Leave improvement two out of result one`, or choose **Leave out** beside it on the result's card. You confirm what goes and what stays. [The rules](adr/083-shifts.md#leaving-one-out-added-2026-12-27).
+
+```json
+{"v": 1, "action": "leave_out", "run": "…", "numbers": [2], "confirmed": true}
+```
+
+### Checks that must always pass
 
 `must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
 
@@ -143,6 +162,7 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
 | Ctrl Shift Enter | Add the described improvement to the queue |
+| Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it |
 | Ctrl Shift K | Copy the outside packages the suggested checks need |
 | Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
@@ -197,6 +217,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `halt`, `resume` | Stop a run at the next safe point, or continue one that stopped or lost its worker |
 | `approve` | Start the proposed parts of a larger goal, or change those that are left. Needs `confirmed` |
 | `allow` | Raise the most requests an open run may make. Needs `confirmed` |
+| `leave_out` | Take improvements out of a finished shift by number, and check the others again. Needs `confirmed` |
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
 | `ready` | Say what is set up and what a run still needs |
 | `adopt` | Create a project named after a folder and link it |
@@ -342,6 +363,21 @@ The trial also showed two things that were missing:
 * **One fix rewrote a test that was already there.** That test recorded that a nested list gives an empty result, and the fix makes it an error. The new version may well be better, but it is a choice for the library's authors. The reviewer mentioned it among its findings, and Formation's own result did not. It [does now](#when-a-change-rewrites-tests-you-already-had).
 * **The first start ended before any request.** It ran with a different `bash`, and 7 of the 4,443 tests fail there. The only granted check failed, so there was nothing to measure a change with. The owner can now [leave out tests that already fail](#leave-out-tests-that-already-fail).
 
+On the same day they worked on ipaddr.js, a JavaScript library that reads IP addresses. The published package has no tests, so ALINA added three small ones and the vitest test tool, whose compiled parts ran in the sandbox with no change to Formation. **Formation made four improvements in under 4 minutes with 18 requests.** The [record](benchmarks/2026-12-27/live-node-library.json) has every request and the patch.
+
+| Fault | Before | After |
+|---|---|---|
+| `0XC0.168.1.1`, a capital X | Read as `0.168.1.1`, silently | `192.168.1.1` |
+| `64:ff9b::192.0.2.1`, a valid IPv6 address | Rejected | Read correctly |
+| Text that is no address | An unrelated error from inside the library | The library's own error |
+| Three methods that its type file promises | Missing | Present |
+
+ALINA compared 60,000 made-up IPv6 texts with Python's own reading. The library rejected 3,840 valid addresses before and none after, and no result changed to a wrong one.
+
+Leaving out the second one shows why the checks run again. Git separates it from the others without a conflict, and then four tests fail, because the third builds on it. The other three can each go.
+
+Both trials left one question open. A shift was all or nothing, so an owner who disliked one fix could not keep the others. Now they can [leave one out](#leave-one-improvement-out).
+
 Read this with care. A few small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 
 ## Use an API account
@@ -433,7 +469,7 @@ Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) r
 | Programs | Whole Nix store paths only. No network, credentials, host home or user namespaces inside a check |
 | Ceilings | Time, memory, processes, processors and output are enforced as the check runs. Disk is polled about twice a second at apparent size |
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
-| Outside packages | Rust, Go, Python and Node.js packages already on this computer. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not. Copies are readable by every account here |
+| Outside packages | Rust, Go, Python and Node.js packages already on this computer. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
 | Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
 | Checks outside the criteria | Compared line by line on the last 64 KiB of output, only when the run tried the checks first. A line that changed for another reason also counts as new, and a fault that differs only in a number does not |
@@ -462,12 +498,12 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
-| [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
+| [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
-| [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
+| [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, one improvement left out, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |
 
 ### What the self-development demonstration shows

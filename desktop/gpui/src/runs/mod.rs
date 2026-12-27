@@ -141,6 +141,8 @@ struct Offer {
     remove: bool,
     /// A verified change that is not on a branch yet.
     deliver: bool,
+    /// Finished improvements of which some can still be left out.
+    leave: bool,
     /// Parts the owner can approve, or change after a run stopped.
     parts: bool,
     /// The run needs a model and may not ask one again until its owner
@@ -195,6 +197,11 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             .then(|| (run.policy.consults + 12).min(most)),
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
+        leave: !busy
+            && run.state == wb::RunState::Verified
+            && run.delivered.is_none()
+            && run.policy.shift.is_some()
+            && run.parts.iter().filter(|p| p.done).count() > 1,
         consult: (open && !run.simulated && left > 0)
             .then(|| Some((team.asked(at.ask.as_deref()?)?, left)))
             .flatten(),
@@ -245,6 +252,9 @@ enum Tap {
     Project(usize),
     Begin,
     Open(usize),
+    /// Mark an improvement to be left out, or keep it after all.
+    Leave(usize),
+    ConfirmLeave,
     Back,
     Stop,
     Resume,
@@ -334,6 +344,8 @@ struct Panel {
     consulting: bool,
     /// The owner asked to add a branch and has not confirmed yet.
     delivering: bool,
+    /// Improvements marked to be left out of the finished work, by number.
+    leaving: Vec<u32>,
     /// This window began a run and has not offered to ask a client for it.
     begun: bool,
     loaded: bool,
@@ -414,6 +426,7 @@ impl Panel {
             removing: false,
             consulting: false,
             delivering: false,
+            leaving: Vec::new(),
             begun: false,
             loaded: false,
             status: "Reading your linked projects…".into(),
@@ -645,6 +658,7 @@ impl Panel {
                     self.removing = false;
                     self.consulting = false;
                     self.delivering = false;
+                    self.leaving.clear();
                     self.changing = false;
                     self.scroll.set_offset(Default::default());
                 }
@@ -839,6 +853,7 @@ impl Panel {
             }
             (Tap::Deliver, Some(_), Some(Offer { deliver: true, .. })) => {
                 self.delivering = !self.delivering;
+                self.leaving.clear();
                 self.removing = false;
             }
             (Tap::ConfirmDeliver, Some(run), Some(Offer { deliver: true, .. }))
@@ -855,6 +870,37 @@ impl Panel {
                     false,
                 );
             }
+            (Tap::Leave(i), Some(_), Some(Offer { leave: true, .. })) => {
+                let parts = self.run.as_ref().map_or(&[][..], |r| &r.parts);
+                let number = i as u32 + 1;
+                self.status = "".into();
+                if self.leaving.contains(&number) {
+                    self.leaving.retain(|n| *n != number);
+                } else if parts.get(i).is_some_and(|p| p.done) {
+                    if parts.iter().filter(|p| p.done).count() == self.leaving.len() + 1 {
+                        self.status =
+                            "At least one improvement has to stay. To keep none, remove the run."
+                                .into();
+                    } else {
+                        self.leaving.push(number);
+                        self.leaving.sort_unstable();
+                    }
+                }
+                self.delivering = false;
+                self.removing = false;
+            }
+            (Tap::ConfirmLeave, Some(run), Some(Offer { leave: true, .. }))
+                if !self.leaving.is_empty() =>
+            {
+                self.status = "Checking the others again without it. No model is asked.".into();
+                let numbers = std::mem::take(&mut self.leaving);
+                self.drive(wb::Action::LeaveOut {
+                    run,
+                    numbers,
+                    confirmed: true,
+                });
+            }
+            (Tap::Leave(_) | Tap::ConfirmLeave, ..) => {}
             (Tap::CopyMerge, Some(_), _) => {
                 if let Some(there) = self.run.as_ref().and_then(|r| r.delivered.as_ref()) {
                     cx.write_to_clipboard(ClipboardItem::new_string(format!(
@@ -1090,8 +1136,14 @@ impl Panel {
                     self.goal.read(cx).focus.clone().focus(window, cx);
                     return;
                 }
+                "x" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmLeave,
                 digit @ ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
-                    Tap::Open(digit.parse::<usize>().unwrap_or(1) - 1)
+                    let at = digit.parse::<usize>().unwrap_or(1) - 1;
+                    if self.run.is_some() {
+                        Tap::Leave(at)
+                    } else {
+                        Tap::Open(at)
+                    }
                 }
                 _ => return,
             }
@@ -1126,6 +1178,12 @@ impl Panel {
                 "escape" if self.removing => Tap::Remove,
                 "escape" if self.consulting => Tap::Consult,
                 "escape" if self.delivering => Tap::Deliver,
+                "escape" if !self.leaving.is_empty() => {
+                    self.leaving.clear();
+                    self.status = "Every improvement stays.".into();
+                    cx.notify();
+                    return;
+                }
                 "escape" if self.changing => Tap::Parts,
                 "escape" if self.run.is_some() => Tap::Back,
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
@@ -1249,6 +1307,7 @@ mod tests {
             reply: false,
             remove: false,
             deliver: false,
+            leave: false,
             parts: false,
             allow: None,
             consult: None,

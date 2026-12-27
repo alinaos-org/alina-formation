@@ -23,6 +23,7 @@ mod suggest;
 
 use crate::{Result, Store, bench::*, budget, develop, meter};
 use gitbox::{Call, SOURCE};
+pub(crate) use parts::AS_IT_WAS;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::{
     fs::File,
@@ -997,6 +998,13 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             project_name(project)?;
             suggest::suggest(&db, project, prepare)
         }
+        Action::LeaveOut {
+            run,
+            numbers,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(parts::leave_out(&mut db, &run, &numbers, confirmed, emit)?),
+        }),
         Action::StopChecks { project } => {
             project_name(project)?;
             aside::stop(&db, project)

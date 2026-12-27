@@ -156,6 +156,14 @@ pub enum Intent {
     DeliverResult {
         number: u8,
     },
+    /// Propose taking one improvement out of finished work that Formation found
+    /// by itself: the project's latest run, or a result this session was
+    /// shown. Only the host can confirm it.
+    LeaveOut {
+        improvement: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        result: Option<u8>,
+    },
     /// Propose starting the parts a run suggested for its goal, as they
     /// stand. Only the host can confirm it.
     ApproveParts,
@@ -244,6 +252,9 @@ pub enum Reply {
     /// A separate worker was started to add one branch. Read the run's status
     /// for the branch it added.
     DeliverRequested,
+    /// A separate worker was started to leave one improvement out and check the
+    /// others again. Read the run's status for how it ended.
+    LeaveRequested,
     /// A separate worker was started to open the first approved part.
     ApproveRequested,
     /// A separate worker was started for work its owner had saved to repeat.
