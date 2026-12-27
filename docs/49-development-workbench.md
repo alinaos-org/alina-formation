@@ -60,6 +60,25 @@ Without a display, set `parts` in the policy to the most parts you allow. Approv
 {"v": 1, "action": {"action": "approve", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "confirmed": true}}
 ```
 
+## Let Formation find the work
+
+A shift needs no goal. Formation looks at the project, names what is most worth improving and does one improvement after another. [ADR 083](adr/083-shifts.md) records the design.
+
+1. In the run window, press **Ctrl+F**. Choose how many improvements it may try, how long it may start new ones and whether it may start without asking you. Say what to look for, or leave the field empty.
+2. Press **Ctrl+Enter** to start, or **Ctrl+Shift+Enter** to queue it. Confirm who is asked, as for any run.
+3. Unless you let it start by itself, it waits with its list and the reason for each. Change or remove lines, then press **Ctrl+Shift+S**. A private voice or glasses session can start the list as it stands.
+4. Each improvement gets its own frozen test, change and independent review. One that does not stand is left out with the reason. Every check that worked before must go on working.
+5. When a round is done it looks again. It ends when it finds nothing more or reaches a limit.
+6. Press **Ctrl+P** to put everything that stood on one branch, with one commit for each improvement.
+
+Without a display, send `begin` or `enqueue` with a policy such as this one. `preapproved` lets it start what it finds. `minutes` 0 sets no time.
+
+```json
+{"shift": {"most": 6, "minutes": 120}, "consults": 56, "preapproved": true, "must": ["tests"]}
+```
+
+`must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
+
 ## Try it with synthetic data
 
 Build the worker and the test tools from a complete checkout. The checks need Linux, the user's systemd service manager and unprivileged user namespaces. They use temporary profiles and synthetic repositories. They call no model and no network.
@@ -280,6 +299,10 @@ The reviewer rejected the first change mostly for faults it believed it saw in t
 
 No reply was cut off in these runs. What a model is told after that has only been checked with a synthetic client.
 
+### Shifts, live
+
+LIVE_SHIFTS
+
 ## Use an API account
 
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
@@ -353,6 +376,8 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
+| [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
+| [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, and a Rust library without a lock file, prepared offline and tested in the sandbox |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |

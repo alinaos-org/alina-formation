@@ -1240,7 +1240,11 @@ mod tests {
         };
         // Only the owner answers the proposal. No model or file is offered.
         let mut whole = run(wb::RunState::Waiting, false);
-        whole.policy = policy(true);
+        whole.policy = wb::Policy {
+            parts: 6,
+            consults: 48,
+            ..wb::Policy::default()
+        };
         whole.parts = vec![portion("One.", false), portion("Two.", false)];
         whole.ask = Some(Box::new(wb::Ask::Approve {
             goal: String::new(),
@@ -1297,8 +1301,6 @@ mod tests {
         assert!(!offered(&stopped).parts);
 
         assert_eq!(lines(" One. \n\n\tTwo.\n"), ["One.", "Two."]);
-        assert_eq!(policy(false), wb::Policy::default());
-        assert!(wb::validate_policy(&policy(true)).is_ok());
     }
 
     #[test]

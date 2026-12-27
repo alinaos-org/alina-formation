@@ -52,6 +52,8 @@ echo '{"v":1,"action":{"action":"ready"}}' | formation-local --workbench
 
 For a larger goal, press **Ctrl+S** before you start. A model proposes a few parts, you change or accept them with **Ctrl+Shift+S**, and each is done and checked on top of the last. See [split a larger goal](49-development-workbench.md#split-a-larger-goal).
 
+Not sure what to improve? Press **Ctrl+F** and let Formation [find the work itself](49-development-workbench.md#let-formation-find-the-work). It names what it would change and why, and does what you approve, one improvement at a time.
+
 To leave several runs going, use **Add to queue** and open the queue with **Ctrl+J**. For the headless form of every step, see [the development workbench](49-development-workbench.md). A [voice or glasses session](48-project-controls.md#development-runs) can read a run, stop or resume it, start its proposed parts, put a verified change on a branch, and read or stop the queue.
 
 ## If something does not work
