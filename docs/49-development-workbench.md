@@ -77,6 +77,8 @@ Without a display, send `begin` or `enqueue` with a policy such as this one. `pr
 {"shift": {"most": 6, "minutes": 120}, "consults": 56, "preapproved": true, "must": ["tests"]}
 ```
 
+![A finished shift with what it did, what it left out and why](previews/native-runs-shift.png)
+
 `must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
 
 ## Try it with synthetic data
@@ -301,7 +303,19 @@ No reply was cut off in these runs. What a model is told after that has only bee
 
 ### Shifts, live
 
-LIVE_SHIFTS
+On 2026-12-27 Claude Sonnet 5.6 looked for work and did it, and Claude Haiku 5.5 reviewed. Nobody told them about any fault. The [record](benchmarks/2026-12-27/live-shifts.json) has every improvement, request, journal and patch.
+
+| Project | Found and done | Requests | Time |
+|---|---|---:|---:|
+| A small Python project made for this, with three faults its README contradicts | All three, then two more on a second look. Each of three hidden tests passed | 24 | 100 seconds |
+| pico-args, Rust | Five: values out of order, two cases of text that is not UTF-8, a false match on `--`, and its lint failures | 24 | 387 seconds |
+| go-humanize, Go | Four: a number destroyed by formatting it, inexact byte counts, and wrong output for very large numbers in two places. A fifth was left out | 20 | 248 seconds |
+SELF_ROW
+The original tests of both libraries still passed on the delivered branches, in pico-args with five sets of features. ALINA read the changes and judged each fault to be real. The authors of the libraries have not seen them.
+
+The improvement left out in go-humanize is the most useful result. The model had named a fault from reading. When it had to write a test for it, it found that the fault was not there and declined.
+
+Read this with care. Three small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 
 ## Use an API account
 
@@ -332,12 +346,33 @@ Add several improvements, in one project or many, then start the queue once. [AD
 * Adding an entry sends nothing. Before you start, the window names every client the queue may ask.
 * Projects take turns. One project has one run at a time. Up to four projects can run together, and one is the default.
 * A run starts only when the computer has enough memory, processor and power for its checks. A waiting entry says what it waits for.
-* The queue continues when the window closes. After a restart of the computer, start it again.
+* The queue continues when the window closes. After a restart of the computer, start it again, or let Formation [go on by itself](#go-on-after-a-restart-and-repeat).
 * A run that needs you is marked and the queue goes on. A request whose outcome is unknown is never sent again.
 
 ```json
 {"v": 1, "action": {"action": "work_queue"}}
 ```
+
+### Go on after a restart, and repeat
+
+![A shift that repeats every night, with going on by itself turned on](previews/native-runs-repeats.png)
+
+* Press **Ctrl+Shift+H** in the queue to let this computer go on by itself. Formation adds one timer to your account's service manager. Every quarter of an hour it goes on with a queue you started and with work you repeat, and otherwise ends at once. Press the keys again to remove it. It is off until you turn it on.
+* To repeat a [shift](#let-formation-find-the-work), choose **Repeat** with **Ctrl+Shift+F** and a time of day, then press **Ctrl+Shift+Enter**. Saving it sends nothing.
+* A repeat waits until the project has a new commit since the last time. So work that you have not taken up yet is not done again. The queue says so.
+* An entry you only added still waits for you. A pause or a stop holds repeats too, until you start the queue again.
+* It runs while you are logged in. To run it before anyone logs in, turn on `loginctl enable-linger` for your account yourself.
+
+```json
+{"v": 1, "action": {"action": "repeat", "project": 1, "goal": "Find and fix what matters most.",
+  "policy": {"shift": {"most": 6, "minutes": 120}, "consults": 56, "preapproved": true},
+  "advisor": {"client": "claude", "model": "claude-sonnet-5-6"},
+  "reviewer": {"client": "claude", "model": "claude-haiku-5-5"},
+  "every": {"days": 1, "at": 120}}}
+{"v": 1, "action": {"action": "set_background", "on": true}}
+```
+
+`at` counts minutes after midnight. End a repeat with `end_repeat` and its number. [ADR 084](adr/084-going-on-alone.md) records the rules.
 
 ## Limits
 

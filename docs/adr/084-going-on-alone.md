@@ -1,6 +1,6 @@
 # ADR 084 · Go on after a restart, and repeat
 
-**2026-12-27 · Implemented in the Linux worker and the desktop · Checked with synthetic clients and a synthetic service manager. Physical evidence is in [PROJECT_STATUS](../../PROJECT_STATUS.md)**
+**2026-12-27 · Implemented in the Linux worker and the desktop · Checked with synthetic clients. Its service ran once under this computer's real service manager, on a disposable library**
 
 This changes two consequences of [ADR 079](079-run-queue.md): the queue lasted only as long as its worker, and nothing started unless the owner was there. That record named this as a reason to reconsider.
 

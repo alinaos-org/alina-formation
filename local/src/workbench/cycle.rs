@@ -1821,7 +1821,7 @@ pub(super) enum Spent {
     Poor,
     /// It said why it will not do this, for example because there is no fault.
     Declined,
-    /// A second reply was no use either.
+    /// A second reply was no use either, or the request cannot be sent.
     Useless,
     /// It left, and no whole reply came back. It may have been counted.
     Lost,
@@ -1836,6 +1836,8 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
     Ok(match tries.next_back() {
         Some(e) if e.stopped => Spent::Unsent,
         Some(e) if !e.declined.is_empty() => Spent::Declined,
+        // Nothing left, and asking again would build the same request.
+        Some(e) if e.unusable == super::consult::TOO_LARGE => Spent::Useless,
         Some(e) if e.answered && whole < 2 => Spent::Poor,
         Some(e) if e.answered => Spent::Useless,
         Some(e) if e.sent => Spent::Lost,

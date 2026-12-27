@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// person.
 const MAX_BRIEF: usize = 384 * 1024;
 const MAX_REPLY: usize = 1024 * 1024;
-const TOO_LARGE: &str = "This request is too large to send to a model. Reply yourself, or start a run with less evidence.";
+pub(super) const TOO_LARGE: &str = "This request is too large to send to a model. Reply yourself, or start a run with less evidence.";
 
 const RULES: &str = "You are answering one request from Formation, a development workbench.
 Reply with one JSON object and nothing else. No prose. No code fence.
@@ -141,13 +141,59 @@ SHAPE
     }
 }
 
+/// Leave out whole evidence files until the request fits. One the goal or the
+/// criteria name goes last, and the model's own order decides between others.
+fn fit(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
+    let mut whole = match brief(ask, last, &[]) {
+        Err(e) if e.to_string() == TOO_LARGE => ask.clone(),
+        done => return Ok((done?, vec![])),
+    };
+    let files = match whole.evidence() {
+        Some(evidence) => std::mem::take(evidence),
+        None => return Err(TOO_LARGE.into()),
+    };
+    let rest = serde_json::to_string(&whole)?;
+    let named = |f: &Excerpt| {
+        let name = f.path.rsplit('/').next().unwrap_or_default();
+        rest.contains(name)
+    };
+    let mut order: Vec<usize> = (0..files.len()).collect();
+    order.sort_by_key(|i| !named(&files[*i]));
+    // Each file is tried in turn, so a large one does not cost a small one.
+    let (mut kept, mut text) = (vec![], None);
+    for i in order {
+        kept.push(i);
+        kept.sort_unstable();
+        if let Some(evidence) = whole.evidence() {
+            *evidence = kept.iter().map(|i| files[*i].clone()).collect();
+        }
+        let unseen: Vec<String> = (0..files.len())
+            .filter(|i| !kept.contains(i))
+            .map(|i| files[i].path.clone())
+            .collect();
+        match brief(&whole, last, &unseen) {
+            Ok(fits) => text = Some((fits, unseen)),
+            Err(_) => kept.retain(|k| *k != i),
+        }
+    }
+    text.ok_or_else(|| TOO_LARGE.into())
+}
+
 /// The whole text a client receives for one request.
-fn brief(ask: &Ask, last: &str) -> Result<String> {
+fn brief(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
     if matches!(ask, Ask::Approve { .. } | Ask::Part { .. }) {
         return Err("Only the owner answers this. No model is asked.".into());
     }
+    let missing = if unseen.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "NOT SHOWN\nThe request could not hold all the evidence. These files exist and are left out: {}. Do not guess what is in them, and do not replace them.\n",
+            serde_json::to_string(unseen)?
+        )
+    };
     let brief = format!(
-        "{RULES}{}{}REQUEST\n{}",
+        "{RULES}{}{}{missing}REQUEST\n{}",
         task(ask),
         again(last),
         serde_json::to_string(ask)?
@@ -185,7 +231,7 @@ fn put(
     last: &str,
     stop: &AtomicBool,
 ) -> cycle::Outcomes {
-    let (route, brief) = match route(advisor).and_then(|r| Ok((r, brief(ask, last)?))) {
+    let (route, (brief, unseen)) = match route(advisor).and_then(|r| Ok((r, fit(ask, last)?))) {
         Ok(ready) => ready,
         Err(e) => return (Err(e.to_string()), Exchange::default()),
     };
@@ -201,6 +247,7 @@ fn put(
                 output_tokens: bill.tokens.map(|t| t.output),
                 cost: bill.cost.map(budget::usd),
                 held: bill.held.map(budget::usd),
+                unseen,
                 ..Exchange::default()
             };
             return whole(settle(text, stop), exchange);
@@ -213,6 +260,7 @@ fn put(
         input_tokens: receipt.input,
         cached_tokens: receipt.cached,
         output_tokens: receipt.output,
+        unseen,
         ..Exchange::default()
     };
     whole(settle(text, stop), exchange)
@@ -472,10 +520,10 @@ mod tests {
             },
         ];
         for ask in asks {
-            let first = brief(&ask, "").unwrap();
-            assert_eq!(first, brief(&ask, "The client failed.").unwrap());
+            let first = brief(&ask, "", &[]).unwrap();
+            assert_eq!(first, brief(&ask, "The client failed.", &[]).unwrap());
             for (last, said) in [(api::CAPPED, "cut off"), (NOT_JSON, "not one JSON")] {
-                let brief = brief(&ask, last).unwrap();
+                let brief = brief(&ask, last, &[]).unwrap();
                 let (rules, data) = brief.split_once("REQUEST\n").unwrap();
                 assert!(rules.contains("LAST TIME\n") && rules.contains(said));
                 assert!(first.ends_with(data) && !first.contains("LAST TIME"));
@@ -500,14 +548,47 @@ mod tests {
                 of: 2,
             },
         ] {
-            assert!(brief(&owners, "").is_err());
+            assert!(brief(&owners, "", &[]).is_err());
         }
         let huge = Ask::Evidence {
             goal: "g".into(),
             files: vec!["f".repeat(MAX_BRIEF)],
             truncated: false,
         };
-        assert_eq!(brief(&huge, "").unwrap_err().to_string(), TOO_LARGE);
+        assert_eq!(brief(&huge, "", &[]).unwrap_err().to_string(), TOO_LARGE);
+        assert_eq!(fit(&huge, "").unwrap_err().to_string(), TOO_LARGE);
+    }
+
+    #[test]
+    fn a_request_that_is_too_large_leaves_out_whole_files() {
+        let file = |path: &str, kib: usize| Excerpt {
+            path: path.into(),
+            text: "x".repeat(kib * 1024),
+            sha256: String::new(),
+        };
+        let ask = |evidence| Ask::Split {
+            goal: "Fix parse in src/last.rs.".into(),
+            evidence,
+            checks: vec![],
+            most: 2,
+            bounds: Bounds::default(),
+        };
+        let small = ask(vec![file("a.rs", 1), file("src/last.rs", 1)]);
+        assert_eq!(
+            fit(&small, "").unwrap(),
+            (brief(&small, "", &[]).unwrap(), vec![])
+        );
+        // The file the goal names stays, then the others in the order given.
+        let large = ask(vec![
+            file("a.rs", 150),
+            file("b.rs", 150),
+            file("c.rs", 9),
+            file("src/last.rs", 200),
+        ]);
+        let (text, unseen) = fit(&large, "").unwrap();
+        assert_eq!(unseen, ["b.rs"]);
+        assert!(text.len() <= MAX_BRIEF && text.contains("left out: [\"b.rs\"]"));
+        assert!(fit(&ask(vec![file("a.rs", 400)]), "").is_err());
     }
 
     #[test]

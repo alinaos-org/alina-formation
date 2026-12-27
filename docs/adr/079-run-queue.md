@@ -26,7 +26,7 @@ Let the owner queue development runs for several projects and start the queue on
 
 ## Consequences
 
-* The queue lasts as long as its worker. After a restart of the computer the owner starts it again.
+* The queue lasts as long as its worker. After a restart of the computer the owner starts it again. [ADR 084](084-going-on-alone.md) changed this on 2026-12-27, if the owner turns it on.
 * Room is judged when a run starts. Several large builds can still slow the computer later.
 * Queue controls are in the run window and the headless worker. Voice and glasses sessions can read the queue and, after the host confirms, stop it. They cannot start it or add to it.
 

@@ -5,7 +5,8 @@ check covers order and fairness across projects, one run for each project at a
 time, a pause, a stop that reaches running work, and a lost worker: a run that
 had nothing in flight continues, and a request whose outcome is unknown is
 never sent again. It also covers going on after a restart, work that repeats,
-and the units for the service manager, which is never asked here.
+and the units for the service manager. The service itself runs once under
+another name, on the disposable library. Nothing is installed.
 """
 
 import json
@@ -364,6 +365,33 @@ def test(home):
     if os.path.exists(manager):
         done = cyc.subprocess.run([manager, "--user", "verify", *(services / n for n in names)], capture_output=True, text=True, check=False)
         assert "formation-queue" not in done.stderr, done.stderr
+    # This computer's own service manager then runs that service under another
+    # name, on the disposable library, with a repeat that is due.
+    control = "/run/current-system/sw/bin/systemctl"
+    if os.path.exists(control):
+        assert f"XDG_DATA_HOME={data}" in service
+        ask(env, action="set_queue", previous=queue()["policy"]["revision"], paused=False, slots=1)
+        repeat()
+        due()
+        extra = "".join(f'Environment="{k}={env[k]}"\n' for k in ("HOME", "FORMATION_SYNTHETIC_ROOM", "FORMATION_SYNTHETIC_SERVICES"))
+        unit = home / f"formation-check-{os.getpid()}.service"
+        unit.write_text(service.replace("[Service]\n", "[Service]\n" + extra))
+        before, seen = sent(), {i["id"] for i in queue()["items"]}
+
+        def manage(*args):
+            return cyc.subprocess.run([control, "--user", *args], capture_output=True, text=True, timeout=90, check=True).stdout
+
+        manage("link", "--runtime", str(unit))
+        try:
+            manage("start", unit.name)
+            assert "success" in manage("show", "-p", "Result", unit.name)
+        finally:
+            manage("disable", "--runtime", unit.name)
+        [fresh] = [i for i in queue()["items"] if i["id"] not in seen]
+        assert fresh["outcome"] == "verified" and sent() == before + 3, fresh
+        assert "not-found" in manage("show", "-p", "LoadState", unit.name)
+        ask(env, action="end_repeat", repeat=queue()["repeats"][0]["id"])
+
     ask(env, action="set_background", on=False)
     assert queue()["background"] == {"on": False} and {p.name for p in services.iterdir()} == {"asked"}
 
@@ -379,7 +407,7 @@ def test(home):
         "Synthetic clients worked a queue through two projects: order, turns, one run per project, two at once, pause, waiting for "
         "power, memory and processor, "
         "stop, and a lost worker with and without a request in flight passed. Nothing uncertain was sent again. "
-        "Woken by a synthetic service manager, it went on with started work, repeated what was due and left the rest."
+        "Woken by the service, it went on with started work, repeated what was due and left the rest."
     )
 
 

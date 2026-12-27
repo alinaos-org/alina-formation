@@ -1097,6 +1097,16 @@ impl Ask {
             Self::Part { .. } => "part",
         }
     }
+    /// The project files it shows, where it shows any.
+    pub fn evidence(&mut self) -> Option<&mut Vec<Excerpt>> {
+        match self {
+            Self::Criteria { evidence, .. }
+            | Self::Change { evidence, .. }
+            | Self::Split { evidence, .. }
+            | Self::Survey { evidence, .. } => Some(evidence),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1406,6 +1416,9 @@ pub struct Exchange {
     pub request: String,
     /// The advisor asked, as recorded beside its reply.
     pub by: String,
+    /// Evidence that did not fit in the request, so the model did not see it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unseen: Vec<String>,
     /// The model the provider says answered. Empty when it never said.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub served: String,

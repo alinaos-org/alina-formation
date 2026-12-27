@@ -4,6 +4,28 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Formation finds the work itself · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com/alinaos-org/alina-formation/pull/5) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A shift needs no goal.** Formation reads a project, names what is most worth improving and does one improvement after another, each with its own test, change and independent review. What does not stand is left out with the reason. It ends when it finds nothing more or reaches a limit the owner set, and leaves one branch with one commit for each improvement. [How to use it](docs/49-development-workbench.md#let-formation-find-the-work) and [ADR 083](docs/adr/083-shifts.md).
+* **Checks that must pass.** The owner can require granted checks by name in any run. In a shift, every check that worked must go on working.
+* **It goes on after a restart, and repeats.** The owner can turn on a timer in this computer's own service manager. It goes on with a queue the owner started and with work the owner repeats. A repeat waits until the project has a new commit. [ADR 084](docs/adr/084-going-on-alone.md).
+* **The workbench ledger is now version 7.** An older Formation will not open it.
+
+| Check | Result |
+|---|---|
+| Rust tests | TESTS |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| `verify_phase_two.py`, every group, on the final package | SUITE |
+| The timer's service | Run once by this computer's real service manager, under another name and on a disposable library. Nothing was installed. A real restart was not tried |
+| Live shifts, Claude Code subscription | SHIFTS [Record](docs/benchmarks/2026-12-27/live-shifts.json) |
+| Live usage | USAGE Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** Nobody outside this project has judged what the shifts did. A repeat has not run for several nights in a row. Each improvement keeps its private copy, so a project that repeats often reaches its 100 copies and then waits. Voice and glasses sessions can start a proposed list, but cannot begin a shift or a repeat.
+
+**Next.** A report of what a night did that a voice or glasses session can read, and private copies that clear themselves.
+
 ## Checks outside the criteria · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 4](https://github.com/alinaos-org/alina-formation/pull/4) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
@@ -677,10 +699,12 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [080 Delivery and setup](docs/adr/080-delivery-and-setup.md) | Implemented in Linux preview | One new branch after confirmation. Outside packages copied from this computer. Opens on real work |
 | [081 Split goals](docs/adr/081-split-goals.md) | Implemented in Linux preview | The owner approves the parts. Each is a run on top of the last. The whole is checked and reviewed once more |
 | [082 Checks outside the criteria](docs/adr/082-checks-outside-criteria.md) | Implemented in Linux preview | Left-out checks run again after a change and show what is new. They inform and never decide |
+| [083 Shifts](docs/adr/083-shifts.md) | Implemented in Linux preview | Formation finds and does improvements within limits the owner sets. The owner confirms the branch |
+| [084 Going on alone](docs/adr/084-going-on-alone.md) | Implemented in Linux preview, off by default | A user timer goes on with started and repeated work after a restart |
 
 ## Resume here
 
-Continue the [development workbench](docs/49-development-workbench.md) on `claude/project-thread-nfcelc`. Nothing is waiting on the owner except any pull request, merge or release. Take the item under **Next** in [the latest section](#larger-goals--2026-12-26).
+Continue the [development workbench](docs/49-development-workbench.md) on `claude/project-thread-nfcelc`. Nothing is waiting on the owner except any pull request, merge or release. Take the item under **Next** in [the latest section](#formation-finds-the-work-itself--2026-12-27).
 
 Apply [F23 and N13](docs/47-monitorless-computing.md#qualification-matrix) as the [project evaluator](docs/45-persistent-projects.md#next-proof-of-usefulness) gains immutable revisions and restart recovery. Carry the same goal, status, evidence and authority to every surface. Next for [B25](docs/20-implementation-backlog.md), test a narrowly scoped, revocable client with synthetic data before allowing any sensor, playback or network integration.
 

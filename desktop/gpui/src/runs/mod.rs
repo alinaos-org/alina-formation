@@ -51,9 +51,16 @@ fn request(action: wb::Action, quiet: bool) -> io::Result<Job> {
         .arg("--workbench")
         .env_clear()
         .envs(
-            ["HOME", "XDG_DATA_HOME", "PATH"]
-                .into_iter()
-                .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
+            [
+                "HOME",
+                "XDG_DATA_HOME",
+                "XDG_CONFIG_HOME",
+                "PATH",
+                // A check's folder that stands in for the service manager.
+                "FORMATION_SYNTHETIC_SERVICES",
+            ]
+            .into_iter()
+            .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")
         // Its own process group, so closing the desktop does not end a run.
