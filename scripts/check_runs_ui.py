@@ -23,6 +23,13 @@ from check_native import Walkthrough
 
 PACKAGE = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "result").resolve()
 OUT = ROOT / "target/runs-check"
+# Already fails on the first commit, and prints one more line for each function.
+STYLE = """
+import re, sys
+found = re.findall(r"def (\\w+)", open("src/calc.py").read())
+print("\\n".join(f"{name} has no docstring" for name in found))
+sys.exit(bool(found))
+"""
 REVIEW = {"answer": "review", "verdict": "accept", "findings": ["Small and tested."]}
 
 
@@ -62,9 +69,10 @@ def run():
         "path": found["path"],
         "checks": [
             {"name": "unit", "argv": unit, "limits": fx.limits()},
-            {"name": "soak", "argv": ["python3", "-B", "-c", fx.SOAK], "cache": "kept", "limits": fx.limits(seconds=120)},
+            {"name": "style", "argv": ["python3", "-B", "-c", STYLE], "limits": fx.limits()},
         ],
     }
+    soak = {"name": "soak", "argv": ["python3", "-B", "-c", fx.SOAK], "cache": "kept", "limits": fx.limits(seconds=120)}
     scopes = fx.scopes()
     script = home / "replies.json"
     tests = [fx.write("tests/test_triple.py", fx.TRIPLE_TEST)]
@@ -377,6 +385,9 @@ def run():
                 said("Its replies are simulated.")
                 said("Check unit. Before the change: failed")
                 said("After the change: passed")
+                # A check outside the criteria shows what is new and decides nothing.
+                said("Check style. Before the change: failed. After the change: failed. It printed 1 line it did not print before. triple has no docstring")
+                said("1 check outside the criteria may be worse than before.")
                 said("Stage 13 of 13")
                 unsaid("Resume   Ctrl R")
                 shot("verified")
@@ -418,6 +429,7 @@ def run():
                 shot("list")
 
                 # A slow check holds the next run so it can be stopped from another window.
+                fx.ask(worker, action="save_runner", project=project, previous=2, runner={**runner, "checks": [runner["checks"][0], soak]})
                 script.write_text(
                     json.dumps(
                         fx.scripted(

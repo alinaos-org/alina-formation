@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{now, parts, runner, space};
+use super::{beside, now, parts, runner, space};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,8 @@ pub(super) struct Memo {
     pub summary: String,
     pub feedback: Vec<Feedback>,
     pub table: Vec<Row>,
+    /// Granted checks outside the criteria, after the change being judged.
+    pub beside: Vec<Aside>,
     pub opinions: Vec<Opinion>,
     pub authors: Vec<Author>,
     pub attempts: Vec<Attempt>,
@@ -365,6 +367,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         criteria: run.memo.criteria.map(Box::new),
         criteria_digest: run.memo.criteria_digest,
         table: run.memo.table,
+        beside: run.memo.beside,
         created: run.created,
         updated: run.updated,
     })
@@ -911,10 +914,27 @@ pub(super) fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn clear_after(table: &mut [Row]) {
-    for row in table {
+fn clear_after(memo: &mut Memo) {
+    memo.beside.clear();
+    for row in &mut memo.table {
         (row.after, row.after_millis, row.after_result) = (None, None, None);
     }
+}
+
+/// The next granted check that is outside the criteria and gave a plain
+/// result before the change under this same grant.
+fn left_out(run: &Run) -> Option<Rehearsed> {
+    let memo = &run.memo;
+    if memo.rehearsed_digest != memo.runner_digest {
+        return None;
+    }
+    let done = |name: &str| {
+        memo.table.iter().any(|r| r.check == name) || memo.beside.iter().any(|a| a.check == name)
+    };
+    memo.rehearsed
+        .iter()
+        .find(|r| matches!(r.outcome, Outcome::Passed | Outcome::Failed) && !done(&r.check))
+        .cloned()
 }
 
 enum Measured {
@@ -1206,7 +1226,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     summary: proposal.summary,
                     edits: proposal.edits,
                 };
-                clear_after(&mut run.memo.table);
+                clear_after(&mut run.memo);
                 // A worker lost after applying left the change in place.
                 let copy = space::load(db, &space)?;
                 let digest = snapshot::hash(&serde_json::to_vec(&change)?);
@@ -1268,7 +1288,16 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             }
             Stage::Evaluate => {
                 let all = passing(&run.memo.table, true) == run.memo.table.len();
-                if all && run.policy.review != ReviewRule::Off {
+                if all && let Some(seen) = left_out(&run) {
+                    let after = match measure(db, &run, &seen.check, emit)? {
+                        Measured::Done(record) => record,
+                        Measured::Halt(why) => return park(db, &mut run, &why, emit),
+                    };
+                    let aside = beside::compare(&runner::record(db, seen.result)?, &after);
+                    let note = beside::said(&aside);
+                    run.memo.beside.push(aside);
+                    note
+                } else if all && run.policy.review != ReviewRule::Off {
                     let View::Patch { patch, .. } = space::patch(db, &space)? else {
                         return Err("The patch could not be read.".into());
                     };
@@ -1286,6 +1315,17 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                                 before_result: None,
                                 after_result: None,
                                 ..row.clone()
+                            })
+                            .collect(),
+                        beside: run
+                            .memo
+                            .beside
+                            .iter()
+                            .filter(|a| a.worse())
+                            .map(|a| Aside {
+                                before_result: None,
+                                after_result: None,
+                                ..a.clone()
                             })
                             .collect(),
                         author: run.memo.author.clone(),
@@ -1339,6 +1379,8 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         detail: opinion.findings.join(" "),
                         output: String::new(),
                     });
+                    let worse = run.memo.beside.iter().filter(|a| a.worse());
+                    feedback.extend(worse.map(beside::lesson));
                 }
                 if feedback.is_empty() {
                     run.stage = Stage::Compare;
@@ -1386,7 +1428,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 // Every attempt starts from the frozen checkpoint, never from
                 // a change that did not stand.
                 space::rollback(db, &space, &run.memo.frozen)?;
-                clear_after(&mut run.memo.table);
+                clear_after(&mut run.memo);
                 if run.attempt < run.policy.attempts {
                     let request = change_request(&run)?;
                     let note = format!(
@@ -1508,7 +1550,7 @@ pub(super) fn consult(
     id: &str,
     step: i64,
     who: &Advisor,
-    ask: &mut dyn FnMut(&Ask, &AtomicBool) -> Outcomes,
+    ask: &mut dyn FnMut(&Ask, &str, &AtomicBool) -> Outcomes,
     emit: &mut Emit,
 ) -> Result<RunView> {
     let label = who.label();
@@ -1564,6 +1606,12 @@ pub(super) fn consult(
             )
             .into());
         }
+        // Why the last reply to this same request was of no use.
+        let earlier = run.memo.exchanges.iter().rev();
+        let last = earlier
+            .take_while(|e| e.step == step && !e.used)
+            .find(|e| e.sent)
+            .map_or_else(String::new, |e| e.unusable.clone());
         let did = run.stage;
         if !run.memo.consulting.is_empty() {
             let lost = format!(
@@ -1604,7 +1652,7 @@ pub(super) fn consult(
                     std::thread::sleep(Duration::from_millis(100));
                 }
             });
-            let asked = ask(&request, &stop);
+            let asked = ask(&request, &last, &stop);
             done.store(true, Ordering::Release);
             asked
         });
@@ -1650,13 +1698,18 @@ pub(super) fn consult(
                         } else {
                             "It was not valid."
                         };
+                        exchange.unusable = why.to_owned();
                         Some(format!(
                             "{by} answered, and the reply could not be used. {why}"
                         ))
                     }
                 }
             }
-            Err(why) => Some(format!("{by} gave no usable reply. {why}")),
+            Err(why) => {
+                let note = format!("{by} gave no usable reply. {why}");
+                exchange.unusable = why;
+                Some(note)
+            }
         };
         if let Some(note) = unused {
             // Nothing of an unused reply is kept. The request stays open.
@@ -1846,6 +1899,9 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         wanted.extend(attempt.table.iter().filter_map(|r| r.after_result));
     }
     wanted.extend(table.iter().filter_map(|r| r.after_result));
+    for aside in &run.memo.beside {
+        wanted.extend(aside.before_result.into_iter().chain(aside.after_result));
+    }
     let mut results: Vec<Record> = vec![];
     for id in wanted {
         if !results.iter().any(|r| r.id == id)
@@ -1873,6 +1929,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         criteria_digest: run.memo.criteria_digest,
         policy: run.policy,
         table: run.memo.table,
+        beside: run.memo.beside,
         results,
         opinions: run.memo.opinions,
         authors: run.memo.authors,

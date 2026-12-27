@@ -377,6 +377,19 @@ def test(home):
     assert git(source, "show", f"{there['branch']}:src/calc.py") == BOTH
     discard(run)
 
+    # ---- A check that already failed and no part has to pass. Each part is
+    # compared with the code it started from, and the whole with the original.
+    names = "import re,sys; f=re.findall(r'def (\\w+)',open('src/calc.py').read()); print('\\n'.join(n+' has no docstring' for n in f)); sys.exit(bool(f))"
+    style = {"name": "style", "argv": ["python3", "-B", "-c", names], "limits": small}
+    ask(env, action="save_runner", project=project, previous=1, runner={**runner, "checks": [*runner["checks"], style]})
+    view = ask(env, action="begin", project=project, goal=GOAL, policy={**policy, "rehearse": True}, script=script)
+    assert view["state"] == "verified", journal(view["id"])
+    new = [look(p["run"])["beside"][0]["added"] for p in view["parts"]] + [view["beside"][0]["added"]]
+    triple, quadruple = "triple has no docstring", "quadruple has no docstring"
+    assert new == [[triple], [quadruple], [triple, quadruple]], new
+    assert [r["check"] for r in view["table"]] == ["unit", "syntax"], view["table"]
+    discard(view["id"])
+
     # Only the branches asked for were added, and no check outlived its run.
     assert git(source, "status", "--porcelain") == "" and git(source, "rev-parse", "HEAD").strip() == first
     assert git(source, "for-each-ref", "--format=%(refname)").split() == ["refs/heads/formation/lost", "refs/heads/formation/whole", "refs/heads/main"]

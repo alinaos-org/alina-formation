@@ -294,6 +294,7 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         branch: String::new(),
         delivered: None,
         table: vec![],
+        beside: vec![],
         journal: vec![],
         parts: vec![],
         current: None,

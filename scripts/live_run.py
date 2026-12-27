@@ -204,7 +204,7 @@ def live(home, options):
         for made in [*portion.get("failed", []), portion.get("run")]:
             if made:
                 piece = formation.ask(action="evidence", run=made)["bundle"]
-                kept = ("goal", "state", "exchanges", "criteria", "table", "attempts", "opinions", "journal", "files")
+                kept = ("goal", "state", "exchanges", "criteria", "table", "beside", "attempts", "opinions", "journal", "files")
                 parts.append({"part": portion["goal"], "joined": portion["done"] and made == portion["run"]} | {k: piece[k] for k in kept if k in piece})
     branch = ""
     if view["state"] == "verified":
@@ -242,6 +242,7 @@ def live(home, options):
         "criteria": bundle["criteria"],
         "criteria_digest": bundle["criteria_digest"],
         "table": bundle["table"],
+        "beside": bundle.get("beside", []),
         "attempts": bundle["attempts"],
         "opinions": bundle["opinions"],
         "journal": bundle["journal"],

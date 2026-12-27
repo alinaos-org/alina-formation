@@ -798,7 +798,7 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
             });
         }
         if cut {
-            return Err("The answer reached the output limit before it was complete.".into());
+            return Err(crate::api::CAPPED.into());
         }
         match (msg["type"].as_str(), msg["subtype"].as_str()) {
             (Some("rate_limit_event"), _) => {

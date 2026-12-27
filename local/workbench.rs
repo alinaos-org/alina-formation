@@ -830,7 +830,7 @@ pub struct Granted {
 /// Why the last attempt did not stand. Output is untrusted text.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Feedback {
-    /// `check`, `refused` or `review`.
+    /// `check`, `refused`, `review` or `beside`.
     pub kind: String,
     pub name: String,
     pub detail: String,
@@ -856,6 +856,39 @@ pub struct Row {
     pub before_result: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after_result: Option<i64>,
+}
+
+/// A granted check the criteria leave out, before and after the change. It
+/// informs the owner and a reviewer and never decides whether a run stands.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Aside {
+    pub check: String,
+    pub before: Outcome,
+    pub after: Outcome,
+    /// Lines it printed only after the change, ignoring numbers in them.
+    /// Untrusted text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub added: Vec<String>,
+    /// How many more such lines there were.
+    #[serde(default, skip_serializing_if = "none")]
+    pub more: u32,
+    /// Only the end of an output was kept, so the comparison covers that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub partial: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_result: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_result: Option<i64>,
+}
+
+impl Aside {
+    /// The change may have made this check worse.
+    pub fn worse(&self) -> bool {
+        self.after != Outcome::Passed
+            && (self.before == Outcome::Passed
+                || self.after != Outcome::Failed
+                || !self.added.is_empty())
+    }
 }
 
 /// What a run needs from a person or a model before it can continue. A
@@ -893,6 +926,9 @@ pub enum Ask {
         criteria: Box<Criteria>,
         patch: String,
         results: Vec<Row>,
+        /// Checks outside the criteria that the change may have made worse.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        beside: Vec<Aside>,
         /// Who proposed the change. The reviewer must be someone else.
         author: String,
     },
@@ -1040,6 +1076,9 @@ pub struct RunView {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub criteria_digest: String,
     pub table: Vec<Row>,
+    /// Granted checks outside the criteria, once the others pass.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<Aside>,
     /// The branch name Formation suggests for a verified change.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub branch: String,
@@ -1147,6 +1186,9 @@ pub struct Bundle {
     pub policy: Policy,
     /// Deterministic results. These alone decide whether a run is verified.
     pub table: Vec<Row>,
+    /// Granted checks outside the criteria. They decide nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<Aside>,
     pub results: Vec<Record>,
     /// Opinions from reviewers. Recorded apart from the results.
     pub opinions: Vec<Opinion>,
@@ -1235,6 +1277,9 @@ pub struct Exchange {
     /// Why it declined, in its own words. Untrusted text.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub declined: String,
+    /// Why the reply was not used, in Formation's own words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub unusable: String,
     /// All input tokens, including those the provider read from a cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_tokens: Option<u64>,

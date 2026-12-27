@@ -15,7 +15,7 @@ Link a project to a repository, describe an improvement and let Formation carry 
 | 5 Propose | Asks for a change within policy | Reply |
 | 6 Apply | Refuses a change outside policy or the frozen criteria, or applies it as a checkpoint | Formation |
 | 7 Test | Runs every frozen check with no network under the owner's ceilings | Formation |
-| 8 Evaluate | Asks someone other than the proposer for an opinion, only when every check passes | Reply |
+| 8 Evaluate | When every check passes, runs the granted checks that the criteria left out, then asks someone other than the proposer for an opinion | Formation runs, reply judges |
 | 9 Defects | Lists failed checks and regressions, and a required reviewer's rejection | Formation |
 | 10 Correct | Returns the copy to the frozen checkpoint and asks again, up to the attempt limit | Formation |
 | 11 Compare | States the checks before and after | Formation |
@@ -26,6 +26,7 @@ A reply is a proposal. Formation decides nothing on its word.
 
 * **Checks decide.** Only the owner's granted checks can make a run verified. An opinion can block a result. It can never rescue a failed check. The evidence stores results and opinions apart.
 * **Criteria are frozen first.** They name granted checks, add tests and protect paths before any change exists. Later changes cannot touch those tests or paths. A check that is meant to measure the goal must fail on the original.
+* **Checks outside the criteria are still watched.** The criteria can leave out a granted check, for example one that already fails. Once the others pass, Formation runs it again and compares it with the code the run started from. If it now fails, or prints lines it did not print before, the window, the spoken status, the evidence and the reviewer all say so. It never decides the result. Numbers in the output are ignored, so a fault that only moved is not new.
 * **The owner's bounds hold.** Policy limits attempts, files, bytes and folders. The runner that defines the checks is pinned when the criteria freeze.
 * **Simulation is named.** A run driven by a recorded script says so in every view and spoken line.
 
@@ -188,6 +189,7 @@ A waiting run shows one request. `consult` sends that request to Codex, Claude C
 | Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one |
 | One answer or nothing | The reply must be one JSON answer. Text around it, a second answer or an unknown field refuses the whole reply |
 | Never repeated | A request that did not move the run is not sent again. `rounds` only continues after progress |
+| Says why the last reply was lost | When a reply was cut off at the output limit, or was not one JSON answer, the next request for the same thing says so |
 | A proposal like any other | Formation checks the answer against your policy and measures it with your checks. A model cannot verify anything |
 | Review by someone else | The client and model that proposed a change cannot review it. Name a `reviewer`, or the run waits at the review |
 | Who answered | The record marks replies Formation obtained itself. A typed reply carries only the name its sender gave |
@@ -263,7 +265,20 @@ What the runs changed:
 
 While these were checked, one recovery check failed under load. A Git command killed together with its worker could leave a lock file in the private copy, and that run could then never resume. Formation now clears such a file, and [`check_cycle.py`](../scripts/check_cycle.py) covers it.
 
-Read this with care too. Three libraries are few, ALINA chose them and wrote the goals and hidden tests, and all are well known, so the models may have seen their code in training. A check that already fails, such as lint here, protects nothing: new lint faults in a change would not be noticed.
+Read this with care too. Three libraries are few, ALINA chose them and wrote the goals and hidden tests, and all are well known, so the models may have seen their code in training. A check that already fails, such as lint here, protects nothing: new lint faults in a change were not noticed in these runs. Formation has [shown them since](#how-a-run-works).
+
+### Checks outside the criteria, live
+
+Later on 2026-12-27 the two Rust goals above were run again, after Formation learned to [watch the checks that the criteria leave out](adr/082-checks-outside-criteria.md). Both libraries already fail lint and format. **Both goals were verified, and both branches passed the hidden test.** The [record](benchmarks/2026-12-27/live-checks-outside-criteria.json) has every request, journal and patch.
+
+| Goal | What the left-out checks showed | Result |
+|---|---|---|
+| pico-args | The first change passed its tests, and the format check printed 22 new lines. The reviewer rejected it. The second change added none | Verified on the second attempt. 6 requests, 99 seconds |
+| roxmltree | No new line in any of the 3 parts or the whole | Verified in 3 parts. 15 requests, 369 seconds |
+
+The reviewer rejected the first change mostly for faults it believed it saw in the code, and some of those findings were wrong. It mentioned the format as well. So this shows that the comparison works on real output without false alarms here. It does not show that a reviewer weighs it well. A lint tool that stops at its first failing file can also hide a new fault behind an old one.
+
+No reply was cut off in these runs. What a model is told after that has only been checked with a synthetic client.
 
 ## Use an API account
 
@@ -312,13 +327,14 @@ Add several improvements, in one project or many, then start the queue once. [AD
 | Outside packages | Rust, Go, Python and Node.js packages already on this computer. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Some compiled Python packages need system libraries the sandbox lacks. Copies are readable by every account here |
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
 | Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
+| Checks outside the criteria | Compared line by line on the last 64 KiB of output, only when the run tried the checks first. A line that changed for another reason also counts as new, and a fault that differs only in a number does not |
 | Evidence | Up to 24 files and 512 KiB of text per run |
 | Parts | Up to eight for one goal, one at a time and in order. A model proposes them once |
 | Runs | 1 to 8 attempts. One worker drives a run. A stop reaches a running check within about two seconds |
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
-| Models | [Nineteen live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
+| Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
 | Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
@@ -331,7 +347,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 |---|---|
 | [`check_workbench.py`](../scripts/check_workbench.py) | Link, copy, structured change, stale and concurrent writers, rollback, patch export reproduced by independent Git, restart, removal, hooks and configured commands never run |
 | [`check_runner.py`](../scripts/check_runner.py) | Pass and fail, isolation facts from inside a check, time, memory, process, output and disk ceilings, hidden folders, fresh and kept caches, stop including a detached child, a killed worker, refusal with no service manager |
-| [`check_cycle.py`](../scripts/check_cycle.py) | A scripted run through all thirteen stages with recovery from a wrong change and a change to a frozen test, a run answered step by step with a killed worker and a stopped check, refusals outside policy, review rules, a changed runner, removal |
+| [`check_cycle.py`](../scripts/check_cycle.py) | A scripted run through all thirteen stages with recovery from a wrong change and a change to a frozen test, a run answered step by step with a killed worker and a stopped check, refusals outside policy, review rules, a changed runner, checks outside the criteria, removal |
 | [`check_runs_ui.py`](../scripts/check_runs_ui.py) | The packaged window on a private display, by keyboard and through an isolated accessibility bus: a run that waits honestly, removal with two keys, a verified run, details, a run that outlives its window, stop from a second window and resume |
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |

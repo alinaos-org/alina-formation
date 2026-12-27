@@ -160,6 +160,52 @@ fn checks(table: &[wb::Row]) -> Div {
     list
 }
 
+/// Granted checks the criteria left out, with what they printed only after
+/// the change. A reader hears the same lines.
+fn beside(asides: &[wb::Aside]) -> Div {
+    let mut list = col().gap_2();
+    for a in asides {
+        let (before, before_color) = outcome(Some(a.before), None);
+        let (after, after_color) = outcome(Some(a.after), None);
+        let new = a.added.len() + a.more as usize;
+        let mut said = match (a.worse(), new) {
+            (false, _) => "No worse than before.".to_owned(),
+            (true, 0) => "Worse than before.".to_owned(),
+            (true, 1) => "It printed 1 line it did not print before.".to_owned(),
+            (true, n) => format!("It printed {n} lines it did not print before."),
+        };
+        if a.partial {
+            said.push_str(" Only the end of its output was compared.");
+        }
+        let mut item = col()
+            .id(gpui::SharedString::from(format!("beside-{}", a.check)))
+            .role(Role::ListItem)
+            .aria_label(format!(
+                "Check {}. Before the change: {before}. After the change: {after}. {said} {}",
+                a.check,
+                a.added.join(". ")
+            ))
+            .gap_1()
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap_3()
+                    .child(label(&a.check, 14., INK).w(px(170.)).truncate())
+                    .child(label(format!("Before: {before}"), 14., before_color).w(px(230.)))
+                    .child(label(format!("After: {after}"), 14., after_color).w(px(230.))),
+            )
+            .child(label(&said, 14., if a.worse() { WARN } else { MUTED }));
+        for line in &a.added {
+            item = item.child(label(line, 13., MUTED));
+        }
+        if a.more > 0 {
+            item = item.child(hint(format!("And {} more.", a.more)));
+        }
+        list = list.child(item);
+    }
+    list
+}
+
 impl Panel {
     fn status_line(&self) -> Stateful<Div> {
         label(&self.status, 15., INK)
@@ -682,6 +728,17 @@ impl Panel {
                         "Formation ran these itself with no network. Only they can verify a run.",
                     ))
                     .child(checks(&run.table)),
+            );
+        }
+        if !run.beside.is_empty() {
+            body = body.child(
+                col()
+                    .gap_2()
+                    .child(heading("Outside the criteria", 17.))
+                    .child(hint(
+                        "These checks do not decide the result. Look at any that may be worse. Numbers in their output are ignored.",
+                    ))
+                    .child(beside(&run.beside)),
             );
         }
         if let Some(there) = &run.delivered {

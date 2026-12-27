@@ -378,10 +378,23 @@ def test(home):
     began = time.monotonic()
     after, _, _ = consult(view["id"], view["step"], rounds=4)
     (profile / "claude/long").unlink()
+    assert "LAST TIME" not in sent("claude")[-1]
     assert after["state"] == "waiting" and after["consults"] == 1 and time.monotonic() - began < 40, after
     assert "reached the output limit" in journal(view["id"])[-1], journal(view["id"])
     [cut] = exchanges(view["id"])
     assert (cut["sent"], cut["used"], cut["output_tokens"]) == (True, False, 32000), cut
+    assert cut["unusable"] == "The answer reached the output limit before it was complete.", cut
+    # Asking again tells the model why, and only for that same request.
+    after, _, _ = consult(view["id"], view["step"])
+    assert after["ask"]["ask"] == "criteria", after
+    rules, payload = sent("claude")[-1].split("REQUEST\n")
+    assert "LAST TIME\n" in rules and "was cut off" in rules and json.loads(payload) == view["ask"], rules
+    answers("claude", "Sure.")
+    consult(view["id"], after["step"])
+    assert "LAST TIME" not in sent("claude")[-1]
+    answers("claude", TRIPLE)
+    consult(view["id"], after["step"])
+    assert "was not one JSON answer" in sent("claude")[-1].split("REQUEST\n")[0]
     ask(env, action="discard", run=view["id"], confirmed=True)
 
     # Nothing private of the clients' reached a run, and the linked
