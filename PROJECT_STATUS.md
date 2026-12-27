@@ -17,9 +17,9 @@ Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com
 
 | Check | Result |
 |---|---|
-| Rust tests | TESTS |
+| Rust tests | Worker 141, desktop 65, 0 failed |
 | Clippy with warnings denied, rustfmt | Clean for both |
-| `verify_phase_two.py`, every group, on the final package | SUITE |
+| `verify_phase_two.py`, every group, on the final package | 119 passed. Two of them first failed because the checks were out of date. They were corrected and run again alone. The worker checks ran on the package before the last change to the window, with the same worker program |
 | The timer's service | Run once by this computer's real service manager, under another name and on a disposable library. Nothing was installed. A real restart was not tried |
 | Live shifts, Claude Code subscription | Five. Four verified, with 17 improvements done and one rightly left out. Three of the 17 are faults in Formation's own worker, now fixed here. The first shift on that worker stopped on a request that was too large. [Record](docs/benchmarks/2026-12-27/live-shifts.json) |
 | Live usage | Sonnet 5.6: 69 requests, 2,128,628 input and 156,009 output tokens. Haiku 5.5: 18 requests, 124,381 and 30,606. Included in the subscription, with usage credits off. No API call was made |
