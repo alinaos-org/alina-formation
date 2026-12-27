@@ -67,8 +67,8 @@ impl Desktop {
                             this.start.needs = needs;
                             this.start.said = said;
                         }
-                        Ok((said, wb::View::Queue { items, .. })) => {
-                            this.start.queue = if items.is_empty() {
+                        Ok((said, wb::View::Queue { items, repeats, .. })) => {
+                            this.start.queue = if items.is_empty() && repeats.is_empty() {
                                 String::new()
                             } else {
                                 said

@@ -4,7 +4,8 @@ Every client is a synthetic script. No model, account or network is used. The
 check covers order and fairness across projects, one run for each project at a
 time, a pause, a stop that reaches running work, and a lost worker: a run that
 had nothing in flight continues, and a request whose outcome is unknown is
-never sent again.
+never sent again. It also covers going on after a restart, work that repeats,
+and the units for the service manager, which is never asked here.
 """
 
 import json
@@ -251,9 +252,124 @@ def test(home):
     assert item(slow)["state"] == "done" and item(slow)["outcome"] == "verified", item(slow)
     assert item(slow)["run"] == opened["id"] and sent() == before + 3
 
+    # ---- A start outlives its worker. Woken by the service manager, Formation
+    # goes on with what the owner started and leaves what only waits.
+    services = home / "services"
+    env["FORMATION_SYNTHETIC_SERVICES"] = str(services)
+    for entry in queue()["items"]:
+        ask(env, action="dequeue", item=entry["id"])
+    assert queue()["background"] == {"on": False} and queue()["repeats"] == []
+
+    def attend():
+        return drained(start(env, action="attend"))[1]
+
+    before = sent()
+    waits = max(i["id"] for i in add(one)["items"])
+    attend()
+    assert item(waits)["state"] == "queued" and sent() == before, "an entry nobody started was run"
+    later = max(i["id"] for i in add(one)["items"])
+    report(percent=12)
+    worker = work()
+    wait_for(lambda: "12 percent" in item(waits).get("note", ""), "the started queue to wait for power")
+    worker.send_signal(signal.SIGKILL)
+    worker.wait()
+    report()
+    attend()
+    assert [item(n)["outcome"] for n in (waits, later)] == ["verified"] * 2 and sent() == before + 6, queue()["items"]
+    # That start is finished, so the next entry waits for its owner again.
+    waits = max(i["id"] for i in add(one)["items"])
+    attend()
+    assert item(waits)["state"] == "queued" and sent() == before + 6
+    # A stop is not undone by the next look.
+    ask(env, action="stop_queue")
+    attend()
+    assert item(waits)["state"] == "queued" and sent() == before + 6
+    for entry in queue()["items"]:
+        ask(env, action="dequeue", item=entry["id"])
+    ask(env, action="set_queue", previous=queue()["policy"]["revision"], paused=False, slots=1)
+
+    # ---- Work that repeats joins the queue when it is due, and only then.
+    def repeat(ok=None, **more):
+        action = dict(
+            action="repeat",
+            project=two,
+            goal=GOAL,
+            policy={"consults": 6},
+            advisor={"client": "claude"},
+            reviewer={"client": "codex"},
+            every={"days": 1, "at": 120},
+        )
+        action.update(more)
+        return refuse(env, ok, **action) if ok else ask(env, **action)
+
+    def due(now=True):
+        """The one repeat, made due as if its time had come."""
+        with sqlite3.connect(profile / "workbench.sqlite3") as db:
+            if now:
+                db.execute("UPDATE repeats SET due=1")
+        return queue()["repeats"][0]
+
+    repeat("every 1 to 30 days", every={"days": 0, "at": 0})
+    repeat("at a time of day", every={"days": 1, "at": 1440})
+    repeat("cannot review its own change", reviewer={"client": "claude"})
+    repeat("Save a runner", project=bare)
+    [made] = repeat()["repeats"]
+    assert time.time() < made["due"] <= time.time() + 25 * 3600 and time.localtime(made["due"])[3:5] == (2, 0), made
+    assert "does not start until you let Formation go on by itself" in cyc.call(env, action="queue")[2]
+    before = sent()
+    attend()
+    assert queue()["items"] == [] and sent() == before
+    due()
+    say = attend()
+    [entry] = queue()["items"]
+    assert entry["outcome"] == "verified" and sent() == before + 3, (entry, say)
+    assert due(False)["due"] > time.time() and "note" not in due(False)
+    # Nobody took that up, so the same work is not done again.
+    due()
+    attend()
+    assert due(False)["note"].startswith("It waits for a new commit.") and sent() == before + 3, due(False)
+    assert len(queue()["items"]) == 1 and due(False)["due"] == 1
+    # A new commit is enough. Its owner merged something, or wrote it.
+    (sources[1] / "note.txt").write_text("More.\n")
+    git(sources[1], "add", "-A")
+    git(sources[1], "commit", "-q", "-m", "Second")
+    attend()
+    assert [i["outcome"] for i in queue()["items"]] == ["verified"] * 2 and sent() == before + 6, queue()["items"]
+    # A pause holds repeats as well, and ending one ends it.
+    due()
+    ask(env, action="stop_queue")
+    attend()
+    assert sent() == before + 6 and due(False)["due"] == 1
+    assert ask(env, action="end_repeat", repeat=made["id"])["repeats"] == []
+    refuse(env, "no longer listed", action="end_repeat", repeat=made["id"])
+
+    # ---- The service manager is asked to wake it, only by its owner, and the
+    # two files say exactly what runs. Here nothing is installed or started.
+    asked = services / "asked"
+    names = {"formation-queue.service", "formation-queue.timer"}
+    assert not services.exists()
+    services.mkdir()
+    (services / "formation-queue.timer").write_text("[Timer]\n")
+    refuse(env, "Formation left it alone", action="set_background", on=True)
+    assert (services / "formation-queue.timer").read_text() == "[Timer]\n" and not asked.exists()
+    assert "Formation left it alone" in queue()["background"]["note"]
+    (services / "formation-queue.timer").unlink()
+    ask(env, action="set_background", on=True)
+    assert queue()["background"] == {"on": True} and "goes on after a restart" in cyc.call(env, action="queue")[2]
+    assert {p.name for p in services.iterdir()} == names | {"asked"}
+    assert asked.read_text() == "daemon-reload\nenable --now formation-queue.timer\n"
+    service = (services / "formation-queue.service").read_text()
+    assert f"XDG_DATA_HOME={data}" in service and "--workbench" in service, service
+    manager = "/run/current-system/sw/bin/systemd-analyze"
+    if os.path.exists(manager):
+        done = cyc.subprocess.run([manager, "--user", "verify", *(services / n for n in names)], capture_output=True, text=True, check=False)
+        assert "formation-queue" not in done.stderr, done.stderr
+    ask(env, action="set_background", on=False)
+    assert queue()["background"] == {"on": False} and {p.name for p in services.iterdir()} == {"asked"}
+
     # The linked repositories were only read and no check outlived its run.
-    for source in sources:
-        assert git(source, "status", "--porcelain") == "" and git(source, "rev-list", "--count", "HEAD").strip() == "1"
+    for source, commits in zip(sources, "121", strict=True):
+        assert git(source, "status", "--porcelain") == "" and git(source, "rev-list", "--count", "HEAD").strip() == commits
     deadline = time.monotonic() + 5
     while cyc.scopes() - scopes and time.monotonic() < deadline:
         time.sleep(0.1)
@@ -262,7 +378,8 @@ def test(home):
     print(
         "Synthetic clients worked a queue through two projects: order, turns, one run per project, two at once, pause, waiting for "
         "power, memory and processor, "
-        "stop, and a lost worker with and without a request in flight passed. Nothing uncertain was sent again."
+        "stop, and a lost worker with and without a request in flight passed. Nothing uncertain was sent again. "
+        "Woken by a synthetic service manager, it went on with started work, repeated what was due and left the rest."
     )
 
 

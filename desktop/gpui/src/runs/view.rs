@@ -418,7 +418,11 @@ impl Panel {
                                 button(
                                     cx,
                                     "enqueue",
-                                    "Add to queue   Ctrl Shift Enter",
+                                    if self.plan.every().is_some() {
+                                        "Repeat it   Ctrl Shift Enter"
+                                    } else {
+                                        "Add to queue   Ctrl Shift Enter"
+                                    },
                                     Tap::Enqueue,
                                     false,
                                 )

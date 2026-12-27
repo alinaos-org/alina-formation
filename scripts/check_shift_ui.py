@@ -87,12 +87,17 @@ def run():
         return fx.ask(worker, action="run", run=brief["id"])
 
     addr, bus = accessibility_bus()
+    # The window's own units go to a folder. This computer's service manager is
+    # never asked.
+    services = home / "services"
+    services.mkdir()
+    worker["FORMATION_SYNTHETIC_SERVICES"] = str(services)
     with (
         (OUT / "session.log").open("w") as log,
         display(log) as seat,
         process([TOOLS / "libexec/at-spi2-registryd"], dict(seat, AT_SPI_BUS_ADDRESS=addr), log),
     ):
-        env = host_env(seat, "gpui", home / "profile")
+        env = host_env(seat, "gpui", home / "profile") | {"FORMATION_SYNTHETIC_SERVICES": str(services)}
 
         def names():
             try:
@@ -162,11 +167,32 @@ def run():
             assert fx.git(source, "show", f"{added}:src/calc.py") == fx.GOOD
             assert fx.git(source, "rev-list", "--count", f"{first}..{added}").strip() == "1"
 
+            # The same shift again, every night. Saving it starts nothing, and
+            # nothing goes on by itself until the owner says so.
+            p.press("Escape")
+            said("Find the work itself: on   Ctrl F")
+            shifted("f")
+            said("It repeats every day at 02:00, once the project has a new commit.")
+            shifted("Return")
+            said("Repeats every day at 02:00. Calculator: " + GOAL)
+            said("Go on by itself: off   Ctrl Shift H")
+            said("What repeats would send each project's text to Claude Code")
+            listed = lambda: fx.ask(worker, action="queue")
+            assert len(listed()["repeats"]) == 1 and listed()["items"] == [] and not list(services.iterdir())
+            shifted("h")
+            said("Go on by itself: on   Ctrl Shift H")
+            assert listed()["background"] == {"on": True}
+            shot("repeats")
+            shifted("h")
+            said("Go on by itself: off   Ctrl Shift H")
+            assert [f.name for f in services.iterdir()] == ["asked"]
+
     assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
     assert fx.scopes() <= scopes, "a check scope was left behind"
     print(
         "The run window let Formation find the work by keyboard: the limits, what it found and why, the second key that starts it, "
-        "what stood, what was left out and one branch. What it said matched the headless worker."
+        "what stood, what was left out and one branch. It then repeated the shift every night and turned going on by itself on and off "
+        "with a synthetic service manager. What it said matched the headless worker."
     )
 
 

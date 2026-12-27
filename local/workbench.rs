@@ -339,6 +339,30 @@ pub enum Action {
     WorkQueue,
     /// Pause the queue and ask every run it started to stop.
     StopQueue,
+    /// Add work that repeats. Saving it sends nothing. Each time it is due it
+    /// joins the queue by itself, unless the project is as it was last time.
+    Repeat {
+        project: i64,
+        goal: String,
+        policy: Policy,
+        advisor: Advisor,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reviewer: Option<Advisor>,
+        every: Every,
+    },
+    /// Take repeated work off the list. What it already made stays.
+    EndRepeat {
+        repeat: i64,
+    },
+    /// Let this computer's service manager wake Formation for work the owner
+    /// already started or repeats, or stop that. Only a trusted host sends
+    /// this, after the owner read whom the listed work may ask.
+    SetBackground {
+        on: bool,
+    },
+    /// What the service manager asks for. It queues repeated work that is due
+    /// and goes on with what the owner started. Usually it finds nothing.
+    Attend,
     /// What each advisor's requests came to in this project, and which one
     /// the results favour, if any. A proposal only.
     Scorecard {
@@ -464,6 +488,57 @@ pub struct QueuePolicy {
     pub revision: i64,
     pub paused: bool,
     pub slots: u32,
+}
+
+/// When work repeats: every so many days at a time on this computer's clock.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Every {
+    pub days: u32,
+    /// Minutes after midnight.
+    pub at: u32,
+}
+
+pub const MAX_EVERY_DAYS: u32 = 30;
+
+impl Every {
+    pub fn valid(self) -> bool {
+        (1..=MAX_EVERY_DAYS).contains(&self.days) && self.at < 24 * 60
+    }
+    pub fn say(self) -> String {
+        let time = format!("{:02}:{:02}", self.at / 60, self.at % 60);
+        match self.days {
+            1 => format!("every day at {time}"),
+            7 => format!("every week at {time}"),
+            n => format!("every {n} days at {time}"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Repeated {
+    pub id: i64,
+    pub project: i64,
+    pub name: String,
+    pub goal: String,
+    pub policy: Policy,
+    pub advisor: Advisor,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reviewer: Option<Advisor>,
+    pub every: Every,
+    /// When it is next due, in seconds since 1970.
+    pub due: i64,
+    /// Why it did not start when it was last due, in plain words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+}
+
+/// Whether work goes on when no window is open and after a restart.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Background {
+    pub on: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 /// One advisor's results in one project. Only requests Formation sent itself.
@@ -1688,6 +1763,11 @@ pub enum View {
         policy: QueuePolicy,
         /// A worker is taking entries now.
         working: bool,
+        /// Work that repeats, and whether anything runs without a window.
+        #[serde(default)]
+        repeats: Vec<Repeated>,
+        #[serde(default)]
+        background: Background,
     },
     Scorecard {
         project: i64,

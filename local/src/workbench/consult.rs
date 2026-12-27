@@ -347,8 +347,12 @@ pub(super) fn run(
             }
             match cycle::spent(db, &asked, step)? {
                 Spent::Poor => {}
-                Spent::Useless if asked == id => parts::enough(db, id, emit)?,
+                Spent::Useless | Spent::Declined if asked == id => parts::enough(db, id, emit)?,
                 Spent::Useless => parts::give_up(db, &asked, parts::USELESS, emit)?,
+                Spent::Declined => {
+                    let why = parts::declined(db, &asked)?;
+                    parts::give_up(db, &asked, &why, emit)?;
+                }
                 // Two in a row say the route is broken, not the improvement.
                 Spent::Lost if asked != id && !parts::lost_last(db, id)? => {
                     parts::give_up(db, &asked, parts::LOST, emit)?;

@@ -4,6 +4,9 @@ use super::{view::hint, *};
 
 const MOST: [u32; 5] = [3, 6, 12, 18, 24];
 const MINUTES: [u32; 5] = [60, 120, 240, 480, 0];
+/// Days between repeats. 0 does not repeat.
+const EVERY: [u32; 3] = [0, 1, 7];
+const HOURS: [u32; 6] = [2, 6, 9, 12, 18, 22];
 const LOOK_FOR: &str = "Find and fix what matters most in this project.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,6 +19,8 @@ pub(super) struct Plan {
     minutes: u32,
     /// It starts what it finds without asking first.
     alone: bool,
+    days: u32,
+    hour: u32,
     /// The granted checks of the chosen project, and which the owner requires.
     must: Vec<(String, bool)>,
 }
@@ -28,6 +33,8 @@ impl Default for Plan {
             most: 6,
             minutes: 120,
             alone: false,
+            days: 0,
+            hour: HOURS[0],
             must: vec![],
         }
     }
@@ -73,6 +80,14 @@ impl Plan {
         } else {
             policy
         }
+    }
+
+    /// When it repeats, if it does.
+    pub(super) fn every(&self) -> Option<wb::Every> {
+        (self.find && self.days > 0).then_some(wb::Every {
+            days: self.days,
+            at: self.hour * 60,
+        })
     }
 
     /// Enough to look, make each improvement and correct some of them.
@@ -141,6 +156,14 @@ impl Plan {
                 self.alone = !self.alone;
                 self.said()
             }
+            Tap::Every => {
+                self.days = next(&EVERY, self.days);
+                self.said()
+            }
+            Tap::Hour => {
+                self.hour = next(&HOURS, self.hour);
+                self.said()
+            }
             Tap::Must(i) => match self.must.get_mut(i) {
                 Some((name, on)) => {
                     *on = !*on;
@@ -158,7 +181,7 @@ impl Plan {
 
     fn said(&self) -> String {
         format!(
-            "It tries up to {} improvements{} and makes at most {} model requests. {}",
+            "It tries up to {} improvements{} and makes at most {} model requests. {}{}",
             self.most,
             match self.minutes {
                 0 => String::new(),
@@ -169,7 +192,11 @@ impl Plan {
                 "It starts what it finds without asking you."
             } else {
                 "You approve what it finds before anything is written."
-            }
+            },
+            self.every().map_or_else(String::new, |e| format!(
+                " It repeats {}, once the project has a new commit.",
+                e.say()
+            ))
         )
     }
 }
@@ -243,7 +270,30 @@ impl Panel {
                                 format!("Start without asking me: {}", on(plan.alone)),
                                 Tap::Alone,
                                 plan.alone,
-                            )),
+                            ))
+                            .child(
+                                view::button(
+                                    cx,
+                                    "every",
+                                    match plan.days {
+                                        0 => "Repeat: no   Ctrl Shift F",
+                                        1 => "Repeat: every day   Ctrl Shift F",
+                                        _ => "Repeat: every week   Ctrl Shift F",
+                                    },
+                                    Tap::Every,
+                                    plan.days > 0,
+                                )
+                                .aria_keyshortcuts("Control+Shift+F"),
+                            )
+                            .children((plan.days > 0).then(|| {
+                                view::button(
+                                    cx,
+                                    "hour",
+                                    format!("At {:02}:00", plan.hour),
+                                    Tap::Hour,
+                                    false,
+                                )
+                            })),
                     )
                     .child(view::spoken(
                         div().child(label(&said, 13., MUTED)),
@@ -313,5 +363,14 @@ mod tests {
             }
             plan.tap(Tap::Most);
         }
+        assert_eq!(plan.every(), None);
+        plan.tap(Tap::Every);
+        for _ in HOURS {
+            assert!(plan.every().unwrap().valid());
+            plan.tap(Tap::Hour);
+        }
+        // Only a shift repeats from here.
+        plan.tap(Tap::Find);
+        assert_eq!(plan.every(), None);
     }
 }

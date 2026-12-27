@@ -268,6 +268,8 @@ enum Tap {
     Most,
     Minutes,
     Alone,
+    Every,
+    Hour,
     Must(usize),
     Parts,
     StartParts,
@@ -283,6 +285,8 @@ enum Tap {
     StopQueue,
     Slots,
     Dequeue(usize),
+    EndRepeat(usize),
+    Background,
 }
 
 struct Panel {
@@ -629,7 +633,13 @@ impl Panel {
                 items,
                 policy,
                 working,
-            } => self.queued(say, items, policy, working, quiet, cx),
+                repeats,
+                background,
+            } => {
+                self.lines.repeats = repeats;
+                self.lines.background = background;
+                self.queued(say, items, policy, working, quiet, cx)
+            }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 self.bundle = Some(bundle);
@@ -810,7 +820,14 @@ impl Panel {
             }
             (Tap::Read, ..) => self.result.focus(window, cx),
             (
-                Tap::Split | Tap::Find | Tap::Most | Tap::Minutes | Tap::Alone | Tap::Must(_),
+                Tap::Split
+                | Tap::Find
+                | Tap::Most
+                | Tap::Minutes
+                | Tap::Alone
+                | Tap::Every
+                | Tap::Hour
+                | Tap::Must(_),
                 None,
                 _,
             ) => self.status = self.plan.tap(tap),
@@ -877,7 +894,9 @@ impl Panel {
                 | Tap::WorkQueue
                 | Tap::StopQueue
                 | Tap::Slots
-                | Tap::Dequeue(_),
+                | Tap::Dequeue(_)
+                | Tap::EndRepeat(_)
+                | Tap::Background,
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
@@ -971,6 +990,7 @@ impl Panel {
                 "enter" if self.run.is_none() => Tap::Begin,
                 "j" if self.run.is_none() && k.modifiers.shift => Tap::WorkQueue,
                 "j" if self.run.is_none() => Tap::Lines,
+                "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
                 "r" => Tap::Resume,
@@ -1002,6 +1022,7 @@ impl Panel {
                 "u" if self.run.is_none() => Tap::Suggest,
                 "b" if self.run.is_none() && k.modifiers.shift => Tap::AccountOn,
                 "b" if self.run.is_none() => Tap::Accounts,
+                "f" if self.run.is_none() && k.modifiers.shift => Tap::Every,
                 "f" if self.run.is_none() => Tap::Find,
                 "s" if self.run.is_none() => Tap::Split,
                 "s" if k.modifiers.shift => Tap::StartParts,

@@ -537,7 +537,7 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
 
 /// The queue, in counts.
 pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) -> Card {
-    let Some(q) = seen.filter(|q| q.queued + q.running > 0 || q.working) else {
+    let Some(q) = seen.filter(|q| q.queued + q.running + q.own_repeats > 0 || q.working) else {
         return Card {
             title: "The queue is empty".into(),
             fields: vec![],
@@ -545,13 +545,15 @@ pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) ->
         };
     };
     let count = |queued: usize, running: usize| format!("{queued} waiting, {running} running");
-    let fields = vec![
+    let mut fields = vec![
         part(
             "State",
             if q.stopping {
                 "Stopping"
             } else if q.working {
                 "Working through the queue"
+            } else if q.queued + q.running == 0 {
+                "Empty"
             } else {
                 "Not started"
             },
@@ -559,6 +561,9 @@ pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) ->
         part("This project", &count(q.own_queued, q.own_running)),
         part("All projects", &count(q.queued, q.running)),
     ];
+    if q.own_repeats > 0 {
+        fields.push(part("Repeats here", &q.own_repeats.to_string()));
+    }
     let (title, note) = if stop {
         (
             "Stop the queue?",

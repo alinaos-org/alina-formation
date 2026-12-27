@@ -539,6 +539,17 @@ pub(super) const USELESS: &str = "No usable answer came back for it.";
 pub(super) const LOST: &str =
     "A request for it failed on the way. It was not sent again, because it may have been counted.";
 
+/// The model's own reason for leaving one out, cut to fit a line.
+pub(super) fn declined(db: &Connection, id: &str) -> Result<String> {
+    let memo = cycle::load(db, id)?.memo;
+    let reason = memo.exchanges.last().map_or("", |e| e.declined.as_str());
+    let mut short: String = reason.chars().take(200).collect();
+    if short.len() < reason.len() {
+        short.push('…');
+    }
+    Ok(format!("Looking closer, the model declined it. {short}"))
+}
+
 /// Whether the last improvement a shift settled was lost to a failed request.
 pub(super) fn lost_last(db: &Connection, id: &str) -> Result<bool> {
     let run = cycle::load(db, id)?;

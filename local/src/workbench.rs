@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod background;
 mod beside;
 mod consult;
 mod cycle;
@@ -10,6 +11,7 @@ mod outside;
 mod parts;
 mod queue;
 mod ready;
+mod repeat;
 mod runner;
 mod scorecard;
 mod space;
@@ -111,6 +113,22 @@ const MIGRATIONS: &[&str] = &[
     PRAGMA user_version=5;",
     // A policy may now hold what an older Formation cannot read.
     "PRAGMA user_version=6;",
+    // `open` is an owner's start that is not finished. `cleared` marks work
+    // its owner approved ahead of time, by repeating it.
+    "
+    CREATE TABLE repeats(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        goal TEXT NOT NULL, policy TEXT NOT NULL,
+        advisor TEXT NOT NULL, reviewer TEXT,
+        days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 30),
+        at INTEGER NOT NULL CHECK(at BETWEEN 0 AND 1439),
+        due INTEGER NOT NULL, base TEXT,
+        note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL) STRICT;
+    ALTER TABLE queue ADD COLUMN repeat INTEGER REFERENCES repeats(id) ON DELETE SET NULL;
+    ALTER TABLE queue ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0 CHECK(cleared IN (0,1));
+    ALTER TABLE queue_policy ADD COLUMN open INTEGER NOT NULL DEFAULT 0 CHECK(open IN (0,1));
+    PRAGMA user_version=7;",
 ];
 
 fn now() -> i64 {
@@ -774,11 +792,22 @@ fn say(view: &View) -> String {
             items,
             policy,
             working,
+            repeats,
+            background,
         } => {
+            let more = match (repeats.len(), background.on) {
+                (0, false) => String::new(),
+                (0, true) => " Work you start goes on after a restart.".into(),
+                (1, true) => format!(" One piece of work repeats {}.", repeats[0].every.say()),
+                (n, true) => format!(" {n} pieces of work repeat by themselves."),
+                (_, false) => {
+                    " Repeated work does not start until you let Formation go on by itself.".into()
+                }
+            };
             let count = |s| items.iter().filter(|i| i.state == s).count();
             let (queued, running) = (count(QueueState::Queued), count(QueueState::Running));
             if queued + running == 0 {
-                return "The queue is empty.".into();
+                return format!("The queue is empty.{more}");
             }
             let doing = if policy.paused && running > 0 {
                 "It is paused and starts nothing more."
@@ -793,7 +822,7 @@ fn say(view: &View) -> String {
                 .iter()
                 .find(|i| *working && i.state == QueueState::Queued && !i.note.is_empty())
                 .map_or_else(String::new, |i| format!(" {}", i.note));
-            format!("{queued} queued and {running} running. {doing}{waits}")
+            format!("{queued} queued and {running} running. {doing}{waits}{more}")
         }
         View::Ready { next, .. } => match next {
             Some(next) => format!("Next step. {next}"),
@@ -1001,6 +1030,31 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => queue::set(&db, previous, paused, slots),
         Action::WorkQueue => queue::work(&mut db, emit),
         Action::StopQueue => queue::stop(&mut db, emit),
+        Action::Repeat {
+            project,
+            goal,
+            policy,
+            advisor,
+            reviewer,
+            every,
+        } => {
+            project_name(project)?;
+            repeat::add(
+                &mut db,
+                project,
+                &goal,
+                &policy,
+                &advisor,
+                reviewer.as_ref(),
+                every,
+            )
+        }
+        Action::EndRepeat { repeat } => repeat::end(&db, repeat),
+        Action::SetBackground { on } => {
+            background::set(on)?;
+            queue::list(&db)
+        }
+        Action::Attend => queue::attend(&mut db, emit),
         Action::Accounts => meter::accounts(),
         Action::Scorecard { project } => {
             project_name(project)?;
@@ -1187,6 +1241,8 @@ pub(crate) struct QueueGlance {
     pub own_running: usize,
     pub working: bool,
     pub stopping: bool,
+    /// This project's repeated work, counted only when it can start.
+    pub own_repeats: usize,
 }
 
 pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {

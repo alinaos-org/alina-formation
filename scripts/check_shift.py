@@ -289,6 +289,13 @@ def test(home):
     assert view["state"] == "verified" and kept(view) == [goals["quadruple"]], journal(run)
     assert left(view) == {goals["triple"]: "No usable answer came back for it."}, left(view)
     discard(run)
+    # Looking closer, it may find no fault. It says so once and that is kept.
+    answers(criteria_triple={"answer": "decline", "reason": "It triples already."})
+    run = begin()
+    view = ask(env, **asking(run))
+    assert view["state"] == "verified" and kept(view) == [goals["quadruple"]], journal(run)
+    assert left(view) == {goals["triple"]: "Looking closer, the model declined it. It triples already."}, left(view)
+    discard(run)
     answers(survey_again="nothing")
     run = begin()
     view = ask(env, **asking(run))

@@ -1819,7 +1819,9 @@ pub(super) fn consult(
 pub(super) enum Spent {
     /// A whole reply came back and was no use. Asking once more could help.
     Poor,
-    /// It declined, or a second reply was no use either.
+    /// It said why it will not do this, for example because there is no fault.
+    Declined,
+    /// A second reply was no use either.
     Useless,
     /// It left, and no whole reply came back. It may have been counted.
     Lost,
@@ -1833,7 +1835,8 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
     let whole = tries.clone().filter(|e| e.answered).count();
     Ok(match tries.next_back() {
         Some(e) if e.stopped => Spent::Unsent,
-        Some(e) if e.answered && whole < 2 && e.declined.is_empty() => Spent::Poor,
+        Some(e) if !e.declined.is_empty() => Spent::Declined,
+        Some(e) if e.answered && whole < 2 => Spent::Poor,
         Some(e) if e.answered => Spent::Useless,
         Some(e) if e.sent => Spent::Lost,
         _ => Spent::Unsent,

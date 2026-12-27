@@ -8,6 +8,8 @@ pub(super) struct Queue {
     items: Vec<wb::QueueItem>,
     policy: Option<wb::QueuePolicy>,
     working: bool,
+    pub(super) repeats: Vec<wb::Repeated>,
+    pub(super) background: wb::Background,
     pub(super) open: bool,
     /// The headless worker's own sentence about the queue.
     say: String,
@@ -67,6 +69,25 @@ fn entry(i: &wb::QueueItem) -> String {
     line
 }
 
+/// Repeated work in a sentence or two.
+fn repeated(r: &wb::Repeated) -> String {
+    let mut line = format!(
+        "Repeats {}. {}: {} {} answers{}.",
+        r.every.say(),
+        r.name,
+        closed(&r.goal),
+        r.advisor.label(),
+        r.reviewer
+            .as_ref()
+            .map_or_else(String::new, |a| format!(" and {} reviews", a.label()))
+    );
+    if !r.note.is_empty() {
+        line.push(' ');
+        line.push_str(&r.note);
+    }
+    line
+}
+
 /// The goal's first line, ended like a sentence.
 fn closed(goal: &str) -> String {
     let line = goal.lines().next().unwrap_or_default().trim();
@@ -99,6 +120,20 @@ impl Panel {
                 }
                 self.lines.open = true;
                 self.adding = true;
+                if let Some(every) = self.plan.every() {
+                    self.ask(
+                        wb::Action::Repeat {
+                            project,
+                            goal,
+                            policy: self.plan.policy(),
+                            advisor: self.setup.team.answers(),
+                            reviewer: self.setup.team.reviews(),
+                            every,
+                        },
+                        false,
+                    );
+                    return;
+                }
                 self.ask(
                     wb::Action::Enqueue {
                         project,
@@ -156,6 +191,19 @@ impl Panel {
                     );
                 }
             }
+            Tap::EndRepeat(i) => {
+                if let Some(repeat) = self.lines.repeats.get(i) {
+                    self.ask(wb::Action::EndRepeat { repeat: repeat.id }, false);
+                }
+            }
+            Tap::Background if self.lines.open => {
+                self.ask(
+                    wb::Action::SetBackground {
+                        on: !self.lines.background.on,
+                    },
+                    false,
+                );
+            }
             Tap::Dequeue(i) => {
                 if let Some(item) = self.lines.items.get(i) {
                     self.ask(wb::Action::Dequeue { item: item.id }, false);
@@ -194,7 +242,11 @@ impl Panel {
         self.lines.read = Some(Instant::now());
         if std::mem::take(&mut self.adding) {
             self.goal.update(cx, |e, cx| e.set("", cx));
-            self.status = format!("Added. Nothing starts until you start the queue. {say}");
+            self.status = if self.plan.every().is_some() {
+                format!("Saved. {say}")
+            } else {
+                format!("Added. Nothing starts until you start the queue. {say}")
+            };
         } else if std::mem::take(&mut self.starting) {
             self.start_queue();
         } else if !quiet || ended {
@@ -239,6 +291,36 @@ impl Panel {
                 );
             }
             body = body.child(line);
+        }
+        for (i, r) in self.lines.repeats.iter().enumerate() {
+            let text = repeated(r);
+            body = body.child(
+                div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        spoken(
+                            div().w_full().child(label(&text, 14., INK)),
+                            gpui::SharedString::from(format!("repeat-{}", r.id)),
+                            text.clone(),
+                        )
+                        .role(Role::ListItem),
+                    )
+                    .child(
+                        row().child(
+                            button(
+                                cx,
+                                gpui::SharedString::from(format!("end-repeat-{}", r.id)),
+                                "End this repeat",
+                                Tap::EndRepeat(i),
+                                false,
+                            )
+                            .aria_label(format!("End the repeat: {}", closed(&r.goal))),
+                        ),
+                    ),
+            );
         }
         let asked = self.lines.asked();
         if !asked.is_empty() && !self.lines.working {
@@ -287,7 +369,51 @@ impl Panel {
                 false,
             ));
         }
-        body.child(controls)
+        let on = self.lines.background.on;
+        controls = controls.child(
+            button(
+                cx,
+                "queue-background",
+                if on {
+                    "Go on by itself: on   Ctrl Shift H"
+                } else {
+                    "Go on by itself: off   Ctrl Shift H"
+                },
+                Tap::Background,
+                on,
+            )
+            .aria_keyshortcuts("Control+Shift+H"),
+        );
+        let mut why = if on {
+            "This computer looks every quarter of an hour, also with no window open and after a restart, while you are logged in. It goes on with the queue you started and with what repeats, and starts nothing else.".to_owned()
+        } else {
+            "Turn this on to let this computer go on with a queue you started after a restart, and start what repeats, with no window open. It adds a timer to your account's service manager.".to_owned()
+        };
+        let mut who = Vec::<wb::Advisor>::new();
+        for r in &self.lines.repeats {
+            for a in std::iter::once(&r.advisor).chain(&r.reviewer) {
+                if !who.contains(a) {
+                    who.push(a.clone());
+                }
+            }
+        }
+        if !who.is_empty() {
+            let names: Vec<String> = who.iter().map(wb::Advisor::label).collect();
+            why += &format!(
+                " What repeats {} each project's text to {}, within each run's limit of requests.{}",
+                if on { "sends" } else { "would send" },
+                names.join(", "),
+                self.accounts.price(&who)
+            );
+        }
+        if !self.lines.background.note.is_empty() {
+            why += &format!(" {}", self.lines.background.note);
+        }
+        body.child(controls).child(spoken(
+            div().child(label(&why, 13., MUTED)),
+            "queue-background-note",
+            why.clone(),
+        ))
     }
 }
 
