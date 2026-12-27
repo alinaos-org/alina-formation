@@ -14,9 +14,17 @@ Formation is an open-source, local-first workstation for developing software wit
 
 ## Start in the desktop
 
-**Upgrading from an earlier preview?** Close earlier Formation windows and keep a [backup made by the previous worker](#back-up-and-restore-a-personal-database). Opening the personal library in this build upgrades its database to version 31. Earlier workers, including version 30, cannot open the upgraded file. Use the disposable goal example below to avoid migrating your library.
+**[Getting started](docs/50-getting-started.md)** covers installing, connecting a model and taking your first improvement to a branch.
 
-The native Linux package includes a **Formation by Alina** menu entry with the same ID as its Wayland window. The entry opens saved **Local chats**. Launchers with action support also offer **Develop with a team**, **Private project controls**, **Compare subscriptions**, **Personal assistants** and **Offline example**. Building a package in a checkout creates a result link. The menu appears when the package is on the desktop's application search path.
+```sh
+nix profile add .        # or: nix build . and use result/bin
+formation-claude connect # sign in Claude Code for Formation
+formation-desktop
+```
+
+The window opens on **Start**, which shows what is ready and what a run still needs. The menu entry **Formation by Alina** opens the same page. Launchers with action support also offer the development runs, **Local chats**, **Develop with a team**, **Private project controls**, **Compare subscriptions**, **Personal assistants** and **Offline example**. The scripted demonstration opens only when you ask for it, or with `formation-desktop --demo`.
+
+**Upgrading?** Close earlier Formation windows first. Before this build changes the format of your library it [keeps a private copy](docs/50-getting-started.md#upgrades-and-going-back). An older build cannot open an upgraded library.
 
 To [compare subscriptions](docs/previews/native-subscription-menu.png) from the checkout, run the following commands in a Wayland session.
 
@@ -45,7 +53,7 @@ See the [command list, permissions, keyboard controls and integration guide](doc
 
 ## Develop a project inside Formation
 
-Link a project to a repository, describe an improvement and let Formation take it to a verified patch in a private copy. Formation freezes how success is measured, builds and tests each proposal with no network under limits you grant, rolls back what fails and keeps the evidence. Your repository is only read. Open the window with `formation-desktop --runs`, or drive the same steps with one JSON line each through `formation-local --workbench`.
+Link a project to a repository, describe an improvement and let Formation take it to a verified patch in a private copy. Formation freezes how success is measured, builds and tests each proposal with no network under limits you grant, rolls back what fails and keeps the evidence. A verified change goes on a new local branch only after you confirm. Your files and other branches stay as they are. Open the window with `formation-desktop --runs`, or drive the same steps with one JSON line each through `formation-local --workbench`.
 
 See [how a run works, the keys, the headless actions and the limits](docs/49-development-workbench.md). This preview needs Linux with a systemd user manager. A run can ask one of your subscription clients for its proposals, inside a cap you set, and only after you confirm what will be sent. Two of three live runs took a modest change to Formation itself to a verified patch. That is not evidence of reliability. You can also turn on an Anthropic or OpenAI API account with a monthly ceiling, and queue runs across projects. Voice and glasses sessions can read a run's status, request a stop and resume it.
 
@@ -352,14 +360,13 @@ The native client is interactive. Check **/status** first. A submitted question 
 Use the installed, unmodified Claude Code client on Linux. You need Python 3, `timeout`, `unshare` and user namespaces. On first use, replace the sample path below with the absolute path to your trusted installation. Avoid launchers that supply credentials. Repeat setup if the executable moves.
 
 ```sh
-./scripts/claude_profile.sh setup /absolute/path/to/claude
-./scripts/claude_profile.sh login
-./scripts/claude_profile.sh status
+formation-claude connect
+formation-claude status
 ```
 
 1. In **Local chats → Limits**, choose **Check Claude Code login**. This checks the local login type. Verify the personal account, plan and extra usage in Claude Code.
 2. Choose **Compare externally → Claude Code · read session** under a completed local answer. Click **Copy question**.
-3. Run `./scripts/claude_profile.sh open` outside the offline helper. Submit only the copied question in Claude Code. After the final answer, exit with **Ctrl+C** twice and copy the printed session UUID.
+3. Run `formation-claude open` outside the offline helper. Submit only the copied question in Claude Code. After the final answer, exit with **Ctrl+C** twice and copy the printed session UUID.
 4. Enter that ID in [the import form](docs/previews/native-claude-import.png) and choose **Create comparison**. The [saved pair](docs/previews/native-claude-comparison.png) supports citations and export. Both screenshots use synthetic answers.
 
 The dedicated home is `$XDG_DATA_HOME/formation/claude` (default `~/.local/share/formation/claude`). Keep it private. Formation checks one selected local session. Unsupported sessions can still use **Claude · paste**. [Provider limits](docs/10-model-provider-integrations.md#native-claude-code-trial) explain why Claude Code handles all submissions and billing.
@@ -577,6 +584,7 @@ unshare -Un --map-current-user --keep-caps bash -ec '
 
 | Interest | Documents |
 |---|---|
+| Use it | [Getting started](docs/50-getting-started.md) · [Development workbench](docs/49-development-workbench.md) · [Voice and glasses](docs/48-project-controls.md) |
 | Product | [Vision](docs/01-product-vision.md) · [Competition](docs/02-competitive-research.md) · [Matrix](docs/03-feature-comparison-matrix.md) · [Opportunities](docs/04-market-opportunities.md) |
 | Requirements | [Functional](docs/05-functional-requirements.md) · [Quality](docs/06-nonfunctional-requirements.md) · [Testing](docs/17-testing-and-evaluation.md) |
 | Design | [Technology](docs/07-technology-evaluation.md) · [Architecture](docs/08-system-architecture.md) · [Orchestration](docs/09-agent-orchestration.md) · [Provider integrations](docs/10-model-provider-integrations.md) |

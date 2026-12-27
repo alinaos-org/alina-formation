@@ -579,6 +579,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [077 Development workbench](docs/adr/077-development-workbench.md) | Implemented in Linux preview | Read the linked repository only. Change private copies. Run owner-granted checks under enforced limits. Freeze criteria before any change. Two of three live runs reached a verified patch. |
 | [078 Direct API route](docs/adr/078-metered-api.md) | Implemented in Linux preview, three live calls | Off until the owner sets a key file and a ceiling. Reserve the most a request can cost. Never fall back or retry. |
 | [079 Run queue](docs/adr/079-run-queue.md) | Implemented in Linux preview | Projects take turns and wait for room. Starting the queue is the approval. Never repeat an uncertain request. |
+| [080 Delivery and setup](docs/adr/080-delivery-and-setup.md) | Implemented in Linux preview | One new branch after confirmation. Outside packages copied from this computer. Opens on real work |
 
 ## Resume here
 

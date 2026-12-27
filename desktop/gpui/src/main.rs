@@ -800,7 +800,68 @@ impl Desktop {
         (0..NAMES.len()).filter(move |&i| NAMES[i].to_lowercase().contains(&q))
     }
 }
+const HELP: &str = "\
+Formation by Alina
+
+Use: formation-desktop [option]
+
+With no option the window opens on Start, which shows what is ready.
+
+  --runs           Take an improvement to a tested branch
+  --local          Saved conversations and decisions
+  --develop        Develop with a team
+  --goals          Project goals
+  --controls       Private project controls for voice and glasses
+  --subscriptions  Compare your subscriptions
+  --assistants     Personal assistants
+  --grok-build     Grok Build
+  --mac-lab        Mac lab
+  --demo           The scripted example. It never touches your work
+  --help           Show this list
+  --version        Show the version
+
+For use without a display, see formation-local --help.
+To connect Claude Code, run formation-claude connect.";
+
+/// Options a person can type, and those only a launcher or a test uses.
+const OPTIONS: [&str; 16] = [
+    "--runs",
+    "--local",
+    "--live",
+    "--develop",
+    "--goals",
+    "--controls",
+    "--subscriptions",
+    "--subscription-draft",
+    "--assistants",
+    "--grok-build",
+    "--mac-lab",
+    "--demo",
+    "--home",
+    "--apps",
+    "--smoke",
+    "--transcribe-pcm",
+];
+
 fn main() {
+    // Before anything that needs a display.
+    if let [only] = &std::env::args_os().skip(1).collect::<Vec<_>>()[..] {
+        if only == "--help" || only == "-h" {
+            println!("{HELP}");
+            return;
+        }
+        if only == "--version" || only == "-V" {
+            println!("formation-desktop {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+    }
+    if std::env::args_os()
+        .skip(1)
+        .any(|arg| !OPTIONS.iter().any(|known| arg == *known))
+    {
+        eprintln!("Formation does not know that option. See formation-desktop --help.");
+        std::process::exit(2);
+    }
     if std::env::args_os().any(|arg| arg == "--transcribe-pcm") {
         if std::env::args_os().len() != 2 || controls::voice::transcribe().is_err() {
             eprintln!(

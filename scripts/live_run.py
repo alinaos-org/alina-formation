@@ -31,6 +31,7 @@ import argparse
 import datetime
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -55,6 +56,7 @@ def enter(home):
         folder.chmod(0o700)
     keep = ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
     env = {key: os.environ[key] for key in keep if key in os.environ} | {"HOME": str(home), INSIDE: str(home)}
+    env["FORMATION_LIVE_HOME"] = str(Path.home())
     script = (
         'mount --bind "$1" "$2"; shift 2; '
         'exec setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- "$@"'
@@ -81,8 +83,15 @@ def live(home, options):
     worker = str(Path(options.package).resolve() / "bin/formation-local")
     origin = refs(ROOT)
     clone = home / "formation"
-    git(ROOT, "clone", "-q", "--no-hardlinks", str(ROOT), str(clone))
-    git(clone, "checkout", "-q", "--detach", options.base)
+    # Where this computer's own tools keep what they already downloaded.
+    real = Path(os.environ["FORMATION_LIVE_HOME"])
+    env |= {"CARGO_HOME": str(real / ".cargo"), "GOMODCACHE": str(real / "go/pkg/mod")}
+    if options.project:
+        # Another disposable project, with whatever its tools installed.
+        shutil.copytree(options.project, clone, symlinks=True)
+    else:
+        git(ROOT, "clone", "-q", "--no-hardlinks", str(ROOT), str(clone))
+        git(clone, "checkout", "-q", "--detach", options.base)
     before = state(clone)
 
     def main(**command):
@@ -126,7 +135,13 @@ def live(home, options):
         caps = {"profile": options.ceiling, "project": options.ceiling, "comparison": "0"}
         main(op="set_limits", project=project, revision=limits["revision"], caps=caps)
     formation.ask(action="link", project=project, root=str(clone))
-    runner = json.loads(Path(options.runner).read_text())
+    if options.runner:
+        runner = json.loads(Path(options.runner).read_text())
+    else:
+        # What an owner would grant: Formation's own suggestion.
+        offer = formation.ask(action="suggest", project=project, prepare=True)
+        print("  suggested", [c["name"] for c in offer.get("runner", {}).get("checks", [])], offer["notes"], flush=True)
+        runner = offer["runner"]
     grant = formation.ask(action="save_runner", project=project, previous=0, runner=runner)
     scopes_before = scopes()
     goal = Path(options.goal_file).read_text().strip()
@@ -176,6 +191,13 @@ def live(home, options):
 
     bundle = formation.ask(action="evidence", run=run)["bundle"]
     view = formation.ask(action="run", run=run)
+    unchanged = state(clone) == before
+    branch = ""
+    if view["state"] == "verified":
+        view = formation.ask(action="deliver", run=run, branch="", confirmed=True)
+        branch = view["delivered"]["branch"]
+        Path(options.out).mkdir(parents=True, exist_ok=True)
+        git(clone, "bundle", "create", "-q", str(Path(options.out).resolve() / "result.bundle"), branch)
     with sqlite3.connect(library) as db:
         starts = dict(db.execute("SELECT origin,sum(starts) FROM native_usage GROUP BY origin"))
         blocked = [row[0] for row in db.execute("SELECT origin FROM native_limits WHERE blocked=1")]
@@ -218,10 +240,11 @@ def live(home, options):
             for r in bundle["results"]
         ],
         "patch_sha256": bundle["patch_sha256"],
+        "branch": branch,
         "files": bundle["files"],
         "wall_seconds": round(time.monotonic() - started),
         "preservation": {
-            "linked_clone_unchanged": state(clone) == before,
+            "linked_clone_unchanged": unchanged,
             "this_repository_refs_unchanged": refs(ROOT) == origin,
             "check_scopes_left": len(scopes() - scopes_before),
         },
@@ -256,7 +279,8 @@ if __name__ == "__main__":
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--base", default="HEAD")
-    parser.add_argument("--runner", default=str(ROOT / "result-self-runner"))
+    parser.add_argument("--project", help="another disposable repository, instead of a clone of this one")
+    parser.add_argument("--runner", help="a runner file. Without one, Formation's own suggestion is granted")
     parser.add_argument("--out", required=True)
     options = parser.parse_args()
     if options.proposer == options.reviewer:
