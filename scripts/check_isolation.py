@@ -195,7 +195,7 @@ def trial(root, log):
             "--setenv",
             "WAYLAND_DISPLAY",
             "wayland-0",
-            *commands["Entry"],
+            *commands["Action Local"],
         ]
         with process(launch, env, log) as proc, closing(sqlite3.connect(path)) as db:
             p = Walkthrough(env, "gpui", proc)
