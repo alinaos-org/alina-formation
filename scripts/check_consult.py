@@ -14,6 +14,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import check_cycle as cyc
@@ -367,6 +368,20 @@ def test(home):
     assert journal(view["id"])[-1] == "Claude Code declined to answer. Its reason is in the evidence."
     [declined] = exchanges(view["id"])
     assert declined["declined"] == "The listing shows no source." and not declined["used"], declined
+    ask(env, action="discard", run=view["id"], confirmed=True)
+
+    # An answer cut off at the output limit ends at once and says so. The real
+    # client would go on and ask again by itself.
+    (profile / "claude/long").touch()
+    view = begin()
+    answers("claude", EVIDENCE)
+    began = time.monotonic()
+    after, _, _ = consult(view["id"], view["step"], rounds=4)
+    (profile / "claude/long").unlink()
+    assert after["state"] == "waiting" and after["consults"] == 1 and time.monotonic() - began < 40, after
+    assert "reached the output limit" in journal(view["id"])[-1], journal(view["id"])
+    [cut] = exchanges(view["id"])
+    assert (cut["sent"], cut["used"], cut["output_tokens"]) == (True, False, 32000), cut
     ask(env, action="discard", run=view["id"], confirmed=True)
 
     # Nothing private of the clients' reached a run, and the linked

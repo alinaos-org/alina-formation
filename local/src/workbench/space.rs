@@ -155,9 +155,30 @@ pub(super) fn unlock(root: &Path) {
     }
 }
 
+/// Git leaves a lock file behind when it is killed, and then refuses every
+/// later change. The caller holds this copy's own lock, and Git here ends with
+/// the worker that started it, so nothing else can be using one of these.
+fn unstick(dir: &Path) {
+    for folder in ["git", "git/refs", "git/refs/heads"] {
+        for entry in fs::read_dir(dir.join(folder))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if Path::new(&entry.file_name())
+                .extension()
+                .is_some_and(|e| e == "lock")
+            {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
 /// Make the tree and index equal the checkpoint and drop everything else.
 pub(super) fn restore(dir: &Path, head: &str) -> Result<()> {
     unlock(&dir.join("tree"));
+    unstick(dir);
     // Git never tracks or cleans an entry named `.git`, so a build could leave
     // one behind for a later tool to find. The copy's real Git directory is
     // elsewhere. Remove the entry itself without following it.

@@ -1,8 +1,33 @@
 # Project status
 
-**2026-12-26 · Phase 3 · native Linux developer preview · [Developer preview verification](docs/44-develop-verification.md) · [Earlier overnight report](docs/33-overnight-report.md)**
+**2026-12-27 · Phase 3 · native Linux developer preview · [Developer preview verification](docs/44-develop-verification.md) · [Earlier overnight report](docs/33-overnight-report.md)**
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
+
+## Projects Formation had not seen · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 3](https://github.com/alinaos-org/alina-formation/pull/3) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+
+Formation worked on three published open-source libraries, copied from this computer's own package caches. All three goals were verified in the end and passed a hidden test. [What happened](docs/49-development-workbench.md#projects-formation-had-not-seen). The runs led to these changes:
+
+* **A Rust library that commits no `Cargo.lock` can be tested.** Formation used to refuse it. [ADR 080](docs/adr/080-delivery-and-setup.md).
+* **A split goal leaves old faults alone** unless the goal asks for them to be fixed. [ADR 081](docs/adr/081-split-goals.md).
+* **A reply that reaches the output limit ends at once** and says so, and uses no more of the plan.
+* **A lost worker cannot leave a run stuck.** A Git command killed with its worker could leave a lock file in the private copy, which then refused every later change. One check failed this way under load. The fault was reproduced and corrected.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 128, 0 failed. The desktop code did not change |
+| Clippy with warnings denied, rustfmt | Clean for the worker |
+| `verify_phase_two.py`, every group, on the final package | 117 passed, 0 failed, with three groups side by side |
+| Live runs, Claude Code subscription | 3 of 4 verified, and all 3 passed a hidden test. The fourth is the split goal's first try, which stopped. [Record](docs/benchmarks/2026-12-27/live-unfamiliar-projects.json) |
+| Live usage | Claude Sonnet 5.6, 23 requests, 1,362,442 input and 195,866 output tokens. More than two thirds of the output came from the run that stopped. Claude Haiku 5.5, 6 requests, 105,349 and 14,811. Included in the subscription, with usage credits off. No API call was made |
+
+The live runs used three builds of the worker, as each fault was corrected. The last one, for the split goal, was an unoptimized build of this source.
+
+**Not done.** Three libraries are few, and the models may know them from training. A check that already fails does not show new faults of the same kind. When a reply is cut off, the next request does not tell the model why. No live run used a Python or Node.js project from outside.
+
+**Next.** Show when a change adds faults to a check that was already failing, and tell a model when its last reply was too long.
 
 ## Larger goals · 2026-12-26
 

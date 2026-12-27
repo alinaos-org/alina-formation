@@ -116,3 +116,16 @@ def node(git, root):
     (modules / "tiny-runner/index.js").chmod(0o755)
     (modules / ".bin").mkdir()
     (modules / ".bin/tiny-runner").symlink_to("../tiny-runner/index.js")
+
+
+def rust(git, root, needs):
+    """A library that commits no lock file and ignores the one Cargo writes."""
+    commit(
+        git,
+        root,
+        {
+            "Cargo.toml": f'[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n{needs}',
+            "src/lib.rs": 'pub fn hello() -> &\'static str {\n    "hello"\n}\n\n#[test]\nfn says_hello() {\n    assert_eq!(hello(), "hello");\n}\n',
+            ".gitignore": "target\nCargo.lock\n",
+        },
+    )

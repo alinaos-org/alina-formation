@@ -563,6 +563,11 @@ def test(home):
     assert lost["table"][0]["before"] == "failed" and "before" not in lost["table"][1], lost["table"]
     digest = lost["criteria_digest"]
 
+    # A Git command killed with its worker leaves a lock file. It must not
+    # refuse every later change.
+    copy = data / "formation/workbench" / lost["space"] / "git"
+    for left in ("index.lock", "HEAD.lock"):
+        (copy / left).write_text("")
     # The interrupted check was killed mid-write, so its kept cache is gone.
     worker = start(env, action="resume", run=live)
     assert soaking(held) == "1", "an interrupted check's cache was carried forward"

@@ -13,6 +13,7 @@ Never part of a test suite. It needs --live and spends included usage.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -184,7 +185,31 @@ export function create() {
 """
 
 # Larger goals, which a model may split into this many parts.
-PARTS = {"split-python": 5, "split-node": 5}
+PARTS = {"split-python": 5, "split-node": 5, "real-rust-split": 6}
+
+# Published open-source projects, copied from where this computer's own tools
+# already keep them. Formation has not seen them. Nothing is downloaded.
+REAL = {
+    "real-go-bug": (
+        "go:github.com/dustin/go-humanize@v1.0.1",
+        "Sizes just below the next unit look wrong. Bytes(999999) gives \"1000 kB\" and IBytes(1048575) gives \"1024 KiB\". They should move up to the next unit, so \"1.0 MB\" and \"1.0 MiB\". BigBytes and BigIBytes have the same fault and need the same fix. Sizes that already read well must not change.",
+        {"held_test.go": 'package humanize\n\nimport (\n\t"math"\n\t"math/big"\n\t"testing"\n)\n\nfunc TestHeldOut(t *testing.T) {\n\tfor n, want := range map[uint64][2]string{\n\t\t999: {"999 B", "999 B"}, 999449: {"999 kB", "976 KiB"}, 999500: {"1.0 MB", "976 KiB"}, 999999: {"1.0 MB", "977 KiB"},\n\t\t1048575: {"1.0 MB", "1.0 MiB"}, 999999999: {"1.0 GB", "954 MiB"}, 1<<30 - 1: {"1.1 GB", "1.0 GiB"},\n\t\t82854982: {"83 MB", "79 MiB"}, math.MaxUint64: {"18 EB", "16 EiB"},\n\t} {\n\t\tb := new(big.Int).SetUint64(n)\n\t\tif got := [2]string{Bytes(n), IBytes(n)}; got != want {\n\t\t\tt.Errorf("%d: %q, want %q", n, got, want)\n\t\t}\n\t\tif got := [2]string{BigBytes(b), BigIBytes(b)}; got != want {\n\t\t\tt.Errorf("big %d: %q, want %q", n, got, want)\n\t\t}\n\t}\n}\n'},
+        ["go", "test", "./..."],
+    ),
+    "real-rust-feature": (
+        "cargo:pico-args-0.5.0",
+        "Add pub fn count<A: Into<Keys>>(&mut self, keys: A) -> usize to Arguments. It removes every occurrence of a flag, in its short or long form, and returns how many there were. A bare -- ends the flags: it and everything after it stay where they are and are not counted. With the combined-flags feature, repeated letters such as -vvv count once for each letter, and the other letters stay.",
+        {"tests/held.rs": 'use pico_args::Arguments;\n\nfn args(list: &[&str]) -> Arguments {\n    Arguments::from_vec(list.iter().map(|s| s.into()).collect())\n}\n\n#[test]\nfn held_out() {\n    let mut a = args(&["-v", "in", "--verbose", "-v", "-q", "--", "-v", "--verbose"]);\n    assert_eq!(a.count(["-v", "--verbose"]), 3);\n    assert_eq!(a.count(["-v", "--verbose"]), 0);\n    assert_eq!(a.finish(), ["in", "-q", "--", "-v", "--verbose"]);\n    assert_eq!(args(&[]).count("-v"), 0);\n}\n\n#[cfg(feature = "combined-flags")]\n#[test]\nfn held_out_combined() {\n    let mut a = args(&["-vxv", "-v", "--", "-vv"]);\n    assert_eq!(a.count(["-v", "--verbose"]), 3);\n    assert_eq!(a.finish(), ["-x", "--", "-vv"]);\n}\n'},
+        ["sh", "-c", "cargo test --offline && cargo test --offline --features combined-flags"],
+    ),
+    "real-rust-split": (
+        "cargo:roxmltree-0.21.3",
+        "People want to find a node again and write it back out. 1. Node::text_content(&self) -> String joins the text of every text node inside a node, in document order, and leaves out comments. 2. Node::path(&self) -> Option<String> gives an element's place, such as /svg[1]/g[2]. The number counts, from 1, the elements with the same local name and namespace under the same parent. It is None for a node that is not an element. 3. Document::find_path(&self, path: &str) returns the element at a path that Node::path made, and None when there is none or the path is malformed. For this, elements that share a local name under one parent but differ in namespace must still get different paths, so choose a clear notation for elements in a namespace and describe it in the documentation. 4. Node::to_xml(&self) -> String writes a node and everything inside it as XML: elements, attributes, namespace declarations, text, comments and processing instructions. The result for any element must parse on its own to the same names, namespaces, attributes and text, even when a prefix was declared further up. An element with nothing inside is written as <a/>. 5. Document::to_xml(&self) -> String writes the whole document, without the XML declaration or DTD.",
+        {"tests/held.rs": Path(__file__).with_name("live_trials_xml.rs").read_text()},
+        # This project names each of its test files in Cargo.toml.
+        ["sh", "-c", "printf '\\n[[test]]\\nname = \"held\"\\npath = \"tests/held.rs\"\\n' >> Cargo.toml && cargo test --offline"],
+    ),
+}
 
 TRIALS = {
     "split-python": (
@@ -259,7 +284,7 @@ TRIALS = {
         {"held_out.py": unit("    def test_it(self):\n        for n, t in ((5400, '1h30m'), (60, '1m'), (0, '0s'), (3723, '1h2m3s'), (3601, '1h1s'), (90000, '25h')):\n            self.assertEqual(duration.show(n), t)\n        with self.assertRaises(ValueError):\n            duration.show(-1)\n", "import duration")},
         PY,
     ),
-}
+} | REAL
 
 
 def run(*args, **more):
@@ -277,10 +302,28 @@ def write(at, files):
         (at / name).write_text(text)
 
 
+def published(name):
+    """Where this computer keeps a published project's source."""
+    kind, _, name = name.partition(":")
+    if kind == "go":
+        return Path.home() / "go/pkg/mod" / name
+    found = sorted((Path.home() / ".cargo/registry/src").glob(f"*/{name}"))
+    if not found:
+        raise SystemExit(f"This computer has no copy of {name}, and this script downloads nothing.")
+    return found[0]
+
+
 def make(at, files):
-    at.mkdir(parents=True)
-    write(at, files)
-    if "Cargo.toml" in files:
+    if isinstance(files, str):
+        shutil.copytree(published(files), at)
+        for path in [at, *at.rglob("*")]:
+            path.chmod(path.stat().st_mode | 0o200)
+        for extra in ("Cargo.toml.orig", ".cargo_vcs_info.json", ".cargo-ok", "Cargo.lock"):
+            (at / extra).unlink(missing_ok=True)
+    else:
+        at.mkdir(parents=True)
+        write(at, files)
+    if (at / "Cargo.toml").exists():
         run("cargo", "generate-lockfile", "--offline", cwd=at)
     git(at, "init", "-q", "-b", "main")
     git(at, "add", "-A")

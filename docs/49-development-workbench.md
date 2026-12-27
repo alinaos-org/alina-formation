@@ -245,6 +245,26 @@ Every part passed on its first attempt, so these runs show nothing about recover
 
 The reviewer took two of Formation's internal record numbers for counts of tests. They are no longer sent.
 
+### Projects Formation had not seen
+
+On 2026-12-27 the same two models worked on three published open-source libraries, copied from this computer's own package caches. **All three goals were verified in the end, and every delivered branch passed a test that no model had seen.** Two of them needed a change to Formation first. The [record](benchmarks/2026-12-27/live-unfamiliar-projects.json) includes the run that stopped.
+
+| Project | Goal | Result |
+|---|---|---|
+| go-humanize, Go | Correct sizes just below the next unit, in two places | Verified on the first attempt. 4 requests, 96 seconds |
+| pico-args, Rust | Count and remove every occurrence of a flag | Verified on the first attempt. 4 requests, 78 seconds. Before that, Formation could not suggest its checks |
+| roxmltree, Rust, about 6,500 lines | Find a node by its path and write a document back out as XML | The first run stopped after 6 requests and nearly 14 minutes. After a correction, a new run was verified in 3 parts. 15 requests, 402 seconds |
+
+What the runs changed:
+
+* **A Rust library without a lock file can be tested.** Many libraries do not commit one.
+* **A split no longer asks for old faults to be repaired.** The request had said every granted check must pass after each part. This library already failed its lint and format checks, so the model planned to repair all of it.
+* **A reply that reaches the output limit ends at once and says so.** The Claude Code client used to go on by itself, and Formation waited about six minutes for an answer it could not use.
+
+While these were checked, one recovery check failed under load. A Git command killed together with its worker could leave a lock file in the private copy, and that run could then never resume. Formation now clears such a file, and [`check_cycle.py`](../scripts/check_cycle.py) covers it.
+
+Read this with care too. Three libraries are few, ALINA chose them and wrote the goals and hidden tests, and all are well known, so the models may have seen their code in training. A check that already fails, such as lint here, protects nothing: new lint faults in a change would not be noticed.
+
 ## Use an API account
 
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
@@ -289,7 +309,7 @@ Add several improvements, in one project or many, then start the queue once. [AD
 | Programs | Whole Nix store paths only. No network, credentials, host home or user namespaces inside a check |
 | Ceilings | Time, memory, processes, processors and output are enforced as the check runs. Disk is polled about twice a second at apparent size |
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
-| Outside packages | Rust, Go, Python and Node.js packages already on this computer. One folder each for Python and Node.js. Some compiled Python packages need system libraries the sandbox lacks. Copies are readable by every account here |
+| Outside packages | Rust, Go, Python and Node.js packages already on this computer. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Some compiled Python packages need system libraries the sandbox lacks. Copies are readable by every account here |
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
 | Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
 | Evidence | Up to 24 files and 512 KiB of text per run |
@@ -318,7 +338,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
-| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, prepared offline and tested in the sandbox |
+| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, and a Rust library without a lock file, prepared offline and tested in the sandbox |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |

@@ -172,14 +172,31 @@ impl Stage {
         ))
     }
 
-    /// Unpack the crates of these folders together. Cargo answers with the
-    /// settings that point at them, or not at all when one is missing.
-    fn vendor(
-        &self,
-        folders: &[&str],
-        roots: &[String],
-        path: &[String],
-    ) -> Result<Option<String>> {
+    /// Write a lock file for a library that commits none, in this stage's own
+    /// copy, from the versions already on this computer. Answers whether the
+    /// project uses crates from outside, or nothing when one is missing.
+    pub(super) fn lock(&self, roots: &[String], path: &[String]) -> Result<Option<bool>> {
+        let mut cmd = self.cargo(roots, path, true)?;
+        cmd.args(["generate-lockfile", "--offline", "--manifest-path"]);
+        let child = cmd
+            .arg("/work/Cargo.toml")
+            .env_clear()
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let (ok, _) = gitbox::collect(child, 64 * 1024, 120)?;
+        // The project chose what is in this folder, so a link is not followed.
+        let made = self.tree().join("Cargo.lock");
+        if !ok || !fs::symlink_metadata(&made).is_ok_and(|m| m.is_file()) {
+            return Ok(None);
+        }
+        Ok(Some(outside_crates(&fs::read_to_string(made)?)))
+    }
+
+    /// Cargo with no network and no project settings. It sees this computer's
+    /// downloaded crates and this stage's copy of the commit.
+    fn cargo(&self, roots: &[String], path: &[String], write: bool) -> Result<Command> {
         let cache = under("CARGO_HOME", ".cargo")?;
         let bwrap = option_env!("FORMATION_REPO_BWRAP").ok_or(gitbox::UNAVAILABLE)?;
         let out = self.dir.join("out/crates");
@@ -217,7 +234,9 @@ impl Stage {
                     .arg(format!("/tmp/cargo/{part}"));
             }
         }
-        cmd.arg("--ro-bind").arg(self.tree()).arg("/work");
+        cmd.arg(if write { "--bind" } else { "--ro-bind" })
+            .arg(self.tree())
+            .arg("/work");
         cmd.arg("--bind").arg(&out).arg("/out");
         for (key, value) in [
             ("HOME", "/tmp"),
@@ -227,6 +246,20 @@ impl Stage {
         ] {
             cmd.args(["--setenv", key, value]);
         }
+        // Outside the project, so its own Cargo settings are not read.
+        cmd.args(["--chdir", "/tmp", "--", "cargo"]);
+        Ok(cmd)
+    }
+
+    /// Unpack the crates of these folders together. Cargo answers with the
+    /// settings that point at them, or not at all when one is missing.
+    fn vendor(
+        &self,
+        folders: &[&str],
+        roots: &[String],
+        path: &[String],
+    ) -> Result<Option<String>> {
+        let mut cmd = self.cargo(roots, path, false)?;
         let manifest = |folder: &str| {
             if folder.is_empty() {
                 "/work/Cargo.toml".to_owned()
@@ -234,9 +267,13 @@ impl Stage {
                 format!("/work/{folder}/Cargo.toml")
             }
         };
-        // Outside the project, so its own Cargo settings are not read.
-        cmd.args(["--chdir", "/tmp", "--", "cargo", "vendor", "--locked"]);
-        cmd.args(["--offline", "--manifest-path", &manifest(folders[0])]);
+        cmd.args([
+            "vendor",
+            "--locked",
+            "--offline",
+            "--manifest-path",
+            &manifest(folders[0]),
+        ]);
         for folder in &folders[1..] {
             cmd.args(["--sync", &manifest(folder)]);
         }
@@ -382,6 +419,12 @@ impl Stage {
         }
         shell(&serde_json::from_slice(&out)?).ok_or_else(|| FAILED.into())
     }
+}
+
+/// Whether a lock file names a crate from outside the repository.
+pub(super) fn outside_crates(lock: &str) -> bool {
+    lock.lines()
+        .any(|l| l.trim_start().starts_with("source = "))
 }
 
 /// A tool's folder from its setting, or its usual place in the home folder.
