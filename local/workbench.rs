@@ -357,6 +357,29 @@ pub enum Action {
         #[serde(default)]
         confirmed: bool,
     },
+    /// Let private voice and glasses sessions start new goals in a project,
+    /// with whom they ask and how much each may use decided here.
+    AllowSpoken {
+        project: i64,
+        policy: Policy,
+        advisor: Advisor,
+        reviewer: Advisor,
+        /// Goals a session may start in 24 hours.
+        daily: u32,
+    },
+    /// Take that back. Work already started goes on.
+    EndSpoken {
+        project: i64,
+    },
+    /// Start one goal the owner spoke or typed in a private session. `seen`
+    /// names the arrangement that was read out to them.
+    Spoken {
+        project: i64,
+        goal: String,
+        seen: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
     /// Take repeated work off the list. What it already made stays.
     EndRepeat {
         repeat: i64,
@@ -539,6 +562,23 @@ pub struct Repeated {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
 }
+
+/// What private sessions may start in one project.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Allowed {
+    pub project: i64,
+    pub name: String,
+    pub policy: Policy,
+    pub advisor: Advisor,
+    pub reviewer: Advisor,
+    pub daily: u32,
+    /// Goals started this way in the last 24 hours.
+    #[serde(default)]
+    pub used: u32,
+}
+
+/// Goals a session may start in one project in 24 hours.
+pub const MAX_DAILY: u32 = 12;
 
 /// Whether work goes on when no window is open and after a restart.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -1786,6 +1826,8 @@ pub enum View {
         /// Work that repeats, and whether anything runs without a window.
         #[serde(default)]
         repeats: Vec<Repeated>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        allowed: Vec<Allowed>,
         #[serde(default)]
         background: Background,
     },

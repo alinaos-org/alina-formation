@@ -4,6 +4,27 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## New goals from voice and glasses · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 6](https://github.com/alinaos-org/alina-formation/pull/6) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A private session can start a new goal.** The owner allows it for a project on a trusted screen, with the models, the limits and how many goals a day. After that, `Start work on` and a goal is enough. The session reads everything back, and only a confirmation starts it. [How to use it](docs/49-development-workbench.md#start-a-new-goal-from-a-private-session), [ADR 085](docs/adr/085-new-goals-from-a-session.md).
+* **Starting one piece of work ends a stop.** After `Stop the queue`, an empty queue could not be started again from a session or the window. The card says when a start ends a stop.
+* **A stop also holds what was approved ahead of time** and had not started.
+* **The workbench ledger is now version 8.** An older Formation will not open it.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 141, desktop 65, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
+| Live session, Claude Code subscription | One goal, from two session commands to a verified branch in 17 seconds. The hidden test for it passed. The commands were text. [Record](docs/benchmarks/2026-12-27/live-session.json) |
+| Live usage | Sonnet 5.6: 3 requests, 10,114 input and 1,470 output tokens. Haiku 5.5: 1 request, 5,333 and 314. An earlier try that ended early may have sent one more. Included in the subscription. No API call was made |
+
+**Not done.** No microphone, physical glasses or wearer took part. A goal longer than 420 characters needs a screen.
+
+**Next.** System libraries for compiled Python packages.
+
 ## Formation finds the work itself · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com/alinaos-org/alina-formation/pull/5) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -24,9 +45,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com
 | Live shifts, Claude Code subscription | Five. Four verified, with 17 improvements done and one rightly left out. Three of the 17 are faults in Formation's own worker, now fixed here. The first shift on that worker stopped on a request that was too large. [Record](docs/benchmarks/2026-12-27/live-shifts.json) |
 | Live usage | Sonnet 5.6: 69 requests, 2,128,628 input and 156,009 output tokens. Haiku 5.5: 18 requests, 124,381 and 30,606. Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** Nobody outside this project has judged what the shifts did. A repeat has not run for several nights in a row. A voice or glasses session can start saved work, but cannot describe new work for a model.
-
-**Next.** System libraries for compiled Python packages.
+**Not done.** Nobody outside this project has judged what the shifts did. A repeat has not run for several nights in a row. A voice or glasses session could not yet describe new work, which the section above adds.
 
 ## Checks outside the criteria · 2026-12-27
 
@@ -703,6 +722,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [082 Checks outside the criteria](docs/adr/082-checks-outside-criteria.md) | Implemented in Linux preview | Left-out checks run again after a change and show what is new. They inform and never decide |
 | [083 Shifts](docs/adr/083-shifts.md) | Implemented in Linux preview | Formation finds and does improvements within limits the owner sets. The owner confirms the branch |
 | [084 Going on alone](docs/adr/084-going-on-alone.md) | Implemented in Linux preview, off by default | A user timer goes on with started and repeated work after a restart |
+| [085 New goals from a session](docs/adr/085-new-goals-from-a-session.md) | Implemented in Linux preview, off by default | A private session can start a new goal with the models, limits and daily count its owner chose on a trusted screen |
 
 ## Resume here
 

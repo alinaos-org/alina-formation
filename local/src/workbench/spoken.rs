@@ -1,0 +1,157 @@
+//! New goals from a private voice or glasses session. The owner decides ahead
+//! of time, on a trusted screen, who answers, who reviews, how much one goal
+//! may use and how many a day. A session adds only the goal, and starts it
+//! only after its owner heard all of that and confirmed.
+use super::{now, project_name, queue};
+use crate::{Result, bench::*};
+use rusqlite::{Connection, OptionalExtension, params};
+
+const DAY: i64 = 86_400;
+
+pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
+    let row = db
+        .query_row(
+            "SELECT policy,advisor,reviewer,daily,
+                (SELECT count(*) FROM spoken s WHERE s.project=a.project AND s.at>?2)
+             FROM allowed a WHERE a.project=?1",
+            params![project, now() - DAY],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                ))
+            },
+        )
+        .optional()?;
+    row.map(|(policy, advisor, reviewer, daily, used)| {
+        Ok(Allowed {
+            project,
+            name: project_name(project)?,
+            policy: serde_json::from_str(&policy)?,
+            advisor: serde_json::from_str(&advisor)?,
+            reviewer: serde_json::from_str(&reviewer)?,
+            daily,
+            used,
+        })
+    })
+    .transpose()
+}
+
+pub(super) fn list(db: &Connection) -> Result<Vec<Allowed>> {
+    let projects = db
+        .prepare("SELECT project FROM allowed ORDER BY project")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<i64>>>()?;
+    Ok(projects
+        .into_iter()
+        .map(|p| of(db, p))
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect())
+}
+
+/// What the owner heard. How many goals were started today is not part of it.
+pub(super) fn name(allowed: &Allowed) -> Result<String> {
+    Ok(crate::snapshot::hash(&serde_json::to_vec(&(
+        allowed.project,
+        &allowed.policy,
+        &allowed.advisor,
+        &allowed.reviewer,
+        allowed.daily,
+    ))?))
+}
+
+pub(super) fn allow(
+    db: &mut Connection,
+    project: i64,
+    policy: &Policy,
+    advisor: &Advisor,
+    reviewer: &Advisor,
+    daily: u32,
+) -> Result<View> {
+    if !(1..=MAX_DAILY).contains(&daily) {
+        return Err(format!("Allow 1 to {MAX_DAILY} goals a day.").into());
+    }
+    if policy.shift.is_some() {
+        return Err("A spoken goal says what to do, so it cannot look for work itself.".into());
+    }
+    queue::fit(db, project, "A goal.", policy, advisor, Some(reviewer))?;
+    db.execute(
+        "INSERT INTO allowed(project,policy,advisor,reviewer,daily,created)
+         VALUES(?1,?2,?3,?4,?5,?6)
+         ON CONFLICT(project) DO UPDATE SET policy=excluded.policy,
+            advisor=excluded.advisor,reviewer=excluded.reviewer,daily=excluded.daily",
+        params![
+            project,
+            serde_json::to_string(policy)?,
+            serde_json::to_string(advisor)?,
+            serde_json::to_string(reviewer)?,
+            daily,
+            now(),
+        ],
+    )?;
+    queue::list(db)
+}
+
+/// Goals already started stay counted, so turning this off and on again does
+/// not give the day a new start.
+pub(super) fn end(db: &Connection, project: i64) -> Result<View> {
+    if db.execute("DELETE FROM allowed WHERE project=?", [project])? != 1 {
+        return Err("Sessions cannot start new goals in this project.".into());
+    }
+    queue::list(db)
+}
+
+/// Queue one goal, already started by its owner.
+pub(super) fn start(
+    db: &mut Connection,
+    project: i64,
+    goal: &str,
+    seen: &str,
+    confirmed: bool,
+) -> Result<()> {
+    if !confirmed {
+        return Err("Confirm this goal, what it asks and what it may use first.".into());
+    }
+    let a = of(db, project)?.ok_or("Sessions cannot start new goals in this project.")?;
+    if name(&a)? != seen {
+        return Err(
+            "What sessions may start here changed since it was read. Hear it again.".into(),
+        );
+    }
+    queue::fit(db, project, goal, &a.policy, &a.advisor, Some(&a.reviewer))?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let now = now();
+    tx.execute("DELETE FROM spoken WHERE at<=?", [now - DAY])?;
+    let used: u32 = tx.query_row(
+        "SELECT count(*) FROM spoken WHERE project=?",
+        [project],
+        |r| r.get(0),
+    )?;
+    if used >= a.daily {
+        return Err("The goals allowed for one day are used.".into());
+    }
+    if queue::full(&tx)? {
+        return Err("The queue is full.".into());
+    }
+    tx.execute("INSERT INTO spoken VALUES(?1,?2)", params![project, now])?;
+    tx.execute(
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,cleared)
+         VALUES(?1,?2,?3,?4,?5,?6,?6,1)",
+        params![
+            project,
+            goal,
+            serde_json::to_string(&a.policy)?,
+            serde_json::to_string(&a.advisor)?,
+            serde_json::to_string(&a.reviewer)?,
+            now,
+        ],
+    )?;
+    queue::lift(&tx)?;
+    tx.commit()?;
+    Ok(())
+}

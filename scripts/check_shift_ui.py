@@ -187,9 +187,18 @@ def run():
             said("Go on by itself: off   Ctrl Shift H")
             assert [f.name for f in services.iterdir()] == ["asked"]
 
-            # It can also be done once now. A refusal is shown, and work that
-            # cannot reach its client waits and says so. No client is set up
-            # here, so nothing is sent.
+            # New goals from a private session are off until the owner allows
+            # them, with whom they ask and how many a day.
+            said("New goals by voice and glasses: off   Ctrl Shift N")
+            shifted("n")
+            said("New goals by voice and glasses: on   Ctrl Shift N")
+            said("Claude Code claude-haiku-5-5 reviews, with at most 12 requests for each goal.")
+            [allowed] = listed()["allowed"]
+            assert allowed["daily"] == 3 and "shift" not in allowed["policy"], allowed
+
+            # Repeated work can also be done once now. Work that cannot reach
+            # its client waits and says so. No client is set up here, so
+            # nothing is sent. Starting it ends a stop, and so does a key.
             def choose(start):
                 for _ in range(60):
                     if any(focus and name.startswith(start) for name, focus in inspect(bus)):
@@ -200,14 +209,18 @@ def run():
 
             held = listed()["policy"]
             fx.ask(worker, action="set_queue", previous=held["revision"], paused=True, slots=held["slots"])
-            choose("Do this once now, sending the project's text to Claude Code")
-            said("The queue is paused. Start it again first.")
+            said("End the stop, so that what repeats can start again")
+            shifted("j")
+            wait(lambda: not listed()["policy"]["paused"], "the stop to end")
             held = listed()["policy"]
-            fx.ask(worker, action="set_queue", previous=held["revision"], paused=False, slots=held["slots"])
-            sleep(2)
-            choose("Do this once now")
+            fx.ask(worker, action="set_queue", previous=held["revision"], paused=True, slots=held["slots"])
+            choose("Do this once now, sending the project's text to Claude Code")
+            shot("allowed")
             wait(lambda: [i.get("outcome") for i in listed()["items"]] == ["waiting"], "the work to wait")
             said("Set up the personal Claude Code client")
+            assert not listed()["policy"]["paused"]
+            shifted("n")
+            said("New goals by voice and glasses: off   Ctrl Shift N")
 
     assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
     assert fx.scopes() <= scopes, "a check scope was left behind"

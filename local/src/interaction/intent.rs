@@ -82,6 +82,7 @@ fn recognize(text: String) -> Answer<Intent> {
                 "open project ",
                 "rename project ",
                 "new goal ",
+                "start work on ",
             ] {
                 if !lower.starts_with(prefix) {
                     continue;
@@ -94,6 +95,7 @@ fn recognize(text: String) -> Answer<Intent> {
                     "new project " => Create { name: value.into() },
                     "open project " => Open { name: value.into() },
                     "rename project " => Rename { name: value.into() },
+                    "start work on " => StartWork { goal: value.into() },
                     _ => {
                         let mut parts = value
                             .to_ascii_lowercase()
@@ -153,6 +155,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | DeliverRun
         | ApproveParts
         | RepeatNow
+        | StartWork { .. }
             if access != Access::Projects =>
         {
             return Err(Reason::Denied);
@@ -162,7 +165,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
     }
     match &action {
         Create { name } | Open { name } | Rename { name } => safe(name, 80)?,
-        GoalNamed { name } | ChooseNamed { name } => safe(name, 420)?,
+        GoalNamed { name } | ChooseNamed { name } | StartWork { goal: name } => safe(name, 420)?,
         Projects { page: 0 } | Goals { page: 0 } | Choose { number: 0 } | GoalAt { number: 0 } => {
             return Err(Reason::Missing);
         }
@@ -248,6 +251,12 @@ mod tests {
             ("Queue status?", Intent::QueueStatus),
             ("stop the queue", Intent::StopQueue),
             ("Start the repeated work.", Intent::RepeatNow),
+            (
+                "Start work on the CSV export, which drops the last row.",
+                Intent::StartWork {
+                    goal: "the CSV export, which drops the last row.".into(),
+                },
+            ),
         ] {
             assert!(matches!(hear(text), Ok(heard) if heard == intent), "{text}");
         }
@@ -276,6 +285,9 @@ mod tests {
             "start the queue",
             "repeat",
             "start the work",
+            "start work",
+            "start work on",
+            "start work on   ",
             "add to the queue",
             "queue",
             "merge the run",
@@ -300,6 +312,8 @@ mod tests {
             (Intent::StopQueue, Goals, true),
             (Intent::RepeatNow, Goals, false),
             (Intent::RepeatNow, Projects, true),
+            (Intent::StartWork { goal: "x".into() }, Goals, false),
+            (Intent::StartWork { goal: "x".into() }, Projects, true),
         ] {
             let answer = validate(intent, access);
             assert_eq!(answer.is_ok(), allowed);

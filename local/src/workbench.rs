@@ -15,6 +15,7 @@ mod repeat;
 mod runner;
 mod scorecard;
 mod space;
+mod spoken;
 mod suggest;
 
 use crate::{Result, Store, bench::*, budget, develop, meter};
@@ -129,6 +130,17 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE queue ADD COLUMN cleared INTEGER NOT NULL DEFAULT 0 CHECK(cleared IN (0,1));
     ALTER TABLE queue_policy ADD COLUMN open INTEGER NOT NULL DEFAULT 0 CHECK(open IN (0,1));
     PRAGMA user_version=7;",
+    // What private sessions may start, and when they did.
+    "
+    CREATE TABLE allowed(
+        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
+        policy TEXT NOT NULL, advisor TEXT NOT NULL, reviewer TEXT NOT NULL,
+        daily INTEGER NOT NULL CHECK(daily BETWEEN 1 AND 12),
+        created INTEGER NOT NULL) STRICT;
+    CREATE TABLE spoken(
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        at INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=8;",
 ];
 
 fn now() -> i64 {
@@ -794,6 +806,7 @@ fn say(view: &View) -> String {
             working,
             repeats,
             background,
+            ..
         } => {
             let more = match (repeats.len(), background.on) {
                 (0, false) => String::new(),
@@ -1049,6 +1062,23 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 every,
             )
         }
+        Action::AllowSpoken {
+            project,
+            policy,
+            advisor,
+            reviewer,
+            daily,
+        } => spoken::allow(&mut db, project, &policy, &advisor, &reviewer, daily),
+        Action::EndSpoken { project } => spoken::end(&db, project),
+        Action::Spoken {
+            project,
+            goal,
+            seen,
+            confirmed,
+        } => {
+            spoken::start(&mut db, project, goal.trim(), &seen, confirmed)?;
+            queue::attend(&mut db, emit)
+        }
         Action::RepeatNow { repeat, confirmed } => {
             repeat::once(&mut db, repeat, confirmed)?;
             queue::attend(&mut db, emit)
@@ -1256,8 +1286,20 @@ pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
     queue::glance(&db, project).map(Some)
 }
 
-/// The newest work a project repeats, and whether it is already under way.
-pub(crate) fn repeated(project: i64) -> Result<Option<(Repeated, bool)>> {
+/// What private sessions may start in a project, the name of exactly that
+/// arrangement and whether the queue is stopped.
+pub(crate) fn allowed(project: i64) -> Result<Option<(Allowed, String, bool)>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    spoken::of(&db, project)?
+        .map(|a| Ok((a.clone(), spoken::name(&a)?, queue::paused(&db)?)))
+        .transpose()
+}
+
+/// The newest work a project repeats, whether it is already under way and
+/// whether the queue is stopped.
+pub(crate) fn repeated(project: i64) -> Result<Option<(Repeated, bool, bool)>> {
     let Some(db) = session_ledger()? else {
         return Ok(None);
     };
@@ -1266,7 +1308,7 @@ pub(crate) fn repeated(project: i64) -> Result<Option<(Repeated, bool)>> {
         .rfind(|r| r.project == project);
     last.map(|r| {
         let busy = repeat::open(&db, r.id)?;
-        Ok((r, busy))
+        Ok((r, busy, queue::paused(&db)?))
     })
     .transpose()
 }

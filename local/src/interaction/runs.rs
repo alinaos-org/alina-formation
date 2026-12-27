@@ -1,9 +1,10 @@
 //! Controls for the selected project's development run: read where it stands,
 //! ask it to stop, continue the checks its owner already granted and put a
 //! verified change on a new local branch. The queue can be read and stopped.
-//! A session can start work its owner already saved to repeat, once, with the
-//! models and limits saved then. It never starts any other run, answers one,
-//! chooses a model or a limit, or publishes. A stop is a request. A resume or a branch is one separate worker
+//! A session can start work its owner saved to repeat, or a new goal in a
+//! project where they allowed that. The models and limits are always the ones
+//! chosen then, on a trusted screen. It never answers a run, chooses a model
+//! or a limit, or publishes. A stop is a request. A resume or a branch is one separate worker
 //! that this session starts and never waits for.
 use super::{intent::plain, library::Available, *};
 use crate::{
@@ -277,36 +278,75 @@ pub(super) fn queue(project: i64, stop: bool) -> Answer<Option<(Card, Option<Str
 /// The work this project repeats, read out in full before it starts. `None`
 /// when it repeats nothing.
 pub(super) fn repeat(project: i64) -> Answer<Option<(Card, Option<String>)>> {
-    let Some((saved, busy)) = workbench::repeated(project).available()? else {
+    let Some((saved, busy, paused)) = workbench::repeated(project).available()? else {
         return Ok(None);
     };
     if busy {
         return Err(Reason::Unchanged);
     }
-    let binding = saved.id.to_string();
-    Ok(Some((prepare::repeat(&saved), Some(binding))))
+    let binding = format!("{} {paused}", saved.id);
+    Ok(Some((prepare::repeat(&saved, paused), Some(binding))))
 }
 
 /// Start exactly the saved work that was read out.
 pub(super) fn repeat_now(project: i64, seen: &str, live: impl Fn() -> Answer<()>) -> Answer<Reply> {
-    let (saved, busy) = workbench::repeated(project)
+    let (saved, busy, paused) = workbench::repeated(project)
         .available()?
         .ok_or(Reason::Stale)?;
-    if busy || saved.id.to_string() != seen {
+    if busy || format!("{} {paused}", saved.id) != seen {
         return Err(Reason::Stale);
     }
-    let mut line = serde_json::to_vec(&bench::Request {
-        v: bench::VERSION,
-        action: bench::Action::RepeatNow {
-            repeat: saved.id,
-            confirmed: true,
-        },
-    })
-    .available()?;
-    line.push(b'\n');
+    let line = one(bench::Action::RepeatNow {
+        repeat: saved.id,
+        confirmed: true,
+    })?;
     live()?;
     send(&line)?;
     Ok(Reply::RepeatRequested)
+}
+
+fn one(action: bench::Action) -> Answer<Vec<u8>> {
+    let mut line = serde_json::to_vec(&bench::Request {
+        v: bench::VERSION,
+        action,
+    })
+    .available()?;
+    line.push(b'\n');
+    Ok(line)
+}
+
+/// A new goal with everything its owner allowed for it ahead of time. Without
+/// that, the card says what is missing and nothing can be confirmed.
+pub(super) fn work(project: i64, goal: &str) -> Answer<(Card, Option<String>)> {
+    let found = workbench::allowed(project).available()?;
+    let ready = found.as_ref().filter(|(a, ..)| a.used < a.daily);
+    let binding = ready.map(|(_, name, paused)| format!("{name} {paused}"));
+    let known = found.as_ref().map(|(a, _, paused)| (a, *paused));
+    Ok((prepare::work(goal, known), binding))
+}
+
+/// Start exactly the goal that was read out, as it was allowed then.
+pub(super) fn work_now(
+    project: i64,
+    goal: String,
+    seen: &str,
+    live: impl Fn() -> Answer<()>,
+) -> Answer<Reply> {
+    let (allowed, name, paused) = workbench::allowed(project)
+        .available()?
+        .ok_or(Reason::Stale)?;
+    if allowed.used >= allowed.daily || format!("{name} {paused}") != seen {
+        return Err(Reason::Stale);
+    }
+    let line = one(bench::Action::Spoken {
+        project,
+        goal,
+        seen: name,
+        confirmed: true,
+    })?;
+    live()?;
+    send(&line)?;
+    Ok(Reply::WorkRequested)
 }
 
 #[cfg(test)]

@@ -298,6 +298,7 @@ impl Panel {
             | Reply::DeliverRequested
             | Reply::ApproveRequested
             | Reply::RepeatRequested
+            | Reply::WorkRequested
             | Reply::NoRun => {
                 self.saving = false;
                 self.reset(cx);
@@ -316,6 +317,9 @@ impl Panel {
                     }
                     Reply::ApproveRequested => {
                         "Parts approved. Ask for the run status to see the first one start."
+                    }
+                    Reply::WorkRequested => {
+                        "New work requested. Ask for the run status to see how far it gets."
                     }
                     Reply::RepeatRequested => {
                         "Repeated work requested. Ask for the run status to see how far it gets."

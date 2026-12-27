@@ -82,6 +82,15 @@ impl Plan {
         }
     }
 
+    /// The limits of one goal from a private session. It is one run, whatever
+    /// this window would start next.
+    pub(super) fn spoken(&self) -> wb::Policy {
+        wb::Policy {
+            must: self.policy().must,
+            ..wb::Policy::default()
+        }
+    }
+
     /// When it repeats, if it does.
     pub(super) fn every(&self) -> Option<wb::Every> {
         (self.find && self.days > 0).then_some(wb::Every {

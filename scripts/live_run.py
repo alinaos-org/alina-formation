@@ -39,6 +39,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from formation_controls.control_host import Host
 from demo_self_development import Formation, git, refs, scopes, sha, state
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +71,43 @@ def enter(home):
 def advisor(name):
     client, _, model = name.rpartition(":")
     return {"client": client or "claude", "model": model}
+
+
+def spoken(worker, env, formation, project, goal, options):
+    """Begin the goal the way an owner without a display would: a private
+    session hears it, reads it back and starts it once it is confirmed."""
+    formation.ask(
+        action="allow_spoken",
+        project=project,
+        daily=1,
+        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow},
+        advisor=advisor(options.proposer),
+        reviewer=advisor(options.reviewer),
+    )
+    heard = session(worker, env, f"start work on {goal}", "work_requested")
+    end = time.monotonic() + 1800
+    while time.monotonic() < end:
+        # The session never waits for the worker it started, so the goal joins
+        # the queue a moment later.
+        entry = next(iter(formation.ask(action="queue")["items"]), {})
+        if entry.get("state") in ("done", "failed"):
+            assert "run" in entry, entry
+            return heard, formation.ask(action="run", run=entry["run"]), entry.get("note", "")
+        time.sleep(2)
+    raise SystemExit("The spoken goal did not end in half an hour. Its worker was left alone.")
+
+
+def session(worker, env, words, answer):
+    """One command in a private glasses session, reviewed and confirmed."""
+    with Host(worker, env["XDG_DATA_HOME"], lambda: True) as host:
+        opened = host.open("ai_glasses", "projects", 60)
+        assert opened["kind"] == "opened", opened
+        card = host.review(words)
+        assert getattr(card, "review", False), card
+        print(f"  heard {card.title} {json.dumps(dict(card.fields))}", flush=True)
+        reply = host.confirm(card)
+        assert reply == {"kind": answer}, reply
+        return {"title": card.title, "fields": dict(card.fields), "note": card.note, "answer": answer}
 
 
 def live(home, options):
@@ -145,16 +183,23 @@ def live(home, options):
     grant = formation.ask(action="save_runner", project=project, previous=0, runner=runner)
     scopes_before = scopes()
     goal = Path(options.goal_file).read_text().strip()
-    view = formation.ask(
-        action="begin",
-        project=project,
-        goal=goal,
-        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow, "parts": options.parts}
-        | ({"shift": {"most": options.shift, "minutes": options.minutes}, "preapproved": True} if options.shift else {}),
-    )
+    said = []
+    if options.spoken:
+        heard, view, note = spoken(worker, env, formation, project, goal, options)
+        said.append(heard)
+    else:
+        view = formation.ask(
+            action="begin",
+            project=project,
+            goal=goal,
+            policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow, "parts": options.parts}
+            | ({"shift": {"most": options.shift, "minutes": options.minutes}, "preapproved": True} if options.shift else {}),
+        )
     run = view["id"]
     proposer, reviewer = advisor(options.proposer), advisor(options.reviewer)
     ended, unusable, approved = "", 0, []
+    if options.spoken and view["state"] != "verified":
+        ended = note or "The run waits for its owner."
     if options.shift:
         # Formation itself decides when a shift asks again and when it ends.
         everyone = {"advisor": proposer, "reviewer": reviewer}
@@ -168,7 +213,7 @@ def live(home, options):
         view = formation.ask(action="run", run=run)
         if code or view["state"] == "waiting":
             ended = events[-1].get("message") or "The shift waits for its owner."
-    while view["state"] == "waiting" and not options.shift:
+    while view["state"] == "waiting" and not (options.shift or options.spoken):
         if view["ask"]["ask"] == "approve":
             # The owner's part. This script accepts what was proposed as it stands.
             approved = view["ask"]["parts"]
@@ -222,7 +267,15 @@ def live(home, options):
                 parts.append({"part": portion["goal"], "why": portion.get("why", ""), "left_out": portion.get("left", ""), "joined": portion["done"] and made == portion["run"]} | {k: piece[k] for k in kept if k in piece})
     branch = ""
     if view["state"] == "verified":
-        view = formation.ask(action="deliver", run=run, branch="", confirmed=True)
+        if options.spoken:
+            said.append(session(worker, env, "put the run on a branch", "deliver_requested"))
+            for _ in range(60):
+                view = formation.ask(action="run", run=run)
+                if view.get("delivered"):
+                    break
+                time.sleep(0.5)
+        else:
+            view = formation.ask(action="deliver", run=run, branch="", confirmed=True)
         branch = view["delivered"]["branch"]
         Path(options.out).mkdir(parents=True, exist_ok=True)
         git(clone, "bundle", "create", "-q", str(Path(options.out).resolve() / "result.bundle"), branch)
@@ -250,6 +303,7 @@ def live(home, options):
         "requests_admitted": starts,
         "clients_paused_by_a_warning": blocked,
         "parts_approved_by_this_script": approved,
+        **({"private_session": said} if said else {}),
         "parts": parts,
         "exchanges": bundle["exchanges"],
         "authors": bundle["authors"],
@@ -310,6 +364,7 @@ if __name__ == "__main__":
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--parts", type=int, default=0, help="let a model split the goal into at most this many parts")
     parser.add_argument("--shift", type=int, default=0, help="let Formation find the work itself, up to this many improvements")
+    parser.add_argument("--spoken", action="store_true", help="begin and deliver it from a private glasses session")
     parser.add_argument("--minutes", type=int, default=0, help="start nothing new in a shift after this long")
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--base", default="HEAD")
@@ -317,6 +372,8 @@ if __name__ == "__main__":
     parser.add_argument("--runner", help="a runner file. Without one, Formation's own suggestion is granted")
     parser.add_argument("--out", required=True)
     options = parser.parse_args()
+    if options.spoken and (options.shift or options.parts):
+        parser.error("A spoken goal is one run.")
     if options.proposer == options.reviewer:
         parser.error("The reviewer must be another model.")
     if INSIDE in os.environ:

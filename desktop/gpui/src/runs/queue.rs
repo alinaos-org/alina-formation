@@ -9,6 +9,7 @@ pub(super) struct Queue {
     policy: Option<wb::QueuePolicy>,
     pub(super) working: bool,
     pub(super) repeats: Vec<wb::Repeated>,
+    pub(super) allowed: Vec<wb::Allowed>,
     pub(super) background: wb::Background,
     pub(super) open: bool,
     /// The headless worker's own sentence about the queue.
@@ -68,6 +69,9 @@ fn entry(i: &wb::QueueItem) -> String {
     }
     line
 }
+
+/// How many new goals a day the owner can allow private sessions.
+const DAILY: [u32; 4] = [1, 3, 6, wb::MAX_DAILY];
 
 /// Repeated work in a sentence or two.
 fn repeated(r: &wb::Repeated) -> String {
@@ -155,15 +159,16 @@ impl Panel {
             }
             Tap::WorkQueue if self.lines.open && !self.lines.working => {
                 let paused = self.lines.policy.filter(|p| p.paused);
-                if self.lines.count(wb::QueueState::Queued) == 0
-                    && self.lines.count(wb::QueueState::Running) == 0
-                {
+                let empty = self.lines.count(wb::QueueState::Queued) == 0
+                    && self.lines.count(wb::QueueState::Running) == 0;
+                // Ending a pause also lets repeats and spoken goals start.
+                if empty && paused.is_none() {
                     self.status = "The queue is empty.".into();
                     return;
                 }
                 if let Some(p) = paused {
                     // The owner is starting it, which ends the pause first.
-                    self.starting = true;
+                    self.starting = !empty;
                     self.ask(
                         wb::Action::SetQueue {
                             previous: p.revision,
@@ -204,6 +209,46 @@ impl Panel {
                     });
                 }
             }
+            Tap::Spoken if self.lines.open => {
+                let Some(project) = self.project else {
+                    self.status = "Link a project to a repository first.".into();
+                    return;
+                };
+                if self.lines.allowed.iter().any(|a| a.project == project) {
+                    self.ask(wb::Action::EndSpoken { project }, false);
+                    return;
+                }
+                let Some(reviewer) = self.setup.team.reviews() else {
+                    self.status =
+                        "Choose who reviews first. Work that starts away from this screen needs a second opinion."
+                            .into();
+                    return;
+                };
+                self.ask(
+                    wb::Action::AllowSpoken {
+                        project,
+                        policy: self.plan.spoken(),
+                        advisor: self.setup.team.answers(),
+                        reviewer,
+                        daily: DAILY[1],
+                    },
+                    false,
+                );
+            }
+            Tap::Daily => {
+                if let Some(a) = self.spoken().cloned() {
+                    self.ask(
+                        wb::Action::AllowSpoken {
+                            project: a.project,
+                            policy: a.policy,
+                            advisor: a.advisor,
+                            reviewer: a.reviewer,
+                            daily: *DAILY.iter().find(|n| **n > a.daily).unwrap_or(&DAILY[0]),
+                        },
+                        false,
+                    );
+                }
+            }
             Tap::Background if self.lines.open => {
                 self.ask(
                     wb::Action::SetBackground {
@@ -219,6 +264,14 @@ impl Panel {
             }
             _ => {}
         }
+    }
+
+    /// What private sessions may start in the chosen project.
+    fn spoken(&self) -> Option<&wb::Allowed> {
+        self.lines
+            .allowed
+            .iter()
+            .find(|a| Some(a.project) == self.project)
     }
 
     fn start_queue(&mut self) {
@@ -390,6 +443,19 @@ impl Panel {
                 .aria_keyshortcuts("Control+Shift+J"),
             );
         }
+        if !self.lines.working && asked.is_empty() && self.lines.policy.is_some_and(|p| p.paused) {
+            controls = controls.child(
+                button(
+                    cx,
+                    "queue-lift",
+                    "End the stop   Ctrl Shift J",
+                    Tap::WorkQueue,
+                    true,
+                )
+                .aria_label("End the stop, so that what repeats can start again")
+                .aria_keyshortcuts("Control+Shift+J"),
+            );
+        }
         if let Some(p) = self.lines.policy {
             controls = controls.child(button(
                 cx,
@@ -439,11 +505,60 @@ impl Panel {
         if !self.lines.background.note.is_empty() {
             why += &format!(" {}", self.lines.background.note);
         }
-        body.child(controls).child(spoken(
+        let mut body = body.child(controls).child(spoken(
             div().child(label(&why, 13., MUTED)),
             "queue-background-note",
             why.clone(),
-        ))
+        ));
+        if self.project.is_some() {
+            let on = self.spoken();
+            let say = match on {
+                Some(a) => format!(
+                    "In a private session you can say Start work on, then the goal. It starts after you heard it back and confirmed. In {}, {} answers and {} reviews, with at most {} requests for each goal.{}",
+                    a.name,
+                    a.advisor.label(),
+                    a.reviewer.label(),
+                    a.policy.consults,
+                    self.accounts.price(&[a.advisor.clone(), a.reviewer.clone()])
+                ),
+                None => "Turn this on to start new goals in this project from a private voice or glasses session, with the models chosen here.".to_owned(),
+            };
+            body = body
+                .child(
+                    row()
+                        .flex_wrap()
+                        .gap_2()
+                        .child(
+                            button(
+                                cx,
+                                "queue-spoken",
+                                if on.is_some() {
+                                    "New goals by voice and glasses: on   Ctrl Shift N"
+                                } else {
+                                    "New goals by voice and glasses: off   Ctrl Shift N"
+                                },
+                                Tap::Spoken,
+                                on.is_some(),
+                            )
+                            .aria_keyshortcuts("Control+Shift+N"),
+                        )
+                        .children(on.map(|a| {
+                            button(
+                                cx,
+                                "queue-daily",
+                                format!("Up to {} a day", a.daily),
+                                Tap::Daily,
+                                false,
+                            )
+                        })),
+                )
+                .child(spoken(
+                    div().child(label(&say, 13., MUTED)),
+                    "queue-spoken-note",
+                    say.clone(),
+                ));
+        }
+        body
     }
 }
 
