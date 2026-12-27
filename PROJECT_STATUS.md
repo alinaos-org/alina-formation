@@ -20,7 +20,7 @@ Branch `claude/project-thread-nfcelc`, which starts from the merged [pull reques
 |---|---|
 | Rust tests | Worker 126, desktop 62. 0 failed |
 | Clippy with warnings denied, rustfmt | Clean for the worker and the desktop |
-| `verify_phase_two.py`, every group, on the final package | SUITE |
+| `verify_phase_two.py`, every group, on the final package | 114 passed, 1 failed. `check_recovery.py` failed once on how much output arrived before a stop, while a live run used the same computer. It then passed 10 repeats, four of them under load. The cause was not found, and the streaming code did not change |
 | Live runs, Claude Code subscription | 13 of 14 verified, one declined correctly. All 11 runs with a hidden test passed it. [Record](docs/benchmarks/2026-12-26/live-trials.json) |
 | Live usage | Claude Sonnet 5.6, 43 requests, 584,757 input and 51,893 output tokens. Claude Haiku 5.5, 13 requests, 82,313 and 20,384. Included in the subscription. Four more requests belong to a run whose record was lost to a fault in the trial script. No API call was made |
 
