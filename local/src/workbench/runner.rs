@@ -1387,7 +1387,7 @@ pub(super) fn stop(db: &Connection, id: &str) -> Result<bool> {
         .prepare("SELECT 1 FROM checks WHERE space=? AND outcome='running'")?
         .exists([id])?;
     // A held lock with a running row is the check itself.
-    if !running || space::lock(&dir).is_ok() {
+    if !running || matches!(space::try_lock(&dir), Ok(Some(_))) {
         return Ok(false);
     }
     File::options()
@@ -1414,7 +1414,7 @@ pub(super) fn settle(db: &Connection, id: &str) -> Result<bool> {
     let Ok(dir) = space::dir(id) else {
         return Ok(true);
     };
-    let Ok(_writer) = space::lock(&dir) else {
+    let Ok(Some(_writer)) = space::try_lock(&dir) else {
         return Ok(true);
     };
     let mut clear = true;

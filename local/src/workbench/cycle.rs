@@ -2077,6 +2077,12 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
             spaces.push(space);
         }
         let tx = db.transaction()?;
+        // An unfinished entry left without its run would begin the goal again.
+        tx.execute(
+            "DELETE FROM queue WHERE state IN ('queued','running')
+             AND run IN (SELECT id FROM runs WHERE id=?1 OR whole=?1)",
+            [id],
+        )?;
         tx.execute("DELETE FROM runs WHERE whole=?", [id])?;
         tx.execute("DELETE FROM runs WHERE id=?", [id])?;
         tx.commit()?;

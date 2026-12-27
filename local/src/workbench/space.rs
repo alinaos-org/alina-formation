@@ -13,6 +13,8 @@ use std::{
     fs::{self, File},
     os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
 };
 
 const STALE: &str = "This change was written against an older checkpoint. Read the copy again.";
@@ -49,9 +51,22 @@ pub(super) fn dir(id: &str) -> Result<PathBuf> {
     Ok(home()?.join(id))
 }
 
+/// How long an operation waits for a short holder, such as a read, to finish.
+const PATIENCE: Duration = Duration::from_secs(1);
+
 /// One writer per copy. The lock is released when the process ends, so a
 /// crashed writer never blocks the next one.
 pub(super) fn lock(dir: &Path) -> Result<File> {
+    acquire(dir, PATIENCE)?.ok_or_else(|| BUSY.into())
+}
+
+/// The same lock without waiting, to learn whether someone holds it now.
+/// `None` when someone does.
+pub(super) fn try_lock(dir: &Path) -> Result<Option<File>> {
+    acquire(dir, Duration::ZERO)
+}
+
+fn acquire(dir: &Path, wait: Duration) -> Result<Option<File>> {
     let file = File::options()
         .read(true)
         .write(true)
@@ -61,10 +76,16 @@ pub(super) fn lock(dir: &Path) -> Result<File> {
         .custom_flags(libc::O_NOFOLLOW)
         .open(dir.join("lock"))
         .map_err(|_| MISSING)?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(fs::TryLockError::WouldBlock) => Err(BUSY.into()),
-        Err(fs::TryLockError::Error(e)) => Err(e.into()),
+    let deadline = Instant::now() + wait;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(15));
+            }
+            Err(fs::TryLockError::WouldBlock) => return Ok(None),
+            Err(fs::TryLockError::Error(e)) => return Err(e.into()),
+        }
     }
 }
 

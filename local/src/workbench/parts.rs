@@ -214,10 +214,8 @@ pub(super) fn approve(
         run.memo.ask = None;
         run.state = RunState::Working;
         run.stage = Stage::Propose;
-        // The time a shift waited for its owner is not time it worked.
-        if first {
-            waited(&mut run);
-        }
+        // The time a shift waited for its owner or sat stopped is not time it worked.
+        waited(&mut run);
         let left = run.memo.portions.iter().filter(|p| !p.settled()).count();
         let note = match left {
             0 if shift.is_some() => "You chose to end with the improvements that are done.".into(),
