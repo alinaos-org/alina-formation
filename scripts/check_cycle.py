@@ -736,6 +736,24 @@ def test(home):
     assert "+    return 3 * n" in bundle["patch"] and "-    return n + n" not in bundle["patch"], bundle["patch"]
     assert "+        self.assertEqual(calc.triple(4), 12)" in bundle["patch"], bundle["patch"]
     swapped = view["id"]
+    # Adding to an earlier test file is ordinary.
+    assert "altered" not in view and "altered" not in bundle, view["altered"]
+
+    # Rewriting what an earlier test expects can also make checks pass, so
+    # the result says so.
+    planned = criteria([("unit", "fails")], [{"edit": "replace", "path": "tests/test_calc.py", "parts": [
+        {"find": "calc.double(4), 8)\n", "with": "calc.double(4), 12)\n"}
+    ]}])
+    view, said = scripted_run(
+        {"attempts": 1, "review": "off"},
+        ("script: scout", EVIDENCE),
+        ("script: planner", {"answer": "criteria", "criteria": planned}),
+        ("script: builder", swap(("return n + n", "return 3 * n"))),
+    )
+    assert view["state"] == "verified" and view["altered"] == ["tests/test_calc.py"], (view["state"], said)
+    code, events = exchange(env, {"action": "run", "run": view["id"]})
+    assert "removes or rewrites lines in 1 test file you already had" in events[-1]["say"], events[-1]["say"]
+    assert ask(env, action="evidence", run=view["id"])["bundle"]["altered"] == view["altered"]
 
     # An advisory opinion is recorded and changes nothing.
     view, said = scripted_run(
@@ -874,9 +892,9 @@ sys.exit(len(pathlib.Path("src/calc.py").read_text().splitlines()) > 8)
     unsettled = sum(r["state"] in ("working", "waiting", "stopped") for r in listed)
     checks = len(ask(env, action="runner", project=project)["runner"]["checks"])
     assert linked["projects"][0] == {"project": project, "name": "Calculator", "runs": len(listed), "open": unsettled, "checks": checks}
-    assert len(listed) == 7 and {r["id"] for r in listed} >= {done, live, pinned}, listed
-    assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 4, listed
-    assert sum(r["simulated"] for r in listed) == 6
+    assert len(listed) == 8 and {r["id"] for r in listed} >= {done, live, pinned}, listed
+    assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 5, listed
+    assert sum(r["simulated"] for r in listed) == 7
     assert rows("PRAGMA user_version") == [(9,)]
     assert rows("SELECT count(*) FROM checks WHERE settled=0") == [(0,)]
     refuse(env, "private copies", action="unlink", project=project, confirmed=True)

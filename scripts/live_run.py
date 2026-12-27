@@ -311,6 +311,7 @@ def live(home, options):
         "criteria_digest": bundle["criteria_digest"],
         "table": bundle["table"],
         "beside": bundle.get("beside", []),
+        "altered": bundle.get("altered", []),
         "attempts": bundle["attempts"],
         "opinions": bundle["opinions"],
         "journal": bundle["journal"],

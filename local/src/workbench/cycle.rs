@@ -30,7 +30,7 @@ pub(super) const BUSY: &str = "This run is already working. Ask it to stop, or w
 const MISSING: &str = "That development run no longer exists.";
 pub(super) const STOPPED: &str = "Stopped on request. Resume continues from here.";
 pub(super) const NO_GRANT: &str = "This project's runner was removed. Save it again, then resume.";
-const NONE_PASS: &str = "None of the granted checks passes on the untouched code, so no model was asked. Correct the checks or the code and start again, or resume to go on anyway.";
+const NONE_PASS: &str = "None of the granted checks passes on the untouched code, so no model was asked. Correct the checks, or leave out the tests that already fail, and start again. Or resume to go on anyway.";
 pub(super) const NOT_WAITING: &str =
     "That request is no longer waiting for a reply. Read the run again.";
 const OTHER_GRANT: &str = "The runner changed after the criteria were frozen. Restore it, then resume, or discard this run.";
@@ -325,6 +325,74 @@ fn touch(path: &Path) -> std::io::Result<()> {
         .map(drop)
 }
 
+/// Whether a path is a test by the usual names. Tests kept inside another
+/// file are known only when the criteria edited them.
+fn holds_tests(path: &str) -> bool {
+    let (folders, file) = path.rsplit_once('/').unwrap_or(("", path));
+    let stem = file.split('.').next().unwrap_or(file);
+    folders.split('/').any(|f| {
+        matches!(
+            f,
+            "test" | "tests" | "testing" | "spec" | "specs" | "__tests__"
+        )
+    }) || stem.starts_with("test_")
+        || ["_test", "_tests", "_spec", "Test", "Tests"]
+            .iter()
+            .any(|end| stem.ends_with(end))
+        || matches!(stem, "conftest" | "tests" | "test")
+        || file.contains(".test.")
+        || file.contains(".spec.")
+}
+
+/// The files of a patch that existed before it and lose lines in it.
+fn losing(patch: &str) -> Vec<String> {
+    let (mut found, mut path, mut within) = (vec![], None, false);
+    // Git ends a path that has a space in it with a tab, and quotes one with
+    // stranger characters. Inside a hunk no line starts with a letter.
+    for line in patch.lines() {
+        if line.starts_with("diff --git ") {
+            (path, within) = (None, false);
+        } else if line.starts_with("@@ ") {
+            within = true;
+        } else if within && line.starts_with('-') {
+            found.extend(path.take());
+        } else if !within && let Some(old) = line.strip_prefix("--- ") {
+            let old = old.trim_end_matches('\t').trim_matches('"');
+            path = old.strip_prefix("a/").map(str::to_owned);
+        }
+    }
+    found
+}
+
+/// Test files from before this run that its kept change removes lines from.
+fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
+    let Some(kept) = &run.memo.kept else {
+        return Ok(vec![]);
+    };
+    let mut losing = losing(&kept.patch);
+    if losing.iter().all(|p| holds_tests(p)) {
+        return Ok(losing);
+    }
+    // The criteria's own edits are tests whatever their files are called.
+    let edited = |memo: &Memo| -> Vec<String> {
+        memo.criteria
+            .iter()
+            .flat_map(|c| &c.tests)
+            .map(|e| e.path().to_owned())
+            .collect()
+    };
+    let mut tests = edited(&run.memo);
+    let parts: Vec<String> = db
+        .prepare("SELECT id FROM runs WHERE whole=?")?
+        .query_map([&run.id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for part in parts {
+        tests.extend(edited(&load(db, &part)?.memo));
+    }
+    losing.retain(|p| holds_tests(p) || tests.contains(p));
+    Ok(losing)
+}
+
 fn view_of(db: &Connection, run: Run) -> Result<RunView> {
     let driven = (run.state == RunState::Working || !run.memo.consulting.is_empty())
         && drive_lock(&run.space)?.is_none();
@@ -344,6 +412,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         _ => (asking, unconfirmed),
     };
     Ok(RunView {
+        altered: altered(db, &run)?,
         journal: journal(db, &run.id)?,
         halting: halting(&run.space) || current.as_ref().is_some_and(|c| c.halting),
         consults: run.memo.consults + parts::spent(db, &run.id)?,
@@ -2054,8 +2123,10 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         }
     }
     let portions = parts::views(db, &run)?;
+    let altered = altered(db, &run)?;
     let kept = run.memo.kept;
     Ok(Bundle {
+        altered,
         schema: EVIDENCE_SCHEMA.into(),
         journal: journal(db, &run.id)?,
         parts: portions,
@@ -2128,6 +2199,28 @@ mod tests {
             path: path.into(),
             text: "x".repeat(bytes),
             executable: None,
+        }
+    }
+
+    #[test]
+    fn a_patch_that_rewrites_earlier_tests_is_known_by_its_lost_lines() {
+        let patch = "diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1 +1 @@\n-x\n+y\n\
+            diff --git a/tests/more.py b/tests/more.py\n--- a/tests/more.py\n+++ b/tests/more.py\n@@ -1 +1,2 @@\n x\n+--- a/tests/no.py\n\
+            diff --git a/tests/new.py b/tests/new.py\nnew file mode 100644\n--- /dev/null\n+++ b/tests/new.py\n@@ -0,0 +1 @@\n+x\n\
+            diff --git a/tests/my own.py b/tests/my own.py\n--- a/tests/my own.py\t\n+++ b/tests/my own.py\t\n@@ -1,2 +1 @@\n--- a/tests/no.py\n-x\n+y\n";
+        assert_eq!(losing(patch), ["src/a.py", "tests/my own.py"]);
+        for path in [
+            "tests/a.py",
+            "pkg/a_test.go",
+            "test_a.py",
+            "web/a.spec.ts",
+            "src/AppTest.java",
+            "crate/tests/b/c.rs",
+        ] {
+            assert!(holds_tests(path), "{path}");
+        }
+        for path in ["src/latest.py", "src/contest/a.rs", "attestation.go"] {
+            assert!(!holds_tests(path), "{path}");
         }
     }
 

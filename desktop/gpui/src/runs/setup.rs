@@ -131,9 +131,21 @@ pub(super) struct Grant {
     more: bool,
     /// That copy is being made.
     copying: bool,
+    /// The granted tests are being tried, to see which already fail.
+    trying: bool,
+    /// The first suggestion has arrived. Until then nothing else is tried,
+    /// so its answer cannot be taken for a later one.
+    offered: bool,
     runner: Option<Box<wb::Runner>>,
     /// The owner confirmed and the worker has not answered yet.
     sent: bool,
+}
+
+impl Grant {
+    /// Whether checks granted before can be tried now.
+    fn untried(&self) -> bool {
+        self.offered && !self.sent && !self.copying && self.previous.is_some_and(|p| p > 0)
+    }
 }
 
 pub(super) struct Setup {
@@ -216,6 +228,8 @@ impl Panel {
             notes: Vec::new(),
             more: false,
             copying: false,
+            trying: false,
+            offered: false,
             runner: None,
             sent: false,
         });
@@ -269,6 +283,14 @@ impl Panel {
                     );
                 }
             }
+            Tap::StopTrying => {
+                if let Some(grant) = self.setup.grant.as_ref().filter(|_| self.trying()) {
+                    let project = grant.project;
+                    self.ask(wb::Action::StopChecks { project }, false);
+                }
+            }
+            // Leaving the card ends what it was trying.
+            Tap::Suggest if self.trying() => self.prepare(Tap::StopTrying, window, cx),
             Tap::Suggest => match (self.setup.grant.take(), self.project) {
                 (None, Some(project)) => {
                     self.setup.linking = false;
@@ -294,6 +316,21 @@ impl Panel {
                         },
                         false,
                     );
+                }
+            }
+            Tap::SetAside if self.driver.is_some() => {
+                self.status = "Formation is still working on the last request.".into();
+            }
+            Tap::SetAside => {
+                if let Some(grant) = self.setup.grant.as_mut().filter(|g| g.untried()) {
+                    grant.more = false;
+                    grant.copying = true;
+                    grant.trying = true;
+                    grant.runner = None;
+                    grant.notes.clear();
+                    let project = grant.project;
+                    self.status = "Trying the granted test checks on the untouched code, to see which tests already fail. This can take as long as the tests do, a few times over.".into();
+                    self.drive(wb::Action::SetAside { project });
                 }
             }
             Tap::LoadRunner => {
@@ -468,6 +505,8 @@ impl Panel {
                     grant.notes = notes;
                     grant.more = prepare;
                     grant.copying = false;
+                    grant.trying = false;
+                    grant.offered = true;
                     grant.runner = runner;
                     self.status = say.to_owned();
                 }
@@ -477,6 +516,10 @@ impl Panel {
         }
     }
 
+    pub(super) fn trying(&self) -> bool {
+        self.driver.is_some() && self.setup.grant.as_ref().is_some_and(|g| g.trying)
+    }
+
     /// A refused grant is reviewed again from the start.
     pub(super) fn unprepared(&mut self) {
         if self
@@ -484,6 +527,8 @@ impl Panel {
             .grant
             .as_ref()
             .is_some_and(|g| g.sent || g.copying)
+            // While the tests are still being tried, the error is about something else.
+            && !self.trying()
         {
             self.setup.grant = None;
         }
@@ -574,6 +619,49 @@ impl Panel {
                         true,
                     )
                     .aria_keyshortcuts("Control+Shift+K"),
+                ),
+            );
+        }
+        if self.trying() {
+            let now = match &self.checking {
+                Some((check, seconds)) => {
+                    format!(
+                        "Trying the check {check} on the untouched code. This try has run for {seconds} s."
+                    )
+                }
+                None => "Trying the granted test checks on the untouched code.".into(),
+            };
+            body = body
+                .child(spoken(
+                    div().child(label(&now, 14., INK)),
+                    "grant-trying",
+                    now.clone(),
+                ))
+                .child(
+                    row().child(
+                        button(
+                            cx,
+                            "stop-trying",
+                            "Stop trying   Ctrl .",
+                            Tap::StopTrying,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+."),
+                    ),
+                );
+        }
+        if grant.untried() {
+            body = body.child(
+                row().child(
+                    button(
+                        cx,
+                        "set-aside",
+                        "Leave out tests that already fail   Ctrl Shift O",
+                        Tap::SetAside,
+                        false,
+                    )
+                    .aria_label("Leave out tests that already fail. Tries the granted test checks first and grants nothing")
+                    .aria_keyshortcuts("Control+Shift+O"),
                 ),
             );
         }

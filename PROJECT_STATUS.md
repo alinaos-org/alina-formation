@@ -4,6 +4,26 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## A real Python library, and what it showed · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 10](https://github.com/alinaos-org/alina-formation/pull/10) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation found and fixed three real faults in cyclopts,** a library of about 27,000 lines, with no hint. It took 8 minutes and 14 requests. [What it found](docs/49-development-workbench.md#shifts-live), [record](docs/benchmarks/2026-12-27/live-python-library.json).
+* **A result now says when a change rewrites tests that were already there.** One of the three fixes did, and only the reviewer had mentioned it. Opened with the new version, the same trial now says so. [ADR 087](docs/adr/087-tests-that-were-already-there.md).
+* **Tests that already fail can be left out of a grant.** Formation tries them, names them and proposes the grant without them. The owner confirms. [How](docs/49-development-workbench.md#leave-out-tests-that-already-fail).
+* **The run window keeps the last message of a long request.** A refresh used to replace it at once.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 147, desktop 65, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
+| Original cyclopts tests on the delivered change, outside the sandbox | 16 fail before and after for reasons of this computer. One more fails after, the test that the change rewrote |
+| Leaving out the 7 tests that fail with another `bash` | Found in 57 seconds by hand. The check then passes |
+| Live usage | Sonnet 5.6: 11 requests, 1,022,058 input and 33,837 output tokens. Haiku 5.5: 3 requests, 31,960 and 3,498. Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** The authors of cyclopts have not seen the changes. Only pytest, cargo and go can leave out single tests.
+
 ## A notice when queued work is done · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 9](https://github.com/alinaos-org/alina-formation/pull/9) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -775,6 +795,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [084 Going on alone](docs/adr/084-going-on-alone.md) | Implemented in Linux preview, off by default | A user timer goes on with started and repeated work after a restart |
 | [085 New goals from a session](docs/adr/085-new-goals-from-a-session.md) | Implemented in Linux preview, off by default | A private session can start a new goal with the models, limits and daily count its owner chose on a trusted screen |
 | [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
+| [087 Tests that were already there](docs/adr/087-tests-that-were-already-there.md) | Implemented in Linux preview | A result says when a change rewrites earlier tests, and the owner can leave out tests that already fail |
 
 ## Resume here
 

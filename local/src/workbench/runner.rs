@@ -75,13 +75,13 @@ pub(super) const UNCONFIRMED: &str =
 
 // ---------------------------------------------------------------- the grant
 
-struct Saved {
+pub(super) struct Saved {
     revision: i64,
     digest: String,
-    runner: Runner,
+    pub runner: Runner,
 }
 
-fn saved(db: &Connection, project: i64) -> Result<Option<Saved>> {
+pub(super) fn saved(db: &Connection, project: i64) -> Result<Option<Saved>> {
     let row = db
         .query_row(
             "SELECT revision,digest,body FROM runners WHERE project=?",
@@ -1315,11 +1315,23 @@ pub(super) fn check(
     name: &str,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Record> {
+    let project = space::load(db, id)?.project;
+    let saved =
+        saved(db, project)?.ok_or("Save a runner for this project before running checks.")?;
+    check_with(db, id, &saved, name, progress)
+}
+
+/// Run one check of a grant, or of the variation on it that is being tried.
+pub(super) fn check_with(
+    db: &mut Connection,
+    id: &str,
+    saved: &Saved,
+    name: &str,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<Record> {
     let dir = space::dir(id)?;
     let _writer = space::lock(&dir)?;
     let space = space::load(db, id)?;
-    let saved =
-        saved(db, space.project)?.ok_or("Save a runner for this project before running checks.")?;
     let check = saved
         .runner
         .checks
