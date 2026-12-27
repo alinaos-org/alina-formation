@@ -30,7 +30,7 @@ Formation could take a goal to a verified patch, and then left the owner to expo
 
 * The Nix store is readable by every account on the computer. Private packages should not be copied there. The guide says so.
 * Copies use disk space until the project's link is removed and the store is cleaned.
-* Compiled Python packages can need system libraries that the sandbox does not have. One folder of Python packages and one of Node.js packages is supported for each project.
+* Compiled Python packages can need system libraries. [ADR 086](086-system-libraries-for-python-packages.md) finds the common ones. One folder of Python packages and one of Node.js packages is supported for each project.
 * A branch can be behind the current one. The window says when the repository has moved on.
 
 **Reconsider** if owners merge delivered branches without reading them, if copied packages take too much space, or if projects commonly need several package folders.

@@ -14,6 +14,7 @@ mod ready;
 mod repeat;
 mod runner;
 mod scorecard;
+mod shared;
 mod space;
 mod spoken;
 mod suggest;

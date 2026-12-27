@@ -198,6 +198,20 @@ fn within<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
     }
 }
 
+/// Compiled packages can still work without a library some of them name.
+fn lacking(names: &[String]) -> String {
+    const SHOWN: usize = 6;
+    let more = match names.len().saturating_sub(SHOWN) {
+        0 => String::new(),
+        n => format!(" and {n} more"),
+    };
+    let names: Vec<&str> = names.iter().take(SHOWN).map(String::as_str).collect();
+    format!(
+        "Some Python packages ask for {}{more}, which this Python does not come with. Tests that use them will fail. Add the library to the project's Nix development shell if they do.",
+        names.join(", ")
+    )
+}
+
 /// A Python file unittest would load from the tests folder.
 fn python_test(path: &str) -> bool {
     path.starts_with("tests/")
@@ -590,11 +604,16 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                     held.push(site);
                     continue;
                 }
-                Need::Python => own.as_ref().map(|s| stage.site(&site.folder, s)),
+                Need::Python => own.as_ref().map(|s| stage.site(&site.folder, s, &needs)),
                 _ => Some(stage.node(&installed)),
             };
             match gained {
-                Some(Ok(more)) => draft.gain(more),
+                Some(Ok(more)) => {
+                    if !more.missing.is_empty() {
+                        notes.push(lacking(&more.missing));
+                    }
+                    draft.gain(more);
+                }
                 Some(Err(e)) => {
                     notes.push(e.to_string());
                     continue;
