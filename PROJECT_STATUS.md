@@ -18,7 +18,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 8](https://github.com
 | Rust tests | Worker 144, desktop 65, 0 failed |
 | Clippy with warnings denied, rustfmt | Clean for both |
 | Session controls with development runs | Passed. Three synthetic changes were finished, listed and read. The one chosen by number went on a branch while another finished |
-| `verify_phase_two.py`, every group, on the final package | SUITE4 |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
 | Live calls | None |
 
 **Not done.** No microphone, physical glasses or wearer took part. The code of a change still needs a screen.
