@@ -1,0 +1,406 @@
+{
+ "schema": "formation.live-session/1",
+ "label": "live",
+ "date_local": "2026-12-27",
+ "worker": "61k4sha21xl9j1s9jpjndb31fdrivr5f-formation-local-0.1.0",
+ "runner_digest": "081e525ed45cdd491a014bf7adde9e2ea38bd3db799727988d22b295dcdd8f83",
+ "base_commit": "9e50aaf72c879446d1295d68d6a388f3c8991231",
+ "goal": "the cache in src. When it is full it should drop the least recently used item, as the readme says.",
+ "state": "verified",
+ "stage": "prepare",
+ "simulated": false,
+ "ended": "The run finished.",
+ "models": {
+  "proposer": "claude-sonnet-5-6",
+  "reviewer": "claude-haiku-5-5"
+ },
+ "routes": [
+  "claude"
+ ],
+ "accounts": [
+  {
+   "provider": "anthropic",
+   "monthly": "0.00",
+   "spent": "0.00",
+   "held": "0.00",
+   "requests": 0
+  },
+  {
+   "provider": "openai",
+   "monthly": "0.00",
+   "spent": "0.00",
+   "held": "0.00",
+   "requests": 0
+  }
+ ],
+ "requests_admitted": {
+  "claude_code": 4
+ },
+ "clients_paused_by_a_warning": [],
+ "parts_approved_by_this_script": [],
+ "private_session": [
+  {
+   "title": "Start this new work?",
+   "fields": {
+    "Goal": "the cache in src. When it is full it should drop the least recently used item, as the readme says.",
+    "Answers": "Claude Code claude-sonnet-5-6",
+    "Reviews": "Claude Code claude-haiku-5-5",
+    "Limits": "At most 12 model requests.",
+    "Today": "0 of 1 started"
+   },
+   "note": "Sends this goal and this project's text to the models named. It works in a private copy. Nothing goes on a branch until you ask.",
+   "answer": "work_requested"
+  },
+  {
+   "title": "Put this change on a new branch?",
+   "fields": {
+    "Goal": "the cache in src. When it is full it should drop the least recently used item, as the readme says.",
+    "State": "Verified",
+    "Progress": "Stage 13 of 13, preparing the result for integration",
+    "Attempts": "1 of 3 used",
+    "Checks": "0 of 1 passed before the change. 1 of 1 passed after it.",
+    "New branch": "formation/the-cache-in-src-when-it-is-full-it-270c851d",
+    "Updated (UTC)": "2026-12-27 20:23:22"
+   },
+   "note": "Adds one commit and one branch to the linked repository on this computer. Your files, current branch and other branches stay as they are. Nothing is pushed.",
+   "answer": "deliver_requested"
+  }
+ ],
+ "parts": [],
+ "exchanges": [
+  {
+   "step": 1,
+   "request": "evidence",
+   "by": "Claude Code claude-sonnet-5-6",
+   "served": "claude-sonnet-5-6",
+   "sent": true,
+   "used": true,
+   "answered": true,
+   "input_tokens": 2352,
+   "cached_tokens": 1450,
+   "output_tokens": 39,
+   "millis": 1301
+  },
+  {
+   "step": 2,
+   "request": "criteria",
+   "by": "Claude Code claude-sonnet-5-6",
+   "served": "claude-sonnet-5-6",
+   "sent": true,
+   "used": true,
+   "answered": true,
+   "input_tokens": 3588,
+   "cached_tokens": 1450,
+   "output_tokens": 1070,
+   "millis": 6507
+  },
+  {
+   "step": 3,
+   "request": "change",
+   "by": "Claude Code claude-sonnet-5-6",
+   "served": "claude-sonnet-5-6",
+   "sent": true,
+   "used": true,
+   "answered": true,
+   "input_tokens": 4174,
+   "cached_tokens": 1450,
+   "output_tokens": 361,
+   "millis": 2903
+  },
+  {
+   "step": 4,
+   "request": "review",
+   "by": "Claude Code claude-haiku-5-5",
+   "served": "claude-haiku-5-5",
+   "sent": true,
+   "used": true,
+   "answered": true,
+   "input_tokens": 5333,
+   "cached_tokens": 2253,
+   "output_tokens": 314,
+   "millis": 2402
+  }
+ ],
+ "authors": [
+  {
+   "step": 1,
+   "request": "evidence",
+   "by": "Claude Code claude-sonnet-5-6",
+   "asked": true
+  },
+  {
+   "step": 2,
+   "request": "criteria",
+   "by": "Claude Code claude-sonnet-5-6",
+   "asked": true
+  },
+  {
+   "step": 3,
+   "request": "change",
+   "by": "Claude Code claude-sonnet-5-6",
+   "asked": true
+  },
+  {
+   "step": 4,
+   "request": "review",
+   "by": "Claude Code claude-haiku-5-5",
+   "asked": true
+  }
+ ],
+ "criteria": {
+  "schema": "formation.criteria/1",
+  "statement": "When full, the cache drops the least recently used item, where reading an item or setting it again counts as using it, and all the Python tests pass.",
+  "expect": [
+   {
+    "check": "python-tests",
+    "before": "fails"
+   }
+  ],
+  "tests": [
+   {
+    "edit": "write",
+    "path": "tests/test_cache_lru.py",
+    "text": "import sys, unittest\nsys.path[:0] = ['src', '.']\nimport cache\n\n\nclass LeastRecentlyUsed(unittest.TestCase):\n    def test_reading_counts_as_use(self):\n        c = cache.Cache(2)\n        c.set('a', 1)\n        c.set('b', 2)\n        self.assertEqual(c.get('a'), 1)\n        c.set('c', 3)\n        self.assertIsNone(c.get('b'))\n        self.assertEqual(c.get('a'), 1)\n        self.assertEqual(c.get('c'), 3)\n\n    def test_setting_again_counts_as_use(self):\n        c = cache.Cache(2)\n        c.set('a', 1)\n        c.set('b', 2)\n        c.set('a', 10)\n        c.set('c', 3)\n        self.assertIsNone(c.get('b'))\n        self.assertEqual(c.get('a'), 10)\n        self.assertEqual(c.get('c'), 3)\n\n    def test_missing_key_is_not_added(self):\n        c = cache.Cache(2)\n        c.set('a', 1)\n        c.set('b', 2)\n        self.assertEqual(c.get('x', 'none'), 'none')\n        c.set('c', 3)\n        self.assertIsNone(c.get('a'))\n        self.assertEqual(c.get('b'), 2)\n        self.assertEqual(c.get('c'), 3)\n\n    def test_reading_a_stored_none_counts_as_use(self):\n        c = cache.Cache(2)\n        c.set('a', None)\n        c.set('b', 2)\n        self.assertIsNone(c.get('a', 'none'))\n        c.set('c', 3)\n        self.assertEqual(c.get('b', 'none'), 'none')\n        self.assertIsNone(c.get('a', 'none'))\n"
+   }
+  ],
+  "protect": [
+   "tests/test_cache.py"
+  ]
+ },
+ "criteria_digest": "cc84a34be3e04d0536f19725873cae261566c34e32ebe594073ea87f9184f0e2",
+ "table": [
+  {
+   "check": "python-tests",
+   "expected_before": "fails",
+   "before": "failed",
+   "after": "passed",
+   "before_millis": 251,
+   "after_millis": 253,
+   "before_result": 2,
+   "after_result": 3
+  }
+ ],
+ "beside": [],
+ "attempts": [
+  {
+   "attempt": 1,
+   "by": "Claude Code claude-sonnet-5-6",
+   "summary": "Make the cache move an item to the newest position when it is read or set again, so the least recently used one is dropped.",
+   "checkpoint": "38a78c2d9c74e15c2a6bed2707773039152c5a65",
+   "standing": "verified",
+   "reason": "Every frozen check passes.",
+   "table": [
+    {
+     "check": "python-tests",
+     "expected_before": "fails",
+     "before": "failed",
+     "after": "passed",
+     "before_millis": 251,
+     "after_millis": 253,
+     "before_result": 2,
+     "after_result": 3
+    }
+   ]
+  }
+ ],
+ "opinions": [
+  {
+   "attempt": 1,
+   "by": "Claude Code claude-haiku-5-5",
+   "verdict": "accept",
+   "findings": [
+    "The get() method now moves a read key to the most-recent position by popping and reinserting it, so reads count as use as the goal requires.",
+    "The set() method deletes an existing key before reinserting, so setting an existing key refreshes its recency and does not trigger an eviction.",
+    "Eviction still pops the first item in insertion order, which is now the least recently used item because both get and set move keys to the end.",
+    "A missing key in get() returns the default without inserting anything, so a miss cannot evict an entry.",
+    "A stored None value is handled correctly because get() checks membership with 'in' rather than the returned value.",
+    "The new tests cover reads, re-sets, misses, and stored None values, and the patch leaves tests/test_cache.py unchanged.",
+    "The python-tests check went from failed before to passed after, which matches the expectation in the criteria.",
+    "I did not run the test suite myself, so the pass result rests on the measurement reported in the request."
+   ]
+  }
+ ],
+ "journal": [
+  {
+   "seq": 1,
+   "stage": "understand",
+   "summary": "Recorded the goal.",
+   "at": 1798402988
+  },
+  {
+   "seq": 2,
+   "stage": "inspect",
+   "summary": "Opened a private copy of commit 9e50aaf72c87 with 7 files. The owner's runner grants 1 check.",
+   "at": 1798402988
+  },
+  {
+   "seq": 3,
+   "stage": "inspect",
+   "summary": "On the untouched code, check python-tests passed.",
+   "at": 1798402988
+  },
+  {
+   "seq": 4,
+   "stage": "inspect",
+   "summary": "1 of 1 granted check passed on the untouched code.",
+   "at": 1798402988
+  },
+  {
+   "seq": 5,
+   "stage": "evidence",
+   "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+   "at": 1798402988
+  },
+  {
+   "seq": 6,
+   "stage": "evidence",
+   "summary": "Read 3 files as evidence.",
+   "at": 1798402989
+  },
+  {
+   "seq": 7,
+   "stage": "criteria",
+   "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+   "at": 1798402989
+  },
+  {
+   "seq": 8,
+   "stage": "criteria",
+   "summary": "Froze the acceptance criteria, digest cc84a34be3e0.",
+   "at": 1798402996
+  },
+  {
+   "seq": 9,
+   "stage": "criteria",
+   "summary": "Before the change, check python-tests failed.",
+   "at": 1798402996
+  },
+  {
+   "seq": 10,
+   "stage": "criteria",
+   "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+   "at": 1798402996
+  },
+  {
+   "seq": 11,
+   "stage": "criteria",
+   "summary": "Asked for a change, attempt 1 of 3.",
+   "at": 1798402996
+  },
+  {
+   "seq": 12,
+   "stage": "propose",
+   "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+   "at": 1798402996
+  },
+  {
+   "seq": 13,
+   "stage": "propose",
+   "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+   "at": 1798402999
+  },
+  {
+   "seq": 14,
+   "stage": "apply",
+   "summary": "Applied attempt 1 as checkpoint 2.",
+   "at": 1798402999
+  },
+  {
+   "seq": 15,
+   "stage": "test",
+   "summary": "After the change, check python-tests passed.",
+   "at": 1798403000
+  },
+  {
+   "seq": 16,
+   "stage": "test",
+   "summary": "After the change, 1 of 1 checks passed.",
+   "at": 1798403000
+  },
+  {
+   "seq": 17,
+   "stage": "evaluate",
+   "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+   "at": 1798403000
+  },
+  {
+   "seq": 18,
+   "stage": "evaluate",
+   "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+   "at": 1798403000
+  },
+  {
+   "seq": 19,
+   "stage": "evaluate",
+   "summary": "An independent reviewer accepted the change.",
+   "at": 1798403002
+  },
+  {
+   "seq": 20,
+   "stage": "defects",
+   "summary": "Found no regressions or defects.",
+   "at": 1798403002
+  },
+  {
+   "seq": 21,
+   "stage": "compare",
+   "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+   "at": 1798403002
+  },
+  {
+   "seq": 22,
+   "stage": "preserve",
+   "summary": "Preserved a patch of 2 files, digest 9ba4012cc7ae.",
+   "at": 1798403002
+  },
+  {
+   "seq": 23,
+   "stage": "prepare",
+   "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+   "at": 1798403002
+  }
+ ],
+ "results": [
+  {
+   "check": "python-tests",
+   "checkpoint": "2daaa7cd8197",
+   "outcome": "failed",
+   "reason": "Failed with exit code 1 after under a second.",
+   "output_tail": "..FFF..\n======================================================================\nFAIL: test_reading_a_stored_none_counts_as_use (test_cache_lru.LeastRecentlyUsed.test_reading_a_stored_none_counts_as_use)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_cache_lru.py\", line 43, in test_reading_a_stored_none_counts_as_use\n    self.assertEqual(c.get('b', 'none'), 'none')\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: 2 != 'none'\n\n======================================================================\nFAIL: test_reading_counts_as_use (test_cache_lru.LeastRecentlyUsed.test_reading_counts_as_use)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_cache_lru.py\", line 13, in test_reading_counts_as_use\n    self.assertIsNone(c.get('b'))\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: 2 is not None\n\n======================================================================\nFAIL: test_setting_again_counts_as_use (test_cache_lru.LeastRecentlyUsed.test_setting_again_counts_as_use)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_cache_lru.py\", line 23, in test_setting_again_counts_as_use\n    self.assertIsNone(c.get('b'))\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: 2 is not None\n\n----------------------------------------------------------------------\nRan 7 tests in 0.001s\n\nFAILED (failures=3)\n"
+  },
+  {
+   "check": "python-tests",
+   "checkpoint": "38a78c2d9c74",
+   "outcome": "passed",
+   "reason": "Passed in under a second.",
+   "output_tail": ""
+  }
+ ],
+ "patch_sha256": "9ba4012cc7ae8dcd0b53cfc8523bfc0946a1f4c02f4b354fc623a3ea3498bdd7",
+ "branch": "formation/the-cache-in-src-when-it-is-full-it-270c851d",
+ "files": [
+  {
+   "status": "M",
+   "path": "src/cache.py"
+  },
+  {
+   "status": "A",
+   "path": "tests/test_cache_lru.py"
+  }
+ ],
+ "wall_seconds": 17,
+ "preservation": {
+  "linked_clone_unchanged": true,
+  "this_repository_refs_unchanged": true,
+  "check_scopes_left": 0
+ },
+ "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread.",
+ "hidden_test_for_the_goal": true,
+ "notes": [
+  "The two commands were sent as text through the private session host. No microphone, glasses or wearer took part.",
+  "The project was made for this, with three faults. The goal named one of them. ALINA's hidden test for it failed before and passes on the branch. The other two were not asked for and are still there.",
+  "An earlier try ended when the test script read the queue too soon and removed the disposable profile. Its worker may have sent one request, which is not counted here.",
+  "The done_by_this_script field describes the ordinary use of the script. Here it also opened the session, confirmed both cards and allowed one goal a day."
+ ],
+ "patch": "diff --git a/src/cache.py b/src/cache.py\nindex cd9ce9138e5cabb9d2158d6d57c2262ab6362abf..3bd50ba7fe6f53d3f63a648075a1b6453d620556 100644\n--- a/src/cache.py\n+++ b/src/cache.py\n@@ -7,9 +7,15 @@ class Cache:\n         self.items = {}\n \n     def get(self, key, default=None):\n-        return self.items.get(key, default)\n+        if key not in self.items:\n+            return default\n+        value = self.items.pop(key)\n+        self.items[key] = value\n+        return value\n \n     def set(self, key, value):\n-        if key not in self.items and len(self.items) >= self.size:\n+        if key in self.items:\n+            del self.items[key]\n+        elif len(self.items) >= self.size:\n             self.items.pop(next(iter(self.items)))\n         self.items[key] = value\ndiff --git a/tests/test_cache_lru.py b/tests/test_cache_lru.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..3a453cffd287737391c1445ebd04691d07afa5de\n--- /dev/null\n+++ b/tests/test_cache_lru.py\n@@ -0,0 +1,44 @@\n+import sys, unittest\n+sys.path[:0] = ['src', '.']\n+import cache\n+\n+\n+class LeastRecentlyUsed(unittest.TestCase):\n+    def test_reading_counts_as_use(self):\n+        c = cache.Cache(2)\n+        c.set('a', 1)\n+        c.set('b', 2)\n+        self.assertEqual(c.get('a'), 1)\n+        c.set('c', 3)\n+        self.assertIsNone(c.get('b'))\n+        self.assertEqual(c.get('a'), 1)\n+        self.assertEqual(c.get('c'), 3)\n+\n+    def test_setting_again_counts_as_use(self):\n+        c = cache.Cache(2)\n+        c.set('a', 1)\n+        c.set('b', 2)\n+        c.set('a', 10)\n+        c.set('c', 3)\n+        self.assertIsNone(c.get('b'))\n+        self.assertEqual(c.get('a'), 10)\n+        self.assertEqual(c.get('c'), 3)\n+\n+    def test_missing_key_is_not_added(self):\n+        c = cache.Cache(2)\n+        c.set('a', 1)\n+        c.set('b', 2)\n+        self.assertEqual(c.get('x', 'none'), 'none')\n+        c.set('c', 3)\n+        self.assertIsNone(c.get('a'))\n+        self.assertEqual(c.get('b'), 2)\n+        self.assertEqual(c.get('c'), 3)\n+\n+    def test_reading_a_stored_none_counts_as_use(self):\n+        c = cache.Cache(2)\n+        c.set('a', None)\n+        c.set('b', 2)\n+        self.assertIsNone(c.get('a', 'none'))\n+        c.set('c', 3)\n+        self.assertEqual(c.get('b', 'none'), 'none')\n+        self.assertIsNone(c.get('a', 'none'))\n"
+}

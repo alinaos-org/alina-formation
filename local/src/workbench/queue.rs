@@ -264,6 +264,7 @@ pub(super) fn list(db: &Connection) -> Result<View> {
         policy,
         working: lock()?.is_none(),
         repeats: super::repeat::list(db)?,
+        allowed: super::spoken::list(db)?,
         background: super::background::state(),
     })
 }
@@ -387,6 +388,20 @@ pub(super) fn set(db: &Connection, previous: i64, paused: bool, slots: u32) -> R
     list(db)
 }
 
+pub(super) fn paused(db: &Connection) -> Result<bool> {
+    Ok(settings(db)?.0.paused)
+}
+
+/// Its owner started one piece of work, which ends a pause. What a stop left
+/// in the queue still waits for them.
+pub(super) fn lift(db: &Connection) -> Result<()> {
+    db.execute(
+        "UPDATE queue_policy SET revision=revision+1,paused=0,stopping=0 WHERE paused",
+        [],
+    )?;
+    Ok(())
+}
+
 /// Start nothing more and ask every run the queue started to stop. A stop
 /// that was asked for is not yet a stop, so the entries say when it is.
 pub(super) fn stop(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> {
@@ -394,6 +409,8 @@ pub(super) fn stop(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> 
         "UPDATE queue_policy SET revision=revision+1,paused=1,stopping=1,open=0",
         [],
     )?;
+    // Nothing approved ahead of time starts after this on its own.
+    db.execute("UPDATE queue SET cleared=0 WHERE state='queued'", [])?;
     let runs = db
         .prepare("SELECT run FROM queue WHERE state='running' AND run IS NOT NULL")?
         .query_map([], |r| r.get::<_, String>(0))?

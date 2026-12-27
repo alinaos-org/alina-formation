@@ -378,6 +378,25 @@ Add several improvements, in one project or many, then start the queue once. [AD
 
 `at` counts minutes after midnight. End a repeat with `end_repeat` and its number. [ADR 084](adr/084-going-on-alone.md) records the rules.
 
+### Start a new goal from a private session
+
+![The queue with new goals from voice and glasses turned on](previews/native-runs-spoken.png)
+
+* In the queue, press **Ctrl+Shift+N** to let your private voice and glasses sessions start new goals in the chosen project. It takes the models and the required checks chosen on the page at that moment. Choose how many goals a day next to it.
+* In a [private session](48-project-controls.md#development-runs) with the grant to manage projects, say or type `Start work on`, then the goal. You hear the goal, the models and the limits. It starts only after you confirm.
+* Ask for `Run status` to hear how far it is, and say `Put the run on a branch` once it is verified.
+* If you had said `Stop the queue`, starting a goal ends that stop, and the card says so.
+
+```json
+{"v": 1, "action": {"action": "allow_spoken", "project": 1, "daily": 3, "policy": {"consults": 12},
+  "advisor": {"client": "claude", "model": "claude-sonnet-5-6"},
+  "reviewer": {"client": "claude", "model": "claude-haiku-5-5"}}}
+```
+
+On 2026-12-27 a goal started this way with live models was on a branch after 17 seconds, using a session and no window. The project was small and the commands were sent as text. [Record](benchmarks/2026-12-27/live-session.json).
+
+Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) records the rules.
+
 ## Limits
 
 | Area | Limit in this preview |

@@ -1317,6 +1317,58 @@ def runs(home):
         assert entry["outcome"] == "stopped", entry
         fx.ask(env, action="discard", run=entry["run"], confirmed=True)
 
+        # A new goal, spoken in a private session. Whom it asks and how much
+        # it may use were decided on a trusted screen. Without that nothing
+        # can be confirmed, and a changed decision has to be heard again.
+        spoken, said = "Say in the notes what triple does.", "start work on "
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            reason(h.review(said + spoken), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            item = h.review(said + spoken)
+            assert item.title == "New work is off here" and not item.review, item
+        permit = dict(
+            action="allow_spoken", project=project, policy={"consults": 6}, advisor={"client": "claude"}, reviewer={"client": "codex"}
+        )
+        fx.ask(env, **permit, daily=2)
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            item = h.review(said + spoken)
+            assert item.review and item.title == "Start this new work?", item
+            fx.ask(env, **permit, daily=1)
+            reason(h.confirm(item), "stale", end=True)
+        assert not workers()
+        already = len((profile / "claude/requests").read_text().splitlines())
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            item = h.review({"action": "start_work", "goal": spoken})
+            fields = dict(item.fields)
+            assert fields == {
+                "Goal": spoken,
+                "Answers": "Claude Code",
+                "Reviews": "Codex",
+                "Limits": "At most 6 model requests.",
+                "Today": "0 of 1 started",
+            }, fields
+            assert "The queue is stopped. This starts it again" in item.note, item
+            assert h.confirm(item) == {"kind": "work_requested"}
+        try:
+            fx.wait_for(
+                lambda: len((profile / "claude/requests").read_text().splitlines()) == already + 1, "the new goal to ask"
+            )
+        except AssertionError as e:
+            raise AssertionError(str(e), fx.ask(env, action="queue")) from None
+        [entry] = [i for i in fx.ask(env, action="queue")["items"] if i["state"] == "running"]
+        assert entry["goal"] == spoken and entry["policy"]["consults"] == 6, entry
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            item = h.review(said + "something else entirely.")
+            assert item.title == "Today's goals are used" and not item.review, item
+            assert h.confirm(h.review("stop the queue")) == {"kind": "stop_requested"}
+        fx.wait_for(lambda: not workers(), "the queue to stop")
+        fx.ask(env, action="discard", run=entry["run"], confirmed=True)
+
         fx.ask(env, action="discard", run=run, confirmed=True)
         fx.ask(env, action="unlink", project=project, confirmed=True)
     finally:
@@ -1330,7 +1382,7 @@ def runs(home):
                 pass
         subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
     print(
-        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them, and work they had saved to repeat. Words alone, a narrower grant and a stale card changed nothing."
+        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them, and work they had saved to repeat. A new goal started only where they had allowed it, as it was read back and once that day. Words alone, a narrower grant and a stale card changed nothing."
     )
 
 

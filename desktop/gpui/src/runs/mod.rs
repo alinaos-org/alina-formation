@@ -294,6 +294,8 @@ enum Tap {
     Dequeue(usize),
     EndRepeat(usize),
     RepeatNow(usize),
+    Spoken,
+    Daily,
     Background,
 }
 
@@ -664,9 +666,11 @@ impl Panel {
                 policy,
                 working,
                 repeats,
+                allowed,
                 background,
             } => {
                 self.lines.repeats = repeats;
+                self.lines.allowed = allowed;
                 self.lines.background = background;
                 self.queued(say, items, policy, working, quiet, cx)
             }
@@ -927,6 +931,8 @@ impl Panel {
                 | Tap::Dequeue(_)
                 | Tap::EndRepeat(_)
                 | Tap::RepeatNow(_)
+                | Tap::Spoken
+                | Tap::Daily
                 | Tap::Background,
                 None,
                 _,
@@ -1022,6 +1028,7 @@ impl Panel {
                 "j" if self.run.is_none() && k.modifiers.shift => Tap::WorkQueue,
                 "j" if self.run.is_none() => Tap::Lines,
                 "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
+                "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
                 "r" => Tap::Resume,

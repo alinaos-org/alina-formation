@@ -195,9 +195,6 @@ pub(super) fn once(db: &mut Connection, repeat: i64, confirmed: bool) -> Result<
     if open(&tx, r.id)? {
         return Err("The last one is not finished yet.".into());
     }
-    if tx.query_row("SELECT paused FROM queue_policy", [], |p| p.get(0))? {
-        return Err("The queue is paused. Start it again first.".into());
-    }
     if queue::full(&tx)? {
         return Err("The queue is full.".into());
     }
@@ -206,6 +203,7 @@ pub(super) fn once(db: &mut Connection, repeat: i64, confirmed: bool) -> Result<
         params![at, r.id],
     )?;
     join(&tx, r.id)?;
+    queue::lift(&tx)?;
     tx.commit()?;
     Ok(())
 }

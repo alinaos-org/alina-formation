@@ -536,7 +536,7 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
 }
 
 /// Saved work, with everyone it asks and every limit it has.
-pub(super) fn repeat(saved: &crate::bench::Repeated) -> Card {
+pub(super) fn repeat(saved: &crate::bench::Repeated, paused: bool) -> Card {
     let safe = plain(&saved.goal, 400, false).is_ok();
     let goal = if safe {
         saved.goal.as_str()
@@ -562,7 +562,50 @@ pub(super) fn repeat(saved: &crate::bench::Repeated) -> Card {
     Card {
         title: "Do this repeated work once now?".into(),
         fields,
-        note: "Sends this project's text to the models named, as you saved it, within these limits. It works in private copies. Nothing goes on a branch until you ask.".into(),
+        note: format!(
+            "Sends this project's text to the models named, as you saved it, within these limits. It works in private copies. Nothing goes on a branch until you ask.{}",
+            if paused { STOPPED } else { "" }
+        ),
+    }
+}
+
+const STOPPED: &str = " The queue is stopped. This starts it again, for this and for what repeats.";
+
+/// A new goal, or why it cannot start.
+pub(super) fn work(goal: &str, known: Option<(&crate::bench::Allowed, bool)>) -> Card {
+    let Some((a, paused)) = known else {
+        return Card {
+            title: "New work is off here".into(),
+            fields: vec![],
+            note: "On your computer, open Development runs, then the queue, and allow voice and glasses to start new goals in this project.".into(),
+        };
+    };
+    if a.used >= a.daily {
+        return Card {
+            title: "Today's goals are used".into(),
+            fields: vec![part(
+                "Started",
+                &format!("{} of {} in 24 hours", a.used, a.daily),
+            )],
+            note: "Try again later, or allow more in Development runs on your computer.".into(),
+        };
+    }
+    Card {
+        title: "Start this new work?".into(),
+        fields: vec![
+            part("Goal", goal),
+            part("Answers", &a.advisor.label()),
+            part("Reviews", &a.reviewer.label()),
+            part(
+                "Limits",
+                &format!("At most {} model requests.", a.policy.consults),
+            ),
+            part("Today", &format!("{} of {} started", a.used, a.daily)),
+        ],
+        note: format!(
+            "Sends this goal and this project's text to the models named. It works in a private copy. Nothing goes on a branch until you ask.{}",
+            if paused { STOPPED } else { "" }
+        ),
     }
 }
 

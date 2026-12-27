@@ -345,6 +345,22 @@ def test(home):
     assert old["outcome"] == "verified", old
     ask(env, action="discard", run=old["run"], confirmed=True)
     ask(env, action="dequeue", item=old["id"])
+    # A goal from a private session starts only where its owner allowed that,
+    # exactly as it was read out, and only so many times a day.
+    SONNET = {"client": "claude", "model": "claude-sonnet-5-6"}
+    HAIKU = {"client": "claude", "model": "claude-haiku-5-5"}
+    voice = dict(action="spoken", project=two, goal="Say more.", seen="x")
+    refuse(env, "Sessions cannot start new goals", **voice, confirmed=True)
+    permit = dict(action="allow_spoken", project=two, policy={"consults": 6}, advisor=SONNET, reviewer=HAIKU)
+    refuse(env, "Allow 1 to 12 goals a day.", **permit, daily=13)
+    refuse(env, "cannot look for work itself", **{**permit, "policy": {"shift": {"most": 2, "minutes": 0}, "consults": 20}}, daily=1)
+    refuse(env, "cannot review its own change", **{**permit, "reviewer": SONNET}, daily=1)
+    [allowed] = ask(env, **permit, daily=1)["allowed"]
+    assert (allowed["daily"], allowed["used"]) == (1, 0), allowed
+    refuse(env, "Confirm this goal", **voice)
+    refuse(env, "Hear it again", **voice, confirmed=True)
+    assert ask(env, action="end_spoken", project=two).get("allowed", []) == []
+
     # In a crowded project a repeat clears its own oldest results. The last
     # three stay, and so does a verified change that is on no branch yet.
     ledger = profile / "workbench.sqlite3"

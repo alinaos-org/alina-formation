@@ -153,6 +153,10 @@ pub enum Intent {
     StopQueue,
     /// Do the work this project repeats once now.
     RepeatNow,
+    /// Start one new goal, with what its owner allowed ahead of time.
+    StartWork {
+        goal: String,
+    },
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -232,6 +236,8 @@ pub enum Reply {
     /// A separate worker was started for work its owner had saved to repeat.
     /// Read the run's status for how far it gets.
     RepeatRequested,
+    /// A separate worker was started for a new goal its owner confirmed.
+    WorkRequested,
     NoRun,
     Rejected {
         reason: Reason,
