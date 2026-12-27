@@ -215,7 +215,7 @@ def exercise(root, log, env):
         p.press("Home")
         p.capture("assistants-return")
         assert not list(home.rglob("chats.sqlite3"))
-    with process([*cmd, "--grok-build"], env, log) as proc:
+    with process([*cmd, "--demo", "--grok-build"], env, log) as proc:
         p = Walkthrough(env, "gpui", proc)
         p.until(
             lambda: bytes.fromhex("203631") in p.pixels("304,534 203x42"),

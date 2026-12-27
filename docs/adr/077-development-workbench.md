@@ -1,6 +1,6 @@
 # ADR 077 · A development workbench inside Formation
 
-**2026-12-24 · Implemented in the Linux worker and a native run window with packaged checks · One live run on 2026-12-25 with the Claude Code subscription client · [ADR 078](078-metered-api.md) adds an API route and [ADR 079](079-run-queue.md) a queue · Physical qualification, macOS and Windows open**
+**2026-12-24 · Implemented in the Linux worker and a native run window with packaged checks · One live run on 2026-12-25 with the Claude Code subscription client · [ADR 078](078-metered-api.md) adds an API route and [ADR 079](079-run-queue.md) a queue · [ADR 080](080-delivery-and-setup.md) revises the rule on writing to the linked repository · Physical qualification, macOS and Windows open**
 
 ## Decision
 

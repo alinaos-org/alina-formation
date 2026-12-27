@@ -1157,6 +1157,29 @@ def runs(home):
             ), card.note
             assert h.review("stop the run") == {"kind": "no_run"}
             assert h.review("resume the run") == {"kind": "no_run"}
+            card = h.review("queue status")
+            assert card.title == "The queue is empty" and not card.review, card
+            assert h.review("stop the queue") == {"kind": "no_run"}
+            for attempt in ("start the queue", "merge the run", "push the run"):
+                reason(h.review(attempt), "ambiguous")
+            # A verified change goes on one new local branch after the owner
+            # confirms the card that names it.
+            branches = lambda: fx.git(source, "branch", "--format=%(refname:short)").split()
+            item = h.review("put the run on a branch")
+            assert item.review and item.title == "Put this change on a new branch?", item
+            assert "Nothing is pushed" in item.note, item.note
+            named = dict(item.fields)["New branch"]
+            assert named.startswith("formation/") and branches() == ["main"], (named, branches())
+            assert h.cancel() == {"kind": "cleared"}
+            expect_error(lambda: h.confirm(item))
+            assert branches() == ["main"]
+            item = h.review("deliver the run")
+            assert h.confirm(item) == {"kind": "deliver_requested"}
+            fx.wait_for(lambda: len(branches()) == 2, "the new branch")
+            assert set(branches()) == {"main", named}, branches()
+            fx.wait_for(lambda: not workers(), "the delivering worker to finish")
+            assert dict(h.review("run status").fields)["Branch"] == named
+            reason(h.review("deliver the run"), "unchanged")
             # Run controls leave no receipt. The run's own journal is the record.
             assert dict(h.review("last change").fields)["Action"] == "Created and opened the project"
         with closing(sqlite3.connect(library(env))) as db:

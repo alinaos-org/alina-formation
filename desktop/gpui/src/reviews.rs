@@ -1291,7 +1291,7 @@ impl Desktop {
                 body = body.child(options);
                 if *provider == Provider::ClaudeCode {
                     body=body.child(button("check-claude-import","Check Claude Code login",A::CheckClaude))
-                        .child(label("Run scripts/claude_profile.sh open. Ask once in Claude Code and exit. Enter the session ID shown in the terminal. Formation reads the matching question and answer offline.",14.,MUTED))
+                        .child(label("Run formation-claude open. Ask once in Claude Code and exit. Enter the session ID shown in the terminal. Formation reads the matching question and answer offline.",14.,MUTED))
                         .child(heading("Claude Code session UUID",14.))
                         .child(views::field(name,window,cx));
                 } else if codex {

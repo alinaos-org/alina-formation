@@ -149,6 +149,7 @@ impl Store {
             .open(root.join("chats.sqlite3"))?;
         let mut db = Connection::open(root.join("chats.sqlite3"))?;
         db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;")?;
+        crate::backup::before_upgrade(&db, &root, "chats", SCHEMA_VERSION)?;
         Self::migrate(&mut db)?;
         Ok(Self {
             db,

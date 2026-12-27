@@ -18,6 +18,7 @@ mod local;
 #[path = "../../../local/protocol.rs"]
 mod protocol;
 mod runs;
+mod start;
 use local::LocalAction;
 mod views;
 use decision::Decision;
@@ -85,6 +86,7 @@ fn separator() -> Div {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
+    Start,
     Local,
     Home,
     Workspace,
@@ -105,6 +107,9 @@ enum Action {
     Chat(LocalAction),
     ProjectControls,
     DevelopmentRuns,
+    ReadStart,
+    CopySetup,
+    Example,
     Assistant(assistants::Command),
     Go(Page),
     Open(usize),
@@ -140,6 +145,9 @@ struct Desktop {
     local: local::Local,
     assistants: assistants::Desk,
     page: Page,
+    start: start::Start,
+    /// The scripted example is open, with its own pages in the sidebar.
+    example: bool,
     panel: Option<Panel>,
     sidebar: Option<bool>,
     folded: bool,
@@ -162,6 +170,7 @@ struct Desktop {
 impl Desktop {
     fn new(
         page: Page,
+        example: bool,
         smoke: bool,
         draft: Option<local::SubscriptionDraft>,
         window: &mut Window,
@@ -185,8 +194,17 @@ impl Desktop {
             focus,
             work,
             local: local::Local::new(draft, cx),
-            assistants: assistants::Desk::new(cx),
+            assistants: assistants::Desk::new(
+                if example {
+                    Page::Workspace
+                } else {
+                    Page::Start
+                },
+                cx,
+            ),
             page,
+            start: start::Start::default(),
+            example,
             panel: None,
             sidebar: None,
             folded: false,
@@ -205,7 +223,9 @@ impl Desktop {
             dismiss: None,
             smoke,
         };
-        if page == Page::Local {
+        if page == Page::Start {
+            desktop.read_start(cx);
+        } else if page == Page::Local {
             let start = if std::env::args().any(|arg| arg == "--goals") {
                 LocalAction::Develop(local::DevAction::GoalsHome)
             } else if std::env::args().any(|arg| arg == "--develop") {
@@ -221,6 +241,14 @@ impl Desktop {
             }
         }
         desktop
+    }
+    /// Where Back and Escape lead from a page that has no closer answer.
+    fn back_page(&self) -> Page {
+        if self.example {
+            Page::Workspace
+        } else {
+            Page::Start
+        }
     }
     fn title(&self) -> &str {
         if self.work.question.is_empty() {
@@ -319,6 +347,23 @@ impl Desktop {
                 runs::open(Some(self.local.current_project()), cx);
                 return;
             }
+            ReadStart => {
+                self.read_start(cx);
+                return;
+            }
+            CopySetup => {
+                if let Some(command) = self.setup_command() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(command));
+                    self.message =
+                        Some("Copied. Paste it into a terminal, then check again.".into());
+                }
+                cx.notify();
+                return;
+            }
+            Example => {
+                self.example = true;
+                self.page = Page::Workspace;
+            }
             Assistant(cmd) => {
                 if self.page == Page::Assistants {
                     self.assistant_action(cmd, window, cx);
@@ -343,6 +388,11 @@ impl Desktop {
                     }
                 }
                 self.page = page;
+                if page == Page::Start {
+                    self.example = false;
+                    self.work.stop_all();
+                    self.read_start(cx);
+                }
                 if page == Page::Local {
                     self.work.stop_all();
                     if previous != Page::Assistants || self.assistants.back != Page::Local {
@@ -599,6 +649,10 @@ impl Desktop {
                     window.remove_window();
                     return;
                 }
+                "0" => Go(Page::Start),
+                "1" if !self.example => Go(Page::Start),
+                "2" if !self.example => DevelopmentRuns,
+                "3" if !self.example => ProjectControls,
                 "1" => Go(Page::Home),
                 "2" => Go(Page::Workspace),
                 "3" => Go(Page::Apps),
@@ -626,6 +680,9 @@ impl Desktop {
                     Chat(LocalAction::Refresh)
                 }
                 "n" if self.page == Page::Local => Chat(LocalAction::List),
+                // The rest of these belong to the example.
+                "n" | "k" if !self.example && self.page != Page::Local => Go(Page::Local),
+                "h" | "d" | "i" if !self.example && self.page != Page::Local => return,
                 "n" => New,
                 "k" if self.page == Page::Local => Chat(LocalAction::Form(local::Form::Search)),
                 "k" => Go(Page::Search),
@@ -716,7 +773,9 @@ impl Desktop {
                     Chat(LocalAction::Send)
                 }
                 "escape" if self.page == Page::Assistants => self.assistants.escape(),
-                "escape" if !workspace => Go(Page::Workspace),
+                "f5" if self.page == Page::Start => ReadStart,
+                "escape" if self.page == Page::Start => return,
+                "escape" if !workspace => Go(self.back_page()),
                 "escape" if self.panel.is_some() => Show(None),
                 "escape" => StopAll,
                 "enter"
@@ -741,7 +800,68 @@ impl Desktop {
         (0..NAMES.len()).filter(move |&i| NAMES[i].to_lowercase().contains(&q))
     }
 }
+const HELP: &str = "\
+Formation by Alina
+
+Use: formation-desktop [option]
+
+With no option the window opens on Start, which shows what is ready.
+
+  --runs           Take an improvement to a tested branch
+  --local          Saved conversations and decisions
+  --develop        Develop with a team
+  --goals          Project goals
+  --controls       Private project controls for voice and glasses
+  --subscriptions  Compare your subscriptions
+  --assistants     Personal assistants
+  --grok-build     Grok Build
+  --mac-lab        Mac lab
+  --demo           The scripted example. It never touches your work
+  --help           Show this list
+  --version        Show the version
+
+For use without a display, see formation-local --help.
+To connect Claude Code, run formation-claude connect.";
+
+/// Options a person can type, and those only a launcher or a test uses.
+const OPTIONS: [&str; 16] = [
+    "--runs",
+    "--local",
+    "--live",
+    "--develop",
+    "--goals",
+    "--controls",
+    "--subscriptions",
+    "--subscription-draft",
+    "--assistants",
+    "--grok-build",
+    "--mac-lab",
+    "--demo",
+    "--home",
+    "--apps",
+    "--smoke",
+    "--transcribe-pcm",
+];
+
 fn main() {
+    // Before anything that needs a display.
+    if let [only] = &std::env::args_os().skip(1).collect::<Vec<_>>()[..] {
+        if only == "--help" || only == "-h" {
+            println!("{HELP}");
+            return;
+        }
+        if only == "--version" || only == "-V" {
+            println!("formation-desktop {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
+    }
+    if std::env::args_os()
+        .skip(1)
+        .any(|arg| !OPTIONS.iter().any(|known| arg == *known))
+    {
+        eprintln!("Formation does not know that option. See formation-desktop --help.");
+        std::process::exit(2);
+    }
     if std::env::args_os().any(|arg| arg == "--transcribe-pcm") {
         if std::env::args_os().len() != 2 || controls::voice::transcribe().is_err() {
             eprintln!(
@@ -775,6 +895,11 @@ fn main() {
         std::process::exit(2);
     }
     let smoke = args.iter().any(|s| s == "--smoke");
+    // The scripted example, with fixed responses and no worker.
+    let example = smoke
+        || args
+            .iter()
+            .any(|s| s == "--demo" || s == "--home" || s == "--apps");
     // A menu action has no input file, prompt, permission or account selection.
     let subscriptions = args.iter().any(|s| s == "--subscriptions");
     let develop = args.iter().any(|s| s == "--develop" || s == "--goals");
@@ -816,8 +941,10 @@ fn main() {
         Page::Home
     } else if args.iter().any(|s| s == "--apps") {
         Page::Apps
-    } else {
+    } else if example {
         Page::Workspace
+    } else {
+        Page::Start
     };
     gpui_platform::application().run(move |cx: &mut App| {
         cx.on_window_closed(|cx, _| {
@@ -848,7 +975,7 @@ fn main() {
                 window_min_size: Some(size(px(390.), px(520.))),
                 ..Default::default()
             },
-            move |window, cx| cx.new(|cx| Desktop::new(page, smoke, draft, window, cx)),
+            move |window, cx| cx.new(|cx| Desktop::new(page, example, smoke, draft, window, cx)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);

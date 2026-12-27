@@ -30,6 +30,7 @@ const BUSY: &str = "This run is already working. Ask it to stop, or wait.";
 const MISSING: &str = "That development run no longer exists.";
 const STOPPED: &str = "Stopped on request. Resume continues from here.";
 const NO_GRANT: &str = "This project's runner was removed. Save it again, then resume.";
+const NONE_PASS: &str = "None of the granted checks passes on the untouched code, so no model was asked. Correct the checks or the code and start again, or resume to go on anyway.";
 const NOT_WAITING: &str = "That request is no longer waiting for a reply. Read the run again.";
 const OTHER_GRANT: &str = "The runner changed after the criteria were frozen. Restore it, then resume, or discard this run.";
 
@@ -50,6 +51,14 @@ struct Kept {
     sha256: String,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+struct Rehearsed {
+    check: String,
+    outcome: Outcome,
+    /// The full record, for its output.
+    result: i64,
+}
+
 /// A run's working memory. Stored whole with every transition.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -59,6 +68,11 @@ struct Memo {
     criteria_digest: String,
     criteria_tries: u32,
     runner_digest: String,
+    /// What each granted check did on the untouched code, under one grant.
+    rehearsed: Vec<Rehearsed>,
+    rehearsed_digest: String,
+    /// The owner was told that none of them passed there.
+    warned: bool,
     /// The checkpoint holding the acceptance tests. Every attempt starts here.
     frozen: String,
     baseline: bool,
@@ -74,6 +88,7 @@ struct Memo {
     authors: Vec<Author>,
     attempts: Vec<Attempt>,
     kept: Option<Kept>,
+    delivered: Option<Delivered>,
     exchanges: Vec<Exchange>,
     /// Requests sent to a model. Counted before each one leaves.
     consults: u32,
@@ -243,6 +258,18 @@ fn drive_lock(space: &str) -> Result<Option<File>> {
 
 /// A stop request is a file beside the copy, so a driver can see it while
 /// its ledger connection is busy with a check.
+/// The same lock for a driver. A reader holds it for an instant to see if
+/// anyone drives, so a short wait tells that apart from a real driver.
+fn take(space: &str) -> Result<Option<File>> {
+    for _ in 0..20 {
+        if let Some(lock) = drive_lock(space)? {
+            return Ok(Some(lock));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    }
+    drive_lock(space)
+}
+
 fn halt_file(space: &str) -> Result<PathBuf> {
     Ok(space::dir(space)?.join("halt"))
 }
@@ -277,6 +304,12 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         consults: run.memo.consults,
         asking,
         unconfirmed,
+        branch: if run.state == RunState::Verified {
+            branch_for(&run.goal, &run.id)
+        } else {
+            String::new()
+        },
+        delivered: run.memo.delivered,
         id: run.id,
         project: run.project,
         space: run.space,
@@ -427,13 +460,7 @@ fn objection(policy: &Policy, protect: &[String], edits: &[Edit]) -> Option<Stri
             policy.max_files
         ));
     }
-    let bytes: usize = edits
-        .iter()
-        .map(|e| match e {
-            Edit::Write { text, .. } => text.len(),
-            Edit::Delete { .. } => 0,
-        })
-        .sum();
+    let bytes: usize = edits.iter().flat_map(Edit::texts).map(str::len).sum();
     if bytes > policy.max_bytes as usize {
         return Some(format!(
             "It writes {bytes} bytes. This run allows {}.",
@@ -445,14 +472,29 @@ fn objection(policy: &Policy, protect: &[String], edits: &[Edit]) -> Option<Stri
         if protect.iter().any(|rule| covers(rule, path)) {
             return Some("It touches a path the frozen criteria protect.".into());
         }
-        if policy.deny.iter().any(|rule| covers(rule, path)) {
-            return Some("It touches a path the owner's policy closes.".into());
-        }
-        if !policy.allow.is_empty() && !policy.allow.iter().any(|rule| covers(rule, path)) {
-            return Some("It touches a path outside the owner's allowed folders.".into());
+        if let Some(reason) = barred(policy, path) {
+            return Some(reason.into());
         }
     }
     None
+}
+
+/// Why the owner lets nobody write this path, in a change or in a test.
+fn barred(policy: &Policy, path: &str) -> Option<&'static str> {
+    if policy.deny.iter().any(|rule| covers(rule, path)) {
+        return Some("It touches a path the owner's policy closes.");
+    }
+    if !policy.allow.is_empty() && !policy.allow.iter().any(|rule| covers(rule, path)) {
+        return Some("It touches a path outside the owner's allowed folders.");
+    }
+    None
+}
+
+fn bounds(policy: &Policy) -> Bounds {
+    Bounds {
+        allow: policy.allow.clone(),
+        deny: policy.deny.clone(),
+    }
 }
 
 /// Close the current attempt without a result and queue the reason for the
@@ -475,6 +517,11 @@ fn refuse(run: &mut Run, reason: String) {
     }];
     run.memo.pending = None;
     run.stage = Stage::Correct;
+}
+
+/// A model's own words, cut to something a record can hold.
+fn shown(text: &str) -> String {
+    text.chars().filter(|c| !hidden(*c)).take(500).collect()
 }
 
 pub(super) fn plain(text: &str, limit: usize) -> bool {
@@ -523,7 +570,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 }
                 evidence.push(Excerpt { path, text, sha256 });
             }
-            let (_, checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
+            let checks = granted(db, run)?;
             let note = format!(
                 "Read {} as evidence.",
                 count(evidence.len(), "file", "files")
@@ -534,12 +581,13 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 evidence,
                 checks,
                 feedback: vec![],
+                bounds: bounds(&run.policy),
             });
             run.memo.step += 1;
             run.stage = Stage::Criteria;
             note
         }
-        (Ask::Criteria { .. }, Answer::Criteria { criteria }) => {
+        (Ask::Criteria { .. }, Answer::Criteria { mut criteria }) => {
             validate_criteria(&criteria)?;
             let (digest, checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
             if let Some(unknown) = criteria
@@ -551,6 +599,29 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                     format!("The owner's runner has no check named {}.", unknown.check).into(),
                 );
             }
+            // The owner's folders bind tests as they bind a change.
+            if let Some(reason) = criteria
+                .tests
+                .iter()
+                .find_map(|e| barred(&run.policy, e.path()))
+            {
+                let note = format!("Refused the acceptance tests. {reason}");
+                let request = Ask::Criteria {
+                    goal: run.goal.clone(),
+                    evidence: run.memo.evidence.clone(),
+                    checks: granted(db, run)?,
+                    feedback: vec![Feedback {
+                        kind: "refused".into(),
+                        name: "tests".into(),
+                        detail: reason.into(),
+                        output: String::new(),
+                    }],
+                    bounds: bounds(&run.policy),
+                };
+                self::ask(run, Stage::Criteria, request);
+                run.memo.authors.push(author);
+                return save(db, run, Some((did, &note)), emit);
+            }
             // Tests from an earlier refused proposal must not be carried in.
             let copy = space::load(db, &run.space)?;
             if copy.head != copy.origin {
@@ -559,6 +630,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             let frozen = if criteria.tests.is_empty() {
                 copy.origin
             } else {
+                criteria.tests = space::resolve(db, &run.space, &criteria.tests)?;
                 let tests = Change {
                     schema: CHANGE_SCHEMA.into(),
                     parent: copy.origin,
@@ -618,13 +690,31 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 .err()
                 .map(str::to_owned)
                 .or_else(|| objection(&run.policy, &run.memo.protect, &edits));
-            match objection {
-                Some(reason) => {
-                    let note = format!("Refused attempt {}. {reason}", run.attempt);
+            // The copy stands at the frozen checkpoint the proposer saw.
+            let whole = match objection {
+                Some(reason) => Err(reason),
+                None => match space::resolve(db, &run.space, &edits) {
+                    Ok(edits) => Ok(edits),
+                    Err(e) => Err(e.downcast::<space::Unfit>()?.to_string()),
+                },
+            };
+            match whole {
+                Err(reason) => {
+                    // A reason about one passage names a path, which the
+                    // spoken line leaves out.
+                    let note = format!(
+                        "Refused attempt {}. {}",
+                        run.attempt,
+                        if reason.contains('/') || reason.len() > 200 {
+                            "A passage it replaces could not be matched to its file."
+                        } else {
+                            &reason
+                        }
+                    );
                     refuse(run, reason);
                     note
                 }
-                None => {
+                Ok(edits) => {
                     let note = format!(
                         "Accepted attempt {} for checking. It changes {}.",
                         run.attempt,
@@ -645,7 +735,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             run.memo.author = reply.by.clone();
             run.memo.summary = String::new();
             run.state = RunState::Working;
-            refuse(run, "The proposer declined.".into());
+            refuse(run, format!("The proposer declined. {reason}"));
             format!("Attempt {} was declined.", run.attempt)
         }
         (Ask::Review { .. }, Answer::Review { verdict, findings }) => {
@@ -675,6 +765,26 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
     save(db, run, Some((did, &note)), emit)
 }
 
+/// The granted checks, with what each did on the untouched code when the run
+/// tried them under this same grant.
+fn granted(db: &Connection, run: &Run) -> Result<Vec<Granted>> {
+    let (digest, mut checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
+    if digest == run.memo.rehearsed_digest {
+        for check in &mut checks {
+            let Some(seen) = run.memo.rehearsed.iter().find(|r| r.check == check.name) else {
+                continue;
+            };
+            check.now = Some(seen.outcome);
+            if seen.outcome != Outcome::Passed {
+                check.output = runner::record(db, seen.result)
+                    .map(|r| tail(&r.output, 4096))
+                    .unwrap_or_default();
+            }
+        }
+    }
+    Ok(checks)
+}
+
 /// Put a request in front of whoever answers, and wait.
 fn ask(run: &mut Run, stage: Stage, ask: Ask) {
     run.memo.ask = Some(ask);
@@ -691,6 +801,7 @@ fn change_request(run: &Run) -> Result<Ask> {
         attempt: run.attempt + 1,
         attempts: run.policy.attempts,
         feedback: run.memo.feedback.clone(),
+        bounds: bounds(&run.policy),
     })
 }
 
@@ -791,7 +902,7 @@ fn park(db: &mut Connection, run: &mut Run, why: &str, emit: &mut Emit) -> Resul
 /// Do deterministic work until the run needs a reply or ends.
 fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     let space = load(db, id)?.space;
-    let Some(_driver) = drive_lock(&space)? else {
+    let Some(_driver) = take(&space)? else {
         return Err(BUSY.into());
     };
     if !runner::settle(db, &space)? {
@@ -800,6 +911,10 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     loop {
         let mut run = load(db, id)?;
         if !matches!(run.state, RunState::Working | RunState::Waiting) {
+            if run.state != RunState::Stopped {
+                // Build output is of no use to a finished run and can be large.
+                let _ = runner::wipe(&space::dir(&space)?.join("cache/kept"));
+            }
             return Ok(());
         }
         let did = run.stage;
@@ -836,14 +951,64 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
             }
             Stage::Inspect => {
                 let copy = space::load(db, &space)?;
+                let Some((digest, checks)) = runner::grant(db, run.project)? else {
+                    return park(db, &mut run, NO_GRANT, emit);
+                };
                 let (files, total) = space::inventory(db, &space)?;
-                let checks = runner::grant(db, run.project)?.map_or(0, |g| g.1.len());
-                let note = format!(
+                let opened = format!(
                     "Opened a private copy of commit {} with {}. The owner's runner grants {}.",
                     &copy.base[..12.min(copy.base.len())],
                     count(total, "file", "files"),
-                    count(checks, "check", "checks"),
+                    count(checks.len(), "check", "checks"),
                 );
+                // Try the grant before anyone is asked. A grant that changed
+                // while the run was stopped is tried again from the start.
+                let mut note = opened;
+                if run.policy.rehearse {
+                    if run.memo.rehearsed_digest != digest {
+                        run.memo.rehearsed.clear();
+                        run.memo.warned = false;
+                        run.memo.rehearsed_digest = digest.clone();
+                        run.memo.runner_digest = digest;
+                        save(db, &mut run, Some((did, &note)), emit)?;
+                        continue;
+                    }
+                    let left = checks
+                        .iter()
+                        .find(|c| !run.memo.rehearsed.iter().any(|r| r.check == c.name));
+                    if let Some(check) = left {
+                        let record = match measure(db, &run, &check.name, emit)? {
+                            Measured::Done(record) => record,
+                            Measured::Halt(why) => return park(db, &mut run, &why, emit),
+                        };
+                        let note = format!(
+                            "On the untouched code, check {} {}.",
+                            check.name,
+                            record.outcome.said()
+                        );
+                        run.memo.rehearsed.push(Rehearsed {
+                            check: check.name.clone(),
+                            outcome: record.outcome,
+                            result: record.id,
+                        });
+                        save(db, &mut run, Some((did, &note)), emit)?;
+                        continue;
+                    }
+                    let passed = run
+                        .memo
+                        .rehearsed
+                        .iter()
+                        .filter(|r| r.outcome == Outcome::Passed)
+                        .count();
+                    if passed == 0 && !run.memo.warned {
+                        run.memo.warned = true;
+                        return park(db, &mut run, NONE_PASS, emit);
+                    }
+                    note = format!(
+                        "{passed} of {} passed on the untouched code.",
+                        count(checks.len(), "granted check", "granted checks")
+                    );
+                }
                 let request = Ask::Evidence {
                     goal: run.goal.clone(),
                     truncated: files.len() < total,
@@ -865,7 +1030,7 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
                     row.before = Some(record.outcome);
                     row.before_millis = Some(record.detail.millis);
                     row.before_result = Some(record.id);
-                    format!("Before the change, check {name} {}.", record.outcome.code())
+                    format!("Before the change, check {name} {}.", record.outcome.said())
                 } else {
                     let wrong = run.memo.table.iter().find(|r| match r.expected_before {
                         Before::Passes => r.before != Some(Outcome::Passed),
@@ -892,7 +1057,7 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
                         let mut note = format!(
                             "The criteria did not hold before the change. Check {} {}.",
                             row.check,
-                            row.before.map_or("did not run", Outcome::code)
+                            row.before.map_or("did not run", Outcome::said)
                         );
                         let origin = space::load(db, &space)?.origin;
                         space::rollback(db, &space, &origin)?;
@@ -907,12 +1072,13 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
                             run.state = RunState::Unverified;
                             note.push_str(" That was the second set. Nothing is verified.");
                         } else {
-                            let (_, checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
+                            let checks = granted(db, &run)?;
                             let request = Ask::Criteria {
                                 goal: run.goal.clone(),
                                 evidence: run.memo.evidence.clone(),
                                 checks,
                                 feedback: vec![surprise],
+                                bounds: bounds(&run.policy),
                             };
                             ask(&mut run, Stage::Criteria, request);
                         }
@@ -993,7 +1159,7 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
                     row.after = Some(record.outcome);
                     row.after_millis = Some(record.detail.millis);
                     row.after_result = Some(record.id);
-                    format!("After the change, check {name} {}.", record.outcome.code())
+                    format!("After the change, check {name} {}.", record.outcome.said())
                 } else {
                     run.stage = Stage::Evaluate;
                     format!(
@@ -1202,7 +1368,7 @@ pub(super) fn reply(
 ) -> Result<RunView> {
     let mut run = load(db, id)?;
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         accept(db, &mut run, reply, emit)?;
@@ -1235,7 +1401,7 @@ pub(super) fn consult(
     let by = label.as_str();
     let mut run = load(db, id)?;
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         if run.script.is_some() {
@@ -1327,7 +1493,18 @@ pub(super) fn consult(
             ..exchange
         };
         let unused = match asked {
+            // Declining leaves this request open for someone else. Declining
+            // to propose a change uses an attempt, as any other answer does.
+            Ok(Answer::Decline { reason }) if !matches!(request, Ask::Change { .. }) => {
+                exchange.declined = shown(&reason);
+                Some(format!(
+                    "{by} declined to answer. Its reason is in the evidence."
+                ))
+            }
             Ok(answer) => {
+                if let Answer::Decline { reason } = &answer {
+                    exchange.declined = shown(reason);
+                }
                 run.asked = true;
                 run.memo.exchanges.push(Exchange {
                     used: true,
@@ -1381,7 +1558,7 @@ pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<R
         return Err(FINISHED.into());
     }
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         // A stop request nobody is left to honour must not end the resume.
@@ -1404,6 +1581,79 @@ pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<R
         }
     }
     drive(db, id, emit)?;
+    view(db, id)
+}
+
+/// Put a verified change on a new branch of the linked repository. The commit
+/// is made in the private copy, on top of the commit the run started from,
+/// and carries exactly the files the checks measured. Asking twice for the
+/// same branch changes nothing, so a lost worker is safe to repeat.
+pub(super) fn deliver(
+    db: &mut Connection,
+    id: &str,
+    branch: &str,
+    confirmed: bool,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    if !confirmed {
+        return Err("Confirm adding a branch to the linked repository.".into());
+    }
+    let mut run = load(db, id)?;
+    {
+        let Some(_driver) = take(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        run = load(db, id)?;
+        let (RunState::Verified, Some(kept)) = (run.state, run.memo.kept.clone()) else {
+            return Err("Only a verified change can be put on a branch.".into());
+        };
+        let suggested = branch_for(&run.goal, &run.id);
+        let branch = if branch.is_empty() {
+            &suggested
+        } else {
+            branch
+        };
+        if !valid_branch(branch) {
+            return Err("Name the branch with letters, digits, dots, dashes and slashes.".into());
+        }
+        if let Some(there) = &run.memo.delivered
+            && there.branch != branch
+        {
+            return Err("This change is already on a branch of the linked repository.".into());
+        }
+        let opinion = run
+            .memo
+            .opinions
+            .iter()
+            .rev()
+            .find(|o| o.attempt == run.attempt && o.verdict == Verdict::Accept)
+            .map_or("nobody".to_owned(), |o| o.by.clone());
+        let checks: Vec<&str> = run.memo.table.iter().map(|r| r.check.as_str()).collect();
+        let message = format!(
+            "{}\n\nGoal: {}\n\nProposed by {}. Reviewed by {opinion}.{}\nChecks passed by Formation: {}.\n\nFormation-Run: {}\nFormation-Patch: {}\n",
+            run.memo.summary,
+            run.goal,
+            run.memo.author,
+            if run.script.is_some() {
+                " Their replies are simulated."
+            } else {
+                ""
+            },
+            checks.join(", "),
+            run.id,
+            kept.sha256,
+        );
+        let commit = space::deliver(db, &run.space, &kept.head, branch, &message, run.created)?;
+        if run.memo.delivered.is_none() {
+            run.memo.delivered = Some(Delivered {
+                branch: branch.to_owned(),
+                commit,
+                at: now(),
+            });
+            let note = "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.";
+            save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
+        }
+    }
     view(db, id)
 }
 
@@ -1477,7 +1727,7 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
     }
     let run = load(db, id)?;
     {
-        let Some(_driver) = drive_lock(&run.space)? else {
+        let Some(_driver) = take(&run.space)? else {
             return Err(BUSY.into());
         };
         db.execute("DELETE FROM runs WHERE id=?", [id])?;
@@ -1534,6 +1784,15 @@ mod tests {
         ] {
             let said = ok(&edits).unwrap_or_default();
             assert!(said.contains(needle), "{said} / {needle}");
+        }
+        // The same folders bind the tests that criteria add.
+        for (path, open) in [
+            ("src/tests.rs", true),
+            ("src/generated/t.rs", false),
+            ("build.rs", false),
+            ("scripts/check.py", false),
+        ] {
+            assert_eq!(barred(&policy, path).is_none(), open, "{path}");
         }
         // With no allow list the whole repository is open, except closed paths.
         let open = Policy::default();

@@ -9,8 +9,6 @@ target/runs-check. Pass a package root to check a build other than ./result.
 
 import json
 import os
-import sqlite3
-import subprocess
 import sys
 from pathlib import Path
 from time import monotonic, sleep
@@ -40,7 +38,7 @@ def run():
     home = Path.home()
     data = home / "profile/DATA"
     worker = {"HOME": str(home), "XDG_DATA_HOME": str(data), "LANG": "C.UTF-8", "PATH": "/nonexistent"}
-    source = home / "projects/calculator"
+    source = home / "projects/Calculator"
     (source / "src").mkdir(parents=True)
     (source / "tests").mkdir()
     (source / "src/calc.py").write_text(fx.CALC)
@@ -49,15 +47,6 @@ def run():
     fx.git(source, "add", "-A")
     fx.git(source, "commit", "-q", "-m", "First")
     first = fx.git(source, "rev-parse", "HEAD").strip()
-    subprocess.run(
-        [fx.WORKER],
-        input=b'{"v":1,"command":{"op":"create_project","name":"Calculator"}}\n',
-        env=worker,
-        capture_output=True,
-        check=True,
-    )
-    with sqlite3.connect(data / "formation/chats.sqlite3") as db:
-        [(project,)] = db.execute("SELECT id FROM projects WHERE name='Calculator'")
     # Where Formation looks for the programs a suggested check needs.
     path = os.pathsep.join([str(ROOT / "result-tools/bin"), os.environ.get("PATH", "")])
     found = fx.ask(
@@ -165,12 +154,14 @@ def run():
                 def shifted(key):
                     p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", key, "-m", "shift", "-m", "ctrl")
 
+                project = None
+
                 def granted():
                     return fx.ask(worker, action="runner", project=project)
 
                 # Nothing is linked. A folder that is not a repository is refused.
-                said("Link to project Calculator, selected")
-                said("It never writes to it.")
+                said("Link to a new project named after the folder, selected")
+                said("It writes there only when you add a branch.")
                 p.shortcut("l")
                 sleep(0.4)
                 p.type_text(str(home))
@@ -189,6 +180,7 @@ def run():
                 said("with no network and no access to your files.")
                 said("Grant this check   Ctrl Shift U")
                 shot("grant")
+                [project] = [p["project"] for p in fx.ask(worker, action="projects")["projects"]]
                 assert granted()["revision"] == 0
                 p.press("Escape")
                 said("No checks are granted for this project.")
@@ -258,8 +250,27 @@ def run():
                 wait(lambda: latest("waiting"), "a run waiting for evidence")
                 said("It needs to know which files matter for this goal.")
                 said("No model answers by itself.")
-                # The owner names who answers and who reviews. Nothing is asked.
+                # A new run shows what asking would send, and asks nobody.
+                said("Send to Claude Code claude-sonnet-5-6   Ctrl Shift G")
+                assert not asked()
+                p.press("Escape")
+                # It starts with two models of one subscription. The owner can
+                # name others. Nothing is asked.
+                said("Answers: Claude Code claude-sonnet-5-6   Ctrl M")
+                said("Reviews: Claude Code claude-haiku-5-5   Ctrl Shift M")
+                # Past the other models to the client's own default, which
+                # could be any of them, so no Claude reviewer is left.
+                for _ in range(20):
+                    if any("Answers: Claude Code   Ctrl M" in n for n in names()):
+                        break
+                    p.shortcut("m")
+                    sleep(0.4)
                 said("Answers: Claude Code   Ctrl M")
+                for _ in range(20):
+                    if any("Reviews: wait for me   Ctrl Shift M" in n for n in names()):
+                        break
+                    shifted("m")
+                    sleep(0.4)
                 said("Reviews: wait for me   Ctrl Shift M")
                 # Two reviewers on: the subscription one, then the account's.
                 shifted("m")
@@ -376,6 +387,30 @@ def run():
                 said("recorded: reviewer on attempt 2: accepted. Small and tested.")
                 said("Frozen before any change.")
                 shot("details")
+
+                # The change reaches the repository only after a second key, on
+                # a new branch. Everything that was there stays as it was.
+                branches = lambda: fx.git(source, "branch", "--format=%(refname:short)").split()
+                p.shortcut("p")
+                said("Add branch formation/")
+                assert branches() == ["main"]
+                shot("deliver")
+                p.press("Escape")
+                said("Put it on a branch…   Ctrl P")
+                shifted("p")
+                sleep(0.5)
+                assert branches() == ["main"], "one key added a branch"
+                p.shortcut("p")
+                said("Add the branch   Ctrl Shift P")
+                shifted("p")
+                wait(lambda: len(branches()) == 2, "the new branch")
+                [added] = set(branches()) - {"main"}
+                said(f"The change is on branch {added} in your repository")
+                assert fx.git(source, "rev-parse", f"{added}^").strip() == first
+                assert "triple" in fx.git(source, "show", f"{added}:src/calc.py")
+                assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
+                unsaid("Put it on a branch…")
+                shot("delivered")
                 p.press("Escape")
                 said("Open run 1. " + fx.GOAL + " Verified. Stage 13 of 13, ")
                 said("Its replies are simulated.")
@@ -452,7 +487,7 @@ def run():
     assert fx.scopes() == scopes, "a check scope was left behind"
     print(
         "The run window linked a repository, granted suggested checks, set up an API account and named a reviewer. It began, showed, stopped, resumed and removed runs by keyboard. A run outlived its window. "
-        "What it said matched the headless worker. The linked repository was only read."
+        "What it said matched the headless worker. A verified change went on one new branch after a second key, and nothing else in the repository changed."
     )
 
 

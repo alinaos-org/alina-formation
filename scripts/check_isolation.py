@@ -132,20 +132,22 @@ def menu_commands(package):
     main = entry["Desktop Entry"]
     assert main["Type"] == "Application" and main["Terminal"] == "false"
     assert main["Icon"] == main["StartupWMClass"] == app_id
-    assert main["Actions"] == "Develop;Controls;Subscriptions;Assistants;Demo;"
+    assert main["Actions"] == "Runs;Local;Develop;Controls;Subscriptions;Assistants;Demo;"
     commands = {}
     for key, flags in (
-        ("Entry", ["--local"]),
+        ("Entry", []),
+        ("Action Runs", ["--runs"]),
+        ("Action Local", ["--local"]),
         ("Action Develop", ["--develop"]),
         ("Action Controls", ["--controls"]),
         ("Action Subscriptions", ["--subscriptions"]),
         ("Action Assistants", ["--assistants"]),
-        ("Action Demo", []),
+        ("Action Demo", ["--demo"]),
     ):
         command = entry[f"Desktop {key}"]["Exec"].split()
         assert command == [str(package / "bin/formation-desktop"), *flags]
         commands[key] = command
-    print("Launcher, icon and all six package-pinned commands match.")
+    print("Launcher, icon and all eight package-pinned commands match.")
     return commands
 
 
@@ -193,7 +195,7 @@ def trial(root, log):
             "--setenv",
             "WAYLAND_DISPLAY",
             "wayland-0",
-            *commands["Entry"],
+            *commands["Action Local"],
         ]
         with process(launch, env, log) as proc, closing(sqlite3.connect(path)) as db:
             p = Walkthrough(env, "gpui", proc)

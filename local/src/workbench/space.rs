@@ -196,13 +196,18 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
         .optional()?
         .ok_or("Link a repository to this project first.")?;
     let root = PathBuf::from(root);
-    let count: i64 = db.query_row(
-        "SELECT count(*) FROM spaces WHERE project=?",
+    // A finished run keeps its copy as evidence and does no more work in it.
+    let (open, kept): (i64, i64) = db.query_row(
+        "SELECT count(*) FILTER (WHERE r.id IS NULL OR r.state NOT IN ('verified','unverified')),
+           count(*) FROM spaces s LEFT JOIN runs r ON r.space=s.id WHERE s.project=?",
         [project],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    if count as usize >= MAX_SPACES {
-        return Err("This project already has eight private copies. Close one first.".into());
+    if open as usize >= MAX_SPACES {
+        return Err("This project already has eight unfinished runs or private copies. Finish or remove one first.".into());
+    }
+    if kept as usize >= MAX_KEPT_SPACES {
+        return Err("This project keeps 100 private copies. Remove a finished run first.".into());
     }
     if base.as_deref().is_some_and(|b| !hex(b, &[40, 64])) {
         return Err("Name the starting commit by its full identifier.".into());
@@ -362,6 +367,7 @@ fn stream(change: &Change, modes: &[String], at: i64) -> Vec<u8> {
                 put("\n");
             }
             Edit::Delete { path } => put(&format!("D {path}\n")),
+            Edit::Replace { .. } => unreachable!("replacements are resolved first"),
         }
     }
     put("done\n");
@@ -401,12 +407,48 @@ fn plan(change: &Change, current: &[(String, Entry)]) -> Result<Vec<String>> {
                 (Some(false), _) | (None, None) => "100644".into(),
                 (None, Some(e)) => e.mode.clone(),
             },
+            Edit::Replace { .. } => {
+                return Err("Resolve replacements before planning a change.".into());
+            }
         });
     }
     Ok(modes)
 }
 
+/// Whole files in place of exact replacements, read at the copy's current
+/// checkpoint. A passage that does not fit is the change's own fault.
+pub(super) fn resolve(db: &Connection, id: &str, edits: &[Edit]) -> Result<Vec<Edit>> {
+    edits
+        .iter()
+        .map(|edit| {
+            let Edit::Replace { path, parts } = edit else {
+                return Ok(edit.clone());
+            };
+            let View::Source { text, .. } = read(db, id, path.clone())
+                .map_err(|e| Unfit(format!("{path} cannot be edited in part. {e}")))?
+            else {
+                return Err("That file could not be read.".into());
+            };
+            Ok(Edit::Write {
+                path: path.clone(),
+                text: swap(path, &text, parts).map_err(Unfit)?,
+                executable: None,
+            })
+        })
+        .collect()
+}
+
 pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(Space, Mark)> {
+    validate_change(change)?;
+    let whole = Change {
+        edits: if change.parent == load(db, id)?.head {
+            resolve(db, id, &change.edits)?
+        } else {
+            return Err(STALE.into());
+        },
+        ..change.clone()
+    };
+    let change = &whole;
     validate_change(change)?;
     let dir = dir(id)?;
     let _writer = lock(&dir)?;
@@ -587,6 +629,105 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
         patch,
         sha256,
     })
+}
+
+/// Add one commit and one new branch to the linked repository: the files at
+/// `head`, on top of the commit this copy started from. Nothing that exists
+/// there is changed. The commit's dates come from the run, so repeating this
+/// names the same commit and finds the branch in place.
+pub(super) fn deliver(
+    db: &Connection,
+    id: &str,
+    head: &str,
+    branch: &str,
+    message: &str,
+    at: i64,
+) -> Result<String> {
+    const LARGE: &str = "The linked repository did not take this change. Export the patch instead.";
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let root: String = db.query_row(
+        "SELECT root FROM links WHERE project=?",
+        [space.project],
+        |r| r.get(0),
+    )?;
+    let root = PathBuf::from(root);
+    let wanted = format!("refs/heads/{branch}");
+    let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
+        .space(&dir)
+        .env(COPY)
+        .line()?;
+    let date = format!("{at} +0000");
+    // The copy borrows the source's objects for these two commands only.
+    let borrow = [
+        ("GIT_DIR", "/git"),
+        ("GIT_WORK_TREE", "/tree"),
+        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/source/objects"),
+        ("GIT_AUTHOR_DATE", date.as_str()),
+        ("GIT_COMMITTER_DATE", date.as_str()),
+    ];
+    let made = commit(
+        &Call::new(&["commit-tree", &tree, "-p", &space.base, "-F", "-"])
+            .source(&root)
+            .space(&dir)
+            .env(&borrow)
+            .input(message.as_bytes())
+            .line()
+            .map_err(
+                |_| "The linked repository no longer holds the commit this run started from.",
+            )?,
+    )?;
+    let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &wanted])
+        .source(&root)
+        .env(SOURCE)
+        .status()?;
+    if there {
+        return if String::from_utf8_lossy(&at).trim() == made {
+            Ok(made)
+        } else {
+            Err("The linked repository already has a branch with that name. Choose another.".into())
+        };
+    }
+    let pack = Call::new(&[
+        "pack-objects",
+        "--stdout",
+        "--revs",
+        "-q",
+        "--no-reuse-delta",
+    ])
+    .source(&root)
+    .space(&dir)
+    .env(&borrow)
+    .input(format!("{made}\n^{}\n", space.base).as_bytes())
+    .limit(64 * 1024 * 1024)
+    .seconds(120)
+    .run()
+    .map_err(|_| LARGE)?;
+    Call::new(&["unpack-objects", "-q", "--strict"])
+        .source(&root)
+        .adding()
+        .env(SOURCE)
+        .input(&pack)
+        .seconds(120)
+        .run()
+        .map_err(|_| LARGE)?;
+    // An all-zero old value makes Git refuse a branch that appeared since.
+    let none = "0".repeat(made.len());
+    Call::new(&["update-ref", "--no-deref", &wanted, &made, &none])
+        .source(&root)
+        .adding()
+        .env(SOURCE)
+        .run()
+        .map_err(|_| "Git refused that branch. Choose another name.")?;
+    let now = Call::new(&["rev-parse", "--verify", &format!("{wanted}^{{commit}}")])
+        .source(&root)
+        .env(SOURCE)
+        .line()?;
+    if now != made {
+        return Err("The new branch could not be confirmed. Look at it before you use it.".into());
+    }
+    Ok(made)
 }
 
 pub(super) fn files(db: &Connection, id: &str, folder: String, page: u32) -> Result<View> {

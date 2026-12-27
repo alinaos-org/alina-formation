@@ -188,7 +188,7 @@ fn brief(destination: Destination, text: &str, pin: bool) -> Option<String> {
 }
 
 impl Desk {
-    pub(super) fn new(cx: &mut Context<Desktop>) -> Self {
+    pub(super) fn new(back: Page, cx: &mut Context<Desktop>) -> Self {
         let drafts = std::array::from_fn(|_| {
             let editor = cx.new(|cx| {
                 let mut e = Editor::new("Describe the outcome you want…", 4, 3000, cx);
@@ -199,7 +199,7 @@ impl Desk {
             editor
         });
         Self {
-            back: Page::Workspace,
+            back,
             scroll: Default::default(),
             directory: cx.focus_handle().tab_stop(true),
             detail: cx.focus_handle().tab_stop(true),

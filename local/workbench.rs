@@ -20,10 +20,14 @@ pub const MAX_EVIDENCE_BYTES: usize = 512 * 1024;
 pub const OUTPUT_TAIL: usize = 64 * 1024;
 pub const CHANGE_SCHEMA: &str = "formation.change/1";
 pub const MAX_EDITS: usize = 64;
+/// Passages one edit may replace in a file.
+pub const MAX_PARTS: usize = 64;
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
 pub const MAX_CHANGE_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_PATCH_BYTES: usize = 8 * 1024 * 1024;
+/// Copies open for work in one project, and all it may keep with finished runs.
 pub const MAX_SPACES: usize = 8;
+pub const MAX_KEPT_SPACES: usize = 100;
 pub const PAGE: usize = 200;
 
 #[derive(Serialize, Deserialize)]
@@ -47,14 +51,63 @@ pub enum Edit {
     Delete {
         path: String,
     },
+    /// Exact swaps inside one existing file, in order. Formation turns them
+    /// into the whole file before anything is stored or applied.
+    Replace {
+        path: String,
+        parts: Vec<Part>,
+    },
+}
+
+/// `find` must occur exactly once in the file as the earlier parts left it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub find: String,
+    pub with: String,
 }
 
 impl Edit {
     pub fn path(&self) -> &str {
         match self {
-            Self::Write { path, .. } | Self::Delete { path } => path,
+            Self::Write { path, .. } | Self::Delete { path } | Self::Replace { path, .. } => path,
         }
     }
+
+    /// The text this edit supplies.
+    pub fn texts(&self) -> Vec<&str> {
+        match self {
+            Self::Write { text, .. } => vec![text],
+            Self::Delete { .. } => vec![],
+            Self::Replace { parts, .. } => parts.iter().map(|p| p.with.as_str()).collect(),
+        }
+    }
+}
+
+/// The file after every part, or why one does not fit.
+pub fn swap(path: &str, text: &str, parts: &[Part]) -> Result<String, String> {
+    let mut text = text.to_owned();
+    for (i, part) in parts.iter().enumerate() {
+        // Overlapping matches are two places too.
+        let places = text
+            .char_indices()
+            .filter(|(at, _)| text[*at..].starts_with(&part.find))
+            .take(2)
+            .count();
+        if places != 1 {
+            return Err(format!(
+                "Part {} for {path} names text that is {}. Copy a passage that occurs exactly once.",
+                i + 1,
+                if places == 0 {
+                    "not in the file"
+                } else {
+                    "there more than once"
+                }
+            ));
+        }
+        text = text.replacen(&part.find, &part.with, 1);
+    }
+    Ok(text)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -75,6 +128,10 @@ pub enum Action {
     },
     Link {
         project: i64,
+        root: String,
+    },
+    /// Start a project named after a repository folder and link it.
+    Adopt {
         root: String,
     },
     Unlink {
@@ -119,9 +176,13 @@ pub enum Action {
         project: i64,
     },
     /// Propose checks from the build files in the linked commit. Nothing is
-    /// saved or run. The owner reviews the result and saves it.
+    /// saved or run. The owner reviews the result and saves it. With
+    /// `prepare`, packages from outside the repository are first copied from
+    /// this computer's own caches into its Nix store. Nothing is downloaded.
     Suggest {
         project: i64,
+        #[serde(default)]
+        prepare: bool,
     },
     /// The owner's grant of exact commands. No change or model reply can
     /// alter it. `previous` is the revision the owner last saw, 0 for none.
@@ -199,12 +260,25 @@ pub enum Action {
     Evidence {
         run: String,
     },
+    /// Put a verified change on a new branch of the linked repository. Only a
+    /// trusted host sends this, after the owner confirmed. It adds one commit
+    /// and one branch. The checkout, its files and other branches stay as
+    /// they are.
+    Deliver {
+        run: String,
+        /// Empty for the name Formation suggests.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        branch: String,
+        confirmed: bool,
+    },
     Discard {
         run: String,
         confirmed: bool,
     },
     /// Every project linked to a repository, to choose where to work.
     Projects,
+    /// What is set up and what a first run still needs. Contacts nobody.
+    Ready,
     /// Add a run to the owner's queue with exactly who it may ask. Nothing
     /// starts until the queue is worked through.
     Enqueue {
@@ -631,14 +705,18 @@ pub struct Policy {
     pub attempts: u32,
     pub max_files: u32,
     pub max_bytes: u32,
-    /// Folders or files a change may touch. Empty means the whole repository.
+    /// Folders or files a change or its tests may touch. Empty means the whole
+    /// repository.
     pub allow: Vec<String>,
-    /// Folders or files no change may touch.
+    /// Folders or files no change and no test may touch.
     pub deny: Vec<String>,
     pub review: ReviewRule,
     /// Requests this run may send to a model, in total. Zero keeps every
     /// model out of the run.
     pub consults: u32,
+    /// Run every granted check on the untouched code before asking anyone,
+    /// so a grant that cannot work costs no request.
+    pub rehearse: bool,
 }
 
 impl Default for Policy {
@@ -651,6 +729,7 @@ impl Default for Policy {
             deny: vec![],
             review: ReviewRule::Required,
             consults: 12,
+            rehearse: true,
         }
     }
 }
@@ -706,6 +785,12 @@ pub struct Excerpt {
 pub struct Granted {
     pub name: String,
     pub argv: Vec<String>,
+    /// What it did on the untouched code, when the run tried it first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub now: Option<Outcome>,
+    /// The end of its output there, when it did not pass. Untrusted text.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output: String,
 }
 
 /// Why the last attempt did not stand. Output is untrusted text.
@@ -753,9 +838,11 @@ pub enum Ask {
         goal: String,
         evidence: Vec<Excerpt>,
         checks: Vec<Granted>,
-        /// Why an earlier set did not hold on the original.
+        /// Why an earlier set was refused or did not hold on the original.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         feedback: Vec<Feedback>,
+        #[serde(default, skip_serializing_if = "Bounds::open")]
+        bounds: Bounds,
     },
     Change {
         goal: String,
@@ -764,6 +851,8 @@ pub enum Ask {
         attempt: u32,
         attempts: u32,
         feedback: Vec<Feedback>,
+        #[serde(default, skip_serializing_if = "Bounds::open")]
+        bounds: Bounds,
     },
     Review {
         goal: String,
@@ -773,6 +862,20 @@ pub enum Ask {
         /// Who proposed the change. The reviewer must be someone else.
         author: String,
     },
+}
+
+/// Where the owner lets a reply write, so nobody has to guess it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Bounds {
+    /// Empty means anywhere that is not closed.
+    pub allow: Vec<String>,
+    pub deny: Vec<String>,
+}
+
+impl Bounds {
+    fn open(&self) -> bool {
+        self.allow.is_empty() && self.deny.is_empty()
+    }
 }
 
 impl Ask {
@@ -879,6 +982,12 @@ pub struct RunView {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub criteria_digest: String,
     pub table: Vec<Row>,
+    /// The branch name Formation suggests for a verified change.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub branch: String,
+    /// Where the owner put the verified change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivered: Option<Delivered>,
     pub journal: Vec<Step>,
     pub created: i64,
     pub updated: i64,
@@ -894,6 +1003,14 @@ pub struct RunBrief {
     pub updated: i64,
 }
 
+/// A verified change on a branch of the linked repository.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Delivered {
+    pub branch: String,
+    pub commit: String,
+    pub at: i64,
+}
+
 /// A linked project and how many of its runs still need attention.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Linked {
@@ -905,6 +1022,19 @@ pub struct Linked {
     /// Checks the owner has granted. Without one a run can prove nothing.
     #[serde(default)]
     pub checks: usize,
+}
+
+/// One thing a run needs, or one way to reach a model.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Need {
+    pub key: String,
+    pub title: String,
+    pub done: bool,
+    /// One plain sentence.
+    pub detail: String,
+    /// A terminal command that settles it, when there is one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub command: String,
 }
 
 /// A project with no repository yet.
@@ -1013,6 +1143,9 @@ pub struct Exchange {
     /// The owner stopped it before a usable reply arrived.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped: bool,
+    /// Why it declined, in its own words. Untrusted text.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub declined: String,
     /// All input tokens, including those the provider read from a cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_tokens: Option<u64>,
@@ -1077,6 +1210,10 @@ pub struct Runner {
     pub env: BTreeMap<String, String>,
     #[serde(default)]
     pub files: BTreeMap<String, String>,
+    /// A `node_modules` folder in a listed store path. Checks find it above
+    /// the project, where Node.js also looks.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub modules: String,
     pub checks: Vec<Check>,
 }
 
@@ -1117,6 +1254,19 @@ impl Outcome {
             Self::Limit => "limit",
             Self::Interrupted => "interrupted",
             Self::Refused => "refused",
+        }
+    }
+    /// The same after the name of a check, in a sentence.
+    pub fn said(self) -> &'static str {
+        match self {
+            Self::Running => "is running",
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Stopped => "was stopped",
+            Self::TimedOut => "ran out of time",
+            Self::Limit => "reached a ceiling",
+            Self::Interrupted => "was interrupted",
+            Self::Refused => "could not start",
         }
     }
     pub fn parse(code: &str) -> Option<Self> {
@@ -1323,6 +1473,9 @@ pub enum View {
         kinds: Vec<String>,
         /// Why something was left out, in plain sentences.
         notes: Vec<String>,
+        /// Asking again with `prepare` could add more checks.
+        #[serde(default)]
+        prepare: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         runner: Option<Box<Runner>>,
     },
@@ -1341,6 +1494,13 @@ pub enum View {
         suggested: Option<Advisor>,
         /// Why that advisor, or why none, in plain sentences.
         why: String,
+    },
+    Ready {
+        /// What a run needs, in order, then each way to reach a model.
+        needs: Vec<Need>,
+        /// The first thing still missing. Absent when a run can start.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        next: Option<String>,
     },
     Accounts {
         accounts: Vec<Account>,
@@ -1415,6 +1575,44 @@ pub fn valid_path(path: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// A plain branch name. Git's own rules are narrower in places and are applied
+/// by Git when the branch is made.
+pub fn valid_branch(name: &str) -> bool {
+    (1..=100).contains(&name.len())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"/._-".contains(&c))
+        && name.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with(['.', '-'])
+                && !part.ends_with('.')
+                && !part.ends_with(".lock")
+                && !part.contains("..")
+        })
+        && name != "HEAD"
+}
+
+/// The suggested branch for a run: a few words of its goal and its own name.
+pub fn branch_for(goal: &str, run: &str) -> String {
+    let mut words = String::new();
+    for word in goal
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+    {
+        if words.len() + word.len() > 40 {
+            break;
+        }
+        if !words.is_empty() {
+            words.push('-');
+        }
+        words.push_str(&word.to_ascii_lowercase());
+    }
+    if words.is_empty() {
+        words.push_str("change");
+    }
+    format!("formation/{words}-{}", &run[..run.len().min(8)])
+}
+
 /// A folder filter for listings. Empty means the top of the copy.
 pub fn valid_folder(folder: &str) -> Result<(), &'static str> {
     if folder.is_empty() {
@@ -1446,7 +1644,14 @@ pub fn validate_change(change: &Change) -> Result<(), &'static str> {
     let mut paths: Vec<&str> = Vec::with_capacity(change.edits.len());
     for edit in &change.edits {
         valid_path(edit.path())?;
-        if let Edit::Write { text, .. } = edit {
+        if let Edit::Replace { parts, .. } = edit
+            && (parts.is_empty()
+                || parts.len() > MAX_PARTS
+                || parts.iter().any(|p| p.find.is_empty()))
+        {
+            return Err("Replace between 1 and 64 passages in a file, and name each one.");
+        }
+        for text in edit.texts() {
             if text.len() > MAX_FILE_BYTES {
                 return Err("Each written file is limited to 1 MiB.");
             }
@@ -1553,6 +1758,11 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
             .any(|(path, text)| valid_path(path).is_err() || text.len() > 64 * 1024)
     {
         return Err("A runner places up to 16 small text files in the private home.");
+    }
+    if !runner.modules.is_empty()
+        && !(inside(&runner.modules) && runner.modules.ends_with("/node_modules"))
+    {
+        return Err("Outside Node.js packages are a node_modules folder in a listed store path.");
     }
     if runner.checks.is_empty() || runner.checks.len() > 32 {
         return Err("A runner defines between 1 and 32 checks.");
@@ -1741,6 +1951,7 @@ mod tests {
             roots: vec![root],
             env: BTreeMap::from([("CARGO_NET_OFFLINE".into(), "true".into())]),
             files: BTreeMap::from([(".cargo/config.toml".into(), "[net]\n".into())]),
+            modules: String::new(),
             checks: vec![Check {
                 name: "unit-tests".into(),
                 argv: vec!["cargo".into(), "test".into(), "--offline".into()],
@@ -1821,6 +2032,54 @@ mod tests {
             parent: "a".repeat(40),
             summary: "Tighten the parser".into(),
             edits,
+        }
+    }
+
+    #[test]
+    fn branches_have_plain_names() {
+        let id = "0123456789abcdef0123456789abcdef";
+        for goal in [
+            "Add a triple function.",
+            "../../etc --force",
+            "\u{e9}\u{e9}",
+            &"long ".repeat(80),
+        ] {
+            let name = branch_for(goal, id);
+            assert!(valid_branch(&name) && name.len() < 64, "{name}");
+        }
+        assert_eq!(
+            branch_for("Add a triple function.", id),
+            "formation/add-a-triple-function-01234567"
+        );
+        for bad in [
+            "", "HEAD", "a b", "a..b", "/a", "a/", "a//b", "-a", "a/.b", "a.lock", "a~1", "a:b",
+            "a@{0}", "a.",
+        ] {
+            assert!(!valid_branch(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_replaced_passage_occurs_exactly_once() {
+        let part = |find: &str, with: &str| Part {
+            find: find.into(),
+            with: with.into(),
+        };
+        let swap = |text: &str, parts: &[Part]| swap("a.rs", text, parts);
+        // Later parts see what earlier ones left.
+        assert_eq!(
+            swap("one two", &[part("one", "two é"), part("two é two", "x")]),
+            Ok("x".into())
+        );
+        // Text that is put in is never read as a pattern.
+        assert_eq!(swap("a.b", &[part(".b", "$0")]), Ok("a$0".into()));
+        for (text, find, why) in [
+            ("one", "two", "not in the file"),
+            ("one one", "one", "more than once"),
+            ("aaa", "aa", "more than once"),
+            ("a\r\nb", "a\nb", "not in the file"),
+        ] {
+            assert!(swap(text, &[part(find, "")]).unwrap_err().contains(why));
         }
     }
 

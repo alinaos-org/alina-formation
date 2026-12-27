@@ -14,7 +14,7 @@ import check_consensus
 import check_live
 import check_native
 import check_synthesis
-from bench import HOSTS, ROOT, display, host_env, process
+from bench import ROOT, display, example, host_env, process
 from check_local import fixture
 from check_native import Walkthrough
 from check_subscriptions import SESSION, install
@@ -40,7 +40,7 @@ def desktop(home, log):
         with process(["formation-test-pointer"], env, log) as pointer:
             sleep(0.2)
             assert pointer.poll() is None
-            with process(HOSTS["gpui"], env, log) as proc:
+            with process(example(), env, log) as proc:
                 probe = Walkthrough(env, "gpui", proc)
                 probe.ready()
                 probe.shortcut("4")

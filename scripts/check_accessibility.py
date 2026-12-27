@@ -8,7 +8,7 @@ from time import sleep
 
 import check_consensus
 import dbus
-from bench import HOSTS, ROOT, display, host_env, process
+from bench import ROOT, display, example, host_env, process
 from check_local import fixture
 from check_native import Walkthrough
 from check_scheduler import counts
@@ -94,7 +94,7 @@ def run():
             ) as reader:
                 sleep(2)
                 assert reader.poll() is None
-                with process(HOSTS["gpui"], env, log) as proc:
+                with process(example(), env, log) as proc:
                     p = Walkthrough(env, "gpui", proc)
                     p.ready()
                     p.shortcut("4")

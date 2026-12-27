@@ -40,6 +40,16 @@ pub(super) struct Team {
 }
 
 impl Team {
+    /// Two models of one subscription, so a first run can reach a verified
+    /// change. The owner sees both names and confirms before either is asked.
+    pub(super) fn complete() -> Self {
+        Self {
+            answers: 2,
+            reviews: Some(1),
+            on: [false; 2],
+        }
+    }
+
     fn offered(self, i: usize) -> bool {
         match advisor(i).client.metered() {
             Some(p) => wb::Provider::ALL
@@ -117,6 +127,10 @@ pub(super) struct Grant {
     /// The revision these would replace, once it has been read.
     previous: Option<i64>,
     notes: Vec<String>,
+    /// Copying outside packages from this computer could add more checks.
+    more: bool,
+    /// That copy is being made.
+    copying: bool,
     runner: Option<Box<wb::Runner>>,
     /// The owner confirmed and the worker has not answered yet.
     sent: bool,
@@ -152,7 +166,7 @@ impl Setup {
             target: None,
             linking: false,
             grant: None,
-            team: Team::default(),
+            team: Team::complete(),
             advice: None,
         }
     }
@@ -161,7 +175,6 @@ impl Setup {
         self.unlinked
             .iter()
             .find(|p| Some(p.project) == self.target)
-            .or(self.unlinked.first())
     }
 }
 
@@ -201,11 +214,19 @@ impl Panel {
             project,
             previous: None,
             notes: Vec::new(),
+            more: false,
+            copying: false,
             runner: None,
             sent: false,
         });
         self.ask(wb::Action::Runner { project }, true);
-        self.ask(wb::Action::Suggest { project }, false);
+        self.ask(
+            wb::Action::Suggest {
+                project,
+                prepare: false,
+            },
+            false,
+        );
     }
 
     /// Handle a setup control. Anything else is ignored.
@@ -225,22 +246,27 @@ impl Panel {
                 }
             }
             Tap::Target(i) => {
-                self.setup.target = self.setup.unlinked.get(i).map(|p| p.project);
+                // The first choice is a new project.
+                self.setup.target = i
+                    .checked_sub(1)
+                    .and_then(|i| self.setup.unlinked.get(i))
+                    .map(|p| p.project);
             }
             Tap::Pick => self.pick(cx),
             Tap::Link => {
                 let root = self.setup.root.read(cx).value().trim().to_owned();
-                let target = self.setup.target().map(|p| p.project);
-                match target {
-                    None => self.status = "Create a project in the main window first.".into(),
-                    Some(_) if root.is_empty() => {
-                        self.status = "Give the full path of the repository folder first.".into();
-                    }
-                    Some(project) => {
-                        self.setup.linking = true;
-                        self.status = "Reading that repository…".into();
-                        self.ask(wb::Action::Link { project, root }, false);
-                    }
+                if root.is_empty() {
+                    self.status = "Give the full path of the repository folder first.".into();
+                } else {
+                    self.setup.linking = true;
+                    self.status = "Reading that repository…".into();
+                    self.ask(
+                        match self.setup.target().map(|p| p.project) {
+                            Some(project) => wb::Action::Link { project, root },
+                            None => wb::Action::Adopt { root },
+                        },
+                        false,
+                    );
                 }
             }
             Tap::Suggest => match (self.setup.grant.take(), self.project) {
@@ -252,12 +278,31 @@ impl Panel {
                 }
                 _ => self.root.focus(window, cx),
             },
+            Tap::Packages => {
+                if let Some(grant) = self.setup.grant.as_mut().filter(|g| g.more && !g.sent) {
+                    grant.more = false;
+                    grant.copying = true;
+                    grant.runner = None;
+                    grant.notes.clear();
+                    let project = grant.project;
+                    self.status =
+                        "Copying what this project needs from this computer. Nothing is downloaded. This can take a few minutes.".into();
+                    self.ask(
+                        wb::Action::Suggest {
+                            project,
+                            prepare: true,
+                        },
+                        false,
+                    );
+                }
+            }
             Tap::LoadRunner => {
                 let path = self.setup.runner.read(cx).value().trim().to_owned();
                 if let Some(grant) = &mut self.setup.grant {
                     match document::<wb::Runner>(&path).filter(|r| wb::validate_runner(r).is_ok()) {
                         Some(runner) => {
                             grant.notes.clear();
+                            grant.more = false;
                             grant.runner = Some(Box::new(runner));
                             self.status = "Read that runner file. Review each command, then grant them. Nothing is granted yet.".into();
                         }
@@ -413,6 +458,7 @@ impl Panel {
                 project,
                 notes,
                 runner,
+                prepare,
                 ..
             } => {
                 if let Some(grant) = &mut self.setup.grant
@@ -420,6 +466,8 @@ impl Panel {
                     && grant.runner.is_none()
                 {
                     grant.notes = notes;
+                    grant.more = prepare;
+                    grant.copying = false;
                     grant.runner = runner;
                     self.status = say.to_owned();
                 }
@@ -431,7 +479,12 @@ impl Panel {
 
     /// A refused grant is reviewed again from the start.
     pub(super) fn unprepared(&mut self) {
-        if self.setup.grant.as_ref().is_some_and(|g| g.sent) {
+        if self
+            .setup
+            .grant
+            .as_ref()
+            .is_some_and(|g| g.sent || g.copying)
+        {
             self.setup.grant = None;
         }
     }
@@ -441,33 +494,35 @@ impl Panel {
             .p_4()
             .gap_3()
             .child(heading("Link a repository", 17.));
-        let Some(target) = self.setup.target() else {
-            const NONE: &str = "Every project is linked, or there is none yet. Create a project in the main window, then press F5.";
-            return body.child(spoken(
-                div().child(hint(NONE)),
-                "runs-link-none",
-                NONE.into(),
-            ));
+        let target = self.setup.target();
+        let named = |i: usize, name: &str, chosen: bool| {
+            button(
+                cx,
+                gpui::SharedString::from(format!("target-{i}")),
+                name.to_owned(),
+                Tap::Target(i),
+                chosen,
+            )
+            .aria_label(format!(
+                "Link to {}{}",
+                if i == 0 {
+                    "a new project named after the folder".into()
+                } else {
+                    format!("project {name}")
+                },
+                if chosen { ", selected" } else { "" }
+            ))
         };
-        let mut picker = row().flex_wrap().gap_2();
+        let mut picker = row()
+            .flex_wrap()
+            .gap_2()
+            .child(named(0, "New project", target.is_none()));
         for (i, p) in self.setup.unlinked.iter().enumerate() {
-            let chosen = p.project == target.project;
-            picker = picker.child(
-                button(
-                    cx,
-                    gpui::SharedString::from(format!("target-{i}")),
-                    p.name.clone(),
-                    Tap::Target(i),
-                    chosen,
-                )
-                .aria_label(format!(
-                    "Link to project {}{}",
-                    p.name,
-                    if chosen { ", selected" } else { "" }
-                )),
-            );
+            let chosen = target.is_some_and(|t| t.project == p.project);
+            picker = picker.child(named(i + 1, &p.name, chosen));
         }
-        const READS: &str = "Formation reads the folder's last commit. It never writes to it.";
+        const READS: &str =
+            "Formation reads the folder's last commit. It writes there only when you add a branch.";
         body = body
             .child(picker)
             .child(spoken(
@@ -484,7 +539,10 @@ impl Panel {
                         button(
                             cx,
                             "link",
-                            format!("Link to {}   Ctrl Shift L", target.name),
+                            match target {
+                                Some(t) => format!("Link to {}   Ctrl Shift L", t.name),
+                                None => "Link this folder   Ctrl Shift L".into(),
+                            },
                             Tap::Link,
                             true,
                         )
@@ -504,6 +562,20 @@ impl Panel {
                 gpui::SharedString::from(format!("grant-note-{i}")),
                 note.clone(),
             ));
+        }
+        if grant.more {
+            body = body.child(
+                row().child(
+                    button(
+                        cx,
+                        "packages",
+                        "Copy what it needs   Ctrl Shift K",
+                        Tap::Packages,
+                        true,
+                    )
+                    .aria_keyshortcuts("Control+Shift+K"),
+                ),
+            );
         }
         if let Some(runner) = &grant.runner {
             let now = self
@@ -632,6 +704,10 @@ mod tests {
 
     #[test]
     fn a_reviewer_is_never_the_author_or_the_authors_default() {
+        let first = Team::complete();
+        let author = first.answers().label();
+        assert_eq!(author, "Claude Code claude-sonnet-5-6");
+        assert!(first.reviews().unwrap().independent(&author));
         let mut team = Team::default();
         assert!(CHOICES.iter().enumerate().all(|(i, _)| advisor(i).valid()));
         assert_eq!(team.reviews(), None);

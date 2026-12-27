@@ -69,8 +69,11 @@ WRONG = CALC + "\n\ndef triple(n):\n    return n + n\n"
 BROKEN = "def double(n)\n    return n + n\n"
 # Counts its runs in the kept cache, then waits there for the test to open a
 # gate, so a test can interrupt a known check and see what the cache kept.
+# It has nothing to do on code without the acceptance test.
 SOAK = r"""
-import pathlib, time
+import pathlib, sys, time
+if not pathlib.Path("tests/test_triple.py").exists():
+    sys.exit()
 cache = pathlib.Path("/cache")
 runs = cache / "runs"
 n = int(runs.read_text()) + 1 if runs.exists() else 1
@@ -96,6 +99,10 @@ def git(root, *args):
 
 
 def exchange(env, action):
+    # Trying the checks on the untouched code has its own tests below. Leave
+    # it out elsewhere, so each test counts only the checks it is about.
+    if action["action"] == "begin" and isinstance(action.get("policy", {}), dict):
+        action = {**action, "policy": {"rehearse": False, **action.get("policy", {})}}
     run = subprocess.run(
         [WORKER, "--workbench"],
         input=json.dumps({"v": 1, "action": action}).encode(),
@@ -388,6 +395,41 @@ def test(home):
     assert git(source, "rev-parse", "HEAD").strip() == first and git(source, "status", "--porcelain") == ""
     assert (source / "src/calc.py").read_text() == CALC and not (source / "tests/test_triple.py").exists()
 
+    # The owner can put the change on a new branch. It adds one commit whose
+    # parent is the run's starting commit. The checkout, its index, the
+    # current branch, configuration and hooks are not touched.
+    (source / "src/calc.py").write_text(CALC + "# unsaved work\n")
+    hook = source / ".git/hooks/reference-transaction"
+    hook.write_text(f"#!/bin/sh\ntouch {home}/hooked\n")
+    hook.chmod(0o755)
+    held = {n: (source / ".git" / n).read_bytes() for n in ("HEAD", "index", "config", "refs/heads/main")}
+    refuse(env, "Confirm adding a branch", action="deliver", run=done, confirmed=False)
+    for name in ("a..b", "-x", "HEAD", "a b"):
+        refuse(env, "Name the branch", action="deliver", run=done, branch=name, confirmed=True)
+    refuse(env, "already has a branch", action="deliver", run=done, branch="main", confirmed=True)
+    refuse(env, "Choose another name", action="deliver", run=done, branch="main/below", confirmed=True)
+    assert view["branch"] == "formation/add-a-triple-function-that-returns-three-" + done[:8], view["branch"]
+    put, stages, say = call(env, action="deliver", run=done, confirmed=True)
+    sent = put["delivered"]
+    assert sent["branch"] == view["branch"] and "on its own branch" in say and len(stages) == 1, (sent, say)
+    assert git(source, "rev-parse", sent["branch"], sent["branch"] + "^").split() == [sent["commit"], first]
+    assert git(source, "show", sent["branch"] + ":src/calc.py") == GOOD
+    message = git(source, "log", "-1", "--format=%B", sent["branch"])
+    assert message.startswith("Add triple\n") and "simulated" in message and done in message, message
+    git(source, "fsck", "--strict")
+    assert held == {n: (source / ".git" / n).read_bytes() for n in held}, "the checkout's own state changed"
+    assert not (home / "hooked").exists(), "a hook ran"
+    assert (source / "src/calc.py").read_text() == CALC + "# unsaved work\n"
+    # Repeating it, as after a lost worker, changes nothing. A second name is refused.
+    again, stages, _ = call(env, action="deliver", run=done, confirmed=True)
+    assert again["delivered"] == sent and stages == [], (again["delivered"], stages)
+    refuse(env, "already on a branch", action="deliver", run=done, branch="other", confirmed=True)
+    hook.unlink()
+    (source / "src/calc.py").write_text(CALC)
+    git(source, "merge", "-q", "--ff-only", sent["branch"])
+    git(source, "reset", "-q", "--hard", first)
+    git(source, "branch", "-q", "-D", sent["branch"])
+
     # A finished run cannot be resumed, and only the run moves its copy.
     refuse(env, "has finished", action="resume", run=done)
     space = view["space"]
@@ -404,7 +446,7 @@ def test(home):
     # ---- A run answered by a person, one worker process per step. It is
     # killed during a check, stopped during another and resumed both times.
     view, stages, say = call(
-        env, action="begin", project=project, goal=GOAL, policy={"attempts": 2, "allow": ["src"], "deny": ["src/vendor"]}
+        env, action="begin", project=project, goal=GOAL, policy={"attempts": 2, "allow": ["src", "tests"], "deny": ["src/vendor"]}
     )
     live = view["id"]
     assert view["state"] == "waiting" and view["stage"] == "evidence" and view["simulated"] is False, view
@@ -457,6 +499,19 @@ def test(home):
     assert code == 1 and events[-1]["event"] == "error", events
     waiting(step)
     assert ask(env, action="patch", space=view["space"])["files"] == [], "a refused proposal changed the copy"
+
+    # Tests are held to the owner's folders, whether closed or never opened.
+    for place, needle in (("src/vendor/test_x.py", "policy closes"), ("setup.py", "outside the owner's allowed")):
+        view, stages, _ = reply(
+            env, live, step, "owner", answer="criteria", criteria=criteria([("unit", "any")], [write(place, "x = 1\n")])
+        )
+        step += 1
+        assert view["state"] == "waiting" and view["stage"] == "criteria" and view["step"] == step, view
+        assert view["ask"]["bounds"] == {"allow": ["src", "tests"], "deny": ["src/vendor"]}, view["ask"]
+        [why] = view["ask"]["feedback"]
+        assert why["kind"] == "refused" and needle in why["detail"], why
+        assert stages[-1]["say"].startswith("Refused the acceptance tests."), stages
+        assert ask(env, action="patch", space=view["space"])["files"] == [], "refused tests reached the copy"
 
     # Criteria that claim the tests already pass do not hold on the original,
     # so nothing is frozen and the copy returns to its start.
@@ -560,6 +615,7 @@ def test(home):
     assert [(r["check"], r["after"]) for r in view["table"]] == [("unit", "passed"), ("soak", "passed")], view["table"]
     request = view["ask"]
     assert request["ask"] == "review" and request["author"] == "model: builder", request
+    refuse(env, "Only a verified change", action="deliver", run=live, confirmed=True)
     assert "return 3 * n" in request["patch"] and "test_triple" in request["patch"], request["patch"]
     step = view["step"]
 
@@ -624,6 +680,8 @@ def test(home):
         "Attempt 4 was declined.",
     ):
         assert needle in said, (needle, said)
+    last = ask(env, action="evidence", run=view["id"])["bundle"]["attempts"][-1]
+    assert last["reason"] == "The proposer declined. Out of ideas.", last
     assert rows("SELECT count(*) FROM checks WHERE space=?", view["space"]) == [(1,)], "a refused change was checked"
 
     # Without a review a passing change is verified. A change that breaks a
@@ -643,6 +701,36 @@ def test(home):
     assert "Every check passes. This run asks for no review." in said, said
     bundle = ask(env, action="evidence", run=view["id"])["bundle"]
     assert bundle["opinions"] == [] and [a["standing"] for a in bundle["attempts"]] == ["failed", "refused", "verified"]
+
+    # An edit can swap exact passages. One that is missing, ambiguous or
+    # empty is refused with its reason, and nothing runs for it.
+    def swap(*parts, path="src/calc.py"):
+        parts = [{"find": find, "with": put} for find, put in parts]
+        return {"answer": "change", "summary": "Swap", "edits": [{"edit": "replace", "path": path, "parts": parts}]}
+
+    planned = criteria([("unit", "fails")], [{"edit": "replace", "path": "tests/test_calc.py", "parts": [
+        {"find": "calc.double(4), 8)\n", "with": "calc.double(4), 8)\n        self.assertEqual(calc.triple(4), 12)\n"}
+    ]}])
+    view, said = scripted_run(
+        {"attempts": 6, "review": "off", "max_bytes": 100},
+        ("script: scout", EVIDENCE),
+        ("script: planner", {"answer": "criteria", "criteria": planned}),
+        ("script: builder", swap(("return n - n", "return 3 * n"))),
+        ("script: builder", swap(("n", "m"))),
+        ("script: builder", swap(("", "m"))),
+        ("script: builder", swap(("a", "b"), path="src/missing.py")),
+        ("script: builder", swap(("calc.double", "calc.single"), path="tests/test_calc.py")),
+        ("script: builder", swap(("return n + n\n", "return n + n\n\n\ndef triple(n):\n    return n\n"), ("return n\n", "return 3 * n\n"))),
+    )
+    assert view["state"] == "verified" and view["attempt"] == 6, (view["state"], said)
+    assert "Refused attempt 1. A passage it replaces could not be matched to its file." in said, said
+    assert "Refused attempt 5. It touches a path the frozen criteria protect." in said, said
+    bundle = ask(env, action="evidence", run=view["id"])["bundle"]
+    for attempt, needle in zip(bundle["attempts"], ("not in the file", "more than once", "name each one", "cannot be edited in part")):
+        assert attempt["standing"] == "refused" and needle in attempt["reason"], attempt
+    assert "+    return 3 * n" in bundle["patch"] and "-    return n + n" not in bundle["patch"], bundle["patch"]
+    assert "+        self.assertEqual(calc.triple(4), 12)" in bundle["patch"], bundle["patch"]
+    swapped = view["id"]
 
     # An advisory opinion is recorded and changes nothing.
     view, said = scripted_run(
@@ -678,6 +766,40 @@ def test(home):
     assert ask(env, action="save_runner", project=project, previous=2, runner=runner)["digest"] == grant["digest"]
     view, stages, _ = call(env, action="resume", run=pinned)
     assert view["state"] == "verified", (view, stages)
+
+    # ---- The grant is tried on the untouched code before anyone is asked.
+    # What each check does there goes to whoever defines success.
+    view, said = scripted_run({"rehearse": True, "review": "off"}, ("script: scout", EVIDENCE))
+    assert said[2:5] == [f"On the untouched code, check {name} passed." for name in ("unit", "syntax", "soak")], said
+    assert said[5] == "3 of 3 granted checks passed on the untouched code.", said
+    assert [c["now"] for c in view["ask"]["checks"]] == ["passed"] * 3, view["ask"]["checks"]
+    tried = view["id"]
+
+    # One failing check is passed on with its output. When none passes the run
+    # stops before any request. The owner can correct the grant and resume.
+    def grant_only(previous, *names, broken=False):
+        checks = [c for c in runner["checks"] if c["name"] in names]
+        if broken:
+            checks = [{**c, "argv": ["python3", "-B", "-c", "raise SystemExit('no compiler here')"]} for c in checks]
+        return ask(env, action="save_runner", project=project, previous=previous, runner={**runner, "checks": checks})
+
+    grant_only(3, "unit", "syntax", broken=True)
+    view, said = scripted_run({"rehearse": True, "review": "off"}, ("script: scout", EVIDENCE))
+    assert view["state"] == "stopped" and view["stage"] == "inspect" and "ask" not in view, view
+    assert said[-1].startswith("None of the granted checks passes on the untouched code"), said
+    broken = view["id"]
+    grant_only(4, "unit", "syntax")
+    view = ask(env, action="resume", run=broken)
+    assert view["state"] == "waiting" and [c["now"] for c in view["ask"]["checks"]] == ["passed"] * 2, view
+    grant_only(5, "unit", "syntax", broken=True)
+    view, said = scripted_run({"rehearse": True, "review": "off"}, ("script: scout", EVIDENCE))
+    # Resuming with the same grant goes on, and says what failed.
+    view = ask(env, action="resume", run=view["id"])
+    assert view["state"] == "waiting" and "no compiler here" in view["ask"]["checks"][0]["output"], view
+    insisted = view["id"]
+    assert ask(env, action="save_runner", project=project, previous=6, runner=runner)["digest"] == grant["digest"]
+    for extra in (swapped, tried, broken, insisted):
+        ask(env, action="discard", run=extra, confirmed=True)
 
     # ---- The list, removal and the ledger.
     linked, _, say = call(env, action="projects")
@@ -722,5 +844,5 @@ if __name__ == "__main__":
     print(
         "Scripted and answered runs reached verified patches through all thirteen stages. "
         "Wrong, protected, oversized and out-of-policy changes were refused or rolled back. "
-        "A killed worker and a stopped check both resumed. The linked repository was only read."
+        "A killed worker and a stopped check both resumed. The linked files were left alone."
     )

@@ -1,6 +1,7 @@
 //! One local, opt-in session. No dispatch, shell, client credentials, budget,
 //! remote input, arbitrary queries or access to the general worker protocol.
-//! A development run can be read, asked to stop and resumed. See `runs`.
+//! A development run can be read, asked to stop, resumed and put on a branch.
+//! The queue can be read and asked to stop. See `runs`.
 mod intent;
 mod library;
 mod prepare;
@@ -20,6 +21,7 @@ enum Item {
     Text(Intent),
     Stop(stop::Target),
     Run(runs::Control),
+    Queue { stop: bool },
 }
 struct Pending {
     ticket: String,
@@ -115,6 +117,9 @@ impl Session {
             Intent::RunStatus => Item::Run(runs::Control::new(runs::Kind::Status)),
             Intent::StopRun => Item::Run(runs::Control::new(runs::Kind::Stop)),
             Intent::ResumeRun => Item::Run(runs::Control::new(runs::Kind::Resume)),
+            Intent::DeliverRun => Item::Run(runs::Control::new(runs::Kind::Deliver)),
+            Intent::QueueStatus => Item::Queue { stop: false },
+            Intent::StopQueue => Item::Queue { stop: true },
             _ => Item::Text(intent),
         };
         let ticket = nonce()?;
@@ -173,6 +178,12 @@ impl Session {
                         };
                         shown
                     }
+                    Item::Queue { stop } => {
+                        let Some(shown) = runs::queue(self.library.target()?, *stop)? else {
+                            return Ok(Reply::NoRun);
+                        };
+                        shown
+                    }
                 };
                 remaining(self.deadline().min(p.until))?;
                 live()?;
@@ -216,6 +227,15 @@ impl Session {
                         target.request()
                     }
                     Item::Run(control) => control.confirm(self.library.target()?, guard),
+                    Item::Queue { .. } => {
+                        self.library.target()?;
+                        guard()?;
+                        if crate::workbench::stop_queue().available()? {
+                            Ok(Reply::StopRequested)
+                        } else {
+                            Ok(Reply::NoRun)
+                        }
+                    }
                 }
             }
         }

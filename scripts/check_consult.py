@@ -352,6 +352,23 @@ def test(home):
     )
     assert before == (len(sent("claude")), len(sent("codex")), starts())
 
+    # A grant whose checks cannot pass costs no request, and a model that
+    # declines leaves its reason and the request open for someone else.
+    broken = {**runner, "checks": [{**runner["checks"][0], "argv": ["python3", "-B", "-c", "raise SystemExit(1)"]}]}
+    ask(env, action="save_runner", project=project, previous=1, runner=broken)
+    view = begin(rehearse=True)
+    assert view["state"] == "stopped" and view["consults"] == 0 and len(sent("claude")) == before[0], view
+    ask(env, action="discard", run=view["id"], confirmed=True)
+    ask(env, action="save_runner", project=project, previous=2, runner=runner)
+    view = begin()
+    answers("claude", {"answer": "decline", "reason": "The listing\u202e shows no source."})
+    after, _, _ = consult(view["id"], view["step"], rounds=4)
+    assert after["state"] == "waiting" and after["step"] == view["step"] and after["consults"] == 1, after
+    assert journal(view["id"])[-1] == "Claude Code declined to answer. Its reason is in the evidence."
+    [declined] = exchanges(view["id"])
+    assert declined["declined"] == "The listing shows no source." and not declined["used"], declined
+    ask(env, action="discard", run=view["id"], confirmed=True)
+
     # Nothing private of the clients' reached a run, and the linked
     # repository was only read.
     for name in ("workbench.sqlite3", "chats.sqlite3"):

@@ -1,0 +1,3380 @@
+{
+ "schema": "formation.live-trials/1",
+ "label": "live",
+ "date_local": "2026-12-26",
+ "route": "Claude Code subscription",
+ "models": {
+  "proposer": "claude-sonnet-5-6",
+  "reviewer": "claude-haiku-5-5"
+ },
+ "notes": [
+  "An earlier start of python-bug reached a verified change and a branch, and then the trial script itself failed, so its record was lost. It used four requests that are not counted here.",
+  "python-only-src allowed only src. The model declined because the project check finds tests only under tests. That is the expected answer.",
+  "Projects, goals and held-out tests are in scripts/live_trials.py. The small projects are easier than most real work."
+ ],
+ "usage": {
+  "claude-sonnet-5-6": {
+   "requests": 43,
+   "input_tokens": 584757,
+   "output_tokens": 51893
+  },
+  "claude-haiku-5-5": {
+   "requests": 13,
+   "input_tokens": 82313,
+   "output_tokens": 20384
+  }
+ },
+ "runs": [
+  {
+   "name": "python-bug",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 21,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "bf1b7760cc187a00b38111cba0904d79aaf05f8f",
+   "goal": "duration.parse silently ignores everything after the first unit, so \"1h30m\" gives 3600. Make it add up every part, and raise ValueError when anything in the text is not a number followed by s, m or h.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2338,
+     "cached_tokens": 2025,
+     "output_tokens": 44,
+     "millis": 2109
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3156,
+     "cached_tokens": 2843,
+     "output_tokens": 999,
+     "millis": 7615
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3557,
+     "cached_tokens": 1450,
+     "output_tokens": 387,
+     "millis": 3104
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 4923,
+     "cached_tokens": 2253,
+     "output_tokens": 891,
+     "millis": 4906
+    }
+   ],
+   "criteria_statement": "duration.parse returns the sum of every number-and-unit part (s, m or h) in the text and raises ValueError if any of the text is not such a part.",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/duration.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_duration_parts.py"
+    }
+   ],
+   "patch_sha256": "c325e1940aad46a53b272d294045a91d0c5d27664a4024fb6af72e063a64004f",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334079
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit bf1b7760cc18 with 2 files. The owner's runner grants 1 check.",
+     "at": 1798334079
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798334079
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798334079
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334079
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798334081
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334081
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest c25ba2a8aeee.",
+     "at": 1798334089
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check python-tests failed.",
+     "at": 1798334090
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798334090
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334090
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334090
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334093
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334093
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798334094
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798334094
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334094
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334094
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334099
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334099
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798334099
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest c325e1940aad.",
+     "at": 1798334099
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334099
+    }
+   ],
+   "patch": "diff --git a/src/duration.py b/src/duration.py\nindex c2d5b1c8d3df8ffdc9fb578ab2c20934272f6ab4..f95ab55c048224d0382f25a91fbb78636da2b5dd 100644\n--- a/src/duration.py\n+++ b/src/duration.py\n@@ -3,7 +3,7 @@ import re\n \n def parse(text):\n     \"\"\"Seconds in a duration such as \"90s\", \"5m\" or \"2h\".\"\"\"\n-    match = re.match(r\"(\\d+)([smh])\", text)\n-    if not match:\n+    if not re.fullmatch(r\"(?:\\d+[smh])+\", text):\n         raise ValueError(f\"not a duration: {text}\")\n-    return int(match[1]) * {\"s\": 1, \"m\": 60, \"h\": 3600}[match[2]]\n+    units = {\"s\": 1, \"m\": 60, \"h\": 3600}\n+    return sum(int(n) * units[u] for n, u in re.findall(r\"(\\d+)([smh])\", text))\ndiff --git a/tests/test_duration_parts.py b/tests/test_duration_parts.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..9d366f0e593c390a8521d5022d5285fb9f10e7aa\n--- /dev/null\n+++ b/tests/test_duration_parts.py\n@@ -0,0 +1,41 @@\n+import sys\n+import unittest\n+\n+sys.path[:0] = [\"src\", \".\"]\n+import duration\n+\n+\n+class Parts(unittest.TestCase):\n+    def test_adds_every_part(self):\n+        cases = {\n+            \"1h30m\": 5400,\n+            \"1h30m15s\": 5415,\n+            \"2m5s\": 125,\n+            \"30s1m\": 90,\n+            \"1m1m\": 120,\n+            \"10h\": 36000,\n+        }\n+        for text, seconds in cases.items():\n+            with self.subTest(text=text):\n+                self.assertEqual(duration.parse(text), seconds)\n+\n+    def test_rejects_anything_else(self):\n+        cases = [\n+            \"\",\n+            \"90\",\n+            \"h\",\n+            \"1h30\",\n+            \"5mx\",\n+            \"x5m\",\n+            \"1h 30m\",\n+            \" 5m\",\n+            \"5m \",\n+            \"5m\\n\",\n+            \"1hm\",\n+            \"1d2h\",\n+            \"1h,30m\",\n+        ]\n+        for text in cases:\n+            with self.subTest(text=text):\n+                with self.assertRaises(ValueError):\n+                    duration.parse(text)\n"
+  },
+  {
+   "name": "python-feature",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 16,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "6f19b13ea4f2caee10e25a6c0adf96be6fdf50b9",
+   "goal": "Add ledger.by_category(rows), which returns a list of (category, cents) pairs with the largest total first. Categories with equal totals are in alphabetical order. An empty list of rows gives an empty list.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2339,
+     "cached_tokens": 1450,
+     "output_tokens": 37,
+     "millis": 1301
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3208,
+     "cached_tokens": 1450,
+     "output_tokens": 794,
+     "millis": 5209
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3618,
+     "cached_tokens": 1450,
+     "output_tokens": 369,
+     "millis": 3004
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 4789,
+     "cached_tokens": 2253,
+     "output_tokens": 609,
+     "millis": 3604
+    }
+   ],
+   "criteria_statement": "ledger.by_category(rows) returns (category, cents) pairs summed per category, largest total first with ties in alphabetical order, and an empty list for no rows, as shown by the python-tests check.",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/ledger.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_by_category.py"
+    }
+   ],
+   "patch_sha256": "0a052ba54ac419d5677d510d0899c1f7852558b0327284f7e1548ea0ea62b5f1",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334100
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 6f19b13ea4f2 with 2 files. The owner's runner grants 1 check.",
+     "at": 1798334100
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798334100
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798334100
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334100
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798334102
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334102
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 232683941c07.",
+     "at": 1798334107
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check python-tests failed.",
+     "at": 1798334108
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798334108
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334108
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334108
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334111
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334111
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798334111
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798334111
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334111
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334111
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334115
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334115
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798334115
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest 0a052ba54ac4.",
+     "at": 1798334115
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334115
+    }
+   ],
+   "patch": "diff --git a/src/ledger.py b/src/ledger.py\nindex e2c4f84a602729bc340b6331c8f1ff355dd74193..a70dbd6575a76d8c57510af4595f01fa65e811af 100644\n--- a/src/ledger.py\n+++ b/src/ledger.py\n@@ -13,3 +13,10 @@ def load(text):\n \n def total(rows):\n     return sum(r[\"cents\"] for r in rows)\n+\n+\n+def by_category(rows):\n+    totals = {}\n+    for r in rows:\n+        totals[r[\"category\"]] = totals.get(r[\"category\"], 0) + r[\"cents\"]\n+    return sorted(totals.items(), key=lambda pair: (-pair[1], pair[0]))\ndiff --git a/tests/test_by_category.py b/tests/test_by_category.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..d09e8c8b202e08f99d3c0201664d43e6f87a823b\n--- /dev/null\n+++ b/tests/test_by_category.py\n@@ -0,0 +1,31 @@\n+import sys\n+import unittest\n+\n+sys.path[:0] = [\"src\", \".\"]\n+import ledger\n+\n+\n+def row(category, cents):\n+    return {\"date\": \"2026-01-02\", \"category\": category, \"cents\": cents}\n+\n+\n+class ByCategoryTest(unittest.TestCase):\n+    def test_sums_and_puts_largest_first(self):\n+        rows = [row(\"books\", 300), row(\"food\", 200), row(\"food\", 250)]\n+        self.assertEqual(ledger.by_category(rows), [(\"food\", 450), (\"books\", 300)])\n+\n+    def test_equal_totals_are_alphabetical(self):\n+        rows = [\n+            row(\"travel\", 500),\n+            row(\"food\", 200),\n+            row(\"books\", 500),\n+            row(\"food\", 300),\n+            row(\"rent\", 900),\n+        ]\n+        self.assertEqual(\n+            ledger.by_category(rows),\n+            [(\"rent\", 900), (\"books\", 500), (\"food\", 500), (\"travel\", 500)],\n+        )\n+\n+    def test_no_rows(self):\n+        self.assertEqual(ledger.by_category([]), [])\n"
+  },
+  {
+   "name": "python-behaviour",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 21,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "f60fdfd75dc575279a3c9bba44e3c2af7f57dc9f",
+   "goal": "The cache drops the oldest item when it is full. Make it drop the least recently used item instead. Reading an item with get, or setting it again, counts as using it.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2322,
+     "cached_tokens": 1450,
+     "output_tokens": 35,
+     "millis": 2002
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3176,
+     "cached_tokens": 1450,
+     "output_tokens": 1296,
+     "millis": 8809
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3821,
+     "cached_tokens": 1450,
+     "output_tokens": 435,
+     "millis": 3704
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5328,
+     "cached_tokens": 2253,
+     "output_tokens": 795,
+     "millis": 4505
+    }
+   ],
+   "criteria_statement": "When a full cache receives a new key it drops the least recently used item, where both get and setting an existing key count as use, and all tests in the python-tests check pass.",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/cache.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_lru.py"
+    }
+   ],
+   "patch_sha256": "0526b668f52db4bf760297b84bd295d14a2b4bdefd83cc64a298028a2c9386a3",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334116
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit f60fdfd75dc5 with 2 files. The owner's runner grants 1 check.",
+     "at": 1798334116
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798334116
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798334116
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334116
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798334119
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334119
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest b6e7184c30cd.",
+     "at": 1798334127
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check python-tests failed.",
+     "at": 1798334128
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798334128
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334128
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334128
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334132
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334132
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798334132
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798334132
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334132
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334132
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334137
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334137
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798334137
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest 0526b668f52d.",
+     "at": 1798334137
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334137
+    }
+   ],
+   "patch": "diff --git a/src/cache.py b/src/cache.py\nindex cd9ce9138e5cabb9d2158d6d57c2262ab6362abf..3bd50ba7fe6f53d3f63a648075a1b6453d620556 100644\n--- a/src/cache.py\n+++ b/src/cache.py\n@@ -7,9 +7,15 @@ class Cache:\n         self.items = {}\n \n     def get(self, key, default=None):\n-        return self.items.get(key, default)\n+        if key not in self.items:\n+            return default\n+        value = self.items.pop(key)\n+        self.items[key] = value\n+        return value\n \n     def set(self, key, value):\n-        if key not in self.items and len(self.items) >= self.size:\n+        if key in self.items:\n+            del self.items[key]\n+        elif len(self.items) >= self.size:\n             self.items.pop(next(iter(self.items)))\n         self.items[key] = value\ndiff --git a/tests/test_lru.py b/tests/test_lru.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..364e8547d33233a64b4f9d165b0c6cab8440152e\n--- /dev/null\n+++ b/tests/test_lru.py\n@@ -0,0 +1,48 @@\n+import sys\n+import unittest\n+\n+sys.path[:0] = ['src', '.']\n+import cache\n+\n+\n+class LeastRecentlyUsedTest(unittest.TestCase):\n+    def test_get_counts_as_use(self):\n+        c = cache.Cache(2)\n+        c.set('a', 1)\n+        c.set('b', 2)\n+        self.assertEqual(c.get('a'), 1)\n+        c.set('c', 3)\n+        self.assertIsNone(c.get('b'))\n+        self.assertEqual(c.get('a'), 1)\n+        self.assertEqual(c.get('c'), 3)\n+\n+    def test_setting_again_counts_as_use(self):\n+        c = cache.Cache(2)\n+        c.set('a', 1)\n+        c.set('b', 2)\n+        c.set('a', 10)\n+        c.set('c', 3)\n+        self.assertIsNone(c.get('b'))\n+        self.assertEqual(c.get('a'), 10)\n+        self.assertEqual(c.get('c'), 3)\n+\n+    def test_reading_a_stored_none_counts_as_use(self):\n+        missing = object()\n+        c = cache.Cache(2)\n+        c.set('a', None)\n+        c.set('b', 2)\n+        self.assertIsNone(c.get('a', missing))\n+        c.set('c', 3)\n+        self.assertIs(c.get('b', missing), missing)\n+        self.assertIsNone(c.get('a', missing))\n+\n+    def test_missing_get_adds_nothing(self):\n+        c = cache.Cache(2)\n+        c.set('a', 1)\n+        c.set('b', 2)\n+        self.assertEqual(c.get('x', 0), 0)\n+        c.set('c', 3)\n+        self.assertIsNone(c.get('a'))\n+        self.assertIsNone(c.get('x'))\n+        self.assertEqual(c.get('b'), 2)\n+        self.assertEqual(c.get('c'), 3)\n"
+  },
+  {
+   "name": "node-bug",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 35,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "b7a62b47b564877d02d76b4d694103d55edb06e3",
+   "goal": "csv.js breaks on quoted fields. Support double-quoted fields that contain commas, line breaks and doubled quotes, and accept Windows line endings between rows. Plain rows must keep working.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2337,
+     "cached_tokens": 1450,
+     "output_tokens": 34,
+     "millis": 1301
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3140,
+     "cached_tokens": 1450,
+     "output_tokens": 1292,
+     "millis": 8509
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3762,
+     "cached_tokens": 1450,
+     "output_tokens": 1127,
+     "millis": 7808
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5384,
+     "cached_tokens": 2253,
+     "output_tokens": 2905,
+     "millis": 14214
+    }
+   ],
+   "criteria_statement": "The tests show that parse handles double-quoted fields containing commas, line breaks and doubled quotes, accepts CRLF row endings, and still parses plain rows.",
+   "files": [
+    {
+     "status": "M",
+     "path": "csv.js"
+    },
+    {
+     "status": "M",
+     "path": "csv.test.js"
+    }
+   ],
+   "patch_sha256": "b4d66acae06d91429cd15634cbd5a8b110e3d9479e56f0eb7f9d1a3c40fe2d80",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334138
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit b7a62b47b564 with 3 files. The owner's runner grants 1 check.",
+     "at": 1798334138
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check node-tests passed.",
+     "at": 1798334138
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798334138
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334138
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 3 files as evidence.",
+     "at": 1798334140
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334140
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 06bfc1311faa.",
+     "at": 1798334148
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check node-tests failed.",
+     "at": 1798334149
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798334149
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334149
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334149
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334157
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334157
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check node-tests passed.",
+     "at": 1798334157
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798334157
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334157
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334157
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334172
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334172
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798334172
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest b4d66acae06d.",
+     "at": 1798334172
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334172
+    }
+   ],
+   "patch": "diff --git a/csv.js b/csv.js\nindex 55b0428fca3d793a236ede0838e2d8644857dd8f..6f16857445d739de5759345dbaeb04aa0d7fd501 100644\n--- a/csv.js\n+++ b/csv.js\n@@ -1,4 +1,28 @@\n // Parse CSV text into rows of strings.\n export function parse(text) {\n-  return text.trimEnd().split('\\n').map((line) => line.split(','))\n+  const input = text.trimEnd()\n+  const rows = [[]]\n+  let field = ''\n+  let quoted = false\n+  for (let i = 0; i < input.length; i++) {\n+    const char = input[i]\n+    if (quoted) {\n+      if (char !== '\"') field += char\n+      else if (input[i + 1] === '\"') field += input[++i]\n+      else quoted = false\n+    } else if (char === '\"' && field === '') {\n+      quoted = true\n+    } else if (char === ',') {\n+      rows.at(-1).push(field)\n+      field = ''\n+    } else if (char === '\\n') {\n+      rows.at(-1).push(field)\n+      rows.push([])\n+      field = ''\n+    } else if (char !== '\\r' || input[i + 1] !== '\\n') {\n+      field += char\n+    }\n+  }\n+  rows.at(-1).push(field)\n+  return rows\n }\ndiff --git a/csv.test.js b/csv.test.js\nindex 0e20066d2f62239907113aad4446209cc39285ab..afcb0af42bf850377ea186238df8f408dba462f2 100644\n--- a/csv.test.js\n+++ b/csv.test.js\n@@ -2,3 +2,11 @@ import test from 'node:test'\n import assert from 'node:assert'\n import { parse } from './csv.js'\n test('plain rows', () => assert.deepEqual(parse('a,b\\n1,2\\n'), [['a', 'b'], ['1', '2']]))\n+test('plain rows with empty fields', () => assert.deepEqual(parse('a,,c\\n,2,'), [['a', '', 'c'], ['', '2', '']]))\n+test('quoted field with commas', () => assert.deepEqual(parse('\"a,b\",c\\n1,\"2,3\"\\n'), [['a,b', 'c'], ['1', '2,3']]))\n+test('quoted field with line breaks', () => assert.deepEqual(parse('\"a\\nb\",c\\n1,\"2\\n\\n3\"\\n'), [['a\\nb', 'c'], ['1', '2\\n\\n3']]))\n+test('quoted field keeps its own CRLF', () => assert.deepEqual(parse('\"a\\r\\nb\",c\\r\\n'), [['a\\r\\nb', 'c']]))\n+test('doubled quotes', () => assert.deepEqual(parse('\"say \"\"hi\"\"\",\"\"\"\"\\n'), [['say \"hi\"', '\"']]))\n+test('empty quoted field', () => assert.deepEqual(parse('\"\",b\\n'), [['', 'b']]))\n+test('Windows line endings', () => assert.deepEqual(parse('a,b\\r\\n1,2\\r\\n'), [['a', 'b'], ['1', '2']]))\n+test('quoted fields before Windows line endings', () => assert.deepEqual(parse('\"a\",\"b\"\\r\\n\"1\",\"2\"'), [['a', 'b'], ['1', '2']]))\n"
+  },
+  {
+   "name": "node-feature",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 40,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "b2fe396ae27a7c9df4e2f16cbf32934487c348cb",
+   "goal": "Make slug produce clean addresses: letters lose their accents, every run of other characters becomes one hyphen, and there is no hyphen at the start or end. Add an optional second argument with a maximum length, cutting at a whole word when the first word fits.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2350,
+     "cached_tokens": 1450,
+     "output_tokens": 34,
+     "millis": 1201
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3107,
+     "cached_tokens": 1450,
+     "output_tokens": 1735,
+     "millis": 10912
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3758,
+     "cached_tokens": 1450,
+     "output_tokens": 1347,
+     "millis": 9310
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5466,
+     "cached_tokens": 2253,
+     "output_tokens": 3443,
+     "millis": 15216
+    }
+   ],
+   "criteria_statement": "slug returns lowercase words without accents, keeping digits and joining them with single hyphens with none at either end, and an optional maximum length limits the result, cutting between words when the first word fits and inside the first word otherwise.",
+   "files": [
+    {
+     "status": "A",
+     "path": "slug.clean.test.js"
+    },
+    {
+     "status": "M",
+     "path": "slug.js"
+    }
+   ],
+   "patch_sha256": "efdd7a391c49e0ff0fbd3a6edf170487ef3f39971ce08c483385d9f6fe4fbc8b",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334173
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit b2fe396ae27a with 3 files. The owner's runner grants 1 check.",
+     "at": 1798334173
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check node-tests passed.",
+     "at": 1798334173
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798334173
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334174
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 3 files as evidence.",
+     "at": 1798334175
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334175
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest d1ae9d2a4e0e.",
+     "at": 1798334186
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check node-tests failed.",
+     "at": 1798334186
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798334186
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334186
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334186
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334196
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334196
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check node-tests passed.",
+     "at": 1798334196
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798334196
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334196
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334196
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334212
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334212
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798334212
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest efdd7a391c49.",
+     "at": 1798334212
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334212
+    }
+   ],
+   "patch": "diff --git a/slug.clean.test.js b/slug.clean.test.js\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..dab802647c73245e9335aca1d11f1dd4ffdb7fd8\n--- /dev/null\n+++ b/slug.clean.test.js\n@@ -0,0 +1,39 @@\n+import test from 'node:test'\n+import assert from 'node:assert'\n+import { slug } from './slug.js'\n+\n+test('letters lose their accents', () => {\n+  assert.equal(slug('Cr\u00e8me Br\u00fbl\u00e9e'), 'creme-brulee')\n+  assert.equal(slug('Cafe\\u0301 Noir'), 'cafe-noir')\n+})\n+\n+test('runs of other characters become one hyphen', () => {\n+  assert.equal(slug('Rock & Roll: top   10!\\tHits'), 'rock-roll-top-10-hits')\n+  assert.equal(slug('one -- two'), 'one-two')\n+})\n+\n+test('no hyphen at the start or end', () => {\n+  assert.equal(slug('  \u00a1Hello, World!  '), 'hello-world')\n+  assert.equal(slug('?!'), '')\n+})\n+\n+test('a result within the maximum length is not cut', () => {\n+  assert.equal(slug('Hello World', 11), 'hello-world')\n+  assert.equal(slug('Hello World', 50), 'hello-world')\n+})\n+\n+test('a long result is cut at a whole word', () => {\n+  assert.equal(slug('Hello big world', 12), 'hello-big')\n+  assert.equal(slug('Hello big world', 9), 'hello-big')\n+  assert.equal(slug('Hello big world', 8), 'hello')\n+  assert.equal(slug('Hello big world', 6), 'hello')\n+  assert.equal(slug('Hello big world', 5), 'hello')\n+})\n+\n+test('the maximum length applies to the cleaned result', () => {\n+  assert.equal(slug('  \u00c9t\u00e9 \u00e0 Paris', 5), 'ete-a')\n+})\n+\n+test('a first word longer than the maximum is cut to fit', () => {\n+  assert.equal(slug('Extraordinary day', 5), 'extra')\n+})\ndiff --git a/slug.js b/slug.js\nindex 94c74ff17aa9ae907d3f0f559a71eb301ec14b13..6745a355f2774fc96e2ae8f2c641520570734ca8 100644\n--- a/slug.js\n+++ b/slug.js\n@@ -1,3 +1,15 @@\n-export function slug(title) {\n-  return title.toLowerCase().replace(/ /g, '-')\n+export function slug(title, maxLength = Infinity) {\n+  const full = title\n+    .toLowerCase()\n+    .normalize('NFD')\n+    .replace(/([\\p{Script=Latin}\\p{Script=Greek}])\\p{M}+/gu, '$1')\n+    .normalize('NFC')\n+    .replace(/[^\\p{L}\\p{M}\\p{N}]+/gu, '-')\n+    .replace(/^-|-$/g, '')\n+  if (full.length <= maxLength) return full\n+  // Look one character past the limit, so a word ending exactly at it is kept.\n+  const end = full.slice(0, maxLength + 1).lastIndexOf('-')\n+  if (end > 0) return full.slice(0, end)\n+  // The first word is too long: cut inside it, without splitting a surrogate pair.\n+  return full.slice(0, maxLength).replace(/[\\uD800-\\uDBFF]$/, '')\n }\n"
+  },
+  {
+   "name": "go-feature",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 44,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "de06def12fed6021d90d0949edcbe1707507bc66",
+   "goal": "Add func Clean(text string) (string, error) to package ids. It accepts an identifier with surrounding spaces or capital letters and returns it in the usual lowercase form with hyphens. It returns an error for anything that is not an identifier, and for the all-zero one.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2363,
+     "cached_tokens": 1450,
+     "output_tokens": 35,
+     "millis": 1201
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3190,
+     "cached_tokens": 1450,
+     "output_tokens": 1722,
+     "millis": 12613
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 4039,
+     "cached_tokens": 1450,
+     "output_tokens": 718,
+     "millis": 5205
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5971,
+     "cached_tokens": 2253,
+     "output_tokens": 1537,
+     "millis": 7309
+    }
+   ],
+   "criteria_statement": "ids.Clean returns the lowercase hyphenated form of an identifier given with surrounding spaces or capital letters, and returns an error for non-identifiers and the all-zero identifier, while go test and go vet pass.",
+   "files": [
+    {
+     "status": "A",
+     "path": "clean_test.go"
+    },
+    {
+     "status": "M",
+     "path": "ids.go"
+    }
+   ],
+   "patch_sha256": "f22729416a88f816f2ff5c01eb871aabfc07b25efb5508fd58e507b10af72308",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334213
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit de06def12fed with 4 files. The owner's runner grants 2 checks.",
+     "at": 1798334213
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check go-tests passed.",
+     "at": 1798334225
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check go-vet passed.",
+     "at": 1798334227
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "2 of 2 granted checks passed on the untouched code.",
+     "at": 1798334227
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334227
+    },
+    {
+     "seq": 7,
+     "stage": "evidence",
+     "summary": "Read 3 files as evidence.",
+     "at": 1798334228
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334228
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest ff11c6d212be.",
+     "at": 1798334241
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, check go-tests failed.",
+     "at": 1798334241
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Before the change, check go-vet failed.",
+     "at": 1798334242
+    },
+    {
+     "seq": 12,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 2 checks passed, as the criteria expect.",
+     "at": 1798334242
+    },
+    {
+     "seq": 13,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334242
+    },
+    {
+     "seq": 14,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334242
+    },
+    {
+     "seq": 15,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334247
+    },
+    {
+     "seq": 16,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334247
+    },
+    {
+     "seq": 17,
+     "stage": "test",
+     "summary": "After the change, check go-tests passed.",
+     "at": 1798334248
+    },
+    {
+     "seq": 18,
+     "stage": "test",
+     "summary": "After the change, check go-vet passed.",
+     "at": 1798334248
+    },
+    {
+     "seq": 19,
+     "stage": "test",
+     "summary": "After the change, 2 of 2 checks passed.",
+     "at": 1798334248
+    },
+    {
+     "seq": 20,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334248
+    },
+    {
+     "seq": 21,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334248
+    },
+    {
+     "seq": 22,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334256
+    },
+    {
+     "seq": 23,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334256
+    },
+    {
+     "seq": 24,
+     "stage": "compare",
+     "summary": "Before the change 0 of 2 checks passed. After it 2 of 2 passed.",
+     "at": 1798334256
+    },
+    {
+     "seq": 25,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest f22729416a88.",
+     "at": 1798334256
+    },
+    {
+     "seq": 26,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334256
+    }
+   ],
+   "patch": "diff --git a/clean_test.go b/clean_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..a401cf6420bb310dd7e66ff26708e144c30fcceb\n--- /dev/null\n+++ b/clean_test.go\n@@ -0,0 +1,51 @@\n+package ids\n+\n+import \"testing\"\n+\n+func TestCleanAccepts(t *testing.T) {\n+\tconst want = \"6ba7b810-9dad-11d1-80b4-00c04fd430c8\"\n+\tfor _, in := range []string{\n+\t\twant,\n+\t\t\"  \" + want + \"  \",\n+\t\t\"6BA7B810-9DAD-11D1-80B4-00C04FD430C8\",\n+\t\t\" 6Ba7B810-9dAd-11D1-80b4-00C04fD430c8 \",\n+\t} {\n+\t\tgot, err := Clean(in)\n+\t\tif err != nil {\n+\t\t\tt.Errorf(\"Clean(%q) returned error: %v\", in, err)\n+\t\t\tcontinue\n+\t\t}\n+\t\tif got != want {\n+\t\t\tt.Errorf(\"Clean(%q) = %q, want %q\", in, got, want)\n+\t\t}\n+\t}\n+}\n+\n+func TestCleanAcceptsNew(t *testing.T) {\n+\tid := New()\n+\tgot, err := Clean(id)\n+\tif err != nil {\n+\t\tt.Fatalf(\"Clean(%q) returned error: %v\", id, err)\n+\t}\n+\tif got != id {\n+\t\tt.Fatalf(\"Clean(%q) = %q, want it unchanged\", id, got)\n+\t}\n+}\n+\n+func TestCleanRejects(t *testing.T) {\n+\tfor _, in := range []string{\n+\t\t\"\",\n+\t\t\"   \",\n+\t\t\"not an identifier\",\n+\t\t\"6ba7b810-9dad-11d1-80b4-00c04fd430c\",\n+\t\t\"6ba7b810-9dad-11d1-80b4-00c04fd430c8a\",\n+\t\t\"6ba7b810-9dad-11d1-80b4-00c04fd430cg\",\n+\t\t\"6ba7b810-9dad-11d1 -80b4-00c04fd430c8\",\n+\t\t\"00000000-0000-0000-0000-000000000000\",\n+\t\t\"  00000000-0000-0000-0000-000000000000  \",\n+\t} {\n+\t\tif got, err := Clean(in); err == nil {\n+\t\t\tt.Errorf(\"Clean(%q) = %q, want an error\", in, got)\n+\t\t}\n+\t}\n+}\ndiff --git a/ids.go b/ids.go\nindex 3c5e88bf83defbc024f2fa84aa9812666f28b971..3b87c84f33d06ce17b555209788438909e0b2456 100644\n--- a/ids.go\n+++ b/ids.go\n@@ -1,6 +1,23 @@\n package ids\n \n-import \"github.com/google/uuid\"\n+import (\n+\t\"fmt\"\n+\t\"strings\"\n+\n+\t\"github.com/google/uuid\"\n+)\n \n // New returns a fresh identifier for a record.\n func New() string { return uuid.NewString() }\n+\n+// Clean returns text as a lowercase hyphenated identifier, ignoring surrounding\n+// spaces. It rejects anything else, including the all-zero identifier.\n+func Clean(text string) (string, error) {\n+\ttrimmed := strings.TrimSpace(text)\n+\tid, err := uuid.Parse(trimmed)\n+\t// Parse also accepts URN, braced and unhyphenated forms; only the 36-character form is allowed.\n+\tif err != nil || len(trimmed) != 36 || id == uuid.Nil {\n+\t\treturn \"\", fmt.Errorf(\"not an identifier: %q\", text)\n+\t}\n+\treturn id.String(), nil\n+}\n"
+  },
+  {
+   "name": "go-bug",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 43,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "160550e7404d09d5ea0be7e0c9ffe80479995e0b",
+   "goal": "bucket.Group panics when the items do not divide evenly. Return a shorter last group instead. A size below one must return nil and must not loop forever. Changing a returned group must not change the caller's items.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2338,
+     "cached_tokens": 1450,
+     "output_tokens": 37,
+     "millis": 1202
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3209,
+     "cached_tokens": 1450,
+     "output_tokens": 1828,
+     "millis": 13114
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3980,
+     "cached_tokens": 1450,
+     "output_tokens": 558,
+     "millis": 5005
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5672,
+     "cached_tokens": 2253,
+     "output_tokens": 1295,
+     "millis": 6307
+    }
+   ],
+   "criteria_statement": "Group returns all items in order with a shorter last group when needed, returns nil without hanging for a size below one, and returns groups whose changes leave the caller's items untouched.",
+   "files": [
+    {
+     "status": "M",
+     "path": "bucket.go"
+    },
+    {
+     "status": "A",
+     "path": "group_test.go"
+    }
+   ],
+   "patch_sha256": "163d8cd93cefa101a17ff0e821a6a2716c45714078856194b7bfc147de79f9b1",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334257
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 160550e7404d with 3 files. The owner's runner grants 2 checks.",
+     "at": 1798334257
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check go-tests passed.",
+     "at": 1798334270
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check go-vet passed.",
+     "at": 1798334272
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "2 of 2 granted checks passed on the untouched code.",
+     "at": 1798334272
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334272
+    },
+    {
+     "seq": 7,
+     "stage": "evidence",
+     "summary": "Read 3 files as evidence.",
+     "at": 1798334273
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334273
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest dfad233143a1.",
+     "at": 1798334286
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, check go-tests failed.",
+     "at": 1798334287
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Before the change, check go-vet passed.",
+     "at": 1798334287
+    },
+    {
+     "seq": 12,
+     "stage": "criteria",
+     "summary": "Before the change, 1 of 2 checks passed, as the criteria expect.",
+     "at": 1798334287
+    },
+    {
+     "seq": 13,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334287
+    },
+    {
+     "seq": 14,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334287
+    },
+    {
+     "seq": 15,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334292
+    },
+    {
+     "seq": 16,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334292
+    },
+    {
+     "seq": 17,
+     "stage": "test",
+     "summary": "After the change, check go-tests passed.",
+     "at": 1798334293
+    },
+    {
+     "seq": 18,
+     "stage": "test",
+     "summary": "After the change, check go-vet passed.",
+     "at": 1798334293
+    },
+    {
+     "seq": 19,
+     "stage": "test",
+     "summary": "After the change, 2 of 2 checks passed.",
+     "at": 1798334293
+    },
+    {
+     "seq": 20,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334293
+    },
+    {
+     "seq": 21,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334293
+    },
+    {
+     "seq": 22,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334300
+    },
+    {
+     "seq": 23,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334300
+    },
+    {
+     "seq": 24,
+     "stage": "compare",
+     "summary": "Before the change 1 of 2 checks passed. After it 2 of 2 passed.",
+     "at": 1798334300
+    },
+    {
+     "seq": 25,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest 163d8cd93cef.",
+     "at": 1798334300
+    },
+    {
+     "seq": 26,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334300
+    }
+   ],
+   "patch": "diff --git a/bucket.go b/bucket.go\nindex 39f02154ce3d9b6da84a421f3917c7f30f5929a3..436a1c138d2a9f5774f1949d6bad1b0334ba5e99 100644\n--- a/bucket.go\n+++ b/bucket.go\n@@ -1,10 +1,15 @@\n package bucket\n \n-// Group splits items into groups of at most size.\n+// Group splits items into groups of at most size, each a copy of its items.\n+// It returns nil if size is below one.\n func Group(items []int, size int) [][]int {\n+\tif size < 1 {\n+\t\treturn nil\n+\t}\n \tvar out [][]int\n \tfor i := 0; i < len(items); i += size {\n-\t\tout = append(out, items[i:i+size])\n+\t\tend := i + min(size, len(items)-i)\n+\t\tout = append(out, append([]int(nil), items[i:end]...))\n \t}\n \treturn out\n }\ndiff --git a/group_test.go b/group_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..71fca8ce23a75fb659ac416888335af35dade5b9\n--- /dev/null\n+++ b/group_test.go\n@@ -0,0 +1,53 @@\n+package bucket\n+\n+import (\n+\t\"reflect\"\n+\t\"testing\"\n+\t\"time\"\n+)\n+\n+func TestUneven(t *testing.T) {\n+\tgot := Group([]int{1, 2, 3, 4, 5}, 2)\n+\twant := [][]int{{1, 2}, {3, 4}, {5}}\n+\tif !reflect.DeepEqual(got, want) {\n+\t\tt.Fatalf(\"got %v, want %v\", got, want)\n+\t}\n+}\n+\n+func TestSizeLargerThanItems(t *testing.T) {\n+\tgot := Group([]int{1, 2, 3}, 10)\n+\twant := [][]int{{1, 2, 3}}\n+\tif !reflect.DeepEqual(got, want) {\n+\t\tt.Fatalf(\"got %v, want %v\", got, want)\n+\t}\n+}\n+\n+func TestSizeBelowOne(t *testing.T) {\n+\tfor _, size := range []int{0, -1, -10} {\n+\t\tdone := make(chan [][]int, 1)\n+\t\tgo func() {\n+\t\t\tdone <- Group([]int{1, 2, 3}, size)\n+\t\t}()\n+\t\tselect {\n+\t\tcase got := <-done:\n+\t\t\tif got != nil {\n+\t\t\t\tt.Fatalf(\"size %d: got %v, want nil\", size, got)\n+\t\t\t}\n+\t\tcase <-time.After(time.Second):\n+\t\t\t// Panic so that a runaway loop stops allocating at once.\n+\t\t\tpanic(\"Group did not return for a size below one\")\n+\t\t}\n+\t}\n+}\n+\n+func TestGroupsDoNotShareItems(t *testing.T) {\n+\titems := []int{1, 2, 3, 4}\n+\tgroups := Group(items, 2)\n+\tgroups[0][0] = 100\n+\tgroups[0] = append(groups[0], 200)\n+\tgroups[1][1] = 300\n+\twant := []int{1, 2, 3, 4}\n+\tif !reflect.DeepEqual(items, want) {\n+\t\tt.Fatalf(\"items changed to %v, want %v\", items, want)\n+\t}\n+}\n"
+  },
+  {
+   "name": "rust-packages",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 48,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "972fee96f1258fa41218e801d87bc13ba2491e4b",
+   "goal": "Settings files often leave out the port. Make port default to 8080 when it is missing, refuse port 0 and a blank host with a clear message, and refuse unknown fields so that typing mistakes are noticed.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2345,
+     "cached_tokens": 1450,
+     "output_tokens": 42,
+     "millis": 1301
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5063,
+     "cached_tokens": 1450,
+     "output_tokens": 2347,
+     "millis": 15817
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5566,
+     "cached_tokens": 1450,
+     "output_tokens": 925,
+     "millis": 5806
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5468,
+     "cached_tokens": 2253,
+     "output_tokens": 1453,
+     "millis": 6607
+    }
+   ],
+   "criteria_statement": "Parsing gives port 8080 when the port is missing, keeps a given port, and returns an error naming the problem for port 0, an empty or whitespace-only host, or an unknown field.",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/lib.rs"
+    },
+    {
+     "status": "A",
+     "path": "tests/settings_rules.rs"
+    }
+   ],
+   "patch_sha256": "772ddc2c02b117a85998ef0b4367dc674551d1939d541a101660b905d0777d7d",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334301
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 972fee96f125 with 3 files. The owner's runner grants 3 checks.",
+     "at": 1798334301
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-tests passed.",
+     "at": 1798334311
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-lint passed.",
+     "at": 1798334315
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-format passed.",
+     "at": 1798334315
+    },
+    {
+     "seq": 6,
+     "stage": "inspect",
+     "summary": "3 of 3 granted checks passed on the untouched code.",
+     "at": 1798334315
+    },
+    {
+     "seq": 7,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334315
+    },
+    {
+     "seq": 8,
+     "stage": "evidence",
+     "summary": "Read 3 files as evidence.",
+     "at": 1798334316
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334316
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 59944287fb42.",
+     "at": 1798334332
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-tests failed.",
+     "at": 1798334333
+    },
+    {
+     "seq": 12,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-lint passed.",
+     "at": 1798334334
+    },
+    {
+     "seq": 13,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-format passed.",
+     "at": 1798334334
+    },
+    {
+     "seq": 14,
+     "stage": "criteria",
+     "summary": "Before the change, 2 of 3 checks passed, as the criteria expect.",
+     "at": 1798334334
+    },
+    {
+     "seq": 15,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334334
+    },
+    {
+     "seq": 16,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334334
+    },
+    {
+     "seq": 17,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334340
+    },
+    {
+     "seq": 18,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334340
+    },
+    {
+     "seq": 19,
+     "stage": "test",
+     "summary": "After the change, check rust-tests passed.",
+     "at": 1798334341
+    },
+    {
+     "seq": 20,
+     "stage": "test",
+     "summary": "After the change, check rust-lint passed.",
+     "at": 1798334341
+    },
+    {
+     "seq": 21,
+     "stage": "test",
+     "summary": "After the change, check rust-format passed.",
+     "at": 1798334342
+    },
+    {
+     "seq": 22,
+     "stage": "test",
+     "summary": "After the change, 3 of 3 checks passed.",
+     "at": 1798334342
+    },
+    {
+     "seq": 23,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334342
+    },
+    {
+     "seq": 24,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334342
+    },
+    {
+     "seq": 25,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334348
+    },
+    {
+     "seq": 26,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334348
+    },
+    {
+     "seq": 27,
+     "stage": "compare",
+     "summary": "Before the change 2 of 3 checks passed. After it 3 of 3 passed.",
+     "at": 1798334348
+    },
+    {
+     "seq": 28,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest 772ddc2c02b1.",
+     "at": 1798334348
+    },
+    {
+     "seq": 29,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334348
+    }
+   ],
+   "patch": "diff --git a/src/lib.rs b/src/lib.rs\nindex faad1b9bd28c431948fbafbaf3c541dd5211f2f1..b11470014f7e2dcdf0bd8611354150ab3c0d643a 100644\n--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -2,13 +2,26 @@ use serde::Deserialize;\n \n /// Settings read from a JSON file.\n #[derive(Debug, Deserialize, PartialEq)]\n+#[serde(deny_unknown_fields)]\n pub struct Settings {\n     pub host: String,\n+    #[serde(default = \"default_port\")]\n     pub port: u16,\n }\n \n+fn default_port() -> u16 {\n+    8080\n+}\n+\n pub fn parse(text: &str) -> Result<Settings, String> {\n-    serde_json::from_str(text).map_err(|e| e.to_string())\n+    let settings: Settings = serde_json::from_str(text).map_err(|e| e.to_string())?;\n+    if settings.host.trim().is_empty() {\n+        return Err(\"host must not be blank\".to_string());\n+    }\n+    if settings.port == 0 {\n+        return Err(\"port must not be 0\".to_string());\n+    }\n+    Ok(settings)\n }\n \n #[cfg(test)]\ndiff --git a/tests/settings_rules.rs b/tests/settings_rules.rs\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..39168487f6e6069e34b5c70f957d2f5d88fd59f3\n--- /dev/null\n+++ b/tests/settings_rules.rs\n@@ -0,0 +1,37 @@\n+use settings::parse;\n+\n+#[test]\n+fn missing_port_defaults_to_8080() {\n+    let s = parse(r#\"{\"host\":\"a\"}\"#).unwrap();\n+    assert_eq!((s.host.as_str(), s.port), (\"a\", 8080));\n+}\n+\n+#[test]\n+fn given_port_is_kept() {\n+    let s = parse(r#\"{\"host\":\"a\",\"port\":9000}\"#).unwrap();\n+    assert_eq!(s.port, 9000);\n+}\n+\n+#[test]\n+fn port_zero_is_refused() {\n+    let error = parse(r#\"{\"host\":\"a\",\"port\":0}\"#).unwrap_err();\n+    assert!(error.contains(\"port\"), \"unclear message: {error}\");\n+}\n+\n+#[test]\n+fn empty_host_is_refused() {\n+    let error = parse(r#\"{\"host\":\"\",\"port\":1}\"#).unwrap_err();\n+    assert!(error.contains(\"host\"), \"unclear message: {error}\");\n+}\n+\n+#[test]\n+fn whitespace_host_is_refused() {\n+    let error = parse(r#\"{\"host\":\"   \",\"port\":1}\"#).unwrap_err();\n+    assert!(error.contains(\"host\"), \"unclear message: {error}\");\n+}\n+\n+#[test]\n+fn unknown_field_is_refused() {\n+    let error = parse(r#\"{\"host\":\"a\",\"port\":1,\"prot\":2}\"#).unwrap_err();\n+    assert!(error.contains(\"prot\"), \"unclear message: {error}\");\n+}\n"
+  },
+  {
+   "name": "rust-feature",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 30,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "9336a85311bb3f4af066599e5b6e843fbcd44584",
+   "goal": "Add pub fn merge(spans: &[Span]) -> Vec<Span>. It returns the spans sorted by start, with overlapping and touching spans joined into one and empty spans left out.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2343,
+     "cached_tokens": 1450,
+     "output_tokens": 69,
+     "millis": 1301
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3354,
+     "cached_tokens": 1450,
+     "output_tokens": 2188,
+     "millis": 12914
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 4018,
+     "cached_tokens": 1450,
+     "output_tokens": 972,
+     "millis": 5907
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5735,
+     "cached_tokens": 2253,
+     "output_tokens": 753,
+     "millis": 4005
+    }
+   ],
+   "criteria_statement": "The public function merge returns spans sorted by start, joins overlapping and touching spans, and leaves out empty spans, as checked by tests in tests/merge.rs, with tests, lint and formatting all passing.",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/lib.rs"
+    },
+    {
+     "status": "A",
+     "path": "tests/merge.rs"
+    }
+   ],
+   "patch_sha256": "588c6fd927c72e65c02009512c5b36c1b9dab0b0a7c65f1332875ef2b2dc2046",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334356
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 9336a85311bb with 3 files. The owner's runner grants 3 checks.",
+     "at": 1798334356
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-tests passed.",
+     "at": 1798334357
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-lint passed.",
+     "at": 1798334357
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-format passed.",
+     "at": 1798334358
+    },
+    {
+     "seq": 6,
+     "stage": "inspect",
+     "summary": "3 of 3 granted checks passed on the untouched code.",
+     "at": 1798334358
+    },
+    {
+     "seq": 7,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334358
+    },
+    {
+     "seq": 8,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798334359
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334359
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 0707f4e5b788.",
+     "at": 1798334372
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-tests failed.",
+     "at": 1798334372
+    },
+    {
+     "seq": 12,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-lint failed.",
+     "at": 1798334373
+    },
+    {
+     "seq": 13,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-format passed.",
+     "at": 1798334373
+    },
+    {
+     "seq": 14,
+     "stage": "criteria",
+     "summary": "Before the change, 1 of 3 checks passed, as the criteria expect.",
+     "at": 1798334373
+    },
+    {
+     "seq": 15,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334373
+    },
+    {
+     "seq": 16,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334373
+    },
+    {
+     "seq": 17,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334379
+    },
+    {
+     "seq": 18,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334379
+    },
+    {
+     "seq": 19,
+     "stage": "test",
+     "summary": "After the change, check rust-tests passed.",
+     "at": 1798334380
+    },
+    {
+     "seq": 20,
+     "stage": "test",
+     "summary": "After the change, check rust-lint passed.",
+     "at": 1798334381
+    },
+    {
+     "seq": 21,
+     "stage": "test",
+     "summary": "After the change, check rust-format passed.",
+     "at": 1798334381
+    },
+    {
+     "seq": 22,
+     "stage": "test",
+     "summary": "After the change, 3 of 3 checks passed.",
+     "at": 1798334381
+    },
+    {
+     "seq": 23,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334381
+    },
+    {
+     "seq": 24,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334381
+    },
+    {
+     "seq": 25,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334385
+    },
+    {
+     "seq": 26,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334385
+    },
+    {
+     "seq": 27,
+     "stage": "compare",
+     "summary": "Before the change 1 of 3 checks passed. After it 3 of 3 passed.",
+     "at": 1798334385
+    },
+    {
+     "seq": 28,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest 588c6fd927c7.",
+     "at": 1798334385
+    },
+    {
+     "seq": 29,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334385
+    }
+   ],
+   "patch": "diff --git a/src/lib.rs b/src/lib.rs\nindex ca698d373458eb0285b69c06db769d361cd597a7..0febf5c5d36ab8e836fc7e3c88f3dd41b7650e6a 100644\n--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -20,6 +20,22 @@ impl Span {\n     }\n }\n \n+/// Returns the spans sorted by start, with overlapping and touching spans\n+/// joined into one and empty spans left out.\n+pub fn merge(spans: &[Span]) -> Vec<Span> {\n+    let mut sorted: Vec<Span> = spans.iter().copied().filter(|s| !s.is_empty()).collect();\n+    sorted.sort_by_key(|s| s.start);\n+\n+    let mut merged: Vec<Span> = Vec::new();\n+    for span in sorted {\n+        match merged.last_mut() {\n+            Some(last) if span.start <= last.end => last.end = last.end.max(span.end),\n+            _ => merged.push(span),\n+        }\n+    }\n+    merged\n+}\n+\n #[cfg(test)]\n mod tests {\n     use super::*;\ndiff --git a/tests/merge.rs b/tests/merge.rs\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..d359e6f777e56390553fe678436ef56cc2fd0c98\n--- /dev/null\n+++ b/tests/merge.rs\n@@ -0,0 +1,55 @@\n+use spans::{merge, Span};\n+\n+fn build(pairs: &[(i64, i64)]) -> Vec<Span> {\n+    pairs.iter().map(|&(a, b)| Span::new(a, b)).collect()\n+}\n+\n+fn check(input: &[(i64, i64)], expected: &[(i64, i64)]) {\n+    assert_eq!(merge(&build(input)), build(expected));\n+}\n+\n+#[test]\n+fn no_spans_give_no_spans() {\n+    check(&[], &[]);\n+}\n+\n+#[test]\n+fn separate_spans_are_sorted_by_start() {\n+    check(&[(8, 9), (1, 2), (4, 6)], &[(1, 2), (4, 6), (8, 9)]);\n+}\n+\n+#[test]\n+fn overlapping_spans_are_joined() {\n+    check(&[(4, 8), (1, 5)], &[(1, 8)]);\n+}\n+\n+#[test]\n+fn touching_spans_are_joined() {\n+    check(&[(3, 5), (1, 3)], &[(1, 5)]);\n+}\n+\n+#[test]\n+fn a_contained_span_does_not_shorten_the_outer_one() {\n+    check(&[(1, 10), (2, 3), (5, 7)], &[(1, 10)]);\n+}\n+\n+#[test]\n+fn a_chain_of_spans_becomes_one() {\n+    check(&[(5, 7), (1, 3), (2, 6), (7, 9)], &[(1, 9)]);\n+}\n+\n+#[test]\n+fn duplicate_spans_become_one() {\n+    check(&[(2, 4), (2, 4)], &[(2, 4)]);\n+}\n+\n+#[test]\n+fn empty_spans_are_left_out() {\n+    check(&[(9, 9), (1, 2), (4, 4)], &[(1, 2)]);\n+    check(&[(3, 3), (3, 3)], &[]);\n+}\n+\n+#[test]\n+fn negative_numbers_are_handled() {\n+    check(&[(-2, 1), (-9, -7), (-7, -5)], &[(-9, -5), (-2, 1)]);\n+}\n"
+  },
+  {
+   "name": "python-inverse",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 18,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "2f9e93e3ffa064fe89fa5c80b633ff7c76881e4a",
+   "goal": "Add duration.show(seconds), the opposite of parse: 5400 gives \"1h30m\", 60 gives \"1m\" and 0 gives \"0s\". Leave out parts that are zero. Raise ValueError for a negative number.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2353,
+     "cached_tokens": 1450,
+     "output_tokens": 35,
+     "millis": 1301
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3171,
+     "cached_tokens": 1450,
+     "output_tokens": 1065,
+     "millis": 7009
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3641,
+     "cached_tokens": 1450,
+     "output_tokens": 474,
+     "millis": 3503
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 5067,
+     "cached_tokens": 2253,
+     "output_tokens": 803,
+     "millis": 4104
+    }
+   ],
+   "criteria_statement": "duration.show(seconds) formats whole seconds as hours, minutes and seconds with zero parts left out, returns \"0s\" for 0 and raises ValueError for a negative number, while the existing tests still pass.",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/duration.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_show.py"
+    }
+   ],
+   "patch_sha256": "c094d0da7e8121631bb0405ca50b6cda580a7173e5d8cffc052336ff988ffd40",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798334387
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 2f9e93e3ffa0 with 2 files. The owner's runner grants 1 check.",
+     "at": 1798334387
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798334388
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798334388
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798334388
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798334389
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798334389
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 97db4a30e6c9.",
+     "at": 1798334396
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check python-tests failed.",
+     "at": 1798334397
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798334397
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798334397
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798334397
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798334400
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798334400
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798334401
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798334401
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798334401
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798334401
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798334405
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798334405
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798334405
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest c094d0da7e81.",
+     "at": 1798334405
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798334405
+    }
+   ],
+   "patch": "diff --git a/src/duration.py b/src/duration.py\nindex c2d5b1c8d3df8ffdc9fb578ab2c20934272f6ab4..fb5c19fbc7aab9f60bdbb6fd15800c521197975e 100644\n--- a/src/duration.py\n+++ b/src/duration.py\n@@ -7,3 +7,13 @@ def parse(text):\n     if not match:\n         raise ValueError(f\"not a duration: {text}\")\n     return int(match[1]) * {\"s\": 1, \"m\": 60, \"h\": 3600}[match[2]]\n+\n+\n+def show(seconds):\n+    \"\"\"The duration text for whole seconds, such as \"1h30m\" for 5400.\"\"\"\n+    if seconds < 0:\n+        raise ValueError(f\"negative duration: {seconds}\")\n+    hours, rest = divmod(seconds, 3600)\n+    minutes, secs = divmod(rest, 60)\n+    parts = ((hours, \"h\"), (minutes, \"m\"), (secs, \"s\"))\n+    return \"\".join(f\"{n}{unit}\" for n, unit in parts if n) or \"0s\"\ndiff --git a/tests/test_show.py b/tests/test_show.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..db4927b91b963caa8b8cb4a4157963304e47d725\n--- /dev/null\n+++ b/tests/test_show.py\n@@ -0,0 +1,32 @@\n+import sys, unittest\n+sys.path[:0] = ['src', '.']\n+import duration\n+\n+\n+class Show(unittest.TestCase):\n+    def test_examples(self):\n+        self.assertEqual(duration.show(5400), '1h30m')\n+        self.assertEqual(duration.show(60), '1m')\n+        self.assertEqual(duration.show(0), '0s')\n+\n+    def test_single_units(self):\n+        self.assertEqual(duration.show(1), '1s')\n+        self.assertEqual(duration.show(59), '59s')\n+        self.assertEqual(duration.show(3600), '1h')\n+\n+    def test_zero_parts_are_left_out(self):\n+        self.assertEqual(duration.show(61), '1m1s')\n+        self.assertEqual(duration.show(3601), '1h1s')\n+        self.assertEqual(duration.show(3661), '1h1m1s')\n+\n+    def test_hours_are_the_largest_unit(self):\n+        self.assertEqual(duration.show(90000), '25h')\n+\n+    def test_parse_reads_back_single_units(self):\n+        for seconds in (0, 45, 300, 7200):\n+            self.assertEqual(duration.parse(duration.show(seconds)), seconds)\n+\n+    def test_negative(self):\n+        for seconds in (-1, -3600):\n+            with self.assertRaises(ValueError):\n+                duration.show(seconds)\n"
+  },
+  {
+   "name": "self-help",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": null,
+   "attempts": 2,
+   "wall_seconds": 366,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "54fea36fc7147372e3e6004c7adf6e274db026fd",
+   "goal": "formation-local answers --help with \"Use --backup FILE or --restore FILE\", which hides everything else it can do. Make --help and -h print a short plain-text list of what a person can run by hand: --workbench, --support [FILE.json], --backup FILE and --restore FILE, each with one line saying what it does, and exit successfully. Make --version and -V print \"formation-local\" and the crate's version on one line and exit successfully. Any other unknown option must fail with an error event that names --help and does not repeat what was typed. Every existing option must keep working as before.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 15108,
+     "cached_tokens": 1450,
+     "output_tokens": 499,
+     "millis": 4807
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 95762,
+     "cached_tokens": 1450,
+     "output_tokens": 10003,
+     "millis": 56574
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 98035,
+     "cached_tokens": 1450,
+     "output_tokens": 2902,
+     "millis": 18824
+    },
+    {
+     "step": 4,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 98455,
+     "cached_tokens": 1450,
+     "output_tokens": 2384,
+     "millis": 14923
+    },
+    {
+     "step": 5,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 9966,
+     "cached_tokens": 2253,
+     "output_tokens": 3144,
+     "millis": 14747
+    }
+   ],
+   "criteria_statement": "formation-local prints a short described list of the hand-run options for --help and -h and its name and version for --version and -V, exiting successfully, refuses unknown options with an error event that names --help without repeating the input, and keeps existing options working.",
+   "files": [
+    {
+     "status": "M",
+     "path": "local/src/main.rs"
+    },
+    {
+     "status": "A",
+     "path": "local/tests/options.rs"
+    }
+   ],
+   "patch_sha256": "2afc4ef86e221a52ff61b4806f9e5131ee30d3b543615e7c3ce9c12732a189a5",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798335282
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 54fea36fc714 with 816 files. The owner's runner grants 6 checks.",
+     "at": 1798335282
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-tests passed.",
+     "at": 1798335295
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-lint passed.",
+     "at": 1798335300
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-format passed.",
+     "at": 1798335300
+    },
+    {
+     "seq": 6,
+     "stage": "inspect",
+     "summary": "On the untouched code, check local-rust-tests passed.",
+     "at": 1798335400
+    },
+    {
+     "seq": 7,
+     "stage": "inspect",
+     "summary": "On the untouched code, check local-rust-lint passed.",
+     "at": 1798335437
+    },
+    {
+     "seq": 8,
+     "stage": "inspect",
+     "summary": "On the untouched code, check local-rust-format passed.",
+     "at": 1798335438
+    },
+    {
+     "seq": 9,
+     "stage": "inspect",
+     "summary": "6 of 6 granted checks passed on the untouched code.",
+     "at": 1798335438
+    },
+    {
+     "seq": 10,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798335438
+    },
+    {
+     "seq": 11,
+     "stage": "evidence",
+     "summary": "Read 11 files as evidence.",
+     "at": 1798335443
+    },
+    {
+     "seq": 12,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798335443
+    },
+    {
+     "seq": 13,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 568b42a3dbf4.",
+     "at": 1798335500
+    },
+    {
+     "seq": 14,
+     "stage": "criteria",
+     "summary": "Before the change, check local-rust-tests failed.",
+     "at": 1798335505
+    },
+    {
+     "seq": 15,
+     "stage": "criteria",
+     "summary": "Before the change, check local-rust-lint passed.",
+     "at": 1798335505
+    },
+    {
+     "seq": 16,
+     "stage": "criteria",
+     "summary": "Before the change, check local-rust-format passed.",
+     "at": 1798335506
+    },
+    {
+     "seq": 17,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-tests passed.",
+     "at": 1798335507
+    },
+    {
+     "seq": 18,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-lint passed.",
+     "at": 1798335508
+    },
+    {
+     "seq": 19,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-format passed.",
+     "at": 1798335508
+    },
+    {
+     "seq": 20,
+     "stage": "criteria",
+     "summary": "Before the change, 5 of 6 checks passed, as the criteria expect.",
+     "at": 1798335508
+    },
+    {
+     "seq": 21,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798335508
+    },
+    {
+     "seq": 22,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798335508
+    },
+    {
+     "seq": 23,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798335527
+    },
+    {
+     "seq": 24,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798335527
+    },
+    {
+     "seq": 25,
+     "stage": "test",
+     "summary": "After the change, check local-rust-tests passed.",
+     "at": 1798335547
+    },
+    {
+     "seq": 26,
+     "stage": "test",
+     "summary": "After the change, check local-rust-lint passed.",
+     "at": 1798335554
+    },
+    {
+     "seq": 27,
+     "stage": "test",
+     "summary": "After the change, check local-rust-format failed.",
+     "at": 1798335555
+    },
+    {
+     "seq": 28,
+     "stage": "test",
+     "summary": "After the change, check rust-tests passed.",
+     "at": 1798335556
+    },
+    {
+     "seq": 29,
+     "stage": "test",
+     "summary": "After the change, check rust-lint passed.",
+     "at": 1798335556
+    },
+    {
+     "seq": 30,
+     "stage": "test",
+     "summary": "After the change, check rust-format passed.",
+     "at": 1798335557
+    },
+    {
+     "seq": 31,
+     "stage": "test",
+     "summary": "After the change, 5 of 6 checks passed.",
+     "at": 1798335557
+    },
+    {
+     "seq": 32,
+     "stage": "evaluate",
+     "summary": "A check does not pass, so no opinion was asked for.",
+     "at": 1798335557
+    },
+    {
+     "seq": 33,
+     "stage": "defects",
+     "summary": "Attempt 1 does not stand. 1 check does not pass. 1 of them passed before the change.",
+     "at": 1798335557
+    },
+    {
+     "seq": 34,
+     "stage": "correct",
+     "summary": "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+     "at": 1798335557
+    },
+    {
+     "seq": 35,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 4 of 8.",
+     "at": 1798335557
+    },
+    {
+     "seq": 36,
+     "stage": "propose",
+     "summary": "Accepted attempt 2 for checking. It changes 1 file.",
+     "at": 1798335572
+    },
+    {
+     "seq": 37,
+     "stage": "apply",
+     "summary": "Applied attempt 2 as checkpoint 4.",
+     "at": 1798335572
+    },
+    {
+     "seq": 38,
+     "stage": "test",
+     "summary": "After the change, check local-rust-tests passed.",
+     "at": 1798335594
+    },
+    {
+     "seq": 39,
+     "stage": "test",
+     "summary": "After the change, check local-rust-lint passed.",
+     "at": 1798335605
+    },
+    {
+     "seq": 40,
+     "stage": "test",
+     "summary": "After the change, check local-rust-format passed.",
+     "at": 1798335606
+    },
+    {
+     "seq": 41,
+     "stage": "test",
+     "summary": "After the change, check rust-tests passed.",
+     "at": 1798335606
+    },
+    {
+     "seq": 42,
+     "stage": "test",
+     "summary": "After the change, check rust-lint passed.",
+     "at": 1798335607
+    },
+    {
+     "seq": 43,
+     "stage": "test",
+     "summary": "After the change, check rust-format passed.",
+     "at": 1798335607
+    },
+    {
+     "seq": 44,
+     "stage": "test",
+     "summary": "After the change, 6 of 6 checks passed.",
+     "at": 1798335607
+    },
+    {
+     "seq": 45,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798335607
+    },
+    {
+     "seq": 46,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 5 of 8.",
+     "at": 1798335608
+    },
+    {
+     "seq": 47,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798335623
+    },
+    {
+     "seq": 48,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798335623
+    },
+    {
+     "seq": 49,
+     "stage": "compare",
+     "summary": "Before the change 5 of 6 checks passed. After it 6 of 6 passed.",
+     "at": 1798335623
+    },
+    {
+     "seq": 50,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest 2afc4ef86e22.",
+     "at": 1798335623
+    },
+    {
+     "seq": 51,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798335623
+    }
+   ],
+   "patch": "diff --git a/local/src/main.rs b/local/src/main.rs\nindex a49edc6ea52a8e531b8d7353e161f4e34e93a254..429df5f0b2474f3e75749bb0818bf5afa5c83576 100644\n--- a/local/src/main.rs\n+++ b/local/src/main.rs\n@@ -63,8 +63,29 @@ fn emit(event: Event) -> Result<()> {\n     Ok(())\n }\n \n+const HELP: &str = \"Usage: formation-local OPTION\n+  --workbench            Answer one workbench request read from stdin.\n+  --support [FILE.json]  Print a support summary, or save it to FILE.json.\n+  --backup FILE          Save a verified copy of your chat database to FILE.\n+  --restore FILE         Restore a backup into an empty profile.\n+  --help, -h             Show this list.\n+  --version, -V          Show the version.\n+\";\n+\n fn run() -> Result<()> {\n     let args = std::env::args_os().skip(1).collect::<Vec<_>>();\n+    if args == [\"--help\"] || args == [\"-h\"] {\n+        io::stdout().lock().write_all(HELP.as_bytes())?;\n+        return Ok(());\n+    }\n+    if args == [\"--version\"] || args == [\"-V\"] {\n+        writeln!(\n+            io::stdout(),\n+            \"formation-local {}\",\n+            env!(\"CARGO_PKG_VERSION\")\n+        )?;\n+        return Ok(());\n+    }\n     if args == [\"--interaction\"] {\n         // Descriptor 1 is an input-only adapter channel here. Never emit a\n         // general worker error (or any other data) to that descriptor.\n@@ -96,9 +117,15 @@ fn run() -> Result<()> {\n         }\n         return support::run(args.get(1).map(std::path::Path::new));\n     }\n-    if !args.is_empty() {\n+    if args\n+        .first()\n+        .is_some_and(|arg| arg == \"--backup\" || arg == \"--restore\")\n+    {\n         return backup::run(&args);\n     }\n+    if !args.is_empty() {\n+        return Err(\"Unknown option. Run formation-local --help.\".into());\n+    }\n     let mut line = String::new();\n     io::stdin().lock().take(1048577).read_line(&mut line)?;\n     if line.len() > 1048576 {\ndiff --git a/local/tests/options.rs b/local/tests/options.rs\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..cec7fdbb4a5047708fb2c323910baabf23d0bc8e\n--- /dev/null\n+++ b/local/tests/options.rs\n@@ -0,0 +1,147 @@\n+//! Acceptance tests for the options a person types. Synthetic data only.\n+use serde_json::Value;\n+use std::{\n+    fs,\n+    io::Write,\n+    path::PathBuf,\n+    process::{Command, Output, Stdio},\n+};\n+\n+const USAGES: [&str; 4] = [\n+    \"--workbench\",\n+    \"--support [FILE.json]\",\n+    \"--backup FILE\",\n+    \"--restore FILE\",\n+];\n+\n+struct Home(PathBuf);\n+\n+impl Home {\n+    fn new(name: &str) -> Self {\n+        let id = std::process::id();\n+        let dir = format!(\"formation-options-{name}-{id}\");\n+        let path = std::env::temp_dir().join(dir);\n+        let _ = fs::remove_dir_all(&path);\n+        fs::create_dir_all(&path).unwrap();\n+        Self(path)\n+    }\n+\n+    fn command(&self, args: &[&str]) -> Command {\n+        let mut command = Command::new(env!(\"CARGO_BIN_EXE_formation-local\"));\n+        command\n+            .args(args)\n+            .current_dir(&self.0)\n+            .env_clear()\n+            .env(\"HOME\", &self.0)\n+            .env(\"XDG_DATA_HOME\", self.0.join(\"data\"));\n+        command\n+    }\n+\n+    fn run(&self, args: &[&str]) -> Output {\n+        self.command(args).output().unwrap()\n+    }\n+\n+    fn history(&self) -> Value {\n+        let mut command = self.command(&[]);\n+        command.stdin(Stdio::piped()).stdout(Stdio::piped());\n+        let mut child = command.spawn().unwrap();\n+        let request = r#\"{\"v\":1,\"command\":{\"op\":\"history\",\"id\":null}}\"#;\n+        writeln!(child.stdin.take().unwrap(), \"{request}\").unwrap();\n+        let output = child.wait_with_output().unwrap();\n+        assert!(output.status.success());\n+        serde_json::from_slice(&output.stdout).unwrap()\n+    }\n+}\n+\n+impl Drop for Home {\n+    fn drop(&mut self) {\n+        let _ = fs::remove_dir_all(&self.0);\n+    }\n+}\n+\n+/// What a call that must succeed prints.\n+fn printed(home: &Home, arg: &str) -> String {\n+    let output = home.run(&[arg]);\n+    assert!(output.status.success(), \"{arg} failed\");\n+    assert!(output.stderr.is_empty(), \"{arg} wrote to stderr\");\n+    String::from_utf8(output.stdout).unwrap()\n+}\n+\n+/// The message of the single error event that a refused call prints.\n+fn refused(home: &Home, args: &[&str]) -> String {\n+    let output = home.run(args);\n+    assert!(!output.status.success(), \"{args:?} succeeded\");\n+    assert!(output.stderr.is_empty(), \"{args:?} wrote to stderr\");\n+    let event: Value = serde_json::from_slice(&output.stdout).unwrap();\n+    assert_eq!(event[\"event\"], \"error\", \"{args:?}\");\n+    event[\"message\"].as_str().unwrap().to_owned()\n+}\n+\n+#[test]\n+fn help_lists_what_a_person_can_run() {\n+    let home = Home::new(\"help\");\n+    let text = printed(&home, \"--help\");\n+    assert_eq!(printed(&home, \"-h\"), text);\n+    assert!(!text.trim_start().starts_with('{'), \"{text}\");\n+    assert!(text.lines().count() <= 20, \"{text}\");\n+    for usage in USAGES {\n+        let described = text.lines().any(|line| {\n+            let line = line.trim_start();\n+            let line = line.strip_prefix(\"formation-local \").unwrap_or(line);\n+            line.strip_prefix(usage)\n+                .is_some_and(|rest| rest.split_whitespace().count() >= 2)\n+        });\n+        assert!(described, \"no line describes {usage}: {text}\");\n+    }\n+    for internal in [\"--interaction\", \"--workbench-guard\"] {\n+        assert!(!text.contains(internal), \"{text}\");\n+    }\n+    assert!(!home.0.join(\"data\").exists());\n+}\n+\n+#[test]\n+fn version_is_one_line() {\n+    let home = Home::new(\"version\");\n+    let expected = format!(\"formation-local {}\\n\", env!(\"CARGO_PKG_VERSION\"));\n+    for arg in [\"--version\", \"-V\"] {\n+        assert_eq!(printed(&home, arg), expected);\n+    }\n+    assert!(!home.0.join(\"data\").exists());\n+}\n+\n+#[test]\n+fn an_unknown_option_points_to_help_without_repeating_itself() {\n+    let home = Home::new(\"unknown\");\n+    let calls: [&[&str]; 4] = [\n+        &[\"--Typed7Secret\"],\n+        &[\"-Q\"],\n+        &[\"--Typed7Secret\", \"Value9Secret\"],\n+        &[\"--Typed7Secret\", \"Value9Secret\", \"More5Secret\"],\n+    ];\n+    for args in calls {\n+        let message = refused(&home, args);\n+        assert!(message.contains(\"--help\"), \"{args:?}: {message}\");\n+        for typed in args {\n+            assert!(!message.contains(typed), \"{message}\");\n+        }\n+    }\n+}\n+\n+#[test]\n+fn existing_options_work_as_before() {\n+    let home = Home::new(\"existing\");\n+    let usage = \"Use --backup FILE or --restore FILE\";\n+    assert_eq!(refused(&home, &[\"--backup\"]), usage);\n+    assert_eq!(refused(&home, &[\"--restore\"]), usage);\n+    let message = refused(&home, &[\"--support\", \"a\", \"b\"]);\n+    assert_eq!(message, \"Use --support [FILE.json]\");\n+    assert_eq!(home.history()[\"event\"], \"history\");\n+    let summary: Value = serde_json::from_str(&printed(&home, \"--support\")).unwrap();\n+    assert_eq!(summary[\"format\"], \"formation-support/v1\");\n+    let copy = home.0.join(\"copy.sqlite3\");\n+    let copy = copy.to_str().unwrap();\n+    assert!(home.run(&[\"--backup\", copy]).status.success());\n+    let fresh = Home::new(\"restored\");\n+    assert!(fresh.run(&[\"--restore\", copy]).status.success());\n+    assert_eq!(fresh.history()[\"event\"], \"history\");\n+}\n"
+  },
+  {
+   "name": "self-support",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": null,
+   "attempts": 1,
+   "wall_seconds": 308,
+   "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
+   "base_commit": "54fea36fc7147372e3e6004c7adf6e274db026fd",
+   "goal": "The support summary should say how many automatic copies named before-upgrade-*.sqlite3 the private data folder holds and their total size in bytes, so an owner can see what an upgrade left behind. It must never include a file name, a path or anything from inside a copy, must not open or follow symbolic links, and must report zero for a new data folder.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 15031,
+     "cached_tokens": 1450,
+     "output_tokens": 545,
+     "millis": 4405
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 70337,
+     "cached_tokens": 1450,
+     "output_tokens": 7483,
+     "millis": 44654
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 76927,
+     "cached_tokens": 1450,
+     "output_tokens": 2907,
+     "millis": 18521
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 13838,
+     "cached_tokens": 2253,
+     "output_tokens": 1960,
+     "millis": 9811
+    }
+   ],
+   "criteria_statement": "The support summary has a top-level upgrade_copies object giving the count and total bytes of regular before-upgrade-*.sqlite3 files directly in the private data folder, zero for a new data folder, without opening them, following symbolic links or revealing names, paths or contents.",
+   "files": [
+    {
+     "status": "M",
+     "path": "local/src/support.rs"
+    },
+    {
+     "status": "M",
+     "path": "local/tests/support_workbench.rs"
+    },
+    {
+     "status": "M",
+     "path": "scripts/check_support.py"
+    }
+   ],
+   "patch_sha256": "7f5b54ae6c3b9b2416c7e2fd1631f85638d4680f9e084345db1953b8355e23a6",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798335660
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 54fea36fc714 with 816 files. The owner's runner grants 6 checks.",
+     "at": 1798335660
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-tests passed.",
+     "at": 1798335670
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-lint passed.",
+     "at": 1798335675
+    },
+    {
+     "seq": 5,
+     "stage": "inspect",
+     "summary": "On the untouched code, check rust-format passed.",
+     "at": 1798335675
+    },
+    {
+     "seq": 6,
+     "stage": "inspect",
+     "summary": "On the untouched code, check local-rust-tests passed.",
+     "at": 1798335780
+    },
+    {
+     "seq": 7,
+     "stage": "inspect",
+     "summary": "On the untouched code, check local-rust-lint passed.",
+     "at": 1798335826
+    },
+    {
+     "seq": 8,
+     "stage": "inspect",
+     "summary": "On the untouched code, check local-rust-format passed.",
+     "at": 1798335827
+    },
+    {
+     "seq": 9,
+     "stage": "inspect",
+     "summary": "6 of 6 granted checks passed on the untouched code.",
+     "at": 1798335827
+    },
+    {
+     "seq": 10,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798335827
+    },
+    {
+     "seq": 11,
+     "stage": "evidence",
+     "summary": "Read 12 files as evidence.",
+     "at": 1798335832
+    },
+    {
+     "seq": 12,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798335832
+    },
+    {
+     "seq": 13,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest e3b21aca1162.",
+     "at": 1798335877
+    },
+    {
+     "seq": 14,
+     "stage": "criteria",
+     "summary": "Before the change, check local-rust-tests failed.",
+     "at": 1798335882
+    },
+    {
+     "seq": 15,
+     "stage": "criteria",
+     "summary": "Before the change, check local-rust-lint passed.",
+     "at": 1798335883
+    },
+    {
+     "seq": 16,
+     "stage": "criteria",
+     "summary": "Before the change, check local-rust-format passed.",
+     "at": 1798335884
+    },
+    {
+     "seq": 17,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-tests passed.",
+     "at": 1798335885
+    },
+    {
+     "seq": 18,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-lint passed.",
+     "at": 1798335885
+    },
+    {
+     "seq": 19,
+     "stage": "criteria",
+     "summary": "Before the change, check rust-format passed.",
+     "at": 1798335886
+    },
+    {
+     "seq": 20,
+     "stage": "criteria",
+     "summary": "Before the change, 5 of 6 checks passed, as the criteria expect.",
+     "at": 1798335886
+    },
+    {
+     "seq": 21,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798335886
+    },
+    {
+     "seq": 22,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798335886
+    },
+    {
+     "seq": 23,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798335904
+    },
+    {
+     "seq": 24,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798335904
+    },
+    {
+     "seq": 25,
+     "stage": "test",
+     "summary": "After the change, check local-rust-tests passed.",
+     "at": 1798335924
+    },
+    {
+     "seq": 26,
+     "stage": "test",
+     "summary": "After the change, check local-rust-lint passed.",
+     "at": 1798335931
+    },
+    {
+     "seq": 27,
+     "stage": "test",
+     "summary": "After the change, check local-rust-format passed.",
+     "at": 1798335932
+    },
+    {
+     "seq": 28,
+     "stage": "test",
+     "summary": "After the change, check rust-tests passed.",
+     "at": 1798335933
+    },
+    {
+     "seq": 29,
+     "stage": "test",
+     "summary": "After the change, check rust-lint passed.",
+     "at": 1798335933
+    },
+    {
+     "seq": 30,
+     "stage": "test",
+     "summary": "After the change, check rust-format passed.",
+     "at": 1798335934
+    },
+    {
+     "seq": 31,
+     "stage": "test",
+     "summary": "After the change, 6 of 6 checks passed.",
+     "at": 1798335934
+    },
+    {
+     "seq": 32,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798335934
+    },
+    {
+     "seq": 33,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798335934
+    },
+    {
+     "seq": 34,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798335944
+    },
+    {
+     "seq": 35,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798335944
+    },
+    {
+     "seq": 36,
+     "stage": "compare",
+     "summary": "Before the change 5 of 6 checks passed. After it 6 of 6 passed.",
+     "at": 1798335944
+    },
+    {
+     "seq": 37,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 3 files, digest 7f5b54ae6c3b.",
+     "at": 1798335944
+    },
+    {
+     "seq": 38,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798335944
+    }
+   ],
+   "patch": "diff --git a/local/src/support.rs b/local/src/support.rs\nindex 23cccf696036bc41ccd25a04d419c89a78932b34..312c1fae20e32cd2b965f4697e46530a0e8966fa 100644\n--- a/local/src/support.rs\n+++ b/local/src/support.rs\n@@ -65,6 +65,12 @@ struct Workbench {\n     totals: Option<LedgerCounts>,\n }\n \n+#[derive(Default, Serialize)]\n+struct Copies {\n+    count: u64,\n+    bytes: u64,\n+}\n+\n #[derive(Serialize)]\n struct Summary {\n     format: &'static str,\n@@ -75,6 +81,7 @@ struct Summary {\n     database: State,\n     totals: Option<Counts>,\n     workbench: Workbench,\n+    upgrade_copies: Option<Copies>,\n }\n \n /// Why a database in the data directory must not be opened, judged without\n@@ -193,6 +200,33 @@ fn inspect_ledger() -> Result<(State, Option<LedgerCounts>)> {\n     Ok((State::Ready, Some(totals)))\n }\n \n+/// Copies saved before an upgrade, sized from their directory entries. None is\n+/// opened, and a symbolic link is neither followed nor counted.\n+fn upgrade_copies() -> Result<Copies> {\n+    let root = Store::root()?;\n+    let mut copies = Copies::default();\n+    match fs::symlink_metadata(&root) {\n+        Ok(m) if m.is_dir() && m.mode() & 0o077 == 0 => {}\n+        Ok(_) => return Err(\"The data directory is not private.\".into()),\n+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(copies),\n+        Err(e) => return Err(e.into()),\n+    }\n+    for entry in fs::read_dir(root)? {\n+        let entry = entry?;\n+        let name = entry.file_name();\n+        let name = name.as_encoded_bytes();\n+        if name.starts_with(b\"before-upgrade-\") && name.ends_with(b\".sqlite3\") {\n+            // Describes the entry itself, never a link's target.\n+            let meta = entry.metadata()?;\n+            if meta.is_file() {\n+                copies.count += 1;\n+                copies.bytes += meta.len();\n+            }\n+        }\n+    }\n+    Ok(copies)\n+}\n+\n fn publish(target: &Path, bytes: &[u8]) -> Result<()> {\n     if target.extension().is_none_or(|s| s != \"json\") {\n         return Err(\"Choose an unused .json filename for the support summary.\".into());\n@@ -233,6 +267,7 @@ pub fn run(destination: Option<&Path>) -> Result<()> {\n             database: ledger,\n             totals: counts,\n         },\n+        upgrade_copies: upgrade_copies().ok(),\n     };\n     let mut bytes = serde_json::to_vec_pretty(&summary)?;\n     bytes.push(b'\\n');\ndiff --git a/local/tests/support_workbench.rs b/local/tests/support_workbench.rs\nindex 542367a624056e20f737502fb449734e5a62e1cc..5cdeb19904ca9eb885655ebed27cd8d65b60279b 100644\n--- a/local/tests/support_workbench.rs\n+++ b/local/tests/support_workbench.rs\n@@ -131,7 +131,7 @@ fn an_absent_ledger_is_never_created_and_a_broken_one_stays_apart() {\n     home.worker(&[], history);\n     let summary = expect(&home, \"missing\");\n     assert!(!home.ledger().exists());\n-    assert_eq!(summary.as_object().unwrap().len(), 8);\n+    assert_eq!(summary.as_object().unwrap().len(), 9);\n     assert_eq!(summary[\"format\"], \"formation-support/v1\");\n     assert_eq!(summary[\"database\"], \"ready\");\n     assert_eq!(summary[\"totals\"][\"projects\"], 1);\n@@ -208,3 +208,69 @@ fn other_ledger_states_are_named_and_left_alone() {\n     assert_eq!(summary[\"database\"], private);\n     chmod(&home.root(), 0o700);\n }\n+\n+#[test]\n+fn a_new_data_folder_has_no_upgrade_copies() {\n+    let home = Home::new(\"no-copies\");\n+    let none = json!({\"count\": 0, \"bytes\": 0});\n+    assert_eq!(home.support()[\"upgrade_copies\"], none);\n+    assert!(!home.0.join(\"data\").exists());\n+    let history = r#\"{\"v\":1,\"command\":{\"op\":\"history\",\"id\":null}}\"#;\n+    home.worker(&[], history);\n+    assert_eq!(home.support()[\"upgrade_copies\"], none);\n+}\n+\n+#[test]\n+fn upgrade_copies_are_counted_without_being_opened_followed_or_named() {\n+    let home = Home::new(\"copies\");\n+    let root = home.root();\n+    fs::create_dir_all(&root).unwrap();\n+    chmod(&root, 0o700);\n+    let named = format!(\"before-upgrade-{MARKER}.sqlite3\");\n+    let copies = [\n+        (\"before-upgrade-chats-v31.sqlite3\", 100),\n+        (\"before-upgrade-workbench-v3.sqlite3\", 2000),\n+        (named.as_str(), 30),\n+    ];\n+    for (name, size) in copies {\n+        let path = root.join(name);\n+        let body: Vec<u8> = MARKER.bytes().cycle().take(size).collect();\n+        fs::write(&path, body).unwrap();\n+        // Counting needs the size only, never the contents.\n+        chmod(&path, 0o000);\n+    }\n+    for name in [\n+        \"before-upgrade-chats-v31.4242.part\",\n+        \"before-upgrade-chats-v31.sqlite3-wal\",\n+        \"kept-before-upgrade-chats.sqlite3\",\n+    ] {\n+        fs::write(root.join(name), [2u8; 700]).unwrap();\n+    }\n+    let outside = home.0.join(\"outside\");\n+    fs::write(&outside, [1u8; 5000]).unwrap();\n+    let link = |to: &Path, name: &str| symlink(to, root.join(name)).unwrap();\n+    link(&outside, \"before-upgrade-link-v1.sqlite3\");\n+    link(&home.0.join(\"gone\"), \"before-upgrade-gone-v1.sqlite3\");\n+    let folder = root.join(\"before-upgrade-folder-v1.sqlite3\");\n+    fs::create_dir(&folder).unwrap();\n+    chmod(&folder, 0o700);\n+    let inner = folder.join(\"before-upgrade-inner-v1.sqlite3\");\n+    fs::write(inner, [3u8; 900]).unwrap();\n+\n+    let text = String::from_utf8(home.worker(&[\"--support\"], \"\")).unwrap();\n+    for secret in [\"before-upgrade\", \".sqlite3\"] {\n+        assert!(!text.contains(secret), \"{text}\");\n+    }\n+    let summary = home.support();\n+    let expected = json!({\"count\": 3, \"bytes\": 2130});\n+    assert_eq!(summary[\"upgrade_copies\"], expected);\n+\n+    // A linked data folder is not followed.\n+    let moved = home.0.join(\"moved\");\n+    fs::rename(&root, &moved).unwrap();\n+    symlink(&moved, &root).unwrap();\n+    let linked = home.support();\n+    let seen = &linked[\"upgrade_copies\"];\n+    let none = json!({\"count\": 0, \"bytes\": 0});\n+    assert!(seen.is_null() || *seen == none, \"{seen}\");\n+}\ndiff --git a/scripts/check_support.py b/scripts/check_support.py\nindex 967a53f4eed425097280504d8991cbd8a5beb374..f3fda45c345853d61378cf19c95140a92ce3763a 100644\n--- a/scripts/check_support.py\n+++ b/scripts/check_support.py\n@@ -48,6 +48,7 @@ def test(home):\n             \"database\",\n             \"totals\",\n             \"workbench\",\n+            \"upgrade_copies\",\n         }\n         # Nothing here links a repository, so there is no second ledger.\n         assert result[\"workbench\"][\"totals\"] is None\n"
+  },
+  {
+   "name": "python-only-src",
+   "state": "waiting",
+   "ended": "The client gave no usable reply.",
+   "held_out_test_passed": null,
+   "attempts": 0,
+   "wall_seconds": 12,
+   "worker": "l8hfhzi26sllcdzgnnyg2kq4dhx0ir8a-formation-local-0.1.0",
+   "base_commit": "946839eaf3fb04fa2be20160bc43277697aa40e9",
+   "goal": "Add ledger.by_category(rows), which returns a list of (category, cents) pairs with the largest total first. Categories with equal totals are in alphabetical order. An empty list of rows gives an empty list.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2339,
+     "cached_tokens": 2026,
+     "output_tokens": 37,
+     "millis": 2003
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": false,
+     "declined": "The only check, python-tests, discovers tests under tests/, but the bounds allow writing only under src, so I cannot add a failing test that the check would run; allowing tests/ in the bounds would fix this.",
+     "input_tokens": 3272,
+     "cached_tokens": 1450,
+     "output_tokens": 526,
+     "millis": 4806
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": false,
+     "declined": "At least one new test must fail now, but tests may only be written under src, while the only check (python-tests) discovers tests only under tests, so please add tests to the allowed paths.",
+     "input_tokens": 3272,
+     "cached_tokens": 2959,
+     "output_tokens": 458,
+     "millis": 4305
+    }
+   ],
+   "criteria_statement": null,
+   "files": [],
+   "patch_sha256": "",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798337132
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 946839eaf3fb with 2 files. The owner's runner grants 1 check.",
+     "at": 1798337132
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798337133
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798337133
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798337133
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798337135
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798337135
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Claude Code claude-sonnet-5-6 declined to answer. Its reason is in the evidence.",
+     "at": 1798337139
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 3 of 8.",
+     "at": 1798337140
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Claude Code claude-sonnet-5-6 declined to answer. Its reason is in the evidence.",
+     "at": 1798337144
+    }
+   ],
+   "patch": ""
+  },
+  {
+   "name": "python-bounds",
+   "state": "verified",
+   "ended": "The run finished.",
+   "held_out_test_passed": true,
+   "attempts": 1,
+   "wall_seconds": 17,
+   "worker": "l8hfhzi26sllcdzgnnyg2kq4dhx0ir8a-formation-local-0.1.0",
+   "base_commit": "165025337775628ff8716ac1e9ec82f80c6105b4",
+   "goal": "Add ledger.by_category(rows), which returns a list of (category, cents) pairs with the largest total first. Categories with equal totals are in alphabetical order. An empty list of rows gives an empty list.",
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2341,
+     "cached_tokens": 2026,
+     "output_tokens": 59,
+     "millis": 1401
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3277,
+     "cached_tokens": 1450,
+     "output_tokens": 823,
+     "millis": 5912
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3639,
+     "cached_tokens": 1450,
+     "output_tokens": 287,
+     "millis": 2603
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 4706,
+     "cached_tokens": 2253,
+     "output_tokens": 796,
+     "millis": 4507
+    }
+   ],
+   "criteria_statement": "ledger.by_category(rows) returns (category, cents) pairs summed per category, ordered by largest total first with ties in alphabetical order, and returns an empty list for no rows.",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/ledger.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_by_category.py"
+    }
+   ],
+   "patch_sha256": "d17bfc20d986968914eac1abbcf1015f4ef42d8d2c18212a014d375f5260a324",
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798337178
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 165025337775 with 2 files. The owner's runner grants 1 check.",
+     "at": 1798337178
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798337179
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798337179
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+     "at": 1798337179
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798337180
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+     "at": 1798337180
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 770fd603de1d.",
+     "at": 1798337186
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check python-tests failed.",
+     "at": 1798337186
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798337186
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798337186
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+     "at": 1798337186
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798337189
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798337189
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798337190
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798337190
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798337190
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+     "at": 1798337190
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798337194
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798337194
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798337194
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest d17bfc20d986.",
+     "at": 1798337194
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798337194
+    }
+   ],
+   "patch": "diff --git a/src/ledger.py b/src/ledger.py\nindex e2c4f84a602729bc340b6331c8f1ff355dd74193..a70dbd6575a76d8c57510af4595f01fa65e811af 100644\n--- a/src/ledger.py\n+++ b/src/ledger.py\n@@ -13,3 +13,10 @@ def load(text):\n \n def total(rows):\n     return sum(r[\"cents\"] for r in rows)\n+\n+\n+def by_category(rows):\n+    totals = {}\n+    for r in rows:\n+        totals[r[\"category\"]] = totals.get(r[\"category\"], 0) + r[\"cents\"]\n+    return sorted(totals.items(), key=lambda pair: (-pair[1], pair[0]))\ndiff --git a/tests/test_by_category.py b/tests/test_by_category.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..ff33337bb5c4010a14e31cdc2b617c86e94dd576\n--- /dev/null\n+++ b/tests/test_by_category.py\n@@ -0,0 +1,33 @@\n+import sys\n+import unittest\n+\n+sys.path[:0] = ['src', '.']\n+import ledger\n+\n+\n+def row(category, cents):\n+    return {'date': '2026-01-02', 'category': category, 'cents': cents}\n+\n+\n+class ByCategoryTest(unittest.TestCase):\n+    def test_sums_each_category_largest_first(self):\n+        rows = [row('books', 300), row('food', 200), row('food', 250)]\n+        self.assertEqual(\n+            ledger.by_category(rows), [('food', 450), ('books', 300)]\n+        )\n+\n+    def test_equal_totals_are_alphabetical(self):\n+        rows = [\n+            row('travel', 100),\n+            row('food', 60),\n+            row('books', 100),\n+            row('rent', 500),\n+            row('food', 40),\n+        ]\n+        self.assertEqual(\n+            ledger.by_category(rows),\n+            [('rent', 500), ('books', 100), ('food', 100), ('travel', 100)],\n+        )\n+\n+    def test_empty_rows(self):\n+        self.assertEqual(ledger.by_category([]), [])\n"
+  }
+ ]
+}

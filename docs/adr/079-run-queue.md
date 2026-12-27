@@ -28,6 +28,6 @@ Let the owner queue development runs for several projects and start the queue on
 
 * The queue lasts as long as its worker. After a restart of the computer the owner starts it again.
 * Room is judged when a run starts. Several large builds can still slow the computer later.
-* Queue controls are in the run window and the headless worker. Voice and glasses sessions cannot use them yet.
+* Queue controls are in the run window and the headless worker. Voice and glasses sessions can read the queue and, after the host confirms, stop it. They cannot start it or add to it.
 
 **Reconsider** if runs need to start with nobody present, if one computer is not enough, or if waiting for room starves a project.

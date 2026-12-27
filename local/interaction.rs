@@ -140,6 +140,14 @@ pub enum Intent {
     /// Propose continuing that run's owner-granted checks. Only the host can
     /// confirm it. No intent starts a run, answers one or reaches a model.
     ResumeRun,
+    /// Propose putting that run's verified change on a new branch in its
+    /// linked repository. Only the host can confirm it.
+    DeliverRun,
+    /// The queue of development runs, as counts.
+    QueueStatus,
+    /// Propose that the queue starts nothing more and its runs stop. Only the
+    /// host can confirm it. No intent adds to the queue or starts it.
+    StopQueue,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -211,6 +219,9 @@ pub enum Reply {
     /// A separate worker was started to continue one reviewed run. Read the
     /// run's status for what it did.
     ResumeRequested,
+    /// A separate worker was started to add one branch. Read the run's status
+    /// for the branch it added.
+    DeliverRequested,
     NoRun,
     Rejected {
         reason: Reason,

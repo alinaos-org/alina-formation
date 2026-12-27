@@ -211,6 +211,8 @@
         postInstall = old.postInstall + ''
           ln -s ${notices} "$out/share/doc/formation/third-party"
           ln -s ${localWorker}/bin/formation-local "$out/bin/formation-local"
+          install -Dm755 ${./scripts/claude_profile.sh} "$out/bin/formation-claude"
+          patchShebangs "$out/bin/formation-claude"
           # Use the same ID as the Wayland app. Absolute commands keep the
           # desktop and worker together even when another build is on PATH.
           id=dev.alina.formation.gpui
@@ -220,14 +222,22 @@
           [Desktop Entry]
           Type=Application
           Name=Formation by Alina
-          Comment=Compare AI answers and save engineering decisions
+          Comment=Improve your projects with AI, tested before you see it
           Icon=$id
-          Exec=$out/bin/formation-desktop --local
+          Exec=$out/bin/formation-desktop
           Terminal=false
           Categories=Development;
           Keywords=AI;Models;Decisions;Review;
           StartupWMClass=$id
-          Actions=Develop;Controls;Subscriptions;Assistants;Demo;
+          Actions=Runs;Local;Develop;Controls;Subscriptions;Assistants;Demo;
+
+          [Desktop Action Runs]
+          Name=Improve a project
+          Exec=$out/bin/formation-desktop --runs
+
+          [Desktop Action Local]
+          Name=Ask and compare models
+          Exec=$out/bin/formation-desktop --local
 
           [Desktop Action Develop]
           Name=Develop with a team
@@ -247,7 +257,7 @@
 
           [Desktop Action Demo]
           Name=Offline example
-          Exec=$out/bin/formation-desktop
+          Exec=$out/bin/formation-desktop --demo
           EOF
           ${pkgs.desktop-file-utils}/bin/desktop-file-validate "$out/share/applications/$id.desktop"
           mkdir -p "$out/share/formation"

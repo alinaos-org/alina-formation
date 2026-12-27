@@ -4,9 +4,35 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Usable end to end · 2026-12-26
+
+Branch `claude/project-thread-nfcelc`, which starts from the merged [pull request 1](https://github.com/alinaos-org/alina-formation/pull/1). ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+
+* **The result reaches your project.** A verified change goes on one new local branch after you confirm, from the window, the headless worker or a private voice or glasses session. [ADR 080](docs/adr/080-delivery-and-setup.md).
+* **Real projects work.** Formation suggests checks for Rust, Go, Python and Node.js, and prepares the outside packages this computer already has. Nothing is downloaded.
+* **It opens on real work.** Start shows what is ready and what a run still needs. The scripted example opens only when asked for. [Getting started](docs/50-getting-started.md) covers the whole path.
+* **Less waste.** Checks are tried before a model is asked, and a change may replace one passage of a file.
+* **Safer upgrades.** The library is copied before its format changes.
+* **Formation wrote two of these changes.** The worker's `--help` and the count of upgrade copies in the support summary came from live runs on its own code.
+* **Fixed because of a live run.** A model's tests could be written outside the folders its owner allowed. The owner's limits now bind tests too.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 126, desktop 62. 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for the worker and the desktop |
+| `verify_phase_two.py`, every group, on the final package | 114 passed, 1 failed. `check_recovery.py` failed once on how much output arrived before a stop, while a live run used the same computer. It then passed 10 repeats, four of them under load. The cause was not found, and the streaming code did not change |
+| Live runs, Claude Code subscription | 13 of 14 verified, one declined correctly. All 11 runs with a hidden test passed it. [Record](docs/benchmarks/2026-12-26/live-trials.json) |
+| Live usage | Claude Sonnet 5.6, 43 requests, 584,757 input and 51,893 output tokens. Claude Haiku 5.5, 13 requests, 82,313 and 20,384. Included in the subscription. Four more requests belong to a run whose record was lost to a fault in the trial script. No API call was made |
+
+**An error to know about.** While testing `--help`, ALINA started an older build without a disposable profile. It opened twice on the owner's display with the owner's personal library. The library was not changed or upgraded. Four files were added beside it: an empty workbench ledger, its queue lock and two SQLite working files. The owner was told.
+
+**Not done.** No physical glasses or microphone route has been qualified. macOS and Windows have no check runner. The window was checked on a private display, not on Hyprland. The live runs were mostly small, and both models came from one company. `desktop/gpui` and `desktop/tauri` get no suggested checks in this repository.
+
+**Next.** Split a larger goal into several runs, and repeat live runs on projects that Formation has not seen.
+
 ## Development workbench · Live runs, API route and queue · 2026-12-25 and 2026-12-26
 
-Branch `development/claude-self-hosting`. These commits are local. `origin` is at `2cd74b8` and `main` is unchanged. Nothing was pushed, merged, released or deployed. ALINA did this work through Claude Code on the owner's Claude subscription. The owner authorized live model calls on 2026-12-25.
+Branch `development/claude-self-hosting`. Merged into `main` as pull request 1 on 2026-12-26. ALINA did this work through Claude Code on the owner's Claude subscription. The owner authorized live model calls on 2026-12-25.
 
 * **The first live run succeeded.** Formation asked the Claude Code subscription client for every reply of one run on its own repository and reached a verified patch in 387 seconds, on the second of three attempts. The patch is commit `a1a41c3`. ALINA supplied the goal, the granted checks, the limits and the models. This shows that the whole cycle can work once on a modest change. It does not show reliability. See the [record](docs/benchmarks/2026-12-25/live-run-1.json) and [what happened](docs/49-development-workbench.md#the-first-live-run).
 * **The run window sets a project up.** It links a repository, grants suggested checks and chooses who answers and who reviews. The headless actions are the same.
@@ -579,6 +605,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [077 Development workbench](docs/adr/077-development-workbench.md) | Implemented in Linux preview | Read the linked repository only. Change private copies. Run owner-granted checks under enforced limits. Freeze criteria before any change. Two of three live runs reached a verified patch. |
 | [078 Direct API route](docs/adr/078-metered-api.md) | Implemented in Linux preview, three live calls | Off until the owner sets a key file and a ceiling. Reserve the most a request can cost. Never fall back or retry. |
 | [079 Run queue](docs/adr/079-run-queue.md) | Implemented in Linux preview | Projects take turns and wait for room. Starting the queue is the approval. Never repeat an uncertain request. |
+| [080 Delivery and setup](docs/adr/080-delivery-and-setup.md) | Implemented in Linux preview | One new branch after confirmation. Outside packages copied from this computer. Opens on real work |
 
 ## Resume here
 

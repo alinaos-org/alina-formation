@@ -1,8 +1,8 @@
 # 49 · The development workbench
 
-Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. Your repository is only read. [ADR 077](adr/077-development-workbench.md) records the design.
+Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. A verified change goes on a new local branch once you confirm. Your files and other branches are never touched. New here? Begin with [Getting started](50-getting-started.md). [ADR 077](adr/077-development-workbench.md) and [ADR 080](adr/080-delivery-and-setup.md) record the design.
 
-**Available in this preview.** The Linux worker, a native run window, a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. Two of three [live runs](#the-first-live-run) took a modest change to Formation's own code to a verified patch. That does not show that Formation can do this reliably. Both API routes have answered live. macOS and Windows have no check runner.
+**Available in this preview.** The Linux worker, a native run window, a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. Fifteen of seventeen [live runs](#live-trials) reached a verified change. Most were small tasks, so this is not a rate to rely on. Both API routes have answered live. macOS and Windows have no check runner.
 
 ## How a run works
 
@@ -20,7 +20,7 @@ Link a project to a repository, describe an improvement and let Formation carry 
 | 10 Correct | Returns the copy to the frozen checkpoint and asks again, up to the attempt limit | Formation |
 | 11 Compare | States the checks before and after | Formation |
 | 12 Preserve | Stores the patch, its digest, every result and who answered what | Formation |
-| 13 Prepare | Reports whether the repository has moved on and leaves integration to you | Formation |
+| 13 Prepare | Reports whether the repository has moved on, offers a new branch and leaves merging to you | Formation |
 
 A reply is a proposal. Formation decides nothing on its word.
 
@@ -77,6 +77,8 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
 | Ctrl Shift Enter | Add the described improvement to the queue |
+| Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it |
+| Ctrl Shift K | Copy the outside packages the suggested checks need |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
 | Ctrl B, then Ctrl Shift B | Show API accounts, then turn one on or save it |
 | Ctrl 1 to 9 | Open a listed run |
@@ -102,7 +104,7 @@ No model answers by itself. A run started with only a goal waits. Press Ctrl G t
 Every request is one JSON line to `formation-local --workbench` and every answer carries a `say` sentence with no paths or source text. Nothing needs a window or a keystroke. A run sends one `stage` line at each transition while it works.
 
 ```json
-{"v": 1, "action": {"action": "begin", "project": 7, "goal": "Add a triple function.", "policy": {"attempts": 3, "allow": ["src"]}}}
+{"v": 1, "action": {"action": "begin", "project": 7, "goal": "Add a triple function.", "policy": {"attempts": 3, "allow": ["src", "tests"]}}}
 ```
 
 ```json
@@ -119,12 +121,15 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
-| `suggest` | Propose a runner from the files a repository already has. Nothing is granted |
+| `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |
 | `accounts`, `save_account` | Read or set an API account, its key file and its monthly ceiling |
 | `scorecard` | Compare how clients and models did in earlier runs |
 | `enqueue`, `queue`, `dequeue`, `set_queue` | Add, read and remove queued runs, pause them or change how many run at once |
 | `work_queue`, `stop_queue` | Work through the queue, or stop it and what it started |
 | `halt`, `resume` | Stop a run at the next safe point, or continue one that stopped or lost its worker |
+| `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
+| `ready` | Say what is set up and what a run still needs |
+| `adopt` | Create a project named after a folder and link it |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
 
 A waiting run shows one request: which files matter, the acceptance criteria, a change or a review. An answer to an older step is refused. A stopped or interrupted run keeps its journal, and `resume` continues from the last recorded transition. A stop request reports what Formation confirmed and nothing more.
@@ -155,7 +160,7 @@ A waiting run shows one request. `consult` sends that request to Codex, Claude C
 
 A recorded run never reaches a client. Neither does `resume`, including a resume confirmed from a voice or glasses session.
 
-To try it, sign the client in with its own profile first, for Claude Code with `scripts/claude_profile.sh login`. Check the client's usage page and your limits under Subscriptions. Then begin a run with a small `consults` cap on a project whose text you are willing to send.
+To try it, sign the client in with its own profile first, for Claude Code with `formation-claude connect`. Check the client's usage page and your limits under Subscriptions. Then begin a run with a small `consults` cap on a project whose text you are willing to send.
 
 ### The first live run
 
@@ -175,6 +180,22 @@ Formation inspected the code, froze the criteria, applied the change, built and 
 
 On 2026-12-26 a second run stopped without a patch. Its granted checks were out of date and could not compile the code, and two replies were unusable. Check a grant on the untouched code before you start. A third run had a current grant. Claude proposed a warning for API accounts near their ceiling, and an OpenAI model accepted it through the API for $0.0085. It was verified on the first attempt. The [stopped run](benchmarks/2026-12-26/live-run-2-stopped.json) and the [verified run](benchmarks/2026-12-26/live-run-3.json) are both recorded.
 
+### Live trials
+
+On 2026-12-26 Formation did 14 more live runs through the Claude Code subscription. Claude Sonnet 5.6 proposed and Claude Haiku 5.5 reviewed. **13 were verified and one stopped for a good reason.** Nobody helped a run along. The [record](benchmarks/2026-12-26/live-trials.json) has every goal, request, journal and patch.
+
+| Runs | Projects | Verified | Judged independently | Time |
+|---:|---|---:|---|---|
+| 10 | Small Python, Node.js, Go and Rust projects, two of them with outside packages | 10, all on the first attempt | Each delivered branch passed a test that no model had seen | 16 to 48 seconds |
+| 2 | Formation's own worker | 2, one after a formatting failure was sent back | Read by ALINA and merged. The full checks passed afterwards | About 5 and 6 minutes |
+| 2 | One of the small projects again, with only some folders open | 1 | Its branch passed the hidden test. In the other, only `src` was open and the check finds tests only under `tests`, so the model declined and said so | 12 and 17 seconds |
+
+The [projects and hidden tests](../scripts/live_trials.py) can be run again. The runs used Formation's own suggestion for the checks.
+
+Read this with care. The small projects are much easier than most real work, the goals were precise, one person wrote both the goals and the hidden tests, and both models come from one company. Fourteen runs cannot give a dependable rate. They do show that the whole path works on several kinds of project without repair.
+
+The trials also found a fault. One run on Formation's own code changed a test script outside the folders it had been given, because the owner's limits covered a change and not the tests written before it. The limits now cover both, and each request says where it may write.
+
 ## Use an API account
 
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
@@ -193,7 +214,7 @@ Formation reserves the most a request could cost before it leaves, and refuses o
 
 ## Let results suggest a model
 
-`scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it, and it says when the suggested route is paid. Three live runs are not enough to suggest anything.
+`scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it, and it says when the suggested route is paid. It needs finished runs in your own library before it can suggest anything.
 
 ## Queue runs across projects
 
@@ -219,16 +240,18 @@ Add several improvements, in one project or many, then start the queue once. [AD
 | Programs | Whole Nix store paths only. No network, credentials, host home or user namespaces inside a check |
 | Ceilings | Time, memory, processes, processors and output are enforced as the check runs. Disk is polled about twice a second at apparent size |
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
-| Changes | Whole UTF-8 text files, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
+| Outside packages | Rust, Go, Python and Node.js packages already on this computer. One folder each for Python and Node.js. Some compiled Python packages need system libraries the sandbox lacks. Copies are readable by every account here |
+| Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
+| Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
 | Evidence | Up to 24 files and 512 KiB of text per run |
 | Runs | 1 to 8 attempts. One worker drives a run. A stop reaches a running check within about two seconds |
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
-| Integration | Formation never writes, commits or publishes to the linked repository |
-| Models | Three live runs and two small API calls so far. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
-| Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. Edits are whole files |
+| Integration | One commit on one new local branch, after confirmation. Formation never merges or pushes |
+| Models | [Seventeen live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
+| Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
-| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, request a stop and resume it after the host confirms. They cannot start a run, answer one or ask a model. No device has been qualified |
+| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
 
 ## Verification
 
@@ -243,7 +266,9 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
-| [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop and resume from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
+| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, prepared offline and tested in the sandbox |
+| [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
+| [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |
 
 ### What the self-development demonstration shows

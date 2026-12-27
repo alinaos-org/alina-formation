@@ -266,6 +266,25 @@ pub(super) fn list(db: &Connection) -> Result<View> {
     })
 }
 
+pub(super) fn glance(db: &Connection, project: i64) -> Result<super::QueueGlance> {
+    let count = |state: &str, own: bool| -> Result<usize> {
+        Ok(db.query_row(
+            "SELECT count(*) FROM queue WHERE state=?1 AND (NOT ?2 OR project=?3)",
+            params![state, own, project],
+            |r| r.get::<_, i64>(0),
+        )? as usize)
+    };
+    let working = lock()?.is_none();
+    Ok(super::QueueGlance {
+        queued: count("queued", false)?,
+        running: count("running", false)?,
+        own_queued: count("queued", true)?,
+        own_running: count("running", true)?,
+        working,
+        stopping: working && settings(db)?.1,
+    })
+}
+
 pub(super) fn add(
     db: &mut Connection,
     project: i64,

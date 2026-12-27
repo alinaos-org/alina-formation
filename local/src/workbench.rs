@@ -5,7 +5,9 @@
 mod consult;
 mod cycle;
 mod gitbox;
+mod outside;
 mod queue;
+mod ready;
 mod runner;
 mod scorecard;
 mod space;
@@ -110,7 +112,8 @@ fn now() -> i64 {
 }
 
 fn ledger() -> Result<Connection> {
-    let path = Store::private_root()?.join("workbench.sqlite3");
+    let root = Store::private_root()?;
+    let path = root.join("workbench.sqlite3");
     let meta = File::options()
         .read(true)
         .write(true)
@@ -129,6 +132,7 @@ fn ledger() -> Result<Connection> {
     )?;
     db.busy_timeout(Duration::from_secs(5))?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;")?;
+    crate::backup::before_upgrade(&db, &root, "workbench", MIGRATIONS.len() as i64)?;
     migrate(&mut db)?;
     Ok(db)
 }
@@ -297,8 +301,48 @@ fn desk(db: &Connection, project: i64) -> Result<View> {
     })
 }
 
-fn link(db: &Connection, project: i64, root: &str) -> Result<()> {
-    project_name(project)?;
+/// A project named after the folder. A name already in use gets a number.
+fn adopt(db: &Connection, root: &str) -> Result<i64> {
+    let (path, _) = repository(root)?;
+    let taken: Option<i64> = db
+        .query_row("SELECT project FROM links WHERE root=?", [&path], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    if let Some(project) = taken {
+        return Err(format!(
+            "That repository is already linked to {}.",
+            project_name(project)?
+        )
+        .into());
+    }
+    let base: String = Path::new(&path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Repository")
+        .chars()
+        .filter(|c| !hidden(*c))
+        .take(70)
+        .collect();
+    let mut store = Store::open()?;
+    let used: Vec<String> = store
+        .db
+        .prepare("SELECT name FROM projects")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let name = std::iter::once(base.clone())
+        .chain((2..100).map(|n| format!("{base} {n}")))
+        .find(|n| !used.iter().any(|u| u.eq_ignore_ascii_case(n)))
+        .ok_or("Choose a project to link this repository to.")?;
+    store.project(crate::protocol::Command::CreateProject { name })?;
+    let project = store.active()?;
+    drop(store);
+    link(db, project, root)?;
+    Ok(project)
+}
+
+/// A checkout's folder and its first commit, once it can be linked.
+fn repository(root: &str) -> Result<(String, String)> {
     if !gitbox::available() {
         return Err(gitbox::UNAVAILABLE.into());
     }
@@ -324,6 +368,12 @@ fn link(db: &Connection, project: i64, root: &str) -> Result<()> {
         .min()
         .map(str::to_owned)
         .ok_or("Commit at least once before linking this repository.")?;
+    Ok((text.to_owned(), identity))
+}
+
+fn link(db: &Connection, project: i64, root: &str) -> Result<()> {
+    project_name(project)?;
+    let (text, identity) = repository(root)?;
     let saved = db.execute(
         "INSERT INTO links(project,root,identity,linked) VALUES(?,?,?,?)
          ON CONFLICT(project) DO NOTHING",
@@ -535,12 +585,17 @@ fn say(view: &View) -> String {
                     run.stage.doing()
                 ),
                 (RunState::Verified, _) => format!(
-                    "is verified. {} of {} checks passed and the patch is preserved",
+                    "is verified. {} of {} checks passed and {}",
                     run.table
                         .iter()
                         .filter(|r| r.after == Some(Outcome::Passed))
                         .count(),
-                    run.table.len()
+                    run.table.len(),
+                    if run.delivered.is_some() {
+                        "the change is on its own branch in your repository"
+                    } else {
+                        "the patch is preserved"
+                    }
                 ),
                 (RunState::Unverified, _) => {
                     "ended with nothing verified. Its copy is back at the starting point".into()
@@ -654,6 +709,10 @@ fn say(view: &View) -> String {
                 .map_or_else(String::new, |i| format!(" {}", i.note));
             format!("{queued} queued and {running} running. {doing}{waits}")
         }
+        View::Ready { next, .. } => match next {
+            Some(next) => format!("Next step. {next}"),
+            None => "Everything a run needs is in place.".into(),
+        },
         View::Accounts { accounts, .. } => accounts
             .iter()
             .map(|a| {
@@ -731,6 +790,10 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             link(&db, project, &root)?;
             desk(&db, project)
         }
+        Action::Adopt { root } => {
+            let project = adopt(&db, &root)?;
+            desk(&db, project)
+        }
         Action::Unlink { project, confirmed } => {
             if queue::holds(&db, project)? {
                 return Err("This project has queued runs. Remove them first.".into());
@@ -775,9 +838,9 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             project_name(project)?;
             runner::view(&db, project)
         }
-        Action::Suggest { project } => {
+        Action::Suggest { project, prepare } => {
             project_name(project)?;
-            suggest::suggest(&db, project)
+            suggest::suggest(&db, project, prepare)
         }
         Action::SaveRunner {
             project,
@@ -893,11 +956,19 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Evidence { run } => Ok(View::Evidence {
             bundle: Box::new(cycle::evidence(&db, &run)?),
         }),
+        Action::Deliver {
+            run,
+            branch,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(cycle::deliver(&mut db, &run, &branch, confirmed, emit)?),
+        }),
         Action::Discard { run, confirmed } => {
             cycle::discard(&mut db, &run, confirmed)?;
             Ok(View::Discarded { run })
         }
         Action::Projects => projects(&db),
+        Action::Ready => ready::ready(&db),
     }
 }
 
@@ -1000,6 +1071,37 @@ pub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> 
         say,
         changed,
     }))
+}
+
+/// The queue as a private session may see it: counts, and no other
+/// project's name or goal.
+pub(crate) struct QueueGlance {
+    pub queued: usize,
+    pub running: usize,
+    pub own_queued: usize,
+    pub own_running: usize,
+    pub working: bool,
+    pub stopping: bool,
+}
+
+pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    queue::glance(&db, project).map(Some)
+}
+
+/// Ask the queue to stop. `false` when nothing was working.
+pub(crate) fn stop_queue() -> Result<bool> {
+    let Some(mut db) = session_ledger()? else {
+        return Ok(false);
+    };
+    let now = queue::glance(&db, 0)?;
+    if !now.working && now.running == 0 {
+        return Ok(false);
+    }
+    queue::stop(&mut db, &mut |_| {})?;
+    Ok(true)
 }
 
 /// A private session's stop request for one run of one project. `false` when
@@ -1152,6 +1254,8 @@ mod tests {
             step: 3,
             criteria: None,
             criteria_digest: String::new(),
+            branch: String::new(),
+            delivered: None,
             table: vec![],
             journal: vec![],
             created: 0,
@@ -1180,6 +1284,7 @@ mod tests {
             attempt: 2,
             attempts: 3,
             feedback: vec![],
+            bounds: Default::default(),
         }));
         assert_eq!(
             said(waiting),

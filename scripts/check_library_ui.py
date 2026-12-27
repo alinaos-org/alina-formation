@@ -6,7 +6,7 @@ from time import sleep
 
 import check_local
 import check_native
-from bench import HOSTS, display, host_env, process
+from bench import display, example, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_local_ui import OUT
 
@@ -64,7 +64,7 @@ def run():
         process(["formation-test-pointer"], env, log),
     ):
         env = host_env(env, "gpui", Path.home() / "profile")
-        with process(HOSTS["gpui"], env, log) as proc:
+        with process(example(), env, log) as proc:
             p = check_native.Walkthrough(env, "gpui", proc)
             p.ready()
 

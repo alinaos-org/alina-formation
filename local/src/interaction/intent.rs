@@ -42,6 +42,9 @@ fn recognize(text: String) -> Answer<Intent> {
         "run status" | "development status" => RunStatus,
         "stop the run" | "stop development" => StopRun,
         "resume the run" | "resume development" => ResumeRun,
+        "put the run on a branch" | "deliver the run" => DeliverRun,
+        "queue status" => QueueStatus,
+        "stop the queue" => StopQueue,
         _ => {
             if let Some(name) = command.strip_prefix("read goal named ") {
                 return Ok(GoalNamed {
@@ -137,9 +140,10 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         intent
     };
     match &action {
-        Status | Project | Goal | Verify | Feedback | LastChange | StopReading | RunStatus => {}
+        Status | Project | Goal | Verify | Feedback | LastChange | StopReading | RunStatus
+        | QueueStatus => {}
         // Resuming continues work in a project, so it takes the widest grant.
-        Projects { .. } | Create { .. } | Open { .. } | Rename { .. } | ResumeRun
+        Projects { .. } | Create { .. } | Open { .. } | Rename { .. } | ResumeRun | DeliverRun
             if access != Access::Projects =>
         {
             return Err(Reason::Denied);
@@ -229,6 +233,10 @@ mod tests {
             ("stop development", Intent::StopRun),
             ("Resume the run!", Intent::ResumeRun),
             ("RESUME DEVELOPMENT", Intent::ResumeRun),
+            ("Put the run on a branch.", Intent::DeliverRun),
+            ("deliver the run", Intent::DeliverRun),
+            ("Queue status?", Intent::QueueStatus),
+            ("stop the queue", Intent::StopQueue),
         ] {
             assert!(matches!(hear(text), Ok(heard) if heard == intent), "{text}");
         }
@@ -254,6 +262,11 @@ mod tests {
             "approve the run",
             "reply to the run",
             "discard the run",
+            "start the queue",
+            "add to the queue",
+            "queue",
+            "merge the run",
+            "push the run",
         ] {
             assert!(hear(text).is_err(), "{text}");
         }
@@ -265,6 +278,11 @@ mod tests {
             (Intent::ResumeRun, Inspect, false),
             (Intent::ResumeRun, Goals, false),
             (Intent::ResumeRun, Projects, true),
+            (Intent::DeliverRun, Goals, false),
+            (Intent::DeliverRun, Projects, true),
+            (Intent::QueueStatus, Inspect, true),
+            (Intent::StopQueue, Inspect, false),
+            (Intent::StopQueue, Goals, true),
         ] {
             let answer = validate(intent, access);
             assert_eq!(answer.is_ok(), allowed);
