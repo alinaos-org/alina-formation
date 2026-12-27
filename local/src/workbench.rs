@@ -7,6 +7,7 @@ mod beside;
 mod consult;
 mod cycle;
 mod gitbox;
+mod notice;
 mod outside;
 mod parts;
 mod queue;
@@ -142,6 +143,10 @@ const MIGRATIONS: &[&str] = &[
         project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
         at INTEGER NOT NULL) STRICT;
     PRAGMA user_version=8;",
+    // Whether the owner wants a notice when queued work is done.
+    "
+    ALTER TABLE queue_policy ADD COLUMN tell INTEGER NOT NULL DEFAULT 0 CHECK(tell IN (0,1));
+    PRAGMA user_version=9;",
 ];
 
 fn now() -> i64 {
@@ -1089,6 +1094,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             background::set(on)?;
             queue::list(&db)
         }
+        Action::SetNotice { on } => queue::tell(&db, on),
         Action::Attend => queue::attend(&mut db, emit),
         Action::Accounts => meter::accounts(),
         Action::Scorecard { project } => {

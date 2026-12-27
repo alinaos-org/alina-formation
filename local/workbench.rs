@@ -390,6 +390,11 @@ pub enum Action {
     SetBackground {
         on: bool,
     },
+    /// Show one notice on this desktop when queued work is done, or stop
+    /// that. Turning it on shows one now.
+    SetNotice {
+        on: bool,
+    },
     /// What the service manager asks for. It queues repeated work that is due
     /// and goes on with what the owner started. Usually it finds nothing.
     Attend,
@@ -518,6 +523,9 @@ pub struct QueuePolicy {
     pub revision: i64,
     pub paused: bool,
     pub slots: u32,
+    /// A notice on the desktop when queued work is done.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tell: bool,
 }
 
 /// When work repeats: every so many days at a time on this computer's clock.

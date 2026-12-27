@@ -297,6 +297,7 @@ enum Tap {
     Spoken,
     Daily,
     Background,
+    Notice,
 }
 
 struct Panel {
@@ -933,7 +934,8 @@ impl Panel {
                 | Tap::RepeatNow(_)
                 | Tap::Spoken
                 | Tap::Daily
-                | Tap::Background,
+                | Tap::Background
+                | Tap::Notice,
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
@@ -1028,6 +1030,7 @@ impl Panel {
                 "j" if self.run.is_none() && k.modifiers.shift => Tap::WorkQueue,
                 "j" if self.run.is_none() => Tap::Lines,
                 "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
+                "t" if self.run.is_none() && k.modifiers.shift => Tap::Notice,
                 "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,

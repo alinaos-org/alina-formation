@@ -16,11 +16,7 @@ const SERVICE: &str = "formation-queue.service";
 const TIMER: &str = "formation-queue.timer";
 const MARK: &str =
     "# Written by Formation. Turn it off in the queue, or with the background request.";
-const MANAGER: &[&str] = &[
-    "/run/current-system/sw/bin/systemctl",
-    "/usr/bin/systemctl",
-    "/bin/systemctl",
-];
+const PROGRAMS: &[&str] = &["/run/current-system/sw/bin", "/usr/bin", "/bin"];
 /// A check names a folder here. Units are then written to it and the service
 /// manager is never asked, only noted, so a check cannot install anything.
 const SYNTHETIC: &str = "FORMATION_SYNTHETIC_SERVICES";
@@ -38,29 +34,42 @@ fn folder() -> Result<PathBuf> {
 }
 
 fn manager(args: &[&str]) -> Result<()> {
+    let refused = "This computer's service manager refused. Nothing runs in the background.";
+    tell("systemctl", &[&["--user"], args].concat(), refused)
+}
+
+/// One call to the owner's desktop session.
+pub(super) fn desktop(args: &[&str]) -> Result<()> {
+    tell("busctl", args, "This desktop did not answer.")
+}
+
+fn tell(name: &str, args: &[&str], refused: &str) -> Result<()> {
     if let Some(dir) = env::var_os(SYNTHETIC) {
         let mut log = fs::File::options()
             .append(true)
             .create(true)
             .open(PathBuf::from(dir).join("asked"))?;
+        // The service manager's own calls are noted without its switch.
+        let args = args.strip_prefix(&["--user"]).unwrap_or(args);
         writeln!(log, "{}", args.join(" "))?;
         return Ok(());
     }
-    let program = MANAGER
+    let program = PROGRAMS
         .iter()
-        .find(|p| Path::new(p).exists())
+        .map(|p| Path::new(p).join(name))
+        .find(|p| p.exists())
         .ok_or("This computer has no service manager Formation can use.")?;
+    // SAFETY: a plain system call that cannot fail.
+    let uid = unsafe { libc::getuid() };
     let done = Command::new(program)
-        .arg("--user")
+        .env("XDG_RUNTIME_DIR", format!("/run/user/{uid}"))
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()?;
     if !done.success() {
-        return Err(
-            "This computer's service manager refused. Nothing runs in the background.".into(),
-        );
+        return Err(refused.into());
     }
     Ok(())
 }

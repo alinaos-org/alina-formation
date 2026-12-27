@@ -4,6 +4,23 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## A notice when queued work is done · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 9](https://github.com/alinaos-org/alina-formation/pull/9) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **One desktop notice when the queue has nothing left to do.** It says how many results are ready, how many runs need the owner and how many ended without a result. It never names a goal or a project. It is off until the owner presses Ctrl+Shift+T in the queue, which shows one at once. [ADR 084](docs/adr/084-going-on-alone.md).
+* **The workbench ledger is now version 9.** An older Formation will not open it.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 145, desktop 65, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
+| The real call, by hand on a private message bus | A small listener received the notice. The first try failed because `busctl` took its last value for an option, which is fixed. With no listener, it stays off and says so |
+| Live calls | None |
+
+**Not done.** The suite records the call and does not make it. No notice has been seen on a real desktop.
+
 ## Go through a night's results by voice or glasses · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 8](https://github.com/alinaos-org/alina-formation/pull/8) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.

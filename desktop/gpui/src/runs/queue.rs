@@ -257,6 +257,11 @@ impl Panel {
                     false,
                 );
             }
+            Tap::Notice if self.lines.open => {
+                if let Some(p) = self.lines.policy {
+                    self.ask(wb::Action::SetNotice { on: !p.tell }, false);
+                }
+            }
             Tap::Dequeue(i) => {
                 if let Some(item) = self.lines.items.get(i) {
                     self.ask(wb::Action::Dequeue { item: item.id }, false);
@@ -480,6 +485,27 @@ impl Panel {
             )
             .aria_keyshortcuts("Control+Shift+H"),
         );
+        if let Some(p) = self.lines.policy {
+            controls = controls.child(
+                button(
+                    cx,
+                    "queue-notice",
+                    if p.tell {
+                        "Tell me when it is done: on   Ctrl Shift T"
+                    } else {
+                        "Tell me when it is done: off   Ctrl Shift T"
+                    },
+                    Tap::Notice,
+                    p.tell,
+                )
+                .aria_label(if p.tell {
+                    "Tell me when it is done: on. One notice on this desktop, with counts only"
+                } else {
+                    "Tell me when it is done: off. One notice on this desktop, with counts only"
+                })
+                .aria_keyshortcuts("Control+Shift+T"),
+            );
+        }
         let mut why = if on {
             "This computer looks every quarter of an hour, also with no window open and after a restart, while you are logged in. It goes on with the queue you started and with what repeats, and starts nothing else.".to_owned()
         } else {
