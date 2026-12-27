@@ -2001,6 +2001,32 @@ pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<Run
     view(db, id)
 }
 
+/// Verified changes of a project that are not on a branch, newest first.
+pub(super) fn finished(db: &Connection, project: i64) -> Result<Vec<String>> {
+    Ok(db
+        .prepare(
+            "SELECT id FROM runs WHERE project=? AND whole IS NULL AND state='verified'
+             AND json_extract(memo,'$.delivered') IS NULL ORDER BY updated DESC,id",
+        )?
+        .query_map([project], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+/// What a run's kept change is, for someone who cannot see it.
+pub(super) fn told(db: &Connection, id: &str) -> Result<super::Told> {
+    let run = load(db, id)?;
+    Ok(super::Told {
+        files: run.memo.kept.map_or(0, |k| k.files.len()),
+        accepted: run
+            .memo
+            .opinions
+            .into_iter()
+            .rfind(|o| o.attempt == run.attempt && o.verdict == Verdict::Accept)
+            .map(|o| o.by),
+        summary: run.memo.summary,
+    })
+}
+
 pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
     let run = load(db, id)?;
     let copy = space::load(db, &run.space)?;

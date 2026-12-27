@@ -14,6 +14,14 @@ Until now a private voice or glasses session could read, stop, resume, approve a
 * **It is an ordinary queued run after that.** It works in a private copy with the checks already granted, waits for power and memory, and stops with `Stop the queue`. Nothing reaches a branch until the owner asks.
 * **Starting one piece of work ends a stop.** Without this, an owner who said `Stop the queue` could not start anything until they were back at a screen. The card says so first. Work that a stop left in the queue waits for its owner.
 
+## Hearing the results (added 2026-12-27)
+
+A night can end with several finished changes, and a session could reach only the newest one.
+
+* **A list with numbers that stay.** `Results` numbers the verified changes that are not on a branch. The numbers belong to that session's list, so a change that finishes meanwhile never makes "result two" mean something else.
+* **The model's description may be heard.** Without it an owner cannot tell what they would keep. It is one short text, labeled as the model's own words, held to the same rule as a goal and never treated as an instruction. Source, patches, file contents and check output still never reach a card.
+* **One change for each confirmation.** `Put result two on a branch` opens the same review as before, with the goal and the branch name. There is no command that keeps them all.
+
 ## Alternatives
 
 * **Let the session choose the model and the limits.** More words to hear and confirm, and a misheard number could cost money.

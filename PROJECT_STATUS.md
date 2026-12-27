@@ -4,6 +4,25 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Go through a night's results by voice or glasses · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 8](https://github.com/alinaos-org/alina-formation/pull/8) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **`Results` lists the finished changes** that are not on a branch, numbered. The numbers stay the same while more work finishes. Until now a session reached only the newest one.
+* **`Read result two` says what one does:** its goal, the model's own description, how many files it touches, the checks before and after, and who accepted it. For work Formation found itself, it reads each improvement.
+* **`Put result two on a branch` keeps exactly that one,** after the same confirmation as before. [Commands](docs/48-project-controls.md#development-runs), [ADR 085](docs/adr/085-new-goals-from-a-session.md#hearing-the-results-added-2026-12-27).
+* **`Queue status` says how many are waiting** to be looked at.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 144, desktop 65, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| Session controls with development runs | Passed. Three synthetic changes were finished, listed and read. The one chosen by number went on a branch while another finished |
+| `verify_phase_two.py`, every group, on the final package | SUITE4 |
+| Live calls | None |
+
+**Not done.** No microphone, physical glasses or wearer took part. The code of a change still needs a screen.
+
 ## Python projects with compiled packages · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 7](https://github.com/alinaos-org/alina-formation/pull/7) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -20,8 +39,6 @@ Branch `claude/project-thread-nfcelc`, after [pull request 7](https://github.com
 | Live calls | None. A model would not have shown more |
 
 **Not done.** Only NumPy was tried among real packages. Compiled Node.js packages are not covered.
-
-**Next.** Hear what each finished change does in a private session, before putting it on a branch.
 
 ## New goals from voice and glasses · 2026-12-27
 

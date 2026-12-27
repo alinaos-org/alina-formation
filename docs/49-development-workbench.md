@@ -385,6 +385,7 @@ Add several improvements, in one project or many, then start the queue once. [AD
 * In the queue, press **Ctrl+Shift+N** to let your private voice and glasses sessions start new goals in the chosen project. It takes the models and the required checks chosen on the page at that moment. Choose how many goals a day next to it.
 * In a [private session](48-project-controls.md#development-runs) with the grant to manage projects, say or type `Start work on`, then the goal. You hear the goal, the models and the limits. It starts only after you confirm.
 * Ask for `Run status` to hear how far it is, and say `Put the run on a branch` once it is verified.
+* When there are several, say `Results` to hear what is finished, `Read result two` to hear what one does and `Put result two on a branch` to keep it.
 * If you had said `Stop the queue`, starting a goal ends that stop, and the card says so.
 
 ```json

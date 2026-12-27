@@ -294,6 +294,7 @@ pub(super) fn glance(db: &Connection, project: i64) -> Result<super::QueueGlance
         } else {
             0
         },
+        own_finished: super::cycle::finished(db, project)?.len(),
     })
 }
 

@@ -143,6 +143,19 @@ pub enum Intent {
     /// Propose putting that run's verified change on a new branch in its
     /// linked repository. Only the host can confirm it.
     DeliverRun,
+    /// Verified changes of this project that are not on a branch yet.
+    Results {
+        page: u8,
+    },
+    /// Read one of them, by its number in the list this session was shown.
+    ReadResult {
+        number: u8,
+    },
+    /// Propose putting one of them on a new branch. Only the host can
+    /// confirm it.
+    DeliverResult {
+        number: u8,
+    },
     /// Propose starting the parts a run suggested for its goal, as they
     /// stand. Only the host can confirm it.
     ApproveParts,

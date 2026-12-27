@@ -1209,6 +1209,17 @@ pub(crate) struct Glance {
     pub say: String,
     /// When the run last changed, in UTC.
     pub changed: String,
+    pub told: Told,
+}
+
+/// What is known of a run's change without reading the change itself.
+#[derive(Default)]
+pub(crate) struct Told {
+    /// In the words of whoever proposed it.
+    pub summary: String,
+    pub files: usize,
+    /// Who accepted it in review, if anyone had to.
+    pub accepted: Option<String>,
 }
 
 /// The ledger for a private session. A profile that never linked a
@@ -1261,10 +1272,23 @@ pub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> 
         r.get(0)
     })?;
     Ok(Some(Glance {
+        told: cycle::told(&db, &id)?,
         run: *run,
         say,
         changed,
     }))
+}
+
+/// A project's verified changes that are not on a branch: how many there are
+/// and the newest of them.
+pub(crate) fn finished(project: i64, most: usize) -> Result<(usize, Vec<String>)> {
+    let Some(db) = session_ledger()? else {
+        return Ok((0, vec![]));
+    };
+    let mut all = cycle::finished(&db, project)?;
+    let count = all.len();
+    all.truncate(most);
+    Ok((count, all))
 }
 
 /// The queue as a private session may see it: counts, and no other
@@ -1278,6 +1302,8 @@ pub(crate) struct QueueGlance {
     pub stopping: bool,
     /// This project's repeated work, counted only when it can start.
     pub own_repeats: usize,
+    /// This project's verified changes that are not on a branch.
+    pub own_finished: usize,
 }
 
 pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {

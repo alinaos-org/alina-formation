@@ -22,6 +22,7 @@ enum Item {
     Stop(stop::Target),
     Run(runs::Control),
     Queue { stop: bool },
+    Results { page: u8 },
     Repeat,
     Work(String),
 }
@@ -44,6 +45,9 @@ struct Session {
     expires: u64,
     maximum: u64,
     displayed_until: Option<u64>,
+    /// The finished changes this session numbered, so that a new one never
+    /// changes which one "result two" is.
+    results: runs::Listed,
 }
 
 fn now() -> Answer<u64> {
@@ -86,6 +90,7 @@ impl Session {
             expires: start + idle,
             maximum: start + LIFE_SECONDS * 1000,
             displayed_until: None,
+            results: runs::Listed::default(),
         })
     }
     fn clear(&mut self) {
@@ -121,6 +126,13 @@ impl Session {
             Intent::ResumeRun => Item::Run(runs::Control::new(runs::Kind::Resume)),
             Intent::DeliverRun => Item::Run(runs::Control::new(runs::Kind::Deliver)),
             Intent::ApproveParts => Item::Run(runs::Control::new(runs::Kind::Approve)),
+            Intent::ReadResult { number } => {
+                Item::Run(runs::Control::numbered(runs::Kind::Read, number))
+            }
+            Intent::DeliverResult { number } => {
+                Item::Run(runs::Control::numbered(runs::Kind::Deliver, number))
+            }
+            Intent::Results { page } => Item::Results { page },
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
@@ -178,10 +190,18 @@ impl Session {
                             note:"Only this stream. Remote shutdown and final usage remain unconfirmed.".into()},Some("stop".into()))
                     }
                     Item::Run(control) => {
-                        let Some(shown) = control.present(self.library.target()?)? else {
+                        let Some(shown) = control.present(
+                            self.library.target()?,
+                            &mut self.results,
+                            self.access == Access::Projects,
+                        )?
+                        else {
                             return Ok(Reply::NoRun);
                         };
                         shown
+                    }
+                    Item::Results { page } => {
+                        (self.results.show(self.library.target()?, *page)?, None)
                     }
                     Item::Queue { stop } => {
                         let Some(shown) = runs::queue(self.library.target()?, *stop)? else {
@@ -245,6 +265,8 @@ impl Session {
                     Item::Work(goal) => {
                         runs::work_now(self.library.target()?, goal, &reviewed.binding, guard)
                     }
+                    // A list asks for nothing, so there is nothing to confirm.
+                    Item::Results { .. } => Err(Reason::Stale),
                     Item::Queue { .. } => {
                         self.library.target()?;
                         guard()?;

@@ -313,7 +313,7 @@ impl Panel {
                         "Resume requested. Ask for the run status to see how far it gets."
                     }
                     Reply::DeliverRequested => {
-                        "Branch requested. Ask for the run status to see its name."
+                        "Branch requested. Ask for the run status, or read the result again, to see its name."
                     }
                     Reply::ApproveRequested => {
                         "Parts approved. Ask for the run status to see the first one start."
@@ -471,7 +471,13 @@ impl Panel {
                 let description = match &intent {
                     Intent::Choose { number } => format!("Choose goal {number}"),
                     Intent::Open { name } => format!("Open project {name}"),
-                    Intent::Projects { .. } | Intent::Goals { .. } => String::new(),
+                    Intent::ReadResult { number } => format!("Read result {number}"),
+                    Intent::DeliverResult { number } => {
+                        format!("Put result {number} on a branch")
+                    }
+                    Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. } => {
+                        String::new()
+                    }
                     _ => return Ok(()),
                 };
                 self.reset(cx);

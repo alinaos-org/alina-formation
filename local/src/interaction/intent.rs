@@ -45,6 +45,7 @@ fn recognize(text: String) -> Answer<Intent> {
         "put the run on a branch" | "deliver the run" => DeliverRun,
         "approve the parts" | "start the parts" => ApproveParts,
         "queue status" => QueueStatus,
+        "results" | "list results" | "what is finished" => Results { page: 1 },
         "stop the queue" => StopQueue,
         "start the repeated work" | "repeat the work now" => RepeatNow,
         _ => {
@@ -60,6 +61,20 @@ fn recognize(text: String) -> Answer<Intent> {
             }
             if let Some(s) = command.strip_prefix("goals page ") {
                 return Ok(Goals { page: number(s)? });
+            }
+            if let Some(s) = command.strip_prefix("results page ") {
+                return Ok(Results { page: number(s)? });
+            }
+            if let Some(s) = command.strip_prefix("read result ") {
+                return Ok(ReadResult { number: number(s)? });
+            }
+            let result = command.strip_prefix("deliver result ").or_else(|| {
+                command
+                    .strip_prefix("put result ")?
+                    .strip_suffix(" on a branch")
+            });
+            if let Some(s) = result {
+                return Ok(DeliverResult { number: number(s)? });
             }
             if let Some(s) = command.strip_prefix("read goal ") {
                 return Ok(GoalAt { number: number(s)? });
@@ -144,8 +159,17 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         intent
     };
     match &action {
-        Status | Project | Goal | Verify | Feedback | LastChange | StopReading | RunStatus
-        | QueueStatus => {}
+        Status
+        | Project
+        | Goal
+        | Verify
+        | Feedback
+        | LastChange
+        | StopReading
+        | RunStatus
+        | QueueStatus
+        | Results { .. }
+        | ReadResult { .. } => {}
         // Resuming continues work in a project, so it takes the widest grant.
         Projects { .. }
         | Create { .. }
@@ -153,6 +177,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | Rename { .. }
         | ResumeRun
         | DeliverRun
+        | DeliverResult { .. }
         | ApproveParts
         | RepeatNow
         | StartWork { .. }
@@ -166,7 +191,13 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
     match &action {
         Create { name } | Open { name } | Rename { name } => safe(name, 80)?,
         GoalNamed { name } | ChooseNamed { name } | StartWork { goal: name } => safe(name, 420)?,
-        Projects { page: 0 } | Goals { page: 0 } | Choose { number: 0 } | GoalAt { number: 0 } => {
+        Projects { page: 0 }
+        | Goals { page: 0 }
+        | Results { page: 0 }
+        | Choose { number: 0 }
+        | GoalAt { number: 0 }
+        | ReadResult { number: 0 }
+        | DeliverResult { number: 0 } => {
             return Err(Reason::Missing);
         }
         Add { outcome, verify } => {
@@ -248,6 +279,14 @@ mod tests {
             ("Put the run on a branch.", Intent::DeliverRun),
             ("deliver the run", Intent::DeliverRun),
             ("Approve the parts.", Intent::ApproveParts),
+            ("What is finished?", Intent::Results { page: 1 }),
+            ("results page two", Intent::Results { page: 2 }),
+            ("Read result three.", Intent::ReadResult { number: 3 }),
+            (
+                "Put result 2 on a branch.",
+                Intent::DeliverResult { number: 2 },
+            ),
+            ("deliver result one", Intent::DeliverResult { number: 1 }),
             ("Queue status?", Intent::QueueStatus),
             ("stop the queue", Intent::StopQueue),
             ("Start the repeated work.", Intent::RepeatNow),
@@ -291,6 +330,12 @@ mod tests {
             "add to the queue",
             "queue",
             "merge the run",
+            "merge result one",
+            "put result one on main",
+            "put results on a branch",
+            "deliver results",
+            "deliver result one and two",
+            "read result thirteen",
             "push the run",
         ] {
             assert!(hear(text).is_err(), "{text}");
@@ -305,6 +350,10 @@ mod tests {
             (Intent::ResumeRun, Projects, true),
             (Intent::DeliverRun, Goals, false),
             (Intent::DeliverRun, Projects, true),
+            (Intent::Results { page: 1 }, Inspect, true),
+            (Intent::ReadResult { number: 1 }, Inspect, true),
+            (Intent::DeliverResult { number: 1 }, Goals, false),
+            (Intent::DeliverResult { number: 1 }, Projects, true),
             (Intent::ApproveParts, Goals, false),
             (Intent::ApproveParts, Projects, true),
             (Intent::QueueStatus, Inspect, true),
