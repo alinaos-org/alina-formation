@@ -830,6 +830,8 @@ mod tests {
             criteria: None,
             criteria_digest: String::new(),
             table: Vec::new(),
+            branch: String::new(),
+            delivered: None,
             journal: Vec::new(),
             created: 0,
             updated: 0,

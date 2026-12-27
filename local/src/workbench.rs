@@ -535,12 +535,17 @@ fn say(view: &View) -> String {
                     run.stage.doing()
                 ),
                 (RunState::Verified, _) => format!(
-                    "is verified. {} of {} checks passed and the patch is preserved",
+                    "is verified. {} of {} checks passed and {}",
                     run.table
                         .iter()
                         .filter(|r| r.after == Some(Outcome::Passed))
                         .count(),
-                    run.table.len()
+                    run.table.len(),
+                    if run.delivered.is_some() {
+                        "the change is on its own branch in your repository"
+                    } else {
+                        "the patch is preserved"
+                    }
                 ),
                 (RunState::Unverified, _) => {
                     "ended with nothing verified. Its copy is back at the starting point".into()
@@ -893,6 +898,13 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Evidence { run } => Ok(View::Evidence {
             bundle: Box::new(cycle::evidence(&db, &run)?),
         }),
+        Action::Deliver {
+            run,
+            branch,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(cycle::deliver(&mut db, &run, &branch, confirmed, emit)?),
+        }),
         Action::Discard { run, confirmed } => {
             cycle::discard(&mut db, &run, confirmed)?;
             Ok(View::Discarded { run })
@@ -1152,6 +1164,8 @@ mod tests {
             step: 3,
             criteria: None,
             criteria_digest: String::new(),
+            branch: String::new(),
+            delivered: None,
             table: vec![],
             journal: vec![],
             created: 0,

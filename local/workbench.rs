@@ -252,6 +252,17 @@ pub enum Action {
     Evidence {
         run: String,
     },
+    /// Put a verified change on a new branch of the linked repository. Only a
+    /// trusted host sends this, after the owner confirmed. It adds one commit
+    /// and one branch. The checkout, its files and other branches stay as
+    /// they are.
+    Deliver {
+        run: String,
+        /// Empty for the name Formation suggests.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        branch: String,
+        confirmed: bool,
+    },
     Discard {
         run: String,
         confirmed: bool,
@@ -942,6 +953,12 @@ pub struct RunView {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub criteria_digest: String,
     pub table: Vec<Row>,
+    /// The branch name Formation suggests for a verified change.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub branch: String,
+    /// Where the owner put the verified change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivered: Option<Delivered>,
     pub journal: Vec<Step>,
     pub created: i64,
     pub updated: i64,
@@ -955,6 +972,14 @@ pub struct RunBrief {
     pub stage: Stage,
     pub simulated: bool,
     pub updated: i64,
+}
+
+/// A verified change on a branch of the linked repository.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Delivered {
+    pub branch: String,
+    pub commit: String,
+    pub at: i64,
 }
 
 /// A linked project and how many of its runs still need attention.
@@ -1494,6 +1519,44 @@ pub fn valid_path(path: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// A plain branch name. Git's own rules are narrower in places and are applied
+/// by Git when the branch is made.
+pub fn valid_branch(name: &str) -> bool {
+    (1..=100).contains(&name.len())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"/._-".contains(&c))
+        && name.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with(['.', '-'])
+                && !part.ends_with('.')
+                && !part.ends_with(".lock")
+                && !part.contains("..")
+        })
+        && name != "HEAD"
+}
+
+/// The suggested branch for a run: a few words of its goal and its own name.
+pub fn branch_for(goal: &str, run: &str) -> String {
+    let mut words = String::new();
+    for word in goal
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+    {
+        if words.len() + word.len() > 40 {
+            break;
+        }
+        if !words.is_empty() {
+            words.push('-');
+        }
+        words.push_str(&word.to_ascii_lowercase());
+    }
+    if words.is_empty() {
+        words.push_str("change");
+    }
+    format!("formation/{words}-{}", &run[..run.len().min(8)])
+}
+
 /// A folder filter for listings. Empty means the top of the copy.
 pub fn valid_folder(folder: &str) -> Result<(), &'static str> {
     if folder.is_empty() {
@@ -1907,6 +1970,30 @@ mod tests {
             parent: "a".repeat(40),
             summary: "Tighten the parser".into(),
             edits,
+        }
+    }
+
+    #[test]
+    fn branches_have_plain_names() {
+        let id = "0123456789abcdef0123456789abcdef";
+        for goal in [
+            "Add a triple function.",
+            "../../etc --force",
+            "\u{e9}\u{e9}",
+            &"long ".repeat(80),
+        ] {
+            let name = branch_for(goal, id);
+            assert!(valid_branch(&name) && name.len() < 64, "{name}");
+        }
+        assert_eq!(
+            branch_for("Add a triple function.", id),
+            "formation/add-a-triple-function-01234567"
+        );
+        for bad in [
+            "", "HEAD", "a b", "a..b", "/a", "a/", "a//b", "-a", "a/.b", "a.lock", "a~1", "a:b",
+            "a@{0}", "a.",
+        ] {
+            assert!(!valid_branch(bad), "{bad}");
         }
     }
 

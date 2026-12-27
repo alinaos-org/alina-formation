@@ -88,6 +88,7 @@ struct Memo {
     authors: Vec<Author>,
     attempts: Vec<Attempt>,
     kept: Option<Kept>,
+    delivered: Option<Delivered>,
     exchanges: Vec<Exchange>,
     /// Requests sent to a model. Counted before each one leaves.
     consults: u32,
@@ -291,6 +292,12 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         consults: run.memo.consults,
         asking,
         unconfirmed,
+        branch: if run.state == RunState::Verified {
+            branch_for(&run.goal, &run.id)
+        } else {
+            String::new()
+        },
+        delivered: run.memo.delivered,
         id: run.id,
         project: run.project,
         space: run.space,
@@ -1521,6 +1528,79 @@ pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<R
         }
     }
     drive(db, id, emit)?;
+    view(db, id)
+}
+
+/// Put a verified change on a new branch of the linked repository. The commit
+/// is made in the private copy, on top of the commit the run started from,
+/// and carries exactly the files the checks measured. Asking twice for the
+/// same branch changes nothing, so a lost worker is safe to repeat.
+pub(super) fn deliver(
+    db: &mut Connection,
+    id: &str,
+    branch: &str,
+    confirmed: bool,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    if !confirmed {
+        return Err("Confirm adding a branch to the linked repository.".into());
+    }
+    let mut run = load(db, id)?;
+    {
+        let Some(_driver) = drive_lock(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        run = load(db, id)?;
+        let (RunState::Verified, Some(kept)) = (run.state, run.memo.kept.clone()) else {
+            return Err("Only a verified change can be put on a branch.".into());
+        };
+        let suggested = branch_for(&run.goal, &run.id);
+        let branch = if branch.is_empty() {
+            &suggested
+        } else {
+            branch
+        };
+        if !valid_branch(branch) {
+            return Err("Name the branch with letters, digits, dots, dashes and slashes.".into());
+        }
+        if let Some(there) = &run.memo.delivered
+            && there.branch != branch
+        {
+            return Err("This change is already on a branch of the linked repository.".into());
+        }
+        let opinion = run
+            .memo
+            .opinions
+            .iter()
+            .rev()
+            .find(|o| o.attempt == run.attempt && o.verdict == Verdict::Accept)
+            .map_or("nobody".to_owned(), |o| o.by.clone());
+        let checks: Vec<&str> = run.memo.table.iter().map(|r| r.check.as_str()).collect();
+        let message = format!(
+            "{}\n\nGoal: {}\n\nProposed by {}. Reviewed by {opinion}.{}\nChecks passed by Formation: {}.\n\nFormation-Run: {}\nFormation-Patch: {}\n",
+            run.memo.summary,
+            run.goal,
+            run.memo.author,
+            if run.script.is_some() {
+                " Their replies are simulated."
+            } else {
+                ""
+            },
+            checks.join(", "),
+            run.id,
+            kept.sha256,
+        );
+        let commit = space::deliver(db, &run.space, &kept.head, branch, &message, run.created)?;
+        if run.memo.delivered.is_none() {
+            run.memo.delivered = Some(Delivered {
+                branch: branch.to_owned(),
+                commit,
+                at: now(),
+            });
+            let note = "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.";
+            save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
+        }
+    }
     view(db, id)
 }
 

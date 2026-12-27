@@ -631,6 +631,105 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
     })
 }
 
+/// Add one commit and one new branch to the linked repository: the files at
+/// `head`, on top of the commit this copy started from. Nothing that exists
+/// there is changed. The commit's dates come from the run, so repeating this
+/// names the same commit and finds the branch in place.
+pub(super) fn deliver(
+    db: &Connection,
+    id: &str,
+    head: &str,
+    branch: &str,
+    message: &str,
+    at: i64,
+) -> Result<String> {
+    const LARGE: &str = "The linked repository did not take this change. Export the patch instead.";
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let root: String = db.query_row(
+        "SELECT root FROM links WHERE project=?",
+        [space.project],
+        |r| r.get(0),
+    )?;
+    let root = PathBuf::from(root);
+    let wanted = format!("refs/heads/{branch}");
+    let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
+        .space(&dir)
+        .env(COPY)
+        .line()?;
+    let date = format!("{at} +0000");
+    // The copy borrows the source's objects for these two commands only.
+    let borrow = [
+        ("GIT_DIR", "/git"),
+        ("GIT_WORK_TREE", "/tree"),
+        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/source/objects"),
+        ("GIT_AUTHOR_DATE", date.as_str()),
+        ("GIT_COMMITTER_DATE", date.as_str()),
+    ];
+    let made = commit(
+        &Call::new(&["commit-tree", &tree, "-p", &space.base, "-F", "-"])
+            .source(&root)
+            .space(&dir)
+            .env(&borrow)
+            .input(message.as_bytes())
+            .line()
+            .map_err(
+                |_| "The linked repository no longer holds the commit this run started from.",
+            )?,
+    )?;
+    let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &wanted])
+        .source(&root)
+        .env(SOURCE)
+        .status()?;
+    if there {
+        return if String::from_utf8_lossy(&at).trim() == made {
+            Ok(made)
+        } else {
+            Err("The linked repository already has a branch with that name. Choose another.".into())
+        };
+    }
+    let pack = Call::new(&[
+        "pack-objects",
+        "--stdout",
+        "--revs",
+        "-q",
+        "--no-reuse-delta",
+    ])
+    .source(&root)
+    .space(&dir)
+    .env(&borrow)
+    .input(format!("{made}\n^{}\n", space.base).as_bytes())
+    .limit(64 * 1024 * 1024)
+    .seconds(120)
+    .run()
+    .map_err(|_| LARGE)?;
+    Call::new(&["unpack-objects", "-q", "--strict"])
+        .source(&root)
+        .adding()
+        .env(SOURCE)
+        .input(&pack)
+        .seconds(120)
+        .run()
+        .map_err(|_| LARGE)?;
+    // An all-zero old value makes Git refuse a branch that appeared since.
+    let none = "0".repeat(made.len());
+    Call::new(&["update-ref", "--no-deref", &wanted, &made, &none])
+        .source(&root)
+        .adding()
+        .env(SOURCE)
+        .run()
+        .map_err(|_| "Git refused that branch. Choose another name.")?;
+    let now = Call::new(&["rev-parse", "--verify", &format!("{wanted}^{{commit}}")])
+        .source(&root)
+        .env(SOURCE)
+        .line()?;
+    if now != made {
+        return Err("The new branch could not be confirmed. Look at it before you use it.".into());
+    }
+    Ok(made)
+}
+
 pub(super) fn files(db: &Connection, id: &str, folder: String, page: u32) -> Result<View> {
     valid_folder(&folder)?;
     let dir = dir(id)?;

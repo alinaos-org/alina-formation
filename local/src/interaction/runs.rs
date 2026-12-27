@@ -233,6 +233,8 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         step: 3,
         criteria: None,
         criteria_digest: String::new(),
+        branch: String::new(),
+        delivered: None,
         table: vec![],
         journal: vec![],
         created: 0,

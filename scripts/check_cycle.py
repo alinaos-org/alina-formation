@@ -395,6 +395,41 @@ def test(home):
     assert git(source, "rev-parse", "HEAD").strip() == first and git(source, "status", "--porcelain") == ""
     assert (source / "src/calc.py").read_text() == CALC and not (source / "tests/test_triple.py").exists()
 
+    # The owner can put the change on a new branch. It adds one commit whose
+    # parent is the run's starting commit. The checkout, its index, the
+    # current branch, configuration and hooks are not touched.
+    (source / "src/calc.py").write_text(CALC + "# unsaved work\n")
+    hook = source / ".git/hooks/reference-transaction"
+    hook.write_text(f"#!/bin/sh\ntouch {home}/hooked\n")
+    hook.chmod(0o755)
+    held = {n: (source / ".git" / n).read_bytes() for n in ("HEAD", "index", "config", "refs/heads/main")}
+    refuse(env, "Confirm adding a branch", action="deliver", run=done, confirmed=False)
+    for name in ("a..b", "-x", "HEAD", "a b"):
+        refuse(env, "Name the branch", action="deliver", run=done, branch=name, confirmed=True)
+    refuse(env, "already has a branch", action="deliver", run=done, branch="main", confirmed=True)
+    refuse(env, "Choose another name", action="deliver", run=done, branch="main/below", confirmed=True)
+    assert view["branch"] == "formation/add-a-triple-function-that-returns-three-" + done[:8], view["branch"]
+    put, stages, say = call(env, action="deliver", run=done, confirmed=True)
+    sent = put["delivered"]
+    assert sent["branch"] == view["branch"] and "on its own branch" in say and len(stages) == 1, (sent, say)
+    assert git(source, "rev-parse", sent["branch"], sent["branch"] + "^").split() == [sent["commit"], first]
+    assert git(source, "show", sent["branch"] + ":src/calc.py") == GOOD
+    message = git(source, "log", "-1", "--format=%B", sent["branch"])
+    assert message.startswith("Add triple\n") and "simulated" in message and done in message, message
+    git(source, "fsck", "--strict")
+    assert held == {n: (source / ".git" / n).read_bytes() for n in held}, "the checkout's own state changed"
+    assert not (home / "hooked").exists(), "a hook ran"
+    assert (source / "src/calc.py").read_text() == CALC + "# unsaved work\n"
+    # Repeating it, as after a lost worker, changes nothing. A second name is refused.
+    again, stages, _ = call(env, action="deliver", run=done, confirmed=True)
+    assert again["delivered"] == sent and stages == [], (again["delivered"], stages)
+    refuse(env, "already on a branch", action="deliver", run=done, branch="other", confirmed=True)
+    hook.unlink()
+    (source / "src/calc.py").write_text(CALC)
+    git(source, "merge", "-q", "--ff-only", sent["branch"])
+    git(source, "reset", "-q", "--hard", first)
+    git(source, "branch", "-q", "-D", sent["branch"])
+
     # A finished run cannot be resumed, and only the run moves its copy.
     refuse(env, "has finished", action="resume", run=done)
     space = view["space"]
@@ -567,6 +602,7 @@ def test(home):
     assert [(r["check"], r["after"]) for r in view["table"]] == [("unit", "passed"), ("soak", "passed")], view["table"]
     request = view["ask"]
     assert request["ask"] == "review" and request["author"] == "model: builder", request
+    refuse(env, "Only a verified change", action="deliver", run=live, confirmed=True)
     assert "return 3 * n" in request["patch"] and "test_triple" in request["patch"], request["patch"]
     step = view["step"]
 

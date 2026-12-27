@@ -23,6 +23,9 @@ const SLOW: &str = "A helper took too long or produced too much output for the w
 pub(super) struct Call<'a> {
     /// Checkout root. Mounted as a read-only object store at /source.
     pub source: Option<&'a Path>,
+    /// Let this one command add objects and refs to the checkout. Its HEAD,
+    /// index, configuration and files stay out of reach.
+    pub add: bool,
     /// Private copy. Its `git` and `tree` folders appear at /git and /tree.
     pub space: Option<&'a Path>,
     pub args: &'a [&'a str],
@@ -36,6 +39,7 @@ impl<'a> Call<'a> {
     pub fn new(args: &'a [&'a str]) -> Self {
         Self {
             source: None,
+            add: false,
             space: None,
             args,
             env: &[],
@@ -46,6 +50,10 @@ impl<'a> Call<'a> {
     }
     pub fn source(mut self, root: &'a Path) -> Self {
         self.source = Some(root);
+        self
+    }
+    pub fn adding(mut self) -> Self {
+        self.add = true;
         self
     }
     pub fn space(mut self, dir: &'a Path) -> Self {
@@ -160,7 +168,11 @@ fn git(call: Call<'_>) -> Result<(bool, Vec<u8>)> {
             }
             let f = source::pinned(&path, dir).map_err(|_| UNAVAILABLE)?;
             cmd.args([
-                "--ro-bind-fd",
+                if call.add && dir {
+                    "--bind-fd"
+                } else {
+                    "--ro-bind-fd"
+                },
                 &f.as_raw_fd().to_string(),
                 &format!("/source/{key}"),
             ]);
