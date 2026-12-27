@@ -1075,6 +1075,7 @@ mod tests {
             criteria: None,
             criteria_digest: String::new(),
             table: Vec::new(),
+            beside: Vec::new(),
             branch: String::new(),
             delivered: None,
             journal: Vec::new(),
@@ -1132,6 +1133,7 @@ mod tests {
             }),
             patch: String::new(),
             results: vec![],
+            beside: vec![],
             author: author.into(),
         };
         // Nobody is asked for a review until the owner names a reviewer.

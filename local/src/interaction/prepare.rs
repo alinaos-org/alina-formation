@@ -459,6 +459,17 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             }
             fields.push(part("Checks", &checks));
         }
+        // By number only. A check's name and output stay on the screen.
+        let worse = run.beside.iter().filter(|a| a.worse()).count();
+        if worse > 0 {
+            fields.push(part(
+                "Outside the criteria",
+                &format!(
+                    "{worse} other {} may be worse than before.",
+                    if worse == 1 { "check" } else { "checks" }
+                ),
+            ));
+        }
         if run.simulated {
             fields.push(part("Replies", "Simulated from a recorded script"));
         }
@@ -583,6 +594,7 @@ mod tests {
             criteria: Box::new(criteria),
             patch: "diff --git a/src/secret.rs b/src/secret.rs\n+SECRET line\n".into(),
             results: vec![],
+            beside: vec![],
             author: "model: SECRET builder".into(),
         }));
         stopped.journal = vec![Step {

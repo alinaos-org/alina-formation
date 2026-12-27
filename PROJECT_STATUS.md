@@ -4,6 +4,26 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Checks outside the criteria · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 4](https://github.com/alinaos-org/alina-formation/pull/4) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+
+* **A run shows when a change may have made another check worse.** The criteria can leave out a granted check, for example one that already fails. Formation now runs it again after the change and shows only what is new. The owner sees it in the window, hears it in the status and finds it in the evidence. The reviewer sees it too. It never decides the result. [ADR 082](docs/adr/082-checks-outside-criteria.md).
+* **This also covers a passing check that the criteria did not name.** Before, a change could break one in an ordinary run and nobody was told.
+* **A model is told why its last reply was lost** when it was cut off or was not one JSON answer. The evidence keeps the reason.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 132, desktop 64, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| `verify_phase_two.py`, every group, on the final package | 117 passed, 0 failed, with up to three groups side by side |
+| Live runs, Claude Code subscription | 2 of 2 verified, and both passed a hidden test. In one, the format check showed 22 new lines, the reviewer rejected the change, and the next one added none. [Record](docs/benchmarks/2026-12-27/live-checks-outside-criteria.json) |
+| Live usage | Claude Sonnet 5.6, 15 requests, 740,998 input and 52,795 output tokens. Claude Haiku 5.5, 6 requests, 93,239 and 14,295. Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** The comparison is of text, so a changed line can look new, and a tool that stops at its first failing file can hide a new fault. Telling a model that its reply was cut off has only been checked with a synthetic client. No live run used a Python or Node.js project from outside. Nobody has looked at the new part of the window on real hardware.
+
+**Next.** Let the owner name checks that must pass whatever the criteria say.
+
 ## Projects Formation had not seen · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 3](https://github.com/alinaos-org/alina-formation/pull/3) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
@@ -656,6 +676,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [079 Run queue](docs/adr/079-run-queue.md) | Implemented in Linux preview | Projects take turns and wait for room. Starting the queue is the approval. Never repeat an uncertain request. |
 | [080 Delivery and setup](docs/adr/080-delivery-and-setup.md) | Implemented in Linux preview | One new branch after confirmation. Outside packages copied from this computer. Opens on real work |
 | [081 Split goals](docs/adr/081-split-goals.md) | Implemented in Linux preview | The owner approves the parts. Each is a run on top of the last. The whole is checked and reviewed once more |
+| [082 Checks outside the criteria](docs/adr/082-checks-outside-criteria.md) | Implemented in Linux preview | Left-out checks run again after a change and show what is new. They inform and never decide |
 
 ## Resume here
 

@@ -112,7 +112,7 @@ struct Reader {
     finished: Option<std::result::Result<(), &'static str>>,
 }
 
-const CAPPED: &str = "The answer reached the output limit before it was complete.";
+pub(crate) const CAPPED: &str = "The answer reached the output limit before it was complete.";
 const DECLINED: &str = "The provider did not complete the answer.";
 
 impl Reader {

@@ -437,14 +437,21 @@ fn open(db: &mut Connection, run: &Run, at: usize) -> Result<()> {
         )
     } else {
         let before = cycle::load(db, &pieces[at - 1].run)?.memo;
-        let seen = before.table.iter().filter_map(|r| {
+        let inside = before.table.iter().filter_map(|r| {
             Some(Rehearsed {
                 check: r.check.clone(),
                 outcome: r.after?,
                 result: r.after_result?,
             })
         });
-        (seen.collect(), before.runner_digest)
+        let outside = before.beside.iter().filter_map(|a| {
+            Some(Rehearsed {
+                check: a.check.clone(),
+                outcome: a.after,
+                result: a.after_result?,
+            })
+        });
+        (inside.chain(outside).collect(), before.runner_digest)
     };
     let memo = Memo {
         context,

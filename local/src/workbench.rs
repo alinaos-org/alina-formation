@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod beside;
 mod consult;
 mod cycle;
 mod gitbox;
@@ -486,7 +487,7 @@ fn stands(run: &RunView) -> String {
             run.stage.doing()
         ),
         (RunState::Verified, _) => format!(
-            "is verified. {} of {} checks passed and {}",
+            "is verified. {} of {} checks passed and {}{}",
             run.table
                 .iter()
                 .filter(|r| r.after == Some(Outcome::Passed))
@@ -496,6 +497,11 @@ fn stands(run: &RunView) -> String {
                 "the change is on its own branch in your repository"
             } else {
                 "the patch is preserved"
+            },
+            match run.beside.iter().filter(|a| a.worse()).count() {
+                0 => String::new(),
+                1 => ". 1 check outside the criteria may be worse than before".into(),
+                n => format!(". {n} checks outside the criteria may be worse than before"),
             }
         ),
         (RunState::Unverified, _) => {
@@ -1298,6 +1304,7 @@ mod tests {
             branch: String::new(),
             delivered: None,
             table: vec![],
+            beside: vec![],
             journal: vec![],
             parts: vec![],
             current: None,

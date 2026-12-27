@@ -806,6 +806,66 @@ def test(home):
     for extra in (swapped, tried, broken, insisted):
         ask(env, action="discard", run=extra, confirmed=True)
 
+    # ---- Granted checks outside the criteria are run again after the change.
+    # One that already failed shows only what is new, and none of them decides.
+    style = """
+import ast, pathlib, sys
+bad = 0
+for path in sorted(pathlib.Path("src").glob("*.py")):
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.FunctionDef) and not ast.get_docstring(node):
+            bad += 1
+            print(f"{path}:{node.lineno}: {node.name} has no docstring")
+print(f"{bad} problems")
+sys.exit(bad > 0)
+"""
+    small = """
+import pathlib, sys
+sys.exit(len(pathlib.Path("src/calc.py").read_text().splitlines()) > 8)
+"""
+    extra = [
+        {"name": name, "argv": ["python3", "-B", "-c", text], "limits": limits()}
+        for name, text in (("style", style), ("small", small))
+    ]
+    quick = [c for c in runner["checks"] if c["name"] != "soak"]
+    ask(env, action="save_runner", project=project, previous=7, runner={**runner, "checks": quick + extra})
+    # Lines above the old fault move it. That is not a new fault.
+    documented = "# Sums.\n" + CALC + '\n\ndef triple(n):\n    """Three times n."""\n    return 3 * n\n'
+    plain = "# Sums.\n\n\n" + CALC + "\n\ndef triple(n):\n    return 3 * n\n"
+    opening = [("script: scout", EVIDENCE), ("script: planner", TRIPLE)]
+    view, said = scripted_run(
+        {"rehearse": True, "review": "off"}, *opening, ("script: builder", change(documented))
+    )
+    asides = {a["check"]: a for a in view["beside"]}
+    assert view["state"] == "verified" and set(asides) == {"style", "small"}, view
+    assert (asides["style"]["before"], asides["style"]["after"]) == ("failed", "failed"), asides
+    assert "added" not in asides["style"] and "partial" not in asides["style"], asides
+    assert "Outside the criteria, check style still fails as it did before the change." in said, said
+    assert "Outside the criteria, check small passed." in said, said
+    same = view["id"]
+    # A rejected change goes back with the new lines. Only then are they sent.
+    view, said = scripted_run(
+        {"rehearse": True, "review": "required"}, *opening, ("script: builder", change(plain))
+    )
+    assert view["state"] == "waiting" and view["ask"]["ask"] == "review", view
+    shown = {a["check"]: a for a in view["ask"]["beside"]}
+    assert shown["style"]["added"] == ["src/calc.py:8: triple has no docstring"], shown
+    assert (shown["small"]["before"], shown["small"]["after"]) == ("passed", "failed"), shown
+    assert "after_result" not in shown["style"], shown
+    view, _, _ = reply(env, view["id"], view["step"], "Matt", answer="review", verdict="reject", findings=["Add a docstring."])
+    assert view["ask"]["ask"] == "change" and "beside" not in view, view
+    lessons = [(f["kind"], f["name"], f.get("output", "")) for f in view["ask"]["feedback"]]
+    assert lessons[0][0] == "review" and ("beside", "style", "src/calc.py:8: triple has no docstring") in lessons, lessons
+    view, _, _ = reply(env, view["id"], view["step"], "Ada", **change(plain, "Add triple again"))
+    view, _, say = reply(env, view["id"], view["step"], "Matt", answer="review", verdict="accept", findings=[])
+    assert view["state"] == "verified" and "2 checks outside the criteria may be worse than before" in say, say
+    bundle = ask(env, action="evidence", run=view["id"])["bundle"]
+    kept = {r["id"] for r in bundle["results"]}
+    assert {a["after_result"] for a in bundle["beside"]} | {a["before_result"] for a in bundle["beside"]} <= kept, bundle["beside"]
+    assert ask(env, action="save_runner", project=project, previous=8, runner=runner)["digest"] == grant["digest"]
+    for extra_run in (same, view["id"]):
+        ask(env, action="discard", run=extra_run, confirmed=True)
+
     # ---- The list, removal and the ledger.
     linked, _, say = call(env, action="projects")
     assert linked["kind"] == "projects" and [p["project"] for p in linked["projects"]] == [project], linked

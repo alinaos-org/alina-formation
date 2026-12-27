@@ -36,6 +36,27 @@ const EDITS: &str = "EDITS
 Name each path in one edit only. Each `find` must occur exactly once in the file, counting line breaks and spaces, so include enough of the lines around it. Parts apply in order.
 ";
 
+const NOT_JSON: &str = "It was not one JSON answer.";
+
+/// What to tell whoever answers a request again, when Formation knows why the
+/// last reply to it was lost. Fixed text, so nothing a model or a project
+/// wrote reaches the rules.
+fn again(last: &str) -> &'static str {
+    match last {
+        api::CAPPED => {
+            "LAST TIME
+An earlier reply to this same request reached the output limit, was cut off and was lost whole. Think briefly and answer much shorter. In an edit, use `replace` with the smallest passages that work, and write a whole file only when it is new and short.
+"
+        }
+        NOT_JSON => {
+            "LAST TIME
+An earlier reply to this same request was not one JSON answer in the shape above, so it was lost whole. Reply with that object alone and add no other fields.
+"
+        }
+        _ => "",
+    }
+}
+
 enum Route<'a> {
     /// The owner's signed-in client.
     Subscription(Origin, &'a str),
@@ -102,7 +123,7 @@ SHAPE
         ),
         Ask::Approve { .. } | Ask::Part { .. } => String::new(),
         Ask::Review { .. } => "TASK
-Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
+Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. `beside`, when present, lists checks outside the criteria that may be worse than before the change. `added` holds lines they printed only after it, and numbers in them were ignored. Judge from the patch whether it caused them, and say so in a finding. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
 SHAPE
 {\"answer\":\"review\",\"verdict\":\"accept\",\"findings\":[\"one plain sentence\"]}
 "
@@ -111,13 +132,14 @@ SHAPE
 }
 
 /// The whole text a client receives for one request.
-fn brief(ask: &Ask) -> Result<String> {
+fn brief(ask: &Ask, last: &str) -> Result<String> {
     if matches!(ask, Ask::Approve { .. } | Ask::Part { .. }) {
         return Err("Only the owner answers this. No model is asked.".into());
     }
     let brief = format!(
-        "{RULES}{}REQUEST\n{}",
+        "{RULES}{}{}REQUEST\n{}",
         task(ask),
+        again(last),
         serde_json::to_string(ask)?
     );
     if brief.len() > MAX_BRIEF {
@@ -146,8 +168,14 @@ fn parse(text: &str) -> Option<Answer> {
     serde_json::from_str(body.trim()).ok()
 }
 
-fn put(advisor: &Advisor, project: i64, ask: &Ask, stop: &AtomicBool) -> cycle::Outcomes {
-    let (route, brief) = match route(advisor).and_then(|r| Ok((r, brief(ask)?))) {
+fn put(
+    advisor: &Advisor,
+    project: i64,
+    ask: &Ask,
+    last: &str,
+    stop: &AtomicBool,
+) -> cycle::Outcomes {
+    let (route, brief) = match route(advisor).and_then(|r| Ok((r, brief(ask, last)?))) {
         Ok(ready) => ready,
         Err(e) => return (Err(e.to_string()), Exchange::default()),
     };
@@ -193,7 +221,7 @@ fn settle(text: Result<String>, stop: &AtomicBool) -> cycle::Asked {
             "The client failed.".into()
         }
     })?;
-    parse(&text).ok_or_else(|| "It was not one JSON answer.".to_owned())
+    parse(&text).ok_or_else(|| NOT_JSON.to_owned())
 }
 
 /// Ask for up to `rounds` replies, one request at a time. The advisor answers
@@ -264,7 +292,7 @@ pub(super) fn run(
             &asked,
             step,
             who,
-            &mut |ask, stop| put(who, project, ask, stop),
+            &mut |ask, last, stop| put(who, project, ask, last, stop),
             emit,
         )?;
         view = front(db, id)?.0;
@@ -366,11 +394,20 @@ mod tests {
                 criteria: Box::new(criteria()),
                 patch: String::new(),
                 results: vec![],
+                beside: vec![],
                 author: "Codex".into(),
             },
         ];
         for ask in asks {
-            let brief = brief(&ask).unwrap();
+            let first = brief(&ask, "").unwrap();
+            assert_eq!(first, brief(&ask, "The client failed.").unwrap());
+            for (last, said) in [(api::CAPPED, "cut off"), (NOT_JSON, "not one JSON")] {
+                let brief = brief(&ask, last).unwrap();
+                let (rules, data) = brief.split_once("REQUEST\n").unwrap();
+                assert!(rules.contains("LAST TIME\n") && rules.contains(said));
+                assert!(first.ends_with(data) && !first.contains("LAST TIME"));
+            }
+            let brief = first;
             let (rules, data) = brief.split_once("REQUEST\n").unwrap();
             assert!(rules.starts_with(RULES) && rules.contains("SHAPE\n"));
             assert!(rules.contains(&format!("\"answer\":\"{}\"", ask.code())));
@@ -390,14 +427,14 @@ mod tests {
                 of: 2,
             },
         ] {
-            assert!(brief(&owners).is_err());
+            assert!(brief(&owners, "").is_err());
         }
         let huge = Ask::Evidence {
             goal: "g".into(),
             files: vec!["f".repeat(MAX_BRIEF)],
             truncated: false,
         };
-        assert_eq!(brief(&huge).unwrap_err().to_string(), TOO_LARGE);
+        assert_eq!(brief(&huge, "").unwrap_err().to_string(), TOO_LARGE);
     }
 
     #[test]
