@@ -310,6 +310,8 @@ pub(super) fn add(
         }
     }
     need(db, project)?;
+    let (_, checks) = runner::grant(db, project)?.ok_or(cycle::NO_GRANT)?;
+    cycle::granting(policy, &checks)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let queued: i64 = tx.query_row(
         "SELECT count(*) FROM queue WHERE state IN ('queued','running')",
@@ -433,7 +435,7 @@ fn advance(job: &Job, emit: &mut cycle::Emit) -> Result<RunView> {
         view.step,
         &job.advisor,
         job.reviewer.as_ref(),
-        left.min(64),
+        left.min(MAX_SHIFT_CONSULTS),
         emit,
     )
 }

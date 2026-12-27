@@ -84,7 +84,7 @@ impl Panel {
     pub(super) fn queueing(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
         match tap {
             Tap::Enqueue => {
-                let goal = self.goal.read(cx).value().trim().to_owned();
+                let goal = self.plan.aim(self.goal.read(cx).value().trim());
                 let Some(project) = self.project else {
                     self.status = "Link a project to a repository first.".into();
                     return;
@@ -93,13 +93,17 @@ impl Panel {
                     self.status = "Describe the improvement in a sentence or two first.".into();
                     return;
                 }
+                if let Some(why) = self.plan.refuses(self.setup.team.reviews().is_some()) {
+                    self.status = why.into();
+                    return;
+                }
                 self.lines.open = true;
                 self.adding = true;
                 self.ask(
                     wb::Action::Enqueue {
                         project,
                         goal,
-                        policy: super::policy(self.split),
+                        policy: self.plan.policy(),
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                     },

@@ -149,12 +149,26 @@ def live(home, options):
         action="begin",
         project=project,
         goal=goal,
-        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow, "parts": options.parts},
+        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow, "parts": options.parts}
+        | ({"shift": {"most": options.shift, "minutes": options.minutes}, "preapproved": True} if options.shift else {}),
     )
     run = view["id"]
     proposer, reviewer = advisor(options.proposer), advisor(options.reviewer)
     ended, unusable, approved = "", 0, []
-    while view["state"] == "waiting":
+    if options.shift:
+        # Formation itself decides when a shift asks again and when it ends.
+        everyone = {"advisor": proposer, "reviewer": reviewer}
+        code, events = formation.send(
+            {"action": "consult", "run": run, "step": view["step"], "rounds": options.consults, **everyone},
+            check=False,
+        )
+        for event in events[:-1]:
+            if event["event"] == "stage":
+                print(f"  {event['say']}", flush=True)
+        view = formation.ask(action="run", run=run)
+        if code or view["state"] == "waiting":
+            ended = events[-1].get("message") or "The shift waits for its owner."
+    while view["state"] == "waiting" and not options.shift:
         if view["ask"]["ask"] == "approve":
             # The owner's part. This script accepts what was proposed as it stands.
             approved = view["ask"]["parts"]
@@ -201,11 +215,11 @@ def live(home, options):
     unchanged = state(clone) == before
     parts = []
     for portion in view.get("parts", []):
-        for made in [*portion.get("failed", []), portion.get("run")]:
+        for made in dict.fromkeys([*portion.get("failed", []), portion.get("run")]):
             if made:
                 piece = formation.ask(action="evidence", run=made)["bundle"]
                 kept = ("goal", "state", "exchanges", "criteria", "table", "beside", "attempts", "opinions", "journal", "files")
-                parts.append({"part": portion["goal"], "joined": portion["done"] and made == portion["run"]} | {k: piece[k] for k in kept if k in piece})
+                parts.append({"part": portion["goal"], "why": portion.get("why", ""), "left_out": portion.get("left", ""), "joined": portion["done"] and made == portion["run"]} | {k: piece[k] for k in kept if k in piece})
     branch = ""
     if view["state"] == "verified":
         view = formation.ask(action="deliver", run=run, branch="", confirmed=True)
@@ -295,6 +309,8 @@ if __name__ == "__main__":
     parser.add_argument("--consults", type=int, required=True)
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--parts", type=int, default=0, help="let a model split the goal into at most this many parts")
+    parser.add_argument("--shift", type=int, default=0, help="let Formation find the work itself, up to this many improvements")
+    parser.add_argument("--minutes", type=int, default=0, help="start nothing new in a shift after this long")
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--base", default="HEAD")
     parser.add_argument("--project", help="another disposable repository, instead of a clone of this one")

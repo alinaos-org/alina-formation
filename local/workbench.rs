@@ -24,6 +24,16 @@ pub const MAX_EDITS: usize = 64;
 pub const MAX_PARTS: usize = 64;
 /// The most parts one larger goal is split into.
 pub const MAX_SPLIT: usize = 8;
+/// The most improvements one shift may try.
+pub const MAX_SHIFT: usize = 24;
+/// The longest a shift may go on starting new work.
+pub const MAX_SHIFT_MINUTES: u32 = 24 * 60;
+/// Model requests an ordinary run may make at most, and a shift.
+pub const MAX_CONSULTS: u32 = 64;
+pub const MAX_SHIFT_CONSULTS: u32 = 256;
+/// What one improvement needs when nothing goes wrong: evidence, criteria, a
+/// change and a review. A shift starts nothing it could not finish.
+pub const SHIFT_PIECE: u32 = 4;
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
 pub const MAX_CHANGE_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_PATCH_BYTES: usize = 8 * 1024 * 1024;
@@ -749,6 +759,25 @@ pub struct Policy {
     /// Start the proposed parts without asking the owner about them first.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub preapproved: bool,
+    /// Granted checks that must pass after every change, whatever the
+    /// criteria name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub must: Vec<String>,
+    /// Let Formation find the work itself, one improvement after another.
+    /// The goal then only says what to look for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shift: Option<Shift>,
+}
+
+/// How long a shift may go on. It ends at the first limit it reaches.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Shift {
+    /// Improvements it may try, whether or not they stand.
+    pub most: u32,
+    /// Minutes after which it starts nothing new. 0 sets no time.
+    #[serde(default, skip_serializing_if = "none")]
+    pub minutes: u32,
 }
 
 impl Default for Policy {
@@ -764,6 +793,8 @@ impl Default for Policy {
             rehearse: true,
             parts: 0,
             preapproved: false,
+            must: vec![],
+            shift: None,
         }
     }
 }
@@ -825,6 +856,9 @@ pub struct Granted {
     /// The end of its output there, when it did not pass. Untrusted text.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub output: String,
+    /// The owner requires it to pass after every change.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub must: bool,
 }
 
 /// Why the last attempt did not stand. Output is untrusted text.
@@ -942,6 +976,19 @@ pub enum Ask {
         #[serde(default, skip_serializing_if = "Bounds::open")]
         bounds: Bounds,
     },
+    /// What is worth improving, for a shift.
+    Survey {
+        goal: String,
+        evidence: Vec<Excerpt>,
+        checks: Vec<Granted>,
+        /// Notes, open tasks and skipped tests found in the files, as
+        /// `path:line: text`. Untrusted text.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        signs: Vec<String>,
+        most: u32,
+        #[serde(default, skip_serializing_if = "Bounds::open")]
+        bounds: Bounds,
+    },
     /// The proposed parts wait for the owner. Only `Approve` answers this.
     Approve { goal: String, parts: Vec<String> },
     /// The open request belongs to this part's own run.
@@ -970,6 +1017,7 @@ impl Ask {
             Self::Change { .. } => "change",
             Self::Review { .. } => "review",
             Self::Split { .. } => "split",
+            Self::Survey { .. } => "survey",
             Self::Approve { .. } => "approve",
             Self::Part { .. } => "part",
         }
@@ -999,9 +1047,22 @@ pub enum Answer {
     Split {
         parts: Vec<String>,
     },
+    /// Improvements in the order they are worth doing. Empty when nothing is.
+    Survey {
+        ideas: Vec<Idea>,
+    },
     Decline {
         reason: String,
     },
+}
+
+/// One improvement a survey found.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Idea {
+    pub goal: String,
+    /// What is wrong or missing now, in one plain sentence.
+    pub why: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1111,6 +1172,12 @@ pub struct Portion {
     /// What its verified change did.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub summary: String,
+    /// Why a shift chose it, in the words of whoever proposed it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+    /// Why a shift left it out, in Formation's own words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub left: String,
     /// Verified and joined to the parts before it.
     pub done: bool,
     /// Earlier runs of this part that ended without a verified change.
@@ -1277,6 +1344,9 @@ pub struct Exchange {
     /// Why it declined, in its own words. Untrusted text.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub declined: String,
+    /// A whole reply came back, so its cost is known even if it was no use.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub answered: bool,
     /// Why the reply was not used, in Formation's own words.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub unusable: String,
@@ -1958,11 +2028,36 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
             "A run allows 1 to 8 attempts within the supported change size, with plain paths.",
         );
     }
-    if policy.consults > 64 {
-        return Err("A run allows at most 64 model requests.");
-    }
     if policy.parts as usize > MAX_SPLIT {
         return Err("A goal is split into at most 8 parts.");
+    }
+    let mut names = policy.must.iter().enumerate();
+    if policy.must.len() > 16
+        || !names.all(|(i, m)| valid_check_name(m) && !policy.must[..i].contains(m))
+    {
+        return Err("Name up to 16 checks that must pass, each once.");
+    }
+    let Some(shift) = policy.shift else {
+        if policy.consults > MAX_CONSULTS {
+            return Err("A run allows at most 64 model requests.");
+        }
+        return Ok(());
+    };
+    if policy.parts > 0 {
+        return Err("A shift finds its own work. Turn off splitting the goal.");
+    }
+    if !(1..=MAX_SHIFT as u32).contains(&shift.most) || shift.minutes > MAX_SHIFT_MINUTES {
+        return Err("A shift tries 1 to 24 improvements in at most 24 hours.");
+    }
+    if policy.consults > MAX_SHIFT_CONSULTS {
+        return Err("A shift allows at most 256 model requests.");
+    }
+    // Two requests find the work, so fewer could only end with nothing.
+    if (1..2 + SHIFT_PIECE).contains(&policy.consults) {
+        return Err("A shift needs at least 6 model requests.");
+    }
+    if !policy.rehearse {
+        return Err("A shift tries the checks on the untouched code first.");
     }
     Ok(())
 }
@@ -2019,6 +2114,19 @@ pub fn validate_parts(parts: &[String], most: usize) -> Result<(), &'static str>
         if parts[..i].contains(part) {
             return Err("Describe each part once.");
         }
+    }
+    Ok(())
+}
+
+/// Up to `most` improvements, each with a reason of one plain line.
+pub fn validate_ideas(ideas: &[Idea], most: usize) -> Result<(), &'static str> {
+    let goals: Vec<String> = ideas.iter().map(|i| i.goal.clone()).collect();
+    validate_parts(&goals, most)?;
+    if ideas
+        .iter()
+        .any(|i| i.why.trim().is_empty() || !plain(&i.why, 400))
+    {
+        return Err("Give each improvement a reason in one plain line of up to 400 characters.");
     }
     Ok(())
 }

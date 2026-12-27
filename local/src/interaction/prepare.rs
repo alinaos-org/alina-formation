@@ -412,7 +412,14 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         RunState::Working if run.active => "Working",
         RunState::Working => "Worker lost",
         RunState::Waiting if matches!(run.ask.as_deref(), Some(Ask::Approve { .. })) => {
-            "Waiting for you to approve its parts"
+            if run.policy.shift.is_some() {
+                "Waiting for you to approve what it found"
+            } else {
+                "Waiting for you to approve its parts"
+            }
+        }
+        RunState::Waiting if run.active && run.policy.shift.is_some() => {
+            "Working on an improvement"
         }
         RunState::Waiting if run.active => "Working on a part",
         RunState::Waiting => "Waiting for a reply",
@@ -433,13 +440,28 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             "Attempts",
             &format!("{} of {} used", run.attempt, run.policy.attempts),
         ));
+        let shift = run.policy.shift.is_some();
+        if shift {
+            let done = run.parts.iter().filter(|p| p.done).count();
+            let left = run.parts.iter().filter(|p| !p.left.is_empty()).count();
+            fields.push(part(
+                "Improvements",
+                &format!("{done} done, {left} left out"),
+            ));
+        }
         for (i, piece) in run.parts.iter().enumerate() {
+            // A shift can try many. Only what is still to come is read out.
+            if shift && (piece.done || !piece.left.is_empty()) {
+                continue;
+            }
             // Nobody approves what they were not told. A part that cannot be
             // shown stops the approval in `present`.
             let safe = kind == Kind::Approve || plain(&piece.goal, 400, false).is_ok();
             let text = if safe { &piece.goal } else { "Not shown" };
             let name = if piece.done {
                 format!("Part {}, done", i + 1)
+            } else if shift {
+                format!("Improvement {}", i + 1)
             } else {
                 format!("Part {}", i + 1)
             };
@@ -494,8 +516,12 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             "Continues this run in its private copy with the checks you already granted, sandboxed and offline. No model, spending or publication.",
         ),
         Kind::Approve => (
-            "Start these parts?",
-            "Each part runs in a private copy, in this order, with the checks you already granted. This asks no model. A run that came through the queue goes back to it.",
+            if run.policy.shift.is_some() {
+                "Start these improvements?"
+            } else {
+                "Start these parts?"
+            },
+            "Each one runs in a private copy, in this order, with the checks you already granted. This asks no model. A run that came through the queue goes back to it.",
         ),
         Kind::Deliver => (
             "Put this change on a new branch?",

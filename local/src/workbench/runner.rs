@@ -124,6 +124,7 @@ pub(super) fn grant(db: &Connection, project: i64) -> Result<Option<(String, Vec
                     argv: c.argv,
                     now: None,
                     output: String::new(),
+                    must: false,
                 })
                 .collect(),
         )

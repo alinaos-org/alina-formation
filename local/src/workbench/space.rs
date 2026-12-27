@@ -982,6 +982,42 @@ pub(super) fn inventory(db: &Connection, id: &str) -> Result<(Vec<String>, usize
     Ok((names, total))
 }
 
+/// Open tasks and skipped tests the project's own files mark, as
+/// `path:line: text`. Few enough for one request.
+pub(super) fn signs(db: &Connection, id: &str) -> Result<Vec<String>> {
+    const MARKS: &str = r"\b(TODO|FIXME|HACK|XXX)\b|#\[ignore|mark\.(skip|xfail)|@unittest\.skip|\bt\.Skip\(|\b(it|test|describe)\.(skip|todo)\(";
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let (found, out) = Call::new(&["grep", "-n", "-I", "-z", "-E", "-e", MARKS, &space.head])
+        .space(&dir)
+        .env(COPY)
+        .limit(4 * 1024 * 1024)
+        .status()?;
+    // No match is a refusal too, and neither is a reason to stop a run.
+    if !found {
+        return Ok(vec![]);
+    }
+    let text = String::from_utf8_lossy(&out);
+    Ok(text
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.splitn(3, '\0');
+            let path = fields.next()?.split_once(':')?.1;
+            let (at, said) = (fields.next()?, fields.next()?);
+            let said: String = said
+                .trim()
+                .chars()
+                .filter(|c| !hidden(*c))
+                .take(160)
+                .collect();
+            valid_path(path).ok()?;
+            Some(format!("{path}:{at}: {said}"))
+        })
+        .take(60)
+        .collect())
+}
+
 pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {
     valid_path(&path)?;
     let dir = dir(id)?;

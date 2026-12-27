@@ -109,6 +109,8 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE runs ADD COLUMN part INTEGER;
     CREATE INDEX run_parts ON runs(whole,part);
     PRAGMA user_version=5;",
+    // A policy may now hold what an older Formation cannot read.
+    "PRAGMA user_version=6;",
 ];
 
 fn now() -> i64 {
@@ -443,6 +445,18 @@ fn near_ceiling(account: &Account) -> bool {
     }
 }
 
+fn tally(n: usize) -> String {
+    cycle::count(n, "improvement", "improvements")
+}
+
+/// What a shift has done up to now, to end a clause.
+fn so_far(run: &RunView) -> String {
+    match run.parts.iter().filter(|p| p.done).count() {
+        0 => String::new(),
+        n => format!(", after {n} done"),
+    }
+}
+
 /// Where a run stands, to follow its name in a sentence.
 fn stands(run: &RunView) -> String {
     match (run.state, run.ask.as_deref()) {
@@ -464,11 +478,30 @@ fn stands(run: &RunView) -> String {
             "passes every check and needs an independent review".into()
         }
         (RunState::Waiting, Some(Ask::Split { .. })) => "needs the goal split into parts".into(),
+        (RunState::Waiting, Some(Ask::Survey { .. })) => {
+            "needs to know what is worth improving".into()
+        }
+        (RunState::Waiting, Some(Ask::Approve { parts, .. })) if run.policy.shift.is_some() => {
+            format!(
+                "found {} worth making{}. Approve or change {} before anything is written",
+                tally(parts.len()),
+                so_far(run),
+                if parts.len() == 1 { "it" } else { "them" }
+            )
+        }
         (RunState::Waiting, Some(Ask::Approve { parts, .. })) => format!(
             "proposes {} {}. Approve or change them before anything is written",
             parts.len(),
             if parts.len() == 1 { "part" } else { "parts" }
         ),
+        (RunState::Waiting, Some(Ask::Part { number, .. })) if run.policy.shift.is_some() => {
+            let part = run.current.as_deref();
+            format!(
+                "is on improvement {number}{}{}",
+                part.map_or(String::new(), |p| format!(", which {}", stands(p))),
+                so_far(run)
+            )
+        }
         (RunState::Waiting, Some(Ask::Part { number, of, .. })) => match run.current.as_deref() {
             Some(part) => format!("is on part {number} of {of}, which {}", stands(part)),
             None => format!("is on part {number} of {of}"),
@@ -486,6 +519,31 @@ fn stands(run: &RunView) -> String {
             "is stopped while {}. Resume continues from there",
             run.stage.doing()
         ),
+        (RunState::Verified, _) if run.policy.shift.is_some() => {
+            let left = run.parts.iter().filter(|p| !p.left.is_empty()).count();
+            format!(
+                "is finished. It made {}{}. {}, and {}",
+                tally(run.parts.iter().filter(|p| p.done).count()),
+                match left {
+                    0 => String::new(),
+                    n => format!(" and left out {n}"),
+                },
+                if run.table.len() == 1 {
+                    "The check passes on the result".into()
+                } else {
+                    format!("All {} checks pass on the result", run.table.len())
+                },
+                if run.delivered.is_some() {
+                    "it is on its own branch in your repository"
+                } else {
+                    "it waits for you to add it as a branch"
+                }
+            )
+        }
+        (RunState::Unverified, _) if run.policy.shift.is_some() => match run.parts.len() {
+            0 => "ended. It found nothing worth changing".into(),
+            n => format!("ended. It tried {} and kept none", tally(n)),
+        },
         (RunState::Verified, _) => format!(
             "is verified. {} of {} checks passed and {}{}",
             run.table

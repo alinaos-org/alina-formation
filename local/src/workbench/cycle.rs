@@ -107,6 +107,15 @@ pub(super) struct Memo {
     pub approved: bool,
     /// Every part is joined, and this run now checks the whole change.
     pub together: bool,
+    /// Why this run was ended before it could finish, as a part of another.
+    pub aside: String,
+    /// When a shift began, less the time it was stopped or waited for its
+    /// owner. 0 before then.
+    pub began: i64,
+    /// The first part of a shift's latest round.
+    pub round: usize,
+    /// A shift has nothing more to look for.
+    pub dry: bool,
 }
 
 pub(super) struct Run {
@@ -474,9 +483,10 @@ pub(super) fn begin(
     {
         return Err("Unknown script format.".into());
     }
-    if runner::grant(db, project)?.is_none() {
+    let Some((_, checks)) = runner::grant(db, project)? else {
         return Err("Save a runner for this project before starting a run.".into());
-    }
+    };
+    granting(&policy, &checks)?;
     let copy = space::open(db, project, None)?;
     let id = nonce()?;
     enter(
@@ -484,6 +494,18 @@ pub(super) fn begin(
     )?;
     drive(db, &id, emit)?;
     view(db, &id)
+}
+
+/// A check the owner requires has to be one the runner grants.
+pub(super) fn granting(policy: &Policy, checks: &[Granted]) -> Result<()> {
+    match policy
+        .must
+        .iter()
+        .find(|m| !checks.iter().any(|c| c.name == **m))
+    {
+        Some(unknown) => Err(format!("The project's runner has no check named {unknown}.").into()),
+        None => Ok(()),
+    }
 }
 
 /// Write down a new run in a copy opened for it. The copy goes if that fails.
@@ -649,7 +671,17 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 count(evidence.len(), "file", "files")
             );
             run.memo.evidence = evidence.clone();
-            run.memo.ask = Some(if run.policy.parts > 0 {
+            run.memo.ask = Some(if run.policy.shift.is_some() {
+                let (seen, digest) = parts::standing(db, run, run.memo.portions.len())?;
+                Ask::Survey {
+                    goal: run.aim(),
+                    evidence,
+                    checks: known(db, run, &seen, &digest)?,
+                    signs: space::signs(db, &run.space)?,
+                    most: parts::room(db, run)?,
+                    bounds: bounds(&run.policy),
+                }
+            } else if run.policy.parts > 0 {
                 Ask::Split {
                     goal: run.aim(),
                     evidence,
@@ -677,6 +709,12 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             validate_parts(&parts, *most as usize)?;
             parts::propose(run, parts)
         }
+        (Ask::Survey { most, .. }, Answer::Survey { mut ideas }) => {
+            // The best come first, so more than were asked for cost nothing.
+            ideas.truncate(*most as usize);
+            validate_ideas(&ideas, *most as usize)?;
+            parts::survey(run, ideas)
+        }
         (Ask::Criteria { .. }, Answer::Criteria { mut criteria }) => {
             validate_criteria(&criteria)?;
             let (digest, checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
@@ -688,6 +726,16 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 return Err(
                     format!("The owner's runner has no check named {}.", unknown.check).into(),
                 );
+            }
+            granting(&run.policy, &checks)?;
+            // What the owner requires is measured whatever the reply names.
+            for check in &run.policy.must {
+                if !criteria.expect.iter().any(|e| e.check == *check) {
+                    criteria.expect.push(Expect {
+                        check: check.clone(),
+                        before: Before::Any,
+                    });
+                }
             }
             // The owner's folders bind tests as they bind a change.
             if let Some(reason) = criteria
@@ -858,10 +906,18 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
 /// The granted checks, with what each did on the untouched code when the run
 /// tried them under this same grant.
 pub(super) fn granted(db: &Connection, run: &Run) -> Result<Vec<Granted>> {
+    known(db, run, &run.memo.rehearsed, &run.memo.rehearsed_digest)
+}
+
+/// The granted checks, with these results of them under that grant.
+fn known(db: &Connection, run: &Run, seen: &[Rehearsed], under: &str) -> Result<Vec<Granted>> {
     let (digest, mut checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
-    if digest == run.memo.rehearsed_digest {
+    for check in &mut checks {
+        check.must = run.policy.must.contains(&check.name);
+    }
+    if digest == under {
         for check in &mut checks {
-            let Some(seen) = run.memo.rehearsed.iter().find(|r| r.check == check.name) else {
+            let Some(seen) = seen.iter().find(|r| r.check == check.name) else {
                 continue;
             };
             check.now = Some(seen.outcome);
@@ -881,6 +937,33 @@ fn ask(run: &mut Run, stage: Stage, ask: Ask) {
     run.memo.step += 1;
     run.stage = stage;
     run.state = RunState::Waiting;
+}
+
+/// Ask which files matter, of the files the copy holds now.
+pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
+    let (files, total) = space::inventory(db, &run.space)?;
+    if run.policy.shift.is_some() {
+        run.memo.context = parts::outlook(run);
+        if run.memo.began == 0 {
+            run.memo.began = now();
+        }
+    }
+    let mut goal = run.aim();
+    if !run.memo.evidence.is_empty() {
+        // Only a shift looks twice.
+        let seen: Vec<&str> = run.memo.evidence.iter().map(|e| e.path.as_str()).collect();
+        goal.push_str(&format!(
+            "\nFiles read in the last look, so prefer others: {}",
+            seen.join(", ")
+        ));
+    }
+    let request = Ask::Evidence {
+        goal,
+        truncated: files.len() < total,
+        files,
+    };
+    ask(run, Stage::Evidence, request);
+    Ok(())
 }
 
 fn change_request(run: &Run) -> Result<Ask> {
@@ -1071,7 +1154,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 let Some((digest, checks)) = runner::grant(db, run.project)? else {
                     return park(db, &mut run, NO_GRANT, emit);
                 };
-                let (files, total) = space::inventory(db, &space)?;
+                let (_, total) = space::inventory(db, &space)?;
                 let opened = format!(
                     "Opened a private copy of commit {} with {}. The owner's runner grants {}.",
                     &copy.base[..12.min(copy.base.len())],
@@ -1126,12 +1209,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         count(checks.len(), "granted check", "granted checks")
                     );
                 }
-                let request = Ask::Evidence {
-                    goal: run.aim(),
-                    truncated: files.len() < total,
-                    files,
-                };
-                ask(&mut run, Stage::Evidence, request);
+                look(db, &mut run)?;
                 note
             }
             Stage::Criteria if !run.memo.baseline => {
@@ -1297,6 +1375,11 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     let note = beside::said(&aside);
                     run.memo.beside.push(aside);
                     note
+                } else if all && run.memo.together && run.attempt == 1 && run.policy.shift.is_some()
+                {
+                    run.stage = Stage::Defects;
+                    "Every check passes on all the improvements at once. Each was reviewed alone."
+                        .into()
                 } else if all && run.policy.review != ReviewRule::Off {
                     let View::Patch { patch, .. } = space::patch(db, &space)? else {
                         return Err("The patch could not be read.".into());
@@ -1632,6 +1715,7 @@ pub(super) fn consult(
                 Ask::Change { .. } => "a change",
                 Ask::Review { .. } => "an independent opinion",
                 Ask::Split { .. } => "a way to split the goal",
+                Ask::Survey { .. } => "what is worth improving",
                 Ask::Approve { .. } | Ask::Part { .. } => "nothing",
             },
             used + 1,
@@ -1730,6 +1814,32 @@ pub(super) fn consult(
     view(db, id)
 }
 
+/// What became of the last request a run made for its open step.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Spent {
+    /// A whole reply came back and was no use. Asking once more could help.
+    Poor,
+    /// It declined, or a second reply was no use either.
+    Useless,
+    /// It left, and no whole reply came back. It may have been counted.
+    Lost,
+    /// Nothing left, or the owner stopped it.
+    Unsent,
+}
+
+pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
+    let memo = load(db, id)?.memo;
+    let mut tries = memo.exchanges.iter().filter(|e| e.step == step && !e.used);
+    let whole = tries.clone().filter(|e| e.answered).count();
+    Ok(match tries.next_back() {
+        Some(e) if e.stopped => Spent::Unsent,
+        Some(e) if e.answered && whole < 2 && e.declined.is_empty() => Spent::Poor,
+        Some(e) if e.answered => Spent::Useless,
+        Some(e) if e.sent => Spent::Lost,
+        _ => Spent::Unsent,
+    })
+}
+
 pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
     wake(db, id, emit)?;
     if let Some(part) = parts::current(db, &load(db, id)?)?
@@ -1756,6 +1866,7 @@ pub(super) fn wake(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()>
     let did = run.stage;
     match run.state {
         RunState::Stopped => {
+            parts::waited(&mut run);
             run.state = if run.memo.ask.is_some() {
                 RunState::Waiting
             } else {
@@ -1764,6 +1875,7 @@ pub(super) fn wake(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()>
             save(db, &mut run, Some((did, "Resumed.")), emit)?;
         }
         RunState::Working => {
+            parts::waited(&mut run);
             let note = "Resumed after the worker was lost.";
             save(db, &mut run, Some((did, note)), emit)?;
         }
