@@ -17,7 +17,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 6](https://github.com
 |---|---|
 | Rust tests | Worker 141, desktop 65, 0 failed |
 | Clippy with warnings denied, rustfmt | Clean for both |
-| `verify_phase_two.py`, every group, on the final package | SUITE2 |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
 | Live session, Claude Code subscription | One goal, from two session commands to a verified branch in 17 seconds. The hidden test for it passed. The commands were text. [Record](docs/benchmarks/2026-12-27/live-session.json) |
 | Live usage | Sonnet 5.6: 3 requests, 10,114 input and 1,470 output tokens. Haiku 5.5: 1 request, 5,333 and 314. An earlier try that ended early may have sent one more. Included in the subscription. No API call was made |
 
