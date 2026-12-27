@@ -360,6 +360,7 @@ Add several improvements, in one project or many, then start the queue once. [AD
 ![A shift that repeats every night, with going on by itself turned on](previews/native-runs-repeats.png)
 
 * Press **Ctrl+Shift+H** in the queue to let this computer go on by itself. Formation adds one timer to your account's service manager. Every quarter of an hour it goes on with a queue you started and with work you repeat, and otherwise ends at once. Press the keys again to remove it. It is off until you turn it on.
+* Press **Ctrl+Shift+T** to be told when queued work is done. You get one notice on this desktop, such as "2 results are ready. 1 run needs you." It names no goal or project. Turning it on shows one now.
 * To repeat a [shift](#let-formation-find-the-work), choose **Repeat** with **Ctrl+Shift+F** and a time of day, then press **Ctrl+Shift+Enter**. Saving it sends nothing.
 * A repeat waits until the project has a new commit since the last time. So work that you have not taken up yet is not done again. The queue says so.
 * Once a project holds more than 50 private copies, a repeat removes its own oldest results. The last three stay, and so does a verified change that is on no branch yet.
@@ -374,6 +375,7 @@ Add several improvements, in one project or many, then start the queue once. [AD
   "reviewer": {"client": "claude", "model": "claude-haiku-5-5"},
   "every": {"days": 1, "at": 120}}}
 {"v": 1, "action": {"action": "set_background", "on": true}}
+{"v": 1, "action": {"action": "set_notice", "on": true}}
 ```
 
 `at` counts minutes after midnight. End a repeat with `end_repeat` and its number. [ADR 084](adr/084-going-on-alone.md) records the rules.

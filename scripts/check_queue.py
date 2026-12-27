@@ -417,6 +417,11 @@ def test(home):
     assert queue()["background"] == {"on": True} and "goes on after a restart" in cyc.call(env, action="queue")[2]
     assert {p.name for p in services.iterdir()} == names | {"asked"}
     assert asked.read_text() == "daemon-reload\nenable --now formation-queue.timer\n"
+    # A notice is off until its owner asks for it, and turning it on shows one.
+    told = lambda: [line for line in asked.read_text().splitlines() if " Notify " in line]
+    assert "tell" not in queue()["policy"] and told() == []
+    assert ask(env, action="set_notice", on=True)["policy"]["tell"] is True
+    assert len(told()) == 1 and "Formation will tell you here" in told()[0], told()
     service = (services / "formation-queue.service").read_text()
     assert f"XDG_DATA_HOME={data}" in service and "--workbench" in service, service
     manager = "/run/current-system/sw/bin/systemd-analyze"
@@ -452,8 +457,16 @@ def test(home):
             manage("disable", "--runtime", unit.name)
         [fresh] = [i for i in queue()["items"] if i["id"] not in seen]
         assert fresh["outcome"] == "verified" and sent() == before + 3, fresh
+        # It counts, and names no goal and no project.
+        assert len(told()) == 2 and " Formation is done for now 1 result is ready. " in told()[1], told()
+        assert fresh["goal"] not in told()[1] and fresh["name"] not in told()[1], told()
         assert "not-found" in manage("show", "-p", "LoadState", unit.name)
         ask(env, action="end_repeat", repeat=queue()["repeats"][0]["id"])
+
+    # Nothing to do is nothing to tell.
+    seen = len(told())
+    attend()
+    assert "tell" not in ask(env, action="set_notice", on=False)["policy"] and len(told()) == seen, told()
 
     ask(env, action="set_background", on=False)
     assert queue()["background"] == {"on": False} and {p.name for p in services.iterdir()} == {"asked"}

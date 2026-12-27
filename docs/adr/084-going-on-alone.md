@@ -12,6 +12,7 @@ This changes two consequences of [ADR 079](079-run-queue.md): the queue lasted o
 * **The computer's own service manager wakes Formation, if the owner turns that on.** Formation writes one systemd user service and one timer, and removes both when it is turned off. Every quarter of an hour the service goes on with an open queue and with what repeats, and otherwise ends at once. Formation has no daemon.
 * **An entry that only waits still waits.** Woken work is limited to a queue the owner started and work the owner repeats. A pause or a stop holds both until the owner starts the queue again.
 * **All other limits stay.** Room, power, turns, requests, account ceilings and subscription limits work as in any queued run. A request with an unknown outcome is still never sent again.
+* **One notice when it is done, if the owner wants it** (added 2026-12-27). When the queue has nothing left to do, Formation asks the desktop to show one notice. It holds counts and no goal, project or model, because a locked screen or a paired phone can show it. Turning it on shows one at once, and it stays off if the desktop does not answer. A queue its owner stopped tells them nothing.
 * **It touches only its own files.** A unit with the same name that Formation did not write is left alone and reported. The unit names the installed program, so an upgrade keeps it.
 
 ## Alternatives

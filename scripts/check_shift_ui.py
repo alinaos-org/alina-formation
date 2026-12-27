@@ -187,6 +187,15 @@ def run():
             said("Go on by itself: off   Ctrl Shift H")
             assert [f.name for f in services.iterdir()] == ["asked"]
 
+            # One notice when it is done, and one now to show that it works.
+            said("Tell me when it is done: off")
+            shifted("t")
+            said("Tell me when it is done: on")
+            assert listed()["policy"]["tell"] and "Formation will tell you here" in (services / "asked").read_text()
+            shot("notice")
+            shifted("t")
+            said("Tell me when it is done: off")
+
             # New goals from a private session are off until the owner allows
             # them, with whom they ask and how many a day.
             said("New goals by voice and glasses: off   Ctrl Shift N")

@@ -6,7 +6,7 @@
 //! keeps its own limits, so nothing here widens what a run may do. A lost
 //! worker is recovered on the next start, and a request whose outcome is not
 //! known is left for the owner instead of being sent again.
-use super::{consult, cycle, now, project_name, runner};
+use super::{consult, cycle, notice, now, project_name, runner};
 use crate::{Result, Store, bench::*};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
@@ -189,7 +189,7 @@ fn mark(db: &Connection, id: i64, state: QueueState, note: &str) -> Result<()> {
 
 fn settings(db: &Connection) -> Result<(QueuePolicy, bool)> {
     Ok(db.query_row(
-        "SELECT revision,paused,slots,stopping FROM queue_policy",
+        "SELECT revision,paused,slots,stopping,tell FROM queue_policy",
         [],
         |r| {
             Ok((
@@ -197,6 +197,7 @@ fn settings(db: &Connection) -> Result<(QueuePolicy, bool)> {
                     revision: r.get(0)?,
                     paused: r.get(1)?,
                     slots: r.get(2)?,
+                    tell: r.get(4)?,
                 },
                 r.get(3)?,
             ))
@@ -386,6 +387,17 @@ pub(super) fn set(db: &Connection, previous: i64, paused: bool, slots: u32) -> R
     {
         return Err("The queue settings changed since they were read. Read them again.".into());
     }
+    list(db)
+}
+
+pub(super) fn tell(db: &Connection, on: bool) -> Result<View> {
+    if on {
+        notice::sample()?;
+    }
+    db.execute(
+        "UPDATE queue_policy SET revision=revision+1,tell=?1 WHERE tell<>?1",
+        [on],
+    )?;
     list(db)
 }
 
@@ -598,6 +610,7 @@ fn drive(db: &mut Connection, _worker: &File, emit: &mut cycle::Emit) -> Result<
     let (tx, rx) = mpsc::channel::<Heard>();
     let mut running = Vec::<(i64, i64, Need)>::new();
     let mut looked = None::<Instant>;
+    let mut tally = notice::Tally::default();
     loop {
         match rx.recv_timeout(Duration::from_millis(200)) {
             Ok(Heard::Event(id, event)) => {
@@ -612,6 +625,7 @@ fn drive(db: &mut Connection, _worker: &File, emit: &mut cycle::Emit) -> Result<
             }
             Ok(Heard::Ended(id, result)) => {
                 running.retain(|(job, ..)| *job != id);
+                tally.add(result.as_ref().ok().map(|view| view.state));
                 match result {
                     Ok(view) => {
                         db.execute(
@@ -646,6 +660,10 @@ fn drive(db: &mut Connection, _worker: &File, emit: &mut cycle::Emit) -> Result<
                     [],
                 )?;
                 if policy.paused || next(db, &busy)?.is_none() {
+                    // Whoever stopped it knows.
+                    if policy.tell && !policy.paused {
+                        tally.tell();
+                    }
                     return list(db);
                 }
             }
