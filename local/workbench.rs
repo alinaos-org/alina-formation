@@ -20,10 +20,14 @@ pub const MAX_EVIDENCE_BYTES: usize = 512 * 1024;
 pub const OUTPUT_TAIL: usize = 64 * 1024;
 pub const CHANGE_SCHEMA: &str = "formation.change/1";
 pub const MAX_EDITS: usize = 64;
+/// Passages one edit may replace in a file.
+pub const MAX_PARTS: usize = 64;
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
 pub const MAX_CHANGE_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_PATCH_BYTES: usize = 8 * 1024 * 1024;
+/// Copies open for work in one project, and all it may keep with finished runs.
 pub const MAX_SPACES: usize = 8;
+pub const MAX_KEPT_SPACES: usize = 100;
 pub const PAGE: usize = 200;
 
 #[derive(Serialize, Deserialize)]
@@ -47,14 +51,63 @@ pub enum Edit {
     Delete {
         path: String,
     },
+    /// Exact swaps inside one existing file, in order. Formation turns them
+    /// into the whole file before anything is stored or applied.
+    Replace {
+        path: String,
+        parts: Vec<Part>,
+    },
+}
+
+/// `find` must occur exactly once in the file as the earlier parts left it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub find: String,
+    pub with: String,
 }
 
 impl Edit {
     pub fn path(&self) -> &str {
         match self {
-            Self::Write { path, .. } | Self::Delete { path } => path,
+            Self::Write { path, .. } | Self::Delete { path } | Self::Replace { path, .. } => path,
         }
     }
+
+    /// The text this edit supplies.
+    pub fn texts(&self) -> Vec<&str> {
+        match self {
+            Self::Write { text, .. } => vec![text],
+            Self::Delete { .. } => vec![],
+            Self::Replace { parts, .. } => parts.iter().map(|p| p.with.as_str()).collect(),
+        }
+    }
+}
+
+/// The file after every part, or why one does not fit.
+pub fn swap(path: &str, text: &str, parts: &[Part]) -> Result<String, String> {
+    let mut text = text.to_owned();
+    for (i, part) in parts.iter().enumerate() {
+        // Overlapping matches are two places too.
+        let places = text
+            .char_indices()
+            .filter(|(at, _)| text[*at..].starts_with(&part.find))
+            .take(2)
+            .count();
+        if places != 1 {
+            return Err(format!(
+                "Part {} for {path} names text that is {}. Copy a passage that occurs exactly once.",
+                i + 1,
+                if places == 0 {
+                    "not in the file"
+                } else {
+                    "there more than once"
+                }
+            ));
+        }
+        text = text.replacen(&part.find, &part.with, 1);
+    }
+    Ok(text)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -639,6 +692,9 @@ pub struct Policy {
     /// Requests this run may send to a model, in total. Zero keeps every
     /// model out of the run.
     pub consults: u32,
+    /// Run every granted check on the untouched code before asking anyone,
+    /// so a grant that cannot work costs no request.
+    pub rehearse: bool,
 }
 
 impl Default for Policy {
@@ -651,6 +707,7 @@ impl Default for Policy {
             deny: vec![],
             review: ReviewRule::Required,
             consults: 12,
+            rehearse: true,
         }
     }
 }
@@ -706,6 +763,12 @@ pub struct Excerpt {
 pub struct Granted {
     pub name: String,
     pub argv: Vec<String>,
+    /// What it did on the untouched code, when the run tried it first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub now: Option<Outcome>,
+    /// The end of its output there, when it did not pass. Untrusted text.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output: String,
 }
 
 /// Why the last attempt did not stand. Output is untrusted text.
@@ -1013,6 +1076,9 @@ pub struct Exchange {
     /// The owner stopped it before a usable reply arrived.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stopped: bool,
+    /// Why it declined, in its own words. Untrusted text.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub declined: String,
     /// All input tokens, including those the provider read from a cache.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_tokens: Option<u64>,
@@ -1117,6 +1183,19 @@ impl Outcome {
             Self::Limit => "limit",
             Self::Interrupted => "interrupted",
             Self::Refused => "refused",
+        }
+    }
+    /// The same after the name of a check, in a sentence.
+    pub fn said(self) -> &'static str {
+        match self {
+            Self::Running => "is running",
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Stopped => "was stopped",
+            Self::TimedOut => "ran out of time",
+            Self::Limit => "reached a ceiling",
+            Self::Interrupted => "was interrupted",
+            Self::Refused => "could not start",
         }
     }
     pub fn parse(code: &str) -> Option<Self> {
@@ -1446,7 +1525,14 @@ pub fn validate_change(change: &Change) -> Result<(), &'static str> {
     let mut paths: Vec<&str> = Vec::with_capacity(change.edits.len());
     for edit in &change.edits {
         valid_path(edit.path())?;
-        if let Edit::Write { text, .. } = edit {
+        if let Edit::Replace { parts, .. } = edit
+            && (parts.is_empty()
+                || parts.len() > MAX_PARTS
+                || parts.iter().any(|p| p.find.is_empty()))
+        {
+            return Err("Replace between 1 and 64 passages in a file, and name each one.");
+        }
+        for text in edit.texts() {
             if text.len() > MAX_FILE_BYTES {
                 return Err("Each written file is limited to 1 MiB.");
             }
@@ -1821,6 +1907,30 @@ mod tests {
             parent: "a".repeat(40),
             summary: "Tighten the parser".into(),
             edits,
+        }
+    }
+
+    #[test]
+    fn a_replaced_passage_occurs_exactly_once() {
+        let part = |find: &str, with: &str| Part {
+            find: find.into(),
+            with: with.into(),
+        };
+        let swap = |text: &str, parts: &[Part]| swap("a.rs", text, parts);
+        // Later parts see what earlier ones left.
+        assert_eq!(
+            swap("one two", &[part("one", "two é"), part("two é two", "x")]),
+            Ok("x".into())
+        );
+        // Text that is put in is never read as a pattern.
+        assert_eq!(swap("a.b", &[part(".b", "$0")]), Ok("a$0".into()));
+        for (text, find, why) in [
+            ("one", "two", "not in the file"),
+            ("one one", "one", "more than once"),
+            ("aaa", "aa", "more than once"),
+            ("a\r\nb", "a\nb", "not in the file"),
+        ] {
+            assert!(swap(text, &[part(find, "")]).unwrap_err().contains(why));
         }
     }
 

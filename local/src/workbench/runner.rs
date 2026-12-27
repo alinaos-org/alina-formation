@@ -113,6 +113,8 @@ pub(super) fn grant(db: &Connection, project: i64) -> Result<Option<(String, Vec
                 .map(|c| Granted {
                     name: c.name,
                     argv: c.argv,
+                    now: None,
+                    output: String::new(),
                 })
                 .collect(),
         )

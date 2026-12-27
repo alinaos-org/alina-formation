@@ -196,13 +196,18 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
         .optional()?
         .ok_or("Link a repository to this project first.")?;
     let root = PathBuf::from(root);
-    let count: i64 = db.query_row(
-        "SELECT count(*) FROM spaces WHERE project=?",
+    // A finished run keeps its copy as evidence and does no more work in it.
+    let (open, kept): (i64, i64) = db.query_row(
+        "SELECT count(*) FILTER (WHERE r.id IS NULL OR r.state NOT IN ('verified','unverified')),
+           count(*) FROM spaces s LEFT JOIN runs r ON r.space=s.id WHERE s.project=?",
         [project],
-        |r| r.get(0),
+        |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    if count as usize >= MAX_SPACES {
-        return Err("This project already has eight private copies. Close one first.".into());
+    if open as usize >= MAX_SPACES {
+        return Err("This project already has eight unfinished runs or private copies. Finish or remove one first.".into());
+    }
+    if kept as usize >= MAX_KEPT_SPACES {
+        return Err("This project keeps 100 private copies. Remove a finished run first.".into());
     }
     if base.as_deref().is_some_and(|b| !hex(b, &[40, 64])) {
         return Err("Name the starting commit by its full identifier.".into());
@@ -362,6 +367,7 @@ fn stream(change: &Change, modes: &[String], at: i64) -> Vec<u8> {
                 put("\n");
             }
             Edit::Delete { path } => put(&format!("D {path}\n")),
+            Edit::Replace { .. } => unreachable!("replacements are resolved first"),
         }
     }
     put("done\n");
@@ -401,12 +407,48 @@ fn plan(change: &Change, current: &[(String, Entry)]) -> Result<Vec<String>> {
                 (Some(false), _) | (None, None) => "100644".into(),
                 (None, Some(e)) => e.mode.clone(),
             },
+            Edit::Replace { .. } => {
+                return Err("Resolve replacements before planning a change.".into());
+            }
         });
     }
     Ok(modes)
 }
 
+/// Whole files in place of exact replacements, read at the copy's current
+/// checkpoint. A passage that does not fit is the change's own fault.
+pub(super) fn resolve(db: &Connection, id: &str, edits: &[Edit]) -> Result<Vec<Edit>> {
+    edits
+        .iter()
+        .map(|edit| {
+            let Edit::Replace { path, parts } = edit else {
+                return Ok(edit.clone());
+            };
+            let View::Source { text, .. } = read(db, id, path.clone())
+                .map_err(|e| Unfit(format!("{path} cannot be edited in part. {e}")))?
+            else {
+                return Err("That file could not be read.".into());
+            };
+            Ok(Edit::Write {
+                path: path.clone(),
+                text: swap(path, &text, parts).map_err(Unfit)?,
+                executable: None,
+            })
+        })
+        .collect()
+}
+
 pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(Space, Mark)> {
+    validate_change(change)?;
+    let whole = Change {
+        edits: if change.parent == load(db, id)?.head {
+            resolve(db, id, &change.edits)?
+        } else {
+            return Err(STALE.into());
+        },
+        ..change.clone()
+    };
+    let change = &whole;
     validate_change(change)?;
     let dir = dir(id)?;
     let _writer = lock(&dir)?;
