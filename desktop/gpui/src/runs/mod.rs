@@ -1048,6 +1048,7 @@ mod tests {
             attempt: 2,
             attempts: 3,
             feedback: Vec::new(),
+            bounds: Default::default(),
         };
         let said = needs(&ask);
         assert_eq!(said, "It needs a proposed change. This is attempt 2 of 3.");
