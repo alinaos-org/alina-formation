@@ -5,7 +5,7 @@
 //! and reviews the grant it leads to.
 use super::{
     gitbox::{self, Call, SOURCE},
-    runner, space,
+    runner, shared, space,
 };
 use crate::{Result, bench::*, protocol::nonce};
 use std::{
@@ -32,6 +32,8 @@ pub(super) struct Gained {
     pub env: BTreeMap<String, String>,
     pub files: BTreeMap<String, String>,
     pub modules: String,
+    /// Shared libraries the packages name and the grant does not have.
+    pub missing: Vec<String>,
 }
 
 /// A private folder for one preparation, removed when it ends.
@@ -345,20 +347,33 @@ impl Stage {
         })
     }
 
-    /// The packages in a project's own Python environment.
-    pub(super) fn site(&mut self, folder: &str, found: &Site) -> Result<Gained> {
-        gather(
-            &found.packages,
-            &self.dir.join("out/python"),
-            &mut Budget::default(),
-        )?;
+    /// The packages in a project's own Python environment, with links to the
+    /// shared libraries they name in the store paths the check is granted.
+    pub(super) fn site(&mut self, folder: &str, found: &Site, roots: &[String]) -> Result<Gained> {
+        // No package can be imported by this name, so it hides none.
+        const LIBRARIES: &str = ".formation-libraries";
+        let out = self.dir.join("out/python");
+        gather(&found.packages, &out, &mut Budget::default())?;
+        let shared = shared::needed(&out, roots)?;
+        if !shared.have.is_empty() {
+            let place = out.join(LIBRARIES);
+            fs::DirBuilder::new().mode(0o755).create(&place)?;
+            for (name, at) in &shared.have {
+                std::os::unix::fs::symlink(at, place.join(name))?;
+            }
+        }
         let store = self.store("python")?;
         let work = Path::new("/work").join(folder);
         let work = work.to_string_lossy();
         let work = work.trim_end_matches('/');
+        // The project's own source comes before any installed copy of it.
+        let mut env = BTreeMap::from([("PYTHONPATH".into(), format!("{work}/src:{work}:{store}"))]);
+        if !shared.have.is_empty() {
+            env.insert("LD_LIBRARY_PATH".into(), format!("{store}/{LIBRARIES}"));
+        }
         Ok(Gained {
-            // The project's own source comes before any installed copy of it.
-            env: BTreeMap::from([("PYTHONPATH".into(), format!("{work}/src:{work}:{store}"))]),
+            env,
+            missing: shared.missing,
             roots: vec![store],
             ..Gained::default()
         })

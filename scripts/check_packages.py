@@ -49,6 +49,33 @@ def library(env, base):
     assert "runner" not in ready and "not on this computer" in ready["notes"][0], ready
 
 
+def compiled(env, base):
+    """Compiled Python packages that ask for libraries from the system."""
+    root = base / "compiled"
+    packages.python(fx.git, root, Path(os.path.realpath(sys.executable)).parent)
+    test = "import ctypes\n\ndef test_library():\n    assert ctypes.CDLL('libz.so.1').zlibVersion\n"
+    (root / "tests/test_app.py").write_text(test)
+    fx.git(root, "commit", "-qam", "Use a compiled library")
+    [site] = (root / ".venv/lib").glob("python3*/site-packages")
+    (site / "fast.so").write_bytes(packages.library(["libz.so.1", "libc.so.6", "libformation-none.so.1"]))
+    project = fx.ask(env, action="adopt", root=str(root))["project"]
+    ready = fx.ask(env, action="suggest", project=project, prepare=True)
+    # The one library this computer's Python lacks is named, and only that one.
+    [note] = ready["notes"]
+    assert "ask for libformation-none.so.1, which" in note, note
+    runner = ready["runner"]
+    place = Path(runner["env"]["LD_LIBRARY_PATH"])
+    assert [p.name for p in place.iterdir()] == ["libz.so.1"], list(place.iterdir())
+    assert any((place / "libz.so.1").resolve().is_relative_to(r) for r in runner["roots"]), runner["roots"]
+    bare = {**runner, "env": {k: v for k, v in runner["env"].items() if k != "LD_LIBRARY_PATH"}}
+    for previous, (grant, wanted) in enumerate(((runner, "passed"), (bare, "failed"))):
+        fx.ask(env, action="save_runner", project=project, previous=previous, runner=grant)
+        space = fx.ask(env, action="open", project=project)["space"]["id"]
+        done = fx.ask(env, action="check", space=space, name="python-tests")
+        assert f"'outcome': '{wanted}'" in str(done), (wanted, done)
+        fx.ask(env, action="close", space=space, confirmed=True)
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="formation-packages-") as folder:
         base = Path(folder)
@@ -109,6 +136,8 @@ def main():
         else:
             library(env, base)
             tested.append("rust-tests")
+        compiled(env, base)
+        tested.append("python-tests with a compiled package")
         assert not list((data / "formation/workbench").glob("prepare-*")), "a preparation folder was left behind"
         subprocess.run(["chmod", "-R", "u+rwX", str(base)], check=True)
     assert "python-tests" in tested

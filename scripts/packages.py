@@ -7,6 +7,8 @@ have left behind. Used by the checks that prove Formation can test them.
 import base64
 import hashlib
 import json
+import platform
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -53,6 +55,23 @@ def go(git, root, cache):
             "app_test.go": 'package app\n\nimport "testing"\n\nfunc TestHello(t *testing.T) {\n\tif Hello() != "hello" {\n\t\tt.Fatal("wrong")\n\t}\n}\n',
         },
     )
+
+
+def library(names):
+    """A small compiled file for this computer that asks for some libraries."""
+    machine = {"x86_64": 62, "aarch64": 183}[platform.machine()]
+    strings, entries = b"\0", []
+    for name in names:
+        entries.append((1, len(strings)))
+        strings += name.encode() + b"\0"
+    table = 64 + 2 * 56
+    text = table + 16 * (len(names) + 2)
+    entries += [(5, text), (0, 0)]
+    head = struct.pack("<16sHHIQQQIHHHHHH", b"\x7fELF\2\1\1", 3, machine, 1, 0, 64, 0, 0, 64, 56, 2, 0, 0, 0)
+    whole = text + len(strings)
+    for kind, at, size in ((1, 0, whole), (2, table, text - table)):
+        head += struct.pack("<IIQQQQQQ", kind, 4, at, at, at, size, size, 8)
+    return head + b"".join(struct.pack("<QQ", *e) for e in entries) + strings
 
 
 def python(git, root, base):

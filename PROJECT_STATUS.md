@@ -4,6 +4,25 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Python projects with compiled packages · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 7](https://github.com/alinaos-org/alina-formation/pull/7) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **NumPy and packages like it now load in a check.** They expect a few libraries from the system, and Nix has no common place for those. Formation reads which ones they ask for and links them from what the check is already granted. [ADR 086](docs/adr/086-system-libraries-for-python-packages.md).
+* **A library that is missing is named** in the offer, with how to add it.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 143, 0 failed. The desktop did not change |
+| Clippy with warnings denied, rustfmt | Clean |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
+| Published NumPy 2.5.4 wheel, by hand | A check that solves a small system of equations passes. The same check failed on the version before with `libstdc++.so.6: cannot open shared object file` |
+| Live calls | None. A model would not have shown more |
+
+**Not done.** Only NumPy was tried among real packages. Compiled Node.js packages are not covered.
+
+**Next.** Hear what each finished change does in a private session, before putting it on a branch.
+
 ## New goals from voice and glasses · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 6](https://github.com/alinaos-org/alina-formation/pull/6) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -22,8 +41,6 @@ Branch `claude/project-thread-nfcelc`, after [pull request 6](https://github.com
 | Live usage | Sonnet 5.6: 3 requests, 10,114 input and 1,470 output tokens. Haiku 5.5: 1 request, 5,333 and 314. An earlier try that ended early may have sent one more. Included in the subscription. No API call was made |
 
 **Not done.** No microphone, physical glasses or wearer took part. A goal longer than 420 characters needs a screen.
-
-**Next.** System libraries for compiled Python packages.
 
 ## Formation finds the work itself · 2026-12-27
 
@@ -723,6 +740,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [083 Shifts](docs/adr/083-shifts.md) | Implemented in Linux preview | Formation finds and does improvements within limits the owner sets. The owner confirms the branch |
 | [084 Going on alone](docs/adr/084-going-on-alone.md) | Implemented in Linux preview, off by default | A user timer goes on with started and repeated work after a restart |
 | [085 New goals from a session](docs/adr/085-new-goals-from-a-session.md) | Implemented in Linux preview, off by default | A private session can start a new goal with the models, limits and daily count its owner chose on a trusted screen |
+| [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
 
 ## Resume here
 
