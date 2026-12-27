@@ -91,7 +91,7 @@ def check(home):
     preview(1, "1", "0.000001", False)
     preview(1, "1", "", False)
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (31,)
+        assert db.execute("PRAGMA user_version").fetchone() == (32,)
         assert not db.execute("SELECT * FROM reservations").fetchall()
         for state in ("started", "reserved"):
             db.execute(

@@ -1,8 +1,10 @@
 //! One local, opt-in session. No dispatch, shell, client credentials, budget,
 //! remote input, arbitrary queries or access to the general worker protocol.
+//! A development run can be read, asked to stop and resumed. See `runs`.
 mod intent;
 mod library;
 mod prepare;
+mod runs;
 pub(crate) mod stop;
 mod transport;
 
@@ -17,6 +19,7 @@ fn nonce() -> Answer<String> {
 enum Item {
     Text(Intent),
     Stop(stop::Target),
+    Run(runs::Control),
 }
 struct Pending {
     ticket: String,
@@ -108,6 +111,10 @@ impl Session {
                 };
                 Item::Stop(target)
             }
+            // Nothing is read or changed for a run until the host presents.
+            Intent::RunStatus => Item::Run(runs::Control::new(runs::Kind::Status)),
+            Intent::StopRun => Item::Run(runs::Control::new(runs::Kind::Stop)),
+            Intent::ResumeRun => Item::Run(runs::Control::new(runs::Kind::Resume)),
             _ => Item::Text(intent),
         };
         let ticket = nonce()?;
@@ -153,12 +160,18 @@ impl Session {
                 if p.ticket != ticket || p.review.is_some() {
                     return Err(Reason::Stale);
                 }
-                let (card, binding) = match &p.item {
+                let (card, binding) = match &mut p.item {
                     Item::Text(action) => self.library.view(action)?,
                     Item::Stop(_) => {
                         self.library.target()?;
                         (Card{title:"Interrupt this project’s current stream?".into(),fields:vec![],
                             note:"Only this stream. Remote shutdown and final usage remain unconfirmed.".into()},Some("stop".into()))
+                    }
+                    Item::Run(control) => {
+                        let Some(shown) = control.present(self.library.target()?)? else {
+                            return Ok(Reply::NoRun);
+                        };
+                        shown
                     }
                 };
                 remaining(self.deadline().min(p.until))?;
@@ -202,6 +215,7 @@ impl Session {
                         guard()?;
                         target.request()
                     }
+                    Item::Run(control) => control.confirm(self.library.target()?, guard),
                 }
             }
         }

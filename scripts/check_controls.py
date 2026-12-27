@@ -10,6 +10,7 @@ import signal
 import socket
 import sqlite3
 import subprocess
+import sys
 import tempfile
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -719,7 +720,7 @@ def history(home):
             "SELECT * FROM control_changes WHERE project=(SELECT project FROM selection)"
         ).fetchall()
         assert len(rows) == 32 and "Private" not in str(rows)
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 31
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 32
         assert db.execute("SELECT count(*) FROM turns").fetchone()[0] == 0
     support(env, True)
     archive = home / "archive"
@@ -749,7 +750,7 @@ def older(home, previous):
         with closing(sqlite3.connect(library(env))) as db:
             db.executescript("""
             DROP TRIGGER control_selection; DROP TRIGGER control_rename;
-            DROP TABLE control_changes; DROP TABLE control_scope; PRAGMA user_version=30;
+            DROP TABLE api_charges; DROP TABLE api_accounts; DROP TABLE control_changes; DROP TABLE control_scope; PRAGMA user_version=30;
             """)
         shutil.copy2(library(env), copy)
     with closing(sqlite3.connect(library(env))) as db:
@@ -860,20 +861,385 @@ def stop(home):
     )
 
 
+def runs(home):
+    """Read, stop and resume one development run from private sessions.
+
+    A synthetic repository and recorded replies. The run's checks need the
+    user's systemd service manager, so this runs outside the offline test
+    namespace. The checks themselves have no network.
+    """
+    import check_cycle as fx
+    from check_live import CLIENT
+    from formation_controls import Wearable
+
+    fx.WORKER = local.WORKER
+    env = environment(home)
+    ledger = Path(env["XDG_DATA_HOME"]) / "formation/workbench.sqlite3"
+    source = home / "projects/calculator"
+    (source / "src").mkdir(parents=True)
+    (source / "tests").mkdir()
+    (source / "src/calc.py").write_text(fx.CALC)
+    (source / "tests/test_calc.py").write_text(fx.UNIT)
+    fx.git(source, "init", "-q", "-b", "main")
+    fx.git(source, "add", "-A")
+    fx.git(source, "commit", "-q", "-m", "First")
+    first = fx.git(source, "rev-parse", "HEAD").strip()
+
+    def private(card):
+        """A card holds the goal, states and counts. Never a path or source."""
+        shown = " ".join([card.title, card.note, *(text for _, text in card.fields)])
+        for leak in ("/", "calc", "def ", "test_", "Error", "soak", "unit", str(home)):
+            assert leak not in shown, (leak, shown)
+        return dict(card.fields)
+
+    # A profile with no linked repository has no run, and asking makes none.
+    with host(env) as h:
+        start(h, "voice", "projects")
+        change(h, "new project Calculator", "create")
+        none = h.review("run status")
+        assert none.title == "No development runs" and not none.fields, none
+        assert not none.review and h.review("development status").title == none.title
+        assert h.review("stop the run") == {"kind": "no_run"}
+        assert h.review("resume the run") == {"kind": "no_run"}
+    assert not ledger.exists(), "reading a run created a workbench ledger"
+
+    with closing(sqlite3.connect(library(env))) as db:
+        [(project,)] = db.execute("SELECT id FROM projects WHERE name='Calculator'")
+    fx.ask(env, action="link", project=project, root=str(source))
+    path = os.pathsep.join([str(fx.ROOT / "result-tools/bin"), os.environ.get("PATH", "")])
+    found = fx.ask({**env, "PATH": path}, action="toolchain", programs=["python3", "sh", "env"])
+    assert not found["missing"], found
+    unit = ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q"]
+    soak = {"name": "soak", "argv": ["python3", "-B", "-c", fx.SOAK], "cache": "kept"}
+    runner = {
+        "schema": "formation.runner/1",
+        "roots": found["roots"],
+        "path": found["path"],
+        "checks": [
+            {"name": "unit", "argv": unit, "limits": fx.limits()},
+            soak | {"limits": fx.limits(seconds=120)},
+        ],
+    }
+    grant = fx.ask(env, action="save_runner", project=project, previous=0, runner=runner)
+    scopes = fx.scopes()
+    with host(env) as h:
+        start(h, "ai_glasses", "inspect")
+        assert h.review("run status").title == "No development runs"
+
+    # A recorded script answers the run, so it is simulated. Its soak check
+    # waits at a gate in the kept cache, which holds the run where we want it.
+    tests = [fx.write("tests/test_triple.py", fx.TRIPLE_TEST)]
+    frozen = fx.criteria([("unit", "fails"), ("soak", "any")], tests, ["tests"])
+    script = fx.scripted(
+        ("script: scout", fx.EVIDENCE),
+        ("script: planner", {"answer": "criteria", "criteria": frozen}),
+        ("script: builder", fx.change(fx.GOOD)),
+    )
+    policy = {"attempts": 2, "review": "off"}
+    begun = fx.start(
+        env, action="begin", project=project, goal=fx.GOAL, policy=policy, script=script
+    )
+    detached = []
+    try:
+        fx.wait_for(lambda: fx.ask(env, action="runs", project=project)["runs"], "a run")
+        [brief] = fx.ask(env, action="runs", project=project)["runs"]
+        run = brief["id"]
+
+        def now():
+            return fx.ask(env, action="run", run=run)
+
+        def journal():
+            return [step["summary"] for step in now()["journal"]]
+
+        cache = ledger.with_name("workbench") / now()["space"] / "cache/kept"
+
+        def stamp():
+            try:
+                return (cache / "ready").read_text()
+            except FileNotFoundError:
+                return ""
+
+        def soaking(previous=""):
+            fx.wait_for(lambda: stamp() not in ("", previous), "a soak check")
+
+        def workers():
+            """Workbench workers of this profile, by process id."""
+            profile, found = b"XDG_DATA_HOME=" + os.fsencode(env["XDG_DATA_HOME"]), {}
+            for entry in Path("/proc").iterdir():
+                if entry.name.isdigit():
+                    try:
+                        args = (entry / "cmdline").read_bytes().split(b"\0")
+                        names = (entry / "environ").read_bytes().split(b"\0")
+                    except OSError:
+                        continue
+                    if args[1:2] == [b"--workbench"] and profile in names:
+                        found[int(entry.name)] = {n.split(b"=")[0] for n in names if n}
+            return found
+
+        soaking()
+        working = "Stage 4 of 13, defining acceptance criteria"
+        doing = f"Run {run[:8]} is defining acceptance criteria. Its replies are simulated."
+
+        # Reading needs the narrowest grant. It cannot stop or resume.
+        with host(env) as h:
+            start(h, "ai_glasses", "inspect")
+            card = h.review("run status")
+            assert card.title == "Development run" and not card.review, card
+            assert card.note == doing, card.note
+            fields = private(card)
+            stamped = fields.pop("Updated (UTC)")
+            assert len(stamped) == 19 and stamped[:2] == "20", stamped
+            assert fields == {
+                "Goal": fx.GOAL,
+                "State": "Working",
+                "Progress": working,
+                "Attempts": "0 of 2 used",
+                "Checks": "0 of 2 passed before the change.",
+                "Replies": "Simulated from a recorded script",
+            }, fields
+            for attempt in (
+                "stop the run",
+                "stop development",
+                "resume the run",
+                "resume development",
+                {"action": "stop_run"},
+                {"action": "resume_run"},
+            ):
+                reason(h.review(attempt), "denied")
+            reason(h.stop(), "denied")
+        before = journal()
+
+        # Words propose a stop. No words stop anything, whoever says them.
+        with host(env) as h:
+            start(h, "voice", "goals")
+            reason(h.review("resume the run"), "denied")
+            reason(h.review({"action": "resume_run"}), "denied")
+            item = h.review("stop the run")
+            assert item.review and item.title == "Stop this development run?", item
+            assert "request only" in item.note and "stopped" not in item.note, item.note
+            assert private(item) == {"Goal": fx.GOAL, "State": "Working", "Progress": working}
+            for text in ("yes", "confirm", "do it", "stop", "stop all work", "resume"):
+                reason(h.review(text), "ambiguous")
+            expect_error(lambda: h.confirm(item))
+            binding = h.binding()
+            binding.send(h.input, {"action": "transcript", "text": "Stop development."})
+            assert select.select([h.owner], [], [], 3)[0]
+            assert h.poll() == {"kind": "input_ready"} and h.view is None
+            offered = h.review()
+            assert offered.review and offered.title == item.title
+            assert h.cancel() == {"kind": "cleared"}
+            expect_error(lambda: h.confirm(offered))
+            assert h.stop() == {"kind": "no_run"}, "the stream stop reached a run"
+        held = now()
+        assert held["state"] == "working" and held["active"] and not held["halting"], held
+        assert journal() == before and begun.poll() is None
+
+        # A screenless host reads every section before its owner can confirm.
+        # The answer is a request. The worker stops the check and the run.
+        route, hardware = object(), []
+        with Wearable(
+            local.WORKER, env["XDG_DATA_HOME"], "ai_glasses", lambda: route, hardware.append, hardware.clear
+        ) as w:
+            w.open("goals")
+            cue = w.review("stop the run")
+            assert cue.review and cue.text == "Stop this development run?", cue
+            expect_error(w.confirm)
+            heard = []
+            while True:
+                assert hardware == [cue] and len(cue.text) <= 96
+                heard.append((cue.label, cue.text))
+                w.delivered(cue)
+                if cue.position == cue.total:
+                    break
+                expect_error(w.confirm)
+                cue = w.move()
+            assert [label for label, _ in heard] == ["Review", "Goal", "State", "Progress", "Detail"]
+            assert now()["halting"] is False
+            assert w.confirm() == {"kind": "stop_requested"}
+            assert not hardware
+            view, _, say = fx.finish(begun)
+            assert view["state"] == "stopped" and view["stage"] == "criteria", view
+            assert "is stopped while defining acceptance criteria" in say, say
+            last = "Check soak was stopped before it finished. Resume runs it again."
+            assert journal()[-1] == last, journal()
+            assert w.review("stop the run") == {"kind": "no_run"}
+            assert w.stop() == {"kind": "no_run"}
+        assert fx.scopes() == scopes, "a stopped check left a scope"
+        stopped = f"Run {run[:8]} is stopped while defining acceptance criteria."
+
+        # Resuming takes the widest grant, and its card shows where the run
+        # stands. A run that moved after the card was shown is not resumed.
+        with host(env) as h:
+            start(h, "voice", "goals")
+            card = h.review("run status")
+            assert private(card)["State"] == "Stopped" and card.note.startswith(stopped), card
+            for attempt in ("resume the run", "resume development", {"action": "resume_run"}):
+                reason(h.review(attempt), "denied")
+        with host(env) as h:
+            start(h, "ar_glasses", "projects")
+            assert h.review("stop the run") == {"kind": "no_run"}
+            item = h.review("resume the run")
+            assert item.review and item.title == "Resume this development run?", item
+            assert "No model, spending or publication" in item.note, item.note
+            fields = private(item)
+            assert fields["State"] == "Stopped" and fields["Progress"] == working, fields
+            assert fields["Checks"] == "0 of 2 passed before the change.", fields
+            for text in ("yes", "confirm", "do it", "resume"):
+                reason(h.review(text), "ambiguous")
+            expect_error(lambda: h.confirm(item))
+            item = h.review("resume development")
+            # Another window moves the run. Here its grant changed, so its
+            # own resume stops again at once with two more journal lines.
+            other = runner | {"env": {"CHANGED": "yes"}}
+            fx.ask(env, action="save_runner", project=project, previous=1, runner=other)
+            view, stages, _ = fx.call(env, action="resume", run=run)
+            assert view["state"] == "stopped", view
+            assert stages[-1]["say"].startswith("The runner changed"), stages
+            again = fx.ask(env, action="save_runner", project=project, previous=2, runner=runner)
+            assert again["digest"] == grant["digest"]
+            before = journal()
+            assert before[-3:-1] == [last, "Resumed."] and before[-1] == stages[-1]["say"]
+            reason(h.confirm(item), "stale", True)
+        assert journal() == before and not workers() and stamp() == ""
+
+        # A confirmed resume starts one separate worker and returns at once.
+        with host(env) as h:
+            start(h, "ar_glasses", "projects")
+            item = h.review("resume the run")
+            assert h.cancel() == {"kind": "cleared"}
+            assert journal() == before and not workers()
+            item = h.review("resume the run")
+            assert h.confirm(item) == {"kind": "resume_requested"}
+            fx.wait_for(workers, "the resumed worker")
+            [(pid, names)] = workers().items()
+            detached.append(pid)
+            # Its own process group, three variables at most and nothing of
+            # the session: not its sockets, its locale or its output.
+            session = h.child.pid
+            assert os.getpgid(pid) == pid != os.getpgid(session)
+            assert names == {b"XDG_DATA_HOME"}, names
+
+            def inode(process, n):
+                found = os.stat(f"/proc/{process}/fd/{n}")
+                return found.st_dev, found.st_ino
+
+            sockets = {inode(session, n) for n in (0, 1)}
+            for n in os.listdir(f"/proc/{pid}/fd"):
+                try:
+                    assert inode(pid, n) not in sockets, "a session socket reached the worker"
+                except FileNotFoundError:
+                    pass
+            for n in (1, 2):
+                assert os.readlink(f"/proc/{pid}/fd/{n}") == "/dev/null"
+            soaking()
+            card = h.review("run status")
+            assert private(card)["State"] == "Working" and card.note == doing, card
+            reason(h.review("resume the run"), "unchanged")
+            assert set(workers()) == {pid}
+        # The session is gone. The run it resumed carries on to the gate.
+        assert set(workers()) == {pid} and now()["active"]
+        (cache / "go").write_text("")
+        fx.wait_for(lambda: now()["state"] == "verified", "a verified run", 120)
+        fx.wait_for(lambda: not workers(), "the resumed worker to finish")
+        resumed = journal()
+        assert resumed[len(before)] == "Resumed." and resumed[-1].startswith("Verified."), resumed
+
+        with host(env) as h:
+            start(h, "desktop", "projects")
+            card = h.review("run status")
+            fields = private(card)
+            assert fields["State"] == "Verified" and fields["Attempts"] == "1 of 2 used", fields
+            assert fields["Progress"] == "Stage 13 of 13, preparing the result for integration"
+            assert fields["Checks"] == "1 of 2 passed before the change. 2 of 2 passed after it."
+            assert card.note == (
+                f"Run {run[:8]} is verified. 2 of 2 checks passed and the patch is preserved."
+                " Its replies are simulated."
+            ), card.note
+            assert h.review("stop the run") == {"kind": "no_run"}
+            assert h.review("resume the run") == {"kind": "no_run"}
+            # Run controls leave no receipt. The run's own journal is the record.
+            assert dict(h.review("last change").fields)["Action"] == "Created and opened the project"
+        with closing(sqlite3.connect(library(env))) as db:
+            assert db.execute("SELECT count(*) FROM control_changes").fetchone()[0] == 1
+        assert fx.git(source, "rev-parse", "HEAD").strip() == first
+        assert fx.git(source, "status", "--porcelain") == ""
+        assert fx.scopes() == scopes, "a check scope was left behind"
+
+        # A session also ends the wait for a subscription client. The client
+        # is synthetic and holds its answer until it is stopped.
+        profile = ledger.parent
+        (profile / "claude/config").mkdir(parents=True, mode=0o700, exist_ok=True)
+        (profile / "claude").chmod(0o700)
+        client = home / "claude-client"
+        client.write_text(CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
+        client.chmod(0o700)
+        (profile / "claude/claude").symlink_to(client)
+        (profile / "claude/synthesis").write_text(json.dumps(fx.EVIDENCE))
+        (profile / "claude/hold").touch()
+        asked = fx.ask(env, action="begin", project=project, goal=fx.GOAL)
+        assert asked["state"] == "waiting", asked
+        consult = fx.start(
+            env, action="consult", run=asked["id"], step=asked["step"], advisor={"client": "claude"}
+        )
+        fx.wait_for(
+            lambda: fx.ask(env, action="run", run=asked["id"]).get("asking") == "Claude Code",
+            "the request to leave",
+        )
+        fx.wait_for((profile / "claude/requests").exists, "the client to receive it")
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            card = h.review("run status")
+            private(card)
+            item = h.review("stop the run")
+            assert item.review and item.title == "Stop this development run?", item
+            assert h.confirm(item) == {"kind": "stop_requested"}
+        view, _, _ = fx.finish(consult)
+        assert view["state"] == "stopped" and "asking" not in view and view["consults"] == 1, view
+        steps = [step["summary"] for step in view["journal"]]
+        assert "Whether it was counted is not known." in steps[-2], steps
+        assert len((profile / "claude/requests").read_text().splitlines()) == 1
+        fx.ask(env, action="discard", run=asked["id"], confirmed=True)
+
+        fx.ask(env, action="discard", run=run, confirmed=True)
+        fx.ask(env, action="unlink", project=project, confirmed=True)
+    finally:
+        for worker in fx.STARTED:
+            if worker.poll() is None:
+                worker.kill()
+        for pid in detached:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
+    print(
+        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight. Words alone, a narrower grant and a stale card changed nothing."
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker", type=Path, default=local.WORKER)
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--measured", action="store_true")
+    parser.add_argument(
+        "--runs",
+        action="store_true",
+        help="Only the development run controls. Their checks need the user's "
+        "systemd service manager, so use this outside the offline namespace.",
+    )
     options = parser.parse_args()
     local.WORKER = options.worker.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="formation-controls-") as folder:
         base = Path(folder)
-        for test in (flow, invalid, replay, isolation, browse, wearable, history, stop):
-            test(base / test.__name__)
-        older(
-            base / "previous",
-            options.previous.resolve(strict=True) if options.previous else None,
-        )
-        if options.measured:
-            measurement(base / "measurement")
+        if options.runs:
+            runs(base / "runs")
+        else:
+            for test in (flow, invalid, replay, isolation, browse, wearable, history, stop):
+                test(base / test.__name__)
+            older(
+                base / "previous",
+                options.previous.resolve(strict=True) if options.previous else None,
+            )
+            if options.measured:
+                measurement(base / "measurement")

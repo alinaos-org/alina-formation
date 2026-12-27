@@ -1,8 +1,11 @@
 //! A fresh process owns one operation. The main thread is the sole SQLite writer.
 mod advise;
+mod api;
 mod archive_check;
 mod attempts;
 mod backup;
+#[path = "../workbench.rs"]
+mod bench;
 mod blind;
 mod budget;
 mod claude;
@@ -22,6 +25,7 @@ mod interaction;
 mod learning;
 mod live;
 mod local_queue;
+mod meter;
 mod native;
 mod ollama;
 #[path = "../protocol.rs"]
@@ -36,6 +40,7 @@ mod stream;
 mod subscriptions;
 mod support;
 mod synthesis;
+mod workbench;
 
 use ollama::Ollama;
 use protocol::{Command, Event, Model, Request, StopLane, Turn};
@@ -67,6 +72,14 @@ fn run() -> Result<()> {
             std::process::exit(1);
         }
         return Ok(());
+    }
+    if args == ["--workbench"] {
+        return workbench::run();
+    }
+    if let [flag, dir] = &args[..]
+        && flag == "--workbench-guard"
+    {
+        return workbench::guard(dir);
     }
     if args == ["--mac-lab"] || args == ["--grok-status"] {
         return cloud::run(args[0] == "--grok-status");
@@ -568,6 +581,13 @@ fn run() -> Result<()> {
             );
         }
         cmd => {
+            // A linked repository and its private copies belong to the
+            // project. Remove them first, as with tasks, teams and goals.
+            if let Command::DeleteProject { id } = &cmd
+                && workbench::occupied(*id)?
+            {
+                return Err("Unlink this project's repository before deleting it".into());
+            }
             db.project(cmd)?;
             None
         }

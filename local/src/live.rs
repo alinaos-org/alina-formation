@@ -153,6 +153,9 @@ fn launch(home: &Path, exe: &Path) -> Result<Command> {
 enum Output<'a> {
     Stream(&'a SyncSender<Update>),
     Review,
+    /// A review's rules with nothing written to the caller's output. A
+    /// development run reports in its own words.
+    Quiet,
 }
 struct Session<'a> {
     turn: Option<i64>,
@@ -163,11 +166,27 @@ struct Session<'a> {
     answer: String,
     timeout: Duration,
     tokens: (Option<i64>, Option<i64>),
+    receipt: Receipt,
+}
+
+/// What a client reported about one request, kept whether or not the answer
+/// was usable. Absent counts were not reported and are never guessed.
+#[derive(Clone, Default)]
+pub(super) struct Receipt {
+    /// The prompt was admitted and counted. False means nothing left.
+    pub sent: bool,
+    /// The model the provider says answered.
+    pub model: String,
+    /// All input tokens, including any the provider served from a cache.
+    pub input: Option<u64>,
+    pub cached: Option<u64>,
+    pub output: Option<u64>,
 }
 impl Session<'_> {
-    fn admit(&self, origin: Origin) -> Result<()> {
+    fn admit(&mut self, origin: Origin) -> Result<()> {
         self.active()?;
         crate::native::admit(origin, self.turn)?;
+        self.receipt.sent = true;
         self.active()
     }
     fn reserve(&self, origin: Origin, prompt: Option<&str>) -> Result<u8> {
@@ -189,7 +208,7 @@ impl Session<'_> {
     fn plan(&self, origin: Origin, status: PlanStatus) -> Result<()> {
         match self.output {
             Output::Stream(tx) => tx.send(Update::Plan(self.lane, origin, status))?,
-            Output::Review => {
+            Output::Review | Output::Quiet => {
                 let allowed = matches!(
                     status,
                     PlanStatus::Codex {
@@ -201,7 +220,9 @@ impl Session<'_> {
                             ..
                         }
                 );
-                crate::emit(Event::Plan { origin, status })?;
+                if matches!(self.output, Output::Review) {
+                    crate::emit(Event::Plan { origin, status })?;
+                }
                 if !allowed {
                     return Err(
                         "Included usage unavailable or unknown. Check the selected subscription."
@@ -212,7 +233,7 @@ impl Session<'_> {
         }
         Ok(())
     }
-    fn identify(&self, name: &Value) -> Result<()> {
+    fn identify(&mut self, name: &Value) -> Result<()> {
         let name = name
             .as_str()
             .filter(|s| {
@@ -222,6 +243,7 @@ impl Session<'_> {
                         .all(|b| b.is_ascii_alphanumeric() || b"-_./:".contains(&b))
             })
             .ok_or("Invalid model label")?;
+        self.receipt.model = name.into();
         if let Output::Stream(tx) = self.output {
             tx.send(Update::Model(self.lane, name.into()))?;
         }
@@ -229,8 +251,15 @@ impl Session<'_> {
     }
     fn text(&mut self, s: &str) -> Result<()> {
         self.active()?;
-        if self.answer.len() + s.len() > 65536 {
-            return Err("Answer exceeded 64 KiB".into());
+        // A development run's reply can carry whole files. A chat cannot.
+        let quiet = matches!(self.output, Output::Quiet);
+        if self.answer.len() + s.len() > if quiet { 1024 * 1024 } else { 65536 } {
+            return Err(if quiet {
+                "Answer exceeded 1 MiB"
+            } else {
+                "Answer exceeded 64 KiB"
+            }
+            .into());
         }
         if !s.is_empty() {
             self.answer.push_str(s);
@@ -274,8 +303,8 @@ impl Client {
         let stdout = child.stdout.take().unwrap();
         let (tx, lines) = mpsc::sync_channel(12);
         std::thread::spawn(move || {
-            for line in BufReader::new(stdout.take(8 * 1024 * 1024)).lines() {
-                let Some(line) = line.ok().filter(|line| line.len() <= 1024 * 1024) else {
+            for line in BufReader::new(stdout.take(64 * 1024 * 1024)).lines() {
+                let Some(line) = line.ok().filter(|line| line.len() <= 4 * 1024 * 1024) else {
                     let _ = tx.send(None);
                     break;
                 };
@@ -404,6 +433,7 @@ impl Route {
             turn: Some(turn),
             timeout: Duration::from_secs(180),
             tokens: (None, None),
+            receipt: Receipt::default(),
             lane,
             output: Output::Stream(tx),
             stop,
@@ -441,24 +471,73 @@ pub(super) fn review_request(
     prompt: Option<&str>,
     stop: &AtomicBool,
 ) -> Result<String> {
+    turn(
+        origin,
+        model,
+        prompt,
+        stop,
+        Duration::from_secs(180),
+        Output::Review,
+    )
+}
+
+/// One reply for a development run: the same clients, admission and
+/// isolation as a review, with time to write a whole change. The receipt
+/// comes back even when the answer does not.
+pub(super) fn consult(
+    origin: Origin,
+    model: &str,
+    prompt: &str,
+    stop: &AtomicBool,
+) -> (Result<String>, Receipt) {
+    settled(
+        origin,
+        model,
+        Some(prompt),
+        stop,
+        Duration::from_secs(600),
+        Output::Quiet,
+    )
+}
+
+fn turn(
+    origin: Origin,
+    model: &str,
+    prompt: Option<&str>,
+    stop: &AtomicBool,
+    timeout: Duration,
+    output: Output,
+) -> Result<String> {
+    settled(origin, model, prompt, stop, timeout, output).0
+}
+
+fn settled(
+    origin: Origin,
+    model: &str,
+    prompt: Option<&str>,
+    stop: &AtomicBool,
+    timeout: Duration,
+    output: Output,
+) -> (Result<String>, Receipt) {
     let mut s = Session {
         turn: None,
         lane: 0,
-        output: Output::Review,
+        output,
         stop,
         start: Instant::now(),
-        timeout: Duration::from_secs(180),
+        timeout,
         tokens: (None, None),
+        receipt: Receipt::default(),
         answer: String::new(),
     };
-    match origin {
-        Origin::Codex => codex(&mut s, prompt, model)?,
-        Origin::ClaudeCode => claude(&mut s, prompt, model)?,
-        Origin::Gemini => gemini(&mut s, prompt, model)?,
-        _ => return Err("Choose a subscription reviewer".into()),
+    let done = match origin {
+        Origin::Codex => codex(&mut s, prompt, model),
+        Origin::ClaudeCode => claude(&mut s, prompt, model),
+        Origin::Gemini => gemini(&mut s, prompt, model),
+        _ => Err("Choose a subscription reviewer".into()),
     }
-    s.active()?;
-    Ok(s.answer)
+    .and_then(|()| s.active());
+    (done.map(|()| s.answer), s.receipt)
 }
 
 fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
@@ -702,6 +781,16 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     loop {
         let msg = c.next(s)?;
         let event = &msg["event"];
+        // Usage first, so an answer that is refused below still counts.
+        if msg["type"] == "result" {
+            let count = |key: &str| msg["usage"][key].as_u64();
+            s.receipt.output = count("output_tokens");
+            s.receipt.cached = count("cache_read_input_tokens");
+            s.receipt.input = count("input_tokens").map(|n| {
+                n.saturating_add(s.receipt.cached.unwrap_or(0))
+                    .saturating_add(count("cache_creation_input_tokens").unwrap_or(0))
+            });
+        }
         match (msg["type"].as_str(), msg["subtype"].as_str()) {
             (Some("rate_limit_event"), _) => {
                 let info = &msg["rate_limit_info"];
@@ -794,9 +883,27 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
 struct Workspace(PathBuf);
 impl Workspace {
     fn new(home: &Path) -> Result<Self> {
-        let dir = home.join(format!("question-{}", std::process::id()));
-        fs::DirBuilder::new().mode(0o700).create(&dir)?;
-        Ok(Self(dir))
+        // One worker may ask for several runs at once. The first has the
+        // plain name and the rest are numbered.
+        let pid = std::process::id();
+        for n in 0..64 {
+            let dir = home.join(match n {
+                0 => format!("question-{pid}"),
+                n => format!("question-{pid}-{n}"),
+            });
+            match fs::DirBuilder::new().mode(0o700).create(&dir) {
+                Ok(()) => return Ok(Self(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Err("Too many requests are running at once.".into())
+    }
+    /// What tells this request's files from another's.
+    fn tag(&self) -> &str {
+        let name = self.0.file_name().and_then(|n| n.to_str());
+        name.and_then(|n| n.strip_prefix("question-"))
+            .unwrap_or_default()
     }
 }
 impl Drop for Workspace {
@@ -928,7 +1035,7 @@ fn gemini(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     if !available {
         return Err("No Gemini quota left. Check agy usage.".into());
     }
-    let agent = TextProfile::create(&home)?;
+    let agent = TextProfile::create(&home, work.tag())?;
     let mut c = Client::open(
         make()?.args([
             "--no-server",
@@ -1133,6 +1240,7 @@ pub fn probe([codex_on, claude_on, google_on]: [bool; 3]) -> Result<[Option<Plan
                 start: Instant::now(),
                 timeout: Duration::from_secs(18),
                 tokens: (None, None),
+                receipt: Receipt::default(),
                 answer: String::new(),
             };
             let result = match origin {
@@ -1177,7 +1285,7 @@ tools: []
 Answer the user's question directly in plain text. Do not use tools.\n"
         )
     }
-    fn create(home: &Path) -> Result<Self> {
+    fn create(home: &Path, tag: &str) -> Result<Self> {
         use std::os::unix::fs::OpenOptionsExt;
         let mut dir = home.to_owned();
         for component in [".gemini", "config", "agents"] {
@@ -1191,7 +1299,7 @@ Answer the user's question directly in plain text. Do not use tools.\n"
                 return Err("Invalid agy profile directory".into());
             }
         }
-        let name = format!("formation-text-{}", std::process::id());
+        let name = format!("formation-text-{tag}");
         let path = dir.join(format!("{name}.md"));
         let mut file = fs::OpenOptions::new()
             .write(true)
@@ -1236,14 +1344,19 @@ pub(crate) fn recover_profiles(root: &Path) {
         let Some(name) = filename.to_str().and_then(|n| n.strip_suffix(".md")) else {
             continue;
         };
-        let Some(pid) = name
-            .strip_prefix("formation-text-")
-            .and_then(|id| id.parse::<u32>().ok())
-        else {
+        let Some(tag) = name.strip_prefix("formation-text-") else {
             continue;
         };
+        let (id, n) = tag.split_once('-').unwrap_or((tag, ""));
+        let Ok(pid) = id.parse::<u32>() else {
+            continue;
+        };
+        let expected = match n.parse::<u8>() {
+            Ok(n) if n > 0 => format!("{pid}-{n}"),
+            _ => pid.to_string(),
+        };
         if pid == 0
-            || name != format!("formation-text-{pid}")
+            || tag != expected
             || !matches!(
                 Path::new("/proc").join(pid.to_string()).try_exists(),
                 Ok(false)
@@ -1251,7 +1364,7 @@ pub(crate) fn recover_profiles(root: &Path) {
         {
             continue;
         }
-        let work = home.join(format!("question-{pid}"));
+        let work = home.join(format!("question-{tag}"));
         let definition = TextProfile::definition(name);
         if fs::symlink_metadata(&work).is_ok_and(|m| m.is_dir() && m.mode() & 0o077 == 0)
             && fs::symlink_metadata(entry.path()).is_ok_and(|m| {
@@ -1262,5 +1375,37 @@ pub(crate) fn recover_profiles(root: &Path) {
         {
             let _ = fs::remove_dir(work);
         }
+    }
+}
+
+#[cfg(test)]
+mod workspaces {
+    use super::*;
+
+    #[test]
+    fn requests_at_once_get_their_own_folders_and_a_lost_one_is_reclaimed() {
+        let root = std::env::temp_dir().join(format!("formation-work-{}", std::process::id()));
+        let home = root.join("antigravity");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&home)
+            .unwrap();
+        let (one, two) = (
+            Workspace::new(&home).unwrap(),
+            Workspace::new(&home).unwrap(),
+        );
+        assert_ne!(one.0, two.0);
+        let mine = TextProfile::create(&home, two.tag()).unwrap();
+        // The same pair, left by a process that no longer exists.
+        let lost = home.join("question-4000000-2");
+        fs::DirBuilder::new().mode(0o700).create(&lost).unwrap();
+        let left = TextProfile::create(&home, "4000000-2").unwrap();
+        let odd = TextProfile::create(&home, "4000000-02").unwrap();
+        recover_profiles(&root);
+        assert!(!left.path.exists() && !lost.exists());
+        assert!(mine.path.exists() && two.0.exists() && odd.path.exists());
+        drop((one, two, mine, left, odd));
+        fs::remove_dir_all(&root).unwrap();
     }
 }

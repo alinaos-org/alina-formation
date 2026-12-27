@@ -1,0 +1,1556 @@
+//! Development runs: thirteen journaled stages from a goal to a verified
+//! patch, inside one private copy.
+//!
+//! A run asks for proposals and decides nothing on their word. Evidence
+//! choices, acceptance criteria, changes and reviews arrive as replies from a
+//! person, a model or a recorded script. Formation validates each one against
+//! the owner's policy, applies it to the copy and measures it with the owner's
+//! granted checks. Only those checks can make a run verified. An opinion can
+//! block a result and can never rescue a failed check.
+//!
+//! Criteria are frozen before any implementation is proposed. Their tests and
+//! protected paths are closed to every later change, and the grant that
+//! defines the checks is pinned, so an implementation cannot weaken what
+//! measures it. Every transition is written to the ledger before the next
+//! begins, so a lost worker resumes from the last one.
+use super::{now, runner, space};
+use crate::{Result, bench::*, protocol::nonce, snapshot};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::{self, File},
+    os::unix::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
+
+const FINISHED: &str = "This run has finished.";
+const BUSY: &str = "This run is already working. Ask it to stop, or wait.";
+const MISSING: &str = "That development run no longer exists.";
+const STOPPED: &str = "Stopped on request. Resume continues from here.";
+const NO_GRANT: &str = "This project's runner was removed. Save it again, then resume.";
+const NOT_WAITING: &str = "That request is no longer waiting for a reply. Read the run again.";
+const OTHER_GRANT: &str = "The runner changed after the criteria were frozen. Restore it, then resume, or discard this run.";
+
+/// Receives stage and progress events while a run works.
+pub(super) type Emit<'a> = dyn FnMut(Event) + 'a;
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Proposal {
+    summary: String,
+    edits: Vec<Edit>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Kept {
+    head: String,
+    files: Vec<Touched>,
+    patch: String,
+    sha256: String,
+}
+
+/// A run's working memory. Stored whole with every transition.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Memo {
+    evidence: Vec<Excerpt>,
+    criteria: Option<Criteria>,
+    criteria_digest: String,
+    criteria_tries: u32,
+    runner_digest: String,
+    /// The checkpoint holding the acceptance tests. Every attempt starts here.
+    frozen: String,
+    baseline: bool,
+    protect: Vec<String>,
+    ask: Option<Ask>,
+    step: i64,
+    pending: Option<Proposal>,
+    author: String,
+    summary: String,
+    feedback: Vec<Feedback>,
+    table: Vec<Row>,
+    opinions: Vec<Opinion>,
+    authors: Vec<Author>,
+    attempts: Vec<Attempt>,
+    kept: Option<Kept>,
+    exchanges: Vec<Exchange>,
+    /// Requests sent to a model. Counted before each one leaves.
+    consults: u32,
+    /// Who is being asked. Still set after a restart means the worker was
+    /// lost with that request in flight.
+    consulting: String,
+}
+
+struct Run {
+    id: String,
+    project: i64,
+    space: String,
+    goal: String,
+    policy: Policy,
+    script: Option<Script>,
+    cursor: usize,
+    state: RunState,
+    stage: Stage,
+    attempt: u32,
+    memo: Memo,
+    created: i64,
+    updated: i64,
+    /// Formation obtained the reply it is accepting from a client itself.
+    /// Never stored.
+    asked: bool,
+}
+
+fn load(db: &Connection, id: &str) -> Result<Run> {
+    if !hex(id, &[32]) {
+        return Err(MISSING.into());
+    }
+    type Text = (
+        String,
+        String,
+        String,
+        Option<String>,
+        String,
+        String,
+        String,
+    );
+    let row: Option<(Text, [i64; 5])> = db
+        .query_row(
+            "SELECT space,goal,policy,script,state,stage,memo,project,cursor,attempt,created,updated
+             FROM runs WHERE id=?",
+            [id],
+            |r| {
+                Ok((
+                    (
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                    ),
+                    [r.get(7)?, r.get(8)?, r.get(9)?, r.get(10)?, r.get(11)?],
+                ))
+            },
+        )
+        .optional()?;
+    let Some(((space, goal, policy, script, state, stage, memo), numbers)) = row else {
+        return Err(MISSING.into());
+    };
+    let [project, cursor, attempt, created, updated] = numbers;
+    Ok(Run {
+        id: id.to_owned(),
+        project,
+        space,
+        goal,
+        policy: serde_json::from_str(&policy)?,
+        script: script.map(|s| serde_json::from_str(&s)).transpose()?,
+        cursor: cursor as usize,
+        asked: false,
+        state: RunState::parse(&state).ok_or("Unknown run state.")?,
+        stage: Stage::parse(&stage).ok_or("Unknown run stage.")?,
+        attempt: attempt as u32,
+        memo: serde_json::from_str(&memo)?,
+        created,
+        updated,
+    })
+}
+
+/// Write the run's whole state. With a note, also add one journal line for
+/// the stage that did the work and tell whoever is listening.
+fn save(
+    db: &mut Connection,
+    run: &mut Run,
+    note: Option<(Stage, &str)>,
+    emit: &mut Emit,
+) -> Result<()> {
+    run.updated = now();
+    let tx = db.transaction()?;
+    tx.execute(
+        "UPDATE runs SET cursor=?,state=?,stage=?,attempt=?,memo=?,updated=? WHERE id=?",
+        params![
+            run.cursor as i64,
+            run.state.code(),
+            run.stage.code(),
+            run.attempt,
+            serde_json::to_string(&run.memo)?,
+            run.updated,
+            run.id
+        ],
+    )?;
+    if let Some((stage, summary)) = note {
+        tx.execute(
+            "INSERT INTO steps(run,seq,stage,summary,at)
+             SELECT ?1,coalesce(max(seq),0)+1,?2,?3,?4 FROM steps WHERE run=?1",
+            params![run.id, stage.code(), summary, run.updated],
+        )?;
+    }
+    tx.commit()?;
+    if let Some((stage, summary)) = note {
+        emit(Event::Stage {
+            v: VERSION,
+            run: run.id.clone(),
+            stage,
+            say: summary.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+fn journal(db: &Connection, id: &str) -> Result<Vec<Step>> {
+    let mut q = db.prepare("SELECT seq,stage,summary,at FROM steps WHERE run=? ORDER BY seq")?;
+    let rows = q
+        .query_map([id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, i64>(3)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(seq, stage, summary, at)| {
+            Ok(Step {
+                seq,
+                stage: Stage::parse(&stage).ok_or("Unknown run stage.")?,
+                summary,
+                at,
+            })
+        })
+        .collect()
+}
+
+/// One driver per run. The lock ends with its process, so a lost worker
+/// never blocks a resume.
+fn drive_lock(space: &str) -> Result<Option<File>> {
+    let file = File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(space::dir(space)?.join("drive.lock"))
+        .map_err(|_| MISSING)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(fs::TryLockError::WouldBlock) => Ok(None),
+        Err(fs::TryLockError::Error(e)) => Err(e.into()),
+    }
+}
+
+/// A stop request is a file beside the copy, so a driver can see it while
+/// its ledger connection is busy with a check.
+fn halt_file(space: &str) -> Result<PathBuf> {
+    Ok(space::dir(space)?.join("halt"))
+}
+
+fn halting(space: &str) -> bool {
+    halt_file(space).is_ok_and(|p| p.symlink_metadata().is_ok())
+}
+
+fn touch(path: &Path) -> std::io::Result<()> {
+    File::options()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)
+        .map(drop)
+}
+
+fn view_of(db: &Connection, run: Run) -> Result<RunView> {
+    let driven = (run.state == RunState::Working || !run.memo.consulting.is_empty())
+        && drive_lock(&run.space)?.is_none();
+    let active = run.state == RunState::Working && driven;
+    let (asking, unconfirmed) = if driven {
+        (run.memo.consulting, String::new())
+    } else {
+        (String::new(), run.memo.consulting)
+    };
+    Ok(RunView {
+        journal: journal(db, &run.id)?,
+        halting: halting(&run.space),
+        consults: run.memo.consults,
+        asking,
+        unconfirmed,
+        id: run.id,
+        project: run.project,
+        space: run.space,
+        goal: run.goal,
+        state: run.state,
+        stage: run.stage,
+        attempt: run.attempt,
+        policy: run.policy,
+        simulated: run.script.is_some(),
+        active,
+        ask: (run.state == RunState::Waiting)
+            .then_some(run.memo.ask)
+            .flatten()
+            .map(Box::new),
+        step: run.memo.step,
+        criteria: run.memo.criteria.map(Box::new),
+        criteria_digest: run.memo.criteria_digest,
+        table: run.memo.table,
+        created: run.created,
+        updated: run.updated,
+    })
+}
+
+pub(super) fn view(db: &Connection, id: &str) -> Result<RunView> {
+    view_of(db, load(db, id)?)
+}
+
+pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<RunBrief>> {
+    let mut q = db.prepare(
+        "SELECT id,goal,state,stage,script IS NOT NULL,updated FROM runs
+         WHERE project=? ORDER BY updated DESC,id LIMIT 100",
+    )?;
+    let rows = q
+        .query_map([project], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, bool>(4)?,
+                r.get::<_, i64>(5)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(id, goal, state, stage, simulated, updated)| {
+            Ok(RunBrief {
+                id,
+                goal,
+                state: RunState::parse(&state).ok_or("Unknown run state.")?,
+                stage: Stage::parse(&stage).ok_or("Unknown run stage.")?,
+                simulated,
+                updated,
+            })
+        })
+        .collect()
+}
+
+/// What was asked and how it ended, for runs that asked a real model.
+#[derive(Clone)]
+pub(super) struct History {
+    pub exchanges: Vec<Exchange>,
+    pub authors: Vec<Author>,
+    pub attempts: Vec<Attempt>,
+}
+
+pub(super) fn histories(db: &Connection, project: i64, days: i64) -> Result<Vec<History>> {
+    let ids = db
+        .prepare(
+            "SELECT id FROM runs WHERE project=? AND script IS NULL
+                AND updated>=unixepoch()-?*86400
+             ORDER BY updated DESC,id LIMIT 1000",
+        )?
+        .query_map([project, days], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    ids.iter()
+        .map(|id| {
+            let memo = load(db, id)?.memo;
+            Ok(History {
+                exchanges: memo.exchanges,
+                authors: memo.authors,
+                attempts: memo.attempts,
+            })
+        })
+        .collect()
+}
+
+/// True while a development run owns this copy.
+pub(super) fn owns(db: &Connection, space: &str) -> Result<bool> {
+    Ok(db
+        .prepare("SELECT 1 FROM runs WHERE space=?")?
+        .exists([space])?)
+}
+
+pub(super) fn begin(
+    db: &mut Connection,
+    project: i64,
+    goal: &str,
+    policy: Policy,
+    script: Option<Script>,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    if !valid_goal(goal) {
+        return Err("Describe the goal in up to 4000 plain characters.".into());
+    }
+    validate_policy(&policy)?;
+    if let Some(script) = &script
+        && (script.schema != SCRIPT_SCHEMA
+            || script.replies.len() > 64
+            || !script.replies.iter().all(|r| valid_label(&r.by)))
+    {
+        return Err("Unknown script format.".into());
+    }
+    if runner::grant(db, project)?.is_none() {
+        return Err("Save a runner for this project before starting a run.".into());
+    }
+    let copy = space::open(db, project, None)?;
+    let id = nonce()?;
+    let saved = db.execute(
+        "INSERT INTO runs(id,project,space,goal,policy,script,state,stage,memo,created,updated)
+         VALUES(?,?,?,?,?,?,'working','understand','{}',?,?)",
+        params![
+            id,
+            project,
+            copy.id,
+            goal,
+            serde_json::to_string(&policy)?,
+            script.map(|s| serde_json::to_string(&s)).transpose()?,
+            now(),
+            now()
+        ],
+    );
+    if let Err(e) = saved {
+        let _ = space::close(db, &copy.id, true);
+        return Err(e.into());
+    }
+    drive(db, &id, emit)?;
+    view(db, &id)
+}
+
+/// Why a change is outside the owner's policy or the frozen criteria.
+/// `None` when it is allowed.
+fn objection(policy: &Policy, protect: &[String], edits: &[Edit]) -> Option<String> {
+    if edits.is_empty() || edits.len() > policy.max_files as usize {
+        return Some(format!(
+            "It changes {} files. This run allows 1 to {}.",
+            edits.len(),
+            policy.max_files
+        ));
+    }
+    let bytes: usize = edits
+        .iter()
+        .map(|e| match e {
+            Edit::Write { text, .. } => text.len(),
+            Edit::Delete { .. } => 0,
+        })
+        .sum();
+    if bytes > policy.max_bytes as usize {
+        return Some(format!(
+            "It writes {bytes} bytes. This run allows {}.",
+            policy.max_bytes
+        ));
+    }
+    for edit in edits {
+        let path = edit.path();
+        if protect.iter().any(|rule| covers(rule, path)) {
+            return Some("It touches a path the frozen criteria protect.".into());
+        }
+        if policy.deny.iter().any(|rule| covers(rule, path)) {
+            return Some("It touches a path the owner's policy closes.".into());
+        }
+        if !policy.allow.is_empty() && !policy.allow.iter().any(|rule| covers(rule, path)) {
+            return Some("It touches a path outside the owner's allowed folders.".into());
+        }
+    }
+    None
+}
+
+/// Close the current attempt without a result and queue the reason for the
+/// next proposer.
+fn refuse(run: &mut Run, reason: String) {
+    run.memo.attempts.push(Attempt {
+        attempt: run.attempt,
+        by: run.memo.author.clone(),
+        summary: run.memo.summary.clone(),
+        checkpoint: None,
+        standing: Standing::Refused,
+        reason: reason.clone(),
+        table: vec![],
+    });
+    run.memo.feedback = vec![Feedback {
+        kind: "refused".into(),
+        name: "change".into(),
+        detail: reason,
+        output: String::new(),
+    }];
+    run.memo.pending = None;
+    run.stage = Stage::Correct;
+}
+
+pub(super) fn plain(text: &str, limit: usize) -> bool {
+    text.len() <= limit && !text.chars().any(|c| hidden(c) && c != '\n')
+}
+
+/// Accept one reply to the waiting request. An error leaves the stored run
+/// as it was, still waiting.
+fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> Result<()> {
+    if run.state != RunState::Waiting || reply.step != run.memo.step {
+        return Err(NOT_WAITING.into());
+    }
+    if !valid_label(&reply.by) {
+        return Err("Say who is answering in up to 80 plain characters.".into());
+    }
+    let ask = run
+        .memo
+        .ask
+        .clone()
+        .ok_or("This run has no open request.")?;
+    let did = run.stage;
+    let author = Author {
+        step: reply.step,
+        request: ask.code().into(),
+        by: reply.by.clone(),
+        asked: run.asked,
+    };
+    // Any reply settles a model request that was lost in flight.
+    run.memo.consulting.clear();
+    let note = match (&ask, reply.answer) {
+        (Ask::Evidence { .. }, Answer::Evidence { paths }) => {
+            if paths.len() > MAX_EVIDENCE_FILES {
+                return Err("Choose at most 24 files as evidence.".into());
+            }
+            let (mut evidence, mut total) = (vec![], 0);
+            for path in paths {
+                let View::Source {
+                    path, text, sha256, ..
+                } = space::read(db, &run.space, path)?
+                else {
+                    return Err("That file could not be read.".into());
+                };
+                total += text.len();
+                if total > MAX_EVIDENCE_BYTES {
+                    return Err("That evidence is larger than 512 KiB in total.".into());
+                }
+                evidence.push(Excerpt { path, text, sha256 });
+            }
+            let (_, checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
+            let note = format!(
+                "Read {} as evidence.",
+                count(evidence.len(), "file", "files")
+            );
+            run.memo.evidence = evidence.clone();
+            run.memo.ask = Some(Ask::Criteria {
+                goal: run.goal.clone(),
+                evidence,
+                checks,
+                feedback: vec![],
+            });
+            run.memo.step += 1;
+            run.stage = Stage::Criteria;
+            note
+        }
+        (Ask::Criteria { .. }, Answer::Criteria { criteria }) => {
+            validate_criteria(&criteria)?;
+            let (digest, checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
+            if let Some(unknown) = criteria
+                .expect
+                .iter()
+                .find(|e| !checks.iter().any(|c| c.name == e.check))
+            {
+                return Err(
+                    format!("The owner's runner has no check named {}.", unknown.check).into(),
+                );
+            }
+            // Tests from an earlier refused proposal must not be carried in.
+            let copy = space::load(db, &run.space)?;
+            if copy.head != copy.origin {
+                space::rollback(db, &run.space, &copy.origin)?;
+            }
+            let frozen = if criteria.tests.is_empty() {
+                copy.origin
+            } else {
+                let tests = Change {
+                    schema: CHANGE_SCHEMA.into(),
+                    parent: copy.origin,
+                    summary: "Acceptance tests".into(),
+                    edits: criteria.tests.clone(),
+                };
+                space::apply(db, &run.space, &tests)?.0.head
+            };
+            let memo = &mut run.memo;
+            memo.protect = criteria.protect.clone();
+            memo.protect
+                .extend(criteria.tests.iter().map(|e| e.path().to_owned()));
+            memo.table = criteria
+                .expect
+                .iter()
+                .map(|e| Row {
+                    check: e.check.clone(),
+                    expected_before: e.before,
+                    before: None,
+                    after: None,
+                    before_millis: None,
+                    after_millis: None,
+                    before_result: None,
+                    after_result: None,
+                })
+                .collect();
+            memo.criteria_digest = snapshot::hash(&serde_json::to_vec(&criteria)?);
+            memo.criteria = Some(*criteria);
+            memo.runner_digest = digest;
+            memo.frozen = frozen;
+            memo.baseline = false;
+            memo.ask = None;
+            run.state = RunState::Working;
+            format!(
+                "Froze the acceptance criteria, digest {}.",
+                &memo.criteria_digest[..12]
+            )
+        }
+        (Ask::Change { .. }, Answer::Change { summary, edits }) => {
+            // The shared limits first, with a parent the run fills in later.
+            let shaped = validate_change(&Change {
+                schema: CHANGE_SCHEMA.into(),
+                parent: "0".repeat(40),
+                summary: summary.clone(),
+                edits: edits.clone(),
+            });
+            run.attempt += 1;
+            run.memo.ask = None;
+            run.memo.author = reply.by.clone();
+            run.memo.summary = if shaped.is_ok() {
+                summary.clone()
+            } else {
+                String::new()
+            };
+            run.state = RunState::Working;
+            let objection = shaped
+                .err()
+                .map(str::to_owned)
+                .or_else(|| objection(&run.policy, &run.memo.protect, &edits));
+            match objection {
+                Some(reason) => {
+                    let note = format!("Refused attempt {}. {reason}", run.attempt);
+                    refuse(run, reason);
+                    note
+                }
+                None => {
+                    let note = format!(
+                        "Accepted attempt {} for checking. It changes {}.",
+                        run.attempt,
+                        count(edits.len(), "file", "files")
+                    );
+                    run.memo.pending = Some(Proposal { summary, edits });
+                    run.stage = Stage::Apply;
+                    note
+                }
+            }
+        }
+        (Ask::Change { .. }, Answer::Decline { reason }) => {
+            if !plain(&reason, 500) {
+                return Err("Give a reason in up to 500 plain characters.".into());
+            }
+            run.attempt += 1;
+            run.memo.ask = None;
+            run.memo.author = reply.by.clone();
+            run.memo.summary = String::new();
+            run.state = RunState::Working;
+            refuse(run, "The proposer declined.".into());
+            format!("Attempt {} was declined.", run.attempt)
+        }
+        (Ask::Review { .. }, Answer::Review { verdict, findings }) => {
+            if reply.by == run.memo.author {
+                return Err("A change cannot be reviewed by whoever proposed it.".into());
+            }
+            if findings.len() > 16 || !findings.iter().all(|f| plain(f, 500)) {
+                return Err("Give up to 16 findings of 500 plain characters each.".into());
+            }
+            run.memo.opinions.push(Opinion {
+                attempt: run.attempt,
+                by: reply.by.clone(),
+                verdict,
+                findings,
+            });
+            run.memo.ask = None;
+            run.state = RunState::Working;
+            run.stage = Stage::Defects;
+            match verdict {
+                Verdict::Accept => "An independent reviewer accepted the change.".into(),
+                Verdict::Reject => "An independent reviewer rejected the change.".into(),
+            }
+        }
+        _ => return Err("That reply does not answer the open request.".into()),
+    };
+    run.memo.authors.push(author);
+    save(db, run, Some((did, &note)), emit)
+}
+
+/// Put a request in front of whoever answers, and wait.
+fn ask(run: &mut Run, stage: Stage, ask: Ask) {
+    run.memo.ask = Some(ask);
+    run.memo.step += 1;
+    run.stage = stage;
+    run.state = RunState::Waiting;
+}
+
+fn change_request(run: &Run) -> Result<Ask> {
+    Ok(Ask::Change {
+        goal: run.goal.clone(),
+        evidence: run.memo.evidence.clone(),
+        criteria: Box::new(run.memo.criteria.clone().ok_or("No frozen criteria.")?),
+        attempt: run.attempt + 1,
+        attempts: run.policy.attempts,
+        feedback: run.memo.feedback.clone(),
+    })
+}
+
+fn tail(text: &str, limit: usize) -> String {
+    let mut start = text.len().saturating_sub(limit);
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    text[start..].to_owned()
+}
+
+fn passing(table: &[Row], after: bool) -> usize {
+    table
+        .iter()
+        .filter(|r| (if after { r.after } else { r.before }) == Some(Outcome::Passed))
+        .count()
+}
+
+fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+fn clear_after(table: &mut [Row]) {
+    for row in table {
+        (row.after, row.after_millis, row.after_result) = (None, None, None);
+    }
+}
+
+enum Measured {
+    Done(Box<Record>),
+    /// Nothing was measured. The run stops here with this reason.
+    Halt(String),
+}
+
+/// Run one frozen check at the current checkpoint, or reuse its finished
+/// result there after a lost worker.
+fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Result<Measured> {
+    match runner::grant(db, run.project)? {
+        None => return Ok(Measured::Halt(NO_GRANT.into())),
+        Some((digest, _)) if digest != run.memo.runner_digest => {
+            return Ok(Measured::Halt(OTHER_GRANT.into()));
+        }
+        Some(_) => {}
+    }
+    if let Some(record) = runner::known(db, &run.space, name)? {
+        return Ok(Measured::Done(Box::new(record)));
+    }
+    let stop = space::dir(&run.space)?.join("stop");
+    let record = runner::check(db, &run.space, name, &mut |seconds, output_bytes| {
+        emit(Event::Progress {
+            v: VERSION,
+            check: name.to_owned(),
+            seconds,
+            output_bytes,
+        });
+        // A stop request for the run also ends the check in progress.
+        if halting(&run.space) {
+            let _ = touch(&stop);
+        }
+    })?;
+    Ok(match record.outcome {
+        Outcome::Stopped => Measured::Halt(format!(
+            "Check {name} was stopped before it finished. Resume runs it again."
+        )),
+        Outcome::Refused | Outcome::Interrupted | Outcome::Running => Measured::Halt(format!(
+            "Check {name} did not run. {}",
+            record.detail.reason
+        )),
+        _ if !record.detail.ended => Measured::Halt(format!(
+            "Check {name} ended, but Formation could not confirm every process ended."
+        )),
+        _ => Measured::Done(Box::new(record)),
+    })
+}
+
+/// Whether the linked checkout has left the commit this run started from.
+fn moved(db: &Connection, project: i64, base: &str) -> Option<bool> {
+    let root: String = db
+        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+            r.get(0)
+        })
+        .ok()?;
+    match super::checkout(Path::new(&root)) {
+        Checkout::Ready { head, .. } => Some(head != base),
+        Checkout::Unavailable { .. } => None,
+    }
+}
+
+/// Stop a run where it stands, with the reason in its journal.
+fn park(db: &mut Connection, run: &mut Run, why: &str, emit: &mut Emit) -> Result<()> {
+    let did = run.stage;
+    run.state = RunState::Stopped;
+    save(db, run, Some((did, why)), emit)?;
+    let _ = fs::remove_file(halt_file(&run.space)?);
+    Ok(())
+}
+
+/// Do deterministic work until the run needs a reply or ends.
+fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
+    let space = load(db, id)?.space;
+    let Some(_driver) = drive_lock(&space)? else {
+        return Err(BUSY.into());
+    };
+    if !runner::settle(db, &space)? {
+        return Err(runner::UNCONFIRMED.into());
+    }
+    loop {
+        let mut run = load(db, id)?;
+        if !matches!(run.state, RunState::Working | RunState::Waiting) {
+            return Ok(());
+        }
+        let did = run.stage;
+        if halting(&space) {
+            return park(db, &mut run, STOPPED, emit);
+        }
+        if run.state == RunState::Waiting {
+            let next = run
+                .script
+                .as_ref()
+                .and_then(|s| s.replies.get(run.cursor))
+                .cloned();
+            let Some(next) = next else { return Ok(()) };
+            // The reply is used up with the transition it causes, or with
+            // the line that records its refusal. It is never tried twice.
+            run.cursor += 1;
+            let reply = Reply {
+                step: run.memo.step,
+                by: next.by,
+                answer: next.answer,
+            };
+            if let Err(e) = accept(db, &mut run, reply, emit) {
+                let mut run = load(db, id)?;
+                run.cursor += 1;
+                let note = format!("A recorded reply was refused. {e}");
+                save(db, &mut run, Some((did, &note)), emit)?;
+            }
+            continue;
+        }
+        let note: String = match did {
+            Stage::Understand => {
+                run.stage = Stage::Inspect;
+                "Recorded the goal.".into()
+            }
+            Stage::Inspect => {
+                let copy = space::load(db, &space)?;
+                let (files, total) = space::inventory(db, &space)?;
+                let checks = runner::grant(db, run.project)?.map_or(0, |g| g.1.len());
+                let note = format!(
+                    "Opened a private copy of commit {} with {}. The owner's runner grants {}.",
+                    &copy.base[..12.min(copy.base.len())],
+                    count(total, "file", "files"),
+                    count(checks, "check", "checks"),
+                );
+                let request = Ask::Evidence {
+                    goal: run.goal.clone(),
+                    truncated: files.len() < total,
+                    files,
+                };
+                ask(&mut run, Stage::Evidence, request);
+                note
+            }
+            Stage::Criteria if !run.memo.baseline => {
+                // Measure the original before anything is proposed.
+                let pending = run.memo.table.iter().position(|r| r.before.is_none());
+                if let Some(at) = pending {
+                    let name = run.memo.table[at].check.clone();
+                    let record = match measure(db, &run, &name, emit)? {
+                        Measured::Done(record) => record,
+                        Measured::Halt(why) => return park(db, &mut run, &why, emit),
+                    };
+                    let row = &mut run.memo.table[at];
+                    row.before = Some(record.outcome);
+                    row.before_millis = Some(record.detail.millis);
+                    row.before_result = Some(record.id);
+                    format!("Before the change, check {name} {}.", record.outcome.code())
+                } else {
+                    let wrong = run.memo.table.iter().find(|r| match r.expected_before {
+                        Before::Passes => r.before != Some(Outcome::Passed),
+                        Before::Fails => r.before != Some(Outcome::Failed),
+                        Before::Any => false,
+                    });
+                    if let Some(row) = wrong {
+                        // The criteria do not measure what they claim. The
+                        // output says why, so a second set need not guess.
+                        let surprise = Feedback {
+                            kind: "check".into(),
+                            name: row.check.clone(),
+                            detail: match row.expected_before {
+                                Before::Passes => "You said this check passes before the change. With your tests added it did not.",
+                                _ => "You said this check fails before the change. With your tests added it did not fail.",
+                            }
+                            .into(),
+                            output: row
+                                .before_result
+                                .and_then(|id| runner::record(db, id).ok())
+                                .map(|r| tail(&r.output, 4096))
+                                .unwrap_or_default(),
+                        };
+                        let mut note = format!(
+                            "The criteria did not hold before the change. Check {} {}.",
+                            row.check,
+                            row.before.map_or("did not run", Outcome::code)
+                        );
+                        let origin = space::load(db, &space)?.origin;
+                        space::rollback(db, &space, &origin)?;
+                        let memo = &mut run.memo;
+                        memo.criteria = None;
+                        memo.criteria_digest.clear();
+                        memo.frozen.clear();
+                        memo.protect.clear();
+                        memo.table.clear();
+                        memo.criteria_tries += 1;
+                        if memo.criteria_tries >= 2 {
+                            run.state = RunState::Unverified;
+                            note.push_str(" That was the second set. Nothing is verified.");
+                        } else {
+                            let (_, checks) = runner::grant(db, run.project)?.ok_or(NO_GRANT)?;
+                            let request = Ask::Criteria {
+                                goal: run.goal.clone(),
+                                evidence: run.memo.evidence.clone(),
+                                checks,
+                                feedback: vec![surprise],
+                            };
+                            ask(&mut run, Stage::Criteria, request);
+                        }
+                        note
+                    } else {
+                        run.memo.baseline = true;
+                        format!(
+                            "Before the change, {} of {} checks passed, as the criteria expect.",
+                            passing(&run.memo.table, false),
+                            run.memo.table.len()
+                        )
+                    }
+                }
+            }
+            Stage::Criteria => {
+                let request = change_request(&run)?;
+                ask(&mut run, Stage::Propose, request);
+                format!("Asked for a change, attempt 1 of {}.", run.policy.attempts)
+            }
+            Stage::Evidence | Stage::Propose => {
+                return Err("This run has no open request. Discard it.".into());
+            }
+            Stage::Apply => {
+                let proposal = run.memo.pending.clone().ok_or("No change is pending.")?;
+                let change = Change {
+                    schema: CHANGE_SCHEMA.into(),
+                    parent: run.memo.frozen.clone(),
+                    summary: proposal.summary,
+                    edits: proposal.edits,
+                };
+                clear_after(&mut run.memo.table);
+                // A worker lost after applying left the change in place.
+                let copy = space::load(db, &space)?;
+                let digest = snapshot::hash(&serde_json::to_vec(&change)?);
+                let placed = space::history(db, &space)?
+                    .into_iter()
+                    .next()
+                    .filter(|m| {
+                        m.kind == MarkKind::Change
+                            && m.change == digest
+                            && m.checkpoint == copy.head
+                    })
+                    .map(|m| m.seq);
+                let applied = match placed {
+                    Some(seq) => Ok(seq),
+                    None => {
+                        if copy.head != run.memo.frozen {
+                            space::rollback(db, &space, &run.memo.frozen)?;
+                        }
+                        space::apply(db, &space, &change).map(|(_, mark)| mark.seq)
+                    }
+                };
+                match applied {
+                    Ok(seq) => {
+                        run.memo.pending = None;
+                        run.stage = Stage::Test;
+                        format!("Applied attempt {} as checkpoint {seq}.", run.attempt)
+                    }
+                    // The change's own fault. A workbench fault is returned
+                    // and never charged to the attempt.
+                    Err(e) => {
+                        let unfit = e.downcast::<space::Unfit>()?;
+                        let note = format!("Attempt {} could not be applied. {unfit}", run.attempt);
+                        refuse(&mut run, unfit.to_string());
+                        note
+                    }
+                }
+            }
+            Stage::Test => {
+                let pending = run.memo.table.iter().position(|r| r.after.is_none());
+                if let Some(at) = pending {
+                    let name = run.memo.table[at].check.clone();
+                    let record = match measure(db, &run, &name, emit)? {
+                        Measured::Done(record) => record,
+                        Measured::Halt(why) => return park(db, &mut run, &why, emit),
+                    };
+                    let row = &mut run.memo.table[at];
+                    row.after = Some(record.outcome);
+                    row.after_millis = Some(record.detail.millis);
+                    row.after_result = Some(record.id);
+                    format!("After the change, check {name} {}.", record.outcome.code())
+                } else {
+                    run.stage = Stage::Evaluate;
+                    format!(
+                        "After the change, {} of {} checks passed.",
+                        passing(&run.memo.table, true),
+                        run.memo.table.len()
+                    )
+                }
+            }
+            Stage::Evaluate => {
+                let all = passing(&run.memo.table, true) == run.memo.table.len();
+                if all && run.policy.review != ReviewRule::Off {
+                    let View::Patch { patch, .. } = space::patch(db, &space)? else {
+                        return Err("The patch could not be read.".into());
+                    };
+                    let request = Ask::Review {
+                        goal: run.goal.clone(),
+                        criteria: Box::new(run.memo.criteria.clone().ok_or("No frozen criteria.")?),
+                        patch,
+                        results: run.memo.table.clone(),
+                        author: run.memo.author.clone(),
+                    };
+                    ask(&mut run, Stage::Evaluate, request);
+                    "Every check passes. Asked someone other than the proposer to review the change."
+                        .into()
+                } else {
+                    run.stage = Stage::Defects;
+                    if all {
+                        "Every check passes. This run asks for no review.".into()
+                    } else {
+                        "A check does not pass, so no opinion was asked for.".into()
+                    }
+                }
+            }
+            Stage::Defects => {
+                let mut feedback = vec![];
+                for row in &run.memo.table {
+                    if row.after == Some(Outcome::Passed) {
+                        continue;
+                    }
+                    let record = row.after_result.and_then(|id| runner::record(db, id).ok());
+                    feedback.push(Feedback {
+                        kind: "check".into(),
+                        name: row.check.clone(),
+                        detail: if row.before == Some(Outcome::Passed) {
+                            "This check passed before the change and does not now.".into()
+                        } else {
+                            "This check must pass and does not.".into()
+                        },
+                        output: record.map(|r| tail(&r.output, 4096)).unwrap_or_default(),
+                    });
+                }
+                let mut standing = Standing::Failed;
+                let rejected = run
+                    .memo
+                    .opinions
+                    .iter()
+                    .rev()
+                    .find(|o| o.attempt == run.attempt)
+                    .filter(|o| o.verdict == Verdict::Reject);
+                if feedback.is_empty()
+                    && run.policy.review == ReviewRule::Required
+                    && let Some(opinion) = rejected
+                {
+                    standing = Standing::Rejected;
+                    feedback.push(Feedback {
+                        kind: "review".into(),
+                        name: opinion.by.clone(),
+                        detail: opinion.findings.join(" "),
+                        output: String::new(),
+                    });
+                }
+                if feedback.is_empty() {
+                    run.stage = Stage::Compare;
+                    "Found no regressions or defects.".into()
+                } else {
+                    let regressions = run
+                        .memo
+                        .table
+                        .iter()
+                        .filter(|r| {
+                            r.before == Some(Outcome::Passed) && r.after != Some(Outcome::Passed)
+                        })
+                        .count();
+                    let reason = match standing {
+                        Standing::Rejected => "A required reviewer rejected it.".to_owned(),
+                        _ => format!(
+                            "{} not pass. {} passed before the change.",
+                            if feedback.len() == 1 {
+                                "1 check does".to_owned()
+                            } else {
+                                format!("{} checks do", feedback.len())
+                            },
+                            match regressions {
+                                0 => "None of them".to_owned(),
+                                n => format!("{n} of them"),
+                            }
+                        ),
+                    };
+                    let note = format!("Attempt {} does not stand. {reason}", run.attempt);
+                    run.memo.attempts.push(Attempt {
+                        attempt: run.attempt,
+                        by: run.memo.author.clone(),
+                        summary: run.memo.summary.clone(),
+                        checkpoint: Some(space::load(db, &space)?.head),
+                        standing,
+                        reason,
+                        table: run.memo.table.clone(),
+                    });
+                    run.memo.feedback = feedback;
+                    run.stage = Stage::Correct;
+                    note
+                }
+            }
+            Stage::Correct => {
+                // Every attempt starts from the frozen checkpoint, never from
+                // a change that did not stand.
+                space::rollback(db, &space, &run.memo.frozen)?;
+                clear_after(&mut run.memo.table);
+                if run.attempt < run.policy.attempts {
+                    let request = change_request(&run)?;
+                    let note = format!(
+                        "Returned the copy to its frozen checkpoint. Asked for attempt {} of {}.",
+                        run.attempt + 1,
+                        run.policy.attempts
+                    );
+                    ask(&mut run, Stage::Propose, request);
+                    note
+                } else {
+                    run.state = RunState::Unverified;
+                    format!(
+                        "All {} used. The copy is back at its frozen checkpoint and nothing is verified.",
+                        count(run.policy.attempts as usize, "attempt is", "attempts are")
+                    )
+                }
+            }
+            Stage::Compare => {
+                run.stage = Stage::Preserve;
+                format!(
+                    "Before the change {} of {total} checks passed. After it {} of {total} passed.",
+                    passing(&run.memo.table, false),
+                    passing(&run.memo.table, true),
+                    total = run.memo.table.len()
+                )
+            }
+            Stage::Preserve => {
+                let View::Patch {
+                    head,
+                    files,
+                    patch,
+                    sha256,
+                    ..
+                } = space::patch(db, &space)?
+                else {
+                    return Err("The patch could not be read.".into());
+                };
+                let note = format!(
+                    "Preserved a patch of {}, digest {}.",
+                    count(files.len(), "file", "files"),
+                    &sha256[..12]
+                );
+                run.memo.attempts.push(Attempt {
+                    attempt: run.attempt,
+                    by: run.memo.author.clone(),
+                    summary: run.memo.summary.clone(),
+                    checkpoint: Some(head.clone()),
+                    standing: Standing::Verified,
+                    reason: "Every frozen check passes.".into(),
+                    table: run.memo.table.clone(),
+                });
+                run.memo.kept = Some(Kept {
+                    head,
+                    files,
+                    patch,
+                    sha256,
+                });
+                run.stage = Stage::Prepare;
+                note
+            }
+            Stage::Prepare => {
+                run.state = RunState::Verified;
+                let base = space::load(db, &space)?.base;
+                format!(
+                    "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository.{}",
+                    match moved(db, run.project, &base) {
+                        Some(true) => {
+                            " The repository has moved on since this run began, so bring the patch forward first."
+                        }
+                        Some(false) => {
+                            " The repository is still at the commit this run started from."
+                        }
+                        None => "",
+                    }
+                )
+            }
+        };
+        save(db, &mut run, Some((did, &note)), emit)?;
+    }
+}
+
+pub(super) fn reply(
+    db: &mut Connection,
+    id: &str,
+    reply: Reply,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    let mut run = load(db, id)?;
+    {
+        let Some(_driver) = drive_lock(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        accept(db, &mut run, reply, emit)?;
+    }
+    drive(db, id, emit)?;
+    view(db, id)
+}
+
+/// What asking a model came to. A failure is one plain sentence of
+/// Formation's own and never carries the model's text.
+pub(super) type Asked = std::result::Result<Answer, String>;
+
+/// What a request came to, with whatever the client reported about it.
+pub(super) type Outcomes = (Asked, Exchange);
+
+/// Put a waiting run's request to a model through `ask`, then treat what
+/// comes back like any other reply. The request is counted and journaled
+/// before it leaves, so a lost worker leaves a record that the outcome is
+/// unknown, and nothing sends it again by itself. A stop request ends the
+/// wait. An answer that arrived anyway is kept, because it was paid for.
+pub(super) fn consult(
+    db: &mut Connection,
+    id: &str,
+    step: i64,
+    who: &Advisor,
+    ask: &mut dyn FnMut(&Ask, &AtomicBool) -> Outcomes,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    let label = who.label();
+    let by = label.as_str();
+    let mut run = load(db, id)?;
+    {
+        let Some(_driver) = drive_lock(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        if run.script.is_some() {
+            return Err(
+                "This run takes recorded replies. Start another run to ask a model.".into(),
+            );
+        }
+        if run.state != RunState::Waiting || step != run.memo.step {
+            return Err(NOT_WAITING.into());
+        }
+        if !valid_label(by) {
+            return Err("Say who is answering in up to 80 plain characters.".into());
+        }
+        let request = run
+            .memo
+            .ask
+            .clone()
+            .ok_or("This run has no open request.")?;
+        // Refuse before spending a request the run would not accept.
+        if matches!(request, Ask::Review { .. }) && !who.independent(&run.memo.author) {
+            return Err(
+                "The proposer cannot review its own change. Choose another client or model.".into(),
+            );
+        }
+        if run.policy.consults == 0 {
+            return Err("This run allows no model requests. Reply yourself, or start a run that allows them.".into());
+        }
+        if run.memo.consults >= run.policy.consults {
+            return Err(format!(
+                "This run has used its {}. Reply yourself, or start a run that allows more.",
+                count(
+                    run.policy.consults as usize,
+                    "model request",
+                    "model requests"
+                )
+            )
+            .into());
+        }
+        let did = run.stage;
+        if !run.memo.consulting.is_empty() {
+            let lost = format!(
+                "An earlier request to {} was interrupted. Whether it was sent or counted is not known.",
+                run.memo.consulting
+            );
+            save(db, &mut run, Some((did, &lost)), emit)?;
+        }
+        // A stop request nobody was left to honour must not end this one.
+        let _ = fs::remove_file(halt_file(&run.space)?);
+        run.memo.consults += 1;
+        run.memo.consulting = by.to_owned();
+        let note = format!(
+            "Asked {by} for {}. Model request {} of {}.",
+            match request {
+                Ask::Evidence { .. } => "the files that matter",
+                Ask::Criteria { .. } => "acceptance criteria",
+                Ask::Change { .. } => "a change",
+                Ask::Review { .. } => "an independent opinion",
+            },
+            run.memo.consults,
+            run.policy.consults
+        );
+        save(db, &mut run, Some((did, &note)), emit)?;
+
+        let (stop, done) = (AtomicBool::new(false), AtomicBool::new(false));
+        let space = run.space.clone();
+        let started = Instant::now();
+        let (asked, mut exchange) = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !done.load(Ordering::Acquire) {
+                    if halting(&space) {
+                        stop.store(true, Ordering::Release);
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            });
+            let asked = ask(&request, &stop);
+            done.store(true, Ordering::Release);
+            asked
+        });
+        let halted = stop.load(Ordering::Acquire) || halting(&run.space);
+        run.memo.consulting.clear();
+        exchange = Exchange {
+            step,
+            request: request.code().into(),
+            by: by.to_owned(),
+            millis: started.elapsed().as_millis() as u64,
+            used: false,
+            ..exchange
+        };
+        let unused = match asked {
+            Ok(answer) => {
+                run.asked = true;
+                run.memo.exchanges.push(Exchange {
+                    used: true,
+                    ..exchange.clone()
+                });
+                let reply = Reply {
+                    step,
+                    by: by.to_owned(),
+                    answer,
+                };
+                match accept(db, &mut run, reply, emit) {
+                    Ok(()) => None,
+                    Err(e) => {
+                        let e = e.to_string();
+                        let why = if plain(&e, 200) {
+                            e.as_str()
+                        } else {
+                            "It was not valid."
+                        };
+                        Some(format!(
+                            "{by} answered, and the reply could not be used. {why}"
+                        ))
+                    }
+                }
+            }
+            Err(why) => Some(format!("{by} gave no usable reply. {why}")),
+        };
+        if let Some(note) = unused {
+            // Nothing of an unused reply is kept. The request stays open.
+            run = load(db, id)?;
+            run.memo.consulting.clear();
+            exchange.stopped = halted;
+            run.memo.exchanges.push(exchange);
+            save(db, &mut run, Some((did, &note)), emit)?;
+        }
+        if halted {
+            park(db, &mut run, STOPPED, emit)?;
+            return view(db, id);
+        }
+        if run.state == RunState::Waiting {
+            return view(db, id);
+        }
+    }
+    drive(db, id, emit)?;
+    view(db, id)
+}
+
+pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
+    let mut run = load(db, id)?;
+    if matches!(run.state, RunState::Verified | RunState::Unverified) {
+        return Err(FINISHED.into());
+    }
+    {
+        let Some(_driver) = drive_lock(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        // A stop request nobody is left to honour must not end the resume.
+        let _ = fs::remove_file(halt_file(&run.space)?);
+        let did = run.stage;
+        match run.state {
+            RunState::Stopped => {
+                run.state = if run.memo.ask.is_some() {
+                    RunState::Waiting
+                } else {
+                    RunState::Working
+                };
+                save(db, &mut run, Some((did, "Resumed.")), emit)?;
+            }
+            RunState::Working => {
+                let note = "Resumed after the worker was lost.";
+                save(db, &mut run, Some((did, note)), emit)?;
+            }
+            _ => {}
+        }
+    }
+    drive(db, id, emit)?;
+    view(db, id)
+}
+
+/// Ask a run to stop. A run with no worker stops at once. A working run sees
+/// the request at its next step, and a check in progress is ended.
+pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
+    let mut run = load(db, id)?;
+    if matches!(run.state, RunState::Working | RunState::Waiting) {
+        match drive_lock(&run.space)? {
+            Some(_driver) => park(db, &mut run, STOPPED, emit)?,
+            None => touch(&halt_file(&run.space)?)?,
+        }
+    }
+    view(db, id)
+}
+
+pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
+    let run = load(db, id)?;
+    let copy = space::load(db, &run.space)?;
+    let repository: String = db.query_row(
+        "SELECT identity FROM links WHERE project=?",
+        [run.project],
+        |r| r.get(0),
+    )?;
+    // The baseline once, then every attempt's results in order.
+    let table = &run.memo.table;
+    let mut wanted: Vec<i64> = table.iter().filter_map(|r| r.before_result).collect();
+    for attempt in &run.memo.attempts {
+        wanted.extend(attempt.table.iter().filter_map(|r| r.after_result));
+    }
+    wanted.extend(table.iter().filter_map(|r| r.after_result));
+    let mut results: Vec<Record> = vec![];
+    for id in wanted {
+        if !results.iter().any(|r| r.id == id)
+            && let Ok(record) = runner::record(db, id)
+        {
+            results.push(record);
+        }
+    }
+    let kept = run.memo.kept;
+    Ok(Bundle {
+        schema: EVIDENCE_SCHEMA.into(),
+        journal: journal(db, &run.id)?,
+        moved: moved(db, run.project, &copy.base),
+        run: run.id,
+        goal: run.goal,
+        state: run.state,
+        simulated: run.script.is_some(),
+        repository,
+        base: copy.base,
+        head: kept.as_ref().map_or(copy.head, |k| k.head.clone()),
+        runner_digest: run.memo.runner_digest,
+        criteria: run.memo.criteria.map(Box::new),
+        criteria_digest: run.memo.criteria_digest,
+        policy: run.policy,
+        table: run.memo.table,
+        results,
+        opinions: run.memo.opinions,
+        authors: run.memo.authors,
+        exchanges: run.memo.exchanges,
+        attempts: run.memo.attempts,
+        files: kept.as_ref().map(|k| k.files.clone()).unwrap_or_default(),
+        patch_sha256: kept.as_ref().map(|k| k.sha256.clone()).unwrap_or_default(),
+        patch: kept.map(|k| k.patch).unwrap_or_default(),
+    })
+}
+
+pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<()> {
+    if !confirmed {
+        return Err("Confirm removal of this run, its private copy and its results.".into());
+    }
+    let run = load(db, id)?;
+    {
+        let Some(_driver) = drive_lock(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        db.execute("DELETE FROM runs WHERE id=?", [id])?;
+    }
+    space::close(db, &run.space, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn write(path: &str, bytes: usize) -> Edit {
+        Edit::Write {
+            path: path.into(),
+            text: "x".repeat(bytes),
+            executable: None,
+        }
+    }
+
+    #[test]
+    fn a_change_stays_inside_policy_and_outside_protected_paths() {
+        let policy = Policy {
+            max_files: 2,
+            max_bytes: 100,
+            allow: vec!["src".into(), "docs/guide.md".into()],
+            deny: vec!["src/generated".into()],
+            ..Default::default()
+        };
+        let protect = vec!["tests".into(), "src/contract.rs".into()];
+        let ok = |edits: &[Edit]| objection(&policy, &protect, edits);
+        assert_eq!(
+            ok(&[write("src/lib.rs", 10), write("docs/guide.md", 10)]),
+            None
+        );
+        let delete = Edit::Delete {
+            path: "tests/unit.rs".into(),
+        };
+        for (edits, needle) in [
+            (vec![], "1 to 2"),
+            (
+                vec![write("src/a", 1), write("src/b", 1), write("src/c", 1)],
+                "1 to 2",
+            ),
+            (vec![write("src/lib.rs", 101)], "101 bytes"),
+            (vec![write("tests/unit.rs", 1)], "frozen criteria protect"),
+            (vec![delete], "frozen criteria protect"),
+            (vec![write("src/contract.rs", 1)], "frozen criteria protect"),
+            (vec![write("src/generated/api.rs", 1)], "policy closes"),
+            (
+                vec![write("docs/other.md", 1)],
+                "outside the owner's allowed",
+            ),
+            (vec![write("srcs/lib.rs", 1)], "outside the owner's allowed"),
+        ] {
+            let said = ok(&edits).unwrap_or_default();
+            assert!(said.contains(needle), "{said} / {needle}");
+        }
+        // With no allow list the whole repository is open, except closed paths.
+        let open = Policy::default();
+        assert_eq!(
+            objection(&open, &protect, &[write("anywhere/file", 1)]),
+            None
+        );
+        assert!(objection(&open, &protect, &[write("tests/deep/file", 1)]).is_some());
+    }
+
+    #[test]
+    fn output_tails_respect_character_boundaries() {
+        assert_eq!(tail("abcdef", 3), "def");
+        assert_eq!(tail("abc", 10), "abc");
+        assert_eq!(tail("aé", 1), "");
+        assert_eq!(tail("aé", 2), "é");
+        assert_eq!(count(1, "file", "files"), "1 file");
+        assert_eq!(count(0, "file", "files"), "0 files");
+    }
+}

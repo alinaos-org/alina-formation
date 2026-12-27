@@ -29,6 +29,17 @@ Two design references, accessed 2026-12-24, informed the policy. OWASP discusses
 * Reading and recording have separate lifetimes. A private output that has already left the process cannot be recalled. The host must clear hardware queues when interrupted. The glasses host also requires completion of every section of a change before the local owner action can confirm it.
 * Linux supplies the current transport, clock, speech and packaging. A future OS can replace those adapters without duplicating the project rules. Other operating systems, external authentication and real glasses remain open under [ADR 075](075-monitorless-computing.md).
 
+## Revision · 2026-12-24 · Development run controls
+
+The contract now carries three operations on the selected project's [development run](../48-project-controls.md#development-runs). The original decision above stands for everything else.
+
+* **Granted.** Read-only access can read one run's goal, state, stage, attempts, check counts and simulation flag. Goal access can send a stop request for a working run after the owner confirms the presented run. Project access can resume a stopped run, or one whose worker was lost, after the owner confirms the presented run at its exact step and last update. A resume starts one detached worker with a minimal environment and returns. That worker runs only checks the owner granted earlier, in the existing sandbox without a network.
+* **Still not granted.** Starting a run, writing or approving a reply, changing granted checks or limits, discarding a run, integrating a patch, model dispatch, spending and publication. A transcript still proposes and never confirms. No schema, permission level or receipt type was added.
+* **Why.** [Monitorless computing](075-monitorless-computing.md) requires a way to inspect, correct and recover a run without a display. Resume is attended execution of a previously reviewed grant. It narrows the earlier exclusion of unattended code execution and does not remove it. The alternative of resuming inside the session would hold a ten-minute session open across checks that can run longer, so the session only starts the worker.
+* **Evidence.** `python3 -B scripts/check_controls.py --runs` on Linux with a synthetic repository and recorded replies: status with the narrowest grant, refused stops and resumes below their grants, a transcript that changed nothing until the owner confirmed, a stop that ended a held check, a stale resume and a confirmed resume that reached a verified patch after the session closed.
+* **Consequences.** A stop reports a request, never an ended run. A stale resume closes the session. The controls choose the most recently updated open run, so a project with several open runs needs the runs window to reach the others. Run controls leave no session receipt. The run's journal is the record.
+* **Reverse if** a resumed run can reach a model, a network or a check the owner did not grant, or if any session reply reports a stop or a result it did not observe.
+
 ## Revisit when
 
 Revisit before routing sessions across machines or houses, trusting a device directly, adding execution or spending, or allowing unattended approval. Change the presentation model if the hardware cannot reliably signal route loss or complete an exact review within its deadline. Withdraw support for any combination that leaks information, permits an unintended change or reports an unverified stop as complete.

@@ -16,7 +16,7 @@ def check():
     with (INSTALLED / "licenses.csv").open(newline="") as stream:
         crates = list(csv.DictReader(stream))
     gaps = {(r["name"], r["version"]) for r in crates if not r["top_level_notices"]}
-    assert len(crates) == 641 and len(gaps) == 52
+    assert len(crates) == 648 and len(gaps) == 52
     for crate in crates:
         folder = INSTALLED / "notices" / f"{crate['name']}-{crate['version']}"
         for item in crate["top_level_notices"].split():
@@ -60,7 +60,7 @@ def check():
                 continue
             raise AssertionError("Accepted altered notice text")
     print(
-        "Verified 589 packages with notices, 47 with upstream files, 4 with headers and one open declaration."
+        "Verified 596 packages with notices, 47 with upstream files, 4 with headers and one open declaration."
     )
 
 

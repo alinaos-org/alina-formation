@@ -1,7 +1,7 @@
 //! One explicit handoff into a fresh text-only model session. No background
 //! runner, external write, imported authority or automatic next step.
 mod decision;
-mod git;
+pub(crate) mod git;
 pub(crate) mod goals;
 mod manual;
 mod packet;
@@ -9,7 +9,7 @@ mod passages;
 mod patch;
 mod review;
 pub use review::compare_roles;
-mod source;
+pub(crate) mod source;
 mod tasks;
 mod teams;
 

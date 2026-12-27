@@ -1,11 +1,16 @@
 //! Generate the same bounded view for each surface. Values are labeled data,
 //! separate from instructions. Only the trusted host sees these fields.
 use super::{
-    intent::safe,
+    intent::{plain, safe},
     library::{Available, Current, Edit, Prepared},
+    runs::Kind,
     *,
 };
-use crate::protocol::{Command, develop::Goal as GoalRecord};
+use crate::{
+    bench::{Outcome, RunState},
+    protocol::{Command, develop::Goal as GoalRecord},
+    workbench::Glance,
+};
 use rusqlite::{Connection, OptionalExtension};
 
 fn part(label: &str, text: &str) -> Part {
@@ -377,4 +382,248 @@ pub(super) fn build(db: &Connection, now: Current, intent: &Intent) -> Answer<Pr
         key,
         Edit::Goals(plan),
     ))
+}
+
+/// The card for a development run: a read, or the review of a stop or a
+/// resume. It carries the owner's goal, Formation's own words for the state,
+/// counts, a time and the sentence every surface speaks. Evidence, criteria,
+/// patches, journal lines and check output never become a field.
+pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
+    let Some(Glance { run, say, changed }) = glance else {
+        return Card {
+            title: "No development runs".into(),
+            fields: vec![],
+            note: "This project has nothing to stop or resume.".into(),
+        };
+    };
+    // A long goal is cut to fit one card. A goal with a private path,
+    // credential or hidden character is named, never shown.
+    let goal = run.goal.trim();
+    let mut shown: String = goal.chars().take(420).collect();
+    if shown.len() < goal.len() {
+        shown.pop();
+        shown.push('…');
+    }
+    if plain(&shown, 420, false).is_err() {
+        shown = "Not shown. It holds text these controls withhold.".into();
+    }
+    let state = match run.state {
+        RunState::Working if run.halting => "Stopping",
+        RunState::Working if run.active => "Working",
+        RunState::Working => "Worker lost",
+        RunState::Waiting => "Waiting for a reply",
+        RunState::Stopped => "Stopped",
+        RunState::Verified => "Verified",
+        RunState::Unverified => "Not verified",
+    };
+    let mut fields = vec![
+        part("Goal", &shown),
+        part("State", state),
+        part(
+            "Progress",
+            &format!("S{}, {}", &run.stage.progress()[1..], run.stage.doing()),
+        ),
+    ];
+    if kind != Kind::Stop {
+        fields.push(part(
+            "Attempts",
+            &format!("{} of {} used", run.attempt, run.policy.attempts),
+        ));
+        if !run.table.is_empty() {
+            let total = run.table.len();
+            let passed = |after: bool| {
+                run.table
+                    .iter()
+                    .filter(|r| (if after { r.after } else { r.before }) == Some(Outcome::Passed))
+                    .count()
+            };
+            let mut checks = format!("{} of {total} passed before the change.", passed(false));
+            if run.table.iter().any(|r| r.after.is_some()) {
+                checks.push_str(&format!(" {} of {total} passed after it.", passed(true)));
+            }
+            fields.push(part("Checks", &checks));
+        }
+        if run.simulated {
+            fields.push(part("Replies", "Simulated from a recorded script"));
+        }
+        fields.push(part("Updated (UTC)", changed));
+    }
+    let (title, note) = match kind {
+        Kind::Status => ("Development run", say.as_str()),
+        Kind::Stop => (
+            "Stop this development run?",
+            "Sends a stop request only. Ask for the run status to learn what ended.",
+        ),
+        Kind::Resume => (
+            "Resume this development run?",
+            "Continues this run in its private copy with the checks you already granted, sandboxed and offline. No model, spending or publication.",
+        ),
+    };
+    Card {
+        title: title.into(),
+        fields,
+        note: note.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bench::{
+        Ask, Before, CRITERIA_SCHEMA, Criteria, Edit as FileEdit, Row, Stage, Step,
+    };
+
+    fn glance(run: crate::bench::RunView) -> Glance {
+        Glance {
+            say: "Run 01234567 is stopped while building and testing. Resume continues from there."
+                .into(),
+            changed: "2026-12-24 19:06:45".into(),
+            run,
+        }
+    }
+
+    fn text(card: &Card, label: &str) -> Option<String> {
+        card.fields
+            .iter()
+            .find(|p| p.label == label)
+            .map(|p| p.text.clone())
+    }
+
+    #[test]
+    fn a_run_card_never_carries_source_paths_patches_or_output() {
+        let mut stopped = runs::fixture(RunState::Stopped, Stage::Test);
+        let criteria = Criteria {
+            schema: CRITERIA_SCHEMA.into(),
+            statement: "SECRET statement".into(),
+            expect: vec![],
+            tests: vec![FileEdit::Write {
+                path: "tests/secret_test.py".into(),
+                text: "SECRET test body".into(),
+                executable: None,
+            }],
+            protect: vec!["tests".into()],
+        };
+        stopped.criteria = Some(Box::new(criteria.clone()));
+        stopped.ask = Some(Box::new(Ask::Review {
+            goal: stopped.goal.clone(),
+            criteria: Box::new(criteria),
+            patch: "diff --git a/src/secret.rs b/src/secret.rs\n+SECRET line\n".into(),
+            results: vec![],
+            author: "model: SECRET builder".into(),
+        }));
+        stopped.journal = vec![Step {
+            seq: 1,
+            stage: Stage::Evidence,
+            summary: "Read src/secret.rs SECRET".into(),
+            at: 0,
+        }];
+        let row = |check: &str, before, after| Row {
+            check: check.into(),
+            expected_before: Before::Any,
+            before,
+            after,
+            before_millis: Some(7),
+            after_millis: Some(9),
+            before_result: Some(41),
+            after_result: Some(42),
+        };
+        stopped.table = vec![
+            row("unit-SECRET", Some(Outcome::Failed), Some(Outcome::Passed)),
+            row("soak-SECRET", Some(Outcome::Passed), None),
+        ];
+        stopped.simulated = true;
+        let seen = glance(stopped);
+        for kind in [Kind::Status, Kind::Stop, Kind::Resume] {
+            let card = run(kind, Some(&seen));
+            let all = serde_json::to_string(&card).unwrap();
+            for leak in ["SECRET", "src/", "tests/", "diff --git", "model:"] {
+                assert!(!all.contains(leak), "{leak} in {all}");
+            }
+            assert!(card.fields.iter().all(|p| p.pick.is_none()));
+            assert_eq!(text(&card, "Goal").unwrap(), "Add a triple function.");
+            assert_eq!(text(&card, "State").unwrap(), "Stopped");
+            assert_eq!(
+                text(&card, "Progress").unwrap(),
+                "Stage 7 of 13, building and testing"
+            );
+            // A stop has the shortest review. The others show where it stands.
+            assert_eq!(card.fields.len(), if kind == Kind::Stop { 3 } else { 7 });
+            if kind != Kind::Stop {
+                assert_eq!(text(&card, "Attempts").unwrap(), "1 of 3 used");
+                assert_eq!(
+                    text(&card, "Checks").unwrap(),
+                    "1 of 2 passed before the change. 1 of 2 passed after it."
+                );
+                assert_eq!(
+                    text(&card, "Replies").unwrap(),
+                    "Simulated from a recorded script"
+                );
+                assert_eq!(text(&card, "Updated (UTC)").unwrap(), "2026-12-24 19:06:45");
+            }
+            for part in &card.fields {
+                plain(&part.text, 420, false).unwrap();
+            }
+        }
+        assert_eq!(run(Kind::Status, Some(&seen)).note, seen.say);
+        assert!(run(Kind::Stop, Some(&seen)).note.contains("request only"));
+        assert!(
+            run(Kind::Resume, Some(&seen))
+                .note
+                .contains("No model, spending or publication")
+        );
+        let none = run(Kind::Status, None);
+        assert!(none.fields.is_empty() && none.title == "No development runs");
+    }
+
+    #[test]
+    fn a_run_card_names_each_state_and_bounds_the_goal() {
+        let state = |change: fn(&mut crate::bench::RunView)| {
+            let mut run = runs::fixture(RunState::Working, Stage::Criteria);
+            change(&mut run);
+            text(&run_card(run), "State").unwrap()
+        };
+        fn run_card(run: crate::bench::RunView) -> Card {
+            run_of(Kind::Status, run)
+        }
+        fn run_of(kind: Kind, run: crate::bench::RunView) -> Card {
+            super::run(kind, Some(&glance(run)))
+        }
+        assert_eq!(state(|_| {}), "Worker lost");
+        assert_eq!(state(|r| r.active = true), "Working");
+        assert_eq!(state(|r| r.halting = true), "Stopping");
+        assert_eq!(
+            state(|r| r.state = RunState::Waiting),
+            "Waiting for a reply"
+        );
+        assert_eq!(state(|r| r.state = RunState::Verified), "Verified");
+        assert_eq!(state(|r| r.state = RunState::Unverified), "Not verified");
+        // Before any criteria there are no checks to count, and a run that
+        // answers for itself says nothing about a script.
+        let early = run_card(runs::fixture(RunState::Working, Stage::Inspect));
+        assert!(text(&early, "Checks").is_none() && text(&early, "Replies").is_none());
+        for (goal, shown) in [
+            ("Tidy /home/someone/notes", None),
+            ("Use api_key=fixture", None),
+            ("Hide\u{200b}this", None),
+            (
+                "  Keep this goal.\nOn two lines.  ",
+                Some("Keep this goal.\nOn two lines."),
+            ),
+        ] {
+            let mut run = runs::fixture(RunState::Stopped, Stage::Test);
+            run.goal = goal.into();
+            let card = run_of(Kind::Resume, run);
+            let field = text(&card, "Goal").unwrap();
+            match shown {
+                Some(expected) => assert_eq!(field, expected),
+                None => assert_eq!(field, "Not shown. It holds text these controls withhold."),
+            }
+            assert!(!serde_json::to_string(&card).unwrap().contains("someone"));
+        }
+        let mut long = runs::fixture(RunState::Stopped, Stage::Test);
+        long.goal = "é".repeat(4000 / 2);
+        let field = text(&run_of(Kind::Stop, long), "Goal").unwrap();
+        assert!(field.chars().count() == 420 && field.ends_with('…'));
+        plain(&field, 420, false).unwrap();
+    }
 }

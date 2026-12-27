@@ -1119,6 +1119,16 @@ impl Desktop {
                     )
                     .aria_keyshortcuts("Control+Shift+G"),
                 )
+                .child(
+                    self.button(
+                        cx,
+                        "development-runs",
+                        "Development runs",
+                        false,
+                        Action::DevelopmentRuns,
+                    )
+                    .aria_keyshortcuts("Control+Shift+U"),
+                )
             })
             .when(!wide, |r| {
                 r.child(

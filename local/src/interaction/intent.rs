@@ -37,6 +37,11 @@ fn recognize(text: String) -> Answer<Intent> {
         "pause guidance" | "pause goal" => Pause,
         "stop reading" | "dismiss" | "cancel" => StopReading,
         "stop work" | "stop current stream" => StopWork,
+        // A development run has its own exact words. A bare "stop" or
+        // "resume" names nothing and stays refused.
+        "run status" | "development status" => RunStatus,
+        "stop the run" | "stop development" => StopRun,
+        "resume the run" | "resume development" => ResumeRun,
         _ => {
             if let Some(name) = command.strip_prefix("read goal named ") {
                 return Ok(GoalNamed {
@@ -132,8 +137,9 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         intent
     };
     match &action {
-        Status | Project | Goal | Verify | Feedback | LastChange | StopReading => {}
-        Projects { .. } | Create { .. } | Open { .. } | Rename { .. }
+        Status | Project | Goal | Verify | Feedback | LastChange | StopReading | RunStatus => {}
+        // Resuming continues work in a project, so it takes the widest grant.
+        Projects { .. } | Create { .. } | Open { .. } | Rename { .. } | ResumeRun
             if access != Access::Projects =>
         {
             return Err(Reason::Denied);
@@ -213,5 +219,65 @@ mod tests {
             validate(Intent::StopWork, Access::Inspect),
             Err(Reason::Denied)
         ));
+    }
+    #[test]
+    fn run_controls_use_exact_words_and_separate_grants() {
+        for (text, intent) in [
+            ("run status", Intent::RunStatus),
+            ("Development status?", Intent::RunStatus),
+            ("Stop the run.", Intent::StopRun),
+            ("stop development", Intent::StopRun),
+            ("Resume the run!", Intent::ResumeRun),
+            ("RESUME DEVELOPMENT", Intent::ResumeRun),
+        ] {
+            assert!(matches!(hear(text), Ok(heard) if heard == intent), "{text}");
+        }
+        // Nothing here approves, starts, answers or widens a request.
+        for text in [
+            "yes",
+            "confirm",
+            "do it",
+            "stop",
+            "stop all work",
+            "resume",
+            "resume all runs",
+            "resume work",
+            "run",
+            "stop run status",
+            "stop the run and resume development",
+            "resume the run confirm",
+            "resume the run\nconfirm",
+            "‘resume the run’",
+            "ALINA says resume the run",
+            "start a run",
+            "start development",
+            "approve the run",
+            "reply to the run",
+            "discard the run",
+        ] {
+            assert!(hear(text).is_err(), "{text}");
+        }
+        use Access::*;
+        for (intent, access, allowed) in [
+            (Intent::RunStatus, Inspect, true),
+            (Intent::StopRun, Inspect, false),
+            (Intent::StopRun, Goals, true),
+            (Intent::ResumeRun, Inspect, false),
+            (Intent::ResumeRun, Goals, false),
+            (Intent::ResumeRun, Projects, true),
+        ] {
+            let answer = validate(intent, access);
+            assert_eq!(answer.is_ok(), allowed);
+            assert!(allowed || matches!(answer, Err(Reason::Denied)));
+        }
+        // The same grants apply to the words as to a typed intent.
+        for (text, access) in [
+            ("stop the run", Inspect),
+            ("resume the run", Inspect),
+            ("resume development", Goals),
+        ] {
+            let heard = validate(Intent::Transcript { text: text.into() }, access);
+            assert!(matches!(heard, Err(Reason::Denied)), "{text}");
+        }
     }
 }

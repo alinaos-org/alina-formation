@@ -1,0 +1,790 @@
+//! Private copies of a linked repository. The ledger names the current
+//! checkpoint. Every operation first restores the tree to that checkpoint, so
+//! an interrupted write or anything a check left behind cannot carry forward.
+//! The host process never opens a file inside a copy. Only sandboxed Git does.
+use super::{
+    gitbox::{COPY, Call, SOURCE},
+    now,
+    runner::wipe,
+};
+use crate::{Result, Store, bench::*, protocol::nonce, snapshot};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use std::{
+    fs::{self, File},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+    path::{Path, PathBuf},
+};
+
+const STALE: &str = "This change was written against an older checkpoint. Read the copy again.";
+const MISSING: &str = "This private copy no longer exists. Open the project again.";
+pub(super) const BUSY: &str =
+    "Another operation is using this private copy. Try again when it finishes.";
+
+/// A refusal that is the change's own fault. Anything else is a fault in
+/// the workbench, and a development run does not charge it to an attempt.
+#[derive(Debug)]
+pub(super) struct Unfit(String);
+
+impl std::fmt::Display for Unfit {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Unfit {}
+
+pub(super) fn home() -> Result<PathBuf> {
+    let path = Store::private_root()?.join("workbench");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&path)?;
+    Ok(path)
+}
+
+pub(super) fn dir(id: &str) -> Result<PathBuf> {
+    if !hex(id, &[32]) {
+        return Err(MISSING.into());
+    }
+    Ok(home()?.join(id))
+}
+
+/// One writer per copy. The lock is released when the process ends, so a
+/// crashed writer never blocks the next one.
+pub(super) fn lock(dir: &Path) -> Result<File> {
+    let file = File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(dir.join("lock"))
+        .map_err(|_| MISSING)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(fs::TryLockError::WouldBlock) => Err(BUSY.into()),
+        Err(fs::TryLockError::Error(e)) => Err(e.into()),
+    }
+}
+
+pub(super) fn load(db: &Connection, id: &str) -> Result<Space> {
+    db.query_row(
+        "SELECT s.id,s.project,s.base,s.branch,s.origin,s.head,s.created,
+           (SELECT count(*) FROM marks m WHERE m.space=s.id AND m.kind='change')
+         FROM spaces s WHERE s.id=?",
+        [id],
+        |r| {
+            Ok(Space {
+                id: r.get(0)?,
+                project: r.get(1)?,
+                base: r.get(2)?,
+                branch: r.get(3)?,
+                origin: r.get(4)?,
+                head: r.get(5)?,
+                created: r.get(6)?,
+                changes: r.get::<_, i64>(7)? as usize,
+            })
+        },
+    )
+    .optional()?
+    .ok_or_else(|| MISSING.into())
+}
+
+pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<Space>> {
+    let mut q = db.prepare("SELECT id FROM spaces WHERE project=? ORDER BY created DESC,id")?;
+    let ids = q
+        .query_map([project], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    ids.iter().map(|id| load(db, id)).collect()
+}
+
+pub(super) fn history(db: &Connection, id: &str) -> Result<Vec<Mark>> {
+    let mut q = db.prepare(
+        "SELECT seq,kind,checkpoint,parent,summary,files,change,at FROM marks
+         WHERE space=? ORDER BY seq DESC LIMIT 200",
+    )?;
+    let marks = q
+        .query_map([id], |r| {
+            Ok(Mark {
+                seq: r.get(0)?,
+                kind: if r.get::<_, String>(1)? == "rollback" {
+                    MarkKind::Rollback
+                } else {
+                    MarkKind::Change
+                },
+                checkpoint: r.get(2)?,
+                parent: r.get(3)?,
+                summary: r.get(4)?,
+                files: r.get::<_, i64>(5)? as usize,
+                change: r.get(6)?,
+                at: r.get(7)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(marks)
+}
+
+fn commit(text: &str) -> Result<String> {
+    if !hex(text, &[40, 64]) {
+        return Err("Git returned an unexpected object name.".into());
+    }
+    Ok(text.to_owned())
+}
+
+/// A check can leave folders their owner cannot enter, and Git cannot clean
+/// those. Give each folder back to its owner. Links are never followed.
+pub(super) fn unlock(root: &Path) {
+    let mut stack = vec![root.to_owned()];
+    while let Some(dir) = stack.pop() {
+        if let Ok(meta) = fs::symlink_metadata(&dir)
+            && meta.is_dir()
+            && meta.mode() & 0o700 != 0o700
+        {
+            let open = fs::Permissions::from_mode(meta.mode() & 0o7777 | 0o700);
+            let _ = fs::set_permissions(&dir, open);
+        }
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                stack.push(entry.path());
+            }
+        }
+    }
+}
+
+/// Make the tree and index equal the checkpoint and drop everything else.
+pub(super) fn restore(dir: &Path, head: &str) -> Result<()> {
+    unlock(&dir.join("tree"));
+    // Git never tracks or cleans an entry named `.git`, so a build could leave
+    // one behind for a later tool to find. The copy's real Git directory is
+    // elsewhere. Remove the entry itself without following it.
+    let planted = dir.join("tree/.git");
+    match fs::symlink_metadata(&planted) {
+        Ok(meta) if meta.is_dir() => fs::remove_dir_all(&planted)?,
+        Ok(_) => fs::remove_file(&planted)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    Call::new(&["reset", "-q", "--hard", head])
+        .space(dir)
+        .env(COPY)
+        .seconds(120)
+        .run()?;
+    Call::new(&["clean", "-q", "-f", "-f", "-d", "-x"])
+        .space(dir)
+        .env(COPY)
+        .seconds(120)
+        .run()?;
+    let at = Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
+        .space(dir)
+        .env(COPY)
+        .line()?;
+    if at != head {
+        return Err("The private copy could not be restored to its checkpoint.".into());
+    }
+    Ok(())
+}
+
+pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> Result<Space> {
+    let root: String = db
+        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .ok_or("Link a repository to this project first.")?;
+    let root = PathBuf::from(root);
+    let count: i64 = db.query_row(
+        "SELECT count(*) FROM spaces WHERE project=?",
+        [project],
+        |r| r.get(0),
+    )?;
+    if count as usize >= MAX_SPACES {
+        return Err("This project already has eight private copies. Close one first.".into());
+    }
+    if base.as_deref().is_some_and(|b| !hex(b, &[40, 64])) {
+        return Err("Name the starting commit by its full identifier.".into());
+    }
+    let wanted = format!("{}^{{commit}}", base.as_deref().unwrap_or("HEAD"));
+    let source = Call::new(&["rev-parse", "--verify", "--end-of-options", &wanted])
+        .source(&root)
+        .env(SOURCE)
+        .line()
+        .map_err(|_| "That commit is not in the linked repository.")?;
+    let source = commit(&source)?;
+    let tree = Call::new(&["rev-parse", "--verify", &format!("{source}^{{tree}}")])
+        .source(&root)
+        .env(SOURCE)
+        .line()?;
+    // Only a copy of the current commit belongs to the current branch.
+    let branch = if base.is_none() {
+        let (ok, name) = Call::new(&["symbolic-ref", "-q", "--short", "HEAD"])
+            .source(&root)
+            .env(SOURCE)
+            .status()?;
+        ok.then(|| String::from_utf8_lossy(&name).trim().to_owned())
+            .filter(|b| !b.is_empty() && b.len() <= 255)
+    } else {
+        None
+    };
+    let id = nonce()?;
+    let dir = dir(&id)?;
+    for part in ["git", "tree", "cache"] {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir.join(part))?;
+    }
+    let made = (|| -> Result<String> {
+        let _writer = lock(&dir)?;
+        Call::new(&["init", "-q", "--template="])
+            .space(&dir)
+            .env(COPY)
+            .run()?;
+        // Read the source objects through a throwaway index kept beside the
+        // private repository. The source index and worktree are never used.
+        let export = [
+            ("GIT_DIR", "/source"),
+            ("GIT_WORK_TREE", "/tree"),
+            ("GIT_INDEX_FILE", "/git/export.index"),
+        ];
+        Call::new(&["read-tree", &source])
+            .source(&root)
+            .space(&dir)
+            .env(&export)
+            .seconds(120)
+            .run()?;
+        Call::new(&["checkout-index", "-a"])
+            .source(&root)
+            .space(&dir)
+            .env(&export)
+            .seconds(300)
+            .run()?;
+        fs::remove_file(dir.join("git/export.index"))?;
+        Call::new(&["add", "-A", "-f", "."])
+            .space(&dir)
+            .env(COPY)
+            .seconds(300)
+            .run()?;
+        let copied = Call::new(&["write-tree"]).space(&dir).env(COPY).line()?;
+        if copied != tree {
+            return Err(
+                "The copy differs from the commit. Content filters and submodules are not supported yet."
+                    .into(),
+            );
+        }
+        let origin = commit(
+            &Call::new(&["commit-tree", &tree, "-m", &format!("Base {source}")])
+                .space(&dir)
+                .env(COPY)
+                .line()?,
+        )?;
+        Call::new(&["update-ref", "HEAD", &origin])
+            .space(&dir)
+            .env(COPY)
+            .run()?;
+        restore(&dir, &origin)?;
+        Ok(origin)
+    })();
+    let origin = match made {
+        Ok(origin) => origin,
+        Err(e) => {
+            let _ = wipe(&dir);
+            return Err(e);
+        }
+    };
+    let saved = db.execute(
+        "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
+        params![id, project, source, branch, origin, origin, now()],
+    );
+    if let Err(e) = saved {
+        let _ = wipe(&dir);
+        return Err(e.into());
+    }
+    load(db, &id)
+}
+
+struct Entry {
+    mode: String,
+    kind: String,
+}
+
+/// Current entries for the named paths at a checkpoint. Absent paths are omitted.
+fn entries(dir: &Path, head: &str, paths: &[&str]) -> Result<Vec<(String, Entry)>> {
+    let mut args = vec!["ls-tree", "-z", head, "--"];
+    args.extend_from_slice(paths);
+    let out = Call::new(&args)
+        .space(dir)
+        .env(COPY)
+        .limit(1024 * 1024)
+        .run()?;
+    let mut found = vec![];
+    for item in out.split(|c| *c == 0).filter(|i| !i.is_empty()) {
+        let text = std::str::from_utf8(item)?;
+        let (meta, path) = text.split_once('\t').ok_or("Unsupported Git listing.")?;
+        let mut fields = meta.split(' ');
+        let (Some(mode), Some(kind)) = (fields.next(), fields.next()) else {
+            return Err("Unsupported Git listing.".into());
+        };
+        found.push((
+            path.to_owned(),
+            Entry {
+                mode: mode.into(),
+                kind: kind.into(),
+            },
+        ));
+    }
+    Ok(found)
+}
+
+/// The exact import stream for one checkpoint. Paths were validated, so none
+/// needs quoting. Formation writes the header, author, parent and modes.
+fn stream(change: &Change, modes: &[String], at: i64) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut put = |s: &str| out.extend_from_slice(s.as_bytes());
+    put("commit refs/formation/next\n");
+    put(&format!(
+        "committer Formation <formation@localhost> {at} +0000\n"
+    ));
+    put(&format!(
+        "data {}\n{}\n",
+        change.summary.len(),
+        change.summary
+    ));
+    put(&format!("from {}\n", change.parent));
+    for (edit, mode) in change.edits.iter().zip(modes) {
+        match edit {
+            Edit::Write { path, text, .. } => {
+                put(&format!("M {mode} inline {path}\ndata {}\n", text.len()));
+                put(text);
+                put("\n");
+            }
+            Edit::Delete { path } => put(&format!("D {path}\n")),
+        }
+    }
+    put("done\n");
+    out
+}
+
+/// File modes for each edit, after refusing anything that would replace a
+/// folder, a link or a nested repository, or delete what is not there.
+fn plan(change: &Change, current: &[(String, Entry)]) -> Result<Vec<String>> {
+    let find = |path: &str| current.iter().find(|(p, _)| p == path).map(|(_, e)| e);
+    let mut modes = vec![];
+    for edit in &change.edits {
+        let path = edit.path();
+        let mut end = 0;
+        while let Some(step) = path[end..].find('/') {
+            end += step;
+            if find(&path[..end]).is_some_and(|e| e.kind != "tree") {
+                return Err("A change cannot put a file beneath an existing file.".into());
+            }
+            end += 1;
+        }
+        let entry = find(path);
+        if entry
+            .is_some_and(|e| e.kind != "blob" || !matches!(e.mode.as_str(), "100644" | "100755"))
+        {
+            return Err("A change can edit regular files only, never folders or links.".into());
+        }
+        modes.push(match edit {
+            Edit::Delete { .. } => {
+                if entry.is_none() {
+                    return Err("A change cannot delete a file that is not in the copy.".into());
+                }
+                String::new()
+            }
+            Edit::Write { executable, .. } => match (executable, entry) {
+                (Some(true), _) => "100755".into(),
+                (Some(false), _) | (None, None) => "100644".into(),
+                (None, Some(e)) => e.mode.clone(),
+            },
+        });
+    }
+    Ok(modes)
+}
+
+pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(Space, Mark)> {
+    validate_change(change)?;
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    if change.parent != space.head {
+        return Err(STALE.into());
+    }
+    restore(&dir, &space.head)?;
+    let mut wanted: Vec<&str> = vec![];
+    for edit in &change.edits {
+        let path = edit.path();
+        wanted.push(path);
+        wanted.extend(path.match_indices('/').map(|(i, _)| &path[..i]));
+    }
+    wanted.sort_unstable();
+    wanted.dedup();
+    let modes =
+        plan(change, &entries(&dir, &space.head, &wanted)?).map_err(|e| Unfit(e.to_string()))?;
+    let at = now();
+    let import = stream(change, &modes, at);
+    Call::new(&["fast-import", "--quiet", "--force", "--done"])
+        .space(&dir)
+        .env(COPY)
+        .input(&import)
+        .seconds(120)
+        .run()
+        .map_err(|_| Unfit("Git refused this change. Check the file paths.".into()))?;
+    let names = String::from_utf8(
+        Call::new(&[
+            "rev-parse",
+            "refs/formation/next^{commit}",
+            "refs/formation/next^{tree}",
+            &format!("{}^{{tree}}", space.head),
+            "refs/formation/next^",
+        ])
+        .space(&dir)
+        .env(COPY)
+        .run()?,
+    )?;
+    let names: Vec<_> = names.lines().collect();
+    let [next, tree, before, parent] = names[..] else {
+        return Err("Git returned an unexpected checkpoint.".into());
+    };
+    let next = commit(next)?;
+    if parent != space.head {
+        return Err("Git returned an unexpected checkpoint.".into());
+    }
+    if tree == before {
+        return Err(Unfit("This change leaves every file as it was.".into()).into());
+    }
+    // The ledger moves first. A crash before the tree is updated is repaired
+    // by the restore that begins the next operation.
+    let digest = snapshot::hash(&serde_json::to_vec(change)?);
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if tx.execute(
+        "UPDATE spaces SET head=? WHERE id=? AND head=?",
+        params![next, id, space.head],
+    )? != 1
+    {
+        return Err(STALE.into());
+    }
+    let seq: i64 = tx.query_row(
+        "SELECT coalesce(max(seq),0)+1 FROM marks WHERE space=?",
+        [id],
+        |r| r.get(0),
+    )?;
+    let mark = Mark {
+        seq,
+        kind: MarkKind::Change,
+        checkpoint: next.clone(),
+        parent: space.head.clone(),
+        summary: change.summary.clone(),
+        files: change.edits.len(),
+        change: digest,
+        at,
+    };
+    tx.execute(
+        "INSERT INTO marks(space,seq,kind,checkpoint,parent,summary,files,change,at)
+         VALUES(?,?,'change',?,?,?,?,?,?)",
+        params![
+            id,
+            seq,
+            mark.checkpoint,
+            mark.parent,
+            mark.summary,
+            mark.files as i64,
+            mark.change,
+            at
+        ],
+    )?;
+    tx.commit()?;
+    restore(&dir, &next)?;
+    Ok((load(db, id)?, mark))
+}
+
+pub(super) fn rollback(db: &mut Connection, id: &str, checkpoint: &str) -> Result<Space> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let known = checkpoint == space.origin
+        || db
+            .prepare("SELECT 1 FROM marks WHERE space=? AND checkpoint=?")?
+            .exists(params![id, checkpoint])?;
+    if !known {
+        return Err("That checkpoint does not belong to this private copy.".into());
+    }
+    if checkpoint != space.head {
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if tx.execute(
+            "UPDATE spaces SET head=? WHERE id=? AND head=?",
+            params![checkpoint, id, space.head],
+        )? != 1
+        {
+            return Err(STALE.into());
+        }
+        tx.execute(
+            "INSERT INTO marks(space,seq,kind,checkpoint,parent,summary,files,change,at)
+             SELECT ?1,coalesce(max(seq),0)+1,'rollback',?2,?3,'Returned to an earlier checkpoint',0,'',?4
+             FROM marks WHERE space=?1",
+            params![id, checkpoint, space.head, now()],
+        )?;
+        tx.commit()?;
+    }
+    // Returning to the current checkpoint still discards stray files.
+    restore(&dir, checkpoint)?;
+    load(db, id)
+}
+
+pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let range = [space.origin.as_str(), space.head.as_str()];
+    let names = Call::new(&[
+        "diff",
+        "--name-status",
+        "-z",
+        "--no-renames",
+        range[0],
+        range[1],
+    ])
+    .space(&dir)
+    .env(COPY)
+    .limit(1024 * 1024)
+    .run()?;
+    let mut parts = names.split(|c| *c == 0).filter(|i| !i.is_empty());
+    let mut files = vec![];
+    while let (Some(status), Some(path)) = (parts.next(), parts.next()) {
+        files.push(Touched {
+            status: std::str::from_utf8(status)?.into(),
+            path: std::str::from_utf8(path)?.into(),
+        });
+    }
+    let bytes = Call::new(&[
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        "--full-index",
+        "--binary",
+        range[0],
+        range[1],
+    ])
+    .space(&dir)
+    .env(COPY)
+    .limit(MAX_PATCH_BYTES)
+    .seconds(60)
+    .run()?;
+    let sha256 = snapshot::hash(&bytes);
+    let patch = String::from_utf8(bytes)
+        .map_err(|_| "This copy changes text that is not UTF-8. Its patch cannot be shown.")?;
+    Ok(View::Patch {
+        space: space.id,
+        base: space.base,
+        head: space.head,
+        files,
+        patch,
+        sha256,
+    })
+}
+
+pub(super) fn files(db: &Connection, id: &str, folder: String, page: u32) -> Result<View> {
+    valid_folder(&folder)?;
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let object = if folder.is_empty() {
+        space.head.clone()
+    } else {
+        format!("{}:{folder}", space.head)
+    };
+    let out = Call::new(&["ls-tree", "-z", &object])
+        .space(&dir)
+        .env(COPY)
+        .limit(4 * 1024 * 1024)
+        .run()
+        .map_err(|_| "That folder is not in the copy.")?;
+    let mut names = vec![];
+    for item in out.split(|c| *c == 0).filter(|i| !i.is_empty()) {
+        let Ok(text) = std::str::from_utf8(item) else {
+            continue;
+        };
+        let (meta, name) = text.split_once('\t').ok_or("Unsupported Git listing.")?;
+        names.push(if meta.contains(" tree ") {
+            format!("{name}/")
+        } else {
+            name.to_owned()
+        });
+    }
+    let total = names.len();
+    let start = (page as usize).saturating_mul(PAGE).min(total);
+    Ok(View::Files {
+        space: space.id,
+        checkpoint: space.head,
+        folder,
+        page,
+        total,
+        names: names[start..(start + PAGE).min(total)].to_vec(),
+    })
+}
+
+/// Every file name at the current checkpoint, up to the inventory limit, and
+/// how many there are in all. Names that are not plain paths are left out.
+pub(super) fn inventory(db: &Connection, id: &str) -> Result<(Vec<String>, usize)> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let out = Call::new(&["ls-tree", "-r", "-z", "--name-only", &space.head])
+        .space(&dir)
+        .env(COPY)
+        .limit(8 * 1024 * 1024)
+        .run()
+        .map_err(|_| "This copy has too many files to list.")?;
+    let mut names = vec![];
+    let mut total = 0;
+    for item in out.split(|c| *c == 0).filter(|i| !i.is_empty()) {
+        total += 1;
+        if names.len() < MAX_INVENTORY
+            && let Ok(name) = std::str::from_utf8(item)
+            && valid_path(name).is_ok()
+        {
+            names.push(name.to_owned());
+        }
+    }
+    Ok((names, total))
+}
+
+pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {
+    valid_path(&path)?;
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let bytes = Call::new(&["cat-file", "blob", &format!("{}:{path}", space.head)])
+        .space(&dir)
+        .env(COPY)
+        .limit(MAX_FILE_BYTES)
+        .run()
+        .map_err(|_| "That file is not in the copy or is larger than 1 MiB.")?;
+    let sha256 = snapshot::hash(&bytes);
+    let text = String::from_utf8(bytes).map_err(|_| "That file is not UTF-8 text.")?;
+    Ok(View::Source {
+        space: space.id,
+        checkpoint: space.head,
+        path,
+        text,
+        sha256,
+    })
+}
+
+pub(super) fn close(db: &mut Connection, id: &str, confirmed: bool) -> Result<()> {
+    if !confirmed {
+        return Err("Confirm removal of this private copy and its checkpoints.".into());
+    }
+    let dir = dir(id)?;
+    load(db, id)?;
+    {
+        let _writer = lock(&dir)?;
+        db.execute("DELETE FROM spaces WHERE id=?", [id])?;
+    }
+    wipe(&dir)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(path: &str, mode: &str, kind: &str) -> (String, Entry) {
+        (
+            path.into(),
+            Entry {
+                mode: mode.into(),
+                kind: kind.into(),
+            },
+        )
+    }
+
+    fn change(edits: Vec<Edit>) -> Change {
+        Change {
+            schema: CHANGE_SCHEMA.into(),
+            parent: "b".repeat(40),
+            summary: "Fix the parser".into(),
+            edits,
+        }
+    }
+
+    fn write(path: &str, executable: Option<bool>) -> Edit {
+        Edit::Write {
+            path: path.into(),
+            text: "new\n".into(),
+            executable,
+        }
+    }
+
+    #[test]
+    fn modes_follow_the_existing_file_unless_stated() {
+        let current = [
+            entry("src", "040000", "tree"),
+            entry("src/run.sh", "100755", "blob"),
+            entry("src/lib.rs", "100644", "blob"),
+        ];
+        let c = change(vec![
+            write("src/run.sh", None),
+            write("src/lib.rs", Some(true)),
+            write("src/new.rs", None),
+            write("src/run2.sh", Some(false)),
+            Edit::Delete {
+                path: "src/lib.rs".into(),
+            },
+        ]);
+        assert_eq!(
+            plan(&c, &current).unwrap(),
+            ["100755", "100755", "100644", "100644", ""]
+        );
+    }
+
+    #[test]
+    fn links_folders_and_missing_files_are_refused() {
+        let current = [
+            entry("src", "040000", "tree"),
+            entry("link", "120000", "blob"),
+            entry("vendor", "160000", "commit"),
+            entry("file", "100644", "blob"),
+        ];
+        for edit in [
+            write("src", None),
+            write("link", None),
+            write("vendor", None),
+            write("file/inside.rs", None),
+            write("link/inside.rs", None),
+            Edit::Delete {
+                path: "absent".into(),
+            },
+            Edit::Delete { path: "src".into() },
+        ] {
+            assert!(
+                plan(&change(vec![edit.clone()]), &current).is_err(),
+                "{edit:?}"
+            );
+        }
+        assert!(plan(&change(vec![write("src/deep/new.rs", None)]), &current).is_ok());
+    }
+
+    #[test]
+    fn the_import_stream_is_exact() {
+        let c = change(vec![
+            write("a b/c.rs", None),
+            Edit::Delete { path: "old".into() },
+        ]);
+        let text = String::from_utf8(stream(&c, &["100644".into(), String::new()], 7)).unwrap();
+        assert_eq!(
+            text,
+            format!(
+                "commit refs/formation/next\ncommitter Formation <formation@localhost> 7 +0000\n\
+                 data 14\nFix the parser\nfrom {}\nM 100644 inline a b/c.rs\ndata 4\nnew\n\nD old\ndone\n",
+                "b".repeat(40)
+            )
+        );
+    }
+}

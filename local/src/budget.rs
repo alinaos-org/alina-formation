@@ -1,5 +1,6 @@
-//! A comparison is admitted as a unit. No network call or user-specified quote
-//! can spend money. The only bounded charges today are rollback-only previews.
+//! A comparison is admitted as a unit, and no comparison can spend money. Its
+//! only bounded charges are rollback-only previews. Direct API requests in
+//! `meter.rs` hold their worst case in this same ledger, under these caps.
 use crate::{
     Result,
     protocol::{Caps, Event, Usage},
@@ -11,7 +12,7 @@ pub mod quote;
 
 const MICRO: i64 = 1_000_000;
 
-fn parse(s: &str) -> Result<i64> {
+pub(crate) fn parse(s: &str) -> Result<i64> {
     let bad = "Enter USD using digits and up to six decimal places";
     let s = s.trim();
     let (whole, fraction) = s.split_once('.').unwrap_or((s, "0"));
@@ -32,7 +33,7 @@ fn parse(s: &str) -> Result<i64> {
         .and_then(|x| x.checked_add(part))
         .ok_or_else(|| bad.into())
 }
-fn usd(n: i64) -> String {
+pub(crate) fn usd(n: i64) -> String {
     let mut s = format!("{}.{:06}", n / MICRO, n % MICRO);
     while s.ends_with('0') && s.len() > s.find('.').unwrap() + 3 {
         s.pop();
@@ -54,7 +55,12 @@ fn policy(tx: &Transaction, project: i64) -> Result<Policy> {
         .map_err(|_|"Reload the active project and limits".into())
 }
 
-fn usage(tx: &Transaction, day: &str, project: Option<i64>, cap: i64) -> Result<(Usage, i64)> {
+pub(crate) fn usage(
+    tx: &Transaction,
+    day: &str,
+    project: Option<i64>,
+    cap: i64,
+) -> Result<(Usage, i64)> {
     let (spent,held):(i64,i64)=tx.query_row("SELECT coalesce(sum(actual),0),
         coalesce(sum(CASE WHEN state IN ('reserved','started','uncertain') THEN maximum ELSE 0 END),0)
         FROM reservations WHERE day=?1 AND (?2 IS NULL OR project=?2)",params![day,project],|r|Ok((r.get(0)?,r.get(1)?)))?;

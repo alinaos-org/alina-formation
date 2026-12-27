@@ -293,14 +293,20 @@ impl Panel {
                 .into();
                 self.editor.read(cx).focus.clone().focus(window, cx);
             }
-            Reply::StopRequested | Reply::NoRun => {
+            Reply::StopRequested | Reply::ResumeRequested | Reply::NoRun => {
                 self.saving = false;
                 self.reset(cx);
                 self.editor.read(cx).focus.clone().focus(window, cx);
-                self.status = if matches!(event, Reply::StopRequested) {
-                    "Stop requested. Remote shutdown and billing are unconfirmed."
-                } else {
-                    "No reachable stream. External work and billing are unconfirmed."
+                // The same answers serve a stream and a development run, and
+                // none of them reports that work ended or continued.
+                self.status = match event {
+                    Reply::StopRequested => {
+                        "Stop requested. What ended, remote shutdown and billing are unconfirmed."
+                    }
+                    Reply::ResumeRequested => {
+                        "Resume requested. Ask for the run status to see how far it gets."
+                    }
+                    _ => "Nothing reachable to stop or resume. External work and billing are unconfirmed.",
                 }
                 .into();
             }

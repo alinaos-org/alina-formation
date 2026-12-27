@@ -264,7 +264,7 @@ fn run(query: Query<'_>) -> Result<Vec<u8>> {
     result
 }
 
-pub(super) fn changes(base: &Path) -> Result<Vec<(String, String)>> {
+pub(crate) fn changes(base: &Path) -> Result<Vec<(String, String)>> {
     let output = run(Query::Status(base))?;
     let mut entries = Vec::new();
     for item in output.split(|c| *c == 0).filter(|i| !i.is_empty()) {

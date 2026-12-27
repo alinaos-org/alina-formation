@@ -16,7 +16,7 @@ GROUPS = {
         subscription_pair subscriptions followups scheduler routing input session
         choices archive windows scores breakdown learning local_history replay
         route_notes score_load cleanup support shared_sources reports details
-        pilot pilot_chat analysis schedule serial stalls bursts live consensus synthesis blind develop develop_migration develop_compare source_browser patch manual role_review goals monitorless controls tasks decision_handoff suggestions reply_passages developer_case patch_boundary""",
+        pilot pilot_chat analysis schedule serial stalls bursts live consensus synthesis blind develop develop_migration develop_compare source_browser patch manual role_review goals monitorless controls tasks decision_handoff suggestions reply_passages developer_case patch_boundary workbench""",
     "desktop": """subscription_pair_ui scheduler_ui history_ui route_ui
         followup_ui preferences_ui snapshot_ui worker_exit_ui windows_ui
         priorities_ui passages_ui mixed_ui scores_ui breakdown_ui local_history_ui
@@ -24,17 +24,22 @@ GROUPS = {
         serial_ui native local_ui develop_ui develop_compare_ui source_browser_ui patch_ui manual_ui role_review_ui goals_ui controls_ui tasks_ui decision_handoff_ui suggestions_ui reply_passages_ui team_templates_ui""",
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
+    # Needs the user's systemd service manager to enforce limits on checks.
+    "runner": "runner cycle consult api queue runs_ui controls_runs",
     "replay": "evaluation",
 }
+# A part of another check that needs a different environment from the rest.
+PARTS = {"controls_runs": ("controls", "--runs")}
 
 
 def run(name, group, text_only=False):
     python = (
         ROOT
-        / ("result-a11y" if group == "accessibility" else "result-tools")
+        / ("result-a11y" if group == "accessibility" or name == "runs_ui" else "result-tools")
         / "bin/python3"
     )
-    test = ROOT / f"scripts/check_{name}.py"
+    script, *part = PARTS.get(name, (name,))
+    test = ROOT / f"scripts/check_{script}.py"
     with tempfile.TemporaryDirectory(prefix="formation-test-") as empty:
         env = {
             "HOME": empty,
@@ -42,7 +47,7 @@ def run(name, group, text_only=False):
             "LANG": "C.UTF-8",
             "PATH": os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p)),
         }
-        command = [str(python), "-Bu", str(test)]
+        command = [str(python), "-Bu", str(test), *part]
         if text_only and name == "accessibility":
             env["FORMATION_TEXT_CHECK_ONLY"] = "1"
         if name in {"goals", "goals_ui", "controls"}:
@@ -70,6 +75,7 @@ def run(name, group, text_only=False):
             "patch_ui",
             "developer_case",
             "patch_boundary",
+            "workbench",
         }:
             # Drop the outer test namespace's setup capabilities before
             # bubblewrap creates a second sandbox for read-only Git.
@@ -82,13 +88,19 @@ def run(name, group, text_only=False):
             ]
         # These four tests use their own bubblewrap root and require the
         # Nix store query service outside the nested namespace.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui"}:
+        # The runner and cycle tests place each check in a systemd user scope,
+        # which the nested namespace cannot reach. Their checks have no network.
+        # The same holds for the part of the session check that resumes a run.
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "consult", "api", "queue", "runs_ui", "controls_runs"}:
             command = [
                 "unshare",
                 "-Un",
                 "--map-current-user",
                 "--keep-caps",
+                # Bash reads the system's start file when its input is a
+                # socket, and -e then ends it silently before the check.
                 "bash",
+                "--norc",
                 "-ec",
                 'ip link set lo up; exec "$@"',
                 "bash",
@@ -98,6 +110,7 @@ def run(name, group, text_only=False):
             ["timeout", "-k", "10s", "600s", *command],
             cwd=ROOT,
             env=env,
+            stdin=subprocess.DEVNULL,
             check=False,
         ).returncode
 

@@ -1,0 +1,71 @@
+{
+  "schema": "formation.workbench-verification/1",
+  "date_local": "2026-12-24",
+  "platform": "NixOS x86_64 Linux 6.18.68 on one host",
+  "scope": "Offline software checks with synthetic repositories, recorded replies and synthetic subscription clients. No model, account, provider or network was used. No independent security assessment.",
+  "branch": "development/claude-self-hosting",
+  "build": {
+    "desktop_package": "aynqj7lj1lw0cc5q3s7fg2qzvfjvimiv-formation-desktop-0.1.0",
+    "worker_for_self_development": "iilbc52paynrbjld9l35p31p8x9br7g4-formation-local-0.1.0",
+    "self_runner": "63nbi7wmhic0p88bc5jn4rjhd5sxkmwl-formation-self-runner.json",
+    "worker_in_package": "67fv2kf4dyvzayi44lmg7hb7jh5dm27y-formation-local-0.1.0"
+  },
+  "rust": {
+    "passed": {
+      "engine": 5,
+      "worker": 94,
+      "desktop": 56
+    },
+    "failed": 0,
+    "ignored": 0,
+    "clippy_warnings_denied": "clean",
+    "rustfmt": "clean"
+  },
+  "packaged_checks": {
+    "check_workbench": "passed",
+    "check_runner": "passed",
+    "check_cycle": "passed",
+    "check_consult": "passed",
+    "check_runs_ui": "passed",
+    "check_controls --runs": "passed",
+    "check_fresh_vm": "passed on s1yarv3cfd9fkcdz6r6b8mm9qzqd3j5i-formation-desktop-0.1.0, the package before the run window's Stop fix. Not rerun after that one desktop change."
+  },
+  "covered": [
+    "Link, private copy, structured change, stale and concurrent writers, rollback, patch reproduced by independent Git, restart, removal",
+    "Pass, fail, stop, timeout, memory, process, output and disk ceilings, hidden folders, fresh and kept caches, a killed worker, refusal with no service manager",
+    "Thirteen-stage runs: frozen criteria, baseline mismatch, policy bounds, protected paths, review rules, changed runner, script exhaustion, killed worker, stopped check, resume, discard",
+    "Run window by keyboard and accessibility bus: honest wait, two-key removal, verified run, details, a run that outlives its window, stop from a second window, resume",
+    "Model replies with synthetic Codex and Claude Code clients: runs to verified patches, a paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models",
+    "Run status, stop and resume from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone",
+    "The run window's two-key request to a synthetic client, including cancelling it"
+  ],
+  "self_development": "docs/benchmarks/2026-12-24/self-development-verification.json",
+  "defect_found_by_use": "A build killed midway left read-only files in a kept cache, and the next build failed for an unrelated reason. A kept cache is now discarded after any check Formation had to end.",
+  "skipped_or_unverified": [
+    "No live model answered any run. Model replies were checked with synthetic clients only, so Formation is not shown to be self-hosting.",
+    "macOS and Windows: no runner. Nothing was run there.",
+    "The run window was not checked on Hyprland hardware, with a screen reader user or on glasses.",
+    "A session's stop of a model request in flight is covered by a unit test and by the same stop through the workbench. It was not driven through a session in a packaged check.",
+    "The disk ceiling is polled. Overshoot within one interval was not measured."
+  ],
+  "provider_activity": "None inside Formation. Development used the owner's included Claude subscription through Claude Code with usage credits off.",
+  "screenshots": [
+    "docs/previews/native-runs-details.png",
+    "docs/previews/native-runs-working.png",
+    "docs/previews/native-runs-ask.png"
+  ],
+  "regression_suite": {
+    "command": "python3 -B scripts/verify_phase_two.py --text-only",
+    "package": "aynqj7lj1lw0cc5q3s7fg2qzvfjvimiv-formation-desktop-0.1.0",
+    "passed": 111,
+    "failed": 0,
+    "note": "Run from a disposable copy of the tree whose result link pointed at this package, so the existing reference links stayed untouched.",
+    "earlier_attempt": "One earlier attempt, chained after other checks in the same shell, failed 102 checks at once with no output. Only the nine checks that run outside the test network namespace passed. The cause was not identified. The same suite then passed in full when run on its own."
+  },
+  "self_development_rerun": {
+    "worker": "67fv2kf4dyvzayi44lmg7hb7jh5dm27y-formation-local-0.1.0",
+    "result": "verified",
+    "wall_seconds": 158,
+    "note": "The same demonstration on a disposable clone at commit 9c698f1, driven by the final worker. Replies were recorded."
+  }
+}

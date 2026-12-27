@@ -1,0 +1,268 @@
+"""One live development run: real models answer, Formation does the rest.
+
+Formation asks the owner's signed-in Claude Code client, or an API account the
+owner chose for this run, for every reply. This
+script stands in for the owner. It makes a disposable profile and clone, links
+the clone, grants the runner, sets the subscription limits, starts one run and
+sends `consult`. It writes no reply, repairs none and never answers for a
+model. It stops as soon as a request's outcome is uncertain.
+
+The conversation library and the workbench ledger are disposable. Only the
+managed Claude profile is real. It is mounted at its usual place in a private
+mount namespace, so its sign-in is used where it is and copied nowhere.
+
+This spends included subscription usage, and API credit when a route is named
+anthropic_api or openai_api. Formation reads the key itself from the place given
+by --key and holds each request against --ceiling. This script never opens it.
+It never runs without --live, and it
+is not part of any test suite.
+
+A model is NAME for Claude Code or ROUTE:NAME for an API account.
+
+Usage:
+    nix build .#local-worker -o result-live-worker
+    nix build .#self-runner -o result-self-runner
+    python3 -B scripts/live_run.py result-live-worker --live --goal-file GOAL \
+        --proposer claude-sonnet-5-6 --reviewer claude-haiku-5-5 \
+        --consults 8 --allow local/src --allow local/tests --out DIRECTORY
+"""
+
+import argparse
+import datetime
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from demo_self_development import Formation, git, refs, scopes, sha, state
+
+ROOT = Path(__file__).resolve().parents[1]
+INSIDE = "FORMATION_LIVE_INSIDE"
+
+
+def enter(home):
+    """Run this script again where only the client's profile is the real one."""
+    real = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "formation/claude"
+    if real.is_symlink() or not real.is_dir():
+        raise SystemExit("Set up and sign in the managed Claude profile first. See scripts/claude_profile.sh.")
+    place = home / "data/formation/claude"
+    place.mkdir(parents=True, mode=0o700)
+    for folder in (home, home / "data", home / "data/formation"):
+        folder.chmod(0o700)
+    keep = ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+    env = {key: os.environ[key] for key in keep if key in os.environ} | {"HOME": str(home), INSIDE: str(home)}
+    script = (
+        'mount --bind "$1" "$2"; shift 2; '
+        'exec setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- "$@"'
+    )
+    command = ["unshare", "-Um", "--map-current-user", "--keep-caps", "bash", "--norc", "-ec", script, "bash"]
+    return subprocess.run(
+        [*command, str(real), str(place), sys.executable, "-B", *sys.argv], env=env, check=False
+    ).returncode
+
+
+def advisor(name):
+    client, _, model = name.rpartition(":")
+    return {"client": client or "claude", "model": model}
+
+
+def live(home, options):
+    started = time.monotonic()
+    env = {
+        "HOME": str(home),
+        "XDG_DATA_HOME": str(home / "data"),
+        "LANG": "C.UTF-8",
+        "PATH": os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p)),
+    }
+    worker = str(Path(options.package).resolve() / "bin/formation-local")
+    origin = refs(ROOT)
+    clone = home / "formation"
+    git(ROOT, "clone", "-q", "--no-hardlinks", str(ROOT), str(clone))
+    git(clone, "checkout", "-q", "--detach", options.base)
+    before = state(clone)
+
+    def main(**command):
+        run = subprocess.run(
+            [worker],
+            input=(json.dumps({"v": 1, "command": command}) + "\n").encode(),
+            env=env,
+            capture_output=True,
+            check=True,
+        )
+        return [json.loads(line) for line in run.stdout.splitlines()][-1]
+
+    main(op="create_project", name="Formation")
+    # The owner's limits: only Claude Code, and no more than this run's cap.
+    policy = main(op="subscriptions")["policy"]
+    saved = main(
+        op="set_subscriptions",
+        revision=policy["revision"],
+        settings=policy["settings"] | {"daily": [0, options.consults, 0]},
+        clear_blocks=[False] * 3,
+    )
+    assert saved["policy"]["settings"]["daily"] == [0, options.consults, 0], saved
+    library = home / "data/formation/chats.sqlite3"
+    with sqlite3.connect(library) as db:
+        [(project,)] = db.execute("SELECT id FROM projects WHERE name='Formation'")
+
+    formation = Formation(worker, env)
+    accounts = {a["provider"]: a for a in formation.ask(action="accounts")["accounts"]}
+    for place in options.key:
+        provider, _, path = place.partition("=")
+        formation.ask(
+            action="save_account",
+            provider=provider,
+            previous=accounts[provider]["revision"],
+            enabled=True,
+            key_file=path,
+            monthly=options.ceiling,
+        )
+    if options.key:
+        limits = main(op="limits", project=project)
+        caps = {"profile": options.ceiling, "project": options.ceiling, "comparison": "0"}
+        main(op="set_limits", project=project, revision=limits["revision"], caps=caps)
+    formation.ask(action="link", project=project, root=str(clone))
+    runner = json.loads(Path(options.runner).read_text())
+    grant = formation.ask(action="save_runner", project=project, previous=0, runner=runner)
+    scopes_before = scopes()
+    goal = Path(options.goal_file).read_text().strip()
+    view = formation.ask(
+        action="begin",
+        project=project,
+        goal=goal,
+        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow},
+    )
+    run = view["id"]
+    proposer, reviewer = advisor(options.proposer), advisor(options.reviewer)
+    ended, unusable = "", 0
+    while view["state"] == "waiting":
+        if view["consults"] >= options.consults:
+            ended = "The run's request cap was reached."
+            break
+        step = view["step"]
+        code, events = formation.send(
+            {
+                "action": "consult",
+                "run": run,
+                "step": step,
+                "advisor": proposer,
+                "reviewer": reviewer,
+                "rounds": 1,
+            },
+            check=False,
+        )
+        if code or events[-1]["event"] != "view":
+            ended = f"Formation refused to ask: {events[-1].get('message', 'no reason given')}"
+            break
+        view = events[-1]["view"]["run"]
+        last = formation.ask(action="evidence", run=run)["bundle"]["exchanges"][-1]
+        print(f"  request {json.dumps(last)}", flush=True)
+        if last["used"]:
+            unusable = 0
+            continue
+        # Known outcome: the client reported what it used. Anything else is
+        # uncertain, and an uncertain request is never repeated.
+        if last["sent"] and "output_tokens" not in last:
+            ended = "A request's outcome is uncertain, so nothing more was sent."
+            break
+        unusable += 1
+        if not last["sent"] or unusable >= 2:
+            ended = "The client gave no usable reply."
+            break
+
+    bundle = formation.ask(action="evidence", run=run)["bundle"]
+    view = formation.ask(action="run", run=run)
+    with sqlite3.connect(library) as db:
+        starts = dict(db.execute("SELECT origin,sum(starts) FROM native_usage GROUP BY origin"))
+        blocked = [row[0] for row in db.execute("SELECT origin FROM native_limits WHERE blocked=1")]
+    record = {
+        "schema": "formation.live-run/1",
+        "label": "live",
+        "date_local": datetime.date.today().isoformat(),
+        "worker": Path(worker).resolve().parents[1].name,
+        "runner_digest": grant["digest"],
+        "base_commit": before["head"],
+        "goal": goal,
+        "state": bundle["state"],
+        "stage": view["stage"],
+        "simulated": bundle["simulated"],
+        "ended": ended or "The run finished.",
+        "models": {"proposer": options.proposer, "reviewer": options.reviewer},
+        "routes": sorted({advisor(options.proposer)["client"], advisor(options.reviewer)["client"]}),
+        "accounts": [
+            {k: a[k] for k in ("provider", "monthly", "spent", "held", "requests") if k in a}
+            for a in formation.ask(action="accounts")["accounts"]
+        ],
+        "requests_admitted": starts,
+        "clients_paused_by_a_warning": blocked,
+        "exchanges": bundle["exchanges"],
+        "authors": bundle["authors"],
+        "criteria": bundle["criteria"],
+        "criteria_digest": bundle["criteria_digest"],
+        "table": bundle["table"],
+        "attempts": bundle["attempts"],
+        "opinions": bundle["opinions"],
+        "journal": bundle["journal"],
+        "results": [
+            {
+                "check": r["name"],
+                "checkpoint": r["checkpoint"][:12],
+                "outcome": r["outcome"],
+                "reason": r["detail"]["reason"],
+                "output_tail": r["output"][-3000:] if r["outcome"] != "passed" else "",
+            }
+            for r in bundle["results"]
+        ],
+        "patch_sha256": bundle["patch_sha256"],
+        "files": bundle["files"],
+        "wall_seconds": round(time.monotonic() - started),
+        "preservation": {
+            "linked_clone_unchanged": state(clone) == before,
+            "this_repository_refs_unchanged": refs(ROOT) == origin,
+            "check_scopes_left": len(scopes() - scopes_before),
+        },
+        "done_by_this_script": (
+            "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the "
+            "goal, chose the models and sent each consult. It supplied no reply."
+        ),
+    }
+    out = Path(options.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "record.json").write_text(json.dumps(record, indent=2) + "\n")
+    (out / "run.patch").write_text(bundle["patch"])
+    if bundle["patch"]:
+        assert sha(bundle["patch"]) == bundle["patch_sha256"]
+    # The open request and the raw ledger, to study what the models did.
+    (out / "view.json").write_text(json.dumps(view, indent=2) + "\n")
+    with sqlite3.connect(home / "data/formation/workbench.sqlite3") as source, sqlite3.connect(out / "ledger.sqlite3") as copy:
+        source.backup(copy)
+    print(json.dumps({key: record[key] for key in ("state", "stage", "ended", "wall_seconds", "preservation")}, indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("package", help="a built package root holding bin/formation-local")
+    parser.add_argument("--live", action="store_true", required=True, help="confirm that real requests may be sent")
+    parser.add_argument("--goal-file", required=True)
+    parser.add_argument("--proposer", required=True)
+    parser.add_argument("--reviewer", required=True)
+    parser.add_argument("--key", action="append", default=[], help="PROVIDER=/full/path or PROVIDER=/full/path#NAME")
+    parser.add_argument("--ceiling", default="2", help="US dollars for each API account and for the day")
+    parser.add_argument("--consults", type=int, required=True)
+    parser.add_argument("--attempts", type=int, default=3)
+    parser.add_argument("--allow", action="append", default=[])
+    parser.add_argument("--base", default="HEAD")
+    parser.add_argument("--runner", default=str(ROOT / "result-self-runner"))
+    parser.add_argument("--out", required=True)
+    options = parser.parse_args()
+    if options.proposer == options.reviewer:
+        parser.error("The reviewer must be another model.")
+    if INSIDE in os.environ:
+        live(Path(os.environ[INSIDE]), options)
+    else:
+        with tempfile.TemporaryDirectory(prefix="formation-live-", ignore_cleanup_errors=True) as temp:
+            raise SystemExit(enter(Path(temp)))
