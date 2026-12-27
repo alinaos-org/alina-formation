@@ -48,6 +48,7 @@ def test(home):
             "database",
             "totals",
             "workbench",
+            "upgrade_copies",
         }
         # Nothing here links a repository, so there is no second ledger.
         assert result["workbench"]["totals"] is None

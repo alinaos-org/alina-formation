@@ -65,6 +65,12 @@ struct Workbench {
     totals: Option<LedgerCounts>,
 }
 
+#[derive(Default, Serialize)]
+struct Copies {
+    count: u64,
+    bytes: u64,
+}
+
 #[derive(Serialize)]
 struct Summary {
     format: &'static str,
@@ -75,6 +81,7 @@ struct Summary {
     database: State,
     totals: Option<Counts>,
     workbench: Workbench,
+    upgrade_copies: Option<Copies>,
 }
 
 /// Why a database in the data directory must not be opened, judged without
@@ -193,6 +200,33 @@ fn inspect_ledger() -> Result<(State, Option<LedgerCounts>)> {
     Ok((State::Ready, Some(totals)))
 }
 
+/// Copies saved before an upgrade, sized from their directory entries. None is
+/// opened, and a symbolic link is neither followed nor counted.
+fn upgrade_copies() -> Result<Copies> {
+    let root = Store::root()?;
+    let mut copies = Copies::default();
+    match fs::symlink_metadata(&root) {
+        Ok(m) if m.is_dir() && m.mode() & 0o077 == 0 => {}
+        Ok(_) => return Err("The data directory is not private.".into()),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(copies),
+        Err(e) => return Err(e.into()),
+    }
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.as_encoded_bytes();
+        if name.starts_with(b"before-upgrade-") && name.ends_with(b".sqlite3") {
+            // Describes the entry itself, never a link's target.
+            let meta = entry.metadata()?;
+            if meta.is_file() {
+                copies.count += 1;
+                copies.bytes += meta.len();
+            }
+        }
+    }
+    Ok(copies)
+}
+
 fn publish(target: &Path, bytes: &[u8]) -> Result<()> {
     if target.extension().is_none_or(|s| s != "json") {
         return Err("Choose an unused .json filename for the support summary.".into());
@@ -233,6 +267,7 @@ pub fn run(destination: Option<&Path>) -> Result<()> {
             database: ledger,
             totals: counts,
         },
+        upgrade_copies: upgrade_copies().ok(),
     };
     let mut bytes = serde_json::to_vec_pretty(&summary)?;
     bytes.push(b'\n');
