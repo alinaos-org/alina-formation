@@ -118,6 +118,7 @@ impl Session {
             Intent::StopRun => Item::Run(runs::Control::new(runs::Kind::Stop)),
             Intent::ResumeRun => Item::Run(runs::Control::new(runs::Kind::Resume)),
             Intent::DeliverRun => Item::Run(runs::Control::new(runs::Kind::Deliver)),
+            Intent::ApproveParts => Item::Run(runs::Control::new(runs::Kind::Approve)),
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },
             _ => Item::Text(intent),

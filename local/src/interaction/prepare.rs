@@ -7,7 +7,7 @@ use super::{
     *,
 };
 use crate::{
-    bench::{Outcome, RunState},
+    bench::{Ask, Outcome, RunState},
     protocol::{Command, develop::Goal as GoalRecord},
     workbench::Glance,
 };
@@ -411,6 +411,10 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         RunState::Working if run.halting => "Stopping",
         RunState::Working if run.active => "Working",
         RunState::Working => "Worker lost",
+        RunState::Waiting if matches!(run.ask.as_deref(), Some(Ask::Approve { .. })) => {
+            "Waiting for you to approve its parts"
+        }
+        RunState::Waiting if run.active => "Working on a part",
         RunState::Waiting => "Waiting for a reply",
         RunState::Stopped => "Stopped",
         RunState::Verified => "Verified",
@@ -429,6 +433,18 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             "Attempts",
             &format!("{} of {} used", run.attempt, run.policy.attempts),
         ));
+        for (i, piece) in run.parts.iter().enumerate() {
+            // Nobody approves what they were not told. A part that cannot be
+            // shown stops the approval in `present`.
+            let safe = kind == Kind::Approve || plain(&piece.goal, 400, false).is_ok();
+            let text = if safe { &piece.goal } else { "Not shown" };
+            let name = if piece.done {
+                format!("Part {}, done", i + 1)
+            } else {
+                format!("Part {}", i + 1)
+            };
+            fields.push(part(&name, text));
+        }
         if !run.table.is_empty() {
             let total = run.table.len();
             let passed = |after: bool| {
@@ -465,6 +481,10 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         Kind::Resume => (
             "Resume this development run?",
             "Continues this run in its private copy with the checks you already granted, sandboxed and offline. No model, spending or publication.",
+        ),
+        Kind::Approve => (
+            "Start these parts?",
+            "Each part runs in a private copy, in this order, with the checks you already granted. This asks no model. A run that came through the queue goes back to it.",
         ),
         Kind::Deliver => (
             "Put this change on a new branch?",
@@ -587,7 +607,13 @@ mod tests {
         ];
         stopped.simulated = true;
         let seen = glance(stopped);
-        for kind in [Kind::Status, Kind::Stop, Kind::Resume, Kind::Deliver] {
+        for kind in [
+            Kind::Status,
+            Kind::Stop,
+            Kind::Resume,
+            Kind::Deliver,
+            Kind::Approve,
+        ] {
             let card = run(kind, Some(&seen));
             let all = serde_json::to_string(&card).unwrap();
             for leak in ["SECRET", "src/", "tests/", "diff --git", "model:"] {

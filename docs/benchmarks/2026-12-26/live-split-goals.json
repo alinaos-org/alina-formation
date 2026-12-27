@@ -1,0 +1,2223 @@
+{
+ "schema": "formation.live-trials/1",
+ "label": "live",
+ "date_local": "2026-12-26",
+ "route": "Claude Code subscription",
+ "models": {
+  "proposer": "claude-sonnet-5-6",
+  "reviewer": "claude-haiku-5-5"
+ },
+ "notes": [
+  "Each goal was split by the proposer. The trial script stood in for the owner and approved the proposed parts unread.",
+  "Projects, goals and held-out tests are in scripts/live_trials.py. ALINA wrote both the goals and the held-out tests.",
+  "In split-python the last reviewer mistook ledger row numbers in the check results for counts of tests. They are no longer sent to a reviewer.",
+  "The journal line for the last review counted only the requests of the whole, not those of its parts. The ceiling itself was applied correctly. The line has been corrected since."
+ ],
+ "usage": {
+  "claude-sonnet-5-6": {
+   "requests": 22,
+   "input_tokens": 99018,
+   "output_tokens": 18521
+  },
+  "claude-haiku-5-5": {
+   "requests": 8,
+   "input_tokens": 58846,
+   "output_tokens": 17772
+  }
+ },
+ "runs": [
+  {
+   "name": "split-python",
+   "held_out_test_passed": true,
+   "state": "verified",
+   "ended": "The run finished.",
+   "wall_seconds": 137,
+   "worker": "dic2p3i4bailkj4f9hl1ma37pv002gb1-formation-local-0.1.0",
+   "base_commit": "0ff5bbb4a2acf750c2d6e6a2180138e7143fcfbb",
+   "goal": "Turn this into a small budget tool. 1. ledger.load must refuse a row whose date is not a real YYYY-MM-DD date or whose amount is not a number, with a ValueError that says 'line N', counting the header as line 1. 2. report.by_month(rows) returns a dictionary from 'YYYY-MM' to total cents, with months in order. 3. A new module src/budget.py has check(rows, limits), where limits maps a category to cents for each month. It returns a sorted list of (month, category, cents over the limit) for each month and category above its limit. 4. A new module src/cli.py has main(argv), which takes the path of a CSV file, prints one line for each month as 'YYYY-MM 12.34', and returns 0. When the file has a bad row it prints the message to standard error and returns 2.",
+   "parts_approved_by_this_script": [
+    "ledger.load in src/ledger.py raises a ValueError whose message contains 'line N' (header is line 1) for a row whose date is not a real date in exact YYYY-MM-DD form or whose amount is not a number (including 'nan'), and still loads valid rows as before.",
+    "report.by_month(rows) in src/report.py returns a dictionary mapping each 'YYYY-MM' to its total cents, with keys in ascending month order regardless of the order of the rows.",
+    "A new src/budget.py has check(rows, limits), where limits maps category to monthly cents, returning a sorted list of (month, category, cents over the limit) tuples for each month and category whose total is strictly above its limit.",
+    "A new src/cli.py has main(argv), which reads the CSV path in argv, loads it with ledger.load, prints one 'YYYY-MM 12.34' line per month from report.by_month and returns 0, or on a bad row prints the ValueError message to standard error and returns 2."
+   ],
+   "parts": [
+    {
+     "part": "ledger.load in src/ledger.py raises a ValueError whose message contains 'line N' (header is line 1) for a row whose date is not a real date in exact YYYY-MM-DD form or whose amount is not a number (including 'nan'), and still loads valid rows as before.",
+     "joined": true,
+     "goal": "ledger.load in src/ledger.py raises a ValueError whose message contains 'line N' (header is line 1) for a row whose date is not a real date in exact YYYY-MM-DD form or whose amount is not a number (including 'nan'), and still loads valid rows as before.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 2919,
+       "cached_tokens": 1450,
+       "output_tokens": 43,
+       "millis": 1401
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 3968,
+       "cached_tokens": 1450,
+       "output_tokens": 1751,
+       "millis": 10741
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 4855,
+       "cached_tokens": 1450,
+       "output_tokens": 1179,
+       "millis": 7708
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "input_tokens": 6772,
+       "cached_tokens": 649,
+       "output_tokens": 3519,
+       "millis": 15914
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "ledger.load raises a ValueError naming 'line N' (header is line 1) for a row with a date that is not a real YYYY-MM-DD date or an amount that is not a number, including 'nan', and loads valid rows as before.",
+      "expect": [
+       {
+        "check": "python-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "tests/test_ledger_validation.py",
+        "text": "import sys\nimport unittest\n\nsys.path[:0] = ['src', '.']\nimport ledger\n\nHEADER = 'date,category,amount\\n'\nGOOD = '2026-01-02,food,1.50\\n'\n\n\nclass LoadValidationTest(unittest.TestCase):\n    def assert_refused(self, text, line):\n        with self.assertRaises(ValueError) as caught:\n            ledger.load(text)\n        self.assertRegex(str(caught.exception), r'line %d(?!\\d)' % line)\n\n    def test_bad_dates(self):\n        dates = [\n            '',\n            'yesterday',\n            '2026-1-2',\n            '20260102',\n            '02-01-2026',\n            '2026/01/02',\n            '2026-13-01',\n            '2026-02-29',\n            '2026-04-31',\n            '2026-W01-1',\n            ' 2026-01-02',\n            '2026-01-02 ',\n            '2026-01-02T00:00',\n        ]\n        for date in dates:\n            with self.subTest(date=date):\n                self.assert_refused(HEADER + date + ',food,1.00\\n', 2)\n\n    def test_bad_amounts(self):\n        for amount in ['', 'abc', '1.2.3', 'nan', 'NaN', '-nan']:\n            with self.subTest(amount=amount):\n                self.assert_refused(HEADER + '2026-01-02,food,' + amount + '\\n', 2)\n\n    def test_missing_amount_field(self):\n        self.assert_refused(HEADER + '2026-01-02,food\\n', 2)\n\n    def test_line_number_of_later_row(self):\n        self.assert_refused(HEADER + GOOD + GOOD + '2026-02-30,food,1.00\\n', 4)\n        self.assert_refused(HEADER + GOOD + '2026-01-03,food,abc\\n' + GOOD, 3)\n\n    def test_line_number_counts_blank_lines(self):\n        self.assert_refused(HEADER + GOOD + '\\n' + '2026-01-03,food,abc\\n', 4)\n\n    def test_valid_rows_still_load(self):\n        text = HEADER + GOOD + '\\n' + '2028-02-29,rent,-20\\n'\n        self.assertEqual(\n            ledger.load(text),\n            [\n                {'date': '2026-01-02', 'category': 'food', 'cents': 150},\n                {'date': '2028-02-29', 'category': 'rent', 'cents': -2000},\n            ],\n        )\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "python-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 262,
+       "after_millis": 235,
+       "before_result": 2,
+       "after_result": 3
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "ledger.load now raises ValueError with 'line N' for a date that is not a real YYYY-MM-DD date or an amount that is not a finite number.",
+       "checkpoint": "4f87f7653e0e8621c5bc99ff3d7f8016a7367d0d",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "python-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 262,
+         "after_millis": 235,
+         "before_result": 2,
+         "after_result": 3
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The date check requires the exact YYYY-MM-DD shape with fullmatch and then date.fromisoformat, so impossible dates like 2026-02-30 and 2026-04-31 are refused while 2028-02-29 loads.",
+        "Line numbers come from reader.reader.line_num, which counts the header and any blank lines DictReader skips, so a bad row reports its physical line as the goal requires.",
+        "Amounts pass through float() and an isfinite check, which refuses 'nan', '-nan', 'inf' and non-numeric text, while valid amounts convert to the same cents as before.",
+        "float() also accepts surrounding whitespace and underscores such as '1_000', which is looser than a strict number form but does not break the stated goal.",
+        "Missing date or amount fields become empty strings and are refused with a line-numbered ValueError instead of a KeyError or a silent load.",
+        "A row missing the category column still loads with category None because category is not validated, which is outside this part's goal.",
+        "The check record shows after_result 3 labelled as passed, which does not match the usual zero-means-success convention, so the test run should be repeated to confirm every test ran clean.",
+        "The new test file covers bad dates, bad amounts, a missing field, later-row and blank-line numbering, and valid rows still loading, matching the criteria."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798345295
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798345295
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 37.",
+       "at": 1798345295
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 3 files as evidence.",
+       "at": 1798345296
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 37.",
+       "at": 1798345296
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest a6d219b083ee.",
+       "at": 1798345307
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check python-tests failed.",
+       "at": 1798345308
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798345308
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798345308
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 37.",
+       "at": 1798345308
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798345315
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798345315
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check python-tests passed.",
+       "at": 1798345316
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798345316
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798345316
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 37.",
+       "at": 1798345316
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798345332
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798345332
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798345332
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest add4dcd6dd9f.",
+       "at": 1798345332
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798345332
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "src/ledger.py"
+      },
+      {
+       "status": "A",
+       "path": "tests/test_ledger_validation.py"
+      }
+     ]
+    },
+    {
+     "part": "report.by_month(rows) in src/report.py returns a dictionary mapping each 'YYYY-MM' to its total cents, with keys in ascending month order regardless of the order of the rows.",
+     "joined": true,
+     "goal": "report.by_month(rows) in src/report.py returns a dictionary mapping each 'YYYY-MM' to its total cents, with keys in ascending month order regardless of the order of the rows.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 2939,
+       "cached_tokens": 1450,
+       "output_tokens": 57,
+       "millis": 1401
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 5290,
+       "cached_tokens": 1450,
+       "output_tokens": 903,
+       "millis": 5805
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 5842,
+       "cached_tokens": 1450,
+       "output_tokens": 406,
+       "millis": 3103
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "input_tokens": 5681,
+       "cached_tokens": 2253,
+       "output_tokens": 917,
+       "millis": 5505
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "report.by_month(rows) returns a dictionary from each 'YYYY-MM' in the rows to that month's total cents, with keys in ascending month order whatever the row order.",
+      "expect": [
+       {
+        "check": "python-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "tests/test_report_by_month.py",
+        "text": "import sys\nimport unittest\n\nsys.path[:0] = ['src', '.']\nimport report\n\n\ndef row(date, cents, category='food'):\n    return {'date': date, 'category': category, 'cents': cents}\n\n\nclass ByMonthTest(unittest.TestCase):\n    def test_sums_each_month_across_categories(self):\n        rows = [\n            row('2026-01-02', 150),\n            row('2026-01-31', 250, 'rent'),\n            row('2026-02-01', 99),\n        ]\n        result = report.by_month(rows)\n        self.assertIsInstance(result, dict)\n        self.assertEqual(result, {'2026-01': 400, '2026-02': 99})\n\n    def test_months_in_ascending_order(self):\n        rows = [\n            row('2026-10-05', 1),\n            row('2025-12-31', 2),\n            row('2026-02-10', 3),\n            row('2026-10-01', 4),\n            row('2025-03-15', 5),\n        ]\n        self.assertEqual(\n            list(report.by_month(rows).items()),\n            [('2025-03', 5), ('2025-12', 2), ('2026-02', 3), ('2026-10', 5)],\n        )\n\n    def test_refunds_can_bring_a_month_to_zero_or_below(self):\n        rows = [\n            row('2026-01-02', 500),\n            row('2026-01-03', -500),\n            row('2026-02-03', -20),\n        ]\n        self.assertEqual(report.by_month(rows), {'2026-01': 0, '2026-02': -20})\n\n    def test_no_rows(self):\n        self.assertEqual(report.by_month([]), {})\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "python-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 249,
+       "after_millis": 254,
+       "before_result": 4,
+       "after_result": 5
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Add report.by_month, which totals cents for each YYYY-MM and returns the months in ascending order.",
+       "checkpoint": "abd795c2a1903262b185823f51ee306bb56dd2ab",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "python-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 249,
+         "after_millis": 254,
+         "before_result": 4,
+         "after_result": 5
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "by_month sorts rows by their date string before accumulating, so the dict's insertion order is ascending by month whatever the input order.",
+        "Because the dates are YYYY-MM-DD, lexicographic sorting matches chronological order, and date[:7] yields the correct 'YYYY-MM' key.",
+        "Totals are summed per month across categories and refunds, including zero and negative totals, which matches the goal.",
+        "The change is limited to src/report.py and a new test file, so it stays within part 2 of the larger goal.",
+        "The criteria's python-tests check is recorded as failing before the patch and passing after it, so the stated expectation is met.",
+        "The new test file inserts 'src' and '.' into sys.path as relative paths, so it only runs when the working directory is the repository root.",
+        "The patch does not validate dates or amounts itself and relies on ledger.load having already rejected bad rows, which is acceptable for this part."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798345332
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798345332
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 33.",
+       "at": 1798345332
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 4 files as evidence.",
+       "at": 1798345333
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 33.",
+       "at": 1798345333
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 6a1eb43a5cfc.",
+       "at": 1798345339
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check python-tests failed.",
+       "at": 1798345340
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798345340
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798345340
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 33.",
+       "at": 1798345340
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798345343
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798345343
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check python-tests passed.",
+       "at": 1798345343
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798345343
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798345343
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 33.",
+       "at": 1798345343
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798345349
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798345349
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798345349
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest b30dd2c985be.",
+       "at": 1798345349
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798345349
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "src/report.py"
+      },
+      {
+       "status": "A",
+       "path": "tests/test_report_by_month.py"
+      }
+     ]
+    },
+    {
+     "part": "A new src/budget.py has check(rows, limits), where limits maps category to monthly cents, returning a sorted list of (month, category, cents over the limit) tuples for each month and category whose total is strictly above its limit.",
+     "joined": true,
+     "goal": "A new src/budget.py has check(rows, limits), where limits maps category to monthly cents, returning a sorted list of (month, category, cents over the limit) tuples for each month and category whose total is strictly above its limit.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 2952,
+       "cached_tokens": 1450,
+       "output_tokens": 70,
+       "millis": 1301
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 6070,
+       "cached_tokens": 1450,
+       "output_tokens": 1493,
+       "millis": 8609
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 7043,
+       "cached_tokens": 1450,
+       "output_tokens": 443,
+       "millis": 3303
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "input_tokens": 6593,
+       "cached_tokens": 2253,
+       "output_tokens": 1711,
+       "millis": 8507
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "src/budget.py provides check(rows, limits), which returns a sorted list of (month, category, cents over) tuples for each limited category whose total for a month is strictly above its limit, and all tests pass.",
+      "expect": [
+       {
+        "check": "python-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "tests/test_budget.py",
+        "text": "import sys\nimport unittest\n\nsys.path[:0] = ['src', '.']\nimport budget\n\n\ndef row(date, cents, category='food'):\n    return {'date': date, 'category': category, 'cents': cents}\n\n\nclass CheckTest(unittest.TestCase):\n    def test_reports_cents_over_the_limit(self):\n        rows = [row('2026-01-02', 700), row('2026-01-31', 450)]\n        self.assertEqual(\n            budget.check(rows, {'food': 1000}),\n            [('2026-01', 'food', 150)],\n        )\n\n    def test_only_strictly_above_the_limit(self):\n        rows = [\n            row('2026-01-02', 1000),\n            row('2026-02-02', 999),\n            row('2026-03-02', 1001),\n        ]\n        self.assertEqual(\n            budget.check(rows, {'food': 1000}),\n            [('2026-03', 'food', 1)],\n        )\n\n    def test_each_month_is_counted_separately(self):\n        rows = [row('2025-01-02', 600), row('2026-01-02', 600)]\n        self.assertEqual(budget.check(rows, {'food': 1000}), [])\n\n    def test_result_is_sorted_by_month_then_category(self):\n        rows = [\n            row('2026-02-01', 30, 'rent'),\n            row('2026-02-02', 25, 'food'),\n            row('2026-01-03', 40, 'rent'),\n            row('2025-12-04', 15, 'food'),\n            row('2026-01-05', 11, 'food'),\n        ]\n        self.assertEqual(\n            budget.check(rows, {'rent': 20, 'food': 10}),\n            [\n                ('2025-12', 'food', 5),\n                ('2026-01', 'food', 1),\n                ('2026-01', 'rent', 20),\n                ('2026-02', 'food', 15),\n                ('2026-02', 'rent', 10),\n            ],\n        )\n\n    def test_category_without_a_limit_is_ignored(self):\n        rows = [row('2026-01-02', 5000, 'travel'), row('2026-01-03', 50)]\n        self.assertEqual(budget.check(rows, {'food': 100}), [])\n\n    def test_refunds_reduce_the_total(self):\n        rows = [row('2026-01-02', 1500), row('2026-01-03', -600)]\n        self.assertEqual(budget.check(rows, {'food': 1000}), [])\n\n    def test_zero_limit(self):\n        rows = [row('2026-01-02', 1)]\n        self.assertEqual(\n            budget.check(rows, {'food': 0}),\n            [('2026-01', 'food', 1)],\n        )\n\n    def test_no_rows(self):\n        self.assertEqual(budget.check([], {'food': 100}), [])\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "python-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 253,
+       "after_millis": 239,
+       "before_result": 6,
+       "after_result": 7
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Add src/budget.py with check(rows, limits), which returns each month and category over its limit, sorted, with the cents over.",
+       "checkpoint": "51914b2d67f9bc6008e33ff3a7109476d905922e",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "python-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 253,
+         "after_millis": 239,
+         "before_result": 6,
+         "after_result": 7
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The patch meets the goal: it sums cents per (month, category) for limited categories, keeps only totals strictly above the limit, and returns the overage.",
+        "Sorting the (month, category) keys gives the required month-then-category order, and a dedicated test covers it.",
+        "Refunds, zero limits, categories without a limit, empty input and separate counting of months all follow the spec and are covered by the added tests.",
+        "The code relies on rows having 'date', 'category' and 'cents' keys and on date[:7] being YYYY-MM, which holds for the test rows but is not confirmed against the row shape that ledger.load returns.",
+        "The reported counts (6 before, 7 after) do not obviously match the 8 tests in the new file, so the measurement may cover a wider suite; this should be confirmed but does not change the verdict.",
+        "The python-tests check moved from failed to passed, and the new test file covers each behavior named in the criteria."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798345349
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798345349
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 29.",
+       "at": 1798345349
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 5 files as evidence.",
+       "at": 1798345350
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 29.",
+       "at": 1798345350
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 697cf138d411.",
+       "at": 1798345359
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check python-tests failed.",
+       "at": 1798345359
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798345359
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798345359
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 29.",
+       "at": 1798345359
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798345363
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798345363
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check python-tests passed.",
+       "at": 1798345363
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798345363
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798345363
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 29.",
+       "at": 1798345363
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798345372
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798345372
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798345372
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest 85e118bf082b.",
+       "at": 1798345372
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798345372
+      }
+     ],
+     "files": [
+      {
+       "status": "A",
+       "path": "src/budget.py"
+      },
+      {
+       "status": "A",
+       "path": "tests/test_budget.py"
+      }
+     ]
+    },
+    {
+     "part": "A new src/cli.py has main(argv), which reads the CSV path in argv, loads it with ledger.load, prints one 'YYYY-MM 12.34' line per month from report.by_month and returns 0, or on a bad row prints the ValueError message to standard error and returns 2.",
+     "joined": true,
+     "goal": "A new src/cli.py has main(argv), which reads the CSV path in argv, loads it with ledger.load, prints one 'YYYY-MM 12.34' line per month from report.by_month and returns 0, or on a bad row prints the ValueError message to standard error and returns 2.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 2959,
+       "cached_tokens": 1450,
+       "output_tokens": 87,
+       "millis": 1501
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 7418,
+       "cached_tokens": 1450,
+       "output_tokens": 2153,
+       "millis": 13514
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 8368,
+       "cached_tokens": 1450,
+       "output_tokens": 672,
+       "millis": 5005
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "input_tokens": 6569,
+       "cached_tokens": 2253,
+       "output_tokens": 1031,
+       "millis": 5410
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "cli.main([path]) prints one 'YYYY-MM 12.34' line per month in ascending order and returns 0, or for a bad row prints the ValueError message to standard error, nothing to standard output, and returns 2.",
+      "expect": [
+       {
+        "check": "python-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "tests/test_cli.py",
+        "text": "import contextlib\nimport io\nimport os\nimport sys\nimport tempfile\nimport unittest\n\nsys.path[:0] = ['src', '.']\nimport cli\nimport ledger\n\nHEADER = 'date,category,amount\\n'\n\n\nclass MainTest(unittest.TestCase):\n    def run_main(self, text):\n        with tempfile.TemporaryDirectory() as directory:\n            path = os.path.join(directory, 'expenses.csv')\n            with open(path, 'w', encoding='utf-8') as handle:\n                handle.write(text)\n            out, err = io.StringIO(), io.StringIO()\n            with contextlib.redirect_stdout(out):\n                with contextlib.redirect_stderr(err):\n                    status = cli.main([path])\n        return status, out.getvalue(), err.getvalue()\n\n    def test_prints_each_month_in_order(self):\n        text = (\n            HEADER\n            + '2026-02-01,food,12.34\\n'\n            + '2026-01-02,food,1.50\\n'\n            + '2026-01-31,rent,1000\\n'\n            + '2025-12-05,food,0.07\\n'\n        )\n        self.assertEqual(\n            self.run_main(text),\n            (0, '2025-12 0.07\\n2026-01 1001.50\\n2026-02 12.34\\n', ''),\n        )\n\n    def test_negative_and_zero_totals(self):\n        text = (\n            HEADER\n            + '2026-01-02,food,-0.05\\n'\n            + '2026-02-02,food,-12.50\\n'\n            + '2026-03-02,food,5\\n'\n            + '2026-03-03,food,-5\\n'\n        )\n        self.assertEqual(\n            self.run_main(text),\n            (0, '2026-01 -0.05\\n2026-02 -12.50\\n2026-03 0.00\\n', ''),\n        )\n\n    def test_header_only_prints_nothing(self):\n        self.assertEqual(self.run_main(HEADER), (0, '', ''))\n\n    def test_bad_row_goes_to_standard_error(self):\n        for bad in ['2026-02-30,food,1.00\\n', '2026-01-03,food,abc\\n']:\n            with self.subTest(bad=bad):\n                text = HEADER + '2026-01-02,food,1.50\\n' + bad\n                with self.assertRaises(ValueError) as caught:\n                    ledger.load(text)\n                status, out, err = self.run_main(text)\n                self.assertEqual(status, 2)\n                self.assertEqual(out, '')\n                self.assertIn(str(caught.exception), err)\n                self.assertIn('line 3', err)\n"
+       }
+      ],
+      "protect": [
+       "tests/test_ledger.py"
+      ]
+     },
+     "table": [
+      {
+       "check": "python-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 281,
+       "after_millis": 262,
+       "before_result": 8,
+       "after_result": 9
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Add src/cli.py with main(argv), which prints monthly totals and returns 0, or prints a bad row's error to standard error and returns 2.",
+       "checkpoint": "80235f08066dd34e0e20c7a731a044c37013f65b",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "python-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 281,
+         "after_millis": 262,
+         "before_result": 8,
+         "after_result": 9
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "cli.main reads argv[0], loads it with ledger.load, and prints one 'YYYY-MM amount' line per month from report.by_month, returning 0, which matches the goal.",
+        "On a ValueError from ledger.load the patch prints the message to standard error, prints nothing to standard output, and returns 2, as the criteria require.",
+        "The sign and cents formatting is correct for the cases tested: -0.05 prints as '-0.00'-style output with the sign kept, and zero totals print as '0.00'.",
+        "The new tests in tests/test_cli.py cover ordering, negative and zero totals, header-only input, and bad rows with both stdout and stderr checks, and the python-tests check moved from failed to passed.",
+        "The patch does not touch the protected tests/test_ledger.py file.",
+        "Minor gap: main does not handle a missing file or a missing argument, so those raise exceptions rather than returning a status. The goal does not require handling them."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798345372
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798345372
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 25.",
+       "at": 1798345372
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 7 files as evidence.",
+       "at": 1798345373
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 25.",
+       "at": 1798345373
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest ada5f3805fe7.",
+       "at": 1798345387
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check python-tests failed.",
+       "at": 1798345387
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798345387
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798345387
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 25.",
+       "at": 1798345387
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798345392
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798345393
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check python-tests passed.",
+       "at": 1798345393
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798345393
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798345393
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 25.",
+       "at": 1798345393
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798345398
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798345398
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798345398
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest d0a2865e0995.",
+       "at": 1798345398
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798345398
+      }
+     ],
+     "files": [
+      {
+       "status": "A",
+       "path": "src/cli.py"
+      },
+      {
+       "status": "A",
+       "path": "tests/test_cli.py"
+      }
+     ]
+    }
+   ],
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2546,
+     "cached_tokens": 649,
+     "output_tokens": 96,
+     "millis": 1902
+    },
+    {
+     "step": 2,
+     "request": "split",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3308,
+     "cached_tokens": 1450,
+     "output_tokens": 579,
+     "millis": 4705
+    },
+    {
+     "step": 8,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 9903,
+     "cached_tokens": 2253,
+     "output_tokens": 5734,
+     "millis": 24228
+    }
+   ],
+   "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "The parts together meet the goal, and every check passes on all of them at once.",
+    "expect": [
+     {
+      "check": "python-tests",
+      "before": "any"
+     }
+    ],
+    "protect": [
+     "tests/test_ledger_validation.py",
+     "tests/test_report_by_month.py",
+     "tests/test_budget.py",
+     "tests/test_cli.py"
+    ]
+   },
+   "table": [
+    {
+     "check": "python-tests",
+     "expected_before": "any",
+     "before": "passed",
+     "after": "passed",
+     "before_millis": 262,
+     "after_millis": 269,
+     "before_result": 1,
+     "after_result": 10
+    }
+   ],
+   "attempts": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-sonnet-5-6",
+     "summary": "The whole goal, in 4 parts",
+     "checkpoint": "3e4beb30b8369b3b6291fb82214fe88a7954c13e",
+     "standing": "verified",
+     "reason": "Every frozen check passes.",
+     "table": [
+      {
+       "check": "python-tests",
+       "expected_before": "any",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 262,
+       "after_millis": 269,
+       "before_result": 1,
+       "after_result": 10
+      }
+     ]
+    }
+   ],
+   "opinions": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-haiku-5-5",
+     "verdict": "accept",
+     "findings": [
+      "ledger.load refuses dates that are not exact YYYY-MM-DD real dates and amounts that are not finite numbers, with 'line N' counting the header as line 1. I traced the validation tests by hand and the expected results match.",
+      "Line numbers come from reader.reader.line_num, which also counts blank lines that DictReader skips. The blank-line test expects line 4 and the arithmetic agrees.",
+      "report.by_month sorts rows by date and returns months in ascending order, which meets the spec. Its test expectations match a hand calculation.",
+      "budget.check uses strict greater-than and sorts by (month, category), as the spec requires. The sorted-order test expectations match a hand calculation.",
+      "cli.main formats negative and zero totals correctly, writes ValueError messages to stderr, and returns 2 on a bad row. Its test expectations match a hand calculation.",
+      "Amounts are still parsed as floats and rounded with round(), so half-cent values round to even. This predates the patch and is not a regression.",
+      "cli.main does not handle a missing file, so FileNotFoundError propagates. The goal does not ask for this.",
+      "The python-tests measurement says passed, but the raw before_result 1 and after_result 10 are unexplained. The new test files contain 21 test methods, so 10 is not an obvious test count. Confirm against the runner output."
+     ]
+    }
+   ],
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798345288
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 0ff5bbb4a2ac with 3 files. The owner's runner grants 1 check.",
+     "at": 1798345288
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798345288
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798345288
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 40.",
+     "at": 1798345288
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 3 files as evidence.",
+     "at": 1798345290
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a way to split the goal. Model request 2 of 40.",
+     "at": 1798345290
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Proposed 4 parts. They wait for your approval.",
+     "at": 1798345295
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "You approved 4 parts.",
+     "at": 1798345295
+    },
+    {
+     "seq": 10,
+     "stage": "propose",
+     "summary": "Starting part 1 of 4.",
+     "at": 1798345295
+    },
+    {
+     "seq": 11,
+     "stage": "preserve",
+     "summary": "Part 1 of 4 is verified and joined to the whole.",
+     "at": 1798345332
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Starting part 2 of 4.",
+     "at": 1798345332
+    },
+    {
+     "seq": 13,
+     "stage": "preserve",
+     "summary": "Part 2 of 4 is verified and joined to the whole.",
+     "at": 1798345349
+    },
+    {
+     "seq": 14,
+     "stage": "propose",
+     "summary": "Starting part 3 of 4.",
+     "at": 1798345349
+    },
+    {
+     "seq": 15,
+     "stage": "preserve",
+     "summary": "Part 3 of 4 is verified and joined to the whole.",
+     "at": 1798345372
+    },
+    {
+     "seq": 16,
+     "stage": "propose",
+     "summary": "Starting part 4 of 4.",
+     "at": 1798345372
+    },
+    {
+     "seq": 17,
+     "stage": "preserve",
+     "summary": "Part 4 of 4 is verified and joined to the whole.",
+     "at": 1798345399
+    },
+    {
+     "seq": 18,
+     "stage": "preserve",
+     "summary": "Joined 4 parts. Checking the whole change as one.",
+     "at": 1798345399
+    },
+    {
+     "seq": 19,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798345399
+    },
+    {
+     "seq": 20,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798345399
+    },
+    {
+     "seq": 21,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798345399
+    },
+    {
+     "seq": 22,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 3 of 40.",
+     "at": 1798345399
+    },
+    {
+     "seq": 23,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798345423
+    },
+    {
+     "seq": 24,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798345423
+    },
+    {
+     "seq": 25,
+     "stage": "compare",
+     "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798345423
+    },
+    {
+     "seq": 26,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 8 files, digest 23263b2855b0.",
+     "at": 1798345423
+    },
+    {
+     "seq": 27,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798345423
+    }
+   ],
+   "patch_sha256": "23263b2855b0a8cd9e47bc58cb8ec1e66dc1927bdd2f95db1f397d9a1bb2fd5b",
+   "files": [
+    {
+     "status": "A",
+     "path": "src/budget.py"
+    },
+    {
+     "status": "A",
+     "path": "src/cli.py"
+    },
+    {
+     "status": "M",
+     "path": "src/ledger.py"
+    },
+    {
+     "status": "M",
+     "path": "src/report.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_budget.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_cli.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_ledger_validation.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_report_by_month.py"
+    }
+   ],
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "patch": "diff --git a/src/budget.py b/src/budget.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..235b89666a5b5455f7df2a17d67996cc346bf497\n--- /dev/null\n+++ b/src/budget.py\n@@ -0,0 +1,14 @@\n+\"\"\"Monthly category limits. Every amount is in whole cents.\"\"\"\n+\n+\n+def check(rows, limits):\n+    totals = {}\n+    for r in rows:\n+        if r[\"category\"] in limits:\n+            key = (r[\"date\"][:7], r[\"category\"])\n+            totals[key] = totals.get(key, 0) + r[\"cents\"]\n+    return [\n+        (month, category, cents - limits[category])\n+        for (month, category), cents in sorted(totals.items())\n+        if cents > limits[category]\n+    ]\ndiff --git a/src/cli.py b/src/cli.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..36b436bae9e7f04b2a3251057bfc8635687cadea\n--- /dev/null\n+++ b/src/cli.py\n@@ -0,0 +1,21 @@\n+\"\"\"Print the monthly totals of a CSV expense file.\"\"\"\n+\n+import sys\n+\n+import ledger\n+import report\n+\n+\n+def main(argv):\n+    with open(argv[0], encoding=\"utf-8\") as handle:\n+        text = handle.read()\n+    try:\n+        rows = ledger.load(text)\n+    except ValueError as error:\n+        print(error, file=sys.stderr)\n+        return 2\n+    for month, cents in report.by_month(rows).items():\n+        sign = \"-\" if cents < 0 else \"\"\n+        units, rest = divmod(abs(cents), 100)\n+        print(f\"{month} {sign}{units}.{rest:02d}\")\n+    return 0\ndiff --git a/src/ledger.py b/src/ledger.py\nindex e2c4f84a602729bc340b6331c8f1ff355dd74193..292a9eab1652d647eb6df65cc66a2a196b419c81 100644\n--- a/src/ledger.py\n+++ b/src/ledger.py\n@@ -1,14 +1,34 @@\n \"\"\"A tiny expense ledger read from CSV text.\"\"\"\n \n import csv\n+import datetime\n import io\n+import math\n+import re\n \n \n def load(text):\n-    return [\n-        {\"date\": r[\"date\"], \"category\": r[\"category\"], \"cents\": round(float(r[\"amount\"]) * 100)}\n-        for r in csv.DictReader(io.StringIO(text))\n-    ]\n+    reader = csv.DictReader(io.StringIO(text))\n+    # reader.reader.line_num also counts the blank lines that DictReader skips.\n+    return [_row(r, reader.reader.line_num) for r in reader]\n+\n+\n+def _row(r, line):\n+    date = r[\"date\"] or \"\"\n+    try:\n+        if not re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", date):\n+            raise ValueError\n+        datetime.date.fromisoformat(date)\n+    except ValueError:\n+        raise ValueError(f\"line {line}: bad date {date!r}\") from None\n+    amount = r[\"amount\"] or \"\"\n+    try:\n+        cents = float(amount) * 100\n+        if not math.isfinite(cents):\n+            raise ValueError\n+    except ValueError:\n+        raise ValueError(f\"line {line}: bad amount {amount!r}\") from None\n+    return {\"date\": date, \"category\": r[\"category\"], \"cents\": round(cents)}\n \n \n def total(rows):\ndiff --git a/src/report.py b/src/report.py\nindex 5233659f906a071f6ecb1ee526f8e702ddb73b55..ec3f40fa1efb3ba9fb8babc5336072b69355c609 100644\n--- a/src/report.py\n+++ b/src/report.py\n@@ -3,3 +3,11 @@\n \n def total(rows):\n     return sum(r[\"cents\"] for r in rows)\n+\n+\n+def by_month(rows):\n+    months = {}\n+    for r in sorted(rows, key=lambda r: r[\"date\"]):\n+        month = r[\"date\"][:7]\n+        months[month] = months.get(month, 0) + r[\"cents\"]\n+    return months\ndiff --git a/tests/test_budget.py b/tests/test_budget.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..e1fd41ae747622013c56cb2c664204f65eb9d114\n--- /dev/null\n+++ b/tests/test_budget.py\n@@ -0,0 +1,70 @@\n+import sys\n+import unittest\n+\n+sys.path[:0] = ['src', '.']\n+import budget\n+\n+\n+def row(date, cents, category='food'):\n+    return {'date': date, 'category': category, 'cents': cents}\n+\n+\n+class CheckTest(unittest.TestCase):\n+    def test_reports_cents_over_the_limit(self):\n+        rows = [row('2026-01-02', 700), row('2026-01-31', 450)]\n+        self.assertEqual(\n+            budget.check(rows, {'food': 1000}),\n+            [('2026-01', 'food', 150)],\n+        )\n+\n+    def test_only_strictly_above_the_limit(self):\n+        rows = [\n+            row('2026-01-02', 1000),\n+            row('2026-02-02', 999),\n+            row('2026-03-02', 1001),\n+        ]\n+        self.assertEqual(\n+            budget.check(rows, {'food': 1000}),\n+            [('2026-03', 'food', 1)],\n+        )\n+\n+    def test_each_month_is_counted_separately(self):\n+        rows = [row('2025-01-02', 600), row('2026-01-02', 600)]\n+        self.assertEqual(budget.check(rows, {'food': 1000}), [])\n+\n+    def test_result_is_sorted_by_month_then_category(self):\n+        rows = [\n+            row('2026-02-01', 30, 'rent'),\n+            row('2026-02-02', 25, 'food'),\n+            row('2026-01-03', 40, 'rent'),\n+            row('2025-12-04', 15, 'food'),\n+            row('2026-01-05', 11, 'food'),\n+        ]\n+        self.assertEqual(\n+            budget.check(rows, {'rent': 20, 'food': 10}),\n+            [\n+                ('2025-12', 'food', 5),\n+                ('2026-01', 'food', 1),\n+                ('2026-01', 'rent', 20),\n+                ('2026-02', 'food', 15),\n+                ('2026-02', 'rent', 10),\n+            ],\n+        )\n+\n+    def test_category_without_a_limit_is_ignored(self):\n+        rows = [row('2026-01-02', 5000, 'travel'), row('2026-01-03', 50)]\n+        self.assertEqual(budget.check(rows, {'food': 100}), [])\n+\n+    def test_refunds_reduce_the_total(self):\n+        rows = [row('2026-01-02', 1500), row('2026-01-03', -600)]\n+        self.assertEqual(budget.check(rows, {'food': 1000}), [])\n+\n+    def test_zero_limit(self):\n+        rows = [row('2026-01-02', 1)]\n+        self.assertEqual(\n+            budget.check(rows, {'food': 0}),\n+            [('2026-01', 'food', 1)],\n+        )\n+\n+    def test_no_rows(self):\n+        self.assertEqual(budget.check([], {'food': 100}), [])\ndiff --git a/tests/test_cli.py b/tests/test_cli.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..9d5fc1ca5a5aee1479dcad054225e283a30c304e\n--- /dev/null\n+++ b/tests/test_cli.py\n@@ -0,0 +1,66 @@\n+import contextlib\n+import io\n+import os\n+import sys\n+import tempfile\n+import unittest\n+\n+sys.path[:0] = ['src', '.']\n+import cli\n+import ledger\n+\n+HEADER = 'date,category,amount\\n'\n+\n+\n+class MainTest(unittest.TestCase):\n+    def run_main(self, text):\n+        with tempfile.TemporaryDirectory() as directory:\n+            path = os.path.join(directory, 'expenses.csv')\n+            with open(path, 'w', encoding='utf-8') as handle:\n+                handle.write(text)\n+            out, err = io.StringIO(), io.StringIO()\n+            with contextlib.redirect_stdout(out):\n+                with contextlib.redirect_stderr(err):\n+                    status = cli.main([path])\n+        return status, out.getvalue(), err.getvalue()\n+\n+    def test_prints_each_month_in_order(self):\n+        text = (\n+            HEADER\n+            + '2026-02-01,food,12.34\\n'\n+            + '2026-01-02,food,1.50\\n'\n+            + '2026-01-31,rent,1000\\n'\n+            + '2025-12-05,food,0.07\\n'\n+        )\n+        self.assertEqual(\n+            self.run_main(text),\n+            (0, '2025-12 0.07\\n2026-01 1001.50\\n2026-02 12.34\\n', ''),\n+        )\n+\n+    def test_negative_and_zero_totals(self):\n+        text = (\n+            HEADER\n+            + '2026-01-02,food,-0.05\\n'\n+            + '2026-02-02,food,-12.50\\n'\n+            + '2026-03-02,food,5\\n'\n+            + '2026-03-03,food,-5\\n'\n+        )\n+        self.assertEqual(\n+            self.run_main(text),\n+            (0, '2026-01 -0.05\\n2026-02 -12.50\\n2026-03 0.00\\n', ''),\n+        )\n+\n+    def test_header_only_prints_nothing(self):\n+        self.assertEqual(self.run_main(HEADER), (0, '', ''))\n+\n+    def test_bad_row_goes_to_standard_error(self):\n+        for bad in ['2026-02-30,food,1.00\\n', '2026-01-03,food,abc\\n']:\n+            with self.subTest(bad=bad):\n+                text = HEADER + '2026-01-02,food,1.50\\n' + bad\n+                with self.assertRaises(ValueError) as caught:\n+                    ledger.load(text)\n+                status, out, err = self.run_main(text)\n+                self.assertEqual(status, 2)\n+                self.assertEqual(out, '')\n+                self.assertIn(str(caught.exception), err)\n+                self.assertIn('line 3', err)\ndiff --git a/tests/test_ledger_validation.py b/tests/test_ledger_validation.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..b5cbb1411e33a2d8516310a994d3a4a5871fea19\n--- /dev/null\n+++ b/tests/test_ledger_validation.py\n@@ -0,0 +1,60 @@\n+import sys\n+import unittest\n+\n+sys.path[:0] = ['src', '.']\n+import ledger\n+\n+HEADER = 'date,category,amount\\n'\n+GOOD = '2026-01-02,food,1.50\\n'\n+\n+\n+class LoadValidationTest(unittest.TestCase):\n+    def assert_refused(self, text, line):\n+        with self.assertRaises(ValueError) as caught:\n+            ledger.load(text)\n+        self.assertRegex(str(caught.exception), r'line %d(?!\\d)' % line)\n+\n+    def test_bad_dates(self):\n+        dates = [\n+            '',\n+            'yesterday',\n+            '2026-1-2',\n+            '20260102',\n+            '02-01-2026',\n+            '2026/01/02',\n+            '2026-13-01',\n+            '2026-02-29',\n+            '2026-04-31',\n+            '2026-W01-1',\n+            ' 2026-01-02',\n+            '2026-01-02 ',\n+            '2026-01-02T00:00',\n+        ]\n+        for date in dates:\n+            with self.subTest(date=date):\n+                self.assert_refused(HEADER + date + ',food,1.00\\n', 2)\n+\n+    def test_bad_amounts(self):\n+        for amount in ['', 'abc', '1.2.3', 'nan', 'NaN', '-nan']:\n+            with self.subTest(amount=amount):\n+                self.assert_refused(HEADER + '2026-01-02,food,' + amount + '\\n', 2)\n+\n+    def test_missing_amount_field(self):\n+        self.assert_refused(HEADER + '2026-01-02,food\\n', 2)\n+\n+    def test_line_number_of_later_row(self):\n+        self.assert_refused(HEADER + GOOD + GOOD + '2026-02-30,food,1.00\\n', 4)\n+        self.assert_refused(HEADER + GOOD + '2026-01-03,food,abc\\n' + GOOD, 3)\n+\n+    def test_line_number_counts_blank_lines(self):\n+        self.assert_refused(HEADER + GOOD + '\\n' + '2026-01-03,food,abc\\n', 4)\n+\n+    def test_valid_rows_still_load(self):\n+        text = HEADER + GOOD + '\\n' + '2028-02-29,rent,-20\\n'\n+        self.assertEqual(\n+            ledger.load(text),\n+            [\n+                {'date': '2026-01-02', 'category': 'food', 'cents': 150},\n+                {'date': '2028-02-29', 'category': 'rent', 'cents': -2000},\n+            ],\n+        )\ndiff --git a/tests/test_report_by_month.py b/tests/test_report_by_month.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..a6e0a721476fe0679e896e7f2a6f0bec9b6268bf\n--- /dev/null\n+++ b/tests/test_report_by_month.py\n@@ -0,0 +1,45 @@\n+import sys\n+import unittest\n+\n+sys.path[:0] = ['src', '.']\n+import report\n+\n+\n+def row(date, cents, category='food'):\n+    return {'date': date, 'category': category, 'cents': cents}\n+\n+\n+class ByMonthTest(unittest.TestCase):\n+    def test_sums_each_month_across_categories(self):\n+        rows = [\n+            row('2026-01-02', 150),\n+            row('2026-01-31', 250, 'rent'),\n+            row('2026-02-01', 99),\n+        ]\n+        result = report.by_month(rows)\n+        self.assertIsInstance(result, dict)\n+        self.assertEqual(result, {'2026-01': 400, '2026-02': 99})\n+\n+    def test_months_in_ascending_order(self):\n+        rows = [\n+            row('2026-10-05', 1),\n+            row('2025-12-31', 2),\n+            row('2026-02-10', 3),\n+            row('2026-10-01', 4),\n+            row('2025-03-15', 5),\n+        ]\n+        self.assertEqual(\n+            list(report.by_month(rows).items()),\n+            [('2025-03', 5), ('2025-12', 2), ('2026-02', 3), ('2026-10', 5)],\n+        )\n+\n+    def test_refunds_can_bring_a_month_to_zero_or_below(self):\n+        rows = [\n+            row('2026-01-02', 500),\n+            row('2026-01-03', -500),\n+            row('2026-02-03', -20),\n+        ]\n+        self.assertEqual(report.by_month(rows), {'2026-01': 0, '2026-02': -20})\n+\n+    def test_no_rows(self):\n+        self.assertEqual(report.by_month([]), {})\n"
+  },
+  {
+   "name": "split-node",
+   "held_out_test_passed": true,
+   "state": "verified",
+   "ended": "The run finished.",
+   "wall_seconds": 86,
+   "worker": "dic2p3i4bailkj4f9hl1ma37pv002gb1-formation-local-0.1.0",
+   "base_commit": "dc9732eb20745fcb1a64da4e1c4d14d2f8487852",
+   "goal": "Grow this stock list. 1. add must throw a RangeError when the count is not a whole number above zero, and change nothing. 2. remove(name, count) takes items out under the same rule. It throws an Error whose message has the name when there are too few, and changes nothing then. An item that reaches zero is forgotten. 3. names() returns the names in alphabetical order. 4. undo() reverses the most recent add or remove that is not undone yet, returns true, and returns false when nothing is left to undo. 5. A new file store.js exports save(stock) and load(text). save returns JSON text with the names in alphabetical order, and load returns a stock list with the same counts and nothing to undo. load throws a SyntaxError for text that is not JSON of that shape.",
+   "parts_approved_by_this_script": [
+    "In stock.js, add and remove(name, count) throw RangeError unless count is a whole number above zero, remove throws an Error naming the item if too few, failures change nothing, items reaching zero are forgotten, names() is alphabetical, and undo() reverses the latest not-yet-undone add or remove and returns true, or false if none.",
+    "A new file store.js exports save(stock), returning JSON text with names in alphabetical order, and load(text), returning a stock list with the same counts whose undo() returns false, and throwing SyntaxError for text that is not JSON of the saved shape."
+   ],
+   "parts": [
+    {
+     "part": "In stock.js, add and remove(name, count) throw RangeError unless count is a whole number above zero, remove throws an Error naming the item if too few, failures change nothing, items reaching zero are forgotten, names() is alphabetical, and undo() reverses the latest not-yet-undone add or remove and returns true, or false if none.",
+     "joined": true,
+     "goal": "In stock.js, add and remove(name, count) throw RangeError unless count is a whole number above zero, remove throws an Error naming the item if too few, failures change nothing, items reaching zero are forgotten, names() is alphabetical, and undo() reverses the latest not-yet-undone add or remove and returns true, or false if none.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 2752,
+       "cached_tokens": 1450,
+       "output_tokens": 34,
+       "millis": 1301
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 3661,
+       "cached_tokens": 1450,
+       "output_tokens": 2323,
+       "millis": 13020
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 5191,
+       "cached_tokens": 1450,
+       "output_tokens": 803,
+       "millis": 5306
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "input_tokens": 7772,
+       "cached_tokens": 2253,
+       "output_tokens": 1679,
+       "millis": 7608
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "In stock.js, add and remove reject counts that are not whole numbers above zero with RangeError, remove throws an Error naming the item when there are too few, failures change nothing, emptied items are forgotten, names() is alphabetical, and undo() reverses the latest not-yet-undone add or remove, returning true, or false when there is none.",
+      "expect": [
+       {
+        "check": "node-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "stock.goal.test.js",
+        "text": "import test from 'node:test'\nimport assert from 'node:assert'\nimport { create } from './stock.js'\n\nconst badCounts = [0, -1, 1.5, -0.5, NaN, Infinity, -Infinity, '2', null, undefined]\n\nfor (const method of ['add', 'remove']) {\n  test(`${method} rejects bad counts and changes nothing`, () => {\n    const s = create()\n    s.add('nut', 5)\n    for (const bad of badCounts) {\n      assert.throws(() => s[method]('nut', bad), RangeError, `count ${String(bad)}`)\n      assert.throws(() => s[method]('bolt', bad), RangeError, `count ${String(bad)}`)\n    }\n    assert.equal(s.count('nut'), 5)\n    assert.deepStrictEqual(s.names(), ['nut'])\n    assert.strictEqual(s.undo(), true)\n    assert.equal(s.count('nut'), 0)\n    assert.strictEqual(s.undo(), false)\n  })\n}\n\ntest('remove takes items out', () => {\n  const s = create()\n  s.add('nut', 5)\n  s.remove('nut', 2)\n  assert.equal(s.count('nut'), 3)\n  assert.deepStrictEqual(s.names(), ['nut'])\n})\n\ntest('remove of too many throws an Error naming the item and changes nothing', () => {\n  const s = create()\n  s.add('washer', 2)\n  assert.throws(\n    () => s.remove('washer', 3),\n    (error) => error instanceof Error && error.message.includes('washer'),\n  )\n  assert.throws(\n    () => s.remove('sprocket', 1),\n    (error) => error instanceof Error && error.message.includes('sprocket'),\n  )\n  assert.equal(s.count('washer'), 2)\n  assert.deepStrictEqual(s.names(), ['washer'])\n  assert.strictEqual(s.undo(), true)\n  assert.deepStrictEqual(s.names(), [])\n  assert.strictEqual(s.undo(), false)\n})\n\ntest('an item that reaches zero is forgotten', () => {\n  const s = create()\n  s.add('nut', 2)\n  s.add('bolt', 1)\n  s.remove('nut', 2)\n  assert.equal(s.count('nut'), 0)\n  assert.deepStrictEqual(s.names(), ['bolt'])\n})\n\ntest('names are alphabetical', () => {\n  const s = create()\n  assert.deepStrictEqual(s.names(), [])\n  s.add('washer', 1)\n  s.add('bolt', 1)\n  s.add('nut', 1)\n  s.add('bolt', 1)\n  assert.deepStrictEqual(s.names(), ['bolt', 'nut', 'washer'])\n})\n\ntest('undo reverses adds and removes, latest first', () => {\n  const s = create()\n  assert.strictEqual(s.undo(), false)\n  s.add('nut', 4)\n  s.add('nut', 3)\n  s.remove('nut', 7)\n  assert.strictEqual(s.undo(), true)\n  assert.equal(s.count('nut'), 7)\n  assert.deepStrictEqual(s.names(), ['nut'])\n  assert.strictEqual(s.undo(), true)\n  assert.equal(s.count('nut'), 4)\n  assert.strictEqual(s.undo(), true)\n  assert.equal(s.count('nut'), 0)\n  assert.deepStrictEqual(s.names(), [])\n  assert.strictEqual(s.undo(), false)\n})\n\ntest('undo after new changes skips what was already undone', () => {\n  const s = create()\n  s.add('nut', 1)\n  s.add('bolt', 2)\n  assert.strictEqual(s.undo(), true)\n  s.add('washer', 3)\n  assert.strictEqual(s.undo(), true)\n  assert.deepStrictEqual(s.names(), ['nut'])\n  assert.strictEqual(s.undo(), true)\n  assert.deepStrictEqual(s.names(), [])\n  assert.strictEqual(s.undo(), false)\n})\n"
+       }
+      ],
+      "protect": [
+       "stock.test.js"
+      ]
+     },
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 511,
+       "after_millis": 453,
+       "before_result": 2,
+       "after_result": 3
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Add count validation, remove, alphabetical names() and undo() to the stock list, forgetting items that reach zero.",
+       "checkpoint": "e6da1efef3dc7b5904b3eb27a605e516d8359906",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "node-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 511,
+         "after_millis": 453,
+         "before_result": 2,
+         "after_result": 3
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "add and remove both reject counts that are not whole numbers above zero with RangeError, and the check runs before any state changes.",
+        "remove throws an Error naming the item when the requested count exceeds stock, and neither the stock nor the history is modified in that case.",
+        "An item whose count reaches zero is deleted from the map through change(), so count() and names() both forget it.",
+        "undo() pops the latest history entry and applies its inverse, returning true, or false when history is empty, so undone entries are not reapplied.",
+        "names() sorts with localeCompare, which gives alphabetical order for typical names but depends on the runtime locale; this is acceptable for this goal.",
+        "The patch stays within part 1: it changes only stock.js and adds stock.goal.test.js, with no store.js and no edits to the protected stock.test.js.",
+        "The node-tests check was reported as failing before the patch and passing after it, which matches the stated expectation."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798345296
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798345296
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 37.",
+       "at": 1798345296
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 3 files as evidence.",
+       "at": 1798345297
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 37.",
+       "at": 1798345297
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 0081f0e99c62.",
+       "at": 1798345310
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check node-tests failed.",
+       "at": 1798345311
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798345311
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798345311
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 37.",
+       "at": 1798345311
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798345316
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798345316
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check node-tests passed.",
+       "at": 1798345317
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798345317
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798345317
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 37.",
+       "at": 1798345317
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798345324
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798345324
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798345324
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest faf50b2d1be1.",
+       "at": 1798345324
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798345324
+      }
+     ],
+     "files": [
+      {
+       "status": "A",
+       "path": "stock.goal.test.js"
+      },
+      {
+       "status": "M",
+       "path": "stock.js"
+      }
+     ]
+    },
+    {
+     "part": "A new file store.js exports save(stock), returning JSON text with names in alphabetical order, and load(text), returning a stock list with the same counts whose undo() returns false, and throwing SyntaxError for text that is not JSON of the saved shape.",
+     "joined": true,
+     "goal": "A new file store.js exports save(stock), returning JSON text with names in alphabetical order, and load(text), returning a stock list with the same counts whose undo() returns false, and throwing SyntaxError for text that is not JSON of the saved shape.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 2758,
+       "cached_tokens": 1450,
+       "output_tokens": 44,
+       "millis": 1201
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 5591,
+       "cached_tokens": 1450,
+       "output_tokens": 3280,
+       "millis": 20419
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "input_tokens": 6936,
+       "cached_tokens": 1450,
+       "output_tokens": 1300,
+       "millis": 8409
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "input_tokens": 7421,
+       "cached_tokens": 2253,
+       "output_tokens": 1395,
+       "millis": 7407
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "The tests pass, showing that store.js saves a stock list as JSON with names in alphabetical order, loads it back with the same counts and nothing to undo, and throws SyntaxError for text that is not JSON of the saved shape.",
+      "expect": [
+       {
+        "check": "node-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "store.goal.test.js",
+        "text": "import test from 'node:test'\nimport assert from 'node:assert'\nimport { create } from './stock.js'\nimport { save, load } from './store.js'\n\nfunction stockOf(entries) {\n  const s = create()\n  for (const [name, count] of entries) s.add(name, count)\n  return s\n}\n\ntest('save returns JSON text with names in alphabetical order', () => {\n  const s = stockOf([['washer', 1], ['Nut', 2], ['bolt', 3], ['anchor', 4]])\n  const text = save(s)\n  assert.strictEqual(typeof text, 'string')\n  JSON.parse(text)\n  const found = ['anchor', 'bolt', 'Nut', 'washer'].map((name) => text.indexOf(JSON.stringify(name)))\n  assert.ok(found.every((at) => at >= 0), text)\n  assert.deepStrictEqual(found, [...found].sort((a, b) => a - b), text)\n})\n\ntest('load gives back the same names and counts with nothing to undo', () => {\n  const original = stockOf([['washer', 12], ['bolt', 3], ['say \"hi\"', 1], ['__proto__', 2]])\n  original.add('nut', 5)\n  original.remove('nut', 1)\n  original.add('gone', 1)\n  original.remove('gone', 1)\n  const loaded = load(save(original))\n  assert.deepStrictEqual(loaded.names(), original.names())\n  for (const name of original.names()) {\n    assert.strictEqual(loaded.count(name), original.count(name), name)\n  }\n  assert.strictEqual(loaded.undo(), false)\n  assert.deepStrictEqual(loaded.names(), original.names())\n})\n\ntest('a loaded stock list can be changed and undone', () => {\n  const loaded = load(save(stockOf([['nut', 4]])))\n  loaded.remove('nut', 4)\n  assert.deepStrictEqual(loaded.names(), [])\n  assert.strictEqual(loaded.undo(), true)\n  assert.strictEqual(loaded.count('nut'), 4)\n  assert.strictEqual(loaded.undo(), false)\n  assert.strictEqual(loaded.count('nut'), 4)\n})\n\ntest('an empty stock list survives saving and loading', () => {\n  const loaded = load(save(create()))\n  assert.deepStrictEqual(loaded.names(), [])\n  assert.strictEqual(loaded.undo(), false)\n})\n\ntest('load throws SyntaxError for text that is not JSON', () => {\n  for (const text of ['', 'nut', '{', '[1,', \"{'nut': 1}\"]) {\n    assert.throws(() => load(text), SyntaxError, text)\n  }\n})\n\ntest('load throws SyntaxError for JSON of another shape', () => {\n  for (const text of ['null', 'true', '1', '\"nut\"', '[1]', '[null]', '{\"nut\":\"many\"}']) {\n    assert.throws(() => load(text), SyntaxError, text)\n  }\n})\n\ntest('load throws SyntaxError when a saved count or name is not valid', () => {\n  const text = save(stockOf([['nut', 7]]))\n  assert.ok(text.includes('7'), text)\n  assert.ok(text.includes('\"nut\"'), text)\n  for (const bad of ['0', '-1', '1.5', 'null', 'true', '[]', '\"many\"']) {\n    const changed = text.replaceAll('7', bad)\n    assert.throws(() => load(changed), SyntaxError, changed)\n  }\n  const renamed = text.replaceAll('\"nut\"', '5')\n  assert.throws(() => load(renamed), SyntaxError, renamed)\n})\n"
+       }
+      ],
+      "protect": [
+       "stock.goal.test.js",
+       "package.json"
+      ]
+     },
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 382,
+       "after_millis": 430,
+       "before_result": 4,
+       "after_result": 5
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Add store.js, which saves stock as ordered [name, count] pairs and validates them on load, and let create() take starting items that are not in the undo history.",
+       "checkpoint": "11a999be97f1827dc0ebc0ac718c10dfd2b746b0",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "node-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 382,
+         "after_millis": 430,
+         "before_result": 4,
+         "after_result": 5
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The patch meets the goal: store.js save emits name and count pairs from names() and count(), and load rebuilds the stock through create(initial) with an empty history, so undo() returns false.",
+        "load checks that the parsed value is an array of [string, positive integer] pairs with unique names, and JSON.parse already throws SyntaxError for malformed text, so the criteria's SyntaxError cases are covered.",
+        "The node-tests check is reported as failing before and passing after the patch, which supports the claim that the new behaviour works.",
+        "The alphabetical-order test depends on names() in stock.js sorting case-insensitively (anchor, bolt, Nut, washer); that code is not in this diff, so the ordering is inferred from the passing result rather than read here.",
+        "save depends on count(name) existing in stock.js, which is also outside this diff; the patch only changes create's signature and the passing result suggests it exists.",
+        "create(initial) puts entries into the Map without the count checks that add applies, so load's own validation is the only guard for external data; this is acceptable here because load validates first.",
+        "load does not reject empty-string names, so text such as [[\"\",1]] would load even if add refuses empty names; this is a possible inconsistency worth checking against add's rules."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798345325
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798345325
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 33.",
+       "at": 1798345325
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 4 files as evidence.",
+       "at": 1798345326
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 33.",
+       "at": 1798345326
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest ef7ce1196965.",
+       "at": 1798345346
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check node-tests failed.",
+       "at": 1798345347
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798345347
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798345347
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 33.",
+       "at": 1798345347
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 2 files.",
+       "at": 1798345355
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798345355
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check node-tests passed.",
+       "at": 1798345356
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798345356
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798345356
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 33.",
+       "at": 1798345356
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798345363
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798345363
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798345363
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 3 files, digest 5743b06fcc9b.",
+       "at": 1798345363
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798345363
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "stock.js"
+      },
+      {
+       "status": "A",
+       "path": "store.goal.test.js"
+      },
+      {
+       "status": "A",
+       "path": "store.js"
+      }
+     ]
+    }
+   ],
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 2515,
+     "cached_tokens": 649,
+     "output_tokens": 34,
+     "millis": 1401
+    },
+    {
+     "step": 2,
+     "request": "split",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "input_tokens": 3137,
+     "cached_tokens": 1450,
+     "output_tokens": 771,
+     "millis": 5606
+    },
+    {
+     "step": 6,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "input_tokens": 8135,
+     "cached_tokens": 2253,
+     "output_tokens": 1786,
+     "millis": 8407
+    }
+   ],
+   "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "The parts together meet the goal, and every check passes on all of them at once.",
+    "expect": [
+     {
+      "check": "node-tests",
+      "before": "any"
+     }
+    ],
+    "protect": [
+     "stock.goal.test.js",
+     "store.goal.test.js"
+    ]
+   },
+   "table": [
+    {
+     "check": "node-tests",
+     "expected_before": "any",
+     "before": "passed",
+     "after": "passed",
+     "before_millis": 532,
+     "after_millis": 383,
+     "before_result": 1,
+     "after_result": 6
+    }
+   ],
+   "attempts": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-sonnet-5-6",
+     "summary": "The whole goal, in 2 parts",
+     "checkpoint": "88278e6ebee86e2e85119ee97619b57c65672b3d",
+     "standing": "verified",
+     "reason": "Every frozen check passes.",
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "any",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 532,
+       "after_millis": 383,
+       "before_result": 1,
+       "after_result": 6
+      }
+     ]
+    }
+   ],
+   "opinions": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-haiku-5-5",
+     "verdict": "accept",
+     "findings": [
+      "add and remove validate the count with Number.isInteger and count > 0 before changing anything, so bad counts throw RangeError with no change.",
+      "remove throws an Error naming the item when stock is short, and a failed remove pushes no undo entry.",
+      "Items that reach zero are deleted from the map, and undo restores them by adding the count back.",
+      "undo() reverses the latest not-yet-undone add or remove, returns true when it does, and returns false when history is empty.",
+      "names() sorts with localeCompare, which gives alphabetical order for the tested names but depends on the runtime locale; a fixed comparator would be more predictable.",
+      "store.save returns JSON of [name, count] pairs in alphabetical order, built from names() and count().",
+      "store.load validates the JSON shape, rejects non-array input, non-integer or non-positive counts, and duplicate names, and throws SyntaxError.",
+      "load builds the list through create(entries), which bypasses history, so loaded.undo() returns false as the goal requires.",
+      "The node-tests check passes on the patch (before and after both passed, 6 results after), and the new goal tests cover each numbered item.",
+      "create() gained an optional initial parameter, an API addition the goal did not ask for, but existing zero-argument callers are unaffected."
+     ]
+    }
+   ],
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798345288
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit dc9732eb2074 with 3 files. The owner's runner grants 1 check.",
+     "at": 1798345288
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check node-tests passed.",
+     "at": 1798345288
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798345288
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 40.",
+     "at": 1798345288
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 3 files as evidence.",
+     "at": 1798345290
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for a way to split the goal. Model request 2 of 40.",
+     "at": 1798345290
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Proposed 2 parts. They wait for your approval.",
+     "at": 1798345295
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "You approved 2 parts.",
+     "at": 1798345295
+    },
+    {
+     "seq": 10,
+     "stage": "propose",
+     "summary": "Starting part 1 of 2.",
+     "at": 1798345295
+    },
+    {
+     "seq": 11,
+     "stage": "preserve",
+     "summary": "Part 1 of 2 is verified and joined to the whole.",
+     "at": 1798345324
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Starting part 2 of 2.",
+     "at": 1798345324
+    },
+    {
+     "seq": 13,
+     "stage": "preserve",
+     "summary": "Part 2 of 2 is verified and joined to the whole.",
+     "at": 1798345363
+    },
+    {
+     "seq": 14,
+     "stage": "preserve",
+     "summary": "Joined 2 parts. Checking the whole change as one.",
+     "at": 1798345363
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check node-tests passed.",
+     "at": 1798345364
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798345364
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798345364
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 3 of 40.",
+     "at": 1798345364
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798345372
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798345372
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798345372
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 4 files, digest 0fb15460cceb.",
+     "at": 1798345372
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798345372
+    }
+   ],
+   "patch_sha256": "0fb15460cceb39d3fbdfaac11def9db0960a86642137918e344c2708945e9fd3",
+   "files": [
+    {
+     "status": "A",
+     "path": "stock.goal.test.js"
+    },
+    {
+     "status": "M",
+     "path": "stock.js"
+    },
+    {
+     "status": "A",
+     "path": "store.goal.test.js"
+    },
+    {
+     "status": "A",
+     "path": "store.js"
+    }
+   ],
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "patch": "diff --git a/stock.goal.test.js b/stock.goal.test.js\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..62ecd94fc74461348c3e4e7f81966acfb4323fca\n--- /dev/null\n+++ b/stock.goal.test.js\n@@ -0,0 +1,96 @@\n+import test from 'node:test'\n+import assert from 'node:assert'\n+import { create } from './stock.js'\n+\n+const badCounts = [0, -1, 1.5, -0.5, NaN, Infinity, -Infinity, '2', null, undefined]\n+\n+for (const method of ['add', 'remove']) {\n+  test(`${method} rejects bad counts and changes nothing`, () => {\n+    const s = create()\n+    s.add('nut', 5)\n+    for (const bad of badCounts) {\n+      assert.throws(() => s[method]('nut', bad), RangeError, `count ${String(bad)}`)\n+      assert.throws(() => s[method]('bolt', bad), RangeError, `count ${String(bad)}`)\n+    }\n+    assert.equal(s.count('nut'), 5)\n+    assert.deepStrictEqual(s.names(), ['nut'])\n+    assert.strictEqual(s.undo(), true)\n+    assert.equal(s.count('nut'), 0)\n+    assert.strictEqual(s.undo(), false)\n+  })\n+}\n+\n+test('remove takes items out', () => {\n+  const s = create()\n+  s.add('nut', 5)\n+  s.remove('nut', 2)\n+  assert.equal(s.count('nut'), 3)\n+  assert.deepStrictEqual(s.names(), ['nut'])\n+})\n+\n+test('remove of too many throws an Error naming the item and changes nothing', () => {\n+  const s = create()\n+  s.add('washer', 2)\n+  assert.throws(\n+    () => s.remove('washer', 3),\n+    (error) => error instanceof Error && error.message.includes('washer'),\n+  )\n+  assert.throws(\n+    () => s.remove('sprocket', 1),\n+    (error) => error instanceof Error && error.message.includes('sprocket'),\n+  )\n+  assert.equal(s.count('washer'), 2)\n+  assert.deepStrictEqual(s.names(), ['washer'])\n+  assert.strictEqual(s.undo(), true)\n+  assert.deepStrictEqual(s.names(), [])\n+  assert.strictEqual(s.undo(), false)\n+})\n+\n+test('an item that reaches zero is forgotten', () => {\n+  const s = create()\n+  s.add('nut', 2)\n+  s.add('bolt', 1)\n+  s.remove('nut', 2)\n+  assert.equal(s.count('nut'), 0)\n+  assert.deepStrictEqual(s.names(), ['bolt'])\n+})\n+\n+test('names are alphabetical', () => {\n+  const s = create()\n+  assert.deepStrictEqual(s.names(), [])\n+  s.add('washer', 1)\n+  s.add('bolt', 1)\n+  s.add('nut', 1)\n+  s.add('bolt', 1)\n+  assert.deepStrictEqual(s.names(), ['bolt', 'nut', 'washer'])\n+})\n+\n+test('undo reverses adds and removes, latest first', () => {\n+  const s = create()\n+  assert.strictEqual(s.undo(), false)\n+  s.add('nut', 4)\n+  s.add('nut', 3)\n+  s.remove('nut', 7)\n+  assert.strictEqual(s.undo(), true)\n+  assert.equal(s.count('nut'), 7)\n+  assert.deepStrictEqual(s.names(), ['nut'])\n+  assert.strictEqual(s.undo(), true)\n+  assert.equal(s.count('nut'), 4)\n+  assert.strictEqual(s.undo(), true)\n+  assert.equal(s.count('nut'), 0)\n+  assert.deepStrictEqual(s.names(), [])\n+  assert.strictEqual(s.undo(), false)\n+})\n+\n+test('undo after new changes skips what was already undone', () => {\n+  const s = create()\n+  s.add('nut', 1)\n+  s.add('bolt', 2)\n+  assert.strictEqual(s.undo(), true)\n+  s.add('washer', 3)\n+  assert.strictEqual(s.undo(), true)\n+  assert.deepStrictEqual(s.names(), ['nut'])\n+  assert.strictEqual(s.undo(), true)\n+  assert.deepStrictEqual(s.names(), [])\n+  assert.strictEqual(s.undo(), false)\n+})\ndiff --git a/stock.js b/stock.js\nindex 66895d1fd05d00aaebf03dd986798973bb80a404..f072c00bc829480b6caa77180e51b1ca3d3d504b 100644\n--- a/stock.js\n+++ b/stock.js\n@@ -1,9 +1,42 @@\n // A small stock list kept in memory.\n-export function create() {\n-  const items = new Map()\n+export function create(initial = []) {\n+  const items = new Map(initial)\n+  const history = []\n+\n+  function check(count) {\n+    if (!Number.isInteger(count) || count <= 0) {\n+      throw new RangeError(`count must be a whole number above zero, got ${String(count)}`)\n+    }\n+  }\n+\n+  function change(name, delta) {\n+    const next = (items.get(name) ?? 0) + delta\n+    if (next === 0) items.delete(name)\n+    else items.set(name, next)\n+  }\n+\n   return {\n     add(name, count) {\n-      items.set(name, (items.get(name) ?? 0) + count)\n+      check(count)\n+      change(name, count)\n+      history.push([name, count])\n+    },\n+    remove(name, count) {\n+      check(count)\n+      if (count > (items.get(name) ?? 0)) {\n+        throw new Error(`not enough ${name} in stock`)\n+      }\n+      change(name, -count)\n+      history.push([name, -count])\n+    },\n+    undo() {\n+      if (history.length === 0) return false\n+      const [name, delta] = history.pop()\n+      change(name, -delta)\n+      return true\n+    },\n+    names() {\n+      return [...items.keys()].sort((a, b) => a.localeCompare(b))\n     },\n     count(name) {\n       return items.get(name) ?? 0\ndiff --git a/store.goal.test.js b/store.goal.test.js\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..e3ea563ee59e26375ac9529ef5a1973a096e1727\n--- /dev/null\n+++ b/store.goal.test.js\n@@ -0,0 +1,75 @@\n+import test from 'node:test'\n+import assert from 'node:assert'\n+import { create } from './stock.js'\n+import { save, load } from './store.js'\n+\n+function stockOf(entries) {\n+  const s = create()\n+  for (const [name, count] of entries) s.add(name, count)\n+  return s\n+}\n+\n+test('save returns JSON text with names in alphabetical order', () => {\n+  const s = stockOf([['washer', 1], ['Nut', 2], ['bolt', 3], ['anchor', 4]])\n+  const text = save(s)\n+  assert.strictEqual(typeof text, 'string')\n+  JSON.parse(text)\n+  const found = ['anchor', 'bolt', 'Nut', 'washer'].map((name) => text.indexOf(JSON.stringify(name)))\n+  assert.ok(found.every((at) => at >= 0), text)\n+  assert.deepStrictEqual(found, [...found].sort((a, b) => a - b), text)\n+})\n+\n+test('load gives back the same names and counts with nothing to undo', () => {\n+  const original = stockOf([['washer', 12], ['bolt', 3], ['say \"hi\"', 1], ['__proto__', 2]])\n+  original.add('nut', 5)\n+  original.remove('nut', 1)\n+  original.add('gone', 1)\n+  original.remove('gone', 1)\n+  const loaded = load(save(original))\n+  assert.deepStrictEqual(loaded.names(), original.names())\n+  for (const name of original.names()) {\n+    assert.strictEqual(loaded.count(name), original.count(name), name)\n+  }\n+  assert.strictEqual(loaded.undo(), false)\n+  assert.deepStrictEqual(loaded.names(), original.names())\n+})\n+\n+test('a loaded stock list can be changed and undone', () => {\n+  const loaded = load(save(stockOf([['nut', 4]])))\n+  loaded.remove('nut', 4)\n+  assert.deepStrictEqual(loaded.names(), [])\n+  assert.strictEqual(loaded.undo(), true)\n+  assert.strictEqual(loaded.count('nut'), 4)\n+  assert.strictEqual(loaded.undo(), false)\n+  assert.strictEqual(loaded.count('nut'), 4)\n+})\n+\n+test('an empty stock list survives saving and loading', () => {\n+  const loaded = load(save(create()))\n+  assert.deepStrictEqual(loaded.names(), [])\n+  assert.strictEqual(loaded.undo(), false)\n+})\n+\n+test('load throws SyntaxError for text that is not JSON', () => {\n+  for (const text of ['', 'nut', '{', '[1,', \"{'nut': 1}\"]) {\n+    assert.throws(() => load(text), SyntaxError, text)\n+  }\n+})\n+\n+test('load throws SyntaxError for JSON of another shape', () => {\n+  for (const text of ['null', 'true', '1', '\"nut\"', '[1]', '[null]', '{\"nut\":\"many\"}']) {\n+    assert.throws(() => load(text), SyntaxError, text)\n+  }\n+})\n+\n+test('load throws SyntaxError when a saved count or name is not valid', () => {\n+  const text = save(stockOf([['nut', 7]]))\n+  assert.ok(text.includes('7'), text)\n+  assert.ok(text.includes('\"nut\"'), text)\n+  for (const bad of ['0', '-1', '1.5', 'null', 'true', '[]', '\"many\"']) {\n+    const changed = text.replaceAll('7', bad)\n+    assert.throws(() => load(changed), SyntaxError, changed)\n+  }\n+  const renamed = text.replaceAll('\"nut\"', '5')\n+  assert.throws(() => load(renamed), SyntaxError, renamed)\n+})\ndiff --git a/store.js b/store.js\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..d85622f4c53f540faff597cc0fce154736b2c4b7\n--- /dev/null\n+++ b/store.js\n@@ -0,0 +1,24 @@\n+// Saving and loading a stock list as JSON text: [[name, count], ...].\n+import { create } from './stock.js'\n+\n+function isEntry(entry) {\n+  if (!Array.isArray(entry) || entry.length !== 2) return false\n+  const [name, count] = entry\n+  return typeof name === 'string' && Number.isInteger(count) && count > 0\n+}\n+\n+export function save(stock) {\n+  return JSON.stringify(stock.names().map((name) => [name, stock.count(name)]))\n+}\n+\n+export function load(text) {\n+  const entries = JSON.parse(text)\n+  if (\n+    !Array.isArray(entries) ||\n+    !entries.every(isEntry) ||\n+    new Set(entries.map(([name]) => name)).size !== entries.length\n+  ) {\n+    throw new SyntaxError('text is not a saved stock list')\n+  }\n+  return create(entries)\n+}\n"
+  }
+ ]
+}

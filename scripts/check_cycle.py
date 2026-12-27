@@ -812,7 +812,7 @@ def test(home):
     assert len(listed) == 7 and {r["id"] for r in listed} >= {done, live, pinned}, listed
     assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 4, listed
     assert sum(r["simulated"] for r in listed) == 6
-    assert rows("PRAGMA user_version") == [(4,)]
+    assert rows("PRAGMA user_version") == [(5,)]
     assert rows("SELECT count(*) FROM checks WHERE settled=0") == [(0,)]
     refuse(env, "private copies", action="unlink", project=project, confirmed=True)
     refuse(env, "Confirm removal", action="discard", run=done, confirmed=False)

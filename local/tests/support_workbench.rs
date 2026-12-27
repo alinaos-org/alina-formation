@@ -106,6 +106,13 @@ fn fill(db: &Connection) {
         db.execute(space, params![id, MARKER]).unwrap();
         db.execute(run, params![id, MARKER, state]).unwrap();
     }
+    // One part of a larger goal. Only the whole is counted as a run.
+    let part = format!("{:032x}", 98);
+    db.execute(space, params![part, MARKER]).unwrap();
+    db.execute(run, params![part, MARKER, "working"]).unwrap();
+    let joined = "UPDATE runs SET whole=?,part=1 WHERE id=?";
+    db.execute(joined, params![format!("{:032x}", 0), part])
+        .unwrap();
     // One copy that no run owns.
     let spare = format!("{:032x}", 99);
     db.execute(space, params![spare, MARKER]).unwrap();
@@ -163,7 +170,7 @@ fn a_ready_ledger_is_counted_without_being_changed() {
         "database": "ready",
         "totals": {
             "linked_projects": 2,
-            "private_copies": 11,
+            "private_copies": 12,
             "saved_runners": 1,
             "runs": {
                 "working": 1,

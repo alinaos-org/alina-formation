@@ -6,6 +6,7 @@ mod consult;
 mod cycle;
 mod gitbox;
 mod outside;
+mod parts;
 mod queue;
 mod ready;
 mod runner;
@@ -102,6 +103,11 @@ const MIGRATIONS: &[&str] = &[
         stopping INTEGER NOT NULL CHECK(stopping IN (0,1))) STRICT;
     INSERT INTO queue_policy VALUES(1,0,1,0,0);
     PRAGMA user_version=4;",
+    "
+    ALTER TABLE runs ADD COLUMN whole TEXT REFERENCES runs(id);
+    ALTER TABLE runs ADD COLUMN part INTEGER;
+    CREATE INDEX run_parts ON runs(whole,part);
+    PRAGMA user_version=5;",
 ];
 
 fn now() -> i64 {
@@ -234,9 +240,10 @@ fn checkout(root: &Path) -> Checkout {
 fn projects(db: &Connection) -> Result<View> {
     let mut q = db.prepare(
         "SELECT l.project,
-                (SELECT count(*) FROM runs r WHERE r.project=l.project),
                 (SELECT count(*) FROM runs r WHERE r.project=l.project
-                 AND r.state IN ('working','waiting','stopped'))
+                 AND r.whole IS NULL),
+                (SELECT count(*) FROM runs r WHERE r.project=l.project
+                 AND r.whole IS NULL AND r.state IN ('working','waiting','stopped'))
          FROM links l ORDER BY l.linked DESC,l.project LIMIT 50",
     )?;
     let rows = q
@@ -435,6 +442,68 @@ fn near_ceiling(account: &Account) -> bool {
     }
 }
 
+/// Where a run stands, to follow its name in a sentence.
+fn stands(run: &RunView) -> String {
+    match (run.state, run.ask.as_deref()) {
+        (RunState::Waiting, Some(Ask::Evidence { .. })) => {
+            "needs to know which files matter for this goal".into()
+        }
+        (RunState::Waiting, Some(Ask::Criteria { .. })) => {
+            "needs acceptance criteria before anything is changed".into()
+        }
+        (
+            RunState::Waiting,
+            Some(Ask::Change {
+                attempt, attempts, ..
+            }),
+        ) => {
+            format!("needs a proposed change, attempt {attempt} of {attempts}")
+        }
+        (RunState::Waiting, Some(Ask::Review { .. })) => {
+            "passes every check and needs an independent review".into()
+        }
+        (RunState::Waiting, Some(Ask::Split { .. })) => "needs the goal split into parts".into(),
+        (RunState::Waiting, Some(Ask::Approve { parts, .. })) => format!(
+            "proposes {} {}. Approve or change them before anything is written",
+            parts.len(),
+            if parts.len() == 1 { "part" } else { "parts" }
+        ),
+        (RunState::Waiting, Some(Ask::Part { number, of, .. })) => match run.current.as_deref() {
+            Some(part) => format!("is on part {number} of {of}, which {}", stands(part)),
+            None => format!("is on part {number} of {of}"),
+        },
+        (RunState::Waiting, None) => "is waiting".into(),
+        (RunState::Working, _) if run.halting => {
+            format!("is stopping after {}", run.stage.doing())
+        }
+        (RunState::Working, _) if run.active => format!("is {}", run.stage.doing()),
+        (RunState::Working, _) => format!(
+            "lost its worker while {}. Resume continues from there",
+            run.stage.doing()
+        ),
+        (RunState::Stopped, _) => format!(
+            "is stopped while {}. Resume continues from there",
+            run.stage.doing()
+        ),
+        (RunState::Verified, _) => format!(
+            "is verified. {} of {} checks passed and {}",
+            run.table
+                .iter()
+                .filter(|r| r.after == Some(Outcome::Passed))
+                .count(),
+            run.table.len(),
+            if run.delivered.is_some() {
+                "the change is on its own branch in your repository"
+            } else {
+                "the patch is preserved"
+            }
+        ),
+        (RunState::Unverified, _) => {
+            "ended with nothing verified. Its copy is back at the starting point".into()
+        }
+    }
+}
+
 /// One sentence for speech or a compact card. No source text or paths.
 fn say(view: &View) -> String {
     match view {
@@ -553,54 +622,7 @@ fn say(view: &View) -> String {
         } => "Asked the running check to stop. Read its result to learn what ended.".into(),
         View::Stopping { .. } => "No check is running in this copy.".into(),
         View::Run { run } => {
-            let said = match (run.state, run.ask.as_deref()) {
-                (RunState::Waiting, Some(Ask::Evidence { .. })) => {
-                    "needs to know which files matter for this goal".into()
-                }
-                (RunState::Waiting, Some(Ask::Criteria { .. })) => {
-                    "needs acceptance criteria before anything is changed".into()
-                }
-                (
-                    RunState::Waiting,
-                    Some(Ask::Change {
-                        attempt, attempts, ..
-                    }),
-                ) => {
-                    format!("needs a proposed change, attempt {attempt} of {attempts}")
-                }
-                (RunState::Waiting, Some(Ask::Review { .. })) => {
-                    "passes every check and needs an independent review".into()
-                }
-                (RunState::Waiting, None) => "is waiting".into(),
-                (RunState::Working, _) if run.halting => {
-                    format!("is stopping after {}", run.stage.doing())
-                }
-                (RunState::Working, _) if run.active => format!("is {}", run.stage.doing()),
-                (RunState::Working, _) => format!(
-                    "lost its worker while {}. Resume continues from there",
-                    run.stage.doing()
-                ),
-                (RunState::Stopped, _) => format!(
-                    "is stopped while {}. Resume continues from there",
-                    run.stage.doing()
-                ),
-                (RunState::Verified, _) => format!(
-                    "is verified. {} of {} checks passed and {}",
-                    run.table
-                        .iter()
-                        .filter(|r| r.after == Some(Outcome::Passed))
-                        .count(),
-                    run.table.len(),
-                    if run.delivered.is_some() {
-                        "the change is on its own branch in your repository"
-                    } else {
-                        "the patch is preserved"
-                    }
-                ),
-                (RunState::Unverified, _) => {
-                    "ended with nothing verified. Its copy is back at the starting point".into()
-                }
-            };
+            let said = stands(run);
             let asked = if !run.asking.is_empty() {
                 format!(" {} is answering.", run.asking)
             } else if !run.unconfirmed.is_empty() {
@@ -947,6 +969,25 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 emit,
             )?),
         }),
+        Action::Approve {
+            run,
+            step,
+            parts,
+            confirmed,
+        } => {
+            let view = parts::approve(&mut db, &run, step, parts, confirmed, emit)?;
+            queue::carry_on(&db, &run)?;
+            Ok(View::Run {
+                run: Box::new(view),
+            })
+        }
+        Action::Allow {
+            run,
+            consults,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(parts::allow(&mut db, &run, consults, confirmed, emit)?),
+        }),
         Action::Resume { run } => Ok(View::Run {
             run: Box::new(cycle::resume(&mut db, &run, emit)?),
         }),
@@ -1046,7 +1087,7 @@ pub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> 
             .optional()?,
         None => db
             .query_row(
-                "SELECT id FROM runs WHERE project=?
+                "SELECT id FROM runs WHERE project=? AND whole IS NULL
                  ORDER BY state IN ('working','waiting','stopped') DESC,updated DESC,id LIMIT 1",
                 [project],
                 |r| r.get(0),
@@ -1119,7 +1160,7 @@ pub(crate) fn halt(project: i64, run: &str) -> Result<bool> {
     }
     // A waiting run has nothing to end unless a client is still being asked.
     let now = cycle::view(&db, run)?;
-    if now.state != RunState::Working && now.asking.is_empty() {
+    if now.state != RunState::Working && now.asking.is_empty() && !now.active {
         return Ok(false);
     }
     cycle::halt(&mut db, run, &mut |_| {})?;
@@ -1258,6 +1299,9 @@ mod tests {
             delivered: None,
             table: vec![],
             journal: vec![],
+            parts: vec![],
+            current: None,
+            whole: None,
             created: 0,
             updated: 0,
         }

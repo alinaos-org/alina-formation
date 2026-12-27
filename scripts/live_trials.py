@@ -162,7 +162,43 @@ def cargo(name, deps=""):
 
 
 # name: files, goal, held-out files, command
+REPORT = '''"""Reports over an expense list. Every amount is in whole cents."""
+
+
+def total(rows):
+    return sum(r["cents"] for r in rows)
+'''
+
+STOCK = """// A small stock list kept in memory.
+export function create() {
+  const items = new Map()
+  return {
+    add(name, count) {
+      items.set(name, (items.get(name) ?? 0) + count)
+    },
+    count(name) {
+      return items.get(name) ?? 0
+    },
+  }
+}
+"""
+
+# Larger goals, which a model may split into this many parts.
+PARTS = {"split-python": 5, "split-node": 5}
+
 TRIALS = {
+    "split-python": (
+        {"src/ledger.py": LEDGER, "src/report.py": REPORT, "tests/test_ledger.py": unit("    def test_total(self):\n        rows = ledger.load('date,category,amount\\n2026-01-02,food,1.50\\n')\n        self.assertEqual(report.total(rows), 150)\n", "import ledger", "import report")},
+        "Turn this into a small budget tool. 1. ledger.load must refuse a row whose date is not a real YYYY-MM-DD date or whose amount is not a number, with a ValueError that says 'line N', counting the header as line 1. 2. report.by_month(rows) returns a dictionary from 'YYYY-MM' to total cents, with months in order. 3. A new module src/budget.py has check(rows, limits), where limits maps a category to cents for each month. It returns a sorted list of (month, category, cents over the limit) for each month and category above its limit. 4. A new module src/cli.py has main(argv), which takes the path of a CSV file, prints one line for each month as 'YYYY-MM 12.34', and returns 0. When the file has a bad row it prints the message to standard error and returns 2.",
+        {"held_out.py": unit("    def test_it(self):\n        head = 'date,category,amount\\n'\n        for bad in ('2026-02-30,food,1.00', '2026-01-02,food,x'):\n            with self.assertRaisesRegex(ValueError, 'line 3'):\n                ledger.load(head + '2026-01-02,food,1.50\\n' + bad + '\\n')\n        text = head + '2026-02-01,food,3.00\\n2026-01-02,food,1.50\\n2026-01-09,fun,2.25\\n2026-01-20,food,1.00\\n'\n        rows = ledger.load(text)\n        self.assertEqual(list(report.by_month(rows).items()), [('2026-01', 475), ('2026-02', 300)])\n        self.assertEqual([tuple(x) for x in budget.check(rows, {'food': 200})], [('2026-01', 'food', 50), ('2026-02', 'food', 100)])\n        self.assertEqual(list(budget.check(rows, {'food': 300, 'fun': 225})), [])\n        with tempfile.TemporaryDirectory() as d:\n            p = pathlib.Path(d) / 'a.csv'; p.write_text(text); out = io.StringIO(); err = io.StringIO()\n            with contextlib.redirect_stdout(out):\n                self.assertEqual(cli.main([str(p)]), 0)\n            self.assertEqual(out.getvalue(), '2026-01 4.75\\n2026-02 3.00\\n')\n            p.write_text(head + 'x,food,1\\n')\n            with contextlib.redirect_stderr(err):\n                self.assertEqual(cli.main([str(p)]), 2)\n            self.assertIn('line 2', err.getvalue())\n", "import contextlib, io, pathlib, tempfile", "import budget, cli, ledger, report")},
+        PY,
+    ),
+    "split-node": (
+        {"package.json": '{"name":"stock","type":"module","scripts":{"test":"node --test"}}\n', "stock.js": STOCK, "stock.test.js": "import test from 'node:test'\nimport assert from 'node:assert'\nimport { create } from './stock.js'\ntest('adds', () => { const s = create(); s.add('nut', 2); s.add('nut', 3); assert.equal(s.count('nut'), 5) })\n"},
+        "Grow this stock list. 1. add must throw a RangeError when the count is not a whole number above zero, and change nothing. 2. remove(name, count) takes items out under the same rule. It throws an Error whose message has the name when there are too few, and changes nothing then. An item that reaches zero is forgotten. 3. names() returns the names in alphabetical order. 4. undo() reverses the most recent add or remove that is not undone yet, returns true, and returns false when nothing is left to undo. 5. A new file store.js exports save(stock) and load(text). save returns JSON text with the names in alphabetical order, and load returns a stock list with the same counts and nothing to undo. load throws a SyntaxError for text that is not JSON of that shape.",
+        {"held.test.js": "import test from 'node:test'\nimport assert from 'node:assert'\nimport { create } from './stock.js'\nimport { save, load } from './store.js'\ntest('held out', () => {\n  const s = create()\n  for (const bad of [0, -1, 1.5, NaN, '2']) { assert.throws(() => s.add('nut', bad), RangeError); assert.throws(() => s.remove('nut', bad), RangeError) }\n  assert.deepEqual(s.names(), []); assert.equal(s.undo(), false)\n  s.add('nut', 5); s.add('bolt', 2)\n  assert.throws(() => s.remove('nut', 6), /nut/); assert.equal(s.count('nut'), 5)\n  s.remove('bolt', 2); assert.deepEqual(s.names(), ['nut'])\n  assert.equal(s.undo(), true); assert.equal(s.count('bolt'), 2); assert.deepEqual(s.names(), ['bolt', 'nut'])\n  const t = load(save(s)); assert.equal(t.count('nut'), 5); assert.deepEqual(t.names(), ['bolt', 'nut']); assert.equal(t.undo(), false)\n  assert.equal(save(t), save(s))\n  for (const bad of ['', 'x', '3', 'null']) assert.throws(() => load(bad), SyntaxError)\n  assert.equal(s.undo(), true); assert.equal(s.undo(), true); assert.equal(s.undo(), false); assert.deepEqual(s.names(), [])\n})\n"},
+        ["node", "--test", "held.test.js"],
+    ),
     "python-bug": (
         {"src/duration.py": DURATION, "tests/test_duration.py": unit("    def test_one_unit(self):\n        self.assertEqual(duration.parse('5m'), 300)\n", "import duration")},
         "duration.parse silently ignores everything after the first unit, so \"1h30m\" gives 3600. Make it add up every part, and raise ValueError when anything in the text is not a number followed by s, m or h.",
@@ -294,7 +330,8 @@ def main():
             (place / "goal.txt").write_text(goal)
             args = [sys.executable, "-B", ROOT / "scripts/live_run.py", options.package, "--live", "--project", source]
             args += ["--goal-file", place / "goal.txt", "--proposer", options.proposer, "--reviewer", options.reviewer]
-            args += ["--consults", "8", "--out", place]
+            parts = PARTS.get(name, 0)
+            args += ["--consults", "40" if parts else "8", "--parts", parts, "--out", place]
             print(f"== {name}", flush=True)
             code = subprocess.run([str(a) for a in args], check=False).returncode
             record = json.loads((place / "record.json").read_text()) if (place / "record.json").is_file() else {}

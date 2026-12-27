@@ -143,6 +143,9 @@ pub enum Intent {
     /// Propose putting that run's verified change on a new branch in its
     /// linked repository. Only the host can confirm it.
     DeliverRun,
+    /// Propose starting the parts a run suggested for its goal, as they
+    /// stand. Only the host can confirm it.
+    ApproveParts,
     /// The queue of development runs, as counts.
     QueueStatus,
     /// Propose that the queue starts nothing more and its runs stop. Only the
@@ -222,6 +225,8 @@ pub enum Reply {
     /// A separate worker was started to add one branch. Read the run's status
     /// for the branch it added.
     DeliverRequested,
+    /// A separate worker was started to open the first approved part.
+    ApproveRequested,
     NoRun,
     Rejected {
         reason: Reason,

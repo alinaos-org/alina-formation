@@ -28,6 +28,8 @@ pub(super) struct Call<'a> {
     pub add: bool,
     /// Private copy. Its `git` and `tree` folders appear at /git and /tree.
     pub space: Option<&'a Path>,
+    /// Another private copy. Its `git` folder is read-only at /beside.
+    pub beside: Option<&'a Path>,
     pub args: &'a [&'a str],
     pub env: &'a [(&'a str, &'a str)],
     pub input: Option<&'a [u8]>,
@@ -41,6 +43,7 @@ impl<'a> Call<'a> {
             source: None,
             add: false,
             space: None,
+            beside: None,
             args,
             env: &[],
             input: None,
@@ -58,6 +61,10 @@ impl<'a> Call<'a> {
     }
     pub fn space(mut self, dir: &'a Path) -> Self {
         self.space = Some(dir);
+        self
+    }
+    pub fn beside(mut self, dir: &'a Path) -> Self {
+        self.beside = Some(dir);
         self
     }
     pub fn env(mut self, env: &'a [(&'a str, &'a str)]) -> Self {
@@ -182,6 +189,9 @@ fn git(call: Call<'_>) -> Result<(bool, Vec<u8>)> {
     if let Some(space) = call.space {
         cmd.arg("--bind").arg(space.join("git")).arg("/git");
         cmd.arg("--bind").arg(space.join("tree")).arg("/tree");
+    }
+    if let Some(beside) = call.beside {
+        cmd.arg("--ro-bind").arg(beside.join("git")).arg("/beside");
     }
     if let Some(bytes) = call.input {
         cmd.stdin(memory(bytes)?);

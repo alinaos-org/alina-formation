@@ -93,6 +93,14 @@ Propose the smallest change that makes every check in `criteria` pass. An edit i
 SHAPE
 {{\"answer\":\"change\",\"summary\":\"one plain sentence\",\"edits\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}]}}
 {EDITS}"),
+        Ask::Split { most, .. } => format!(
+            "TASK
+Split this goal into the fewest parts that can each be built, tested and reviewed alone, at most {most}. They are done in order, each on top of the finished parts before it, and every granted check must pass after each one. A goal that fits one small change is one part. Each part is one plain line of at most 400 characters that says what must be true when it is done, so that a test can tell. Name files or functions where that helps the parts fit together. Together the parts must meet the whole goal and add nothing it does not ask for. Do not make a part only for tests, documentation or cleanup of another part. `bounds`, when present, is where the owner allows changes.
+SHAPE
+{{\"answer\":\"split\",\"parts\":[\"one plain sentence\"]}}
+"
+        ),
+        Ask::Approve { .. } | Ask::Part { .. } => String::new(),
         Ask::Review { .. } => "TASK
 Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
 SHAPE
@@ -104,6 +112,9 @@ SHAPE
 
 /// The whole text a client receives for one request.
 fn brief(ask: &Ask) -> Result<String> {
+    if matches!(ask, Ask::Approve { .. } | Ask::Part { .. }) {
+        return Err("Only the owner answers this. No model is asked.".into());
+    }
     let brief = format!(
         "{RULES}{}REQUEST\n{}",
         task(ask),
@@ -205,9 +216,32 @@ pub(super) fn run(
     if !(1..=64).contains(&rounds) {
         return Err("Ask for 1 to 64 model requests at a time.".into());
     }
-    let mut view = cycle::view(db, id)?;
-    let project = view.project;
+    let whole = cycle::view(db, id)?;
+    let project = whole.project;
+    // A split run's open request is its part's, and the step names either.
+    let front = |db: &Connection, id: &str| -> Result<(RunView, i64)> {
+        let mut view = cycle::view(db, id)?;
+        let step = view.step;
+        if matches!(view.ask.as_deref(), Some(Ask::Part { .. }))
+            && let Some(part) = view.current.take()
+        {
+            return Ok((*part, step));
+        }
+        Ok((view, step))
+    };
+    let (mut view, seen) = front(db, id)?;
+    if view.id != whole.id {
+        if step != seen && step != view.step {
+            return Err(cycle::NOT_WAITING.into());
+        }
+        step = view.step;
+    }
     for round in 0..rounds {
+        // A part can use up its share before the whole has asked for all of
+        // its requests. That is a place to wait, not a failure.
+        if round > 0 && view.consults >= view.policy.consults {
+            break;
+        }
         let who = match view.ask.as_deref() {
             Some(Ask::Review { author, .. }) => {
                 let who = reviewer.unwrap_or(advisor);
@@ -218,24 +252,28 @@ pub(super) fn run(
                 }
                 who
             }
+            // Only the owner approves the parts of a goal.
+            Some(Ask::Approve { .. }) if round > 0 => break,
             Some(_) => advisor,
             None if round == 0 => advisor,
             None => break,
         };
-        view = cycle::consult(
+        let asked = view.id;
+        cycle::consult(
             db,
-            id,
+            &asked,
             step,
             who,
             &mut |ask, stop| put(who, project, ask, stop),
             emit,
         )?;
-        if view.state != RunState::Waiting || view.step == step {
+        view = front(db, id)?.0;
+        if view.state != RunState::Waiting || view.id == asked && view.step == step {
             break;
         }
         step = view.step;
     }
-    Ok(view)
+    cycle::view(db, id)
 }
 
 #[cfg(test)]
@@ -303,6 +341,13 @@ mod tests {
                 feedback: vec![],
                 bounds: Default::default(),
             },
+            Ask::Split {
+                goal: goal.clone(),
+                evidence: vec![],
+                checks: vec![],
+                most: 6,
+                bounds: Default::default(),
+            },
             Ask::Change {
                 goal: goal.clone(),
                 evidence: vec![Excerpt {
@@ -332,6 +377,20 @@ mod tests {
             // Project text appears only after the marker, as one JSON value.
             assert!(!rules.contains("Add triple") && !rules.contains("Ignore the rules"));
             assert_eq!(serde_json::from_str::<Ask>(data).unwrap(), ask);
+        }
+        // The owner's approval and a part at work are never sent to a model.
+        for owners in [
+            Ask::Approve {
+                goal: String::new(),
+                parts: vec!["One.".into()],
+            },
+            Ask::Part {
+                run: "0".repeat(32),
+                number: 1,
+                of: 2,
+            },
+        ] {
+            assert!(brief(&owners).is_err());
         }
         let huge = Ask::Evidence {
             goal: "g".into(),

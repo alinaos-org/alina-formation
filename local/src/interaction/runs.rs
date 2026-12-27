@@ -21,6 +21,7 @@ pub(super) enum Kind {
     Stop,
     Resume,
     Deliver,
+    Approve,
 }
 
 /// The exact run its owner was shown.
@@ -39,7 +40,7 @@ pub(super) struct Control {
 /// where the run stood. Every transition adds a journal line, so any change
 /// since the card makes the confirmation stale.
 fn mark(kind: Kind, run: &RunView) -> Answer<String> {
-    let place = matches!(kind, Kind::Resume | Kind::Deliver).then(|| {
+    let place = matches!(kind, Kind::Resume | Kind::Deliver | Kind::Approve).then(|| {
         (
             run.state.code(),
             run.stage.code(),
@@ -54,6 +55,7 @@ fn mark(kind: Kind, run: &RunView) -> Answer<String> {
         Kind::Stop => "stop",
         Kind::Resume => "resume",
         Kind::Deliver => "deliver",
+        Kind::Approve => "approve",
     };
     Ok(snapshot::hash(
         &serde_json::to_vec(&(action, &run.id, place)).available()?,
@@ -63,13 +65,17 @@ fn mark(kind: Kind, run: &RunView) -> Answer<String> {
 /// Only a run with no worker can be continued. One that waits needs a reply,
 /// which no session can give.
 fn resumable(run: &RunView) -> bool {
-    run.state == RunState::Stopped || (run.state == RunState::Working && !run.active)
+    let part = run.current.as_deref();
+    run.state == RunState::Stopped
+        || !run.active
+            && (run.state == RunState::Working
+                || part.is_some_and(|p| p.state == RunState::Working))
 }
 
 /// Work a stop request can end: a run with a worker, or a request to a
 /// subscription client that is still out.
 fn stoppable(run: &RunView) -> bool {
-    run.state == RunState::Working || !run.asking.is_empty()
+    run.state == RunState::Working || run.active || !run.asking.is_empty()
 }
 
 /// A verified change that is not on a branch yet.
@@ -77,8 +83,13 @@ fn deliverable(run: &RunView) -> bool {
     run.state == RunState::Verified && run.delivered.is_none()
 }
 
-/// The two requests a session can send a detached worker.
-fn request(kind: Kind, run: &str) -> Answer<Vec<u8>> {
+/// Parts that wait for the owner's word.
+fn approvable(run: &RunView) -> bool {
+    run.state == RunState::Waiting && matches!(run.ask.as_deref(), Some(bench::Ask::Approve { .. }))
+}
+
+/// The requests a session can send a detached worker.
+fn request(kind: Kind, run: &str, step: i64) -> Answer<Vec<u8>> {
     let mut line = serde_json::to_vec(&bench::Request {
         v: bench::VERSION,
         action: match kind {
@@ -89,6 +100,13 @@ fn request(kind: Kind, run: &str) -> Answer<Vec<u8>> {
             Kind::Deliver => bench::Action::Deliver {
                 run: run.to_owned(),
                 branch: String::new(),
+                confirmed: true,
+            },
+            // The parts exactly as the card read them out.
+            Kind::Approve => bench::Action::Approve {
+                run: run.to_owned(),
+                step,
+                parts: None,
                 confirmed: true,
             },
             Kind::Status | Kind::Stop => return Err(Reason::Denied),
@@ -103,8 +121,8 @@ fn request(kind: Kind, run: &str) -> Answer<Vec<u8>> {
 /// request line, three variables and no descriptor of this session. It has
 /// its own process group, so it outlives the session and the session never
 /// waits for it. Its results are in the run's journal.
-fn start(kind: Kind, run: &str) -> Answer<()> {
-    let line = request(kind, run)?;
+fn start(kind: Kind, run: &str, step: i64) -> Answer<()> {
+    let line = request(kind, run, step)?;
     let mut worker = Command::new(std::env::current_exe().available()?);
     worker
         .arg("--workbench")
@@ -171,14 +189,15 @@ impl Control {
             Kind::Stop if run.is_some_and(stoppable) => {}
             Kind::Resume if run.is_some_and(resumable) => {}
             Kind::Deliver if run.is_some_and(deliverable) => {}
-            Kind::Deliver if run.is_some() => return Err(Reason::Unchanged),
+            Kind::Approve if run.is_some_and(approvable) => {}
+            Kind::Deliver | Kind::Approve if run.is_some() => return Err(Reason::Unchanged),
             Kind::Resume
                 if run
                     .is_some_and(|r| matches!(r.state, RunState::Working | RunState::Waiting)) =>
             {
                 return Err(Reason::Unchanged);
             }
-            Kind::Stop | Kind::Resume | Kind::Deliver => return Ok(None),
+            Kind::Stop | Kind::Resume | Kind::Deliver | Kind::Approve => return Ok(None),
         }
         let card = prepare::run(self.kind, found.as_ref());
         // The same plain-text rule as every other card, whatever built it.
@@ -190,7 +209,7 @@ impl Control {
             }
         }
         let binding = match (self.kind, run) {
-            (Kind::Stop | Kind::Resume | Kind::Deliver, Some(run)) => {
+            (Kind::Stop | Kind::Resume | Kind::Deliver | Kind::Approve, Some(run)) => {
                 let mark = mark(self.kind, run)?;
                 self.reviewed = Some(Reviewed {
                     run: run.id.clone(),
@@ -216,25 +235,21 @@ impl Control {
                     Ok(Reply::NoRun)
                 }
             }
-            kind @ (Kind::Resume | Kind::Deliver) => {
+            kind @ (Kind::Resume | Kind::Deliver | Kind::Approve) => {
                 let now = workbench::glance(project, Some(&seen.run))
                     .available()?
                     .ok_or(Reason::Stale)?;
-                let fits = if kind == Kind::Resume {
-                    resumable(&now.run)
-                } else {
-                    deliverable(&now.run)
+                let (fits, reply) = match kind {
+                    Kind::Resume => (resumable(&now.run), Reply::ResumeRequested),
+                    Kind::Approve => (approvable(&now.run), Reply::ApproveRequested),
+                    _ => (deliverable(&now.run), Reply::DeliverRequested),
                 };
                 if !fits || mark(kind, &now.run)? != seen.mark {
                     return Err(Reason::Stale);
                 }
                 live()?;
-                start(kind, &seen.run)?;
-                Ok(if kind == Kind::Resume {
-                    Reply::ResumeRequested
-                } else {
-                    Reply::DeliverRequested
-                })
+                start(kind, &seen.run, now.run.step)?;
+                Ok(reply)
             }
         }
     }
@@ -280,6 +295,9 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         delivered: None,
         table: vec![],
         journal: vec![],
+        parts: vec![],
+        current: None,
+        whole: None,
         created: 0,
         updated: 100,
     }
@@ -348,13 +366,13 @@ mod tests {
     fn the_detached_worker_gets_one_resume_line_and_nothing_else() {
         let id = "0123456789abcdef".repeat(2);
         assert_eq!(
-            request(Kind::Resume, &id).unwrap(),
+            request(Kind::Resume, &id, 0).unwrap(),
             format!("{{\"v\":1,\"action\":{{\"action\":\"resume\",\"run\":\"{id}\"}}}}\n")
                 .into_bytes()
         );
-        let branch = String::from_utf8(request(Kind::Deliver, &id).unwrap()).unwrap();
+        let branch = String::from_utf8(request(Kind::Deliver, &id, 0).unwrap()).unwrap();
         assert!(branch.contains("\"confirmed\":true") && branch.contains(&id));
-        assert!(request(Kind::Stop, &id).is_err());
+        assert!(request(Kind::Stop, &id, 0).is_err());
         let mut done = run(RunState::Verified, Stage::Prepare);
         assert!(deliverable(&done));
         done.delivered = Some(bench::Delivered {
@@ -364,7 +382,16 @@ mod tests {
         });
         assert!(!deliverable(&done) && !deliverable(&run(RunState::Stopped, Stage::Test)));
         // Unreviewed controls cannot be confirmed.
-        for kind in [Kind::Status, Kind::Stop, Kind::Resume, Kind::Deliver] {
+        let approve = String::from_utf8(request(Kind::Approve, &id, 7).unwrap()).unwrap();
+        assert!(approve.contains("\"step\":7") && approve.contains("\"confirmed\":true"));
+        assert!(!approve.contains("parts"));
+        for kind in [
+            Kind::Status,
+            Kind::Stop,
+            Kind::Resume,
+            Kind::Deliver,
+            Kind::Approve,
+        ] {
             let unseen = Control::new(kind).confirm(1, || Ok(()));
             assert!(matches!(unseen, Err(Reason::Stale)));
         }

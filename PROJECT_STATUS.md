@@ -4,6 +4,30 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Larger goals · 2026-12-26
+
+Branch `claude/project-thread-nfcelc`, after [pull request 2](https://github.com/alinaos-org/alina-formation/pull/2) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+
+* **A larger goal is done as several runs.** A model proposes up to eight parts. The owner reads, changes and starts them. Each part is tested and reviewed on top of the last, and the whole is checked and reviewed once more. The result is one branch with one commit for each part. [How to use it](docs/49-development-workbench.md#split-a-larger-goal) and [ADR 081](docs/adr/081-split-goals.md).
+* **Every way in.** The window, the headless worker, the queue and a private voice or glasses session can each start the approved parts. No model and no recorded reply can.
+* **The request ceiling can be raised** on an open run, by the owner.
+* **The workbench ledger is now version 5.** An older Formation will not open it.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 128, desktop 64. 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for the worker and the desktop |
+| `verify_phase_two.py`, every group, on the final package | 115 of 117 passed at first, with three groups side by side. `check_runner.py` still expected ledger version 4 and was corrected. `check_session.py` tests an interrupt, which the shell had disabled for background jobs. Both then passed on the same package |
+| New checks | [`check_parts.py`](scripts/check_parts.py), [`check_parts_ui.py`](scripts/check_parts_ui.py) and an approval in `check_controls.py --runs`, all with synthetic replies |
+| Live runs, Claude Code subscription | 2 of 2 larger goals verified. Both passed a hidden test. [Record](docs/benchmarks/2026-12-26/live-split-goals.json) |
+| Live usage | Claude Sonnet 5.6, 22 requests, 99,018 input and 18,521 output tokens. Claude Haiku 5.5, 8 requests, 58,846 and 17,772. Included in the subscription, with usage credits off. No API call was made |
+
+The live runs used a worker built just before the last two small corrections: the request count in the last journal line, and leaving record numbers out of what a reviewer sees.
+
+**Not done.** Both live goals were small, and every part passed on its first attempt. Recovery of a split goal has been checked with synthetic replies only. The other gaps listed below still stand.
+
+**Next.** Live runs on projects that Formation has not seen, including a split goal on a larger one.
+
 ## Usable end to end · 2026-12-26
 
 Branch `claude/project-thread-nfcelc`, which starts from the merged [pull request 1](https://github.com/alinaos-org/alina-formation/pull/1). ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
@@ -606,10 +630,11 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [078 Direct API route](docs/adr/078-metered-api.md) | Implemented in Linux preview, three live calls | Off until the owner sets a key file and a ceiling. Reserve the most a request can cost. Never fall back or retry. |
 | [079 Run queue](docs/adr/079-run-queue.md) | Implemented in Linux preview | Projects take turns and wait for room. Starting the queue is the approval. Never repeat an uncertain request. |
 | [080 Delivery and setup](docs/adr/080-delivery-and-setup.md) | Implemented in Linux preview | One new branch after confirmation. Outside packages copied from this computer. Opens on real work |
+| [081 Split goals](docs/adr/081-split-goals.md) | Implemented in Linux preview | The owner approves the parts. Each is a run on top of the last. The whole is checked and reviewed once more |
 
 ## Resume here
 
-Continue the [development workbench](docs/49-development-workbench.md) on `development/claude-self-hosting`. Nothing is waiting on the owner except any push, pull request, merge or release. Take the first item under **Next** in the 2026-12-25 section.
+Continue the [development workbench](docs/49-development-workbench.md) on `claude/project-thread-nfcelc`. Nothing is waiting on the owner except any pull request, merge or release. Take the item under **Next** in [the latest section](#larger-goals--2026-12-26).
 
 Apply [F23 and N13](docs/47-monitorless-computing.md#qualification-matrix) as the [project evaluator](docs/45-persistent-projects.md#next-proof-of-usefulness) gains immutable revisions and restart recovery. Carry the same goal, status, evidence and authority to every surface. Next for [B25](docs/20-implementation-backlog.md), test a narrowly scoped, revocable client with synthetic data before allowing any sensor, playback or network integration.
 

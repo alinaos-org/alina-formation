@@ -14,7 +14,7 @@ use std::{
 
 /// The workbench ledger version this build writes: one for each of its
 /// migrations. The support tests fail if the two differ.
-const LEDGER_SCHEMA: i64 = 4;
+const LEDGER_SCHEMA: i64 = 5;
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -189,11 +189,13 @@ fn inspect_ledger() -> Result<(State, Option<LedgerCounts>)> {
         private_copies: count("SELECT count(*) FROM spaces")?,
         saved_runners: count("SELECT count(*) FROM runners")?,
         runs: Runs {
-            working: count("SELECT count(*) FROM runs WHERE state='working'")?,
-            waiting: count("SELECT count(*) FROM runs WHERE state='waiting'")?,
-            stopped: count("SELECT count(*) FROM runs WHERE state='stopped'")?,
-            verified: count("SELECT count(*) FROM runs WHERE state='verified'")?,
-            unverified: count("SELECT count(*) FROM runs WHERE state='unverified'")?,
+            working: count("SELECT count(*) FROM runs WHERE whole IS NULL AND state='working'")?,
+            waiting: count("SELECT count(*) FROM runs WHERE whole IS NULL AND state='waiting'")?,
+            stopped: count("SELECT count(*) FROM runs WHERE whole IS NULL AND state='stopped'")?,
+            verified: count("SELECT count(*) FROM runs WHERE whole IS NULL AND state='verified'")?,
+            unverified: count(
+                "SELECT count(*) FROM runs WHERE whole IS NULL AND state='unverified'",
+            )?,
         },
     };
     tx.commit()?;

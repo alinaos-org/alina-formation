@@ -54,6 +54,70 @@ fn state_name(state: wb::RunState) -> (&'static str, u32) {
     }
 }
 
+/// A split run names who it waits for, and a part at work is not a wait.
+fn standing(run: &wb::RunView) -> (&'static str, u32) {
+    match run.ask.as_deref() {
+        Some(wb::Ask::Approve { .. }) => ("Waiting for you", WARN),
+        Some(wb::Ask::Part { .. }) if run.active && run.state == wb::RunState::Waiting => {
+            ("Working", BLUE)
+        }
+        _ => state_name(run.state),
+    }
+}
+
+/// The parts of a split goal, each with where it stands.
+fn portions(run: &wb::RunView) -> Div {
+    let mut list = col().gap_1().child(heading("Parts", 17.)).child(hint(
+        "Each part is a run of its own, on top of the parts before it. At the end the whole change is checked and reviewed once more.",
+    ));
+    for (i, p) in run.parts.iter().enumerate() {
+        let (name, color) = match p.state {
+            _ if p.done => ("Done", MINT),
+            Some(state) if run.state != wb::RunState::Unverified => match state {
+                wb::RunState::Waiting | wb::RunState::Working => ("In progress", BLUE),
+                other => state_name(other),
+            },
+            _ => ("Not started", MUTED),
+        };
+        let tries = match p.failed.len() {
+            0 => String::new(),
+            1 => " One earlier run did not stand.".into(),
+            n => format!(" {n} earlier runs did not stand."),
+        };
+        let what = if p.summary.is_empty() {
+            tries
+        } else {
+            format!("{}.{tries}", p.summary.trim_end_matches('.'))
+        };
+        list = list.child(
+            spoken(
+                row()
+                    .gap_3()
+                    .py_1()
+                    .items_start()
+                    .child(tag(format!("{}", i + 1), color))
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(label(&p.goal, 14., INK))
+                            .when(!what.is_empty(), |c| c.child(hint(what.trim()))),
+                    )
+                    .child(label(name, 13., color)),
+                gpui::SharedString::from(format!("part-{i}")),
+                format!(
+                    "Part {}. {}. {name}. {}",
+                    i + 1,
+                    p.goal.trim_end_matches('.'),
+                    what.trim()
+                ),
+            )
+            .role(Role::ListItem),
+        );
+    }
+    list
+}
+
 fn outcome(result: Option<wb::Outcome>, millis: Option<u64>) -> (String, u32) {
     match result {
         None => ("not measured".into(), MUTED),
@@ -257,6 +321,30 @@ impl Panel {
                     .child(
                         row()
                             .flex_wrap()
+                            .gap_3()
+                            .child(
+                                button(
+                                    cx,
+                                    "split",
+                                    if self.split {
+                                        "Split into parts: on   Ctrl S"
+                                    } else {
+                                        "Split into parts: off   Ctrl S"
+                                    },
+                                    Tap::Split,
+                                    self.split,
+                                )
+                                .aria_keyshortcuts("Control+S"),
+                            )
+                            .child(hint(if self.split {
+                                "For a larger goal. A model proposes up to 6 parts and you approve them."
+                            } else {
+                                "One run, for a change that fits one step."
+                            })),
+                    )
+                    .child(
+                        row()
+                            .flex_wrap()
                             .gap_2()
                             .child(
                                 button(cx, "begin", "Start   Ctrl Enter", Tap::Begin, true)
@@ -367,7 +455,7 @@ impl Panel {
     fn opened(&self, run: &wb::RunView, window: &Window, cx: &Context<Self>) -> Div {
         let driving = self.driver.is_some();
         let offer = offer(run, driving, self.setup.team);
-        let (name, color) = state_name(run.state);
+        let (name, color) = standing(run);
         let at = run.stage.number();
         let mut bar = row()
             .id("runs-progress")
@@ -398,6 +486,16 @@ impl Panel {
                     .gap_2()
                     .child(tag(name, color))
                     .child(tag(format!("Stage {at} of {}", wb::Stage::ALL.len()), INK))
+                    .when(!run.parts.is_empty(), |r| {
+                        r.child(tag(
+                            format!(
+                                "{} of {} parts done",
+                                run.parts.iter().filter(|p| p.done).count(),
+                                run.parts.len()
+                            ),
+                            INK,
+                        ))
+                    })
                     .when(run.attempt > 0, |r| {
                         r.child(tag(
                             format!("Attempt {} of {}", run.attempt, run.policy.attempts),
@@ -440,7 +538,13 @@ impl Panel {
                 format!("What Formation is doing. {}", lines.join(" ")),
             ));
         }
-        if let Some(ask) = run.ask.as_deref().filter(|_| offer.reply) {
+        if !run.parts.is_empty() && !offer.parts {
+            body = body.child(portions(run));
+        }
+        if offer.parts {
+            body = body.child(self.parts_card(run, window, cx));
+        }
+        if let Some(ask) = front(run).ask.as_deref().filter(|_| offer.reply) {
             const NO_MODEL: &str = "No model answers by itself. You can ask a subscription client or an API account you turned on, or a trusted host can reply through the headless workbench.";
             let mut lines = vec![needs(ask)];
             if let wb::Ask::Change { feedback, .. } = ask {
@@ -458,7 +562,26 @@ impl Panel {
             wait = wait.child(hint(NO_MODEL));
             lines.push(NO_MODEL.into());
             let mut wait = spoken(wait, "runs-needs", lines.join(" "));
-            if !run.simulated && run.consults < run.policy.consults {
+            if let Some(more) = offer.allow {
+                let said = format!(
+                    "This run has made {} model requests and may make no more here. You can raise its ceiling to {more}. That asks nobody by itself.",
+                    run.consults
+                );
+                wait = wait
+                    .child(spoken(
+                        div().child(label(&said, 13., WARN)),
+                        "runs-spent",
+                        said.clone(),
+                    ))
+                    .child(row().child(button(
+                        cx,
+                        "allow",
+                        format!("Allow up to {more} requests"),
+                        Tap::Allow,
+                        false,
+                    )));
+            }
+            if !run.simulated && offer.allow.is_none() && run.consults < run.policy.consults {
                 wait = wait.child(self.team_row(cx));
                 if offer.consult.is_none() {
                     const CHOOSE: &str = "Choose who reviews this change. Its author cannot.";
@@ -584,8 +707,13 @@ impl Panel {
         } else if offer.deliver {
             let ask = if self.delivering {
                 let said = format!(
-                    "Add branch {} to your repository? It adds one commit on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
-                    run.branch
+                    "Add branch {} to your repository? It adds {} on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
+                    run.branch,
+                    if run.parts.len() > 1 {
+                        "one commit for each part,"
+                    } else {
+                        "one commit"
+                    }
                 );
                 col()
                     .gap_2()
@@ -684,6 +812,66 @@ impl Panel {
             body = body.child(self.detail(run));
         }
         body
+    }
+
+    /// The parts before they start, or those left when a run stopped.
+    fn parts_card(&self, run: &wb::RunView, window: &Window, cx: &Context<Self>) -> Div {
+        let first = matches!(run.ask.as_deref(), Some(wb::Ask::Approve { .. }));
+        let done = run.parts.iter().filter(|p| p.done).count();
+        let mut body = col().gap_3();
+        if !first {
+            body = body.child(portions(run));
+            if !self.changing {
+                return body.child(
+                    row().child(
+                        button(
+                            cx,
+                            "change-parts",
+                            "Change the parts that are left…   Ctrl S",
+                            Tap::Parts,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+S"),
+                    ),
+                );
+            }
+        }
+        let said = if first {
+            "Read the proposed parts and change them if you like, one on each line. They are done in this order. Nothing is written until you start them, and starting them asks no model."
+        } else {
+            "Write the parts that are left, one on each line. Parts that are done stay as they are."
+        };
+        let mut controls = row().flex_wrap().gap_2().child(
+            button(
+                cx,
+                "start-parts",
+                "Start these parts   Ctrl Shift S",
+                Tap::StartParts,
+                true,
+            )
+            .aria_keyshortcuts("Control+Shift+S"),
+        );
+        if done > 0 {
+            controls = controls.child(button(
+                cx,
+                "end-parts",
+                "End with the parts that are done",
+                Tap::EndParts,
+                false,
+            ));
+        }
+        body.child(
+            card()
+                .p_4()
+                .gap_3()
+                .child(spoken(
+                    div().child(label(said, 14., WARN)),
+                    "runs-parts",
+                    said.into(),
+                ))
+                .child(views::field(&self.parts, window, cx))
+                .child(controls),
+        )
     }
 
     fn detail(&self, run: &wb::RunView) -> Div {
