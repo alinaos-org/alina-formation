@@ -472,14 +472,29 @@ fn objection(policy: &Policy, protect: &[String], edits: &[Edit]) -> Option<Stri
         if protect.iter().any(|rule| covers(rule, path)) {
             return Some("It touches a path the frozen criteria protect.".into());
         }
-        if policy.deny.iter().any(|rule| covers(rule, path)) {
-            return Some("It touches a path the owner's policy closes.".into());
-        }
-        if !policy.allow.is_empty() && !policy.allow.iter().any(|rule| covers(rule, path)) {
-            return Some("It touches a path outside the owner's allowed folders.".into());
+        if let Some(reason) = barred(policy, path) {
+            return Some(reason.into());
         }
     }
     None
+}
+
+/// Why the owner lets nobody write this path, in a change or in a test.
+fn barred(policy: &Policy, path: &str) -> Option<&'static str> {
+    if policy.deny.iter().any(|rule| covers(rule, path)) {
+        return Some("It touches a path the owner's policy closes.");
+    }
+    if !policy.allow.is_empty() && !policy.allow.iter().any(|rule| covers(rule, path)) {
+        return Some("It touches a path outside the owner's allowed folders.");
+    }
+    None
+}
+
+fn bounds(policy: &Policy) -> Bounds {
+    Bounds {
+        allow: policy.allow.clone(),
+        deny: policy.deny.clone(),
+    }
 }
 
 /// Close the current attempt without a result and queue the reason for the
@@ -566,6 +581,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 evidence,
                 checks,
                 feedback: vec![],
+                bounds: bounds(&run.policy),
             });
             run.memo.step += 1;
             run.stage = Stage::Criteria;
@@ -582,6 +598,29 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 return Err(
                     format!("The owner's runner has no check named {}.", unknown.check).into(),
                 );
+            }
+            // The owner's folders bind tests as they bind a change.
+            if let Some(reason) = criteria
+                .tests
+                .iter()
+                .find_map(|e| barred(&run.policy, e.path()))
+            {
+                let note = format!("Refused the acceptance tests. {reason}");
+                let request = Ask::Criteria {
+                    goal: run.goal.clone(),
+                    evidence: run.memo.evidence.clone(),
+                    checks: granted(db, run)?,
+                    feedback: vec![Feedback {
+                        kind: "refused".into(),
+                        name: "tests".into(),
+                        detail: reason.into(),
+                        output: String::new(),
+                    }],
+                    bounds: bounds(&run.policy),
+                };
+                self::ask(run, Stage::Criteria, request);
+                run.memo.authors.push(author);
+                return save(db, run, Some((did, &note)), emit);
             }
             // Tests from an earlier refused proposal must not be carried in.
             let copy = space::load(db, &run.space)?;
@@ -762,6 +801,7 @@ fn change_request(run: &Run) -> Result<Ask> {
         attempt: run.attempt + 1,
         attempts: run.policy.attempts,
         feedback: run.memo.feedback.clone(),
+        bounds: bounds(&run.policy),
     })
 }
 
@@ -1038,6 +1078,7 @@ fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
                                 evidence: run.memo.evidence.clone(),
                                 checks,
                                 feedback: vec![surprise],
+                                bounds: bounds(&run.policy),
                             };
                             ask(&mut run, Stage::Criteria, request);
                         }
@@ -1743,6 +1784,15 @@ mod tests {
         ] {
             let said = ok(&edits).unwrap_or_default();
             assert!(said.contains(needle), "{said} / {needle}");
+        }
+        // The same folders bind the tests that criteria add.
+        for (path, open) in [
+            ("src/tests.rs", true),
+            ("src/generated/t.rs", false),
+            ("build.rs", false),
+            ("scripts/check.py", false),
+        ] {
+            assert_eq!(barred(&policy, path).is_none(), open, "{path}");
         }
         // With no allow list the whole repository is open, except closed paths.
         let open = Policy::default();

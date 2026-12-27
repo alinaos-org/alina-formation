@@ -446,7 +446,7 @@ def test(home):
     # ---- A run answered by a person, one worker process per step. It is
     # killed during a check, stopped during another and resumed both times.
     view, stages, say = call(
-        env, action="begin", project=project, goal=GOAL, policy={"attempts": 2, "allow": ["src"], "deny": ["src/vendor"]}
+        env, action="begin", project=project, goal=GOAL, policy={"attempts": 2, "allow": ["src", "tests"], "deny": ["src/vendor"]}
     )
     live = view["id"]
     assert view["state"] == "waiting" and view["stage"] == "evidence" and view["simulated"] is False, view
@@ -499,6 +499,19 @@ def test(home):
     assert code == 1 and events[-1]["event"] == "error", events
     waiting(step)
     assert ask(env, action="patch", space=view["space"])["files"] == [], "a refused proposal changed the copy"
+
+    # Tests are held to the owner's folders, whether closed or never opened.
+    for place, needle in (("src/vendor/test_x.py", "policy closes"), ("setup.py", "outside the owner's allowed")):
+        view, stages, _ = reply(
+            env, live, step, "owner", answer="criteria", criteria=criteria([("unit", "any")], [write(place, "x = 1\n")])
+        )
+        step += 1
+        assert view["state"] == "waiting" and view["stage"] == "criteria" and view["step"] == step, view
+        assert view["ask"]["bounds"] == {"allow": ["src", "tests"], "deny": ["src/vendor"]}, view["ask"]
+        [why] = view["ask"]["feedback"]
+        assert why["kind"] == "refused" and needle in why["detail"], why
+        assert stages[-1]["say"].startswith("Refused the acceptance tests."), stages
+        assert ask(env, action="patch", space=view["space"])["files"] == [], "refused tests reached the copy"
 
     # Criteria that claim the tests already pass do not hold on the original,
     # so nothing is frozen and the copy returns to its start.
@@ -831,5 +844,5 @@ if __name__ == "__main__":
     print(
         "Scripted and answered runs reached verified patches through all thirteen stages. "
         "Wrong, protected, oversized and out-of-policy changes were refused or rolled back. "
-        "A killed worker and a stopped check both resumed. The linked repository was only read."
+        "A killed worker and a stopped check both resumed. The linked files were left alone."
     )

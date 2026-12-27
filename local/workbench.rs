@@ -705,9 +705,10 @@ pub struct Policy {
     pub attempts: u32,
     pub max_files: u32,
     pub max_bytes: u32,
-    /// Folders or files a change may touch. Empty means the whole repository.
+    /// Folders or files a change or its tests may touch. Empty means the whole
+    /// repository.
     pub allow: Vec<String>,
-    /// Folders or files no change may touch.
+    /// Folders or files no change and no test may touch.
     pub deny: Vec<String>,
     pub review: ReviewRule,
     /// Requests this run may send to a model, in total. Zero keeps every
@@ -837,9 +838,11 @@ pub enum Ask {
         goal: String,
         evidence: Vec<Excerpt>,
         checks: Vec<Granted>,
-        /// Why an earlier set did not hold on the original.
+        /// Why an earlier set was refused or did not hold on the original.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         feedback: Vec<Feedback>,
+        #[serde(default, skip_serializing_if = "Bounds::open")]
+        bounds: Bounds,
     },
     Change {
         goal: String,
@@ -848,6 +851,8 @@ pub enum Ask {
         attempt: u32,
         attempts: u32,
         feedback: Vec<Feedback>,
+        #[serde(default, skip_serializing_if = "Bounds::open")]
+        bounds: Bounds,
     },
     Review {
         goal: String,
@@ -857,6 +862,20 @@ pub enum Ask {
         /// Who proposed the change. The reviewer must be someone else.
         author: String,
     },
+}
+
+/// Where the owner lets a reply write, so nobody has to guess it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Bounds {
+    /// Empty means anywhere that is not closed.
+    pub allow: Vec<String>,
+    pub deny: Vec<String>,
+}
+
+impl Bounds {
+    fn open(&self) -> bool {
+        self.allow.is_empty() && self.deny.is_empty()
+    }
 }
 
 impl Ask {

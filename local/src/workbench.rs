@@ -1284,6 +1284,7 @@ mod tests {
             attempt: 2,
             attempts: 3,
             feedback: vec![],
+            bounds: Default::default(),
         }));
         assert_eq!(
             said(waiting),

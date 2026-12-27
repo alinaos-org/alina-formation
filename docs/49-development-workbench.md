@@ -104,7 +104,7 @@ No model answers by itself. A run started with only a goal waits. Press Ctrl G t
 Every request is one JSON line to `formation-local --workbench` and every answer carries a `say` sentence with no paths or source text. Nothing needs a window or a keystroke. A run sends one `stage` line at each transition while it works.
 
 ```json
-{"v": 1, "action": {"action": "begin", "project": 7, "goal": "Add a triple function.", "policy": {"attempts": 3, "allow": ["src"]}}}
+{"v": 1, "action": {"action": "begin", "project": 7, "goal": "Add a triple function.", "policy": {"attempts": 3, "allow": ["src", "tests"]}}}
 ```
 
 ```json
