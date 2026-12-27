@@ -20,6 +20,8 @@ use std::{
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
     Status,
+    /// One finished change, with what it does.
+    Read,
     Stop,
     Resume,
     Deliver,
@@ -34,7 +36,59 @@ struct Reviewed {
 
 pub(super) struct Control {
     kind: Kind,
+    /// Which finished change, when the words named one.
+    number: Option<u8>,
     reviewed: Option<Reviewed>,
+}
+
+/// The most a session can number.
+const NUMBERED: usize = 12;
+const PAGE: usize = 3;
+
+/// The finished changes of one project, as a session last listed them.
+#[derive(Default)]
+pub(super) struct Listed {
+    project: i64,
+    runs: Vec<String>,
+}
+
+impl Listed {
+    /// A page of the list. The first page looks again. The others keep the
+    /// numbers its owner has heard.
+    pub fn show(&mut self, project: i64, page: u8) -> Answer<Card> {
+        let (all, runs) = if page == 1 || self.project != project || self.runs.is_empty() {
+            let (all, runs) = workbench::finished(project, NUMBERED).available()?;
+            *self = Self { project, runs };
+            (all, &self.runs)
+        } else {
+            (self.runs.len(), &self.runs)
+        };
+        let first = (usize::from(page) - 1) * PAGE;
+        if first > 0 && first >= runs.len() {
+            return Err(Reason::Missing);
+        }
+        let mut shown = vec![];
+        for id in runs.iter().skip(first).take(PAGE) {
+            shown.push(workbench::glance(project, Some(id)).available()?);
+        }
+        let card = prepare::results(page, first, &shown, runs.len(), all);
+        for part in &card.fields {
+            plain(&part.text, 420, false)?;
+        }
+        Ok(card)
+    }
+
+    /// The change a number stands for. Without a list so far, the newest
+    /// ones are numbered now.
+    fn at(&mut self, project: i64, number: u8) -> Answer<(&str, bool)> {
+        if self.project != project || self.runs.is_empty() {
+            let (_, runs) = workbench::finished(project, NUMBERED).available()?;
+            *self = Self { project, runs };
+        }
+        let at = usize::from(number);
+        let run = self.runs.get(at - 1).ok_or(Reason::Missing)?;
+        Ok((run, at < self.runs.len()))
+    }
 }
 
 /// What a confirmation is bound to. A working run keeps moving while its
@@ -54,6 +108,7 @@ fn mark(kind: Kind, run: &RunView) -> Answer<String> {
     });
     let action = match kind {
         Kind::Status => "status",
+        Kind::Read => "read",
         Kind::Stop => "stop",
         Kind::Resume => "resume",
         Kind::Deliver => "deliver",
@@ -111,7 +166,7 @@ fn request(kind: Kind, run: &str, step: i64) -> Answer<Vec<u8>> {
                 parts: None,
                 confirmed: true,
             },
-            Kind::Status | Kind::Stop => return Err(Reason::Denied),
+            Kind::Status | Kind::Read | Kind::Stop => return Err(Reason::Denied),
         },
     })
     .available()?;
@@ -179,18 +234,42 @@ impl Control {
     pub fn new(kind: Kind) -> Self {
         Self {
             kind,
+            number: None,
             reviewed: None,
+        }
+    }
+
+    pub fn numbered(kind: Kind, number: u8) -> Self {
+        Self {
+            number: Some(number),
+            ..Self::new(kind)
         }
     }
 
     /// The card for the selected project's run, and a binding when it asks
     /// for a confirmation. `None` when there is no run to act on.
-    pub fn present(&mut self, project: i64) -> Answer<Option<(Card, Option<String>)>> {
+    pub fn present(
+        &mut self,
+        project: i64,
+        listed: &mut Listed,
+        widest: bool,
+    ) -> Answer<Option<(Card, Option<String>)>> {
         self.reviewed = None;
-        let found = workbench::glance(project, None).available()?;
+        let (id, more) = match self.number {
+            Some(n) => {
+                let (id, more) = listed.at(project, n)?;
+                (Some(id), more)
+            }
+            None => (None, false),
+        };
+        let found = workbench::glance(project, id).available()?;
+        if id.is_some() && found.is_none() {
+            // It was discarded after the list was read.
+            return Err(Reason::Missing);
+        }
         let run = found.as_ref().map(|g| &g.run);
         match self.kind {
-            Kind::Status => {}
+            Kind::Status | Kind::Read => {}
             Kind::Stop if run.is_some_and(stoppable) => {}
             Kind::Resume if run.is_some_and(resumable) => {}
             Kind::Deliver if run.is_some_and(deliverable) => {}
@@ -204,7 +283,11 @@ impl Control {
             }
             Kind::Stop | Kind::Resume | Kind::Deliver | Kind::Approve => return Ok(None),
         }
-        let card = prepare::run(self.kind, found.as_ref());
+        let mut card = prepare::run(self.kind, found.as_ref());
+        if let (Kind::Read, Some(number)) = (self.kind, self.number) {
+            let keep = widest && run.is_some_and(deliverable);
+            prepare::beside(&mut card, number, more, keep);
+        }
         // The same plain-text rule as every other card, whatever built it.
         // The note is the workbench's own sentence, so it is held to it too.
         let texts = card.fields.iter().map(|part| part.text.as_str());
@@ -231,7 +314,7 @@ impl Control {
     pub fn confirm(self, project: i64, live: impl Fn() -> Answer<()>) -> Answer<Reply> {
         let seen = self.reviewed.ok_or(Reason::Stale)?;
         match self.kind {
-            Kind::Status => Err(Reason::Denied),
+            Kind::Status | Kind::Read => Err(Reason::Denied),
             Kind::Stop => {
                 live()?;
                 if workbench::halt(project, &seen.run).available()? {

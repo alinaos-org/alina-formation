@@ -34,9 +34,9 @@ Launch `./result/bin/formation-desktop --controls`, choose **Private project con
 
 | Permission | What the owner can do | Examples |
 |---|---|---|
-| Read only | Check guidance and the current project, selected goal, verification, feedback or last local change. Read the project's development run | `Status`, `Project`, `What is the goal?`, `Verify`, `Feedback`, `Last change`, `Run status` |
+| Read only | Check guidance and the current project, selected goal, verification, feedback or last local change. Read the project's development run | `Status`, `Project`, `What is the goal?`, `Verify`, `Feedback`, `Last change`, `Run status`, `Results`, `Read result two` |
 | Edit goals | Also list and read other goals, change guidance and request a stop for this project's stream or its development run | `Goals`, `Read goal two`, `Choose goal named Cold start`, `New goal Reduce latency verify with Run the cold start tests`, `Set goal Cut startup time`, `Set verification Run 20 trials`, `Set feedback Use at most 96 MiB`, `Pause guidance`, `Stop the run` |
-| Manage projects | Also list, create, switch or rename projects in the personal library. Resume a development run | `Projects`, `Projects page two`, `New project Logbook`, `Open project Logbook`, `Rename project Parser`, `Resume the run` |
+| Manage projects | Also list, create, switch or rename projects in the personal library. Resume a development run | `Projects`, `Projects page two`, `New project Logbook`, `Open project Logbook`, `Rename project Parser`, `Resume the run`, `Put result two on a branch` |
 
 Use one command at a time. List cards offer **Open**, **Select** and **Browse** actions. A project switch or goal selection always opens a review. Goal numbers start at one. Named lookup compares a complete first line, ignores ASCII case and final sentence punctuation and refuses multiple matches. Project names follow the library's exact spelling and SQLite case rules. Check punctuation, values and units in a transcript. A command embedded inside a feedback value stays part of that value.
 
@@ -95,7 +95,7 @@ The accessible result groups its heading, field labels, literal values and conse
 
 ## Development runs
 
-These commands reach the selected project's [development run](../local/workbench.rs) without a screen. They act on the most recently updated run that is working, waiting for a reply or stopped. With none, **Run status** shows the latest run or says the project has none. The controls choose the run. To act on a different one, use the development runs window.
+These commands reach the selected project's [development run](../local/workbench.rs) without a screen. They act on the most recently updated run that is working, waiting for a reply or stopped. With none, **Run status** shows the latest run or says the project has none. `Results` reaches every finished change by number. To act on any other run, use the development runs window.
 
 | Command | Permission | Review | Result |
 |---|---|---|---|
@@ -104,12 +104,17 @@ These commands reach the selected project's [development run](../local/workbench
 | `Resume the run` or `Resume development` | Manage projects | The fields of the status. The owner confirms that run at the step and time shown | `resume_requested`. One separate worker continues the run. `no_run` when the project has no open run |
 | `Approve the parts` or `Start the parts` | Manage projects | The fields of the status with every proposed part in full. The owner confirms that run at the step and time shown | `approve_requested`. One separate worker opens the first part. No model is asked. A run that came through the queue goes back to it. `unchanged` when no parts wait for approval |
 | `Put the run on a branch` or `Deliver the run` | Manage projects | The fields of the status and the new branch's name. The owner confirms that run at the step and time shown | `deliver_requested`. One separate worker adds one commit on one new branch in the linked repository. Nothing is merged or pushed. `unchanged` when the run is not verified or is already on a branch |
-| `Queue status` | Read only | None. The card is the answer | How many runs wait and how many are running, for this project and in total. Other projects are never named |
+| `Results`, `What is finished?` or `Results page two` | Read only | None. The card is the answer | The project's verified changes that are not on a branch, newest first, three to a page and numbered up to 12. Each has its goal, or for work that Formation found itself the number of improvements |
+| `Read result two` | Read only | None. The card is the answer | The goal, what the change does in the words of the model that made it, how many files it touches, checks before and after, who accepted it in review, and its branch once it has one. **Next** reads the one after it |
+| `Put result two on a branch` or `Deliver result two` | Manage projects | The same as `Put the run on a branch`, for that change | The same |
+| `Queue status` | Read only | None. The card is the answer | How many runs wait and how many are running, for this project and in total. Other projects are never named. It also counts the finished changes here that are not on a branch |
 | `Start the repeated work` or `Repeat the work now` | Manage projects | The work this project [repeats](49-development-workbench.md#go-on-after-a-restart-and-repeat) (the one saved last): its goal, who answers, who reviews, the most requests, improvements and time it may use. The owner confirms | `repeat_requested`. One separate worker does it once, as it was saved. This sends the project's text to the models named. `no_run` when the project repeats nothing, `unchanged` while it is under way |
 | `Start work on` and then a goal | Manage projects | The goal as it was understood, who answers, who reviews, the most requests and how many goals started today. The owner confirms. The owner must have [allowed this for the project](49-development-workbench.md#start-a-new-goal-from-a-private-session) on a trusted screen | `work_requested`. One separate worker starts the goal as one run. This sends the goal and the project's text to the models named. Without the owner's permission, or once the day's goals are used, the card says so and nothing can be confirmed |
 | `Stop the queue` | Edit goals | The same counts. The owner confirms | `stop_requested`. The queue starts nothing more and asks its running runs, in every project, to stop. `no_run` when nothing is working |
 
-Each command is the whole phrase. `Stop`, `Resume`, `Yes`, `Confirm` and longer sentences containing a command are refused. Apart from the owner's own goal text, a card never contains source text, file names, patch text or check output. A goal that holds a home directory path, credential material or hidden characters is replaced by a notice.
+Each command is the whole phrase. `Stop`, `Resume`, `Yes`, `Confirm` and longer sentences containing a command are refused. Numbers belong to the list a session last read, so a change that finishes meanwhile does not move them. Ask for `Results` again to see new ones.
+
+Apart from the owner's own goal text and a model's short description of a part or a finished change, a card never contains source text, file names, patch text or check output. A goal or a description that holds a home directory path, credential material or hidden characters is replaced by a notice.
 
 A stop is a request. The session returns before the run's worker has ended its check, and it reports nothing about what ended. Ask for **Run status** afterwards. A run that lost its worker is recorded as stopped at once.
 

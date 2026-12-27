@@ -1159,6 +1159,7 @@ def runs(home):
             assert h.review("resume the run") == {"kind": "no_run"}
             card = h.review("queue status")
             assert card.title == "The queue is empty" and not card.review, card
+            assert dict(card.fields) == {"Finished here": "1 not on a branch. Say Results"}, card
             assert h.review("stop the queue") == {"kind": "no_run"}
             for attempt in ("start the queue", "merge the run", "push the run"):
                 reason(h.review(attempt), "ambiguous")
@@ -1187,6 +1188,76 @@ def runs(home):
         assert fx.git(source, "rev-parse", "HEAD").strip() == first
         assert fx.git(source, "status", "--porcelain") == ""
         assert fx.scopes() == scopes, "a check scope was left behind"
+
+        # After a night there can be several finished changes. A session lists
+        # them, reads one and puts exactly that one on a branch, and a change
+        # that finishes meanwhile does not renumber them.
+        unit = fx.criteria([("unit", "fails")], tests, ["tests"])
+
+        def finished(goal):
+            replies = (
+                ("script: scout", fx.EVIDENCE),
+                ("script: planner", {"answer": "criteria", "criteria": unit}),
+                ("script: builder", fx.change(fx.GOOD, f"{goal} It adds one function.")),
+            )
+            view, _, _ = fx.call(
+                env, action="begin", project=project, goal=goal, policy=policy, script=fx.scripted(*replies)
+            )
+            assert view["state"] == "verified", view
+            sleep(1.1)
+            return view["id"]
+
+        with host(env) as h:
+            start(h, "ai_glasses", "inspect")
+            card = h.review("results")
+            assert card.title == "Nothing is waiting for you" and not card.fields, card
+            reason(h.review("read result one"), "missing")
+        night = [finished(f"Triple a number, version {n}.") for n in ("one", "two")]
+        with host(env) as h:
+            start(h, "ai_glasses", "inspect")
+            card = h.review("What is finished?")
+            listed = private(card)
+            assert not card.review and listed == {
+                "Result 1": "Triple a number, version two.",
+                "Result 2": "Triple a number, version one.",
+            }, card
+            read = h.pick(card, 1)
+            fields = private(read)
+            assert read.title == "Finished change" and not read.review, read
+            assert fields["What it does"] == "Triple a number, version one. It adds one function.", fields
+            assert fields["Size"] == "2 files changed" and "Keep it" not in fields, fields
+            assert fields["Checks"] == "0 of 1 passed before the change. 1 of 1 passed after it.", fields
+            reason(h.review("put result two on a branch"), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            assert private(h.review("results")) == listed
+            night.append(finished("Triple a number, version three."))
+            read = h.review("read result one")
+            fields = private(read)
+            assert fields["Goal"] == listed["Result 1"] and fields["Next"] == "Read result 2", fields
+            read = h.pick(read, len(read.fields) - 1)
+            assert private(read)["Goal"] == listed["Result 2"] and "Next" not in dict(read.fields), read
+            item = h.pick(read, len(read.fields) - 1)
+            fields = dict(item.fields)
+            assert item.review and item.title == "Put this change on a new branch?", item
+            assert fields["Goal"] == listed["Result 2"] and fields["New branch"].endswith(night[0][:8]), fields
+            before = set(branches())
+            assert h.confirm(item) == {"kind": "deliver_requested"}
+            fx.wait_for(lambda: len(branches()) == len(before) + 1, "the chosen branch")
+            assert set(branches()) - before == {fields["New branch"]}, branches()
+            fx.wait_for(lambda: not workers(), "the delivering worker to finish")
+            reason(h.review("deliver result two"), "unchanged")
+            reason(h.review("read result three"), "missing")
+            # A new first page looks again.
+            card = h.review("results")
+            assert [text for _, text in card.fields] == [
+                "Triple a number, version three.",
+                "Triple a number, version two.",
+            ], card
+            fx.ask(env, action="discard", run=night[2], confirmed=True)
+            reason(h.review("read result one"), "missing")
+        for one in night[:2]:
+            fx.ask(env, action="discard", run=one, confirmed=True)
 
         # A session also ends the wait for a subscription client. The client
         # is synthetic and holds its answer until it is stopped.
@@ -1382,7 +1453,7 @@ def runs(home):
                 pass
         subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
     print(
-        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them, and work they had saved to repeat. A new goal started only where they had allowed it, as it was read back and once that day. Words alone, a narrower grant and a stale card changed nothing."
+        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them, and work they had saved to repeat. A new goal started only where they had allowed it, as it was read back and once that day. Several finished changes were listed and read, and the one chosen by number went on a branch while another finished. Words alone, a narrower grant and a stale card changed nothing."
     )
 
 

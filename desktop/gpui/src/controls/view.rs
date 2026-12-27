@@ -170,7 +170,11 @@ impl Panel {
             let pick = match &item.pick {
                 Some(Intent::Open { .. }) => Some("Open"),
                 Some(Intent::Choose { .. }) => Some("Select"),
-                Some(Intent::Projects { .. } | Intent::Goals { .. }) => Some("Browse"),
+                Some(Intent::ReadResult { .. }) => Some("Read"),
+                Some(Intent::DeliverResult { .. }) => Some("Review"),
+                Some(Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. }) => {
+                    Some("Browse")
+                }
                 _ => None,
             };
             if let Some(title) = pick {

@@ -389,7 +389,10 @@ pub(super) fn build(db: &Connection, now: Current, intent: &Intent) -> Answer<Pr
 /// counts, a time and the sentence every surface speaks. Evidence, criteria,
 /// patches, journal lines and check output never become a field.
 pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
-    let Some(Glance { run, say, changed }) = glance else {
+    let Some(Glance {
+        run, say, changed, ..
+    }) = glance
+    else {
         return Card {
             title: "No development runs".into(),
             fields: vec![],
@@ -398,15 +401,7 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
     };
     // A long goal is cut to fit one card. A goal with a private path,
     // credential or hidden character is named, never shown.
-    let goal = run.goal.trim();
-    let mut shown: String = goal.chars().take(420).collect();
-    if shown.len() < goal.len() {
-        shown.pop();
-        shown.push('…');
-    }
-    if plain(&shown, 420, false).is_err() {
-        shown = "Not shown. It holds text these controls withhold.".into();
-    }
+    let shown = cut(&run.goal, 420);
     let state = match run.state {
         RunState::Working if run.halting => "Stopping",
         RunState::Working if run.active => "Working",
@@ -435,7 +430,9 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             &format!("S{}, {}", &run.stage.progress()[1..], run.stage.doing()),
         ),
     ];
-    if kind != Kind::Stop {
+    if kind == Kind::Read {
+        read(&mut fields, glance.unwrap());
+    } else if kind != Kind::Stop {
         fields.push(part(
             "Attempts",
             &format!("{} of {} used", run.attempt, run.policy.attempts),
@@ -468,29 +465,12 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             fields.push(part(&name, text));
         }
         if !run.table.is_empty() {
-            let total = run.table.len();
-            let passed = |after: bool| {
-                run.table
-                    .iter()
-                    .filter(|r| (if after { r.after } else { r.before }) == Some(Outcome::Passed))
-                    .count()
-            };
-            let mut checks = format!("{} of {total} passed before the change.", passed(false));
-            if run.table.iter().any(|r| r.after.is_some()) {
-                checks.push_str(&format!(" {} of {total} passed after it.", passed(true)));
-            }
-            fields.push(part("Checks", &checks));
+            fields.push(part("Checks", &checks(run)));
         }
         // By number only. A check's name and output stay on the screen.
         let worse = run.beside.iter().filter(|a| a.worse()).count();
         if worse > 0 {
-            fields.push(part(
-                "Outside the criteria",
-                &format!(
-                    "{worse} other {} may be worse than before.",
-                    if worse == 1 { "check" } else { "checks" }
-                ),
-            ));
+            fields.push(part("Outside the criteria", &worsened(worse)));
         }
         if run.simulated {
             fields.push(part("Replies", "Simulated from a recorded script"));
@@ -507,6 +487,10 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
     }
     let (title, note) = match kind {
         Kind::Status => ("Development run", say.as_str()),
+        Kind::Read => (
+            "Finished change",
+            "The description is in the words of the model that made it. Read the code on your computer before you merge it.",
+        ),
         Kind::Stop => (
             "Stop this development run?",
             "Sends a stop request only. Ask for the run status to learn what ended.",
@@ -532,6 +516,180 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         title: title.into(),
         fields,
         note: note.into(),
+    }
+}
+
+fn checks(run: &crate::bench::RunView) -> String {
+    let total = run.table.len();
+    let passed = |after: bool| {
+        run.table
+            .iter()
+            .filter(|r| (if after { r.after } else { r.before }) == Some(Outcome::Passed))
+            .count()
+    };
+    let mut text = format!("{} of {total} passed before the change.", passed(false));
+    if run.table.iter().any(|r| r.after.is_some()) {
+        text.push_str(&format!(" {} of {total} passed after it.", passed(true)));
+    }
+    text
+}
+
+fn worsened(count: usize) -> String {
+    format!(
+        "{count} other {} may be worse than before.",
+        if count == 1 { "check" } else { "checks" }
+    )
+}
+
+/// Text of up to `most` characters, or that it is withheld.
+fn cut(text: &str, most: usize) -> String {
+    let text = text.trim();
+    let mut shown: String = text.chars().take(most).collect();
+    if shown.len() < text.len() {
+        shown.pop();
+        shown.push('…');
+    }
+    if plain(&shown, 420, false).is_err() {
+        shown = "Not shown. It holds text these controls withhold.".into();
+    }
+    shown
+}
+
+/// What a finished change does, how much it touches and who accepted it.
+fn read(fields: &mut Vec<Part>, glance: &Glance) {
+    let run = &glance.run;
+    fields.truncate(1);
+    let done: Vec<_> = run.parts.iter().filter(|p| p.done).collect();
+    if done.is_empty() {
+        if !glance.told.summary.is_empty() {
+            fields.push(part("What it does", &cut(&glance.told.summary, 420)));
+        }
+    } else {
+        // Each part says it better than the sentence that joins them.
+        let name = if run.policy.shift.is_some() {
+            "Improvement"
+        } else {
+            "Part"
+        };
+        for (i, piece) in done.iter().enumerate() {
+            let text = if piece.summary.is_empty() {
+                &piece.goal
+            } else {
+                &piece.summary
+            };
+            fields.push(part(&format!("{name} {}", i + 1), &cut(text, 240)));
+        }
+    }
+    let files = glance.told.files;
+    fields.push(part(
+        "Size",
+        &format!(
+            "{files} {} changed",
+            if files == 1 { "file" } else { "files" }
+        ),
+    ));
+    if !run.table.is_empty() {
+        fields.push(part("Checks", &checks(run)));
+    }
+    if let Some(by) = &glance.told.accepted {
+        fields.push(part("Accepted by", &cut(by, 120)));
+    }
+    let worse = run.beside.iter().filter(|a| a.worse()).count();
+    if worse > 0 {
+        fields.push(part("Outside the criteria", &worsened(worse)));
+    }
+    if run.simulated {
+        fields.push(part("Replies", "Simulated from a recorded script"));
+    }
+    if let Some(d) = &run.delivered {
+        fields.push(part("Branch", &cut(&d.branch, 420)));
+    }
+    fields.push(part("Finished (UTC)", &glance.changed));
+}
+
+/// Ways on from one finished change.
+pub(super) fn beside(card: &mut Card, number: u8, more: bool, keep: bool) {
+    let mut way = |label: &str, text: String, pick: Intent| {
+        card.fields.push(Part {
+            pick: Some(pick),
+            ..part(label, &text)
+        });
+    };
+    if keep {
+        way(
+            "Keep it",
+            format!("Put result {number} on a branch"),
+            Intent::DeliverResult { number },
+        );
+    }
+    if more {
+        let number = number + 1;
+        way(
+            "Next",
+            format!("Read result {number}"),
+            Intent::ReadResult { number },
+        );
+    }
+}
+
+/// Finished changes that are not on a branch, newest first.
+pub(super) fn results(
+    page: u8,
+    first: usize,
+    shown: &[Option<Glance>],
+    numbered: usize,
+    all: usize,
+) -> Card {
+    if shown.is_empty() {
+        return Card {
+            title: "Nothing is waiting for you".into(),
+            fields: vec![],
+            note: "This project has no finished change that is not on a branch yet.".into(),
+        };
+    }
+    let mut fields = vec![];
+    for (i, glance) in shown.iter().enumerate() {
+        let number = (first + i + 1) as u8;
+        let text = match glance {
+            None => "Discarded".to_owned(),
+            Some(g) if g.run.policy.shift.is_some() => {
+                let done = g.run.parts.iter().filter(|p| p.done).count();
+                let word = if done == 1 {
+                    "improvement"
+                } else {
+                    "improvements"
+                };
+                format!("{done} {word} Formation found")
+            }
+            Some(g) => cut(&g.run.goal, 240),
+        };
+        let kept = glance.as_ref().is_some_and(|g| g.run.delivered.is_some());
+        fields.push(Part {
+            pick: glance.as_ref().map(|_| Intent::ReadResult { number }),
+            ..part(
+                &format!(
+                    "Result {number}{}",
+                    if kept { " · On a branch" } else { "" }
+                ),
+                &text,
+            )
+        });
+    }
+    let more = first + shown.len() < numbered;
+    pages(
+        &mut fields,
+        (page > 1).then(|| Intent::Results { page: page - 1 }),
+        more.then(|| Intent::Results { page: page + 1 }),
+    );
+    let hidden = all.saturating_sub(numbered);
+    let mut note = "Newest first. Say Read result and a number to hear what it does.".to_owned();
+    if hidden > 0 {
+        note.push_str(&format!(" {hidden} older on your computer."));
+    }
+    Card {
+        title: format!("Finished changes · Page {page}"),
+        fields,
+        note,
     }
 }
 
@@ -611,10 +769,17 @@ pub(super) fn work(goal: &str, known: Option<(&crate::bench::Allowed, bool)>) ->
 
 /// The queue, in counts.
 pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) -> Card {
+    let finished = seen.map_or(0, |q| q.own_finished);
+    let finished = (finished > 0 && !stop).then(|| {
+        part(
+            "Finished here",
+            &format!("{finished} not on a branch. Say Results"),
+        )
+    });
     let Some(q) = seen.filter(|q| q.queued + q.running + q.own_repeats > 0 || q.working) else {
         return Card {
             title: "The queue is empty".into(),
-            fields: vec![],
+            fields: finished.into_iter().collect(),
             note: "No development run is waiting its turn.".into(),
         };
     };
@@ -638,6 +803,7 @@ pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) ->
     if q.own_repeats > 0 {
         fields.push(part("Repeats here", &q.own_repeats.to_string()));
     }
+    fields.extend(finished);
     let (title, note) = if stop {
         (
             "Stop the queue?",
@@ -668,6 +834,7 @@ mod tests {
             say: "Run 01234567 is stopped while building and testing. Resume continues from there."
                 .into(),
             changed: "2026-12-24 19:06:45".into(),
+            told: Default::default(),
             run,
         }
     }
@@ -777,6 +944,89 @@ mod tests {
         );
         let none = run(Kind::Status, None);
         assert!(none.fields.is_empty() && none.title == "No development runs");
+    }
+
+    #[test]
+    fn a_finished_change_is_told_without_its_source() {
+        let mut done = runs::fixture(RunState::Verified, Stage::Prepare);
+        done.ask = Some(Box::new(Ask::Review {
+            goal: done.goal.clone(),
+            criteria: Box::new(Criteria {
+                schema: CRITERIA_SCHEMA.into(),
+                statement: "SECRET".into(),
+                expect: vec![],
+                tests: vec![],
+                protect: vec![],
+            }),
+            patch: "+SECRET line".into(),
+            results: vec![],
+            beside: vec![],
+            author: "SECRET builder".into(),
+        }));
+        let mut seen = glance(done);
+        seen.told = crate::workbench::Told {
+            summary: "Triples a number.".into(),
+            files: 1,
+            accepted: Some("Claude Code".into()),
+        };
+        let mut card = run(Kind::Read, Some(&seen));
+        assert!(!serde_json::to_string(&card).unwrap().contains("SECRET"));
+        assert_eq!(text(&card, "What it does").unwrap(), "Triples a number.");
+        assert_eq!(text(&card, "Size").unwrap(), "1 file changed");
+        assert_eq!(text(&card, "Accepted by").unwrap(), "Claude Code");
+        assert!(text(&card, "Checks").is_none());
+        beside(&mut card, 2, true, false);
+        assert_eq!(text(&card, "Next").unwrap(), "Read result 3");
+        assert!(text(&card, "Keep it").is_none());
+        // A model wrote this, so it is held to the rule for every card.
+        for bad in ["Reads /home/someone/notes", "api_key=fixture", "a\u{202e}b"] {
+            seen.told.summary = bad.into();
+            let card = run(Kind::Read, Some(&seen));
+            assert!(
+                text(&card, "What it does")
+                    .unwrap()
+                    .starts_with("Not shown")
+            );
+        }
+        // A night's work is told as the improvements it kept.
+        let piece = |goal: &str, summary: &str, done| crate::bench::Portion {
+            goal: goal.into(),
+            run: String::new(),
+            state: None,
+            summary: summary.into(),
+            why: String::new(),
+            left: String::new(),
+            done,
+            failed: vec![],
+        };
+        let mut night = runs::fixture(RunState::Verified, Stage::Prepare);
+        night.policy.shift = Some(crate::bench::Shift {
+            most: 3,
+            minutes: 60,
+        });
+        night.parts = vec![
+            piece("Fix the count.", "Counts the last row.", true),
+            piece("Rename it.", "", false),
+            piece("Close the file.", "", true),
+        ];
+        let night = glance(night);
+        let card = run(Kind::Read, Some(&night));
+        assert_eq!(
+            text(&card, "Improvement 1").unwrap(),
+            "Counts the last row."
+        );
+        assert_eq!(text(&card, "Improvement 2").unwrap(), "Close the file.");
+        assert!(text(&card, "Improvement 3").is_none());
+        let card = results(1, 0, &[Some(night)], 1, 1);
+        let found = text(&card, "Result 1").unwrap();
+        assert_eq!(found, "2 improvements Formation found");
+        // A list names what each one was for, and says what it leaves out.
+        let card = results(1, 0, &[Some(seen), None], 4, 6);
+        assert_eq!(text(&card, "Result 1").unwrap(), "Add a triple function.");
+        assert_eq!(text(&card, "Result 2").unwrap(), "Discarded");
+        assert_eq!(text(&card, "Browse").unwrap(), "Next page");
+        assert!(card.note.ends_with("2 older on your computer."));
+        assert!(results(1, 0, &[], 0, 0).fields.is_empty());
     }
 
     #[test]
