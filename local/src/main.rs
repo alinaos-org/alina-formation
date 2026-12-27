@@ -63,8 +63,29 @@ fn emit(event: Event) -> Result<()> {
     Ok(())
 }
 
+const HELP: &str = "Usage: formation-local OPTION
+  --workbench            Answer one workbench request read from stdin.
+  --support [FILE.json]  Print a support summary, or save it to FILE.json.
+  --backup FILE          Save a verified copy of your chat database to FILE.
+  --restore FILE         Restore a backup into an empty profile.
+  --help, -h             Show this list.
+  --version, -V          Show the version.
+";
+
 fn run() -> Result<()> {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
+    if args == ["--help"] || args == ["-h"] {
+        io::stdout().lock().write_all(HELP.as_bytes())?;
+        return Ok(());
+    }
+    if args == ["--version"] || args == ["-V"] {
+        writeln!(
+            io::stdout(),
+            "formation-local {}",
+            env!("CARGO_PKG_VERSION")
+        )?;
+        return Ok(());
+    }
     if args == ["--interaction"] {
         // Descriptor 1 is an input-only adapter channel here. Never emit a
         // general worker error (or any other data) to that descriptor.
@@ -96,8 +117,14 @@ fn run() -> Result<()> {
         }
         return support::run(args.get(1).map(std::path::Path::new));
     }
-    if !args.is_empty() {
+    if args
+        .first()
+        .is_some_and(|arg| arg == "--backup" || arg == "--restore")
+    {
         return backup::run(&args);
+    }
+    if !args.is_empty() {
+        return Err("Unknown option. Run formation-local --help.".into());
     }
     let mut line = String::new();
     io::stdin().lock().take(1048577).read_line(&mut line)?;
