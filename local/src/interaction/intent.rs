@@ -43,6 +43,7 @@ fn recognize(text: String) -> Answer<Intent> {
         "stop the run" | "stop development" => StopRun,
         "resume the run" | "resume development" => ResumeRun,
         "put the run on a branch" | "deliver the run" => DeliverRun,
+        "approve the parts" | "start the parts" => ApproveParts,
         "queue status" => QueueStatus,
         "stop the queue" => StopQueue,
         _ => {
@@ -143,7 +144,13 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         Status | Project | Goal | Verify | Feedback | LastChange | StopReading | RunStatus
         | QueueStatus => {}
         // Resuming continues work in a project, so it takes the widest grant.
-        Projects { .. } | Create { .. } | Open { .. } | Rename { .. } | ResumeRun | DeliverRun
+        Projects { .. }
+        | Create { .. }
+        | Open { .. }
+        | Rename { .. }
+        | ResumeRun
+        | DeliverRun
+        | ApproveParts
             if access != Access::Projects =>
         {
             return Err(Reason::Denied);
@@ -235,6 +242,7 @@ mod tests {
             ("RESUME DEVELOPMENT", Intent::ResumeRun),
             ("Put the run on a branch.", Intent::DeliverRun),
             ("deliver the run", Intent::DeliverRun),
+            ("Approve the parts.", Intent::ApproveParts),
             ("Queue status?", Intent::QueueStatus),
             ("stop the queue", Intent::StopQueue),
         ] {
@@ -280,6 +288,8 @@ mod tests {
             (Intent::ResumeRun, Projects, true),
             (Intent::DeliverRun, Goals, false),
             (Intent::DeliverRun, Projects, true),
+            (Intent::ApproveParts, Goals, false),
+            (Intent::ApproveParts, Projects, true),
             (Intent::QueueStatus, Inspect, true),
             (Intent::StopQueue, Inspect, false),
             (Intent::StopQueue, Goals, true),

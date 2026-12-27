@@ -99,7 +99,7 @@ impl Panel {
                     wb::Action::Enqueue {
                         project,
                         goal,
-                        policy: wb::Policy::default(),
+                        policy: super::policy(self.split),
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                     },

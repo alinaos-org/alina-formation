@@ -106,6 +106,36 @@ fn document<T: serde::de::DeserializeOwned>(path: &str) -> Option<T> {
     serde_json::from_reader(io::BufReader::new(file)).ok()
 }
 
+/// The run whose request is open: the part a split run is on, or the run.
+fn front(run: &wb::RunView) -> &wb::RunView {
+    match run.ask.as_deref() {
+        Some(wb::Ask::Part { .. }) => run.current.as_deref().unwrap_or(run),
+        _ => run,
+    }
+}
+
+/// The policy a new run starts with. A split goal has more to ask about.
+fn policy(split: bool) -> wb::Policy {
+    if split {
+        wb::Policy {
+            parts: 6,
+            consults: 48,
+            ..wb::Policy::default()
+        }
+    } else {
+        wb::Policy::default()
+    }
+}
+
+/// One part for each line that holds text.
+fn lines(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// Which controls a run offers. `driving` is true while this window's own
 /// worker is advancing it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,6 +146,11 @@ struct Offer {
     remove: bool,
     /// A verified change that is not on a branch yet.
     deliver: bool,
+    /// Parts the owner can approve, or change after a run stopped.
+    parts: bool,
+    /// The run needs a model and may not ask one again until its owner
+    /// raises the ceiling. This is the next one to offer.
+    allow: Option<u32>,
     /// Who this window would ask, and how many requests the run's cap still
     /// allows.
     consult: Option<(wb::Advisor, u32)>,
@@ -125,18 +160,43 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
     // A request to a client is work in progress, whoever started it.
     let busy = run.active || driving || !run.asking.is_empty();
     let waiting = !busy && run.state == wb::RunState::Waiting;
-    let left = run.policy.consults.saturating_sub(run.consults);
+    let at = front(run);
+    let approve = matches!(run.ask.as_deref(), Some(wb::Ask::Approve { .. }));
+    // A part whose worker was lost needs a resume, not a reply.
+    let lost = at.id != run.id && at.state == wb::RunState::Working;
+    let open = waiting && !approve && !lost;
+    let left =
+        run.policy
+            .consults
+            .saturating_sub(run.consults)
+            .min(if at.policy.consults > at.consults {
+                64
+            } else {
+                0
+            });
     Offer {
         // A working run, or a wait for a client or for a reply being checked.
         stop: busy
             && matches!(run.state, wb::RunState::Working | wb::RunState::Waiting)
             && !run.halting,
-        resume: !busy && matches!(run.state, wb::RunState::Stopped | wb::RunState::Working),
-        reply: waiting,
+        resume: !busy
+            && (matches!(run.state, wb::RunState::Stopped | wb::RunState::Working)
+                || waiting && lost),
+        reply: open,
+        parts: !busy
+            && (waiting && approve
+                || run.state == wb::RunState::Stopped
+                    && run.parts.iter().any(|p| !p.done)
+                    && run
+                        .ask
+                        .as_deref()
+                        .is_none_or(|a| matches!(a, wb::Ask::Part { .. }))),
+        allow: (open && !run.simulated && left == 0 && run.policy.consults < 64)
+            .then(|| (run.policy.consults + 12).min(64)),
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
-        consult: (waiting && !run.simulated && left > 0)
-            .then(|| Some((team.asked(run.ask.as_deref()?)?, left)))
+        consult: (open && !run.simulated && left > 0)
+            .then(|| Some((team.asked(at.ask.as_deref()?)?, left)))
             .flatten(),
     }
 }
@@ -154,6 +214,13 @@ fn needs(ask: &wb::Ask) -> String {
         wb::Ask::Review { author, .. } => {
             format!("Every check passes. It needs a review by someone other than {author}.")
         }
+        wb::Ask::Split { most, .. } => {
+            format!("It needs the goal split into at most {most} parts.")
+        }
+        wb::Ask::Approve { .. } => {
+            "Read the proposed parts. Nothing is written until you start them.".into()
+        }
+        wb::Ask::Part { number, of, .. } => format!("It is on part {number} of {of}."),
     }
 }
 
@@ -197,6 +264,11 @@ enum Tap {
     Answers,
     Reviews,
     Suggested,
+    Split,
+    Parts,
+    StartParts,
+    EndParts,
+    Allow,
     Accounts,
     Account(usize),
     AccountOn,
@@ -215,6 +287,12 @@ struct Panel {
     scroll: gpui::ScrollHandle,
     goal: Entity<Editor>,
     file: Entity<Editor>,
+    /// The parts of a split goal, one for each line.
+    parts: Entity<Editor>,
+    /// The next run splits its goal.
+    split: bool,
+    /// The owner is changing the parts of a stopped run.
+    changing: bool,
     setup: setup::Setup,
     accounts: accounts::Accounts,
     lines: queue::Queue,
@@ -262,7 +340,13 @@ impl Panel {
             e.entry(1, "Recorded file");
             e
         });
+        let parts = cx.new(|cx| {
+            let mut e = Editor::new("One part on each line, in order…", 8, 4000, cx);
+            e.entry(8, "Parts, one on each line");
+            e
+        });
         cx.observe(&goal, |_, _, cx| cx.notify()).detach();
+        cx.observe(&parts, |_, _, cx| cx.notify()).detach();
         cx.observe(&file, |_, _, cx| cx.notify()).detach();
         cx.spawn_in(window, async move |view, cx| {
             let mut delay = 30;
@@ -283,6 +367,9 @@ impl Panel {
             scroll: gpui::ScrollHandle::default(),
             goal,
             file,
+            parts,
+            split: false,
+            changing: false,
             setup: setup::Setup::new(cx),
             accounts: accounts::Accounts::new(cx),
             lines: queue::Queue::default(),
@@ -505,8 +592,10 @@ impl Panel {
                     self.removing = false;
                     self.consulting = false;
                     self.delivering = false;
+                    self.changing = false;
                     self.scroll.set_offset(Default::default());
                 }
+                self.offered_parts(&run, cx);
                 if opening || self.open_run() == Some(run.id.as_str()) {
                     self.status = say;
                     if run.state != wb::RunState::Working && self.driver.is_none() && self.begun {
@@ -619,6 +708,12 @@ impl Panel {
                 let step = self.run.as_ref().map_or(0, |r| r.step);
                 match document::<wb::Scripted>(&path) {
                     Some(wb::Scripted { by, answer }) => {
+                        // A split run's reply goes to the part that asked.
+                        let (run, step) = self
+                            .run
+                            .as_deref()
+                            .map(front)
+                            .map_or((run, step), |r| (r.id.clone(), r.step));
                         self.status = "Formation is checking that reply…".into();
                         self.drive(wb::Action::Reply {
                             run,
@@ -700,6 +795,68 @@ impl Panel {
                 }
             }
             (Tap::Read, ..) => self.result.focus(window, cx),
+            (Tap::Split, None, _) => {
+                self.split = !self.split;
+                self.status = if self.split {
+                    "The goal will be split into parts. You approve them before any starts.".into()
+                } else {
+                    "The goal will be one run.".into()
+                };
+            }
+            (Tap::Parts, Some(_), Some(Offer { parts: true, .. })) => {
+                self.changing = !self.changing;
+                if self.changing {
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.parts.read(cx).focus.clone().focus(window, cx);
+                    });
+                } else {
+                    self.root.focus(window, cx);
+                }
+            }
+            (Tap::StartParts | Tap::EndParts, Some(run), Some(Offer { parts: true, .. })) => {
+                let goals = if tap == Tap::EndParts {
+                    Vec::new()
+                } else {
+                    let goals = lines(self.parts.read(cx).value());
+                    if goals.is_empty() {
+                        self.status = "Write at least one part first.".into();
+                        cx.notify();
+                        return;
+                    }
+                    goals
+                };
+                if let Err(why) = wb::validate_parts(&goals, wb::MAX_SPLIT) {
+                    self.status = why.into();
+                    cx.notify();
+                    return;
+                }
+                let step = self.run.as_ref().map_or(0, |r| r.step);
+                self.changing = false;
+                self.begun = true;
+                self.root.focus(window, cx);
+                self.status = "Formation is opening a private copy for the next part…".into();
+                self.drive(wb::Action::Approve {
+                    run,
+                    step,
+                    parts: Some(goals),
+                    confirmed: true,
+                });
+            }
+            (
+                Tap::Allow,
+                Some(run),
+                Some(Offer {
+                    allow: Some(consults),
+                    ..
+                }),
+            ) => self.ask(
+                wb::Action::Allow {
+                    run,
+                    consults,
+                    confirmed: true,
+                },
+                false,
+            ),
             (Tap::Accounts | Tap::Account(_) | Tap::AccountOn | Tap::AccountOff, None, _) => {
                 self.account(tap, window, cx)
             }
@@ -733,6 +890,22 @@ impl Panel {
         cx.notify();
     }
 
+    /// Put the parts that are left in the field, unless the owner is
+    /// already changing them.
+    fn offered_parts(&mut self, run: &wb::RunView, cx: &mut Context<Self>) {
+        let step = |r: &wb::RunView| (r.id.clone(), r.step, r.state);
+        if self.run.as_deref().map(step) == Some(step(run)) {
+            return;
+        }
+        let left: Vec<&str> = run
+            .parts
+            .iter()
+            .filter(|p| !p.done)
+            .map(|p| p.goal.as_str())
+            .collect();
+        self.parts.update(cx, |e, cx| e.set(&left.join("\n"), cx));
+    }
+
     fn begin(&mut self, cx: &mut Context<Self>) {
         let goal = self.goal.read(cx).value().trim().to_owned();
         let path = self.file.read(cx).value().trim().to_owned();
@@ -763,7 +936,7 @@ impl Panel {
         self.drive(wb::Action::Begin {
             project,
             goal,
-            policy: wb::Policy::default(),
+            policy: policy(self.split),
             script,
         });
         self.begun = self.driver.is_some();
@@ -814,6 +987,9 @@ impl Panel {
                 "u" if self.run.is_none() => Tap::Suggest,
                 "b" if self.run.is_none() && k.modifiers.shift => Tap::AccountOn,
                 "b" if self.run.is_none() => Tap::Accounts,
+                "s" if self.run.is_none() => Tap::Split,
+                "s" if k.modifiers.shift => Tap::StartParts,
+                "s" => Tap::Parts,
                 "m" if k.modifiers.shift => Tap::Reviews,
                 "m" => Tap::Answers,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
@@ -857,6 +1033,7 @@ impl Panel {
                 "escape" if self.removing => Tap::Remove,
                 "escape" if self.consulting => Tap::Consult,
                 "escape" if self.delivering => Tap::Deliver,
+                "escape" if self.changing => Tap::Parts,
                 "escape" if self.run.is_some() => Tap::Back,
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
                 "escape" if self.setup.linking => Tap::Linking,
@@ -901,6 +1078,9 @@ mod tests {
             branch: String::new(),
             delivered: None,
             journal: Vec::new(),
+            parts: vec![],
+            current: None,
+            whole: None,
             created: 0,
             updated: 0,
         }
@@ -973,6 +1153,8 @@ mod tests {
             reply: false,
             remove: false,
             deliver: false,
+            parts: false,
+            allow: None,
             consult: None,
         };
         // Someone is working: only stop. It does not matter whose worker it is.
@@ -1023,6 +1205,80 @@ mod tests {
         let mut halting = run(wb::RunState::Working, true);
         halting.halting = true;
         assert_eq!(offer(&halting, false, setup::Team::default()), none);
+    }
+
+    #[test]
+    fn a_split_run_offers_its_parts_and_asks_for_the_one_at_work() {
+        let offered = |run: &wb::RunView| offer(run, false, setup::Team::default());
+        let portion = |goal: &str, done| wb::Portion {
+            goal: goal.into(),
+            run: String::new(),
+            state: None,
+            summary: String::new(),
+            done,
+            failed: vec![],
+        };
+        // Only the owner answers the proposal. No model or file is offered.
+        let mut whole = run(wb::RunState::Waiting, false);
+        whole.policy = policy(true);
+        whole.parts = vec![portion("One.", false), portion("Two.", false)];
+        whole.ask = Some(Box::new(wb::Ask::Approve {
+            goal: String::new(),
+            parts: vec!["One.".into(), "Two.".into()],
+        }));
+        let approve = offered(&whole);
+        assert!(approve.parts && !approve.reply && !approve.resume);
+        assert_eq!((approve.consult, approve.allow), (None, None));
+
+        // On a part, the part's own request is the one to answer.
+        let mut part = run(wb::RunState::Waiting, false);
+        part.id = "f".repeat(32);
+        part.ask = Some(Box::new(wb::Ask::Evidence {
+            goal: String::new(),
+            files: vec![],
+            truncated: false,
+        }));
+        whole.ask = Some(Box::new(wb::Ask::Part {
+            run: part.id.clone(),
+            number: 1,
+            of: 2,
+        }));
+        whole.current = Some(Box::new(part));
+        assert_eq!(front(&whole).id, "f".repeat(32));
+        let open = offered(&whole);
+        assert!(open.reply && !open.parts && open.consult.is_some());
+        assert_eq!(open.allow, None);
+
+        // A part that used its share asks for a higher ceiling, up to the most.
+        let spent = |total: u32| {
+            let mut run = whole.clone();
+            run.policy.consults = total;
+            let part = run.current.as_mut().unwrap();
+            part.policy.consults = 4;
+            part.consults = 4;
+            offered(&run)
+        };
+        assert_eq!((spent(20).consult, spent(20).allow), (None, Some(32)));
+        assert_eq!((spent(60).allow, spent(64).allow), (Some(64), None));
+
+        // A part whose worker was lost needs a resume first.
+        let mut lost = whole.clone();
+        lost.current.as_mut().unwrap().state = wb::RunState::Working;
+        let lost = offered(&lost);
+        assert!(lost.resume && !lost.reply && lost.consult.is_none());
+
+        // Stopped between parts, what is left can be changed. Once every part
+        // is done there is nothing left to change.
+        let mut stopped = whole.clone();
+        stopped.state = wb::RunState::Stopped;
+        stopped.parts[0].done = true;
+        assert!(offered(&stopped).parts && offered(&stopped).resume);
+        stopped.parts[1].done = true;
+        assert!(!offered(&stopped).parts);
+
+        assert_eq!(lines(" One. \n\n\tTwo.\n"), ["One.", "Two."]);
+        assert_eq!(policy(false), wb::Policy::default());
+        assert!(wb::validate_policy(&policy(true)).is_ok());
     }
 
     #[test]

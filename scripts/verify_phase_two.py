@@ -25,7 +25,7 @@ GROUPS = {
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
     # Needs the user's systemd service manager to enforce limits on checks.
-    "runner": "runner cycle consult api packages queue runs_ui start_ui controls_runs",
+    "runner": "runner cycle consult api packages queue parts runs_ui parts_ui start_ui controls_runs",
     "replay": "evaluation",
 }
 # A part of another check that needs a different environment from the rest.
@@ -35,7 +35,7 @@ PARTS = {"controls_runs": ("controls", "--runs")}
 def run(name, group, text_only=False):
     python = (
         ROOT
-        / ("result-a11y" if group == "accessibility" or name in ("runs_ui", "start_ui") else "result-tools")
+        / ("result-a11y" if group == "accessibility" or name in ("runs_ui", "parts_ui", "start_ui") else "result-tools")
         / "bin/python3"
     )
     script, *part = PARTS.get(name, (name,))
@@ -91,7 +91,7 @@ def run(name, group, text_only=False):
         # The runner and cycle tests place each check in a systemd user scope,
         # which the nested namespace cannot reach. Their checks have no network.
         # The same holds for the part of the session check that resumes a run.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "consult", "api", "packages", "queue", "runs_ui", "start_ui", "controls_runs"}:
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "consult", "api", "packages", "queue", "parts", "runs_ui", "parts_ui", "start_ui", "controls_runs"}:
             command = [
                 "unshare",
                 "-Un",

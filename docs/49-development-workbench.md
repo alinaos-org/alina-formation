@@ -1,8 +1,8 @@
 # 49 · The development workbench
 
-Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. A verified change goes on a new local branch once you confirm. Your files and other branches are never touched. New here? Begin with [Getting started](50-getting-started.md). [ADR 077](adr/077-development-workbench.md) and [ADR 080](adr/080-delivery-and-setup.md) record the design.
+Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. A verified change goes on a new local branch once you confirm. Your files and other branches are never touched. New here? Begin with [Getting started](50-getting-started.md). [ADR 077](adr/077-development-workbench.md), [ADR 080](adr/080-delivery-and-setup.md) and [ADR 081](adr/081-split-goals.md) record the design.
 
-**Available in this preview.** The Linux worker, a native run window, a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. Fifteen of seventeen [live runs](#live-trials) reached a verified change. Most were small tasks, so this is not a rate to rely on. Both API routes have answered live. macOS and Windows have no check runner.
+**Available in this preview.** The Linux worker, a native run window, larger goals [split into several runs](#split-a-larger-goal), a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. Seventeen of nineteen [live runs](#live-trials) reached a verified change, among them two [larger goals](#split-goals-live). Most were small tasks, so this is not a rate to rely on. Both API routes have answered live. macOS and Windows have no check runner.
 
 ## How a run works
 
@@ -29,6 +29,36 @@ A reply is a proposal. Formation decides nothing on its word.
 * **The owner's bounds hold.** Policy limits attempts, files, bytes and folders. The runner that defines the checks is pinned when the criteria freeze.
 * **Simulation is named.** A run driven by a recorded script says so in every view and spoken line.
 
+## Split a larger goal
+
+A goal that needs several steps can be done as several runs, each on top of the last. [ADR 081](adr/081-split-goals.md) records the rules.
+
+![The proposed parts of a larger goal, waiting for the owner](previews/native-runs-parts.png)
+
+1. Press Ctrl S before you start, so the window says **Split into parts: on**. A model reads the files that matter and proposes up to six parts.
+2. Read them. Change, add or remove lines, one part on each line in the order they should be done. Nothing is written until you press Ctrl Shift S. Starting them asks no model.
+3. Ask a client as usual with Ctrl G. Each part is a run of its own, with its own tests, checks and review, and starts from the parts before it.
+4. When every part is verified, Formation runs your checks on the whole change and asks for one more review against the whole goal.
+5. Put the result on one new branch. It has one commit for each part.
+
+| Situation | What Formation does |
+|---|---|
+| A part does not reach a verified change | The whole stops there and keeps the parts that are done. Ctrl R tries that part again. Ctrl S changes the parts that are left, or ends with those that are done |
+| The last review rejects the whole | It asks for a correction to the joined change, up to the attempt limit |
+| Requests run out | One ceiling covers every part, and one request is kept for the last review. The window offers to raise it, up to 64. Raising it asks nobody |
+| A stop or a lost worker | The same as for one run. A request whose outcome is unknown is never sent again |
+| A queued goal | It leaves the queue to wait for your approval, and goes back in once you approve |
+
+Without a display, set `parts` in the policy to the most parts you allow. Approve them with the step the run shows. Leave out `parts` to accept the proposal, or give the goals of every part that is not done. `preapproved` in the policy starts them without waiting, for work you leave alone.
+
+```json
+{"v": 1, "action": {"action": "begin", "project": 7, "goal": "Give the calculator triple and quadruple functions.", "policy": {"parts": 4, "consults": 30}}}
+```
+
+```json
+{"v": 1, "action": {"action": "approve", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "confirmed": true}}
+```
+
 ## Try it with synthetic data
 
 Build the worker and the test tools from a complete checkout. The checks need Linux, the user's systemd service manager and unprivileged user namespaces. They use temporary profiles and synthetic repositories. They call no model and no network.
@@ -40,6 +70,7 @@ python3 -B scripts/check_workbench.py result-self-worker
 python3 -B scripts/check_runner.py result-self-worker
 python3 -B scripts/check_cycle.py result-self-worker
 result-tools/bin/python3 -B scripts/check_consult.py result-self-worker
+result-tools/bin/python3 -B scripts/check_parts.py result-self-worker
 ```
 
 The window check needs the full package and the accessibility tools.
@@ -47,6 +78,7 @@ The window check needs the full package and the accessibility tools.
 ```sh
 nix build .#default -o result-runs
 result-a11y/bin/python3 -Bu scripts/check_runs_ui.py result-runs
+result-a11y/bin/python3 -Bu scripts/check_parts_ui.py result-runs
 ```
 
 To watch Formation develop Formation, also build the grant for its own repository and run the demonstration. It takes about ten minutes, most of it compiling inside the sandbox.
@@ -73,6 +105,8 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 |---|---|
 | Ctrl K | Go to the improvement field |
 | Ctrl Enter | Start a run |
+| Ctrl S | Split the next goal into parts, or change the parts of a stopped run |
+| Ctrl Shift S | Start the parts shown |
 | Ctrl L, then Ctrl Shift L | Link a repository |
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
@@ -127,12 +161,14 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `enqueue`, `queue`, `dequeue`, `set_queue` | Add, read and remove queued runs, pause them or change how many run at once |
 | `work_queue`, `stop_queue` | Work through the queue, or stop it and what it started |
 | `halt`, `resume` | Stop a run at the next safe point, or continue one that stopped or lost its worker |
+| `approve` | Start the proposed parts of a larger goal, or change those that are left. Needs `confirmed` |
+| `allow` | Raise the most requests an open run may make. Needs `confirmed` |
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
 | `ready` | Say what is set up and what a run still needs |
 | `adopt` | Create a project named after a folder and link it |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
 
-A waiting run shows one request: which files matter, the acceptance criteria, a change or a review. An answer to an older step is refused. A stopped or interrupted run keeps its journal, and `resume` continues from the last recorded transition. A stop request reports what Formation confirmed and nothing more.
+A waiting run shows one request: which files matter, how to split the goal, the acceptance criteria, a change or a review. A split run that is on a part shows it under `current`. `consult` answers for the part. A typed `reply` names the part's own run and step. An answer to an older step is refused. A stopped or interrupted run keeps its journal, and `resume` continues from the last recorded transition. A stop request reports what Formation confirmed and nothing more.
 
 A model must never send these actions itself. The host that connects people and models sends them and labels who answered. Saving a runner is an owner action.
 
@@ -196,6 +232,19 @@ Read this with care. The small projects are much easier than most real work, the
 
 The trials also found a fault. One run on Formation's own code changed a test script outside the folders it had been given, because the owner's limits covered a change and not the tests written before it. The limits now cover both, and each request says where it may write.
 
+### Split goals, live
+
+On 2026-12-26 Claude Sonnet 5.6 also split two larger goals and proposed every change, and Claude Haiku 5.5 reviewed. **Both were verified, and both delivered branches passed a test that no model had seen.** The [record](benchmarks/2026-12-26/live-split-goals.json) has every part, request, journal and patch.
+
+| Goal | Parts | Requests | Time |
+|---|---:|---:|---:|
+| Four additions to a small Python ledger, two of them new modules | 4 | 19 | 137 seconds |
+| Five additions to a small Node.js stock list, one of them a new file | 2 | 11 | 86 seconds |
+
+Every part passed on its first attempt, so these runs show nothing about recovery with a real model. The synthetic checks cover that. The script that stood in for the owner approved the parts unread. ALINA wrote the goals and the hidden tests, and the projects are small. Two runs cannot give a rate.
+
+The reviewer took two of Formation's internal record numbers for counts of tests. They are no longer sent.
+
 ## Use an API account
 
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
@@ -244,14 +293,15 @@ Add several improvements, in one project or many, then start the queue once. [AD
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
 | Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
 | Evidence | Up to 24 files and 512 KiB of text per run |
+| Parts | Up to eight for one goal, one at a time and in order. A model proposes them once |
 | Runs | 1 to 8 attempts. One worker drives a run. A stop reaches a running check within about two seconds |
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
-| Integration | One commit on one new local branch, after confirmation. Formation never merges or pushes |
-| Models | [Seventeen live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
+| Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
+| Models | [Nineteen live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
-| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
+| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
 
 ## Verification
 
@@ -266,9 +316,11 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
+| [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
+| [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, prepared offline and tested in the sandbox |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
-| [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
+| [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |
 
 ### What the self-development demonstration shows
@@ -286,6 +338,7 @@ The replies are simulated. Everything Formation measured is live. The record sta
 * Private copies: [`space.rs`](../local/src/workbench/space.rs) with sandboxed Git in [`gitbox.rs`](../local/src/workbench/gitbox.rs)
 * Checks: [`runner.rs`](../local/src/workbench/runner.rs)
 * Runs: [`cycle.rs`](../local/src/workbench/cycle.rs)
+* Parts of a larger goal: [`parts.rs`](../local/src/workbench/parts.rs)
 * Model replies: [`consult.rs`](../local/src/workbench/consult.rs)
 * Session controls: [`runs.rs`](../local/src/interaction/runs.rs)
 * Run window: [`runs/mod.rs`](../desktop/gpui/src/runs/mod.rs) and [`runs/view.rs`](../desktop/gpui/src/runs/view.rs)

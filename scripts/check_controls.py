@@ -1223,6 +1223,52 @@ def runs(home):
         assert len((profile / "claude/requests").read_text().splitlines()) == 1
         fx.ask(env, action="discard", run=asked["id"], confirmed=True)
 
+        # A larger goal waits for its owner. They hear every part and start
+        # them from a private session. Nothing recorded or said does it alone.
+        goals = ["Triple a number.", "Say so in the notes."]
+        split = fx.scripted(
+            ("script: scout", fx.EVIDENCE), ("script: planner", {"answer": "split", "parts": goals})
+        )
+        whole = fx.ask(
+            env, action="begin", project=project, goal=fx.GOAL, policy={"parts": 4, "review": "off"}, script=split
+        )
+        assert whole["ask"]["ask"] == "approve", whole
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            card = h.review("run status")
+            fields = private(card)
+            assert fields["State"] == "Waiting for you to approve its parts" and not card.review, fields
+            assert [fields["Part 1"], fields["Part 2"]] == goals, fields
+            for text in ("approve the parts", {"action": "approve_parts"}):
+                reason(h.review(text), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            for text in ("yes", "confirm", "approve", "approve the run"):
+                reason(h.review(text), "ambiguous")
+            stale = h.review("approve the parts")
+            assert stale.review and stale.title == "Start these parts?", stale
+            assert [text for name, text in stale.fields if name.startswith("Part ")] == goals, stale.fields
+            # The run moved on after the card was read, so the card is void.
+            with closing(sqlite3.connect(ledger)) as db, db:
+                db.execute("UPDATE runs SET updated=updated+1 WHERE id=?", (whole["id"],))
+            reason(h.confirm(stale), "stale", end=True)
+            assert not workers() and fx.ask(env, action="run", run=whole["id"])["ask"]["ask"] == "approve"
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            item = h.review("start the parts")
+            assert h.confirm(item) == {"kind": "approve_requested"}
+        fx.wait_for(
+            lambda: fx.ask(env, action="run", run=whole["id"]).get("ask", {}).get("ask") == "part" and not workers(),
+            "the first part to open",
+        )
+        view = fx.ask(env, action="run", run=whole["id"])
+        assert view["current"]["goal"] == goals[0] and view["current"]["ask"]["ask"] == "evidence", view["current"]
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            private(h.review("run status"))
+            reason(h.review("approve the parts"), "unchanged")
+        fx.ask(env, action="discard", run=whole["id"], confirmed=True)
+
         fx.ask(env, action="discard", run=run, confirmed=True)
         fx.ask(env, action="unlink", project=project, confirmed=True)
     finally:
@@ -1236,7 +1282,7 @@ def runs(home):
                 pass
         subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
     print(
-        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight. Words alone, a narrower grant and a stale card changed nothing."
+        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them. Words alone, a narrower grant and a stale card changed nothing."
     )
 
 

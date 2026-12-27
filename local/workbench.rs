@@ -22,6 +22,8 @@ pub const CHANGE_SCHEMA: &str = "formation.change/1";
 pub const MAX_EDITS: usize = 64;
 /// Passages one edit may replace in a file.
 pub const MAX_PARTS: usize = 64;
+/// The most parts one larger goal is split into.
+pub const MAX_SPLIT: usize = 8;
 pub const MAX_FILE_BYTES: usize = 1024 * 1024;
 pub const MAX_CHANGE_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_PATCH_BYTES: usize = 8 * 1024 * 1024;
@@ -249,6 +251,25 @@ pub enum Action {
         #[serde(default = "one")]
         rounds: u32,
     },
+    /// The owner's decision on how a larger goal is split. Only a trusted host
+    /// sends this, and no reply can stand in for it.
+    Approve {
+        run: String,
+        /// The request the owner saw. A decision about an older one is refused.
+        step: i64,
+        /// The goal of every part that is not finished yet, in order. Without
+        /// it the proposed parts stand. Empty ends with the finished parts.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parts: Option<Vec<String>>,
+        confirmed: bool,
+    },
+    /// Raise the most model requests an unfinished run may make, parts and
+    /// all. Only the owner's host sends this. It asks nobody by itself.
+    Allow {
+        run: String,
+        consults: u32,
+        confirmed: bool,
+    },
     /// Continue a run that was stopped or lost its worker.
     Resume {
         run: String,
@@ -330,6 +351,10 @@ pub enum Action {
 
 fn one() -> u32 {
     1
+}
+
+fn none(n: &u32) -> bool {
+    *n == 0
 }
 
 /// A provider reached through its own API and billed for each request.
@@ -717,6 +742,13 @@ pub struct Policy {
     /// Run every granted check on the untouched code before asking anyone,
     /// so a grant that cannot work costs no request.
     pub rehearse: bool,
+    /// Split the goal into at most this many parts, each its own run. 0 keeps
+    /// it as one run. `consults` then covers every part together.
+    #[serde(skip_serializing_if = "none")]
+    pub parts: u32,
+    /// Start the proposed parts without asking the owner about them first.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub preapproved: bool,
 }
 
 impl Default for Policy {
@@ -730,6 +762,8 @@ impl Default for Policy {
             review: ReviewRule::Required,
             consults: 12,
             rehearse: true,
+            parts: 0,
+            preapproved: false,
         }
     }
 }
@@ -862,6 +896,20 @@ pub enum Ask {
         /// Who proposed the change. The reviewer must be someone else.
         author: String,
     },
+    /// How to split a larger goal into parts that can each be checked.
+    Split {
+        goal: String,
+        evidence: Vec<Excerpt>,
+        checks: Vec<Granted>,
+        /// The most parts the owner allows.
+        most: u32,
+        #[serde(default, skip_serializing_if = "Bounds::open")]
+        bounds: Bounds,
+    },
+    /// The proposed parts wait for the owner. Only `Approve` answers this.
+    Approve { goal: String, parts: Vec<String> },
+    /// The open request belongs to this part's own run.
+    Part { run: String, number: u32, of: u32 },
 }
 
 /// Where the owner lets a reply write, so nobody has to guess it.
@@ -885,6 +933,9 @@ impl Ask {
             Self::Criteria { .. } => "criteria",
             Self::Change { .. } => "change",
             Self::Review { .. } => "review",
+            Self::Split { .. } => "split",
+            Self::Approve { .. } => "approve",
+            Self::Part { .. } => "part",
         }
     }
 }
@@ -907,6 +958,10 @@ pub enum Answer {
         verdict: Verdict,
         #[serde(default)]
         findings: Vec<String>,
+    },
+    /// One goal for each part, in the order they are to be done.
+    Split {
+        parts: Vec<String>,
     },
     Decline {
         reason: String,
@@ -937,6 +992,9 @@ pub struct Scripted {
 pub struct Script {
     pub schema: String,
     pub replies: Vec<Scripted>,
+    /// Replies for each part of a split goal, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Vec<Scripted>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -991,6 +1049,34 @@ pub struct RunView {
     pub journal: Vec<Step>,
     pub created: i64,
     pub updated: i64,
+    /// The parts of a split goal, in order. Empty for an ordinary run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Portion>,
+    /// The part that is being worked on now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<Box<RunView>>,
+    /// The run this one is a part of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whole: Option<String>,
+}
+
+/// One part of a larger goal.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Portion {
+    pub goal: String,
+    /// Its latest run, once it has one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub run: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<RunState>,
+    /// What its verified change did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub summary: String,
+    /// Verified and joined to the parts before it.
+    pub done: bool,
+    /// Earlier runs of this part that ended without a verified change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1079,6 +1165,9 @@ pub struct Bundle {
     /// from, read when the evidence is requested. Absent when unreadable.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moved: Option<bool>,
+    /// The parts of a split goal. Each has evidence of its own by its run.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Portion>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1827,6 +1916,9 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
     if policy.consults > 64 {
         return Err("A run allows at most 64 model requests.");
     }
+    if policy.parts as usize > MAX_SPLIT {
+        return Err("A goal is split into at most 8 parts.");
+    }
     Ok(())
 }
 
@@ -1870,6 +1962,22 @@ pub fn valid_label(by: &str) -> bool {
     !by.is_empty() && by.len() <= 80 && by.trim() == by && !by.chars().any(hidden)
 }
 
+/// Up to `most` goals of one plain line each, none repeated.
+pub fn validate_parts(parts: &[String], most: usize) -> Result<(), &'static str> {
+    if parts.len() > most.min(MAX_SPLIT) {
+        return Err("That is more parts than this run allows.");
+    }
+    for (i, part) in parts.iter().enumerate() {
+        if part.trim().is_empty() || part.trim() != part || !plain(part, 400) {
+            return Err("Describe each part in one plain line of up to 400 characters.");
+        }
+        if parts[..i].contains(part) {
+            return Err("Describe each part once.");
+        }
+    }
+    Ok(())
+}
+
 pub fn valid_goal(goal: &str) -> bool {
     !goal.trim().is_empty() && goal.len() <= 4000 && !goal.chars().any(|c| hidden(c) && c != '\n')
 }
@@ -1877,6 +1985,32 @@ pub fn valid_goal(goal: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parts_are_a_few_plain_lines_that_each_differ() {
+        let parts = |all: &[&str]| all.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+        let ok = |all: &[&str], most| validate_parts(&parts(all), most).is_ok();
+        assert!(ok(&["Add triple.", "Add quadruple."], 2));
+        assert!(ok(&[], 0));
+        assert!(!ok(&["Add triple.", "Add quadruple."], 1));
+        let nine: Vec<String> = (0..9).map(|n| format!("Part {n}.")).collect();
+        assert!(validate_parts(&nine[..8], 20).is_ok());
+        assert!(validate_parts(&nine, 20).is_err());
+        let (fits, long) = ("x".repeat(400), "x".repeat(401));
+        assert!(ok(&[&fits], 8));
+        for bad in [
+            "",
+            " ",
+            " Lead",
+            "Trail ",
+            "Two\nlines",
+            "Hid\u{202e}den",
+            &long,
+        ] {
+            assert!(!ok(&[bad], 8), "{bad:?}");
+        }
+        assert!(!ok(&["Same.", "Other.", "Same."], 8));
+    }
 
     #[test]
     fn rules_cover_a_path_and_everything_beneath_it() {

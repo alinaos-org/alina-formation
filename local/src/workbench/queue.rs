@@ -407,7 +407,9 @@ fn advance(job: &Job, emit: &mut cycle::Emit) -> Result<RunView> {
         )?,
         Some(run) => {
             let view = cycle::view(&db, run)?;
-            if view.state == RunState::Working {
+            // A split run waits on its part, which may have lost its worker.
+            let on_part = matches!(view.ask.as_deref(), Some(Ask::Part { .. }));
+            if view.state == RunState::Working || on_part {
                 cycle::resume(&mut db, run, emit)?
             } else {
                 view
@@ -434,6 +436,18 @@ fn advance(job: &Job, emit: &mut cycle::Emit) -> Result<RunView> {
         left.min(64),
         emit,
     )
+}
+
+/// Put a run back in the queue it came through, once its owner approved the
+/// parts it waited for.
+pub(super) fn carry_on(db: &Connection, run: &str) -> Result<()> {
+    db.execute(
+        "UPDATE queue SET state='queued',note='Continues with the approved parts.',changed=?1
+         WHERE run=?2 AND state='done'
+            AND (SELECT state FROM runs WHERE id=?2) IN ('working','waiting')",
+        params![now(), run],
+    )?;
+    Ok(())
 }
 
 /// Sort out entries a lost worker left as running. Returns nothing it sent.

@@ -149,16 +149,23 @@ def live(home, options):
         action="begin",
         project=project,
         goal=goal,
-        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow},
+        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow, "parts": options.parts},
     )
     run = view["id"]
     proposer, reviewer = advisor(options.proposer), advisor(options.reviewer)
-    ended, unusable = "", 0
+    ended, unusable, approved = "", 0, []
     while view["state"] == "waiting":
+        if view["ask"]["ask"] == "approve":
+            # The owner's part. This script accepts what was proposed as it stands.
+            approved = view["ask"]["parts"]
+            print(f"  approved {json.dumps(approved)}", flush=True)
+            view = formation.ask(action="approve", run=run, step=view["step"], confirmed=True)
+            continue
         if view["consults"] >= options.consults:
             ended = "The run's request cap was reached."
             break
         step = view["step"]
+        front = view["current"]["id"] if view["ask"]["ask"] == "part" else run
         code, events = formation.send(
             {
                 "action": "consult",
@@ -174,7 +181,7 @@ def live(home, options):
             ended = f"Formation refused to ask: {events[-1].get('message', 'no reason given')}"
             break
         view = events[-1]["view"]["run"]
-        last = formation.ask(action="evidence", run=run)["bundle"]["exchanges"][-1]
+        last = formation.ask(action="evidence", run=front)["bundle"]["exchanges"][-1]
         print(f"  request {json.dumps(last)}", flush=True)
         if last["used"]:
             unusable = 0
@@ -192,6 +199,13 @@ def live(home, options):
     bundle = formation.ask(action="evidence", run=run)["bundle"]
     view = formation.ask(action="run", run=run)
     unchanged = state(clone) == before
+    parts = []
+    for portion in view.get("parts", []):
+        for made in [*portion.get("failed", []), portion.get("run")]:
+            if made:
+                piece = formation.ask(action="evidence", run=made)["bundle"]
+                kept = ("goal", "state", "exchanges", "criteria", "table", "attempts", "opinions", "journal", "files")
+                parts.append({"part": portion["goal"], "joined": portion["done"] and made == portion["run"]} | {k: piece[k] for k in kept if k in piece})
     branch = ""
     if view["state"] == "verified":
         view = formation.ask(action="deliver", run=run, branch="", confirmed=True)
@@ -221,6 +235,8 @@ def live(home, options):
         ],
         "requests_admitted": starts,
         "clients_paused_by_a_warning": blocked,
+        "parts_approved_by_this_script": approved,
+        "parts": parts,
         "exchanges": bundle["exchanges"],
         "authors": bundle["authors"],
         "criteria": bundle["criteria"],
@@ -250,7 +266,7 @@ def live(home, options):
         },
         "done_by_this_script": (
             "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the "
-            "goal, chose the models and sent each consult. It supplied no reply."
+            "goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread."
         ),
     }
     out = Path(options.out)
@@ -277,6 +293,7 @@ if __name__ == "__main__":
     parser.add_argument("--ceiling", default="2", help="US dollars for each API account and for the day")
     parser.add_argument("--consults", type=int, required=True)
     parser.add_argument("--attempts", type=int, default=3)
+    parser.add_argument("--parts", type=int, default=0, help="let a model split the goal into at most this many parts")
     parser.add_argument("--allow", action="append", default=[])
     parser.add_argument("--base", default="HEAD")
     parser.add_argument("--project", help="another disposable repository, instead of a clone of this one")

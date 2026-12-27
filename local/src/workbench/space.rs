@@ -188,14 +188,8 @@ pub(super) fn restore(dir: &Path, head: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> Result<Space> {
-    let root: String = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .optional()?
-        .ok_or("Link a repository to this project first.")?;
-    let root = PathBuf::from(root);
+/// Whether a project may have one more private copy.
+fn room(db: &Connection, project: i64) -> Result<()> {
     // A finished run keeps its copy as evidence and does no more work in it.
     let (open, kept): (i64, i64) = db.query_row(
         "SELECT count(*) FILTER (WHERE r.id IS NULL OR r.state NOT IN ('verified','unverified')),
@@ -209,6 +203,18 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
     if kept as usize >= MAX_KEPT_SPACES {
         return Err("This project keeps 100 private copies. Remove a finished run first.".into());
     }
+    Ok(())
+}
+
+pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> Result<Space> {
+    let root: String = db
+        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+            r.get(0)
+        })
+        .optional()?
+        .ok_or("Link a repository to this project first.")?;
+    let root = PathBuf::from(root);
+    room(db, project)?;
     if base.as_deref().is_some_and(|b| !hex(b, &[40, 64])) {
         return Err("Name the starting commit by its full identifier.".into());
     }
@@ -219,10 +225,6 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
         .line()
         .map_err(|_| "That commit is not in the linked repository.")?;
     let source = commit(&source)?;
-    let tree = Call::new(&["rev-parse", "--verify", &format!("{source}^{{tree}}")])
-        .source(&root)
-        .env(SOURCE)
-        .line()?;
     // Only a copy of the current commit belongs to the current branch.
     let branch = if base.is_none() {
         let (ok, name) = Call::new(&["symbolic-ref", "-q", "--short", "HEAD"])
@@ -235,7 +237,80 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
         None
     };
     let id = nonce()?;
-    let dir = dir(&id)?;
+    copy(
+        db,
+        &id,
+        project,
+        Held::Checkout(&root),
+        &source,
+        &source,
+        branch,
+    )
+}
+
+/// Open a private copy at another copy's current checkpoint. Its patch then
+/// holds only what is done here. It still belongs to the same source commit.
+/// The caller names the new copy first, so what a lost worker left half made
+/// under that name is cleared and made again.
+pub(super) fn beside(db: &mut Connection, id: &str, new: &str) -> Result<Space> {
+    db.execute("DELETE FROM spaces WHERE id=?", [new])?;
+    let _ = wipe(&dir(new)?);
+    let from = load(db, id)?;
+    room(db, from.project)?;
+    let near = dir(id)?;
+    let _writer = lock(&near)?;
+    copy(
+        db,
+        new,
+        from.project,
+        Held::Copy(&near),
+        &from.head,
+        &from.base,
+        None,
+    )
+}
+
+#[derive(Clone, Copy)]
+enum Held<'a> {
+    Checkout(&'a Path),
+    Copy(&'a Path),
+}
+
+impl<'a> Held<'a> {
+    fn mount(self, call: Call<'a>) -> Call<'a> {
+        match self {
+            Self::Checkout(root) => call.source(root),
+            Self::Copy(dir) => call.beside(dir),
+        }
+    }
+    fn git(self) -> &'static str {
+        match self {
+            Self::Checkout(_) => "/source",
+            Self::Copy(_) => "/beside",
+        }
+    }
+}
+
+/// A new private copy of one commit, with that commit's files as its origin.
+fn copy(
+    db: &mut Connection,
+    id: &str,
+    project: i64,
+    from: Held<'_>,
+    commit_id: &str,
+    base: &str,
+    branch: Option<String>,
+) -> Result<Space> {
+    let there = [("GIT_DIR", from.git())];
+    let tree = from
+        .mount(Call::new(&[
+            "rev-parse",
+            "--verify",
+            &format!("{commit_id}^{{tree}}"),
+        ]))
+        .env(&there)
+        .line()?;
+    let dir = dir(id)?;
     for part in ["git", "tree", "cache"] {
         fs::DirBuilder::new()
             .recursive(true)
@@ -251,18 +326,16 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
         // Read the source objects through a throwaway index kept beside the
         // private repository. The source index and worktree are never used.
         let export = [
-            ("GIT_DIR", "/source"),
+            ("GIT_DIR", from.git()),
             ("GIT_WORK_TREE", "/tree"),
             ("GIT_INDEX_FILE", "/git/export.index"),
         ];
-        Call::new(&["read-tree", &source])
-            .source(&root)
+        from.mount(Call::new(&["read-tree", commit_id]))
             .space(&dir)
             .env(&export)
             .seconds(120)
             .run()?;
-        Call::new(&["checkout-index", "-a"])
-            .source(&root)
+        from.mount(Call::new(&["checkout-index", "-a"]))
             .space(&dir)
             .env(&export)
             .seconds(300)
@@ -281,7 +354,7 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
             );
         }
         let origin = commit(
-            &Call::new(&["commit-tree", &tree, "-m", &format!("Base {source}")])
+            &Call::new(&["commit-tree", &tree, "-m", &format!("Base {base}")])
                 .space(&dir)
                 .env(COPY)
                 .line()?,
@@ -302,13 +375,13 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
     };
     let saved = db.execute(
         "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
-        params![id, project, source, branch, origin, origin, now()],
+        params![id, project, base, branch, origin, origin, now()],
     );
     if let Err(e) = saved {
         let _ = wipe(&dir);
         return Err(e.into());
     }
-    load(db, &id)
+    load(db, id)
 }
 
 struct Entry {
@@ -502,26 +575,49 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
     // The ledger moves first. A crash before the tree is updated is repaired
     // by the restore that begins the next operation.
     let digest = snapshot::hash(&serde_json::to_vec(change)?);
+    let mark = advance(
+        db,
+        &space,
+        &next,
+        &change.summary,
+        change.edits.len(),
+        digest,
+        at,
+    )?;
+    restore(&dir, &next)?;
+    Ok((load(db, id)?, mark))
+}
+
+/// Move a copy's ledger to a new checkpoint made on top of its current one.
+fn advance(
+    db: &mut Connection,
+    space: &Space,
+    next: &str,
+    summary: &str,
+    files: usize,
+    digest: String,
+    at: i64,
+) -> Result<Mark> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if tx.execute(
         "UPDATE spaces SET head=? WHERE id=? AND head=?",
-        params![next, id, space.head],
+        params![next, space.id, space.head],
     )? != 1
     {
         return Err(STALE.into());
     }
     let seq: i64 = tx.query_row(
         "SELECT coalesce(max(seq),0)+1 FROM marks WHERE space=?",
-        [id],
+        [&space.id],
         |r| r.get(0),
     )?;
     let mark = Mark {
         seq,
         kind: MarkKind::Change,
-        checkpoint: next.clone(),
+        checkpoint: next.to_owned(),
         parent: space.head.clone(),
-        summary: change.summary.clone(),
-        files: change.edits.len(),
+        summary: summary.to_owned(),
+        files,
         change: digest,
         at,
     };
@@ -529,7 +625,7 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
         "INSERT INTO marks(space,seq,kind,checkpoint,parent,summary,files,change,at)
          VALUES(?,?,'change',?,?,?,?,?,?)",
         params![
-            id,
+            space.id,
             seq,
             mark.checkpoint,
             mark.parent,
@@ -540,8 +636,75 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
         ],
     )?;
     tx.commit()?;
+    Ok(mark)
+}
+
+/// Take over what another copy did since it was opened beside this one, as
+/// one checkpoint. Both must still agree on where it began. Repeating this
+/// after a lost worker changes nothing.
+pub(super) fn join(
+    db: &mut Connection,
+    id: &str,
+    other: &str,
+    head: &str,
+    summary: &str,
+    files: usize,
+) -> Result<String> {
+    let (dir, near) = (dir(id)?, dir(other)?);
+    let _writer = lock(&dir)?;
+    let _reader = lock(&near)?;
+    let (space, from) = (load(db, id)?, load(db, other)?);
+    let tree = |dir: &Path, at: &str| {
+        Call::new(&["rev-parse", "--verify", &format!("{at}^{{tree}}")])
+            .space(dir)
+            .env(COPY)
+            .line()
+    };
+    let (have, want) = (tree(&dir, &space.head)?, tree(&near, head)?);
+    if have == want {
+        restore(&dir, &space.head)?;
+        return Ok(space.head);
+    }
+    if tree(&near, &from.origin)? != have {
+        return Err("This part was not made on top of the parts before it.".into());
+    }
+    let borrow = [
+        ("GIT_DIR", "/git"),
+        ("GIT_WORK_TREE", "/tree"),
+        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/beside/objects"),
+    ];
+    let next = commit(
+        &Call::new(&["commit-tree", &want, "-p", &space.head, "-F", "-"])
+            .space(&dir)
+            .beside(&near)
+            .env(&borrow)
+            .input(summary.as_bytes())
+            .line()?,
+    )?;
+    let pack = Call::new(&[
+        "pack-objects",
+        "--stdout",
+        "--revs",
+        "-q",
+        "--no-reuse-delta",
+    ])
+    .space(&dir)
+    .beside(&near)
+    .env(&borrow)
+    .input(format!("{next}\n^{}\n", space.head).as_bytes())
+    .limit(64 * 1024 * 1024)
+    .seconds(120)
+    .run()?;
+    Call::new(&["unpack-objects", "-q", "--strict"])
+        .space(&dir)
+        .env(COPY)
+        .input(&pack)
+        .seconds(120)
+        .run()?;
+    let digest = snapshot::hash(want.as_bytes());
+    advance(db, &space, &next, summary, files, digest, now())?;
     restore(&dir, &next)?;
-    Ok((load(db, id)?, mark))
+    Ok(next)
 }
 
 pub(super) fn rollback(db: &mut Connection, id: &str, checkpoint: &str) -> Result<Space> {
@@ -631,16 +794,15 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
     })
 }
 
-/// Add one commit and one new branch to the linked repository: the files at
-/// `head`, on top of the commit this copy started from. Nothing that exists
-/// there is changed. The commit's dates come from the run, so repeating this
-/// names the same commit and finds the branch in place.
+/// Add one new branch to the linked repository, with one commit for each
+/// checkpoint and message, on top of the commit this copy started from.
+/// Nothing that exists there is changed. The dates come from the run, so
+/// repeating this names the same commits and finds the branch in place.
 pub(super) fn deliver(
     db: &Connection,
     id: &str,
-    head: &str,
+    commits: &[(String, String)],
     branch: &str,
-    message: &str,
     at: i64,
 ) -> Result<String> {
     const LARGE: &str = "The linked repository did not take this change. Export the patch instead.";
@@ -654,10 +816,6 @@ pub(super) fn deliver(
     )?;
     let root = PathBuf::from(root);
     let wanted = format!("refs/heads/{branch}");
-    let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
-        .space(&dir)
-        .env(COPY)
-        .line()?;
     let date = format!("{at} +0000");
     // The copy borrows the source's objects for these two commands only.
     let borrow = [
@@ -667,17 +825,24 @@ pub(super) fn deliver(
         ("GIT_AUTHOR_DATE", date.as_str()),
         ("GIT_COMMITTER_DATE", date.as_str()),
     ];
-    let made = commit(
-        &Call::new(&["commit-tree", &tree, "-p", &space.base, "-F", "-"])
-            .source(&root)
+    let mut made = space.base.clone();
+    for (head, message) in commits {
+        let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
             .space(&dir)
-            .env(&borrow)
-            .input(message.as_bytes())
-            .line()
-            .map_err(
-                |_| "The linked repository no longer holds the commit this run started from.",
-            )?,
-    )?;
+            .env(COPY)
+            .line()?;
+        made = commit(
+            &Call::new(&["commit-tree", &tree, "-p", &made, "-F", "-"])
+                .source(&root)
+                .space(&dir)
+                .env(&borrow)
+                .input(message.as_bytes())
+                .line()
+                .map_err(
+                    |_| "The linked repository no longer holds the commit this run started from.",
+                )?,
+        )?;
+    }
     let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &wanted])
         .source(&root)
         .env(SOURCE)
