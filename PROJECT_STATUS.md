@@ -15,7 +15,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 9](https://github.com
 |---|---|
 | Rust tests | Worker 145, desktop 65, 0 failed |
 | Clippy with warnings denied, rustfmt | Clean for both |
-| `verify_phase_two.py`, every group, on the final package | SUITE5 |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
 | The real call, by hand on a private message bus | A small listener received the notice. The first try failed because `busctl` took its last value for an option, which is fixed. With no listener, it stays off and says so |
 | Live calls | None |
 
