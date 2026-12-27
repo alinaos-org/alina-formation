@@ -172,6 +172,7 @@ impl Panel {
                 Some(Intent::Choose { .. }) => Some("Select"),
                 Some(Intent::ReadResult { .. }) => Some("Read"),
                 Some(Intent::DeliverResult { .. }) => Some("Review"),
+                Some(Intent::LeaveOut { .. }) => Some("Leave out"),
                 Some(Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. }) => {
                     Some("Browse")
                 }

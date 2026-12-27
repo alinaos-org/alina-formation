@@ -4,6 +4,25 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Keep most of a batch, and a Node.js library · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 11](https://github.com/alinaos-org/alina-formation/pull/11) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **One improvement can be left out of finished work and the rest kept.** Formation puts the others together again and runs every check. It asks no model, and if the rest does not pass, everything stays as it was. It works in the run window, headless, and from a private voice or glasses session. [How](docs/49-development-workbench.md#leave-one-improvement-out), [rules](docs/adr/083-shifts.md#leaving-one-out-added-2026-12-27).
+* **Formation made four improvements to ipaddr.js,** a JavaScript library, in under 4 minutes with 18 requests. ALINA judged all four right. [What it found](docs/49-development-workbench.md#shifts-live), [record](docs/benchmarks/2026-12-27/live-node-library.json).
+* **A result's card numbers its improvements as the window does.** It used to skip those left out, so the numbers could differ.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 147, desktop 65, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
+| The seven improvements of both live trials, each taken out in turn | By hand, with the same Git steps. All seven separated without a conflict. The tests of ipaddr.js then passed without improvement 1, 3 or 4. Without 2, four tests failed, because 3 builds on it. Formation would have kept all four there |
+| ipaddr.js against Python on 60,000 made-up IPv6 texts | 3,840 valid addresses rejected before, 0 after. No result changed to a wrong one |
+| Live usage | Sonnet 5.6: 14 requests, 178,185 input, 20,300 cached and 22,807 output tokens. Haiku 5.5: 4 requests, 27,683, 9,012 and 9,304. Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** Formation itself has left an improvement out only of synthetic work so far. The cyclopts tests were not run again without each fix. The published ipaddr.js has no tests, so ALINA added three small ones. Its authors have not seen the changes.
+
 ## A real Python library, and what it showed · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 10](https://github.com/alinaos-org/alina-formation/pull/10) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -75,7 +94,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 7](https://github.com
 | Published NumPy 2.5.4 wheel, by hand | A check that solves a small system of equations passes. The same check failed on the version before with `libstdc++.so.6: cannot open shared object file` |
 | Live calls | None. A model would not have shown more |
 
-**Not done.** Only NumPy was tried among real packages. Compiled Node.js packages are not covered.
+**Not done.** Only NumPy was tried among real packages.
 
 ## New goals from voice and glasses · 2026-12-27
 

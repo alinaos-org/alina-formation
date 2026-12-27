@@ -132,6 +132,16 @@ impl Session {
             Intent::DeliverResult { number } => {
                 Item::Run(runs::Control::numbered(runs::Kind::Deliver, number))
             }
+            Intent::LeaveOut {
+                improvement,
+                result,
+            } => {
+                let kind = runs::Kind::Leave(improvement);
+                Item::Run(match result {
+                    Some(number) => runs::Control::numbered(kind, number),
+                    None => runs::Control::new(kind),
+                })
+            }
             Intent::Results { page } => Item::Results { page },
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },

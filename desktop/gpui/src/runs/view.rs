@@ -88,7 +88,10 @@ fn reasons(run: &wb::RunView) -> Option<Stateful<Div>> {
 }
 
 /// The parts of a split goal, each with where it stands.
-fn portions(run: &wb::RunView) -> Div {
+fn portions(
+    run: &wb::RunView,
+    mut also: impl FnMut(usize, &wb::Portion) -> Option<gpui::AnyElement>,
+) -> Div {
     let shift = run.policy.shift.is_some();
     let (title, one, about) = if shift {
         (
@@ -115,7 +118,7 @@ fn portions(run: &wb::RunView) -> Div {
             _ => ("Not started", MUTED),
         };
         let tries = match p.failed.len() {
-            _ if !p.left.is_empty() => p.left.clone(),
+            _ if !p.left.is_empty() => format!(" {}", p.left),
             0 => String::new(),
             1 => " One earlier run did not stand.".into(),
             n => format!(" {n} earlier runs did not stand."),
@@ -128,7 +131,11 @@ fn portions(run: &wb::RunView) -> Div {
         let what = if p.why.is_empty() {
             what
         } else {
-            format!("Why: {}. {what}", p.why.trim_end_matches('.'))
+            format!(
+                "Why: {}. {}",
+                p.why.trim_end_matches('.'),
+                what.trim_start()
+            )
         };
         list = list.child(
             spoken(
@@ -155,6 +162,9 @@ fn portions(run: &wb::RunView) -> Div {
             )
             .role(Role::ListItem),
         );
+        if let Some(more) = also(i, p) {
+            list = list.child(more);
+        }
     }
     list
 }
@@ -609,7 +619,63 @@ impl Panel {
             ));
         }
         if !run.parts.is_empty() && !offer.parts {
-            body = body.child(portions(run));
+            body = body.child(portions(run, |i, p| {
+                (offer.leave && p.done).then(|| {
+                    let out = self.leaving.contains(&(i as u32 + 1));
+                    let key = if i < 9 {
+                        format!("   Ctrl {}", i + 1)
+                    } else {
+                        String::new()
+                    };
+                    row()
+                        .pb_1()
+                        .pl(px(35.))
+                        .child(
+                            button(
+                                cx,
+                                gpui::SharedString::from(format!("leave-{i}")),
+                                if out {
+                                    format!("Keep it after all{key}")
+                                } else {
+                                    format!("Leave it out{key}")
+                                },
+                                Tap::Leave(i),
+                                false,
+                            )
+                            .aria_label(if out {
+                                format!("Keep improvement {} after all", i + 1)
+                            } else {
+                                format!("Leave out improvement {}", i + 1)
+                            }),
+                        )
+                        .into_any_element()
+                })
+            }));
+            if offer.leave && !self.leaving.is_empty() {
+                let which: Vec<String> = self.leaving.iter().map(u32::to_string).collect();
+                let which = which.join(" and ");
+                let said = format!(
+                    "Leave out improvement {which}? Formation puts the others together again and runs every check on them. It asks no model. If they do not pass, everything stays as it is. If they do, this cannot be taken back. Esc keeps them all."
+                );
+                body = body
+                    .child(spoken(
+                        div().child(label(&said, 14., WARN)),
+                        "runs-leave-warning",
+                        said.clone(),
+                    ))
+                    .child(
+                        row().child(
+                            button(
+                                cx,
+                                "confirm-leave",
+                                format!("Leave out {which}   Ctrl Shift X"),
+                                Tap::ConfirmLeave,
+                                true,
+                            )
+                            .aria_keyshortcuts("Control+Shift+X"),
+                        ),
+                    );
+            }
         }
         if offer.parts {
             body = body.child(self.parts_card(run, window, cx));
@@ -914,7 +980,7 @@ impl Panel {
         let done = run.parts.iter().filter(|p| p.done).count();
         let mut body = col().gap_3();
         if !first {
-            body = body.child(portions(run));
+            body = body.child(portions(run, |_, _| None));
             if !self.changing {
                 return body.child(
                     row().child(
@@ -932,7 +998,7 @@ impl Panel {
         }
         let shift = run.policy.shift.is_some();
         if first && run.parts.iter().any(settled) {
-            body = body.child(portions(run));
+            body = body.child(portions(run, |_, _| None));
         }
         let said = if first && shift {
             "Formation proposes these improvements, one on each line. Change or remove any of them. Nothing is written until you start them, and starting them asks no model."

@@ -76,6 +76,23 @@ fn recognize(text: String) -> Answer<Intent> {
             if let Some(s) = result {
                 return Ok(DeliverResult { number: number(s)? });
             }
+            // "leave out improvement 2 of result 1", or "leave improvement 2 out".
+            let leave = command.strip_prefix("leave ").and_then(|s| {
+                let (s, result) = match s.split_once(" of result ") {
+                    Some((s, result)) => (s, Some(result)),
+                    None => (s, None),
+                };
+                let one = s
+                    .strip_prefix("out improvement ")
+                    .or_else(|| s.strip_prefix("improvement ")?.strip_suffix(" out"))?;
+                Some((one, result))
+            });
+            if let Some((one, result)) = leave {
+                return Ok(LeaveOut {
+                    improvement: number(one)?,
+                    result: result.map(number).transpose()?,
+                });
+            }
             if let Some(s) = command.strip_prefix("read goal ") {
                 return Ok(GoalAt { number: number(s)? });
             }
@@ -178,6 +195,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | ResumeRun
         | DeliverRun
         | DeliverResult { .. }
+        | LeaveOut { .. }
         | ApproveParts
         | RepeatNow
         | StartWork { .. }
@@ -197,7 +215,11 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | Choose { number: 0 }
         | GoalAt { number: 0 }
         | ReadResult { number: 0 }
-        | DeliverResult { number: 0 } => {
+        | DeliverResult { number: 0 }
+        | LeaveOut { improvement: 0, .. }
+        | LeaveOut {
+            result: Some(0), ..
+        } => {
             return Err(Reason::Missing);
         }
         Add { outcome, verify } => {
@@ -287,6 +309,20 @@ mod tests {
                 Intent::DeliverResult { number: 2 },
             ),
             ("deliver result one", Intent::DeliverResult { number: 1 }),
+            (
+                "Leave out improvement two.",
+                Intent::LeaveOut {
+                    improvement: 2,
+                    result: None,
+                },
+            ),
+            (
+                "leave improvement 3 out of result one",
+                Intent::LeaveOut {
+                    improvement: 3,
+                    result: Some(1),
+                },
+            ),
             ("Queue status?", Intent::QueueStatus),
             ("stop the queue", Intent::StopQueue),
             ("Start the repeated work.", Intent::RepeatNow),
@@ -354,6 +390,14 @@ mod tests {
             (Intent::ReadResult { number: 1 }, Inspect, true),
             (Intent::DeliverResult { number: 1 }, Goals, false),
             (Intent::DeliverResult { number: 1 }, Projects, true),
+            (
+                Intent::LeaveOut {
+                    improvement: 1,
+                    result: None,
+                },
+                Goals,
+                false,
+            ),
             (Intent::ApproveParts, Goals, false),
             (Intent::ApproveParts, Projects, true),
             (Intent::QueueStatus, Inspect, true),

@@ -79,11 +79,27 @@ def run():
         ("recorded: planner", survey()),
     ]
     made = [("recorded: builder", ANSWERS["change-triple"]), ("recorded: reviewer", ACCEPT)]
+    more = [("recorded: builder", ANSWERS["change-quadruple"]), ("recorded: reviewer", ACCEPT)]
+    two = [
+        ("recorded: scout", fx.EVIDENCE),
+        ("recorded: planner", survey("triple", "quadruple")),
+        ("recorded: scout", fx.EVIDENCE),
+        ("recorded: planner", survey()),
+    ]
+    both = {**fx.scripted(*two), "parts": [piece("triple", *made), piece("quadruple", *more)]}
+    fx.ask(
+        worker,
+        action="begin",
+        project=project,
+        goal="Finished before.",
+        policy={"shift": {"most": 4, "minutes": 0}, "consults": 40, "rehearse": True, "preapproved": True},
+        script=both,
+    )
     script = home / "replies.json"
     script.write_text(json.dumps({**fx.scripted(*looks), "parts": [piece("triple", *made), piece("half", *broken)]}))
 
     def latest():
-        [brief] = fx.ask(worker, action="runs", project=project)["runs"]
+        brief = fx.ask(worker, action="runs", project=project)["runs"][0]
         return fx.ask(worker, action="run", run=brief["id"])
 
     addr, bus = accessibility_bus()
@@ -125,6 +141,33 @@ def run():
 
             def shifted(key):
                 p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", key, "-m", "shift", "-m", "ctrl")
+
+            # One improvement of finished work can go while the rest stays. It
+            # takes two keys, and nothing changes when the rest needs it.
+            said("Open run 1. Finished before. Verified.")
+            p.shortcut("1")
+            said("It made 2 improvements.")
+            said("Leave out improvement 1")
+            shifted("x")
+            p.shortcut("1")
+            said("Leave out improvement 1? Formation puts the others together again")
+            p.shortcut("2")
+            said("At least one improvement has to stay.")
+            shifted("x")
+            said("Improvement 2 changes the same lines as improvement 1")
+            p.shortcut("2")
+            said("Leave out improvement 2?")
+            p.press("Escape")
+            said("Every improvement stays.")
+            p.shortcut("2")
+            shot("leave")
+            shifted("x")
+            wait(lambda: [q["done"] for q in latest()["parts"]] == [True, False] and latest()["state"] == "verified", "the rest to pass")
+            said("It made 1 improvement and left out 1.")
+            said("Left out. Why: The calculator cannot quadruple a number. Add quadruple. You left it out of the finished work.")
+            shot("left")
+            p.press("Escape")
+            finished = latest()["id"]
 
             # Finding the work is a choice. The window says what it may do.
             said("Find the work itself: off   Ctrl F")

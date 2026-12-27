@@ -896,6 +896,148 @@ fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
     Ok(true)
 }
 
+/// How a line ends when an improvement could not be left out.
+pub(crate) const AS_IT_WAS: &str = "The finished work is as it was.";
+
+/// Take improvements out of a finished shift and check the others again.
+pub(super) fn leave_out(
+    db: &mut Connection,
+    id: &str,
+    numbers: &[u32],
+    confirmed: bool,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    if !confirmed {
+        return Err("Confirm leaving that out. The other improvements are checked again.".into());
+    }
+    {
+        let space = cycle::load(db, id)?.space;
+        let Some(_driver) = cycle::take(&space)? else {
+            return Err(BUSY.into());
+        };
+        let mut run = cycle::load(db, id)?;
+        if run.policy.shift.is_none() {
+            return Err(
+                "Only an improvement that Formation found by itself can be left out.".into(),
+            );
+        }
+        if run.memo.delivered.is_some() {
+            return Err("This change is already on a branch of the linked repository.".into());
+        }
+        let (RunState::Verified, Some(kept)) = (run.state, &run.memo.kept) else {
+            return Err("Improvements can be left out once the work is finished.".into());
+        };
+        let out = |i: usize| numbers.contains(&(i as u32 + 1));
+        let done = |i: usize| run.memo.portions.get(i).is_some_and(Piece::done);
+        if numbers.is_empty() || !numbers.iter().all(|n| *n > 0 && done(*n as usize - 1)) {
+            return Err("Name improvements that are in the result, by number.".into());
+        }
+        let stays: Vec<usize> = (0..run.memo.portions.len())
+            .filter(|i| done(*i) && !out(*i))
+            .collect();
+        if stays.is_empty() {
+            return Err("Nothing would be left. Remove the run instead.".into());
+        }
+        if runner::grant(db, run.project)?.is_none() {
+            return Err(cycle::NO_GRANT.into());
+        }
+        // An earlier try may have been lost on its way.
+        let origin = space::rollback(db, &run.space, &kept.head.clone())?.origin;
+        let mut steps = vec![];
+        let mut before = origin;
+        for (i, piece) in run
+            .memo
+            .portions
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.done())
+        {
+            steps.push(space::Step {
+                number: i as u32 + 1,
+                from: std::mem::replace(&mut before, piece.head.clone()),
+                to: piece.head.clone(),
+                summary: piece.summary.clone(),
+                keep: !out(i),
+            });
+        }
+        let heads = match space::without(db, &run.space, &steps) {
+            Ok(heads) => heads,
+            Err(e) => {
+                // A session that asked reads this in the run's status.
+                let why = e.to_string();
+                if why.ends_with(AS_IT_WAS) {
+                    cycle::save(db, &mut run, Some((Stage::Prepare, &why)), emit)?;
+                }
+                return Err(e);
+            }
+        };
+        let undo = cycle::Undo {
+            memo: serde_json::from_str(&serde_json::to_string(&run.memo)?)?,
+            attempt: run.attempt,
+        };
+        let _ = std::fs::remove_file(cycle::halt_file(&run.space)?);
+        let memo = &mut run.memo;
+        for (i, piece) in memo.portions.iter_mut().enumerate() {
+            if out(i) && piece.done() {
+                piece.head.clear();
+                piece.left = "You left it out of the finished work.".into();
+            }
+        }
+        for (i, head) in stays.into_iter().zip(heads) {
+            memo.portions[i].head = head;
+        }
+        memo.undo = Some(Box::new(undo));
+        memo.kept = None;
+        memo.together = false;
+        memo.approved = true;
+        // Nothing more is looked for, whatever limits are left.
+        memo.dry = true;
+        memo.ask = None;
+        run.state = RunState::Working;
+        run.stage = Stage::Propose;
+        let mut said: Vec<String> = numbers.iter().map(u32::to_string).collect();
+        said.sort();
+        said.dedup();
+        let note = format!(
+            "The owner left out improvement {}. Checking the others again.",
+            said.join(" and ")
+        );
+        cycle::save(db, &mut run, Some((Stage::Prepare, &note)), emit)?;
+    }
+    cycle::drive(db, id, emit)?;
+    let view = cycle::view(db, id)?;
+    let back = |n: &u32| view.parts.get(*n as usize - 1).is_some_and(|p| p.done);
+    if view.state == RunState::Verified && numbers.iter().any(back) {
+        let why = view.journal.last().map(|j| j.summary.clone());
+        return Err(why.unwrap_or_default().into());
+    }
+    Ok(view)
+}
+
+/// The rest did not pass without what was left out, so the finished work
+/// comes back as it was.
+pub(super) fn put_back(
+    db: &mut Connection,
+    run: &mut Run,
+    undo: cycle::Undo,
+    failed: usize,
+) -> Result<String> {
+    let head = undo.memo.kept.as_ref().map(|k| k.head.clone());
+    space::rollback(db, &run.space, &head.ok_or("No change was kept.")?)?;
+    run.memo = undo.memo;
+    run.attempt = undo.attempt;
+    run.stage = Stage::Prepare;
+    run.state = RunState::Verified;
+    Ok(format!(
+        "{} not pass without it, so nothing was left out. {AS_IT_WAS}",
+        if failed == 1 {
+            "1 check does".to_owned()
+        } else {
+            format!("{failed} checks do")
+        }
+    ))
+}
+
 /// One checkpoint and commit message for each part that joined.
 pub(super) fn commits(run: &Run) -> Vec<(String, String)> {
     let shift = run.policy.shift.is_some();

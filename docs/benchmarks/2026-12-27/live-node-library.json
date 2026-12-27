@@ -1,0 +1,1459 @@
+{
+ "schema": "formation.live-shifts/1",
+ "label": "live",
+ "date_local": "2026-12-27",
+ "route": "Claude Code subscription",
+ "models": {
+  "proposer": "claude-sonnet-5-6",
+  "reviewer": "claude-haiku-5-5"
+ },
+ "notes": [
+  "ipaddr.js 1.9.1 was copied from this computer's own Nix store. The published package has no tests, so ALINA added three small ones and vitest 5 with its compiled parts. The shift was only told to find and fix what matters most."
+ ],
+ "judged_by_hand": {
+  "by": "ALINA",
+  "method": "60,000 made-up IPv6 texts, half of them valid, compared with Python's ipaddress module before and after",
+  "valid_addresses_rejected": {
+   "before": 3840,
+   "after": 0
+  },
+  "distinct_texts_whose_result_changed": 3597,
+  "changed_to_a_wrong_result": 0,
+  "unchanged_differences": "The library accepts a :: that stands for no group, which Python refuses. Python writes IPv4-mapped addresses in another style.",
+  "each_other_improvement_tried_before_and_after": true,
+  "each_left_out_in_turn": {
+   "method": "The Git steps that Formation uses, by hand, then the library's tests outside the sandbox",
+   "tests_passed": {
+    "all kept": "212 of 212",
+    "without 1": "188 of 188",
+    "without 2": "194 of 198",
+    "without 3": "190 of 190",
+    "without 4": "63 of 63"
+   },
+   "reason": "Improvement 3 builds on improvement 2."
+  }
+ },
+ "usage": {
+  "claude-sonnet-5-6": {
+   "requests": 14,
+   "input_tokens": 178185,
+   "cached_tokens": 20300,
+   "output_tokens": 22807
+  },
+  "claude-haiku-5-5": {
+   "requests": 4,
+   "input_tokens": 27683,
+   "cached_tokens": 9012,
+   "output_tokens": 9304
+  }
+ },
+ "runs": [
+  {
+   "project": "ipaddr.js",
+   "requests": 18,
+   "schema": "formation.live-run/1",
+   "label": "live",
+   "date_local": "2026-12-27",
+   "worker": "5360c0hbgq3i4y3rrng03lxga1h571yl-formation-local-0.1.0",
+   "runner_digest": "3cd4c0d2ee11191d5562c2fd7ac18ad04e009beac2e2155f129cc3c7d61a97d3",
+   "base_commit": "c9869b0a889273eba32f8372d2f1e09d18c9b037",
+   "goal": "Find and fix what matters most in this project.",
+   "state": "verified",
+   "stage": "prepare",
+   "simulated": false,
+   "ended": "The run finished.",
+   "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "claude-haiku-5-5"
+   },
+   "routes": [
+    "claude"
+   ],
+   "accounts": [
+    {
+     "provider": "anthropic",
+     "monthly": "0.00",
+     "spent": "0.00",
+     "held": "0.00",
+     "requests": 0
+    },
+    {
+     "provider": "openai",
+     "monthly": "0.00",
+     "spent": "0.00",
+     "held": "0.00",
+     "requests": 0
+    }
+   ],
+   "requests_admitted": {
+    "claude_code": 18
+   },
+   "clients_paused_by_a_warning": [],
+   "parts_approved_by_this_script": [],
+   "parts": [
+    {
+     "part": "In lib/ipaddr.js, ipaddr.IPv4.parser reads an uppercase 0X prefix as hex and rejects leading-zero parts with non-octal digits (08, 019), so isValid returns false and parse throws an ipaddr: error, while valid decimal, octal and 0x forms still parse as before.",
+     "why": "parseIntAuto sends these to parseInt(string, 8), so 0XC0.168.1.1 parses as 0.168.1.1 and 08.8.8.8 as 0.8.8.8, silently giving the wrong address, which can defeat range checks.",
+     "left_out": "",
+     "joined": true,
+     "goal": "In lib/ipaddr.js, ipaddr.IPv4.parser reads an uppercase 0X prefix as hex and rejects leading-zero parts with non-octal digits (08, 019), so isValid returns false and parse throws an ipaddr: error, while valid decimal, octal and 0x forms still parse as before.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 2919,
+       "cached_tokens": 1450,
+       "output_tokens": 151,
+       "millis": 2203
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 18167,
+       "cached_tokens": 1450,
+       "output_tokens": 2149,
+       "millis": 13314
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 19211,
+       "cached_tokens": 1450,
+       "output_tokens": 1154,
+       "millis": 8710
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 6810,
+       "cached_tokens": 2253,
+       "output_tokens": 3675,
+       "millis": 17421
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "The test suite passes, including new tests showing that IPv4 reads an uppercase 0X prefix as hex, rejects leading-zero parts with non-octal digits through isValid and parse, and still parses valid decimal, octal and 0x forms as before.",
+      "expect": [
+       {
+        "check": "node-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "test/ipv4-radix.test.js",
+        "text": "import { describe, expect, test } from \"vitest\";\nimport ipaddr from \"../lib/ipaddr.js\";\n\ndescribe(\"IPv4 uppercase 0X prefix\", () => {\n  test.each([\n    [\"0XC0.168.1.1\", \"192.168.1.1\"],\n    [\"0XC0.0XA8.0X01.0X0A\", \"192.168.1.10\"],\n    [\"10.0.0.0Xff\", \"10.0.0.255\"],\n    [\"0XC0A80101\", \"192.168.1.1\"],\n  ])(\"reads %s as hex\", (input, expected) => {\n    expect(ipaddr.IPv4.isValid(input)).toBe(true);\n    expect(ipaddr.IPv4.parse(input).toString()).toBe(expected);\n  });\n});\n\ndescribe(\"IPv4 leading-zero parts with non-octal digits\", () => {\n  test.each([\n    \"08.8.8.8\",\n    \"8.08.8.8\",\n    \"8.8.09.8\",\n    \"8.8.8.019\",\n    \"019.0.0.1\",\n    \"0108.0.0.1\",\n    \"08\",\n    \"019\",\n  ])(\"rejects %s\", (input) => {\n    expect(ipaddr.IPv4.isValid(input)).toBe(false);\n    expect(ipaddr.isValid(input)).toBe(false);\n    expect(() => ipaddr.IPv4.parse(input)).toThrow(/^ipaddr:/);\n    expect(() => ipaddr.parse(input)).toThrow(/^ipaddr:/);\n  });\n});\n\ndescribe(\"IPv4 forms that stay valid\", () => {\n  test.each([\n    [\"192.168.1.1\", \"192.168.1.1\"],\n    [\"8.8.8.8\", \"8.8.8.8\"],\n    [\"109.108.90.80\", \"109.108.90.80\"],\n    [\"0.0.0.0\", \"0.0.0.0\"],\n    [\"00.00.00.00\", \"0.0.0.0\"],\n    [\"010.0.0.1\", \"8.0.0.1\"],\n    [\"0300.0250.01.01\", \"192.168.1.1\"],\n    [\"0xc0.168.1.1\", \"192.168.1.1\"],\n    [\"0x0a.0x08.0x09.0x19\", \"10.8.9.25\"],\n    [\"3232235777\", \"192.168.1.1\"],\n    [\"030052000401\", \"192.168.1.1\"],\n    [\"0xc0a80101\", \"192.168.1.1\"],\n  ])(\"parses %s\", (input, expected) => {\n    expect(ipaddr.IPv4.isValid(input)).toBe(true);\n    expect(ipaddr.IPv4.parse(input).toString()).toBe(expected);\n  });\n});\n"
+       }
+      ],
+      "protect": [
+       "test/basic.test.js",
+       "package.json"
+      ]
+     },
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 630,
+       "after_millis": 623,
+       "before_result": 2,
+       "after_result": 3
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "IPv4 parser now reads the 0X prefix as hex and returns null for leading-zero parts containing 8 or 9.",
+       "checkpoint": "ea6d1392edd639391529c42513933e71c285333a",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "node-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 630,
+         "after_millis": 623,
+         "before_result": 2,
+         "after_result": 3
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The new pre-check rejects any dot-delimited part with a leading zero followed by 8 or 9, so 08 and 019 forms are rejected instead of being silently misread as octal.",
+        "Excluding uppercase X from the octal branch lets parseInt read 0X prefixes as hex, matching the existing lowercase 0x behavior.",
+        "The leading-zero regex requires only digits between the zero and an 8 or 9, so 0x-prefixed parts such as 0x08 and 0x09 are not caught and stay valid.",
+        "Decimal and octal forms such as 0.0.0.0, 00.00.00.00, 010.0.0.1 and 0300.0250.01.01 do not match the new rejection and keep their previous results.",
+        "The recorded results show node-tests moving from failed to passed, and the protected files test/basic.test.js and package.json are not modified.",
+        "The pre-check runs on the whole input string before the four-octet match, so it also applies to any IPv6 input passed through this parser, but only where a rejected leading-zero 8 or 9 appears.",
+        "The diff stays within lib/ipaddr.js and the new test file, and it does not touch the IPv6 or subnet items reserved for later parts.",
+        "Not verified here: the full test suite beyond node-tests, and whether IPv6 dotted-quad tails reach this parser and are affected by the new rejection."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798411543
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798411543
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798411543
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 4 files as evidence.",
+       "at": 1798411545
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798411545
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 585a00fcbfdd.",
+       "at": 1798411558
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check node-tests failed.",
+       "at": 1798411559
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798411559
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798411559
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798411559
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798411568
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798411568
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check node-tests passed.",
+       "at": 1798411569
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798411569
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798411569
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+       "at": 1798411569
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798411586
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798411586
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798411586
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest 3a5a12d93f97.",
+       "at": 1798411586
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798411586
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "lib/ipaddr.js"
+      },
+      {
+       "status": "A",
+       "path": "test/ipv4-radix.test.js"
+      }
+     ]
+    },
+    {
+     "part": "In lib/ipaddr.js, ipaddr.IPv6.parser accepts a dotted-quad tail directly after '::', so ::10.2.3.4, 64:ff9b::192.0.2.1 and 2001:db8::1.2.3.4 parse to the correct eight parts, with or without a zone index.",
+     "why": "The transitional branch strips the last colon of match[1] even when it is part of '::', which destroys the zero compression and makes these valid addresses rejected.",
+     "left_out": "",
+     "joined": true,
+     "goal": "In lib/ipaddr.js, ipaddr.IPv6.parser accepts a dotted-quad tail directly after '::', so ::10.2.3.4, 64:ff9b::192.0.2.1 and 2001:db8::1.2.3.4 parse to the correct eight parts, with or without a zone index.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 2902,
+       "cached_tokens": 1450,
+       "output_tokens": 58,
+       "millis": 1501
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 15504,
+       "cached_tokens": 1450,
+       "output_tokens": 2599,
+       "millis": 15921
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 16504,
+       "cached_tokens": 1450,
+       "output_tokens": 2029,
+       "millis": 13217
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 6711,
+       "cached_tokens": 2253,
+       "output_tokens": 1979,
+       "millis": 9865
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "IPv6 addresses with a dotted-quad tail, including one directly after '::', parse to the correct eight parts with or without a zone index, and the existing tests still pass.",
+      "expect": [
+       {
+        "check": "node-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "test/ipv6-transitional.test.js",
+        "text": "import { describe, expect, test } from \"vitest\";\nimport ipaddr from \"../lib/ipaddr.js\";\n\nconst compressed = [\n  [\"::10.2.3.4\", [0, 0, 0, 0, 0, 0, 0x0a02, 0x0304]],\n  [\"64:ff9b::192.0.2.1\", [0x64, 0xff9b, 0, 0, 0, 0, 0xc000, 0x0201]],\n  [\"2001:db8::1.2.3.4\", [0x2001, 0xdb8, 0, 0, 0, 0, 0x0102, 0x0304]],\n  [\"1::255.255.255.255\", [1, 0, 0, 0, 0, 0, 0xffff, 0xffff]],\n  [\"1:2:3:4:5::1.2.3.4\", [1, 2, 3, 4, 5, 0, 0x0102, 0x0304]],\n];\n\nconst alreadyAccepted = [\n  [\"::ffff:192.168.1.10\", [0, 0, 0, 0, 0, 0xffff, 0xc0a8, 0x010a]],\n  [\"2001:db8::1:1.2.3.4\", [0x2001, 0xdb8, 0, 0, 0, 1, 0x0102, 0x0304]],\n  [\"1:2:3:4:5:6:1.2.3.4\", [1, 2, 3, 4, 5, 6, 0x0102, 0x0304]],\n];\n\nfunction check(text, parts, zoneId) {\n  const parsed = ipaddr.IPv6.parser(text);\n  expect(parsed).not.toBeNull();\n  expect(parsed.parts).toEqual(parts);\n  expect(parsed.zoneId).toBe(zoneId);\n  expect(ipaddr.IPv6.isIPv6(text)).toBe(true);\n  expect(ipaddr.IPv6.isValid(text)).toBe(true);\n  expect(ipaddr.IPv6.parse(text).parts).toEqual(parts);\n}\n\ndescribe(\"dotted-quad tail directly after '::'\", () => {\n  test.each(compressed)(\"parses %s\", (text, parts) => {\n    check(text, parts, undefined);\n  });\n\n  test.each(compressed)(\"parses %s with a zone index\", (text, parts) => {\n    check(text + \"%eth0\", parts, \"eth0\");\n  });\n});\n\ndescribe(\"other dotted-quad forms\", () => {\n  test.each(alreadyAccepted)(\"still parses %s\", (text, parts) => {\n    check(text, parts, undefined);\n    check(text + \"%eth0\", parts, \"eth0\");\n  });\n\n  test(\"still rejects an octet above 255\", () => {\n    expect(ipaddr.IPv6.isValid(\"::ffff:256.0.0.1\")).toBe(false);\n  });\n});\n"
+       }
+      ],
+      "protect": [
+       "test/basic.test.js"
+      ]
+     },
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 635,
+       "after_millis": 1484,
+       "before_result": 4,
+       "after_result": 5
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Keep a trailing '::' intact before a dotted-quad tail in IPv6.parser, and return null instead of throwing if that prefix fails to expand.",
+       "checkpoint": "41fe0fd557577e0cbdfac9bafc31dd3ee83d856e",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "node-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 635,
+         "after_millis": 1484,
+         "before_result": 4,
+         "after_result": 5
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The regex replacement strips the trailing colon only when a non-colon character precedes it, so '::' stays intact and '::10.2.3.4' and '64:ff9b::192.0.2.1' now expand to the correct eight parts.",
+        "For existing forms such as '::ffff:192.168.1.10' and '1:2:3:4:5:6:1.2.3.4', the single trailing colon is still removed, so their results are unchanged.",
+        "The only behavior change is for prefixes ending in '::', which previously kept one colon and failed to expand; no input that parsed correctly before is affected.",
+        "The added null guard 'addr && addr.parts' prevents a TypeError when expansion fails, which is a small defensive change beyond the bare fix but stays within this item.",
+        "The new test expectations were checked by hand: each compressed example yields exactly eight 16-bit parts, and the zone-index variants reuse the same parts with zoneId 'eth0'.",
+        "The patch leaves the IPv4 parser, the '2001:db8::1:1.2.3.4' form and the octet-above-255 rejection untouched, and the new test asserts that rejection still holds.",
+        "The reported node-tests result moved from failed before to passed after, and no 'beside' or 'added' checks were supplied, so no regression signal is present.",
+        "test/basic.test.js is listed as protected and the patch does not modify it."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798411586
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798411586
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798411586
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 4 files as evidence.",
+       "at": 1798411588
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798411588
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest eafa799d4b66.",
+       "at": 1798411604
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check node-tests failed.",
+       "at": 1798411605
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798411605
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798411605
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798411605
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798411618
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798411618
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check node-tests passed.",
+       "at": 1798411620
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798411620
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798411620
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+       "at": 1798411620
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798411629
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798411629
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798411629
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest 7d99ceefcc34.",
+       "at": 1798411629
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798411629
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "lib/ipaddr.js"
+      },
+      {
+       "status": "A",
+       "path": "test/ipv6-transitional.test.js"
+      }
+     ]
+    },
+    {
+     "part": "In lib/ipaddr.js, ipaddr.IPv6.parse throws an Error starting 'ipaddr:' for unparseable text, and ipaddr.IPv6.parser and isIPv6 return null and false, without throwing, for a dotted-quad address containing two '::' such as a::b::1.2.3.4.",
+     "why": "parse reads addr.parts when the parser returned null, and the transitional branch reads it when expandIPv6 returned null, so callers get an unrelated TypeError.",
+     "left_out": "",
+     "joined": true,
+     "goal": "In lib/ipaddr.js, ipaddr.IPv6.parse throws an Error starting 'ipaddr:' for unparseable text, and ipaddr.IPv6.parser and isIPv6 return null and false, without throwing, for a dotted-quad address containing two '::' such as a::b::1.2.3.4.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 2922,
+       "cached_tokens": 1450,
+       "output_tokens": 73,
+       "millis": 1601
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 16653,
+       "cached_tokens": 1450,
+       "output_tokens": 2299,
+       "millis": 14416
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 17233,
+       "cached_tokens": 1450,
+       "output_tokens": 1206,
+       "millis": 8208
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 5709,
+       "cached_tokens": 2253,
+       "output_tokens": 1568,
+       "millis": 7911
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "ipaddr.IPv6.parse (and so IPv6.parseCIDR) throws an Error starting 'ipaddr:' for unparseable text, while IPv6.parser and isIPv6 return null and false without throwing for dotted-quad addresses with two '::', and the existing tests still pass.",
+      "expect": [
+       {
+        "check": "node-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "test/ipv6-unparseable.test.js",
+        "text": "import { describe, expect, test } from \"vitest\";\nimport ipaddr from \"../lib/ipaddr.js\";\n\nconst doubleCompressedQuad = [\n  \"a::b::1.2.3.4\",\n  \"a::b::1.2.3.4%eth0\",\n  \"::a::1.2.3.4\",\n  \"1::2::3.4.5.6\",\n];\n\nconst unparseable = [\n  ...doubleCompressedQuad,\n  \"not an address\",\n  \"1.2.3.4\",\n  \"a::b::c\",\n  \"1:2:3:4:5:6:7:8:9:10\",\n  \"::ffff:256.0.0.1\",\n];\n\ndescribe(\"unparseable IPv6 text\", () => {\n  test.each(unparseable)(\"parse throws an ipaddr: error for %s\", (text) => {\n    expect(() => ipaddr.IPv6.parse(text)).toThrow(/^ipaddr:/);\n  });\n\n  test.each(unparseable)(\"parseCIDR throws an ipaddr: error for %s\", (text) => {\n    expect(() => ipaddr.IPv6.parseCIDR(text + \"/64\")).toThrow(/^ipaddr:/);\n  });\n\n  test.each(doubleCompressedQuad)(\"parser and isIPv6 reject %s\", (text) => {\n    expect(ipaddr.IPv6.parser(text)).toBeNull();\n    expect(ipaddr.IPv6.isIPv6(text)).toBe(false);\n    expect(ipaddr.IPv6.isValid(text)).toBe(false);\n  });\n});\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 1080,
+       "after_millis": 670,
+       "before_result": 6,
+       "after_result": 7
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "IPv6.parse now throws its ipaddr: error when the parser returns null, instead of a TypeError from reading parts of null.",
+       "checkpoint": "d1174bd2c7f51bef1ee9a6201db2fe6d6b9c2097",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "node-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 1080,
+         "after_millis": 670,
+         "before_result": 6,
+         "after_result": 7
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The one-line change in IPv6.parse checks addr === null, which is the value parser returns when it cannot parse the text, so the function now throws the intended 'ipaddr:' error instead of a TypeError from reading addr.parts on null.",
+        "The new test file covers the stated goal: parse and parseCIDR must throw an 'ipaddr:' error for unparseable text, and parser and isIPv6 must return null and false for dotted-quad addresses with two '::'.",
+        "The node-tests check moved from failed before the change to passed after it, and no other checks are reported as worse, so the measured result supports keeping the patch.",
+        "The patch does not touch the transitional branch that reads addr.parts after expandIPv6 returns null, which the goal names as a cause; this is outside this patch's scope but remains open for a later part."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798411630
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798411630
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798411630
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 5 files as evidence.",
+       "at": 1798411631
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798411631
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 1c066b5f0dac.",
+       "at": 1798411646
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check node-tests failed.",
+       "at": 1798411647
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798411647
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798411647
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798411647
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798411655
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798411655
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check node-tests passed.",
+       "at": 1798411656
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798411656
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798411656
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+       "at": 1798411656
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798411664
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798411664
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798411664
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest c3188edadb58.",
+       "at": 1798411664
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798411664
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "lib/ipaddr.js"
+      },
+      {
+       "status": "A",
+       "path": "test/ipv6-unparseable.test.js"
+      }
+     ]
+    },
+    {
+     "part": "In lib/ipaddr.js, add the members lib/ipaddr.js.d.ts already declares: ipaddr.IPv6.subnetMaskFromPrefixLength and broadcastAddressFromCIDR, and a subnetMatch(rangeList, defaultName) method on both IPv4 and IPv6 instances, rejecting invalid prefixes or CIDR text with an ipaddr: error.",
+     "why": "The type definitions promise these methods, so TypeScript code using them compiles and then crashes at run time with 'is not a function'.",
+     "left_out": "",
+     "joined": true,
+     "goal": "In lib/ipaddr.js, add the members lib/ipaddr.js.d.ts already declares: ipaddr.IPv6.subnetMaskFromPrefixLength and broadcastAddressFromCIDR, and a subnetMatch(rangeList, defaultName) method on both IPv4 and IPv6 instances, rejecting invalid prefixes or CIDR text with an ipaddr: error.",
+     "state": "verified",
+     "exchanges": [
+      {
+       "step": 1,
+       "request": "evidence",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 2915,
+       "cached_tokens": 1450,
+       "output_tokens": 190,
+       "millis": 2302
+      },
+      {
+       "step": 2,
+       "request": "criteria",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 20276,
+       "cached_tokens": 1450,
+       "output_tokens": 3380,
+       "millis": 19824
+      },
+      {
+       "step": 3,
+       "request": "change",
+       "by": "Claude Code claude-sonnet-5-6",
+       "served": "claude-sonnet-5-6",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 21781,
+       "cached_tokens": 1450,
+       "output_tokens": 1995,
+       "millis": 11413
+      },
+      {
+       "step": 4,
+       "request": "review",
+       "by": "Claude Code claude-haiku-5-5",
+       "served": "claude-haiku-5-5",
+       "sent": true,
+       "used": true,
+       "answered": true,
+       "input_tokens": 8453,
+       "cached_tokens": 2253,
+       "output_tokens": 2082,
+       "millis": 9210
+      }
+     ],
+     "criteria": {
+      "schema": "formation.criteria/1",
+      "statement": "The new tests and the existing ones pass: IPv6 builds subnet masks and broadcast addresses, throwing ipaddr: errors for invalid prefixes or CIDR text, and IPv4 and IPv6 instances have a subnetMatch(rangeList, defaultName) method.",
+      "expect": [
+       {
+        "check": "node-tests",
+        "before": "fails"
+       }
+      ],
+      "tests": [
+       {
+        "edit": "write",
+        "path": "test/declared-members.test.js",
+        "text": "import { describe, expect, test } from \"vitest\";\nimport ipaddr from \"../lib/ipaddr.js\";\n\nconst prefixes = Array.from({ length: 129 }, (_, prefix) => prefix);\n\nfunction maskBytes(prefix) {\n  return Array.from({ length: 16 }, (_, index) => {\n    const bits = Math.min(8, Math.max(0, prefix - index * 8));\n    return (0xff << (8 - bits)) & 0xff;\n  });\n}\n\ndescribe(\"ipaddr.IPv6.subnetMaskFromPrefixLength\", () => {\n  test.each(prefixes)(\"builds the mask for /%i\", (prefix) => {\n    const mask = ipaddr.IPv6.subnetMaskFromPrefixLength(prefix);\n    expect(mask.kind()).toBe(\"ipv6\");\n    expect(mask.toByteArray()).toEqual(maskBytes(prefix));\n  });\n\n  test.each([-1, 129, NaN])(\"rejects the prefix %s\", (prefix) => {\n    expect(() => ipaddr.IPv6.subnetMaskFromPrefixLength(prefix)).toThrow(/^ipaddr:/);\n  });\n});\n\ndescribe(\"ipaddr.IPv6.broadcastAddressFromCIDR\", () => {\n  test.each([\n    [\"2001:db8::1/64\", \"2001:db8:0:0:ffff:ffff:ffff:ffff\"],\n    [\"2001:db8:abcd:12::1/60\", \"2001:db8:abcd:1f:ffff:ffff:ffff:ffff\"],\n    [\"2001:db8::1/128\", \"2001:db8:0:0:0:0:0:1\"],\n    [\"::/0\", \"ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff\"],\n  ])(\"gives the last address of %s\", (cidr, expected) => {\n    const address = ipaddr.IPv6.broadcastAddressFromCIDR(cidr);\n    expect(address.kind()).toBe(\"ipv6\");\n    expect(address.toNormalizedString()).toBe(expected);\n  });\n\n  test.each([\n    \"\",\n    \"2001:db8::1\",\n    \"2001:db8::1/\",\n    \"2001:db8::1/129\",\n    \"2001:db8::1/-1\",\n    \"not an address/64\",\n    \"10.0.0.1/8\",\n  ])(\"rejects the text '%s'\", (text) => {\n    expect(() => ipaddr.IPv6.broadcastAddressFromCIDR(text)).toThrow(/^ipaddr:/);\n  });\n});\n\ndescribe(\"subnetMatch on an address\", () => {\n  const rangeList = {\n    single: [ipaddr.parse(\"10.0.0.0\"), 8],\n    several: [\n      [ipaddr.parse(\"192.168.0.0\"), 16],\n      [ipaddr.parse(\"172.16.0.0\"), 12],\n    ],\n    six: [ipaddr.parse(\"2001:db8::\"), 32],\n    sixSeveral: [\n      [ipaddr.parse(\"fc00::\"), 7],\n      [ipaddr.parse(\"fe80::\"), 10],\n    ],\n  };\n\n  test.each([\n    [\"10.1.2.3\", \"single\"],\n    [\"172.20.0.1\", \"several\"],\n    [\"2001:db8::1\", \"six\"],\n    [\"fe80::1\", \"sixSeveral\"],\n  ])(\"names the range holding %s\", (text, name) => {\n    expect(ipaddr.parse(text).subnetMatch(rangeList, \"other\")).toBe(name);\n  });\n\n  test.each([\"8.8.8.8\", \"2a00::1\"])(\"falls back to the default name for %s\", (text) => {\n    expect(ipaddr.parse(text).subnetMatch(rangeList, \"other\")).toBe(\"other\");\n    expect(ipaddr.parse(text).subnetMatch(rangeList)).toBe(\"unicast\");\n  });\n});\n"
+       }
+      ]
+     },
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 1027,
+       "after_millis": 638,
+       "before_result": 8,
+       "after_result": 9
+      }
+     ],
+     "attempts": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-sonnet-5-6",
+       "summary": "Add IPv6 subnetMaskFromPrefixLength and broadcastAddressFromCIDR, and a subnetMatch method on IPv4 and IPv6 instances.",
+       "checkpoint": "2b5c9c36f601bf39ed75b8593086d2f0f5bed757",
+       "standing": "verified",
+       "reason": "Every frozen check passes.",
+       "table": [
+        {
+         "check": "node-tests",
+         "expected_before": "fails",
+         "before": "failed",
+         "after": "passed",
+         "before_millis": 1027,
+         "after_millis": 638,
+         "before_result": 8,
+         "after_result": 9
+        }
+       ]
+      }
+     ],
+     "opinions": [
+      {
+       "attempt": 1,
+       "by": "Claude Code claude-haiku-5-5",
+       "verdict": "accept",
+       "findings": [
+        "The patch adds subnetMatch to both IPv4 and IPv6 prototypes by delegating to the existing ipaddr.subnetMatch, which matches the declared signature and the goal.",
+        "ipaddr.IPv6.subnetMaskFromPrefixLength accepts the prefix via parseInt, so inputs such as 64.5 or '64abc' are silently truncated to 64 instead of rejected; the tests do not cover this.",
+        "ipaddr.IPv6.broadcastAddressFromCIDR rethrows every failure from parseCIDR or the mask step as one 'ipaddr:' error, so invalid CIDR text is rejected as the goal requires.",
+        "The mask and broadcast arithmetic is correct for the test vectors; for example 2001:db8:abcd:12::1/60 yields 2001:db8:abcd:1f:ffff:ffff:ffff:ffff.",
+        "The node-tests check moved from failed to passed in the results, and no beside or added checks were reported, so no regression was recorded outside the criteria.",
+        "The new test file covers all 129 prefixes, invalid prefixes, invalid CIDR text, and subnetMatch with the default name, so the tests exercise the new members directly."
+       ]
+      }
+     ],
+     "journal": [
+      {
+       "seq": 1,
+       "stage": "understand",
+       "summary": "Recorded the goal.",
+       "at": 1798411664
+      },
+      {
+       "seq": 2,
+       "stage": "inspect",
+       "summary": "1 of 1 granted check passed on the untouched code.",
+       "at": 1798411664
+      },
+      {
+       "seq": 3,
+       "stage": "evidence",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+       "at": 1798411664
+      },
+      {
+       "seq": 4,
+       "stage": "evidence",
+       "summary": "Read 6 files as evidence.",
+       "at": 1798411667
+      },
+      {
+       "seq": 5,
+       "stage": "criteria",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+       "at": 1798411667
+      },
+      {
+       "seq": 6,
+       "stage": "criteria",
+       "summary": "Froze the acceptance criteria, digest 2648fd45efcf.",
+       "at": 1798411686
+      },
+      {
+       "seq": 7,
+       "stage": "criteria",
+       "summary": "Before the change, check node-tests failed.",
+       "at": 1798411688
+      },
+      {
+       "seq": 8,
+       "stage": "criteria",
+       "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+       "at": 1798411688
+      },
+      {
+       "seq": 9,
+       "stage": "criteria",
+       "summary": "Asked for a change, attempt 1 of 3.",
+       "at": 1798411688
+      },
+      {
+       "seq": 10,
+       "stage": "propose",
+       "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+       "at": 1798411688
+      },
+      {
+       "seq": 11,
+       "stage": "propose",
+       "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+       "at": 1798411699
+      },
+      {
+       "seq": 12,
+       "stage": "apply",
+       "summary": "Applied attempt 1 as checkpoint 2.",
+       "at": 1798411699
+      },
+      {
+       "seq": 13,
+       "stage": "test",
+       "summary": "After the change, check node-tests passed.",
+       "at": 1798411700
+      },
+      {
+       "seq": 14,
+       "stage": "test",
+       "summary": "After the change, 1 of 1 checks passed.",
+       "at": 1798411700
+      },
+      {
+       "seq": 15,
+       "stage": "evaluate",
+       "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+       "at": 1798411700
+      },
+      {
+       "seq": 16,
+       "stage": "evaluate",
+       "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+       "at": 1798411700
+      },
+      {
+       "seq": 17,
+       "stage": "evaluate",
+       "summary": "An independent reviewer accepted the change.",
+       "at": 1798411709
+      },
+      {
+       "seq": 18,
+       "stage": "defects",
+       "summary": "Found no regressions or defects.",
+       "at": 1798411709
+      },
+      {
+       "seq": 19,
+       "stage": "compare",
+       "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+       "at": 1798411709
+      },
+      {
+       "seq": 20,
+       "stage": "preserve",
+       "summary": "Preserved a patch of 2 files, digest 8a467ff4ef47.",
+       "at": 1798411709
+      },
+      {
+       "seq": 21,
+       "stage": "prepare",
+       "summary": "Verified. This part is ready to join the others.",
+       "at": 1798411709
+      }
+     ],
+     "files": [
+      {
+       "status": "M",
+       "path": "lib/ipaddr.js"
+      },
+      {
+       "status": "A",
+       "path": "test/declared-members.test.js"
+      }
+     ]
+    }
+   ],
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 2371,
+     "cached_tokens": 1450,
+     "output_tokens": 126,
+     "millis": 1902
+    },
+    {
+     "step": 2,
+     "request": "survey",
+     "by": "Claude Code claude-sonnet-5-6",
+     "served": "claude-sonnet-5-6",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 18827,
+     "cached_tokens": 1450,
+     "output_tokens": 5398,
+     "millis": 34636
+    }
+   ],
+   "authors": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-sonnet-5-6",
+     "asked": true
+    },
+    {
+     "step": 2,
+     "request": "survey",
+     "by": "Claude Code claude-sonnet-5-6",
+     "asked": true
+    }
+   ],
+   "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+    "expect": [
+     {
+      "check": "node-tests",
+      "before": "any"
+     }
+    ],
+    "protect": [
+     "test/ipv4-radix.test.js",
+     "test/ipv6-transitional.test.js",
+     "test/ipv6-unparseable.test.js",
+     "test/declared-members.test.js"
+    ]
+   },
+   "criteria_digest": "1a289cfb62fe2e75cea1d331fad04e96c5d8190edc74071d48630961543cc06b",
+   "table": [
+    {
+     "check": "node-tests",
+     "expected_before": "any",
+     "before": "passed",
+     "after": "passed",
+     "before_millis": 625,
+     "after_millis": 779,
+     "before_result": 1,
+     "after_result": 10
+    }
+   ],
+   "beside": [],
+   "altered": [],
+   "attempts": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-sonnet-5-6",
+     "summary": "Made 4 improvements",
+     "checkpoint": "330fdff9666190c71ba2417c4f465b2471f55021",
+     "standing": "verified",
+     "reason": "Every frozen check passes.",
+     "table": [
+      {
+       "check": "node-tests",
+       "expected_before": "any",
+       "before": "passed",
+       "after": "passed",
+       "before_millis": 625,
+       "after_millis": 779,
+       "before_result": 1,
+       "after_result": 10
+      }
+     ]
+    }
+   ],
+   "opinions": [],
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798411505
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit c9869b0a8892 with 8 files. The owner's runner grants 1 check.",
+     "at": 1798411505
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check node-tests passed.",
+     "at": 1798411506
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798411506
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 28.",
+     "at": 1798411506
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 5 files as evidence.",
+     "at": 1798411508
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 28.",
+     "at": 1798411508
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Found 4 improvements worth making. The policy approved them in advance.",
+     "at": 1798411543
+    },
+    {
+     "seq": 9,
+     "stage": "propose",
+     "summary": "Starting improvement 1.",
+     "at": 1798411543
+    },
+    {
+     "seq": 10,
+     "stage": "preserve",
+     "summary": "Improvement 1 is verified and joined to the whole.",
+     "at": 1798411586
+    },
+    {
+     "seq": 11,
+     "stage": "propose",
+     "summary": "Starting improvement 2.",
+     "at": 1798411586
+    },
+    {
+     "seq": 12,
+     "stage": "preserve",
+     "summary": "Improvement 2 is verified and joined to the whole.",
+     "at": 1798411630
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Starting improvement 3.",
+     "at": 1798411630
+    },
+    {
+     "seq": 14,
+     "stage": "preserve",
+     "summary": "Improvement 3 is verified and joined to the whole.",
+     "at": 1798411664
+    },
+    {
+     "seq": 15,
+     "stage": "propose",
+     "summary": "Starting improvement 4.",
+     "at": 1798411664
+    },
+    {
+     "seq": 16,
+     "stage": "preserve",
+     "summary": "Improvement 4 is verified and joined to the whole.",
+     "at": 1798411709
+    },
+    {
+     "seq": 17,
+     "stage": "preserve",
+     "summary": "Joined 4 improvements. Checking the whole change as one.",
+     "at": 1798411709
+    },
+    {
+     "seq": 18,
+     "stage": "test",
+     "summary": "After the change, check node-tests passed.",
+     "at": 1798411710
+    },
+    {
+     "seq": 19,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798411710
+    },
+    {
+     "seq": 20,
+     "stage": "evaluate",
+     "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+     "at": 1798411710
+    },
+    {
+     "seq": 21,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798411710
+    },
+    {
+     "seq": 22,
+     "stage": "compare",
+     "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798411710
+    },
+    {
+     "seq": 23,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 5 files, digest 4564e9ee1eb8.",
+     "at": 1798411710
+    },
+    {
+     "seq": 24,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798411710
+    }
+   ],
+   "results": [
+    {
+     "check": "node-tests",
+     "checkpoint": "b3c3035b5d2c",
+     "outcome": "passed",
+     "reason": "Passed in under a second.",
+     "output_tail": ""
+    },
+    {
+     "check": "node-tests",
+     "checkpoint": "330fdff96661",
+     "outcome": "passed",
+     "reason": "Passed in under a second.",
+     "output_tail": ""
+    }
+   ],
+   "patch_sha256": "4564e9ee1eb8c6a2f10e8c8da36aa8b061865a06ba84e48838f853aeb02a3fa5",
+   "branch": "formation/find-and-fix-what-matters-most-in-this-282d574c",
+   "files": [
+    {
+     "status": "M",
+     "path": "lib/ipaddr.js"
+    },
+    {
+     "status": "A",
+     "path": "test/declared-members.test.js"
+    },
+    {
+     "status": "A",
+     "path": "test/ipv4-radix.test.js"
+    },
+    {
+     "status": "A",
+     "path": "test/ipv6-transitional.test.js"
+    },
+    {
+     "status": "A",
+     "path": "test/ipv6-unparseable.test.js"
+    }
+   ],
+   "wall_seconds": 206,
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread."
+  }
+ ]
+}

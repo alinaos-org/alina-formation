@@ -749,6 +749,90 @@ pub(super) fn join(
     Ok(next)
 }
 
+/// One change in a row of them, between two checkpoints.
+pub(super) struct Step {
+    pub number: u32,
+    pub from: String,
+    pub to: String,
+    pub summary: String,
+    pub keep: bool,
+}
+
+/// Make the kept steps again without the others, each on top of the last, and
+/// move the copy there. Git merges them the usual way. If two of them cannot
+/// be separated, nothing moves. Returns the new checkpoint of each kept step.
+pub(super) fn without(db: &mut Connection, id: &str, steps: &[Step]) -> Result<Vec<String>> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let mut at = steps
+        .first()
+        .ok_or("Nothing to put together.")?
+        .from
+        .clone();
+    let (mut made, mut dropped) = (vec![], vec![]);
+    for step in steps {
+        if !step.keep {
+            dropped.push(step.number.to_string());
+            continue;
+        }
+        if dropped.is_empty() {
+            at = step.to.clone();
+            made.push((at.clone(), step.summary.clone()));
+            continue;
+        }
+        let base = format!("--merge-base={}", step.from);
+        let (clean, out) = Call::new(&[
+            "merge-tree",
+            "--write-tree",
+            "--no-messages",
+            &base,
+            &at,
+            &step.to,
+        ])
+        .space(&dir)
+        .env(COPY)
+        .status()?;
+        if !clean {
+            return Err(format!(
+                "Improvement {} changes the same lines as improvement {}, which came before it. Leave out both or neither. The finished work is as it was.",
+                step.number,
+                dropped.join(" or ")
+            )
+            .into());
+        }
+        let tree = commit(String::from_utf8(out)?.trim())?;
+        at = commit(
+            &Call::new(&["commit-tree", &tree, "-p", &at, "-F", "-"])
+                .space(&dir)
+                .env(COPY)
+                .input(step.summary.as_bytes())
+                .line()?,
+        )?;
+        made.push((at.clone(), step.summary.clone()));
+    }
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if tx.execute(
+        "UPDATE spaces SET head=? WHERE id=? AND head=?",
+        params![at, id, space.head],
+    )? != 1
+    {
+        return Err(STALE.into());
+    }
+    let mut parent = space.head.clone();
+    for (checkpoint, summary) in &made {
+        tx.execute(
+            "INSERT INTO marks(space,seq,kind,checkpoint,parent,summary,files,change,at)
+             SELECT ?1,coalesce(max(seq),0)+1,'change',?2,?3,?4,0,'',?5 FROM marks WHERE space=?1",
+            params![id, checkpoint, parent, summary, now()],
+        )?;
+        parent = checkpoint.clone();
+    }
+    tx.commit()?;
+    restore(&dir, &at)?;
+    Ok(made.into_iter().map(|(head, _)| head).collect())
+}
+
 pub(super) fn rollback(db: &mut Connection, id: &str, checkpoint: &str) -> Result<Space> {
     let dir = dir(id)?;
     let _writer = lock(&dir)?;

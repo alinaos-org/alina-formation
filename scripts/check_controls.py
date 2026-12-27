@@ -1259,6 +1259,93 @@ def runs(home):
         for one in night[:2]:
             fx.ask(env, action="discard", run=one, confirmed=True)
 
+        # Work that Formation found by itself can hold several improvements.
+        # Its owner takes one out from a private session and keeps the rest.
+        ideas = {"triple": 3, "quadruple": 4}
+        goals = {name: f"calc.{name}(n) returns {k} * n." for name, k in ideas.items()}
+        shift = [{"goal": goal, "why": "It is missing."} for goal in goals.values()]
+
+        def made(name):
+            k = ideas[name]
+            text = fx.TRIPLE_TEST.replace("triple", name).replace("Tripling", name.title())
+            text = text.replace("12", str(4 * k)).replace("-3", str(-k))
+            return fx.scripted(
+                ("script: scout", fx.EVIDENCE),
+                (
+                    "script: planner",
+                    {
+                        "answer": "criteria",
+                        "criteria": fx.criteria([("unit", "fails")], [fx.write(f"tests/test_calc_{name}.py", text)]),
+                    },
+                ),
+                ("script: builder", fx.change(code[name], f"Adds {name}.")),
+                ("script: reviewer", {"answer": "review", "verdict": "accept", "findings": ["It meets the criteria."]}),
+            )["replies"]
+
+        code = {"triple": fx.GOOD, "quadruple": fx.GOOD + "\n\ndef quadruple(n):\n    return 4 * n\n"}
+        found = fx.scripted(
+            ("script: scout", fx.EVIDENCE),
+            ("script: planner", {"answer": "survey", "ideas": shift}),
+            ("script: scout", fx.EVIDENCE),
+            ("script: planner", {"answer": "survey", "ideas": []}),
+        )
+        batch, _, _ = fx.call(
+            env,
+            action="begin",
+            project=project,
+            goal="Find what matters.",
+            policy={"shift": {"most": 4, "minutes": 0}, "consults": 40, "rehearse": True, "preapproved": True},
+            script={**found, "parts": [made("triple"), made("quadruple")]},
+        )
+        assert batch["state"] == "verified" and [p["done"] for p in batch["parts"]] == [True, True], batch
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            h.review("results")
+            read = h.review("read result one")
+            private(read)
+            reason(h.review("leave out improvement two"), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            h.review("results")
+            read = h.review("read result one")
+            labels = [name for name, _ in read.fields]
+            assert dict(read.fields)["Improvement 2"] == "Adds quadruple.", read
+            reason(h.review("leave out improvement three"), "missing")
+            # The second was written over the first, so the first cannot go.
+            # The run's status says so.
+            read = h.review("read result one")
+            item = h.pick(read, labels.index("Improvement 1"))
+            fields = dict(item.fields)
+            assert item.review and item.title == "Leave this improvement out?", item
+            assert fields["Leaves out 1"] == "Adds triple." and fields["Keeps 2"] == "Adds quadruple.", fields
+            assert h.confirm(item) == {"kind": "leave_requested"}
+            fx.wait_for(
+                lambda: "The finished work is as it was." in fx.ask(env, action="run", run=batch["id"])["journal"][-1]["summary"]
+                and not workers(),
+                "the refusal",
+            )
+            fields = dict(h.review("run status").fields)
+            assert "changes the same lines as improvement 1" in fields["Nothing left out"], fields
+            stale = h.review("leave out improvement two")
+            with closing(sqlite3.connect(ledger)) as db, db:
+                db.execute("UPDATE runs SET updated=updated+1 WHERE id=?", (batch["id"],))
+            reason(h.confirm(stale), "stale", end=True)
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            item = h.review("Leave out improvement two.")
+            assert dict(item.fields)["Leaves out 2"] == "Adds quadruple.", item
+            assert h.confirm(item) == {"kind": "leave_requested"}
+            fx.wait_for(
+                lambda: [p["done"] for p in fx.ask(env, action="run", run=batch["id"])["parts"]] == [True, False]
+                and fx.ask(env, action="run", run=batch["id"])["state"] == "verified"
+                and not workers(),
+                "the others to pass",
+            )
+            fields = private(h.review("run status"))
+            assert fields["Improvements"] == "1 done, 1 left out" and "Nothing left out" not in fields, fields
+            reason(h.review("leave out improvement one"), "unchanged")
+        fx.ask(env, action="discard", run=batch["id"], confirmed=True)
+
         # A session also ends the wait for a subscription client. The client
         # is synthetic and holds its answer until it is stopped.
         profile = ledger.parent

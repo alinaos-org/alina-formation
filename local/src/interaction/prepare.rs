@@ -9,7 +9,7 @@ use super::{
 use crate::{
     bench::{Ask, Outcome, RunState},
     protocol::{Command, develop::Goal as GoalRecord},
-    workbench::Glance,
+    workbench::{AS_IT_WAS, Glance},
 };
 use rusqlite::{Connection, OptionalExtension};
 
@@ -446,6 +446,22 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
                 &format!("{done} done, {left} left out"),
             ));
         }
+        if let Kind::Leave(n) = kind {
+            let at = usize::from(n) - 1;
+            fields.push(part(&format!("Leaves out {n}"), &told(&run.parts[at])));
+            for (i, piece) in run.parts.iter().enumerate() {
+                if i != at && piece.done {
+                    fields.push(part(&format!("Keeps {}", i + 1), &told(piece)));
+                }
+            }
+        }
+        if let Some(why) = run
+            .journal
+            .last()
+            .filter(|j| j.summary.ends_with(AS_IT_WAS))
+        {
+            fields.push(part("Nothing left out", &cut(&why.summary, 420)));
+        }
         for (i, piece) in run.parts.iter().enumerate() {
             // A shift can try many. Only what is still to come is read out.
             if shift && (piece.done || !piece.left.is_empty()) {
@@ -510,6 +526,14 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             },
             "Each one runs in a private copy, in this order, with the checks you already granted. This asks no model. A run that came through the queue goes back to it.",
         ),
+        Kind::Leave(_) => (
+            "Leave this improvement out?",
+            "Puts the others together again in the private copy and runs every check on them. It asks no model. If they do not pass, everything stays as it is. If they do, this cannot be taken back.",
+        ),
+        Kind::Deliver if run.parts.iter().filter(|p| p.done).count() > 1 => (
+            "Put this change on a new branch?",
+            "Adds one branch, with a commit for each finished part, to the linked repository on this computer. Your files, current branch and other branches stay as they are. Nothing is pushed.",
+        ),
         Kind::Deliver => (
             "Put this change on a new branch?",
             "Adds one commit and one branch to the linked repository on this computer. Your files, current branch and other branches stay as they are. Nothing is pushed.",
@@ -567,11 +591,41 @@ fn cut(text: &str, most: usize) -> String {
     shown
 }
 
+/// What one finished part does.
+fn told(piece: &crate::bench::Portion) -> String {
+    let text = if piece.summary.is_empty() {
+        &piece.goal
+    } else {
+        &piece.summary
+    };
+    cut(text, 240)
+}
+
+/// Let each improvement of a result be taken out from its own line.
+pub(super) fn choose(card: &mut Card, run: &crate::bench::RunView, result: u8) {
+    for (i, piece) in run.parts.iter().enumerate() {
+        let name = format!("Improvement {}", i + 1);
+        if piece.done
+            && let Some(field) = card.fields.iter_mut().find(|f| f.label == name)
+        {
+            field.pick = Some(Intent::LeaveOut {
+                improvement: i as u8 + 1,
+                result: Some(result),
+            });
+        }
+    }
+}
+
 /// What a finished change does, how much it touches and who accepted it.
 fn read(fields: &mut Vec<Part>, glance: &Glance) {
     let run = &glance.run;
     fields.truncate(1);
-    let done: Vec<_> = run.parts.iter().filter(|p| p.done).collect();
+    let done: Vec<_> = run
+        .parts
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.done)
+        .collect();
     if done.is_empty() {
         if !glance.told.summary.is_empty() {
             fields.push(part("What it does", &cut(&glance.told.summary, 420)));
@@ -583,13 +637,8 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
         } else {
             "Part"
         };
-        for (i, piece) in done.iter().enumerate() {
-            let text = if piece.summary.is_empty() {
-                &piece.goal
-            } else {
-                &piece.summary
-            };
-            fields.push(part(&format!("{name} {}", i + 1), &cut(text, 240)));
+        for (i, piece) in done {
+            fields.push(part(&format!("{name} {}", i + 1), &told(piece)));
         }
     }
     let files = glance.told.files;
@@ -1030,8 +1079,9 @@ mod tests {
             text(&card, "Improvement 1").unwrap(),
             "Counts the last row."
         );
-        assert_eq!(text(&card, "Improvement 2").unwrap(), "Close the file.");
-        assert!(text(&card, "Improvement 3").is_none());
+        assert_eq!(text(&card, "Improvement 3").unwrap(), "Close the file.");
+        // The number is the one its owner can leave it out by.
+        assert!(text(&card, "Improvement 2").is_none());
         let card = results(1, 0, &[Some(night)], 1, 1);
         let found = text(&card, "Result 1").unwrap();
         assert_eq!(found, "2 improvements Formation found");

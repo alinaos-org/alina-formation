@@ -297,6 +297,7 @@ impl Panel {
             | Reply::ResumeRequested
             | Reply::DeliverRequested
             | Reply::ApproveRequested
+            | Reply::LeaveRequested
             | Reply::RepeatRequested
             | Reply::WorkRequested
             | Reply::NoRun => {
@@ -314,6 +315,9 @@ impl Panel {
                     }
                     Reply::DeliverRequested => {
                         "Branch requested. Ask for the run status, or read the result again, to see its name."
+                    }
+                    Reply::LeaveRequested => {
+                        "Asked to leave that out. Ask for the run status, or read the result again, to see whether the others pass without it."
                     }
                     Reply::ApproveRequested => {
                         "Parts approved. Ask for the run status to see the first one start."
@@ -475,6 +479,10 @@ impl Panel {
                     Intent::DeliverResult { number } => {
                         format!("Put result {number} on a branch")
                     }
+                    Intent::LeaveOut {
+                        improvement,
+                        result: Some(number),
+                    } => format!("Leave improvement {improvement} out of result {number}"),
                     Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. } => {
                         String::new()
                     }
