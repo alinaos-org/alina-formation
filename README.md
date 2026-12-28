@@ -22,16 +22,10 @@ It is free software. Your library stays on your computer, and there is no Format
 
 ## How it works
 
-```mermaid
-flowchart LR
-    goal["You describe<br>one improvement"] --> plan["A model writes tests<br>that say when it is done"]
-    plan --> change["It changes a<br>private copy"]
-    change --> checks{"Your checks,<br>no network"}
-    checks -- "fail" --> change
-    checks -- "pass" --> review{"Another model<br>reviews it"}
-    review -- "objects" --> change
-    review -- "accepts" --> branch["You put it<br>on a branch"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/previews/readme-steps-dark.svg">
+  <img alt="You describe one improvement. A model writes tests, then changes a private copy. Your checks run with no network and another model reviews. If either objects, it tries again. You put the result on a branch." src="docs/previews/readme-steps-light.svg">
+</picture>
 
 * **The tests come first.** They are fixed before any change is written, and must fail on the old code where that makes sense.
 * **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so, and nothing is ever pushed.
