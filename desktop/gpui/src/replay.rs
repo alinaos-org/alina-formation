@@ -98,9 +98,9 @@ fn results(name: &str, r: &ReplayComparison, total: u32) -> Div {
     } else {
         row()
             .gap_2()
-            .child(label(r.wins.to_string(), 14., MINT).w(px(38.)).text_right())
+            .child(label(r.wins.to_string(), 14., ACCENT).w(px(38.)).text_right())
             .child(
-                label(r.losses.to_string(), 14., 0xffbd92)
+                label(r.losses.to_string(), 14., Tone::Warm)
                     .w(px(38.))
                     .text_right(),
             )
@@ -142,9 +142,9 @@ impl Desktop {
         };
         body=body.child(row().flex_wrap()
             .child(heading("Replay history",24.).id(focus).role(Role::Group)
-                .track_focus(focus).focus_visible(|d|d.bg(rgb(GREEN)))
+                .track_focus(focus).focus_visible(|d|d.bg(rgb(ACCENT_SOFT)))
                 .aria_label(format!("Replay history. {title}. {task}. {caption}. {limit}. {count} comparisons. Page {} of {pages}. Only prior questions and ratings available then inform each prediction. Current ratings score the result. No provider contact.", p.page+1)))
-            .child(spacer()).child(tag(caption,MINT)))
+            .child(spacer()).child(tag(caption,MUTED)))
             .child(label("After 8 distinct questions, predict the next one using ratings available then. Current ratings score the result. Each chat can appear in several pairs.",14.,MUTED));
         let mut pick = row().flex_wrap();
         for (name, speed) in [("Quality", false), ("Speed", true)] {
@@ -315,7 +315,7 @@ impl Desktop {
                 )
             };
             summary.push_str(&format!(" {note}"));
-            content = content.child(label(note, 13., if changed > 0 { MINT } else { MUTED }));
+            content = content.child(label(note, 13., if changed > 0 { GOOD } else { MUTED }));
         }
         if !speed && withheld > 0 {
             let note = format!(
@@ -378,8 +378,8 @@ impl Desktop {
             .focusable()
             .tab_stop(true)
             .p_1()
-            .rounded_xl()
-            .focus_visible(|s| s.bg(rgb(MINT)))
+            .rounded(theme::corner(1.6))
+            .focus_visible(|s| s.bg(rgb(Tone::Focus)))
             .aria_label(summary)
             .child(content);
         let mut links = row().flex_wrap().gap_1();

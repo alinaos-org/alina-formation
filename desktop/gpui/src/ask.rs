@@ -547,7 +547,7 @@ impl Desktop {
             } else {
                 format!("{} uses profile default", task.name())
             };
-            modes = modes.child(tag(note, MINT));
+            modes = modes.child(tag(note, MUTED));
         }
         modes
     }
@@ -598,7 +598,7 @@ impl Desktop {
         body=body.child(heading(if a.include_local {"One question, side by side"}else{"Subscriptions only"},24.))
             .child(label("Each client receives the same question in a fresh session. Formation adds no chat history or files.",14.,MUTED))
             .child(views::field(&a.prompt,window,cx))
-            .child(row().flex_wrap().child(heading("Providers",17.)).child(tag(format!("{count} selected"),MINT)).child(spacer())
+            .child(row().flex_wrap().child(heading("Providers",17.)).child(tag(format!("{count} selected"),MUTED)).child(spacer())
                 .when(a.enabled.contains(&true),|r|r.child(self.review_button(cx,"check-usage","Check usage",false,Chat(LocalAction::CheckUsage))
                     .aria_label(format!("Check usage. {recipients} Check selected subscriptions without sending the question."))))
                 .when(a.include_local, |r|r.child(self.review_button(cx,"refresh-local","Refresh Ollama",false,action(A::RefreshLocal)))));
@@ -614,7 +614,7 @@ impl Desktop {
                     "Off"
                 },
                 13.,
-                if a.include_local { MINT } else { MUTED },
+                if a.include_local { ACCENT } else { MUTED },
             ));
         if a.include_local && models.is_empty() {
             local = local.child(label(
@@ -730,7 +730,7 @@ impl Desktop {
                         "Confirm included usage and paid extras off"
                     }
                 ))
-                .bg(rgb(if confirmed { GREEN } else { 0x29313b })),
+                .bg(rgb(if confirmed { ACCENT_SOFT } else { Tone::Raised })),
             )
             .child(spacer());
         if a.ready(models, cx) && !self.local.busy() {
@@ -779,7 +779,7 @@ impl Local {
         let (text, color) = self.plan_info(i);
         label(text, 12., color)
     }
-    pub(in crate::local) fn plan_info(&self, i: usize) -> (String, u32) {
+    pub(in crate::local) fn plan_info(&self, i: usize) -> (String, Tone) {
         let Some((status, checked)) = self.plans[i] else {
             return (
                 if self.checking {
@@ -801,7 +801,7 @@ impl Local {
     }
 }
 
-fn plan_summary(status: PlanStatus) -> (String, u32) {
+fn plan_summary(status: PlanStatus) -> (String, Tone) {
     let warn = three::COLORS[2];
     match status {
         PlanStatus::Unavailable => ("Usage unavailable · Check client".into(), warn),
@@ -812,7 +812,7 @@ fn plan_summary(status: PlanStatus) -> (String, u32) {
             secondary,
         } => {
             let (mut text, color) = match included {
-                Some(true) => (String::from("Included at check"), MINT),
+                Some(true) => (String::from("Included at check"), ACCENT),
                 Some(false) => (String::from("Limited"), warn),
                 None if credits_available == Some(true) => {
                     (String::from("Blocked · Credits available"), warn)
@@ -837,7 +837,7 @@ fn plan_summary(status: PlanStatus) -> (String, u32) {
                 protocol::Window::FiveHour => "5h",
                 protocol::Window::SevenDay => "7d",
             };
-            (format!("{span} · {n}% used · Check /usage"), MINT)
+            (format!("{span} · {n}% used · Check /usage"), ACCENT)
         }
         PlanStatus::Claude { .. } => ("Verify credits off in /usage".into(), MUTED),
         PlanStatus::GeminiCreditsBlocked => ("Blocked · Check AI credits setting".into(), warn),
@@ -855,7 +855,7 @@ fn plan_summary(status: PlanStatus) -> (String, u32) {
             };
             (
                 format!("{value}% left · AI credits off for this run"),
-                if n <= 10 { warn } else { MINT },
+                if n <= 10 { warn } else { ACCENT },
             )
         }
     }
@@ -965,7 +965,7 @@ impl Desktop {
         let action = |a| Chat(LocalAction::Review(a));
         let p = &c.policy;
         body=body.child(row().flex_wrap().child(heading("Subscription controls",23.)).child(spacer())
-            .child(tag("No API fallback",MINT))
+            .child(tag("No API fallback",MUTED))
             .child(self.review_button(cx,"check-clients","Check all three",false,Chat(LocalAction::CheckUsage))))
             .child(label(format!("All personal projects  ·  {} UTC  ·  Each submitted prompt counts once, including retries and reviews. Counts reset at midnight UTC.",p.day),14.,MUTED))
             .child(label("Daily requests in Formation  ·  Enter 0 to pause a provider or leave blank for no local cap. Provider quotas still apply.",14.,INK));
@@ -980,7 +980,7 @@ impl Desktop {
             } else if let Some(max) = cap {
                 (
                     format!("{} left", max.saturating_sub(used)),
-                    if used >= max { three::COLORS[2] } else { MINT },
+                    if used >= max { three::COLORS[2] } else { ACCENT },
                 )
             } else {
                 ("No local cap".into(), MUTED)
@@ -1153,7 +1153,7 @@ impl Desktop {
                     .role(Role::Group)
                     .track_focus(&a.route_focus)
                     .aria_label(format!("{} task. {title}. {explain}", r.task.name()))
-                    .focus_visible(|d| d.bg(rgb(GREEN))),
+                    .focus_visible(|d| d.bg(rgb(ACCENT_SOFT))),
             )
             .child(label(explain, 13., MUTED));
         if let Some(p) = preview.filter(|_| a.mode != RouteMode::LocalOnly) {
@@ -1169,8 +1169,8 @@ impl Desktop {
                 card = card.child(
                     self.review_surface(row(), format!("route-reason-{i}"), cx)
                         .flex_wrap()
-                        .child(label(&text, 14., if picked { MINT } else { INK }))
-                        .when(picked, |v| v.child(tag("Selected", MINT)))
+                        .child(label(&text, 14., if picked { ACCENT } else { INK }))
+                        .when(picked, |v| v.child(tag("Selected", GOOD)))
                         .when_some(
                             p.remaining[i].filter(|_| window.viewport_size().width >= px(880.)),
                             |v, left| {
@@ -1186,7 +1186,7 @@ impl Desktop {
                         .focusable()
                         .tab_stop(true)
                         .aria_label(aria)
-                        .focus_visible(|d| d.bg(rgb(0x365566))),
+                        .focus_visible(|d| d.bg(rgb(Tone::AccentSoft))),
                 );
             }
         }
@@ -1285,7 +1285,7 @@ impl Desktop {
                 row()
                     .flex_wrap()
                     .child(heading("Local comparisons", 16.))
-                    .child(tag("Advice only", MINT)),
+                    .child(tag("Advice only", MUTED)),
             )
             .child(label(&info.summary, 13., MUTED));
         for (i, pair) in info.comparisons.iter().enumerate() {
@@ -1294,7 +1294,7 @@ impl Desktop {
                 row()
                     .flex_wrap()
                     .child(heading(&other.name, 15.))
-                    .child(tag(format!("{} matched questions", pair.paired), MINT)),
+                    .child(tag(format!("{} matched questions", pair.paired), GOOD)),
             );
             for (j, (name, hint)) in [("Quality", &pair.quality), ("Speed", &pair.speed)]
                 .into_iter()
@@ -1308,7 +1308,7 @@ impl Desktop {
                 panel = panel.child(self.review_surface(row(),format!("local-hint-{i}-{j}"),cx).flex_wrap().gap_2()
                     .role(Role::Group).focusable().tab_stop(true)
                     .aria_label(format!("Local comparison of {} and {}. {} paired questions over 90 days. {name}. {lead}. {}. Advice only.", selected.name,other.name,pair.paired,hint.reason))
-                    .focus_visible(|v|v.bg(rgb(0x365566)))
+                    .focus_visible(|v|v.bg(rgb(Tone::AccentSoft)))
                     .child(label(name,14.,MUTED).w(px(66.)))
                     .child(heading(lead,14.))
                     .child(label(&hint.reason,13.,INK)));
@@ -1356,7 +1356,7 @@ impl Desktop {
                 .child(heading(title, 16.))
                 .child(tag(
                     format!("{} matched questions   ·   90 days", history.paired),
-                    MINT,
+                    ACCENT,
                 ))
                 .child(spacer())
                 .child(label(
@@ -1400,13 +1400,13 @@ impl Desktop {
                     .child(label(
                         &hint.reason,
                         13.,
-                        if mode == priority { MINT } else { INK },
+                        if mode == priority { ACCENT } else { INK },
                     ))
                     .role(Role::Group)
                     .focusable()
                     .tab_stop(true)
                     .aria_label(summary)
-                    .focus_visible(|v| v.bg(rgb(0x365566))),
+                    .focus_visible(|v| v.bg(rgb(Tone::AccentSoft))),
             );
         }
         view.child(label("Ratings are personal. Codex uses its recent model as a guide and its default can change. Speed may trade off usefulness.",13.,MUTED))

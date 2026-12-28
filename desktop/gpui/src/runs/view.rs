@@ -1,8 +1,8 @@
 use super::*;
 
-pub(super) const WARN: u32 = 0xffce94;
-const BAD: u32 = 0xffaf9c;
-const BLUE: u32 = 0x8fc4ff;
+pub(super) const WARN: Tone = Tone::Warn;
+const BAD: Tone = Tone::Bad;
+const BLUE: Tone = Tone::Info;
 /// A patch is shown for review, not edited. Longer ones are read headlessly.
 const PATCH_LINES: usize = 400;
 
@@ -13,25 +13,19 @@ pub(super) fn button(
     tap: Tap,
     active: bool,
 ) -> Stateful<Div> {
-    let text = text.into();
-    row()
-        .id(id)
-        .tab_stop(true)
-        .focusable()
-        .role(Role::Button)
-        .aria_label(text.clone())
-        .px_3()
-        .py_2()
-        .rounded_md()
-        .text_size(px(14.))
-        .cursor_pointer()
-        .bg(rgb(if active { MINT } else { 0x242c35 }))
-        .text_color(rgb(if active { BG } else { INK }))
-        .border_1()
-        .border_color(rgb(if active { MINT } else { 0x35414d }))
-        .hover(|b| b.bg(rgb(if active { 0xa9f2df } else { 0x354451 })))
-        .focus_visible(|b| b.border_color(rgb(0xfbcb87)))
-        .child(text)
+    let look = if active { Look::Chosen } else { Look::Plain };
+    control(row().id(id), text, look)
+        .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
+}
+
+/// The one control a page wants pressed.
+pub(super) fn primary(
+    cx: &Context<Panel>,
+    id: impl Into<gpui::ElementId>,
+    text: impl Into<String>,
+    tap: Tap,
+) -> Stateful<Div> {
+    control(row().id(id), text, Look::Primary)
         .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
 }
 
@@ -44,18 +38,18 @@ pub(super) fn hint(text: impl Into<String>) -> Div {
     label(text, 13., MUTED)
 }
 
-fn state_name(state: wb::RunState) -> (&'static str, u32) {
+pub(crate) fn state_name(state: wb::RunState) -> (&'static str, Tone) {
     match state {
         wb::RunState::Working => ("Working", BLUE),
         wb::RunState::Waiting => ("Waiting for a reply", WARN),
         wb::RunState::Stopped => ("Stopped", WARN),
-        wb::RunState::Verified => ("Verified", MINT),
+        wb::RunState::Verified => ("Verified", GOOD),
         wb::RunState::Unverified => ("Not verified", BAD),
     }
 }
 
 /// A split run names who it waits for, and a part at work is not a wait.
-fn standing(run: &wb::RunView) -> (&'static str, u32) {
+fn standing(run: &wb::RunView) -> (&'static str, Tone) {
     match run.ask.as_deref() {
         Some(wb::Ask::Approve { .. }) => ("Waiting for you", WARN),
         Some(wb::Ask::Part { .. }) if run.active && run.state == wb::RunState::Waiting => {
@@ -76,7 +70,7 @@ fn reasons(run: &wb::RunView) -> Option<Stateful<Div>> {
     if whys.is_empty() {
         return None;
     }
-    let mut list = col().gap_1().child(hint("WHY, IN THE SAME ORDER"));
+    let mut list = col().gap_1().child(hint("Why, in the same order"));
     for (i, why) in whys.iter().enumerate() {
         list = list.child(label(format!("{}. {why}", i + 1), 13., MUTED));
     }
@@ -109,7 +103,7 @@ fn portions(
     let mut list = col().gap_1().child(heading(title, 17.)).child(hint(about));
     for (i, p) in run.parts.iter().enumerate() {
         let (name, color) = match p.state {
-            _ if p.done => ("Done", MINT),
+            _ if p.done => ("Done", GOOD),
             _ if !p.left.is_empty() => ("Left out", WARN),
             Some(state) if run.state != wb::RunState::Unverified => match state {
                 wb::RunState::Waiting | wb::RunState::Working => ("In progress", BLUE),
@@ -169,10 +163,10 @@ fn portions(
     list
 }
 
-fn outcome(result: Option<wb::Outcome>, millis: Option<u64>) -> (String, u32) {
+fn outcome(result: Option<wb::Outcome>, millis: Option<u64>) -> (String, Tone) {
     match result {
         None => ("not measured".into(), MUTED),
-        Some(wb::Outcome::Passed) => (format!("passed{}", took(millis)), MINT),
+        Some(wb::Outcome::Passed) => (format!("passed{}", took(millis)), GOOD),
         Some(wb::Outcome::Failed) => (format!("failed{}", took(millis)), BAD),
         Some(other) => (other.code().replace('_', " "), WARN),
     }
@@ -351,7 +345,7 @@ impl Panel {
             )
             .aria_keyshortcuts("Control+B"),
         );
-        body = body.child(col().gap_2().child(hint("PROJECT")).child(picker));
+        body = body.child(col().gap_2().child(hint("Project")).child(picker));
         if self.accounts.open {
             body = body.child(self.accounts_card(window, cx));
         }
@@ -421,7 +415,7 @@ impl Panel {
                             .flex_wrap()
                             .gap_2()
                             .child(
-                                button(cx, "begin", "Start   Ctrl Enter", Tap::Begin, true)
+                                primary(cx, "begin", "Start   Ctrl Enter", Tap::Begin)
                                     .aria_keyshortcuts("Control+Enter"),
                             )
                             .child(
@@ -514,7 +508,7 @@ impl Panel {
                 .aria_keyshortcuts(format!("Control+{}", i + 1))
                 .gap_3()
                 .py_3()
-                .child(tag(format!("{:02}", i + 1), MINT))
+                .child(tag((i + 1).to_string(), MUTED))
                 .child(
                     col()
                         .gap_1()
@@ -546,9 +540,9 @@ impl Panel {
             .gap_1();
         let finished = matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified);
         for i in 1..=wb::Stage::ALL.len() {
-            bar = bar.child(div().h(px(6.)).flex_1().rounded_sm().bg(rgb(
+            bar = bar.child(div().h(px(6.)).flex_1().rounded(theme::corner(0.6)).bg(rgb(
                 if i < at || (i == at && finished) {
-                    MINT
+                    ACCENT
                 } else if i == at {
                     color
                 } else {
@@ -608,7 +602,7 @@ impl Panel {
             } else if lines.is_empty() {
                 lines.push(format!("Formation is {}.", run.stage.doing()));
             }
-            let mut now = card().p_3().gap_1().child(hint("WHAT FORMATION IS DOING"));
+            let mut now = card().p_3().gap_1().child(hint("What Formation is doing"));
             for line in &lines {
                 now = now.child(label(line, 14., INK));
             }
@@ -665,13 +659,11 @@ impl Panel {
                     ))
                     .child(
                         row().child(
-                            button(
+                            primary(
                                 cx,
                                 "confirm-leave",
                                 format!("Leave out {which}   Ctrl Shift X"),
-                                Tap::ConfirmLeave,
-                                true,
-                            )
+                                Tap::ConfirmLeave)
                             .aria_keyshortcuts("Control+Shift+X"),
                         ),
                     );
@@ -884,26 +876,22 @@ impl Panel {
                     ))
                     .child(
                         row().child(
-                            button(
+                            primary(
                                 cx,
                                 "confirm-deliver",
                                 "Add the branch   Ctrl Shift P",
-                                Tap::ConfirmDeliver,
-                                true,
-                            )
+                                Tap::ConfirmDeliver)
                             .aria_keyshortcuts("Control+Shift+P"),
                         ),
                     )
             } else {
                 col().child(
                     row().child(
-                        button(
+                        primary(
                             cx,
                             "deliver",
                             "Put it on a branch…   Ctrl P",
-                            Tap::Deliver,
-                            true,
-                        )
+                            Tap::Deliver)
                         .aria_keyshortcuts("Control+P"),
                     ),
                 )
@@ -920,7 +908,7 @@ impl Panel {
         }
         if offer.resume {
             controls = controls.child(
-                button(cx, "resume", "Resume   Ctrl R", Tap::Resume, true)
+                primary(cx, "resume", "Resume   Ctrl R", Tap::Resume)
                     .aria_keyshortcuts("Control+R"),
             );
         }
@@ -1008,7 +996,7 @@ impl Panel {
             "Write the parts that are left, one on each line. Parts that are done stay as they are."
         };
         let mut controls = row().flex_wrap().gap_2().child(
-            button(
+            primary(
                 cx,
                 "start-parts",
                 if shift {
@@ -1016,9 +1004,7 @@ impl Panel {
                 } else {
                     "Start these parts   Ctrl Shift S"
                 },
-                Tap::StartParts,
-                true,
-            )
+                Tap::StartParts)
             .aria_keyshortcuts("Control+Shift+S"),
         );
         if done > 0 || shift {
@@ -1086,7 +1072,7 @@ impl Panel {
                     wb::Standing::Refused => ("refused", WARN),
                     wb::Standing::Failed => ("failed its checks", BAD),
                     wb::Standing::Rejected => ("rejected in review", BAD),
-                    wb::Standing::Verified => ("verified", MINT),
+                    wb::Standing::Verified => ("verified", GOOD),
                 };
                 let title = format!("Attempt {} by {}: {standing}", a.attempt, a.by);
                 let why = format!("{}. {}", a.summary.trim_end_matches('.'), a.reason);
@@ -1193,13 +1179,13 @@ impl Panel {
             );
             let mut text = col()
                 .p_3()
-                .rounded_md()
+                .rounded(theme::corner(1.))
                 .bg(rgb(PANEL))
-                .font_family("Noto Sans Mono")
+                .font_family(theme::mono())
                 .overflow_x_hidden();
             for line in bundle.patch.lines().take(PATCH_LINES) {
                 let color = match line.as_bytes().first() {
-                    Some(b'+') if !line.starts_with("+++") => MINT,
+                    Some(b'+') if !line.starts_with("+++") => GOOD,
                     Some(b'-') if !line.starts_with("---") => BAD,
                     Some(b'@') => BLUE,
                     _ => MUTED,
@@ -1240,23 +1226,23 @@ impl Panel {
     }
 }
 
+impl Panel {
+    /// What this page adds to the bar above it.
+    pub(crate) fn bar(&self, bar: Div, cx: &Context<Self>) -> Div {
+        let quiet = |id: &'static str, text: &str, tap: Tap| {
+            control(row().id(id), text, Look::Quiet)
+                .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
+        };
+        bar.when(self.run.is_some(), |bar| {
+            bar.child(quiet("back", "All runs   Esc", Tap::Back))
+        })
+        .child(quiet("refresh", "Refresh   F5", Tap::Refresh))
+    }
+}
+
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let small = window.viewport_size().width < px(600.);
-        let mut top = row()
-            .flex_wrap()
-            .flex_shrink_0()
-            .gap_2()
-            .p_3()
-            .border_b_1()
-            .border_color(rgb(EDGE))
-            .child(label("Formation", 15., MINT).font_weight(FontWeight::SEMIBOLD))
-            .child(heading("Development runs", 16.))
-            .child(spacer());
-        if self.run.is_some() {
-            top = top.child(button(cx, "back", "All runs   Esc", Tap::Back, false));
-        }
-        top = top.child(button(cx, "refresh", "Refresh   F5", Tap::Refresh, false));
         let body = match &self.run {
             Some(run) => self.opened(run, window, cx),
             None => self.home(window, cx),
@@ -1265,13 +1251,12 @@ impl Render for Panel {
             .size_full()
             .bg(rgb(BG))
             .text_color(rgb(INK))
-            .font_family("Noto Sans")
+            .font_family(theme::sans())
             .id("development-runs")
-            .role(Role::Application)
+            .role(Role::Group)
             .aria_label("Formation development runs")
             .track_focus(&self.root)
             .on_key_down(cx.listener(Self::key))
-            .child(top)
             .child(
                 col()
                     .id("runs-scroll")
@@ -1296,8 +1281,6 @@ impl Render for Panel {
                     .p_3()
                     .border_t_1()
                     .border_color(rgb(EDGE))
-                    .bg(rgb(PANEL))
-                    .child(tag("Local", MINT))
                     .child(hint(format!(
                         "Private copy   ·   Checks run with no network   ·   {}",
                         match self.run.as_ref().map_or(0, |r| r.consults) {

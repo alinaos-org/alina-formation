@@ -42,7 +42,7 @@ impl Desktop {
         let pages = s.total.div_ceil(PER_PAGE);
         let mut body = col().gap_3()
             .child(row().flex_wrap().child(heading("Saved tasks",23.)).child(spacer())
-                .child(tag(format!("{} found",s.total),MINT)))
+                .child(tag(format!("{} found",s.total),MUTED)))
             .child(hint("Open a brief to see its replies or resume editing. Saved tasks never start a tool."))
             .child(self.dev_input("Find a saved task",&s.query,window,cx))
             .child(row().flex_wrap().child(self.dev_btn(cx,"filter-tasks","Search   Ctrl Enter",A::Task(T::Refresh)).aria_keyshortcuts("Control+Enter"))
@@ -100,7 +100,7 @@ impl Desktop {
                 .border_1()
                 .border_color(rgb(EDGE))
                 .py_3()
-                .child(tag(format!("{:02}", i + 1), MINT))
+                .child(tag((i + 1).to_string(), MUTED))
                 .child(
                     col()
                         .gap_1()
@@ -138,7 +138,7 @@ impl Desktop {
                     ))
                     .child(tag(
                         format!("#{}   ·   v{}", item.key.id, item.key.revision),
-                        MINT,
+                        ACCENT,
                     )),
             )
             .child(heading(&b.objective, 19.));

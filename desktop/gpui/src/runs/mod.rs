@@ -1,11 +1,12 @@
 //! Development runs. Choose a linked project, describe an improvement, watch
 //! Formation work, stop it, resume it and review the result. Every request
-//! goes to the headless workbench, so this window adds no rule of its own.
+//! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
 mod plan;
 mod queue;
 mod setup;
 mod view;
+pub(super) use view::state_name;
 
 use super::{bench as wb, *};
 use std::{
@@ -21,22 +22,14 @@ const UNAVAILABLE: &str = "The local worker is unavailable. Check the installati
 /// A recorded script or reply is a small document. Refuse anything larger.
 const MAX_FILE: u64 = 4 * 1024 * 1024;
 
-pub(super) fn open(project: Option<i64>, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(980.), px(820.)), cx);
-    cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Formation · Development runs".into()),
-                ..Default::default()
-            }),
-            app_id: Some("dev.alina.formation.gpui".into()),
-            window_min_size: Some(size(px(390.), px(520.))),
-            ..Default::default()
-        },
-        move |window, cx| cx.new(|cx| Panel::new(project, window, cx)),
-    )
-    .detach_and_log_err(cx);
+/// A place in this page that the rest of the window can lead to.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Visit {
+    /// The field that describes an improvement.
+    Describe,
+    Project(i64),
+    /// One of the listed runs of the open project.
+    Run(usize),
 }
 
 /// One workbench request. The worker is never ended from here. A run keeps
@@ -112,6 +105,13 @@ fn document<T: serde::de::DeserializeOwned>(path: &str) -> Option<T> {
         return None;
     }
     serde_json::from_reader(io::BufReader::new(file)).ok()
+}
+
+impl wb::RunBrief {
+    /// Something is still to happen in it.
+    pub(super) fn open(&self) -> bool {
+        !matches!(self.state, wb::RunState::Verified | wb::RunState::Unverified)
+    }
 }
 
 /// The run whose request is open: the part a split run is on, or the run.
@@ -312,7 +312,7 @@ enum Tap {
     Notice,
 }
 
-struct Panel {
+pub(super) struct Panel {
     root: FocusHandle,
     result: FocusHandle,
     scroll: gpui::ScrollHandle,
@@ -367,7 +367,7 @@ struct Panel {
 }
 
 impl Panel {
-    fn new(project: Option<i64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(project: Option<i64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let root = cx.focus_handle();
         root.focus(window, cx);
         let goal = cx.new(|cx| {
@@ -444,6 +444,52 @@ impl Panel {
         panel.ask(wb::Action::Accounts, true);
         panel.ask(wb::Action::Queue, true);
         panel
+    }
+
+    pub(super) fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.root.focus(window, cx);
+    }
+    pub(super) fn projects(&self) -> &[wb::Linked] {
+        &self.projects
+    }
+    pub(super) fn project(&self) -> Option<i64> {
+        self.project
+    }
+    pub(super) fn runs(&self) -> &[wb::RunBrief] {
+        &self.runs
+    }
+    /// The run on screen.
+    pub(super) fn showing(&self) -> Option<&str> {
+        self.open_run()
+    }
+    /// Read the projects and their runs again.
+    pub(super) fn refresh(&mut self) {
+        self.ask(wb::Action::Projects, true);
+    }
+    /// Lead to a part of this page from elsewhere in the window.
+    pub(super) fn visit(&mut self, to: Visit, window: &mut Window, cx: &mut Context<Self>) {
+        if self.run.is_some() {
+            self.close();
+        }
+        self.root.focus(window, cx);
+        match to {
+            Visit::Describe => self.goal.read(cx).focus.clone().focus(window, cx),
+            Visit::Project(id) => {
+                let place = self.projects.iter().position(|p| p.project == id);
+                if let Some(i) = place.filter(|_| self.project != Some(id)) {
+                    self.act(Tap::Project(i), window, cx);
+                }
+            }
+            Visit::Run(i) => self.act(Tap::Open(i), window, cx),
+        }
+        cx.notify();
+    }
+    /// Put the owner's words in the field. Nothing starts.
+    pub(super) fn describe(&mut self, goal: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.visit(Visit::Describe, window, cx);
+        if !goal.is_empty() {
+            self.goal.update(cx, |e, cx| e.set(goal, cx));
+        }
     }
 
     fn ask(&mut self, action: wb::Action, quiet: bool) {
@@ -1134,6 +1180,8 @@ impl Panel {
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
                     return;
                 }
                 "x" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmLeave,

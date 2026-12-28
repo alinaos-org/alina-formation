@@ -4,12 +4,17 @@ use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
     FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Role,
     TextAlign, TextRun, UTF16Selection, Window, WrappedLine, canvas, div, fill, point, prelude::*,
-    px, rgb, size,
+    px, size,
 };
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
-const LINE: f32 = 21.;
+use crate::theme::{self, Tone, rgb};
+
+/// The height of one line of the text being typed.
+fn line_height() -> Pixels {
+    px(21.) * theme::scale()
+}
 #[derive(Clone, Default)]
 struct Buffer {
     text: String,
@@ -77,11 +82,11 @@ impl Layout {
             if offset <= line.len() {
                 return origin
                     + line
-                        .position_for_index(offset, px(LINE))
+                        .position_for_index(offset, line_height())
                         .unwrap_or_default();
             }
             offset -= line.len() + 1;
-            origin.y += line.size(px(LINE)).height;
+            origin.y += line.size(line_height()).height;
         }
         origin
     }
@@ -92,10 +97,10 @@ impl Layout {
         }
         let mut start = 0;
         for line in &self.lines {
-            let h = line.size(px(LINE)).height;
+            let h = line.size(line_height()).height;
             if pos.y < h {
                 let i = line
-                    .closest_index_for_position(pos, px(LINE))
+                    .closest_index_for_position(pos, line_height())
                     .unwrap_or_else(|i| i);
                 return start + i;
             }
@@ -285,11 +290,7 @@ impl Editor {
                         self.layout.index(
                             pos + point(
                                 px(0.),
-                                px(if k.key == "up" {
-                                    -LINE * 0.5
-                                } else {
-                                    LINE * 1.5
-                                }),
+                                line_height() * if k.key == "up" { -0.5 } else { 1.5 },
                             ),
                         )
                     }
@@ -314,7 +315,7 @@ impl Editor {
         let run = TextRun {
             len: text.len(),
             font: style.font(),
-            color: rgb(if empty { super::MUTED } else { super::INK }).into(),
+            color: rgb(if empty { Tone::Muted } else { Tone::Ink }).into(),
             background_color: None,
             underline: None,
             strikethrough: None,
@@ -330,7 +331,7 @@ impl Editor {
                 },
                 TextRun {
                     len: highlighted.len(),
-                    background_color: Some(rgb(0x315a63).into()),
+                    background_color: Some(rgb(Tone::Selection).into()),
                     ..run.clone()
                 },
                 TextRun {
@@ -341,7 +342,7 @@ impl Editor {
         }
         let Ok(lines) = window.text_system().shape_text(
             text.to_owned().into(),
-            px(14.),
+            theme::text(14.),
             &runs,
             Some((bounds.size.width - px(3.)).max(px(1.))),
             None,
@@ -357,27 +358,27 @@ impl Editor {
             .layout
             .lines
             .iter()
-            .map(|l| l.size(px(LINE)).height)
+            .map(|l| l.size(line_height()).height)
             .sum();
         self.scroll = self
             .scroll
             .min(y)
-            .max(y + px(LINE) - bounds.size.height)
+            .max(y + line_height() - bounds.size.height)
             .min((height - bounds.size.height).max(px(0.)));
         self.layout.origin.y -= self.scroll;
         let mut pos = self.layout.origin;
         for line in &self.layout.lines {
-            let h = line.size(px(LINE)).height;
+            let h = line.size(line_height()).height;
             if pos.y + h > bounds.top() && pos.y < bounds.bottom() {
-                let _ = line.paint_background(pos, px(LINE), TextAlign::Left, None, window, cx);
-                let _ = line.paint(pos, px(LINE), TextAlign::Left, None, window, cx);
+                let _ = line.paint_background(pos, line_height(), TextAlign::Left, None, window, cx);
+                let _ = line.paint(pos, line_height(), TextAlign::Left, None, window, cx);
             }
             pos.y += h;
         }
         if self.focus.is_focused(window) && selected.is_empty() {
             window.paint_quad(fill(
-                Bounds::new(self.layout.position(b.head), size(px(2.), px(LINE))),
-                rgb(super::MINT),
+                Bounds::new(self.layout.position(b.head), size(px(2.), line_height())),
+                rgb(Tone::Focus),
             ));
         }
     }
@@ -471,7 +472,7 @@ impl EntityInputHandler for Editor {
         let end = self.layout.position(bytes.end);
         Some(Bounds::new(
             pos,
-            size((end.x - pos.x).max(px(1.)), end.y - pos.y + px(LINE)),
+            size((end.x - pos.x).max(px(1.)), end.y - pos.y + line_height()),
         ))
     }
     fn character_index_for_point(
@@ -503,7 +504,7 @@ impl Render for Editor {
             .aria_value(self.buffer.text.clone())
             .cursor(CursorStyle::IBeam)
             .w_full()
-            .h(px(LINE) * self.rows)
+            .h(line_height() * self.rows)
             .overflow_hidden()
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(

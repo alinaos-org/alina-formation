@@ -188,9 +188,9 @@ impl Desktop {
         body = body
             .child(row().flex_wrap()
                 .child(heading("Task priorities",24.).id("priority-heading").role(Role::Group)
-                    .track_focus(&a.route_focus).focus_visible(|b|b.bg(rgb(GREEN)))
+                    .track_focus(&a.route_focus).focus_visible(|b|b.bg(rgb(ACCENT_SOFT)))
                     .aria_label(format!("Task priorities. Profile default {profile}. Choose a task, then a priority. Changes save immediately.")))
-                .child(spacer()).child(tag(format!("Profile default   ·   {profile}"),MINT)))
+                .child(spacer()).child(tag(format!("Profile default   ·   {profile}"),MUTED)))
             .child(label("Choose a task, then a priority. Changes save immediately for all personal projects. No models are contacted.",14.,MUTED))
             .child(tabs);
         let mut choices = row().flex_wrap();
@@ -224,12 +224,12 @@ impl Desktop {
             .child(choices)
             .child(label(choice.explanation(), 14., INK));
         if p.profile == RouteMode::LocalOnly {
-            panel = panel.child(label("The profile is Local only. Subscription priorities stay paused until you change the profile default.",14.,MINT));
+            panel = panel.child(label("The profile is Local only. Subscription priorities stay paused until you change the profile default.",14.,ACCENT));
         }
         let mut saved = row().flex_wrap();
         for t in TaskKind::ALL {
             if let Some(m) = p.rule(t) {
-                saved = saved.child(tag(format!("{}   ·   {}", t.name(), m.name()), MINT));
+                saved = saved.child(tag(format!("{}   ·   {}", t.name(), m.name()), MUTED));
             }
         }
         body.child(panel)

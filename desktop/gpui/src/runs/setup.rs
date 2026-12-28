@@ -581,16 +581,14 @@ impl Panel {
                     .flex_wrap()
                     .gap_2()
                     .child(
-                        button(
+                        primary(
                             cx,
                             "link",
                             match target {
                                 Some(t) => format!("Link to {}   Ctrl Shift L", t.name),
                                 None => "Link this folder   Ctrl Shift L".into(),
                             },
-                            Tap::Link,
-                            true,
-                        )
+                            Tap::Link)
                         .aria_keyshortcuts("Control+Shift+L"),
                     )
                     .child(button(cx, "pick", "Choose folder…", Tap::Pick, false)),
@@ -611,13 +609,11 @@ impl Panel {
         if grant.more {
             body = body.child(
                 row().child(
-                    button(
+                    primary(
                         cx,
                         "packages",
                         "Copy what it needs   Ctrl Shift K",
-                        Tap::Packages,
-                        true,
-                    )
+                        Tap::Packages)
                     .aria_keyshortcuts("Control+Shift+K"),
                 ),
             );
@@ -711,7 +707,7 @@ impl Panel {
             if grant.previous.is_some() && !grant.sent {
                 body = body.child(
                     row().child(
-                        button(
+                        primary(
                             cx,
                             "grant",
                             format!(
@@ -722,9 +718,7 @@ impl Panel {
                                     format!("these {} checks", runner.checks.len())
                                 }
                             ),
-                            Tap::Grant,
-                            true,
-                        )
+                            Tap::Grant)
                         .aria_keyshortcuts("Control+Shift+U"),
                     ),
                 );

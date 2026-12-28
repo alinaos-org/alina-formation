@@ -12,7 +12,7 @@ impl Desktop {
             .min_h_0()
             .flex_1()
             .gap_1()
-            .child(label("LOCAL PROJECTS", 11., MUTED).px_3().mt_5());
+            .child(label("Projects", 11., MUTED).px_3().mt_5());
         for p in &l.projects {
             list = list.child(
                 self.button(
@@ -31,9 +31,9 @@ impl Desktop {
             list = list.child(
                 label(
                     if l.query.is_empty() {
-                        "RECENT CHATS"
+                        "Recent chats"
                     } else {
-                        "SEARCH RESULTS"
+                        "Search results"
                     },
                     11.,
                     MUTED,
@@ -181,7 +181,7 @@ impl Desktop {
                         m.version_label(),
                         if picked { ", selected" } else { "" }
                     ))
-                    .when(picked, |b| b.child(tag("A", MINT)))
+                    .when(picked, |b| b.child(tag("A", MUTED)))
                     .child(spacer())
                     .child(label(m.short_digest(12), 12., MUTED)),
                 );
@@ -194,7 +194,7 @@ impl Desktop {
     fn local_lane(&self, lane: usize, model: &Model, cx: &Context<Self>) -> Div {
         let l = &self.local;
         let imported = l.imported() && lane == 1;
-        let color = if lane == 0 { MINT } else { 0xa9bfff };
+        let color = if lane == 0 { ACCENT } else { Tone::Info };
         let latest = l.turns.iter().rposition(|turn| turn.lane == lane);
         let mut lane_view = col().gap_3().min_w_0().child(
             row()
@@ -282,7 +282,7 @@ impl Desktop {
                 answer = self.reveal_local_answer(lane, answer);
             }
             if let Some(problem) = &t.problem {
-                answer = answer.child(label(problem, 13., 0xffbd92));
+                answer = answer.child(label(problem, 13., Tone::Warm));
             }
             if !l.busy() && !t.answer.is_empty() {
                 answer = answer.child(
@@ -366,7 +366,7 @@ impl Desktop {
         if let Some((i, _)) = l.edit {
             let model = l.route(l.turns[i].lane).unwrap();
             controls = controls
-                .child(label(format!("New branch  ·  {}", model.name), 13., MINT))
+                .child(label(format!("New branch  ·  {}", model.name), 13., ACCENT))
                 .child(self.button(cx, "discard-edit", "Cancel", false, Chat(Cancel)));
             send = "Send as branch  ↵";
         } else if l.second.is_some() {
@@ -435,7 +435,7 @@ impl Desktop {
                     Chat(Send),
                 )))
                 .border_color(rgb(if l.input.read(cx).focus.is_focused(window) {
-                    MINT
+                    ACCENT
                 } else {
                     EDGE
                 })),
@@ -544,7 +544,7 @@ impl Desktop {
                     .child(spacer())
                     .child(
                         self.button(cx, "delete-now", "Delete permanently", false, Chat(Confirm))
-                            .text_color(rgb(0xff9988)),
+                            .text_color(rgb(Tone::Bad)),
                     )
                     .child(self.button(cx, "cancel-delete", "Cancel", false, Chat(Cancel))),
             );
@@ -564,10 +564,10 @@ impl Desktop {
                     snap.excluded.len()
                 ),
                 14.,
-                MINT,
+                ACCENT,
             ));
             let wide = window.viewport_size().width
-                - px(if self.show_sidebar(window) { 232. } else { 0. })
+                - self.side(window)
                 >= px(1080.);
             let mut inputs = vec![];
             let paths = std::iter::once(selection.path.as_deref().unwrap_or_default())
@@ -597,7 +597,7 @@ impl Desktop {
                             .focusable()
                             .tab_stop(true)
                             .aria_label(format!("{info}. {path}. {sha}"))
-                            .focus_visible(|v| v.bg(rgb(GREEN))),
+                            .focus_visible(|v| v.bg(rgb(ACCENT_SOFT))),
                     ),
                 );
             }
@@ -633,11 +633,11 @@ impl Desktop {
                             .focusable()
                             .tab_stop(true)
                             .aria_label(format!("{name}. {digest}. Request JSON. {data}"))
-                            .focus_visible(|v| v.bg(rgb(GREEN)))
+                            .focus_visible(|v| v.bg(rgb(ACCENT_SOFT)))
                             .child(heading(name, 16.))
                             .child(label(digest, 12., MUTED))
                             .child(separator())
-                            .child(label(data, 14., INK).font_family("monospace")),
+                            .child(label(data, 14., INK).font_family(theme::mono())),
                     ),
                 );
             }
@@ -727,7 +727,7 @@ impl Desktop {
                     } else {
                         "Local conversation"
                     },
-                    MINT,
+                    ACCENT,
                 ))
             }
             panel = panel.child(bar.p_3()).child(separator());

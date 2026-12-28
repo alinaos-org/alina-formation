@@ -8,7 +8,7 @@ impl Desktop {
         let short = window.viewport_size().width < px(760.);
         let mut page=col().gap_3()
             .child(row().flex_wrap().child(heading("Choose a tool",23.)).child(spacer())
-                .child(tag(format!("Role   {}",d.current(cx).role),MINT)))
+                .child(tag(format!("Role   {}",d.current(cx).role),MUTED)))
             .child(hint("Choose where this role will work. Checking command names starts no programs. Check account and allowance separately before sending."))
             .child(self.dev_input("Filter tools",&tools.query,window,cx));
         let rows = tools.matches(cx);
@@ -24,9 +24,9 @@ impl Desktop {
                 group = Some(manual);
                 page = page.child(
                     small(if manual {
-                        "COPY AND PASTE   /   EXTERNAL USAGE UNKNOWN"
+                        "Copy and paste, external usage unknown"
                     } else {
-                        "IN FORMATION   /   TEXT ONLY"
+                        "In Formation, text only"
                     })
                     .pt_2(),
                 );
@@ -35,7 +35,7 @@ impl Desktop {
             let (status, color) = match r.command_name() {
                 None => ("Manual only", MUTED),
                 Some(_) if !tools.loaded => ("Checking…", MUTED),
-                Some(_) if tools.found.contains(&r) => ("Command found", MINT),
+                Some(_) if tools.found.contains(&r) => ("Command found", GOOD),
                 _ => ("No command found", WARM),
             };
             let detail = match r {
@@ -54,9 +54,9 @@ impl Desktop {
                 .gap_3()
                 .py_2()
                 .border_1()
-                .rounded_md()
-                .border_color(rgb(if selected { 0x397365 } else { EDGE }))
-                .bg(rgb(if selected { 0x1c312d } else { PANEL }))
+                .rounded(theme::corner(1.))
+                .border_color(rgb(if selected { Tone::AccentEdge } else { EDGE }))
+                .bg(rgb(if selected { Tone::AccentSoft } else { PANEL }))
                 .aria_label(format!(
                     "Use {} for {}. {}. {}. {}",
                     r.label(),
@@ -93,7 +93,7 @@ impl Desktop {
                         "Use  ›"
                     },
                     13.,
-                    if selected { MINT } else { INK },
+                    if selected { ACCENT } else { INK },
                 ));
             page = page.child(button);
         }

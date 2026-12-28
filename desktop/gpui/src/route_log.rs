@@ -68,11 +68,11 @@ fn summary(d: &Desktop, r: &RouteSummary, cx: &Context<Desktop>) -> Div {
                         .role(Role::Group)
                         .focusable()
                         .tab_stop(true)
-                        .focus_visible(|v| v.bg(rgb(GREEN)))
+                        .focus_visible(|v| v.bg(rgb(ACCENT_SOFT)))
                         .aria_label(spoken),
                 )
                 .child(spacer())
-                .child(tag(title, MINT)),
+                .child(tag(title, MUTED)),
         )
         .child(label(method, 14., INK))
         .child(label(counts, 13., MUTED))

@@ -237,7 +237,7 @@ impl Panel {
             .child(views::field(&self.accounts.key_file, window, cx))
             .child(views::field(&self.accounts.monthly, window, cx));
         let mut controls = row().flex_wrap().gap_2().child(
-            button(
+            primary(
                 cx,
                 "account-on",
                 format!(
@@ -245,9 +245,7 @@ impl Panel {
                     if chosen.enabled { "Save" } else { "Turn on" },
                     chosen.provider.name()
                 ),
-                Tap::AccountOn,
-                true,
-            )
+                Tap::AccountOn)
             .aria_keyshortcuts("Control+Shift+B"),
         );
         if chosen.enabled {

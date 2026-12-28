@@ -438,25 +438,21 @@ impl Panel {
             );
         } else if !asked.is_empty() {
             controls = controls.child(
-                button(
+                primary(
                     cx,
                     "queue-start",
                     "Start the queue   Ctrl Shift J",
-                    Tap::WorkQueue,
-                    true,
-                )
+                    Tap::WorkQueue)
                 .aria_keyshortcuts("Control+Shift+J"),
             );
         }
         if !self.lines.working && asked.is_empty() && self.lines.policy.is_some_and(|p| p.paused) {
             controls = controls.child(
-                button(
+                primary(
                     cx,
                     "queue-lift",
                     "End the stop   Ctrl Shift J",
-                    Tap::WorkQueue,
-                    true,
-                )
+                    Tap::WorkQueue)
                 .aria_label("End the stop, so that what repeats can start again")
                 .aria_keyshortcuts("Control+Shift+J"),
             );

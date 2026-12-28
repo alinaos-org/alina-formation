@@ -15,78 +15,51 @@ mod editor;
 #[path = "../../../local/cloud.rs"]
 mod environment;
 mod local;
+mod look;
+mod palette;
 #[path = "../../../local/protocol.rs"]
 mod protocol;
 mod runs;
+mod shell;
 mod start;
+mod theme;
+mod ui;
 use local::LocalAction;
 mod views;
 use decision::Decision;
 use editor::Editor;
 use gpui::{Entity, Role};
 mod workspace;
+use theme::{Tone, rgb};
+use ui::*;
 
 use checklist::Checklist;
 use gpui::{
     App, Bounds, ClipboardItem, Context, Div, FocusHandle, FontWeight, KeyDownEvent, Stateful,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, size,
 };
 use std::time::Duration;
 use workspace::{Status, Workspace};
 
-const BG: u32 = 0x101317;
-const PANEL: u32 = 0x191e25;
-const EDGE: u32 = 0x303842;
-const INK: u32 = 0xe8edf3;
-const MUTED: u32 = 0x9ba9ba;
-const MINT: u32 = 0x80e0c7;
-const GREEN: u32 = 0x203631;
+const BG: Tone = Tone::Bg;
+const PANEL: Tone = Tone::Panel;
+const EDGE: Tone = Tone::Edge;
+const INK: Tone = Tone::Ink;
+const MUTED: Tone = Tone::Muted;
+const ACCENT: Tone = Tone::Accent;
+const ACCENT_SOFT: Tone = Tone::AccentSoft;
+const GOOD: Tone = Tone::Good;
 const NAMES: [&str; 3] = [
     "Workspace isolation",
     "Shared spending limits",
     "Release safeguards",
 ];
 
-fn row() -> Div {
-    div().flex().flex_row().items_center().gap_2()
-}
-fn col() -> Div {
-    div().flex().flex_col()
-}
-fn label(text: impl Into<String>, size: f32, color: u32) -> Div {
-    div()
-        .text_size(px(size))
-        .line_height(px(size * 1.5))
-        .text_color(rgb(color))
-        .child(text.into())
-}
-fn heading(text: impl Into<String>, size: f32) -> Div {
-    label(text, size, INK).font_weight(FontWeight::SEMIBOLD)
-}
-fn card() -> Div {
-    col()
-        .bg(rgb(PANEL))
-        .border_1()
-        .border_color(rgb(EDGE))
-        .rounded_xl()
-}
-fn tag(text: impl Into<String>, color: u32) -> Div {
-    label(text, 12., color)
-        .px_2()
-        .py_1()
-        .bg(rgb(0x232a32))
-        .rounded_md()
-}
-fn spacer() -> Div {
-    div().flex_1()
-}
-fn separator() -> Div {
-    div().h(px(1.)).w_full().bg(rgb(EDGE))
-}
-
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Start,
+    Runs,
+    Look,
     Local,
     Home,
     Workspace,
@@ -107,7 +80,14 @@ enum Action {
     Chat(LocalAction),
     ProjectControls,
     DevelopmentRuns,
+    Visit(runs::Visit),
+    /// Take the words on Home to the runs page.
+    Idea,
+    Jump,
+    Restyle(look::Change),
+    ReloadLook,
     ReadStart,
+    ShowNeeds,
     CopySetup,
     Example,
     Assistant(assistants::Command),
@@ -146,6 +126,12 @@ struct Desktop {
     assistants: assistants::Desk,
     page: Page,
     start: start::Start,
+    /// What Home is asked to work on.
+    idea: Entity<Editor>,
+    runs: Option<Entity<runs::Panel>>,
+    palette: palette::Palette,
+    /// Every font this computer has.
+    fonts: Vec<String>,
     /// The scripted example is open, with its own pages in the sidebar.
     example: bool,
     panel: Option<Panel>,
@@ -182,7 +168,12 @@ impl Desktop {
         let prompt = cx.new(|cx| Editor::new("Type a prompt here…", 2, 1800, cx));
         let note = cx.new(|cx| Editor::new("What did you decide, and why?", 6, 32000, cx));
         let query = cx.new(|cx| Editor::new("Find a thread…", 1, 200, cx));
-        for input in [&prompt, &note, &query] {
+        let idea = cx.new(|cx| {
+            let mut e = Editor::new("Describe one improvement to a project…", 2, 2000, cx);
+            e.entry(2, "What should Formation work on");
+            e
+        });
+        for input in [&prompt, &note, &query, &idea] {
             cx.observe(input, |_, _, cx| cx.notify()).detach();
         }
         if page == Page::Workspace {
@@ -190,6 +181,18 @@ impl Desktop {
         } else {
             focus.focus(window, cx)
         }
+        window.set_rem_size(theme::rem());
+        cx.observe_window_appearance(window, |_, window, cx| {
+            theme::system(window.appearance(), cx)
+        })
+        .detach();
+        // The file may have been edited while another window was in front.
+        cx.observe_window_activation(window, |_, window, cx| {
+            if window.is_window_active() {
+                theme::reload(cx)
+            }
+        })
+        .detach();
         let mut desktop = Self {
             focus,
             work,
@@ -204,6 +207,10 @@ impl Desktop {
             ),
             page,
             start: start::Start::default(),
+            idea,
+            runs: None,
+            palette: palette::Palette::new(cx),
+            fonts: cx.text_system().all_font_names(),
             example,
             panel: None,
             sidebar: None,
@@ -224,7 +231,11 @@ impl Desktop {
             smoke,
         };
         if page == Page::Start {
-            desktop.read_start(cx);
+            desktop.idea.read(cx).focus.clone().focus(window, cx);
+            desktop.read_start(window, cx);
+        } else if page == Page::Runs {
+            let panel = desktop.runs_panel(window, cx);
+            panel.update(cx, |panel, cx| panel.focus(window, cx));
         } else if page == Page::Local {
             let start = if std::env::args().any(|arg| arg == "--goals") {
                 LocalAction::Develop(local::DevAction::GoalsHome)
@@ -241,6 +252,22 @@ impl Desktop {
             }
         }
         desktop
+    }
+    /// The runs page, made when it is first needed.
+    fn runs_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<runs::Panel> {
+        if let Some(panel) = &self.runs {
+            return panel.clone();
+        }
+        let project = (self.page == Page::Local).then(|| self.local.current_project());
+        // The panel takes the keys when it is made. Home keeps them.
+        let keep = window.focused(cx);
+        let panel = cx.new(|cx| runs::Panel::new(project, window, cx));
+        if let Some(keep) = keep {
+            keep.focus(window, cx);
+        }
+        cx.observe(&panel, |_, _, cx| cx.notify()).detach();
+        self.runs = Some(panel.clone());
+        panel
     }
     /// Where Back and Escape lead from a page that has no closer answer.
     fn back_page(&self) -> Page {
@@ -259,17 +286,8 @@ impl Desktop {
             self.work.question.lines().next().unwrap_or("New thread")
         }
     }
-    fn show_sidebar(&self, window: &Window) -> bool {
-        self.sidebar
-            .unwrap_or(window.viewport_size().width > px(940.))
-    }
     fn can_split(&self, window: &Window) -> bool {
-        window.viewport_size().width
-            >= px(if self.show_sidebar(window) {
-                1210.
-            } else {
-                978.
-            })
+        window.viewport_size().width - self.side(window) >= px(978.)
     }
     fn decision(&self, cx: &App) -> Decision {
         self.work.decision(
@@ -314,6 +332,17 @@ impl Desktop {
     }
     fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         use Action::*;
+        let action = match action {
+            DevelopmentRuns => Go(Page::Runs),
+            // Back to the team that is still answering.
+            Chat(LocalAction::Develop(local::DevAction::Open))
+                if self.local.busy() && self.page != Page::Local =>
+            {
+                Go(Page::Local)
+            }
+            other => other,
+        };
+        let away = self.page != Page::Local;
         if self.local.busy()
             && !matches!(
                 action,
@@ -324,8 +353,15 @@ impl Desktop {
                         | LocalAction::ShowQuestion
                 ) | Sidebar
                     | ProjectControls
-                    | DevelopmentRuns
+                    | Jump
+                    | Restyle(_)
+                    | ReloadLook
+                    // Looking elsewhere leaves an answer running.
+                    | Go(Page::Runs | Page::Start | Page::Look)
+                    | Visit(_)
+                    | Idea
             )
+            && !(away && !matches!(action, Chat(_)))
         {
             return;
         }
@@ -343,12 +379,48 @@ impl Desktop {
                 controls::open(Some(cx.weak_entity()), cx);
                 return;
             }
-            DevelopmentRuns => {
-                runs::open(Some(self.local.current_project()), cx);
+            Jump => {
+                self.jump(true, window, cx);
                 return;
             }
+            Restyle(change) => {
+                self.change_look(change, cx);
+                cx.notify();
+                return;
+            }
+            ReloadLook => {
+                theme::reload(cx);
+                self.fonts = cx.text_system().all_font_names();
+                self.status("The files were read again.", cx);
+                cx.notify();
+                return;
+            }
+            ShowNeeds => {
+                self.show_needs();
+                cx.notify();
+                return;
+            }
+            Visit(_) | Idea => {
+                let panel = self.runs_panel(window, cx);
+                self.page = Page::Runs;
+                self.example = false;
+                self.panel = None;
+                if let Visit(to) = action {
+                    panel.update(cx, |panel, cx| panel.visit(to, window, cx));
+                } else {
+                    let idea = self.idea.read(cx).value().trim().to_owned();
+                    panel.update(cx, |panel, cx| panel.describe(&idea, window, cx));
+                    self.idea.update(cx, |e, cx| e.set("", cx));
+                }
+                if window.viewport_size().width <= px(shell::NARROW) {
+                    self.sidebar = None;
+                }
+                cx.notify();
+                return;
+            }
+            DevelopmentRuns => return,
             ReadStart => {
-                self.read_start(cx);
+                self.read_start(window, cx);
                 return;
             }
             CopySetup => {
@@ -391,11 +463,24 @@ impl Desktop {
                 if page == Page::Start {
                     self.example = false;
                     self.work.stop_all();
-                    self.read_start(cx);
+                    self.read_start(window, cx);
+                }
+                if page == Page::Runs {
+                    self.example = false;
+                    let made = self.runs.is_some();
+                    let panel = self.runs_panel(window, cx);
+                    let project = self.local.current_project();
+                    if made && previous == Page::Local {
+                        panel.update(cx, |panel, cx| {
+                            panel.visit(runs::Visit::Project(project), window, cx)
+                        });
+                    }
                 }
                 if page == Page::Local {
                     self.work.stop_all();
-                    if previous != Page::Assistants || self.assistants.back != Page::Local {
+                    if (previous != Page::Assistants || self.assistants.back != Page::Local)
+                        && !self.local.busy()
+                    {
                         self.local_action(LocalAction::List, window, cx);
                     }
                 }
@@ -565,10 +650,17 @@ impl Desktop {
                 Open(_) | New | Run | Mode(_) | StopAll | Quote(_) | AddTests
             )
         {
-            if window.viewport_size().width <= px(940.) {
+            if window.viewport_size().width <= px(shell::NARROW) {
                 self.sidebar = None;
             }
+            if self.page == Page::Runs {
+                self.runs_panel(window, cx)
+                    .update(cx, |panel, cx| panel.focus(window, cx));
+                cx.notify();
+                return;
+            }
             let focus = match self.page {
+                Page::Start => &self.idea.read(cx).focus,
                 Page::Search => &self.query.read(cx).focus,
                 Page::Assistants => &self.assistants.directory,
                 Page::Workspace if self.panel == Some(Panel::Draft) => &self.note.read(cx).focus,
@@ -587,6 +679,19 @@ impl Desktop {
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         use Action::*;
         let k = &e.keystroke;
+        if self.jumping() || (k.key == "f1" && k.modifiers == Default::default()) {
+            let used = if self.jumping() {
+                self.jump_key(e, window, cx)
+            } else {
+                self.jump(true, window, cx);
+                true
+            };
+            if used {
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+            return;
+        }
         if self.page == Page::Local && self.local.developing() {
             if k.key == "g" && k.modifiers.control && k.modifiers.shift && !e.is_held {
                 controls::open(Some(cx.weak_entity()), cx);
@@ -595,7 +700,7 @@ impl Desktop {
                 return;
             }
             if k.key == "u" && k.modifiers.control && k.modifiers.shift && !e.is_held {
-                runs::open(Some(self.local.current_project()), cx);
+                self.act(DevelopmentRuns, window, cx);
                 window.prevent_default();
                 cx.stop_propagation();
                 return;
@@ -732,7 +837,18 @@ impl Desktop {
                 "enter" if workspace => Run,
                 _ => return,
             }
-        } else if k.modifiers.alt && workspace {
+        } else if k.modifiers.alt && !workspace {
+            // On the runs page Control and a digit open a run.
+            match k.key.as_str() {
+                "1" => Go(Page::Start),
+                "2" => DevelopmentRuns,
+                "3" => ProjectControls,
+                "4" => Go(Page::Local),
+                "5" => Go(Page::Assistants),
+                "6" => Chat(LocalAction::Develop(local::DevAction::Open)),
+                _ => return,
+            }
+        } else if k.modifiers.alt {
             match k.key.as_str() {
                 "1" => Mode(1),
                 "2" => Mode(2),
@@ -775,6 +891,12 @@ impl Desktop {
                 "escape" if self.page == Page::Assistants => self.assistants.escape(),
                 "f5" if self.page == Page::Start => ReadStart,
                 "escape" if self.page == Page::Start => return,
+                "enter"
+                    if self.page == Page::Start
+                        && self.idea.read(cx).focus.is_focused(window) =>
+                {
+                    Idea
+                }
                 "escape" if !workspace => Go(self.back_page()),
                 "escape" if self.panel.is_some() => Show(None),
                 "escape" => StopAll,
@@ -805,7 +927,7 @@ Formation by Alina
 
 Use: formation-desktop [option]
 
-With no option the window opens on Start, which shows what is ready.
+With no option the window opens on Home, which shows what is ready.
 
   --runs           Take an improvement to a tested branch
   --local          Saved conversations and decisions
@@ -816,6 +938,7 @@ With no option the window opens on Start, which shows what is ready.
   --assistants     Personal assistants
   --grok-build     Grok Build
   --mac-lab        Mac lab
+  --appearance     Themes, text size and other choices of look
   --demo           The scripted example. It never touches your work
   --help           Show this list
   --version        Show the version
@@ -824,7 +947,7 @@ For use without a display, see formation-local --help.
 To connect Claude Code, run formation-claude connect.";
 
 /// Options a person can type, and those only a launcher or a test uses.
-const OPTIONS: [&str; 16] = [
+const OPTIONS: [&str; 17] = [
     "--runs",
     "--local",
     "--live",
@@ -836,6 +959,7 @@ const OPTIONS: [&str; 16] = [
     "--assistants",
     "--grok-build",
     "--mac-lab",
+    "--appearance",
     "--demo",
     "--home",
     "--apps",
@@ -941,12 +1065,17 @@ fn main() {
         Page::Home
     } else if args.iter().any(|s| s == "--apps") {
         Page::Apps
+    } else if runs {
+        Page::Runs
+    } else if args.iter().any(|s| s == "--appearance") {
+        Page::Look
     } else if example {
         Page::Workspace
     } else {
         Page::Start
     };
-    gpui_platform::application().run(move |cx: &mut App| {
+    gpui_platform::application().with_assets(ui::Assets).run(move |cx: &mut App| {
+        theme::start(cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit()
@@ -955,11 +1084,6 @@ fn main() {
         .detach();
         if controls {
             controls::open(None, cx);
-            cx.activate(true);
-            return;
-        }
-        if runs {
-            runs::open(None, cx);
             cx.activate(true);
             return;
         }
