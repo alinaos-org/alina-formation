@@ -367,7 +367,11 @@ impl Stage {
         let work = work.to_string_lossy();
         let work = work.trim_end_matches('/');
         // The project's own source comes before any installed copy of it.
-        let mut env = BTreeMap::from([("PYTHONPATH".into(), format!("{work}/src:{work}:{store}"))]);
+        let own: String = found.own.iter().map(|p| format!("/work/{p}:")).collect();
+        let mut env = BTreeMap::from([(
+            "PYTHONPATH".into(),
+            format!("{work}/src:{work}:{own}{store}"),
+        )]);
         if !shared.have.is_empty() {
             env.insert("LD_LIBRARY_PATH".into(), format!("{store}/{LIBRARIES}"));
         }
@@ -393,14 +397,19 @@ impl Stage {
     }
 
     /// The programs and settings of the project's Nix development shell. Its
-    /// start-up script does not run, and nothing is fetched.
+    /// start-up script does not run. Nix still downloads a flake's inputs when
+    /// it is told to be offline, so it runs where there is no network. It asks
+    /// the Nix service to build nothing, because that service has one.
     pub(super) fn shell(&self) -> Result<Shell> {
         const FAILED: &str = "The project's Nix development shell could not be read without the network. Run nix develop in it once, then read the build files again.";
         let nix = NIX
             .iter()
             .find(|p| Path::new(p).is_file())
             .ok_or("This needs Nix.")?;
-        let mut cmd = Command::new(nix);
+        let bwrap = option_env!("FORMATION_REPO_BWRAP").ok_or(gitbox::UNAVAILABLE)?;
+        let mut cmd = Command::new(bwrap);
+        cmd.args(["--unshare-net", "--die-with-parent", "--new-session"])
+            .args(["--dev-bind", "/", "/", "--", nix]);
         cmd.env_clear().envs(
             ["HOME", "USER", "XDG_CACHE_HOME", "NIX_REMOTE"]
                 .iter()
@@ -422,6 +431,12 @@ impl Stage {
                 "--option",
                 "allow-import-from-derivation",
                 "false",
+                "--option",
+                "max-jobs",
+                "0",
+                "--option",
+                "builders",
+                "",
             ])
             .arg(format!("path:{}", self.tree().display()))
             .stdin(Stdio::null())
@@ -481,9 +496,12 @@ fn mentioned(text: &str) -> impl Iterator<Item = String> + '_ {
 }
 
 fn shell(document: &serde_json::Value) -> Option<Shell> {
-    const SETTINGS: [&str; 12] = [
+    const SETTINGS: [&str; 16] = [
         "AR",
         "CC",
+        "CMAKE_INCLUDE_PATH",
+        "CMAKE_LIBRARY_PATH",
+        "CMAKE_PREFIX_PATH",
         "CXX",
         "LD",
         "LIBCLANG_PATH",
@@ -491,6 +509,7 @@ fn shell(document: &serde_json::Value) -> Option<Shell> {
         "NIX_CC",
         "NIX_CFLAGS_COMPILE",
         "NIX_LDFLAGS",
+        "NIXPKGS_CMAKE_PREFIX_PATH",
         "PKG_CONFIG_PATH",
         "PROTOC",
         "RUST_SRC_PATH",
@@ -539,10 +558,41 @@ pub(super) struct Site {
     pub home: Option<PathBuf>,
     /// Such as `python3.13`.
     pub version: String,
+    /// Folders of this project that were installed by name, not copied.
+    pub own: Vec<String>,
+}
+
+/// An editable install leaves a `.pth` file with the folder of the source.
+/// Only folders inside the linked checkout count, and only their names are
+/// used. Python itself would also run code in these files. This does not.
+fn editable(packages: &Path, root: &Path) -> Vec<String> {
+    const FOLDERS: usize = 16;
+    let Ok(root) = root.canonicalize() else {
+        return vec![];
+    };
+    let mut own: Vec<String> = fs::read_dir(packages)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "pth"))
+        .filter(|e| e.metadata().is_ok_and(|m| m.is_file() && m.len() < 65536))
+        .filter_map(|e| fs::read_to_string(e.path()).ok())
+        .flat_map(|text| text.lines().map(str::to_owned).collect::<Vec<_>>())
+        .filter_map(|line| {
+            let at = packages.join(line.trim()).canonicalize().ok()?;
+            let inside = at.strip_prefix(&root).ok()?.to_str()?;
+            let fits = at.is_dir() && !packages.starts_with(&at) && !inside.contains(':');
+            (fits && valid_path(inside).is_ok()).then(|| inside.to_owned())
+        })
+        .collect();
+    own.sort_unstable();
+    own.dedup();
+    own.truncate(FOLDERS);
+    own
 }
 
 /// The environment in a folder of the linked checkout, if it has pytest.
-pub(super) fn site(folder: &Path) -> Option<Site> {
+pub(super) fn site(root: &Path, folder: &Path) -> Option<Site> {
     [".venv", "venv"].iter().find_map(|name| {
         let at = folder.join(name);
         let version = fs::read_dir(at.join("lib"))
@@ -565,6 +615,7 @@ pub(super) fn site(folder: &Path) -> Option<Site> {
             })
             .filter(|p| p.starts_with("/nix/store") && p.join("python3").exists());
         Some(Site {
+            own: editable(&packages, root),
             packages,
             home,
             version,
@@ -683,6 +734,30 @@ mod tests {
         };
         assert!(gather(&from, &root.join("again"), &mut small).is_err());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn source_installed_by_name_is_found_only_inside_the_project() {
+        let base = env::temp_dir().join(format!("formation-editable-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let root = base.join("project");
+        let packages = root.join(".venv/lib/python3.13/site-packages");
+        for dir in [&packages, &root.join("core/src"), &base.join("other")] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        let text = format!(
+            "import os; os.system('no')\n{0}/core/src\n{0}\n{1}/other\n{0}/gone\n",
+            root.display(),
+            base.display()
+        );
+        fs::write(packages.join("_core.pth"), &text).unwrap();
+        fs::write(
+            packages.join("notes.txt"),
+            text.replace("core/src", ".venv"),
+        )
+        .unwrap();
+        assert_eq!(editable(&packages, &root), ["core/src"]);
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

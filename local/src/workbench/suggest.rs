@@ -17,6 +17,12 @@ use std::{
 const LISTING: usize = 8 * 1024 * 1024;
 const MANIFEST: usize = 4 * 1024 * 1024;
 
+/// What the tests of real projects often run besides their own tools. Each is
+/// granted when this computer has it from Nix, and never asked for.
+const COMMON: &[&str] = &[
+    "bash", "cat", "grep", "sed", "awk", "find", "xargs", "diff", "tar", "gzip", "which", "git",
+];
+
 /// Folders with their own build files that one grant covers.
 const SITES: usize = 6;
 
@@ -170,6 +176,54 @@ const GO: Kind = Kind {
     ],
 };
 
+/// A project that commits its packages in a vendor folder needs nothing else.
+/// The flag stands on the command, because one grant can hold both kinds.
+const GO_VENDORED: Kind = Kind {
+    checks: &[
+        (
+            "go-tests",
+            &["go", "test", "-mod=vendor", "./..."],
+            Cache::Kept,
+            1200,
+        ),
+        (
+            "go-vet",
+            &["go", "vet", "-mod=vendor", "./..."],
+            Cache::Kept,
+            600,
+        ),
+    ],
+    ..GO
+};
+/// CTest configures, builds and tests in one command, outside the source.
+const CMAKE: Kind = Kind {
+    name: "CMake",
+    programs: &[
+        "ctest", "cmake", "make", "cc", "c++", "ld", "ar", "env", "sh",
+    ],
+    env: &[("MAKEFLAGS", "-j4")],
+    checks: &[(
+        "cmake-tests",
+        &[
+            "ctest",
+            "--build-and-test",
+            ".",
+            "/cache/cmake",
+            "--build-generator",
+            "Unix Makefiles",
+            "--build-options",
+            "-DBUILD_TESTING=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "--test-command",
+            "ctest",
+            "--output-on-failure",
+            "--no-tests=error",
+        ],
+        Cache::Kept,
+        1800,
+    )],
+};
+
 /// What a site needs from outside the repository.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Need {
@@ -188,6 +242,8 @@ struct Site {
     folder: String,
     kind: &'static Kind,
     need: Need,
+    /// A version file that the project's build writes and its commit lacks.
+    version: Option<String>,
 }
 
 fn within<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
@@ -219,6 +275,54 @@ fn python_test(path: &str) -> bool {
             .rsplit('/')
             .next()
             .is_some_and(|n| n.starts_with("test") && n.ends_with(".py"))
+}
+
+/// CTest finds tests only when the top file turns it on. CMake reads the names
+/// of its commands without regard to case.
+fn declares_tests(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line: String = line
+            .split('#')
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect::<String>()
+            .to_ascii_lowercase();
+        line.starts_with("enable_testing(") || line.starts_with("include(ctest")
+    })
+}
+
+/// The Python file that setuptools-scm or hatch-vcs writes at build time. The
+/// name goes into a command, so only plain characters count.
+fn version_file(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        matches!(key.trim(), "version-file" | "version_file" | "write_to").then_some(())?;
+        let value = value.trim();
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let file = value[1..].split(quote).next()?;
+        let plain = file.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with(['.', '-'])
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        });
+        (plain && file.ends_with(".py")).then(|| file.to_owned())
+    })
+}
+
+/// The check, after a step that writes the version file. The check's own words
+/// stay last, so tests can still be left out by adding to them.
+fn with_version(file: &str, argv: Vec<String>) -> Vec<String> {
+    let step = format!(
+        "printf '%s\\n' '__version__ = version = \"0.0.0\"' '__version_tuple__ = version_tuple = (0, 0, 0)' > {file} && exec \"$@\""
+    );
+    ["sh".into(), "-c".into(), step, "sh".into()]
+        .into_iter()
+        .chain(argv)
+        .collect()
 }
 
 fn node_test(path: &str) -> bool {
@@ -269,6 +373,7 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
                 folder: folder.clone(),
                 kind,
                 need,
+                version: None,
             });
         };
         if has("Cargo.toml") {
@@ -285,10 +390,12 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
             }
         }
         if has("go.mod") {
-            let outside = read(&at("go.mod"))
-                .is_none_or(|m| m.lines().any(|l| l.trim_start().starts_with("require")));
+            let vendored = has("vendor/modules.txt");
+            let outside = !vendored
+                && read(&at("go.mod"))
+                    .is_none_or(|m| m.lines().any(|l| l.trim_start().starts_with("require")));
             add(
-                &GO,
+                if vendored { &GO_VENDORED } else { &GO },
                 if outside {
                     Need::Modules
                 } else {
@@ -296,7 +403,18 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
                 },
             );
         }
+        // One build folder is kept, so only the project at the top gets it.
+        if folder.is_empty()
+            && let Some(text) = read("CMakeLists.txt")
+        {
+            if declares_tests(&text) {
+                add(&CMAKE, Need::Nothing);
+            } else {
+                notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Choose a runner file.".into());
+            }
+        }
         let own: Vec<&str> = files.iter().filter_map(|f| within(&folder, f)).collect();
+        let mut version = None;
         // A folder without its own Python settings belongs to the one above.
         let python = folder.is_empty() || has("pyproject.toml");
         if python {
@@ -326,6 +444,15 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
             } else if tests {
                 add(&PYTHON, Need::Nothing);
             }
+            if tests
+                && let Some(file) = read(&at("pyproject.toml"))
+                    .as_deref()
+                    .and_then(version_file)
+                && !has(&file)
+            {
+                notes.push(format!("The project's build writes {file}, which its commit lacks. The Python check writes one with the version 0.0.0 into its private copy."));
+                version = Some(file);
+            }
         }
         if let Some(text) = read(&at("package.json")) {
             let manifest: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
@@ -341,6 +468,13 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
             } else if own.iter().any(|f| node_test(f)) {
                 add(&NODE, need);
             }
+        }
+        if version.is_some()
+            && let Some(site) = found
+                .iter_mut()
+                .rfind(|s| s.folder == folder && s.kind.name == "Python")
+        {
+            site.version = version;
         }
     }
     // One grant has one Python path and one node_modules folder.
@@ -433,9 +567,13 @@ impl Draft {
                 .chain((2..10).map(|n| format!("{}{n}", &base[..base.len().min(39)])))
                 .find(|n| !self.checks.iter().any(|c| c.name == *n))
                 .unwrap_or(base);
+            let mut argv: Vec<String> = argv.iter().map(|a| (*a).into()).collect();
+            if let Some(file) = &site.version {
+                argv = with_version(file, argv);
+            }
             self.checks.push(Check {
                 name,
-                argv: argv.iter().map(|a| (*a).into()).collect(),
+                argv,
                 folder: site.folder.clone(),
                 cache: *cache,
                 limits: limits(*seconds),
@@ -508,7 +646,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         let mut own = None;
         let mut need = site.need;
         if need == Need::Python {
-            own = outside::site(&root.join(&site.folder));
+            own = outside::site(&root, &root.join(&site.folder));
             if let Some(home) = own.as_ref().and_then(|s| s.home.clone()) {
                 search.insert(0, home);
             }
@@ -526,7 +664,17 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                 }
             }
         }
-        let programs: Vec<String> = site.kind.programs.iter().map(|p| (*p).into()).collect();
+        // The project's own tools come first on the path.
+        let common = COMMON
+            .iter()
+            .filter(|p| runner::locate(&search, p).is_some());
+        let programs: Vec<String> = site
+            .kind
+            .programs
+            .iter()
+            .chain(common)
+            .map(|p| (*p).into())
+            .collect();
         let View::Toolchain {
             roots: needs,
             path: at,
@@ -751,6 +899,24 @@ mod tests {
             (top("Go", Need::Modules), 0)
         );
         assert_eq!(
+            found(
+                &["go.mod", "vendor/modules.txt"],
+                "module a\nrequire b v1.0.0\n"
+            ),
+            (top("Go", Need::Nothing), 0)
+        );
+        assert_eq!(
+            found(
+                &["CMakeLists.txt"],
+                "if(TESTS)\n  Enable_Testing ()\nendif()\n"
+            ),
+            (top("CMake", Need::Nothing), 0)
+        );
+        assert_eq!(
+            found(&["CMakeLists.txt"], "# enable_testing()\n"),
+            (vec![], 1)
+        );
+        assert_eq!(
             found(&["tests/unit/test_a.py"], ""),
             (top("Python", Need::Nothing), 0)
         );
@@ -783,8 +949,53 @@ mod tests {
     }
 
     #[test]
+    fn a_version_file_the_build_writes_is_named_and_written() {
+        let text = "[tool.hatch.build.hooks.vcs]\nversion-file = \"geo/_version.py\"\n";
+        assert_eq!(version_file(text).as_deref(), Some("geo/_version.py"));
+        assert_eq!(
+            version_file("write_to = 'a/v.py' # made").as_deref(),
+            Some("a/v.py")
+        );
+        for bad in ["../v.py", "/v.py", "a;b.py", "a b.py", "v.txt", "-v.py", ""] {
+            assert_eq!(version_file(&format!("write_to = \"{bad}\"")), None);
+        }
+        let read = |path: &str| (path == "pyproject.toml").then(|| text.to_owned());
+        let made = ["pyproject.toml", "tests/test_a.py"];
+        let (sites_, notes) = sites(&made, &read);
+        assert_eq!(sites_[0].version.as_deref(), Some("geo/_version.py"));
+        assert_eq!(notes.len(), 1);
+        let held = ["pyproject.toml", "tests/test_a.py", "geo/_version.py"];
+        assert!(sites(&held, &read).0[0].version.is_none());
+        // The step runs, and then the check's own words do.
+        let dir = std::env::temp_dir().join(format!("formation-version-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("geo")).unwrap();
+        let argv = with_version(
+            "geo/_version.py",
+            vec!["cat".into(), "geo/_version.py".into()],
+        );
+        let out = std::process::Command::new(&argv[0])
+            .args(&argv[1..])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        let out = String::from_utf8(out.stdout).unwrap();
+        assert!(out.starts_with("__version__ = version = \"0.0.0\"\n__version_tuple__"));
+    }
+
+    #[test]
     fn every_fixed_check_is_one_an_owner_could_save() {
-        for kind in [&RUST, &RUST_OPEN, &PYTHON, &PYTEST, &NODE, &NPM, &GO] {
+        for kind in [
+            &RUST,
+            &RUST_OPEN,
+            &PYTHON,
+            &PYTEST,
+            &NODE,
+            &NPM,
+            &GO,
+            &GO_VENDORED,
+            &CMAKE,
+        ] {
             let runner = Runner {
                 schema: RUNNER_SCHEMA.into(),
                 roots: vec!["/nix/store/tool".into()],
