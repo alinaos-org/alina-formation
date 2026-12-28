@@ -677,6 +677,7 @@ fn grant(term: &Term, project: i64, previous: i64, runner: Box<wb::Runner>) -> R
     for check in &runner.checks {
         term.mark("·", &spelled(check));
     }
+    term.mark("·", &clean(&runner.reads()));
     term.confirm("Allow these checks? They run the project's code in a sandbox with no network.")?;
     let (say, view) = worker::ask(Action::SaveRunner {
         project,

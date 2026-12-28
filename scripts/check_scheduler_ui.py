@@ -20,19 +20,19 @@ def walkthrough(home, log, server):
         sleep(0.4)
         p.type_text("Preserve this question")
         p.capture("schedule-ask")
-        p.click(540, 92)
+        p.tap("Subscriptions")
         sleep(0.35)
         p.capture("schedule-controls")
-        p.click(1355, 162)
+        p.tap("Check all three")
         sleep(0.6)
-        for x, cap in [(392, "3"), (790, "0"), (1200, "7")]:
-            p.click(x, 426)
+        for field, cap in enumerate(["3", "0", "7"]):
+            p.tap("No local cap", nth=field)
             p.type_text(cap)
-        p.click(470, 515)
-        p.click(383, 565)
+        p.tap("1")
+        p.tap("0", role="entry")
         p.shortcut("a")
         p.type_text("10")
-        p.click(1354, 661)
+        p.tap("Save controls")
         sleep(0.5)
         p.capture("schedule-saved")
         saved = policy(env)
@@ -43,12 +43,12 @@ def walkthrough(home, log, server):
         }, saved
         assert saved["starts"] == [0, 0, 0]
         assert not [body for path, body in server.seen if path == "/api/chat"]
-        p.click(306, 90)
+        p.tap("Back to question")
         p.capture("schedule-return")
-        row, ready = live_controls(p)
-        p.click(400, row)
+        confirm, ready = live_controls(p)
+        confirm()
         p.until(ready, "enabled Ask after returning from subscriptions")
-        p.click(1360, row)
+        p.tap("Ask 4 models")
         p.until(
             lambda: bool([body for path, body in server.seen if path == "/api/chat"]),
             "preserved prompt",
@@ -64,7 +64,7 @@ def walkthrough(home, log, server):
     with patch.dict(os.environ, PATH=env["PATH"]), desktop(home, log) as p:
         p.shortcut("l")
         sleep(0.4)
-        p.click(540, 92)
+        p.tap("Subscriptions")
         sleep(0.35)
         p.capture("schedule-reopened")
         assert policy(env)["settings"] == saved["settings"]

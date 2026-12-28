@@ -61,6 +61,8 @@ COPY desktop/gpui/build.sh desktop/gpui/Cargo.toml desktop/gpui/Cargo.lock deskt
 # Compile the graphics libraries before the sources that change every day.
 RUN mkdir -p desktop/gpui/src && echo 'fn main() {}' > desktop/gpui/src/main.rs \
   && bash desktop/gpui/build.sh build --release --locked
+COPY desktop/gpui/fonts desktop/gpui/fonts
+COPY desktop/gpui/icons desktop/gpui/icons
 COPY desktop/gpui/src desktop/gpui/src
 RUN touch desktop/gpui/src/main.rs && bash desktop/gpui/build.sh build --release --locked \
   && strip desktop/gpui/target/release/formation-gpui

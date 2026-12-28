@@ -21,51 +21,50 @@ def exercise(home, log, server):
         p.shortcut("l")
         sleep(0.5)
         p.type_text(draft)
-        p.click(718, 90)
+        p.tap("Auto route. Check selected candidates")
         sleep(0.8)
         p.capture("route-preview")
-        p.click(580, 686)
+        p.tap("Confirm included usage and paid extras off for Ollama and Gemini")
         sleep(0.25)
         p.capture("route-confirm")
-        send = p.pixels("1280,670 120x32")
-        assert bytes.fromhex("80e0c7") in send
+        send = p.point(p.find("Ask Ollama + Gemini", role="button"))
         # A second click in place must revoke confirmation, never send.
-        p.click(580, 686)
+        p.tap("Unconfirm included usage and paid extras off for Ollama and Gemini")
         sleep(0.25)
         assert counts(root) == [0] * 3
-        assert bytes.fromhex("80e0c7") not in p.pixels("1280,670 120x32")
-        p.click(580, 686)
+        assert not p.shows("Ask Ollama", role="button")
+        p.tap("Confirm included usage and paid extras off for Ollama and Gemini")
         sleep(0.25)
         # Changing modes while confirmed must revoke the route and drop Send.
-        p.click(707, 413)
+        p.tap("Auto route. Most allowance")
         sleep(0.35)
         assert (root / "route-mode-v1.json").read_text() == '"allowance"'
-        assert bytes.fromhex("80e0c7") not in p.pixels("1280,670 120x32")
-        p.click(1338, 685)
+        assert not p.shows("Ask Ollama", role="button")
+        p.click(*send)
         sleep(0.3)
         assert counts(root) == [0] * 3
         assert not [v for url, v in server.seen if url == "/api/chat"]
-        p.click(523, 413)
+        p.tap("Auto route. Balanced")
         assert (root / "route-mode-v1.json").read_text() == '"balanced"'
-        p.click(718, 90)
+        p.tap("Detect task again")
         sleep(0.85)
-        p.click(580, 686)
+        p.tap("Confirm included usage and paid extras off for Ollama and Gemini")
         sleep(0.25)
-        assert bytes.fromhex("80e0c7") in p.pixels("1280,670 120x32")
-        p.click(493, 249)
+        assert p.shows("Ask Ollama + Gemini", role="button")
+        p.tap("Ask the selected models one question", role="entry")
         p.type_text("x")
         p.shortcut("z")
         sleep(0.3)
         p.capture("route-stale")
-        assert bytes.fromhex("80e0c7") not in p.pixels("1280,670 120x32")
-        p.click(398, 362)
+        assert not p.shows("Ask Ollama", role="button")
+        p.tap("Code task")
         sleep(0.75)
         p.capture("route-code")
-        p.click(580, 686)
+        p.tap("Confirm included usage and paid extras off for Ollama and Codex")
         sleep(0.2)
         assert counts(root) == [0] * 3
         assert not [v for url, v in server.seen if url == "/api/chat"]
-        p.click(1338, 685)
+        p.tap("Ask Ollama + Codex")
         p.until(
             lambda: states(root / "chats.sqlite3") == ["complete"] * 2,
             "one local and one Codex reply",

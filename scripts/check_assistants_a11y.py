@@ -6,7 +6,9 @@ from contextlib import closing
 from pathlib import Path
 from time import sleep, time
 
-from bench import HOSTS, display, host_env, process
+from accessible import display
+from accessible import display
+from bench import HOSTS, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_native import Walkthrough
 
@@ -84,7 +86,7 @@ def run():
                     p.until(valid, "Orca speech for " + part, 7)
 
                 p.until(
-                    lambda: bytes.fromhex("203631") in p.pixels("308,208 205x23"),
+                    lambda: p.shows("Meta Muse · Meta, selected"),
                     "directory",
                     24,
                 )

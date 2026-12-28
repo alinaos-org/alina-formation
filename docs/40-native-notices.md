@@ -16,6 +16,8 @@ The [index](../desktop/gpui/notices/index.csv) maps exact versions to sources an
 
 **2026-12-27.** Tests that open the window without a display added 45 crate versions. All declare MIT, Apache 2.0 or both. They are not linked into the program. They are in the source bundle, so they are counted here. Three had no notice in their release. Their files come from the commits their releases name, and both texts were already among the 20.
 
+**Fonts, 2026-12-27.** The desktop includes five font files. Formation Sans is a subset of [Inter](https://github.com/rsms/inter) made by [`build.py`](../desktop/gpui/fonts/build.py) and renamed. Code uses [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono). Both are under the SIL Open Font License 1.1. Their licences are in the [fonts folder](../desktop/gpui/fonts) and in `share/doc/formation/fonts` of the package. The interface icons were drawn for Formation and share its licence.
+
 ## Evidence still needed
 
 * `dwrote 0.11.5`, `pathfinder_geometry 0.5.1` and the two Windows GNU import libraries from winapi 0.4.0 retain the start of their respective `src/lib.rs` files. The file and range are in the index. Related release trees were insufficient to establish an exact match for missing upstream files.

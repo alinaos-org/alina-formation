@@ -10,12 +10,39 @@ Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code.
 
 * **The download can improve a project on Ubuntu, Debian and Fedora.** A check may now use the system's own tools in `/usr`, or one version from rustup, nvm, uv or pyenv. All are read-only, and the home folder and network stay out of reach. [ADR 096](docs/adr/096-checks-with-the-systems-tools.md).
 * **Outside packages without Nix** are copied into Formation's own folder, where only the owner's account can read them.
+* **The grant card says what a check can read,** in the window and in the terminal.
 * **With Nix nothing changes.** A tool that leads into the store is still used from there.
 * **The owner's home folder path** is gone from the current [overnight report](docs/33-overnight-report.md). It is still in the Git history.
 
 RESULTS
 
 **For the window.** The grant card in `desktop/gpui/src/runs/setup.rs` says "They can read N store paths". With `/usr` in the list it should say what the roots are. The interface work owns that file, so it was not changed here.
+## A designed window, with a choice of appearance · 2026-12-27
+
+Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner said the window looked as if a model had made it. [ADR 089](docs/adr/089-a-designed-window.md) has the comparison with popular tools and the reasons.
+
+* **One window with one navigation column.** Development runs are a page of it, no longer a second window. **F1** lists every page and action by name.
+* **It opens on Home,** which asks what to improve, shows open runs and lists what is not set up yet.
+* **Appearance is yours.** 22 light and dark themes, your own themes, accent, contrast, density, corners, text from 90 to 175%, fonts and shortcut hints. It is also [a file](docs/50-getting-started.md#choose-how-it-looks), so it can be changed without a display. Every theme is corrected to set contrast ratios.
+* **Every page was restyled** and now names colour roles. Fonts and icons are packaged.
+* **A new owner can start at once.** The folder field has the keys, and words typed on Home are kept through the setup.
+* **A delivered branch can be taken back** on its run, after a second key.
+* **Window checks press controls by accessible name,** no longer by position. A control without a name now fails its check.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests, Clippy with warnings denied, rustfmt | 90 passed, 0 failed. Clean |
+| `desktop`, `accessibility` and `package` groups of `verify_phase_two.py` | All 49 passed on a packaged build. After the Escape fix, `look_ui`, `native`, `passages_ui` and `native_notices` passed again on the final package. `accessibility` failed once beside another screen reader check and passed alone |
+| New [`check_look_ui.py`](scripts/check_look_ui.py) | Passed. Choices, an own theme, the F1 list, keys, a restart and a file edited by hand |
+| 100 chat cycles | 171 MiB, flat, one process |
+| Start page data, 10 opens | 189 ms median to open, 0% CPU when idle |
+| `shift_ui`, `runs_ui`, `parts_ui`, `start_ui`, `controls_runs`, `cli` | Passed on the final package |
+| GitHub: engine, worker, desktop, web, Nix definitions, Linux download | Passed |
+| Live usage | None. No model was asked |
+
+**Faults these checks found, now fixed.** The mark on text that has the keys was too pale. Escape left a run when it should only have cleared a mark. The Linux download would not have built with the packaged fonts.
+
+**Not done.** `check_stream_load.py`, `benchmark_visibility.py` and `check_grok_launch.py` still look for the old layout and will fail. `check_focus.py`, `check_startup.py` and the voice and idle benchmarks were not run. The isolation check no longer proves that the window opens without a session bus. 25 pictures, mostly from dated tests, still show the old window. Whether the result is beautiful is for the owner to say.
 
 ## Install it anywhere, and a first release ready to publish · 2026-12-27
 

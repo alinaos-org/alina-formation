@@ -2129,6 +2129,33 @@ pub fn valid_root(path: &str) -> bool {
     store_path(path) || path == "/usr" || tool_folder(path) || gathered(path)
 }
 
+impl Runner {
+    /// What the owner opens to its commands besides the copy, in a sentence.
+    pub fn reads(&self) -> String {
+        let (stored, other): (Vec<&String>, Vec<&String>) =
+            self.roots.iter().partition(|r| store_path(r));
+        let mut parts: Vec<String> = vec![];
+        if !stored.is_empty() {
+            parts.push(format!(
+                "{} store path{}",
+                stored.len(),
+                if stored.len() == 1 { "" } else { "s" }
+            ));
+        }
+        for root in other {
+            parts.push(if root == "/usr" {
+                "this computer's software in /usr".into()
+            } else if gathered(root) {
+                "the outside packages Formation copied".into()
+            } else {
+                root.clone()
+            });
+        }
+        parts.dedup();
+        format!("They can read {}.", parts.join(", "))
+    }
+}
+
 pub fn valid_check_name(name: &str) -> bool {
     (1..=40).contains(&name.len())
         && !name.starts_with('-')
@@ -2488,6 +2515,7 @@ mod tests {
     #[test]
     fn runners_name_whole_store_paths_and_bare_programs() {
         assert_eq!(validate_runner(&runner()), Ok(()));
+        assert_eq!(runner().reads(), "They can read 1 store path.");
         type Spoil = Box<dyn Fn(&mut Runner)>;
         let cases: Vec<Spoil> = vec![
             Box::new(|r| r.schema = "formation.runner/2".into()),
@@ -2538,6 +2566,7 @@ mod tests {
             r.roots = vec![root.into()];
             r.path = vec![format!("{root}/bin")];
             assert_eq!(validate_runner(&r), Ok(()), "{root}");
+            assert!(!r.reads().contains("store path"), "{root}");
         }
         for (i, spoil) in cases.iter().enumerate() {
             let mut r = runner();

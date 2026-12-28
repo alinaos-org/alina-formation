@@ -11,6 +11,7 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 * **Improves your projects.** Give it a Git repository and one improvement in plain words. A model writes the change, another reviews it, and the checks you allowed run in a sandbox with no network. A verified change goes on a new branch. Nothing is pushed.
 * **Finds work itself** when you ask, one approved improvement at a time, and can go through a queue overnight.
 * **Compares models.** Ask Ollama, Claude Code, Codex and Gemini the same question side by side, and keep the decision with its evidence.
+* **Looks the way you like.** 22 light and dark themes, your own colours, text from 90 to 175%, fonts and spacing.
 * **Works in a terminal.** `formation` sets up a repository, improves it, delivers the change to a branch and undoes it.
 * **Works without a screen.** Every step has a headless form, and a private voice or glasses session can read, stop and resume runs.
 * **Keeps your library on your computer.** There is no Formation account and no telemetry.

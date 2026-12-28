@@ -8,7 +8,8 @@ from time import sleep
 
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_develop_ui import ready, submit
 from check_native import Walkthrough
 from check_scheduler import counts

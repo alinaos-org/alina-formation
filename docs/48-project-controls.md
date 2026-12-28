@@ -191,8 +191,8 @@ env -i LANG=C.UTF-8 PATH="$PATH" unshare -Un --map-current-user --keep-caps bash
   ip link set lo up
   export HOME="$(mktemp -d)"
   export XDG_RUNTIME_DIR="$HOME"
-  result-tools/bin/python3 -B scripts/bench_controls_cycles.py ./result-controls
-  result-tools/bin/python3 -B scripts/bench_controls_idle.py ./result-controls
+  result-a11y/bin/python3 -B scripts/bench_controls_cycles.py ./result-controls
+  result-a11y/bin/python3 -B scripts/bench_controls_idle.py ./result-controls
   rmdir "$HOME"
 '
 ```

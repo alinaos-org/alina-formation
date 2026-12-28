@@ -7,30 +7,16 @@ fn button(
     tap: Tap,
     active: bool,
 ) -> Stateful<Div> {
-    row()
-        .id(id)
-        .tab_stop(true)
-        .focusable()
-        .role(Role::Button)
-        .aria_label(
-            if active && matches!(tap, Tap::Access(_) | Tap::Surface(_)) {
-                format!("{text}, selected")
-            } else {
-                text.into()
-            },
-        )
-        .px_3()
-        .py_2()
-        .rounded_md()
-        .text_size(px(14.))
-        .cursor_pointer()
-        .bg(rgb(if active { MINT } else { 0x242c35 }))
-        .text_color(rgb(if active { BG } else { INK }))
-        .border_1()
-        .border_color(rgb(if active { MINT } else { 0x35414d }))
-        .hover(|b| b.bg(rgb(if active { 0xa9f2df } else { 0x354451 })))
-        .focus_visible(|b| b.border_color(rgb(0xfbcb87)))
-        .child(text)
+    let choice = matches!(tap, Tap::Access(_) | Tap::Surface(_));
+    let look = match (active, choice) {
+        (false, _) => Look::usual(text, false),
+        (true, true) => Look::Chosen,
+        (true, false) => Look::Primary,
+    };
+    control(row().id(id), text, look)
+        .when(active && choice, |b| {
+            b.aria_label(format!("{text}, selected"))
+        })
         .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
 }
 fn access_name(access: Access) -> &'static str {
@@ -49,7 +35,7 @@ fn surface_name(surface: Surface) -> &'static str {
     }
 }
 fn private_status(message: &str) -> Stateful<Div> {
-    label(message, 14., 0xffce94)
+    label(message, 14., Tone::Warn)
         .id("controls-status")
         .role(Role::Status)
         .aria_label(message.to_owned())
@@ -116,8 +102,8 @@ impl Panel {
             .child(label("Use a private display. Switching windows locks the session. Idle access expires after two minutes, with a ten-minute maximum.",14.,MUTED))
             .when(!self.status.is_empty(),|v|v.child(private_status(&self.status)))
             .child(row().flex_wrap()
-                .child(button(cx,"open-session","Start private session",Tap::Start,true).aria_keyshortcuts("Control+Enter"))
-                .child(label("Ctrl Enter",13.,MUTED)))
+                .child(button(cx,"open-session","Start private session   Ctrl Enter",Tap::Start,true).aria_keyshortcuts("Control+Enter"))
+)
     }
     fn response(&self, page: &Card, cx: &Context<Self>) -> Stateful<Div> {
         let mut spoken = page.title.clone();
@@ -132,23 +118,23 @@ impl Panel {
             .p_5()
             .gap_3()
             .when(ar, |c| {
-                c.bg(rgb(0x102825))
-                    .border_color(rgb(0x38695e))
+                c.bg(rgb(Tone::AccentSoft))
+                    .border_color(rgb(Tone::AccentEdge))
                     .max_w(px(560.))
             })
-            .focus_visible(|c| c.border_color(rgb(MINT)))
+            .focus_visible(|c| c.border_color(rgb(Tone::Focus)))
             .child(label(
                 if voice {
-                    "ALINA   /   SILENT TRANSCRIPT"
+                    "ALINA, silent transcript"
                 } else if ar {
-                    "AR CARD   /   PREVIEW"
+                    "AR card preview"
                 } else if self.seal.is_some() {
-                    "REVIEW CHANGE"
+                    "Review change"
                 } else {
-                    "PRIVATE RESULT"
+                    "Private result"
                 },
                 12.,
-                MINT,
+                ACCENT,
             ))
             .child(heading(&page.title, if ar { 23. } else { 19. }));
         for (index, item) in page.fields.iter().enumerate() {
@@ -308,13 +294,13 @@ impl Panel {
                 panel = panel.child(
                     col()
                         .gap_2()
-                        .child(label("GUIDANCE", 12., MUTED))
+                        .child(label("Guidance", 12., MUTED))
                         .child(group),
                 );
             }
             if self.access == Access::Projects {
                 panel = panel.child(
-                    col().gap_2().child(label("PROJECTS", 12., MUTED)).child(
+                    col().gap_2().child(label("Projects", 12., MUTED)).child(
                         row()
                             .flex_wrap()
                             .child(button(cx, "list", "List", Tap::Ask("list projects"), false))
@@ -381,6 +367,7 @@ impl Panel {
 
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.set_rem_size(theme::rem());
         let small = window.viewport_size().width < px(600.);
         let mut top = row()
             .flex_wrap()
@@ -388,14 +375,14 @@ impl Render for Panel {
             .p_3()
             .border_b_1()
             .border_color(rgb(EDGE))
-            .child(label("Formation", 15., MINT).font_weight(FontWeight::SEMIBOLD))
-            .child(heading("Project controls", 16.))
+            .child(icon(Icon::Mark, ACCENT))
+            .child(heading("Project controls", 14.))
             .child(spacer());
         let mut main = col()
             .size_full()
             .bg(rgb(BG))
             .text_color(rgb(INK))
-            .font_family("Noto Sans")
+            .font_family(theme::sans())
             .id("project-controls")
             .role(Role::Application)
             .aria_label("Formation project controls")
@@ -405,7 +392,7 @@ impl Render for Panel {
             if self.access != Access::Inspect && self.state.is_some() {
                 top = top.child(
                     button(cx, "interrupt", "Stop work", Tap::Stop, false)
-                        .text_color(rgb(0xffaf9c))
+                        .text_color(rgb(Tone::Bad))
                         .aria_keyshortcuts("Control+."),
                 );
             }
@@ -420,7 +407,7 @@ impl Render for Panel {
                 .child(
                     row()
                         .flex_wrap()
-                        .child(tag(surface_name(self.surface), MINT))
+                        .child(tag(surface_name(self.surface), MUTED))
                         .child(tag(access_name(self.access), INK))
                         .child(label("Local  ·  No provider calls", 13., MUTED)),
                 )

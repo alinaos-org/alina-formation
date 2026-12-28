@@ -20,16 +20,16 @@ mod templates_view;
 #[path = "tools_view.rs"]
 mod tools_view;
 
-const BLUE: u32 = 0x9cc6ff;
-const WARM: u32 = 0xf2bd82;
-const VIOLET: u32 = 0xc8aff9;
-const RAIL: u32 = 0x151a20;
+const BLUE: Tone = Tone::Info;
+const WARM: Tone = Tone::Warm;
+const VIOLET: Tone = Tone::Violet;
+const RAIL: Tone = Tone::Rail;
 
-fn accent(r: Recipient) -> u32 {
+fn accent(r: Recipient) -> Tone {
     match r {
         Recipient::ClaudeCode => WARM,
         Recipient::Gemini => BLUE,
-        Recipient::Codex => MINT,
+        Recipient::Codex => ACCENT,
         Recipient::Ollama => VIOLET,
         _ => INK,
     }
@@ -65,6 +65,16 @@ impl Desktop {
     ) -> Stateful<Div> {
         self.button(cx, id, text, false, action(a))
     }
+    /// The same in words alone, for bars.
+    fn dev_quiet(
+        &self,
+        cx: &Context<Self>,
+        id: impl Into<String>,
+        text: &str,
+        a: A,
+    ) -> Stateful<Div> {
+        self.quiet(cx, id, text, action(a))
+    }
     fn dev_input(
         &self,
         caption: &str,
@@ -81,15 +91,15 @@ impl Desktop {
             .min_w_0()
             .flex_shrink_0()
             .child(
-                label(caption, 13., if active { MINT } else { INK })
+                label(caption, 13., if active { ACCENT } else { INK })
                     .font_weight(FontWeight::MEDIUM),
             )
             .child(
                 col()
-                    .bg(rgb(0x11161b))
+                    .bg(rgb(Tone::Field))
                     .border_1()
-                    .rounded_lg()
-                    .border_color(rgb(if active { 0x629488 } else { EDGE }))
+                    .rounded(theme::corner(1.3))
+                    .border_color(rgb(if active { Tone::AccentEdge } else { EDGE }))
                     .px_3()
                     .py_2()
                     .child(editor.clone()),
@@ -114,7 +124,7 @@ impl Desktop {
         let d = &self.local.dev;
         let team = d.spec(cx);
         let mut roles = if wide {
-            col().gap_2()
+            col().gap(px(2.))
         } else {
             row().flex_wrap()
         };
@@ -127,13 +137,13 @@ impl Desktop {
                 &m.role
             };
             let index = label(
-                format!("{:02}", i + 1),
+                (i + 1).to_string(),
                 12.,
-                if selected { MINT } else { MUTED },
+                if selected { ACCENT } else { MUTED },
             )
             .font_weight(FontWeight::SEMIBOLD);
             let btn = self
-                .button(cx, format!("role-{i}"), "", selected, action(A::Choose(i)))
+                .line(cx, format!("role-{i}"), selected, action(A::Choose(i)))
                 .aria_label(format!(
                     "Role {}. {}. {}{}",
                     i + 1,
@@ -144,21 +154,17 @@ impl Desktop {
                 .when(i < 3 && matches!(d.step, Step::Draft | Step::Team), |b| {
                     b.aria_keyshortcuts(format!("Control+{}", i + 1))
                 })
-                .border_1()
-                .border_color(rgb(if selected { 0x375b52 } else { RAIL }))
                 .min_w_0()
                 .gap_3()
-                .py_3()
+                .py_2()
                 .child(index)
                 .child(
                     col()
                         .flex_1()
                         .min_w_0()
-                        .gap_1()
-                        .child(heading(role, 14.).truncate())
+                        .child(heading(role, 13.).truncate())
                         .child(label(m.provider.label(), 12., color)),
-                )
-                .when(selected && wide, |b| b.child(label("●", 11., MINT)));
+                );
             roles = roles.child(btn.when(!wide, |b| b.w(px(144.))));
         }
         roles
@@ -183,20 +189,20 @@ impl Desktop {
             .enumerate()
         {
             let status = match a.state.as_str() {
-                "complete" => MINT,
+                "complete" => GOOD,
                 "length" => BLUE,
                 _ => WARM,
             };
             let btn = self
-                .dev_btn(
+                .line(
                     cx,
                     format!("{}-run-{}", if rail { "rail" } else { "all" }, a.turn),
-                    "",
-                    A::Read(a.turn),
+                    false,
+                    action(A::Read(a.turn)),
                 )
                 .aria_label(format!("{} · {} · {}", a.title, a.model, a.state))
                 .gap_2()
-                .child(label("●", 10., status))
+                .child(dot(status))
                 .child(
                     col()
                         .flex_1()
@@ -256,11 +262,11 @@ impl Desktop {
             .border_color(rgb(EDGE))
             .child(
                 col()
-                    .px_4()
-                    .py_5()
-                    .gap_3()
+                    .px_3()
+                    .py_4()
+                    .gap_2()
                     .flex_shrink_0()
-                    .child(row().child(small("TEAM")).child(spacer()).child(small(
+                    .child(row().child(small("Team")).child(spacer()).child(small(
                         if d.spec(cx) != d.saved {
                             "Edited".to_string()
                         } else {
@@ -277,13 +283,13 @@ impl Desktop {
                     .child(heading(team_name(d, cx), 17.).truncate())
                     .child(self.dev_roles(cx, true))
                     .child(
-                        self.dev_btn(cx, "develop-edit-team", text, A::Team)
+                        self.dev_quiet(cx, "develop-edit-team", text, A::Team)
                             .child(spacer())
                             .when(d.step != Step::Suggest, |b| b.child(small("Ctrl T"))),
                     )
                     .when(d.step == Step::Draft, |v| {
                         v.child(
-                            self.dev_btn(
+                            self.dev_quiet(
                                 cx,
                                 "draft-templates",
                                 "Team templates",
@@ -296,8 +302,8 @@ impl Desktop {
                     })
                     .child(rule())
                     .child(
-                        row().child(small("RECENT WORK")).child(spacer()).child(
-                            self.dev_btn(cx, "more-runs", "Compare", A::Recent)
+                        row().child(small("Recent work")).child(spacer()).child(
+                            self.dev_quiet(cx, "more-runs", "Compare", A::Recent)
                                 .aria_keyshortcuts("Control+H"),
                         ),
                     )
@@ -330,8 +336,8 @@ impl Desktop {
                     if chosen { " · selected" } else { "" }
                 ))
                 .border_1()
-                .border_color(rgb(if chosen { 0x497a6c } else { EDGE }))
-                .when(chosen, |b| b.child(label("✓", 13., MINT))),
+                .border_color(rgb(if chosen { Tone::AccentEdge } else { EDGE }))
+                .when(chosen, |b| b.child(label("✓", 13., ACCENT))),
             );
         }
         items = items.child(
@@ -414,7 +420,7 @@ impl Desktop {
                     .when_some(d.tasks.active, |r, key| {
                         r.child(tag(
                             format!("Task {}   ·   v{}", key.id, key.revision),
-                            MINT,
+                            ACCENT,
                         ))
                         .when(d.tasks.clean.as_ref() != Some(&d.document(cx)), |r| {
                             r.child(small("Modified"))
@@ -471,7 +477,7 @@ impl Desktop {
                     v.child(
                         row()
                             .flex_wrap()
-                            .child(tag("Active goal", MINT))
+                            .child(tag("Active goal", MUTED))
                             .child(label(g.outcome.clone(), 14., INK).flex_1().min_w_0())
                             .child(hint("Included in the review")),
                     )
@@ -496,7 +502,7 @@ impl Desktop {
                         choice.note.mode.name()
                     ),
                     13.,
-                    MINT,
+                    ACCENT,
                 ))
             })
             .child(self.dev_input("Objective", &f.goal, window, cx));
@@ -602,7 +608,7 @@ impl Desktop {
                                 } else {
                                     "Git diff · HEAD to working file"
                                 },
-                                MINT,
+                                ACCENT,
                             ))
                         })
                         .child(spacer())
@@ -666,7 +672,7 @@ impl Desktop {
                 .child(self.dev_btn(cx,"clone-team","Duplicate",A::Duplicate))
                 .when(d.edition.is_some(),|b|b.child(self.dev_btn(cx,"copy-team","Copy JSON",A::CopyTeam))))
             .child(hint("Ctrl Page Down or Page Up switches roles. Each run starts with no tools, files, memory or inherited permissions."))
-            .when(d.home.as_ref().is_some_and(|h|!h.teams.is_empty()),|b|b.child(small("SAVED IN THIS PROJECT")).child(saved))
+            .when(d.home.as_ref().is_some_and(|h|!h.teams.is_empty()),|b|b.child(small("Saved in this project")).child(saved))
             .child(self.dev_input("Team name",&f.team,window,cx));
         if let Some(e) = &d.edition {
             page = page.child(
@@ -741,14 +747,14 @@ impl Desktop {
                 }else{"Check the active accounts and remaining allowance. Do not proceed if any paid fallback is possible."}));
         } else if m.provider == Recipient::Ollama {
             if let Some(model) = &r.draft.local {
-                page = page.child(label(model.version_label(), 14., MINT))
+                page = page.child(label(model.version_label(), 14., ACCENT))
             }
         } else {
             page=page.child(label("This recipient is manual. Copying uses the system clipboard. Formation cannot enforce billing in another app.",14.,WARM));
         }
         page.child(row().flex_wrap().child(heading("Exact message",15.)).child(spacer())
                 .child(small(format!("SHA-256   {}…",&r.packet.digest[..12.min(r.packet.digest.len())]))))
-            .child(card().p_4().child(label(&r.packet.text,14.,INK).font_family("Noto Sans Mono")))
+            .child(card().p_4().child(label(&r.packet.text,14.,INK).font_family(theme::mono())))
             .child(hint("Review expires in five minutes. Changes to goals, evidence or subscription policy require a new review."))
     }
 
@@ -761,7 +767,7 @@ impl Desktop {
                 .child(hint("Checking the selected route before dispatch."));
         };
         let color = if a.link.state == "complete" {
-            MINT
+            ACCENT
         } else if d.running() {
             BLUE
         } else {
@@ -807,7 +813,7 @@ impl Desktop {
             .py_3()
             .border_t_1()
             .border_color(rgb(EDGE))
-            .bg(rgb(0x171c22))
+            .bg(rgb(Tone::Panel))
             .flex_shrink_0();
         if let Some(msg) = &l.notice {
             foot = foot.child(
@@ -1086,12 +1092,12 @@ impl Desktop {
         let project = d.home.as_ref().map_or("Loading…", |h| h.name.as_str());
         let top = row()
             .px_4()
-            .py_3()
+            .h(px(BAR) * theme::scale().sqrt())
             .flex_shrink_0()
             .border_b_1()
             .border_color(rgb(EDGE))
             .child(
-                self.dev_btn(
+                self.dev_quiet(
                     cx,
                     "dev-chats",
                     if compact { "‹" } else { "‹   Chats" },
@@ -1102,29 +1108,27 @@ impl Desktop {
                 })
                 .aria_label("Return to saved chats"),
             )
-            .child(heading("Develop", 18.))
+            .child(heading("Team", 14.))
             .when(!compact, |r| {
-                r.child(label("/", 14., MUTED))
-                    .child(label(project, 14., MINT).truncate().min_w_0())
+                r.child(label("/", 13., Tone::Faint))
+                    .child(label(project, 13., MUTED).truncate().min_w_0())
             })
             .child(spacer())
             .when(wide, |r| {
                 r.child(
-                    self.button(
+                    self.quiet(
                         cx,
                         "project-controls",
                         "Project controls",
-                        false,
                         Action::ProjectControls,
                     )
                     .aria_keyshortcuts("Control+Shift+G"),
                 )
                 .child(
-                    self.button(
+                    self.quiet(
                         cx,
                         "development-runs",
                         "Development runs",
-                        false,
                         Action::DevelopmentRuns,
                     )
                     .aria_keyshortcuts("Control+Shift+U"),
@@ -1132,7 +1136,7 @@ impl Desktop {
             })
             .when(!wide, |r| {
                 r.child(
-                    self.dev_btn(
+                    self.dev_quiet(
                         cx,
                         "dev-recent",
                         if compact { "Recent" } else { "Compare saved" },
@@ -1143,21 +1147,17 @@ impl Desktop {
             })
             .when(!compact, |r| {
                 r.child(
-                    self.dev_btn(cx, "dev-tools", "Tools   Ctrl K", A::Tools)
+                    self.dev_quiet(cx, "dev-tools", "Tools   Ctrl K", A::Tools)
                         .aria_keyshortcuts("Control+K"),
                 )
             })
             .child(
-                self.dev_btn(cx, "dev-team", "Team", A::Team)
+                self.dev_quiet(cx, "dev-team", "Team", A::Team)
                     .when(d.step != Step::Suggest, |b| {
                         b.aria_keyshortcuts("Control+T")
                     }),
             )
-            .child(
-                self.dev_btn(cx, "dev-new", "+ New task", A::Reset)
-                    .border_1()
-                    .border_color(rgb(EDGE)),
-            );
+            .child(self.dev_btn(cx, "dev-new", "+ New task", A::Reset));
         let top = if d.step == Step::Goals {
             self.goals_top(project, cx)
         } else {
@@ -1265,7 +1265,9 @@ impl Desktop {
                             })
                             .when_some(spoken, |p, s| p.aria_label(s))
                             .aria_keyshortcuts("F6")
-                            .focus_visible(|p| p.border_l_2().border_color(rgb(MINT)).pl_3()),
+                            .focus_visible(|p| {
+                                p.border_l_2().border_color(rgb(Tone::Focus)).pl_3()
+                            }),
                     ),
             );
         col().size_full().child(top).child(

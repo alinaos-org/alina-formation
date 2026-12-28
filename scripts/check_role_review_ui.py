@@ -10,7 +10,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_develop import DRAFT, PLAN, command
 from check_develop_compare_ui import FIRST, SECOND
 from check_develop_ui import ready

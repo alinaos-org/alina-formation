@@ -14,7 +14,8 @@ import check_consensus
 import check_live
 import check_native
 import check_synthesis
-from bench import ROOT, display, example, host_env, process
+from accessible import display, matches, plain
+from bench import ROOT, example, host_env, process
 from check_local import fixture
 from check_native import Walkthrough
 from check_subscriptions import SESSION, install
@@ -22,13 +23,18 @@ from check_subscriptions import SESSION, install
 OUT = ROOT / "target/local-check"
 
 
-def project_ready(probe):
-    # Subpixel rasterization may leave even the brightest stroke just shy of
-    # solid mint. Inspect aligned RGB triples, not substrings crossing pixels.
-    data = probe.pixels("374,18 243x25")
-    return any(
-        abs(r - 128) <= 5 and abs(g - 224) <= 5 and abs(b - 199) <= 5
-        for r, g, b in zip(data[::3], data[1::3], data[2::3], strict=True)
+def project_ready(probe, store):
+    """Local chats are open and offer a project that the database holds."""
+    if not store.exists():
+        return False
+    try:
+        with sqlite3.connect(f"file:{store}?mode=ro", uri=True) as db:
+            projects = [name for (name,) in db.execute("SELECT name FROM projects")]
+    except sqlite3.OperationalError:
+        return False  # The first migration is still running.
+    tree = probe.elements()
+    return bool(matches(tree, "Live compare", "button")) and any(
+        matches(tree, name, "button") for name in projects
     )
 
 
@@ -47,7 +53,7 @@ def desktop(home, log):
                 # The first migration can outlast a fixed delay, especially
                 # under load. Wait for an actual project name in the header.
                 probe.until(
-                    lambda: project_ready(probe),
+                    lambda: project_ready(probe, home / "profile/DATA/formation/chats.sqlite3"),
                     "active local project",
                     12,
                 )
@@ -69,7 +75,7 @@ def exercise(home, log, server):
         probe.shortcut("r")
         sleep(0.35)
         probe.capture("models")
-        probe.click(510, 322)
+        probe.tap("example:latest")
         probe.capture("new")
         probe.type_text("A synthetic question")
         probe.press("Return")
@@ -80,7 +86,7 @@ def exercise(home, log, server):
     before = len(server.seen)
     with desktop(home, log) as probe:
         probe.capture("restored")
-        probe.click(510, 414)
+        probe.tap("A synthetic question, example:latest, chat 1")
         probe.capture("opened")
         assert len(server.seen) == before
         server.kind = "hold"
@@ -98,12 +104,12 @@ def exercise(home, log, server):
         sleep(0.35)
         probe.capture("saved")
         assert states(path) == ["complete", "interrupted"]
-        probe.click(510, 414)
+        probe.tap("A synthetic question, example:latest, chat 1")
         sleep(0.25)
         probe.capture("reopened")
-        probe.click(1360, 90)
+        probe.tap("Delete chat")
         probe.capture("confirm")
-        probe.click(1265, 90)
+        probe.tap("Delete permanently")
         sleep(0.4)
         probe.capture("deleted")
         assert states(path) == []
@@ -115,20 +121,20 @@ def compare(home, log, server):
     server.kind = "normal"
     server.multi = True
     with desktop(home, log) as probe:
-        probe.click(1190, 95)
+        probe.tap("New project")
         probe.type_text("Field notes")
         probe.press("Return")
         sleep(0.45)
-        probe.click(590, 235)
+        probe.tap("Compare two")
         sleep(0.55)
-        probe.click(485, 322)
-        probe.click(485, 378)
+        probe.tap("example:latest")
+        probe.tap("other:latest")
         probe.type_text("A synthetic comparison")
         probe.press("Return")
         probe.until(lambda: states(path) == ["complete"] * 2, "comparison")
         sleep(0.35)
         probe.capture("dual")
-        probe.click(550, 914)
+        probe.tap("B only")
         probe.type_text("Private follow up")
         probe.press("Return")
         probe.until(lambda: states(path) == ["complete"] * 3, "private follow up")
@@ -145,11 +151,11 @@ def compare(home, log, server):
         probe.press("Return")
         sleep(0.5)
         probe.capture("found")
-        probe.click(510, 315)
+        probe.tap("A synthetic comparison, example:latest")
         sleep(0.35)
         probe.capture("open-pair")
         assert len(server.seen) == before
-        probe.click(1335, 230)
+        probe.tap("Edit & branch", nth=1)
         probe.capture("edit")
         probe.shortcut("a")
         probe.type_text("A revised question")
@@ -170,7 +176,7 @@ def compare(home, log, server):
                 "SELECT id,parent,model FROM threads ORDER BY id"
             ).fetchall()
             assert branch[1] == original[0] and branch[2] == "other:latest"
-        probe.click(550, 378)
+        probe.tap("Branch here")
         sleep(0.5)
         probe.capture("fork")
         assert states(path) == ["complete"] * 5
@@ -179,9 +185,9 @@ def compare(home, log, server):
             == 1
         )
         # Follow both parent links back to the original comparison.
-        probe.click(1075, 92)
+        probe.tap("Open original")
         sleep(0.45)
-        probe.click(1075, 92)
+        probe.tap("Open original")
         sleep(0.45)
         server.release.clear()
         server.kind = "hold_second"
@@ -193,7 +199,7 @@ def compare(home, log, server):
         )
         sleep(0.35)
         probe.capture("stop-lane")
-        probe.click(1302, 925)
+        probe.tap("Stop B")
         probe.until(
             lambda: states(path) == ["complete"] * 6 + ["interrupted"],
             "stop second model",
@@ -212,29 +218,27 @@ def decisions(home, log, server):
     home.mkdir()
     path = home / "profile/DATA/formation/chats.sqlite3"
     with desktop(home, log) as p:
-        p.click(590, 235)
+        p.tap("Compare two")
         sleep(0.55)
-        p.click(485, 322)
-        p.click(485, 378)
+        p.tap("example:latest")
+        p.tap("other:latest")
         p.type_text("A synthetic question")
         p.press("Return")
         p.until(lambda: states(path) == ["complete"] * 2, "both answers")
         sleep(0.4)
         p.capture("citable")
-        p.click(517, 403)
-        p.click(1085, 403)
+        p.tap("Use in decision")
+        p.tap("Use in decision")
         p.shortcut("d")
         p.capture("editing-decision")
         p.type_text("Choose the first approach.")
-        p.click(520, 210)
+        p.tap("Decision title")
         p.shortcut("a")
         p.type_text("Selected option")
-        p.click(520, 450)
+        p.tap("What remains disputed?")
         p.type_text("The alternative is faster.")
-        p.click(520, 730)
-        assert bytes.fromhex("80e0c7") in p.pixels("422,714 6x50"), (
-            "first excerpt must be focused"
-        )
+        p.tap("Exact excerpt")
+        assert "focused" in p.find("Exact excerpt").states, "first excerpt must be focused"
         p.shortcut("a")
         p.type_text("Hello")
         p.shortcut("s")
@@ -247,10 +251,10 @@ def decisions(home, log, server):
         p.shortcut("h")
         sleep(0.5)
         p.capture("decision-index")
-        p.click(490, 211)
+        p.tap("Selected option, chat 1")
         sleep(0.4)
         p.capture("read-review")
-        p.click(1250, 92)
+        p.tap("Export JSON")
         sleep(0.4)
         (exported,) = (home / "Downloads").glob("formation-review*.json")
         data = json.loads(exported.read_text())
@@ -259,14 +263,14 @@ def decisions(home, log, server):
         assert [c["quote"] for c in data["evidence"]] == ["Hello", "Other world"]
         p.press("Escape")
         sleep(0.4)
-        p.click(650, 405)
+        p.tap("Compare externally")
         p.capture("external")
-        p.click(590, 345)
-        p.click(500, 461)
+        p.tap("Claude · paste")
+        p.tap("Model shown in the provider client")
         p.type_text("Fixture")
-        p.click(500, 560)
+        p.tap("Paste the final answer here")
         p.type_text("Manual example")
-        p.click(1355, 90)
+        p.tap("Create comparison")
         p.until(lambda: states(path) == ["complete"] * 4, "imported comparison")
         sleep(0.4)
         p.capture("imported")
@@ -291,21 +295,21 @@ def claude_code(home, log, server):
             dict(os.environ, XDG_DATA_HOME=str(path.parent.parent)),
             "A synthetic question",
         )
-        p.click(590, 235)
+        p.tap("Compare two")
         sleep(0.55)
-        p.click(485, 322)
-        p.click(485, 378)
+        p.tap("example:latest")
+        p.tap("other:latest")
         p.type_text("A synthetic question")
         p.press("Return")
         p.until(lambda: states(path) == ["complete"] * 2, "both answers")
         sleep(0.4)
         before = len(server.seen)
-        p.click(650, 405)
-        p.click(965, 347)
+        p.tap("Compare externally")
+        p.tap("Claude Code · read session")
         p.capture("claude-import")
-        p.click(520, 519)
+        p.tap("Session UUID printed after exit")
         p.type_text(SESSION)
-        p.click(1355, 90)
+        p.tap("Create comparison")
         p.until(lambda: states(path) == ["complete"] * 4, "Claude Code import")
         sleep(0.4)
         p.capture("claude-mixed")
@@ -353,12 +357,12 @@ def three_way(home, log, server):
         p.shortcut("j")
         sleep(0.4)
         p.capture("three-selection")
-        p.click(390, 417)
+        p.tap("Choose provider & answer")
         p.capture("three-filter")
-        p.click(390, 210)
+        p.tap("Codex · 1")
         p.capture("three-swap")
-        p.click(1350, 290)
-        p.click(1350, 484)
+        p.tap("Swap with B")
+        p.tap("Save comparison")
         p.until(lambda: states(path) == ["complete"] * 8, "saved three answers")
         sleep(0.35)
         p.capture("three-saved")
@@ -376,7 +380,7 @@ def three_way(home, log, server):
             ] == ["codex", "ollama", "claude_code"]
             assert db.execute("SELECT count(*) FROM evidence").fetchone() == (3,)
     with desktop(home, log) as p:
-        p.click(105, 515)
+        p.tap("Compare · Question")
         sleep(0.4)
         p.shortcut("d")
         p.shortcut("a")
@@ -408,26 +412,26 @@ def synthesis(home, log, server):
         return check_synthesis.call(env, op="history", id=h["id"])[-1]
 
     with patch.dict(os.environ, PATH=env["PATH"]), desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
         p.shortcut("g")
         sleep(0.3)
-        p.click(340, 360)
+        p.tap("Select reviewer")
         sleep(0.25)
-        p.click(320, 525)
+        p.tap("Check usage")
         sleep(0.55)
-        p.click(540, 525)
+        p.tap("Confirm included usage")
         sleep(0.3)
         p.capture("synthesis-picker")
         assert counts() == [1, 1, 1]
-        p.click(1340, 529)
+        p.tap("Send four answers")
         sleep(1)
         p.capture("synthesis-proposal")
         saved = history()
         assert saved["synthesis"]["proposal"] == check_synthesis.PROPOSAL
         assert not saved["decision"] and counts() == [2, 1, 1]
     with desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
         p.shortcut("g")
         sleep(0.3)
@@ -436,14 +440,14 @@ def synthesis(home, log, server):
         p.capture("synthesis-narrow")
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
         sleep(0.35)
-        p.click(1310, 158)
+        p.tap("Review for approval")
         sleep(0.4)
         p.shortcut("a")
         p.type_text("Approve a limited pilot on Monday.")
         p.shortcut("s")
         sleep(0.3)
         assert history()["decision"] is None
-        p.click(1340, 88)
+        p.tap("Approve decision")
         sleep(0.5)
         p.capture("synthesis-approved")
         approved = history()
@@ -484,29 +488,30 @@ def blind_review(home, log, server):
             ).fetchone() == (1,)
 
     with patch.dict(os.environ, PATH=env["PATH"]), desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.5)
-        p.click(835, 160)
+        p.tap("Blind review")
         sleep(0.3)
-        p.click(822, 380)
-        p.click(315, 582)
-        # Usage checks are asynchronous. At 1440x960 the end of the
-        # confirmation label and then the mint Send button mark two distinct
-        # states. Wait for both and never repeat a consent or send click.
+        p.tap("Set combiner")
+        p.tap("Check usage")
+        # Usage checks are asynchronous. The confirmation and then the Send
+        # button mark two distinct states. Wait for both and never repeat a
+        # consent or send click.
         p.until(
-            lambda: sum(v > 111 for v in p.pixels("603,570 58x25")[::3]) > 50,
+            lambda: p.shows("Confirm included usage and extras off for all"),
             "blind review usage confirmation",
         )
 
         def send_enabled():
-            return p.pixels("1308,568 62x26").count(bytes.fromhex("80e0c7")) > 600
+            send = p.find("Send 4 requests", role="button")
+            return send and "enabled" in send.states
 
         assert not send_enabled()
-        p.click(537, 582)
+        p.tap("Confirm included usage and extras off for all")
         p.until(send_enabled, "enabled blind review Send after confirmation")
         p.capture("blind-ready")
         assert counts() == [1, 1, 1]
-        p.click(1320, 582)
+        p.tap("Send 4 requests")
         p.until(ready, "combined proposal")
         sleep(0.45)
         p.capture("blind-proposal")
@@ -521,16 +526,16 @@ def blind_review(home, log, server):
         sleep(0.35)
         p.capture("blind-narrow")
     with desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
         p.shortcut("g")
         sleep(0.35)
-        p.click(1340, 158)
+        p.tap("Review for approval")
         sleep(0.4)
         p.shortcut("s")
         sleep(0.3)
         assert history()["decision"] is None
-        p.click(1340, 88)
+        p.tap("Approve decision")
         sleep(0.55)
         p.capture("blind-approved")
         decision = history()["decision"]
@@ -551,7 +556,7 @@ def blind_review(home, log, server):
         pending = check_blind.call(env, **check_blind.command(h))[-1]["synthesis"]
         assert pending["blind"]["combined"]["action"] == action
         with desktop(home, log) as p:
-            p.click(103, 515)
+            p.tap("Live · Should we release the offline editor on Friday?")
             sleep(0.45)
             p.shortcut("g")
             sleep(0.35)
@@ -582,7 +587,7 @@ def blind_review(home, log, server):
     assert combined["action"] == "withhold" and not combined["insufficient"]
     assert not combined["outdated"]
     with desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
         p.shortcut("g")
         sleep(0.35)
@@ -616,23 +621,26 @@ def resolution(home, log, server):
 
     reply = "Wait for Monday. Support coverage matters more than speed"
     with patch.dict(os.environ, PATH=env["PATH"]), desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
         p.shortcut("g")
         sleep(0.35)
-        p.click(325, 425)
+        p.tap("Answer question")
         p.type_text(reply)
-        p.click(320, 588)
+        p.tap("Check usage")
         sleep(0.6)
-        p.click(510, 588)
-        p.click(821, 335)
+        p.tap("Confirm included usage and extras off")
+        p.until(lambda: p.shows("Send 1 request"), "Send after confirmation")
+        send = p.point(p.find("Send 1 request"))
+        p.tap("Your answer or verification result")
         p.press("End")
         p.type_text(".")
-        p.click(1340, 588)
+        assert not p.shows("Send 1 request")
+        p.click(*send)  # An edit takes the approval away.
         assert history()["synthesis"] == original and counts() == [2, 3, 2]
-        p.click(510, 588)
+        p.tap("Confirm included usage and extras off")
         p.capture("blind-reply")
-        p.click(1340, 588)
+        p.tap("Send 1 request")
         p.until(updated, "new proposal id")
         sleep(0.85)
         p.capture("blind-updated")
@@ -643,13 +651,13 @@ def resolution(home, log, server):
         assert panel["resolutions"][0]["reply"]["answer"] == reply + "."
         assert panel["resolutions"][0]["report"]["action"] == "proceed"
     with desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
         p.shortcut("g")
         sleep(0.35)
-        p.click(1340, 158)
+        p.tap("Review for approval")
         sleep(0.35)
-        p.click(1340, 88)
+        p.tap("Approve decision")
         sleep(0.6)
         p.capture("blind-history")
         decision = history()["decision"]
@@ -670,22 +678,22 @@ def consensus(home, log, server):
     )
     before = len(server.seen)
     with desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
-        p.click(1190, 681)  # Remove the fourth citation before reviewing.
-        p.click(1060, 161)
+        p.tap("Remove Gemini answer from decision")  # Remove the fourth citation before reviewing.
+        p.tap("Consensus & disagreement")
         sleep(0.35)
         p.capture("consensus")
-        p.click(1365, 526)
+        p.tap("Review", nth=1)
         sleep(0.35)
         p.capture("consensus-point")
-        p.click(1360, 640)  # Mark the verification step complete.
+        p.tap("Mark checked")  # Mark the verification step complete.
         sleep(0.2)
         p.shortcut("s")
         sleep(0.55)
         notes = check_consensus.call(env, op="history", id=h["id"])[-1]["deliberation"]
         assert notes["points"][1]["resolved"]
-        p.click(1190, 681)  # Re-include the fourth citation.
+        p.tap("Include Gemini answer in decision")  # Re-include the fourth citation.
         p.shortcut("d")
         p.type_text("Release on Monday.")
         for _ in range(3):  # Disagreement, decision details, attach saved notes.
@@ -701,11 +709,11 @@ def consensus(home, log, server):
         saved = check_consensus.call(env, op="history", id=h["id"])[-1]["decision"]
         assert saved and saved["deliberation"] == notes and len(saved["citations"]) == 4
     with desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.45)
         p.shortcut("i")
         sleep(0.3)
-        p.click(369, 779)  # Shared word "pilot".
+        p.tap("pilot")  # Shared word "pilot".
         sleep(0.25)
         p.type_text("Try a pilot.")
         p.shortcut("s")
@@ -727,22 +735,19 @@ def consensus(home, log, server):
 
 
 def live_controls(p):
-    # At 1440x960 the number of local models and the draft height move
-    # the confirmation row. Sample just inside its left and right edges.
-    column = p.pixels("259,630 1x290")
-    band = [
-        630 + i
-        for i in range(290)
-        if column[3 * i : 3 * i + 3] == bytes.fromhex("29313b")
-    ]
-    assert 30 <= len(band) <= 42 and len(band) == band[-1] - band[0] + 1, band
-    y = band[len(band) // 2]
+    """How to confirm included usage, and the Ask button once it can be pressed."""
+
+    def confirm():
+        p.tap("Confirm included usage and paid extras off")
 
     def ready():
-        return p.pixels(f"1408,{y - 7} 1x15") == bytes.fromhex("80e0c7") * 15
+        return any(
+            e.role == "button" and "enabled" in e.states and plain(e.name).startswith("ask ")
+            for e in p.elements()
+        )
 
-    assert not ready()
-    return y, ready
+    assert p.shows("Confirm included usage and paid extras off") and not ready()
+    return confirm, ready
 
 
 def live_comparison(home, log, server):
@@ -756,37 +761,37 @@ def live_comparison(home, log, server):
         p.shortcut("l")
         sleep(0.45)
         p.type_text(check_live.PROMPT)
-        p.click(1245, 363)
+        p.tap("Check usage")
         sleep(0.65)
         assert not list((data / "formation").glob("*/requests"))
-        row, ready = live_controls(p)
-        p.click(400, row)
+        confirm, ready = live_controls(p)
+        confirm()
         p.until(ready, "enabled Ask after manual confirmation")
         p.capture("live-ready")
         assert not [v for v in server.seen[before:] if v[0] == "/api/chat"]
-        p.click(1360, row)
+        p.tap("Ask 4 models")
         p.until(lambda: len(states(db)) == 4, "live comparison started")
         sleep(0.7)
         p.capture("live-stream")
         # A quiet client must still advance its clock without a new delta.
-        region = "786,302 41x20"
+        region = p.region("Column B. Codex")
         before_tick = p.pixels(region)
         sleep(0.45)
         assert p.pixels(region) != before_tick
         p.until(lambda: states(db) == ["complete"] * 4, "four completed answers")
         sleep(0.4)
         p.capture("live-complete")
-        p.click(1375, 523)
+        p.tap("Retry Gemini only")
         p.capture("live-retry-confirm")
-        p.click(300, 321)
+        p.tap("Cancel retry for Gemini")
         assert len(states(db)) == 4
-        p.click(1375, 523)
+        p.tap("Retry Gemini only")
         (data / "formation/antigravity/revise").touch()
-        p.click(1310, 321)
+        p.tap("Confirm included usage and paid extras off. Retry Gemini only")
         p.until(lambda: states(db) == ["complete"] * 8, "single Gemini retry")
         sleep(0.4)
         p.capture("live-retried")
-        p.click(1210, 641)
+        p.tap("Retry history for Gemini")
         sleep(0.45)
         p.capture("live-history")
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "760x920")
@@ -821,10 +826,10 @@ def limits(home, log, server):
     path = home / "profile/DATA/formation/chats.sqlite3"
     before = len(server.seen)
     with desktop(home, log) as probe:
-        probe.click(998, 30)
+        probe.tap("Limits")
         sleep(0.4)
-        for y, value in [(240, "1"), (304, "3"), (360, "6")]:
-            probe.click(1150, y)
+        for field, value in enumerate(["1", "3", "6"]):
+            probe.tap("USD", nth=field)
             probe.shortcut("a")
             probe.type_text(value)
         probe.shortcut("s")
@@ -837,14 +842,14 @@ def limits(home, log, server):
                 "SELECT comparison,daily FROM project_limits"
             ).fetchone() == (1000000, 3000000)
     with desktop(home, log) as probe:
-        probe.click(998, 30)
+        probe.tap("Limits")
         sleep(0.4)
-        for x, value in [(490, "0.65"), (700, "0.40"), (700, "0.35")]:
-            probe.click(x, 505)
+        for field, value in [(3, "0.65"), (4, "0.40"), (4, "0.35")]:
+            probe.tap("USD", nth=field)
             probe.shortcut("a")
             probe.type_text(value)
-            if x == 700:
-                probe.click(870, 502)
+            if field == 4:
+                probe.tap("Test saved limits")
                 sleep(0.45)
                 probe.capture("limits-over" if value == "0.40" else "limits-at-cap")
         with sqlite3.connect(path) as db:

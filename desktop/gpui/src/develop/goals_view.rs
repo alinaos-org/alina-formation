@@ -75,18 +75,18 @@ impl Desktop {
     pub(super) fn goals_top(&self, project: &str, cx: &Context<Self>) -> Div {
         row()
             .px_4()
-            .py_3()
+            .h(px(BAR) * theme::scale().sqrt())
             .flex_shrink_0()
             .border_b_1()
             .border_color(rgb(EDGE))
             .child(
-                self.dev_btn(cx, "goals-back", "‹   Develop", A::Goals(O::Back))
+                self.dev_quiet(cx, "goals-back", "‹   Develop", A::Goals(O::Back))
                     .aria_keyshortcuts("Escape"),
             )
             .child(label("/", 14., MUTED))
-            .child(label(project, 14., MINT).truncate().flex_1().min_w_0())
+            .child(label(project, 13., MUTED).truncate().flex_1().min_w_0())
             .child(
-                self.dev_btn(cx, "goal-settings", "Settings", A::Goals(O::Settings))
+                self.dev_quiet(cx, "goal-settings", "Settings", A::Goals(O::Settings))
                     .aria_keyshortcuts("Control+P")
                     .aria_label("Project settings"),
             )
@@ -124,9 +124,9 @@ impl Desktop {
                     .w_full()
                     .py_3()
                     .gap_2()
-                    .bg(rgb(if selected { 0x1c332f } else { RAIL }))
+                    .bg(rgb(if selected { Tone::AccentSoft } else { RAIL }))
                     .border_1()
-                    .border_color(rgb(if selected { 0x375b52 } else { RAIL }))
+                    .border_color(rgb(if selected { Tone::AccentEdge } else { RAIL }))
                     .aria_label(format!(
                         "{} goal {}. {}",
                         if active { "Active" } else { "Saved" },
@@ -136,7 +136,7 @@ impl Desktop {
                     .child(label(
                         if active { "●" } else { "○" },
                         13.,
-                        if active { MINT } else { MUTED },
+                        if active { ACCENT } else { MUTED },
                     ))
                     .child(label(line, 14., INK).truncate().flex_1().min_w_0()),
             );
@@ -151,7 +151,7 @@ impl Desktop {
         let form = col().gap_4().flex_1().min_w_0()
             .child(row().flex_wrap()
                 .child(heading(if g.editing.is_none() {"New goal"} else {"Project goal"},24.))
-                .when(g.editing.is_some() && g.editing == plan.active, |r|r.child(tag("Active",MINT)))
+                .when(g.editing.is_some() && g.editing == plan.active, |r|r.child(tag("Active",MUTED)))
                 .when(g.dirty(plan,cx),|r|r.child(small("Unsaved")))
                 .child(spacer())
                 .when(g.editing.is_some(), |r|r.child(
@@ -162,7 +162,7 @@ impl Desktop {
             .child(card().p_4().gap_3()
                 .child(row().flex_wrap()
                     .when(g.settings, |r| r.child(heading("Development settings",15.)))
-                    .when(!g.settings, |r|r.child(label(format!("Rattle   ·   {}",language(g.rattle)),14.,MINT))
+                    .when(!g.settings, |r|r.child(label(format!("Rattle   ·   {}",language(g.rattle)),14.,ACCENT))
                         .child(hint(format!("Target   ·   {}",platform(g.target)))))
                     .child(spacer())
                     .child(self.dev_btn(cx,"goal-options",if g.settings{"Hide options"}else{"Change"},A::Goals(O::Settings))))
