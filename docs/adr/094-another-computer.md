@@ -1,6 +1,6 @@
 # ADR 094 · Run on another computer over SSH
 
-**2026-12-27 · Implemented in the Linux worker, without a window control · Checked against a throwaway SSH server on the same computer, not yet between two computers**
+**2026-12-27 · Implemented in the Linux worker and the `formation` command, without a window control · Checked against a throwaway SSH server on the same computer, not yet between two computers**
 
 This adds a place to work to [ADR 077](077-development-workbench.md) and [ADR 079](079-run-queue.md).
 

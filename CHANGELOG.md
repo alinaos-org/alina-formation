@@ -14,7 +14,7 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 * **Looks the way you like.** 22 light and dark themes, your own colours, text from 90 to 175%, fonts and spacing.
 * **Works in a terminal.** `formation` sets up a repository, improves it, delivers the change to a branch and undoes it.
 * **Works without a screen.** Every step has a headless form, and a private voice or glasses session can read, stop and resume runs.
-* **Can use another Linux computer of yours** over SSH, for a project's checks or a whole run. For now you set this up with [JSON requests](docs/49-development-workbench.md#run-on-another-computer).
+* **Can use another Linux computer of yours** over SSH, for a project's checks or a whole run. You set this up [in a terminal](docs/49-development-workbench.md#run-on-another-computer).
 * **Keeps your library on your computer.** There is no Formation account and no telemetry.
 
 **How to get it**
@@ -28,5 +28,5 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 * Checks need unprivileged user namespaces and a systemd user session. Ubuntu 24.04 and later need the system-wide install for this.
 * Checks use the tools in `/usr`, or from rustup, nvm, uv, pyenv or Nix. A system update can change them. Programs in `/opt` or from a snap are not found.
 * Offline dictation is only in the Nix `voice` package.
-* Running on another computer has no control in the window and no `formation` command yet. It was tested against an SSH server on the same computer, not between two.
+* Running on another computer has no control in the window yet. It was tested against an SSH server on the same computer, not between two.
 * Physical glasses have not been tested.

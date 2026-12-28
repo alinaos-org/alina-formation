@@ -1,7 +1,7 @@
 //! Development runs: start one, watch it, read it and decide what becomes of
 //! the result.
 use crate::{
-    Ctx, project, queue,
+    Ctx, computers, project, queue,
     term::{Term, brief, count},
     wb::{self, Action, Advisor, Ask, Client, Event, Outcome, RunState, RunView, View},
     worker::{self, Fail, Res},
@@ -33,7 +33,7 @@ fn view(run: &str) -> Res<(String, RunView)> {
     }
 }
 
-fn runs_of(project: i64) -> Res<(String, Vec<wb::RunBrief>)> {
+pub fn runs_of(project: i64) -> Res<(String, Vec<wb::RunBrief>)> {
     match worker::ask(Action::Runs { project })? {
         (say, View::Runs { runs, .. }) => Ok((say, runs)),
         _ => project::unexpected(),
@@ -72,7 +72,7 @@ fn named(name: &str) -> Res<String> {
 }
 
 /// The run that was named, or the project's latest one that fits.
-fn pick(
+pub fn pick(
     ctx: &Ctx,
     word: Option<&str>,
     none: &str,
@@ -141,9 +141,9 @@ fn advisor(text: &str) -> Res<Advisor> {
 /// Who writes and who reviews. What the owner left open is filled with
 /// connected subscriptions. An API account is only used when it is named.
 #[derive(Clone)]
-struct Team {
-    answers: Advisor,
-    reviews: Option<Advisor>,
+pub struct Team {
+    pub answers: Advisor,
+    pub reviews: Option<Advisor>,
 }
 
 impl Team {
@@ -162,6 +162,22 @@ impl Team {
             (false, false)
         };
         Self::fill(answers, reviews, ready, author)
+    }
+
+    /// Who answers on another computer. Only Formation there knows who is
+    /// signed in, so it picks what the owner left open.
+    pub fn there(ctx: &Ctx) -> Res<Self> {
+        let given = |long| ctx.line.get(long).unwrap_or("auto");
+        let reviews = match given("reviews") {
+            "none" => None,
+            text => Some(advisor(text)?),
+        };
+        Self::fill(
+            Some(advisor(given("answers"))?),
+            Some(reviews),
+            (false, false),
+            None,
+        )
     }
 
     /// `ready` says whether Claude Code and Codex are connected.
@@ -283,24 +299,24 @@ pub fn price(names: &[Advisor]) -> Res<String> {
 /// What the driving half does: the owner's requests in order, and then the
 /// one question to a model that the owner agreed to.
 #[derive(Serialize, Deserialize)]
-struct Drive {
-    first: Vec<Action>,
+pub struct Drive {
+    pub first: Vec<Action>,
     /// Set for a run that exists already.
-    run: Option<String>,
-    team: Option<(Advisor, Option<Advisor>)>,
+    pub run: Option<String>,
+    pub team: Option<(Advisor, Option<Advisor>)>,
     /// The owner knows that an earlier request may have been counted.
-    again: bool,
+    pub again: bool,
 }
 
 /// The run whose request is open: the part a split run is on, or the run.
-fn front(run: &RunView) -> &RunView {
+pub fn front(run: &RunView) -> &RunView {
     match run.ask.as_deref() {
         Some(Ask::Part { .. }) => run.current.as_deref().unwrap_or(run),
         _ => run,
     }
 }
 
-fn busy(run: &RunView) -> bool {
+pub fn busy(run: &RunView) -> bool {
     run.active
         || !run.asking.is_empty()
         || run
@@ -397,7 +413,13 @@ pub fn driven() -> u8 {
 
 /// Hand the work to a copy of this program in a process group of its own, so
 /// it goes from one request to the next without this terminal. Then show it.
-fn drive(term: &Term, work: Drive) -> Res<u8> {
+pub fn drive(term: &Term, work: Drive) -> Res<u8> {
+    let (say, run) = carry(term, work)?;
+    Ok(report(term, &say, run))
+}
+
+/// The same, up to how the run stands.
+fn carry(term: &Term, work: Drive) -> Res<(String, RunView)> {
     let own = std::env::current_exe().map_err(|_| Fail::new("This program cannot find itself."))?;
     let known = work.run.clone();
     let mut child = Command::new(own)
@@ -440,12 +462,14 @@ fn drive(term: &Term, work: Drive) -> Res<u8> {
             ..fail
         });
     }
-    let (say, run) = view(&run)?;
-    Ok(report(term, &say, run))
+    view(&run)
 }
 
 /// How work that was waited for ended, for the shell.
 fn code(run: &RunView) -> u8 {
+    if run.away.is_some() {
+        return 6;
+    }
     match run.state {
         RunState::Verified => 0,
         RunState::Waiting => 3,
@@ -798,19 +822,26 @@ pub fn parts(ctx: &Ctx) -> Res<u8> {
     go_on(ctx, run, vec![approve], what)
 }
 
-/// The owner's next step in a run, and then whoever answers for it.
-fn go_on(ctx: &Ctx, run: RunView, first: Vec<Action>, what: &str) -> Res<u8> {
-    let term = &ctx.term;
+/// Whether the owner knows that an interrupted request may have been counted.
+/// Without that, nothing goes on after one.
+pub fn certain(ctx: &Ctx, run: &RunView) -> Res<bool> {
     let again = ctx.line.has("ask-again");
-    if let Some(who) = uncertain(&run) {
+    if let Some(who) = uncertain(run) {
         let known = format!(
             "A request to {who} was interrupted. Whether it was sent or counted is not known, so look at the provider's usage page first."
         );
         if !again {
             return Err(Fail::new(format!("{known} Then add --ask-again.")));
         }
-        term.line(&known);
+        ctx.term.line(&known);
     }
+    Ok(again)
+}
+
+/// The owner's next step in a run, and then whoever answers for it.
+fn go_on(ctx: &Ctx, run: RunView, first: Vec<Action>, what: &str) -> Res<u8> {
+    let term = &ctx.term;
+    let again = certain(ctx, &run)?;
     let most = match first.first() {
         Some(Action::Allow { consults, .. }) => *consults,
         _ => run.policy.consults,
@@ -846,8 +877,11 @@ fn go_on(ctx: &Ctx, run: RunView, first: Vec<Action>, what: &str) -> Res<u8> {
 
 pub fn resume(ctx: &Ctx) -> Res<u8> {
     let run = pick(ctx, ctx.line.word(), "has no run that could go on.", &|r| {
-        !matches!(r.state, RunState::Verified | RunState::Unverified)
+        r.away.is_some() || !matches!(r.state, RunState::Verified | RunState::Unverified)
     })?;
+    if run.away.is_some() {
+        return follow(&ctx.term, run);
+    }
     if matches!(run.state, RunState::Verified | RunState::Unverified) {
         return Err(Fail::new("This run has finished."));
     }
@@ -920,16 +954,21 @@ pub fn stop(ctx: &Ctx) -> Res<u8> {
     let since = Instant::now();
     let (say, run) = loop {
         let (say, run) = view(&id)?;
-        let going = busy(&run) || (run.halting && run.state == RunState::Working);
+        // Nobody follows a run that is still away after a stop was asked.
+        let here = run.away.is_none();
+        let going = here && busy(&run) || (here && run.halting && run.state == RunState::Working);
         if !going || since.elapsed() > Duration::from_secs(120) {
             break (say, run);
         }
         term.live("Waiting for the running step to end");
         thread::sleep(Duration::from_millis(500));
     };
-    let ended = !busy(&run);
+    let ended = !busy(&run) && run.away.is_none();
     term.line(&say);
-    if !ended {
+    if let Some(away) = &run.away {
+        term.line(&format!("{} has not confirmed the stop.", away.name));
+        next(term, &run);
+    } else if !ended {
         term.line("Asked to stop. It has not ended yet.");
     }
     term.view(&say, View::Run { run: Box::new(run) });
@@ -938,7 +977,7 @@ pub fn stop(ctx: &Ctx) -> Res<u8> {
 
 // ---- Reading.
 
-fn ago(at: i64) -> String {
+pub fn ago(at: i64) -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
@@ -968,8 +1007,18 @@ pub fn overview(term: &Term, only: Option<i64>) -> Res<u8> {
         term.line(&say);
         term.next("Begin with", "formation setup");
     }
+    // A list that cannot be read is not worth failing for.
+    let away = if term.json {
+        vec![]
+    } else {
+        computers::all().unwrap_or_default()
+    };
     for p in shown.iter().filter(|p| only.is_none_or(|o| o == p.project)) {
         let (say, runs) = runs_of(p.project)?;
+        let place = |id: &str| {
+            let on = away.iter().find(|m| m.runs.iter().any(|r| r == id));
+            on.map_or(String::new(), |m| format!(" on {}", m.reach.name))
+        };
         term.heading(&format!(
             "{} (project {}, {})",
             p.name,
@@ -981,9 +1030,10 @@ pub fn overview(term: &Term, only: Option<i64>) -> Res<u8> {
             term.mark(
                 mark(r.state),
                 &format!(
-                    "{}  {}, {}. {}{}",
+                    "{}  {}{}, {}. {}{}",
                     short(&r.id),
                     r.state.code(),
+                    place(&r.id),
                     ago(r.updated),
                     brief(&r.goal, 60),
                     if r.simulated { " (simulated)" } else { "" }
@@ -1025,8 +1075,25 @@ pub fn status(ctx: &Ctx) -> Res<u8> {
 }
 
 /// Each new step of a run and of the part it is on, until nothing moves it.
-fn follow(term: &Term, first: RunView) -> Res<u8> {
+fn follow(term: &Term, mut first: RunView) -> Res<u8> {
     let id = first.id.clone();
+    if let Some(away) = &first.away {
+        term.line(&format!("Looking for it on {}.", away.name));
+        let (say, now) = carry(
+            term,
+            Drive {
+                first: vec![Action::FollowRun { run: id.clone() }],
+                run: Some(id.clone()),
+                team: None,
+                again: false,
+            },
+        )?;
+        // Whoever follows it already brings it back, and this shows it.
+        if !now.away.as_ref().is_some_and(|a| a.note.is_empty()) {
+            return Ok(report(term, &say, now));
+        }
+        first = now;
+    }
     let mut seen = HashSet::<(String, i64)>::new();
     // A few earlier steps give the first new one something to follow.
     for run in [Some(&first), first.current.as_deref()]
@@ -1063,7 +1130,8 @@ fn follow(term: &Term, first: RunView) -> Res<u8> {
             run.state,
             RunState::Verified | RunState::Unverified | RunState::Stopped
         );
-        if over && !busy(&run) || quiet > 3 {
+        let lost = run.away.as_ref().is_some_and(|a| !a.note.is_empty());
+        if over && !busy(&run) || quiet > 3 || lost {
             break;
         }
         let at = front(&run);
@@ -1161,6 +1229,17 @@ fn table(term: &Term, run: &RunView) {
 /// What the owner can do with a run now.
 fn next(term: &Term, run: &RunView) {
     let id = short(&run.id);
+    if run.away.is_some() {
+        term.next(
+            "Follow it and bring it back with",
+            &format!("formation status {id} --follow"),
+        );
+        term.next(
+            "If that computer will not answer again, go on here with",
+            &format!("formation take-back {id}"),
+        );
+        return;
+    }
     if busy(run) {
         term.next("Follow it with", &format!("formation status {id} --follow"));
         return;
@@ -1278,6 +1357,21 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
     if !run.table.is_empty() {
         term.heading("Checks");
         table(term, &run);
+        let mut places: Vec<&str> = vec![];
+        for r in bundle.results.iter().filter(|r| !r.place.is_empty()) {
+            if !places.contains(&r.place.as_str()) {
+                places.push(&r.place);
+            }
+        }
+        if !places.is_empty() {
+            term.mark(
+                "·",
+                &format!(
+                    "Some of these ran on {}, and are that computer's word.",
+                    places.join(" and ")
+                ),
+            );
+        }
     }
     if !bundle.attempts.is_empty() {
         term.heading("Changes tried");
@@ -1484,7 +1578,7 @@ pub fn deliver(ctx: &Ctx) -> Res<u8> {
 }
 
 /// Do one thing to a run and show how it stands.
-fn settled(term: &Term, action: Action) -> Res<u8> {
+pub fn settled(term: &Term, action: Action) -> Res<u8> {
     let (say, view) = worker::ask(action)?;
     let View::Run { run } = view else {
         return project::unexpected();
