@@ -1170,7 +1170,7 @@ mod tests {
             pressure: Some(0.),
             battery: None,
             charging: false,
-            disk_mib: Some(8_000),
+            disk_mib: Some(16_000),
             online: Some(true),
         };
         assert_eq!(calm.refuses(need, &[]), None);
