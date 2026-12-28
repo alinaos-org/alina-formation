@@ -8,6 +8,7 @@ from pathlib import Path
 from time import sleep
 from unittest.mock import patch
 
+from accessible import ground
 from check_local import fixture
 from check_local_ui import OUT, desktop
 from check_scheduler import counts
@@ -64,48 +65,48 @@ def exercise(home, log, server):
             primary: {"x": 0, "y": 0, "width": 1440, "height": 960},
             secondary: {"x": 1440, "y": 0, "width": 1280, "height": 800},
         }, layout
-        offset = layout[secondary]["x"]
         p.shortcut("p")
         sleep(0.65)
-        p.click(offset + 475, 242)
+        p.tap("Filter by Code")
         save("code")
         # Move off the button so the chosen state replaces hover.
-        p.cursor("set", str(offset + 725), "200")
-        p.until(
-            lambda: (
-                p.pixels(f"{offset + 450},230 50x22").count(bytes.fromhex("203631"))
-                > 350
-            ),
-            "selected Code filter",
-        )
+        x, y, _, h = p.place(p.find("Filter by Code"))
+        p.cursor("set", str(round(x)), str(round(y - h)))
+
+        def chosen():
+            code, other = (
+                ground(p.pixels(p.region("Filter by " + name))) for name in ("Code", "Writing")
+            )
+            return p.shows("Filter by Code, selected") and code != other
+
+        p.until(chosen, "selected Code filter")
         p.shortcut("l")
         sleep(0.6)
         p.type_text("Implement a Rust iterator that groups consecutive duplicates.")
-        p.click(offset + 718, 90)
+        p.tap("Auto route")
         sleep(1.15)
         save("scaled")
-        p.click(offset + 355, 414)
+        p.tap("Auto route. Quality")
         save("quality")
         expect("quality")
         move(primary)
-        p.click(layout[primary]["x"] + 455, 414)
+        p.tap("Auto route. Speed")
         save("fast", primary)
         expect("speed")
-        p.click(430, 594)
+        p.tap("Check again")
 
         # The Speed recommendation is local. Both subscription allowance
         # bars remain visible after a successful read-only recheck.
         def bars_visible():
-            region = p.pixels("1280,505 130x115")
             return all(
-                region.count(bytes.fromhex(c)) > 210 for c in ("94bcff", "c6acff")
+                p.shows(name) and p.bar(p.region(name)) > 60 for name in ("Codex   ·", "Gemini   ·")
             )
 
         p.until(bars_visible, "both subscription indicators after the move", 8)
         save("recheck", primary)
         expect("speed")
         move(secondary)
-        p.click(offset + 705, 414)
+        p.tap("Auto route. Most allowance")
         save("allowance")
         expect("allowance")
         print(

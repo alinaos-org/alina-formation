@@ -33,11 +33,9 @@ PARTS = {"controls_runs": ("controls", "--runs")}
 
 
 def run(name, group, text_only=False):
-    python = (
-        ROOT
-        / ("result-a11y" if group == "accessibility" or name in ("runs_ui", "parts_ui", "shift_ui", "start_ui") else "result-tools")
-        / "bin/python3"
-    )
+    # Window checks press and read controls through the accessibility bus.
+    window = name.endswith("_ui") or name in ("native", "isolation") or group == "accessibility"
+    python = ROOT / ("result-a11y" if window else "result-tools") / "bin/python3"
     script, *part = PARTS.get(name, (name,))
     test = ROOT / f"scripts/check_{script}.py"
     with tempfile.TemporaryDirectory(prefix="formation-test-") as empty:

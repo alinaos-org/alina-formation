@@ -11,7 +11,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_develop_ui import ready
 from check_goals import BOOK, GOAL, save
 from check_native import Walkthrough
@@ -55,7 +56,7 @@ def test(home, seat, log):
     with process([*HOSTS["gpui"], "--goals"], env, log) as proc:
         p = Walkthrough(env, "gpui", proc)
         try:
-            ready(p)
+            ready(p, "Save")
             p.shortcut("n")
             sleep(0.35)
             p.type_text("Make the log parser faster")

@@ -85,11 +85,11 @@ def exercise(home, log, server):
             p.press("Return")
             sleep(0.35)
             p.capture("rule-confirm")
-            p.click(396, 362)
+            p.tap("Code task")
             sleep(0.5)
             p.capture("rule-stop")
             # Repeat the task click. Only Check again can lift the pause.
-            p.click(432, 362)
+            p.tap("Code task")
             sleep(0.45)
             idle()
             assert not trace.exists()

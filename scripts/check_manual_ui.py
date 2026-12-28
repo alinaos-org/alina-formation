@@ -10,7 +10,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_develop_ui import ready
 from check_local_ui import states
 from check_native import Walkthrough
@@ -116,7 +117,7 @@ def test(home, seat, log):
             p.shortcut("s")
             p.until(lambda: states(db) == ["complete"], "saved imported reply", 10)
             capture("saved")
-            p.click(415, 930)
+            p.tap("Open chat")
             capture("chat", 0.8)
             p.shortcut("d")
             sleep(0.4)

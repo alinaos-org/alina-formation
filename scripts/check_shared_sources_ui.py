@@ -28,10 +28,10 @@ def exercise(home, log, server):
         sleep(0.6)
 
     with desktop(home, log) as p:
-        p.click(590, 235)
+        p.tap("Compare two")
         sleep(0.55)
-        p.click(485, 322)
-        p.click(485, 378)
+        p.tap("example:latest")
+        p.tap("other:latest")
         p.type_text("Draft the test plan.")
         before = len(server.seen)
         preview(p)
@@ -69,19 +69,8 @@ def exercise(home, log, server):
         with sqlite3.connect(path) as db:
             assert db.execute("SELECT count(*) FROM source_spans").fetchone() == (4,)
         before = len(server.seen)
-        # The page may already be following the bottom of a completed pair.
-        # Locate the first Review removal label in this fixture's action
-        # column instead of assuming a particular amount of prior scrolling.
-        strip = p.pixels("1260,610 115x196")[::3]
-        rows = [
-            i
-            for i in range(196)
-            if sum(v > 120 for v in strip[115 * i : 115 * (i + 1)]) >= 4
-        ]
-        assert len(rows) >= 7, "No linked-file action on screen"
-        first = [i for i in rows if i < rows[0] + 16]
-        assert len(first) >= 7
-        p.click(1312, 610 + first[len(first) // 2])
+        # The first linked file is the first range that was sent.
+        p.tap("Review removal of 1 chat linked to file hash")
         sleep(0.6)
         p.capture("source-revoke")
         tabs(p, 2)

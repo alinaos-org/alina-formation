@@ -9,7 +9,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_decision_handoff import NAME, OBJECTION, OUTCOME, TEXT, decision
 from check_develop_ui import ready, submit
 from check_local_ui import states

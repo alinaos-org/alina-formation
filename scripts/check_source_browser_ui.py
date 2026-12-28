@@ -9,7 +9,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_develop_ui import ready, submit
 from check_local_ui import states
 from check_native import Walkthrough
@@ -64,16 +65,7 @@ def test(home, seat, log):
             sleep(delay)
             p.capture("source-" + name)
             if name in ("diff", "selected", "small"):
-                w, h = (800, 720) if name == "small" else (1440, 960)
-                pixels = p.pixels(f"0,0 {w}x{h}")
-                assert pixels.count(bytes.fromhex("16342e")) > 1000, (
-                    "missing added line",
-                    name,
-                )
-                assert pixels.count(bytes.fromhex("3d2429")) > 1000, (
-                    "missing removed line",
-                    name,
-                )
+                assert p.diff_lines(), ("missing added or removed line", name)
             print("Verified frame", name, flush=True)
 
         try:
