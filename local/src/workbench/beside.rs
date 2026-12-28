@@ -120,6 +120,7 @@ mod tests {
             output: output.into(),
             started: 0,
             finished: None,
+            place: String::new(),
         }
     }
 
