@@ -53,7 +53,7 @@ pub fn check_account(require_plan: bool) -> Result<Account> {
             "-k",
             "2",
             "12",
-            crate::native::UNSHARE,
+            crate::native::unshare(),
             "-Un",
             "--map-current-user",
             "--keep-caps",

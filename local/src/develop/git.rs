@@ -2,8 +2,9 @@
 //! environment, user config, repository config, external helpers or network.
 //! Diff receives only the worker's frozen bytes in a synthetic worktree.
 use super::*;
+use crate::tools::tools;
 use std::{
-    fs::{self, File},
+    fs::File,
     io::{Read, Seek, Write},
     os::{
         fd::{AsRawFd, FromRawFd},
@@ -39,14 +40,8 @@ enum Query<'a> {
 }
 
 fn run(query: Query<'_>) -> Result<Vec<u8>> {
-    let (Some(bwrap), Some(git), Some(roots)) = (
-        option_env!("FORMATION_REPO_BWRAP"),
-        option_env!("FORMATION_REPO_GIT"),
-        option_env!("FORMATION_REPO_ROOTS"),
-    ) else {
-        return Err(UNAVAILABLE.into());
-    };
-    let mut cmd = Command::new(bwrap);
+    let tools = tools().ok_or(UNAVAILABLE)?;
+    let mut cmd = Command::new(&tools.bwrap);
     cmd.env_clear()
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -67,11 +62,8 @@ fn run(query: Query<'_>) -> Result<Vec<u8>> {
         "--dir",
         "/work",
     ]);
-    for path in fs::read_to_string(roots).map_err(|_| UNAVAILABLE)?.lines() {
-        if !path.starts_with("/nix/store/") || path[11..].contains('/') {
-            return Err(UNAVAILABLE.into());
-        }
-        cmd.args(["--ro-bind", path, path]);
+    for (here, there) in &tools.mounts {
+        cmd.args(["--ro-bind", here, there]);
     }
     let mut handles = vec![];
     let mut mount = |f: File, name: &str| {
@@ -144,7 +136,7 @@ fn run(query: Query<'_>) -> Result<Vec<u8>> {
         "--chdir",
         "/work",
         "--",
-        git,
+        &tools.git,
         "--no-pager",
         "--no-optional-locks",
         "-c",

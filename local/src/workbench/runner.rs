@@ -14,7 +14,7 @@ use super::{
     gitbox::{self, COPY, Call},
     now, space,
 };
-use crate::{Result, bench::*, protocol::nonce, snapshot};
+use crate::{Result, bench::*, protocol::nonce, snapshot, tools::tools};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -623,8 +623,9 @@ struct Stage {
 /// Everything the sandbox needs, prepared before any untrusted process
 /// exists. An error is the plain reason nothing ran.
 fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stage, &'static str> {
-    let bwrap = option_env!("FORMATION_REPO_BWRAP")
-        .ok_or("This build has no Linux sandbox, so nothing ran.")?;
+    let bwrap = &*tools()
+        .ok_or("This build has no Linux sandbox, so nothing ran.")?
+        .bwrap;
     let scope = SCOPE
         .iter()
         .find(|p| Path::new(p).is_file())

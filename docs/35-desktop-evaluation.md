@@ -23,7 +23,7 @@ Before running, require at least a 5% reduction in the primary resize or pointer
 
 **Keep the 24 ms polling interval.** In the repeat, median resize p95 improved by only 2.3%, pointer p95 rose and text during resize cost another 26.7 ms. The first series included a 1,491.7 ms maximum paint delay in the current build and a 1,435.7 ms commit delay during the same trial. Neither run was discarded. Scheduling, input sampling and storage activity varied. A small trial with a virtual display cannot establish a small timing advantage. These builds preceded the final keyboard focus changes.
 
-To recheck the summaries in the source tree after building the private [test tools](../README.md#verify-the-preview), run the following.
+To recheck the summaries in the source tree after building the private [test tools](reference.md#verify-the-preview), run the following.
 
 ```sh
 PYTHONPATH=scripts result-tools/bin/python3 -B - <<'PY'
@@ -139,7 +139,7 @@ On December 23 the [paired launch test](../scripts/check_develop_startup.py) com
 
 All 180 measured launches preserved the contents of 500 synthetic conversations and 10,000 turns, passed SQLite integrity and foreign key checks and committed a new project named `x`. The clock starts before launching **Local chats** on a private Wayland seat. Title pixels provide the first marker. Observing the new project in SQLite provides an upper bound on time to first accepted input, including pointer actions, 80 ms of explicit typing delays and observation overhead. No model starts.
 
-With fresh profiles, p95 time to save rose by 61.7 ms during migration and 31.7 ms afterward. With reused caches, it rose by 34.5 ms and 2.5 ms respectively. Both conditions fit the [N01](06-nonfunctional-requirements.md) time budgets in this setup. Each p95 is the 29th of 30 ordered observations. Other checks ran concurrently and the operating system page cache stayed warm. These measurements do not establish physical cold-start performance or a consistent speedup. See the [rerun instructions](../README.md#compare-the-upgrade-to-develop).
+With fresh profiles, p95 time to save rose by 61.7 ms during migration and 31.7 ms afterward. With reused caches, it rose by 34.5 ms and 2.5 ms respectively. Both conditions fit the [N01](06-nonfunctional-requirements.md) time budgets in this setup. Each p95 is the 29th of 30 ordered observations. Other checks ran concurrently and the operating system page cache stayed warm. These measurements do not establish physical cold-start performance or a consistent speedup. See the [rerun instructions](reference.md#compare-the-upgrade-to-develop).
 
 ### Repeated team selection
 
@@ -197,4 +197,4 @@ All [16 consecutive trials](benchmarks/2026-12-23/visibility.json) completed. Th
 
 The positive controls separated the two delays on both repetitions and in both lanes. With a paused observer, the four affected markers took 349.9–350.1 ms to reach the reader but only 43.2–50.3 ms to paint. With a held write lock they took 399.6–407.9 ms to reach the reader and 443.1–443.8 ms to paint. All 160 pointer responses across those controls remained under 100 ms. A responsive pointer can therefore coexist with a delayed answer.
 
-The first uninstrumented 381 ms observation did not recur in these twelve runs. Neither process was instrumented at the time of that earlier delay. Retain it as unresolved. Keep commit-before-display and the existing durability settings. To reproduce the experiment, use [the optional simultaneous workload](../README.md#verify-the-preview) with the same installed application. Two smoke controls and five earlier exploratory sync traces are excluded from the 16-run series.
+The first uninstrumented 381 ms observation did not recur in these twelve runs. Neither process was instrumented at the time of that earlier delay. Retain it as unresolved. Keep commit-before-display and the existing durability settings. To reproduce the experiment, use [the optional simultaneous workload](reference.md#verify-the-preview) with the same installed application. Two smoke controls and five earlier exploratory sync traces are excluded from the 16-run series.

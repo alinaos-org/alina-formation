@@ -1,18 +1,18 @@
 # 25 · Formation Desktop preview
 
-**Large projects · December 23.** [Find a saved conversation](previews/native-library-page.png), [search older answers](previews/native-library-search.png) and [open the oldest decision](previews/native-library-decisions.png). The lists retain full project search and [page controls](../README.md#projects-and-conversations). [Worker exit](adr/053-worker-replies.md) now precedes the first usable frame of the new result. See the [desktop study](35-desktop-evaluation.md#large-projects).
+**Large projects · December 23.** [Find a saved conversation](previews/native-library-page.png), [search older answers](previews/native-library-search.png) and [open the oldest decision](previews/native-library-decisions.png). The lists retain full project search and [page controls](reference.md#projects-and-conversations). [Worker exit](adr/053-worker-replies.md) now precedes the first usable frame of the new result. See the [desktop study](35-desktop-evaluation.md#large-projects).
 
 **Desktop walkthrough · December 23.** [Choose a priority for a task](previews/native-rule-saved.png), [review actual selections](previews/native-route-log.png), [compare shorter histories](previews/native-window-narrow.png) and [read a reply while its neighbor grows](previews/native-passages-anchor-1.png). See the [packaged walkthrough and results](33-overnight-report.md).
 
-**Performance and review · 2026-12-22.** Run [the disposable demonstration](../README.md#explore-model-performance-offline). Compare the [dashboard](previews/native-performance.png), [task breakdown](previews/native-task-ratings.png), [replay](previews/native-replay.png) and [routing explanation](previews/native-history-routing.png). [Local reviews](32-local-reviews.md) include [paired source selection](previews/native-paired-preview.png), [serialized starts](previews/native-serial-running.png) and [reviewed exports](previews/native-report-questions.png). All screenshots use synthetic projects. Provider identities and numbers in them are examples.
+**Performance and review · 2026-12-22.** Run [the disposable demonstration](reference.md#explore-model-performance-offline). Compare the [dashboard](previews/native-performance.png), [task breakdown](previews/native-task-ratings.png), [replay](previews/native-replay.png) and [routing explanation](previews/native-history-routing.png). [Local reviews](32-local-reviews.md) include [paired source selection](previews/native-paired-preview.png), [serialized starts](previews/native-serial-running.png) and [reviewed exports](previews/native-report-questions.png). All screenshots use synthetic projects. Provider identities and numbers in them are examples.
 
-**Routing preferences · 2026-12-22.** [Select a mode](../README.md#route-a-comparison-automatically) before checking the draft. The [routing example](previews/native-routing.png) uses synthetic quota data. Local only skips subscription checks and opens a local chat.
+**Routing preferences · 2026-12-22.** [Select a mode](reference.md#route-a-comparison-automatically) before checking the draft. The [routing example](previews/native-routing.png) uses synthetic quota data. Local only skips subscription checks and opens a local chat.
 
-**Phase 2 routing · 2026-12-22.** [Preview a recommendation](previews/native-routing.png) and [try the workflow](../README.md#route-a-comparison-automatically). The displayed percentages are synthetic. Use F7 and Shift+F7 to inspect each answer with a screen reader.
+**Phase 2 routing · 2026-12-22.** [Preview a recommendation](previews/native-routing.png) and [try the workflow](reference.md#route-a-comparison-automatically). The displayed percentages are synthetic. Use F7 and Shift+F7 to inspect each answer with a screen reader.
 
-**Phase 2 comparison · 2026-12-21.** [Arrange the workspace](../README.md#arrange-a-live-comparison) during streaming or in saved live chats. [Private exchanges](previews/native-comparison-threads.png) appear under their original answers on request. These previews use synthetic providers.
+**Phase 2 comparison · 2026-12-21.** [Arrange the workspace](reference.md#arrange-a-live-comparison) during streaming or in saved live chats. [Private exchanges](previews/native-comparison-threads.png) appear under their original answers on request. These previews use synthetic providers.
 
-**Phase 1 engineering notes · 2026-12-17.** [Rust and GPUI](adr/010-native-desktop.md) are the primary desktop. [Run locally](../README.md#run-the-offline-preview) or open the screenshots. The views below use fixtures. [Local chats](../README.md#start-a-local-conversation) is a separate native view for real Ollama conversations. The demo opens a comparison to make the differences visible. New threads start with one model and no app.
+**Phase 1 engineering notes · 2026-12-17.** [Rust and GPUI](adr/010-native-desktop.md) are the primary desktop. [Run locally](reference.md#run-the-offline-preview) or open the screenshots. The views below use fixtures. [Local chats](reference.md#start-a-local-conversation) is a separate native view for real Ollama conversations. The demo opens a comparison to make the differences visible. New threads start with one model and no app.
 
 ## Local chats
 
@@ -20,18 +20,18 @@ Choose **Ctrl+4** for personal local conversations. The [live Qwen3 capture](pre
 
 Choose **B only** to ask the second model a private follow-up. **Both** sends the next prompt to each model with its own history. **Edit & branch** sends a revised prompt to the selected model. **Branch here** copies completed exchanges without dispatch. Search this project's titles and message text with **Ctrl+K** and return to the library with **Ctrl+N**.
 
-Open [Limits](previews/native-limits.png) to save comparison and daily caps, test a hypothetical pair or explicitly check the dedicated Codex account. The screenshot uses a disposable profile. [Setup and limitations](../README.md#set-spending-limits) explain the $0 defaults and the boundary between Formation and external clients.
+Open [Limits](previews/native-limits.png) to save comparison and daily caps, test a hypothetical pair or explicitly check the dedicated Codex account. The screenshot uses a disposable profile. [Setup and limitations](reference.md#set-spending-limits) explain the $0 defaults and the boundary between Formation and external clients.
 
 ### From answers to decisions
 
 1. [Choose one or both replies](previews/native-citations.png) with **Use in decision**. Choose **Decision** or press **Ctrl+D**.
 2. Enter a title, conclusion and any unresolved disagreement. Keep full answers or trim them to exact excerpts. **Ctrl+S** saves.
 3. **Ctrl+H** opens this project's [saved decisions](previews/native-saved-decision.png). Use **Show source** to cross-check each citation and **Edit** to revise the decision. Export Markdown or JSON to Downloads. The example uses two live Qwen responses and a synthetic review question.
-4. [Compare externally](previews/native-subscription-import.png) starts from one local answer. Copy the question, use a separate provider client and bring the answer back for review. The [setup guide](../README.md#compare-a-subscription-answer) covers the read-only Codex connector and manual ChatGPT and Claude paths. [Claude Code · read session](previews/native-claude-import.png) pairs one local answer with a user-selected native session. See the [Claude Code guide](../README.md#compare-a-claude-code-session).
+4. [Compare externally](previews/native-subscription-import.png) starts from one local answer. Copy the question, use a separate provider client and bring the answer back for review. The [setup guide](reference.md#compare-a-subscription-answer) covers the read-only Codex connector and manual ChatGPT and Claude paths. [Claude Code · read session](previews/native-claude-import.png) pairs one local answer with a user-selected native session. See the [Claude Code guide](reference.md#compare-a-claude-code-session).
 
 ### Live comparison
 
-Press **Ctrl+L** in Local chats to [choose native clients](previews/native-live-ready.png). The desktop uses one question for two to four providers. Each column reports its own progress. Medium windows use two rows for four clients. Narrow windows stack the replies. Save [one decision](previews/native-live-result.png) using any complete replies. These examples use local Qwen3 and simulated remote clients. [Launch and spending guidance](../README.md#ask-multiple-models-live) covers the connected helper.
+Press **Ctrl+L** in Local chats to [choose native clients](previews/native-live-ready.png). The desktop uses one question for two to four providers. Each column reports its own progress. Medium windows use two rows for four clients. Narrow windows stack the replies. Save [one decision](previews/native-live-result.png) using any complete replies. These examples use local Qwen3 and simulated remote clients. [Launch and spending guidance](reference.md#ask-multiple-models-live) covers the connected helper.
 
 Use [Check usage](previews/native-live-usage.png) before submitting. Once all providers settle, **Retry** opens a confirmation for one model. In the [linked comparison](previews/native-live-retry.png), copied replies identify their source chat. Both images use synthetic data.
 
@@ -39,27 +39,27 @@ Choose **Retry history** on a saved model card. The [wide example](previews/nati
 
 ### Blind review
 
-Open [Blind review](../README.md#run-a-blind-review) on a completed live comparison. The [subscription picker](previews/native-blind-ready.png) shows the number of requests before sending. Compare the [combined proposal](previews/native-blind-proposal.png) with the [narrow view](previews/native-blind-narrow.png) and [saved decision](previews/native-blind-approved.png). These examples use simulated clients.
+Open [Blind review](reference.md#run-a-blind-review) on a completed live comparison. The [subscription picker](previews/native-blind-ready.png) shows the number of requests before sending. Compare the [combined proposal](previews/native-blind-proposal.png) with the [narrow view](previews/native-blind-narrow.png) and [saved decision](previews/native-blind-approved.png). These examples use simulated clients.
 
 Compare a [factual conflict](previews/native-blind-facts.png), an [unresolved tradeoff](previews/native-blind-clarify.png) and a [recommendation to proceed](previews/native-blind-proceed.png). The [rules](adr/023-review-guidance.md) apply separately to each independent report and the combined proposal.
 
 ### Resolve a decision
 
-[Answer a question](previews/native-blind-reply.png), inspect the [updated recommendation](previews/native-blind-updated.png) and compare the [original recommendation and dissent](previews/native-blind-history.png). The [follow-up workflow](../README.md#answer-a-review-question) uses one confirmed subscription request per reply. The screenshots use simulated clients.
+[Answer a question](previews/native-blind-reply.png), inspect the [updated recommendation](previews/native-blind-updated.png) and compare the [original recommendation and dissent](previews/native-blind-history.png). The [follow-up workflow](reference.md#answer-a-review-question) uses one confirmed subscription request per reply. The screenshots use simulated clients.
 
 ### Automatic synthesis
 
-Choose **Synthesize** on a completed four-way comparison. The [reviewer picker](previews/native-synthesis-picker.png) shows the destination and subscription confirmation. Compare the [proposed decision](previews/native-synthesis-proposal.png) with the [stacked layout](previews/native-synthesis-narrow.png). All three examples use simulated replies. [Review and approval steps](../README.md#generate-a-proposal-from-four-answers) explain the separate send and save controls.
+Choose **Synthesize** on a completed four-way comparison. The [reviewer picker](previews/native-synthesis-picker.png) shows the destination and subscription confirmation. Compare the [proposed decision](previews/native-synthesis-proposal.png) with the [stacked layout](previews/native-synthesis-narrow.png). All three examples use simulated replies. [Review and approval steps](reference.md#generate-a-proposal-from-four-answers) explain the separate send and save controls.
 
 ### Consensus and disagreement
 
-Use **Ctrl+I** in a saved comparison to open the [review workspace](previews/native-consensus.png). Select **Review** on a [disputed point](previews/native-disagreement.png) to inspect the highlighted positions alongside the exact passages. The [narrow layout](previews/native-consensus-narrow.png) wraps positions and stacks source cards. All three captures use synthetic answers. See the [review and export steps](../README.md#review-consensus-and-disagreement).
+Use **Ctrl+I** in a saved comparison to open the [review workspace](previews/native-consensus.png). Select **Review** on a [disputed point](previews/native-disagreement.png) to inspect the highlighted positions alongside the exact passages. The [narrow layout](previews/native-consensus-narrow.png) wraps positions and stacks source cards. All three captures use synthetic answers. See the [review and export steps](reference.md#review-consensus-and-disagreement).
 
 ### Three answers in one decision
 
-In Local chats, **Ctrl+J** opens [provider and answer selection](previews/native-three-selection.png). Save three completed replies in the active project. If questions differ, the review shows each version above its answer. On narrow displays, A, B and C stack in order. Use the inclusion buttons and **Write decision** to choose evidence. Save with **Ctrl+S** to return to the [combined review](previews/native-three-decision.png). Both examples use synthetic replies. See the [steps and retention rules](../README.md#compare-three-saved-answers).
+In Local chats, **Ctrl+J** opens [provider and answer selection](previews/native-three-selection.png). Save three completed replies in the active project. If questions differ, the review shows each version above its answer. On narrow displays, A, B and C stack in order. Use the inclusion buttons and **Write decision** to choose evidence. Save with **Ctrl+S** to return to the [combined review](previews/native-three-decision.png). Both examples use synthetic replies. See the [steps and retention rules](reference.md#compare-three-saved-answers).
 
-The comparison walkthrough below uses the scripted workspace. [Launch instructions](../README.md#start-a-local-conversation) cover the existing-service and cached-weight options.
+The comparison walkthrough below uses the scripted workspace. [Launch instructions](reference.md#start-a-local-conversation) cover the existing-service and cached-weight options.
 
 ## Walkthrough
 
@@ -80,7 +80,7 @@ The comparison walkthrough below uses the scripted workspace. [Launch instructio
 
 GPUI uses native pages for search, model selection, apps and history. On small screens, Context or the draft can take the full workspace. Compare the [web layout](previews/compare.png) and [web checklist](previews/app.png). Both interfaces use scripted answers and the same restricted checklist. Only the two web hosts share React.
 
-The [packaged test](../scripts/check_native.py) drives the native window on private Wayland, checks the text of four exported decisions, probes both answers and Replay at four scales, and captures widths from 390 to 1920 pixels. Run it with the [verification commands](../README.md#verify-the-preview). Physical input methods, assistive technology and mixed-display behavior still need testing.
+The [packaged test](../scripts/check_native.py) drives the native window on private Wayland, checks the text of four exported decisions, probes both answers and Replay at four scales, and captures widths from 390 to 1920 pixels. Run it with the [verification commands](reference.md#verify-the-preview). Physical input methods, assistive technology and mixed-display behavior still need testing.
 
 ## Agent interfaces and native desktops
 

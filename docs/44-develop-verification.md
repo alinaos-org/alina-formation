@@ -31,7 +31,7 @@ The [verification record](benchmarks/2026-12-23/develop-verification.json) lists
 
 The five groups are **99 separate scripts**. A script can cover multiple scenarios. The Rust total is separate. The groups ran in batches, with the desktop, accessibility and package groups in a clean copy. Changes after that copy added two worker cases, timing records and guest checks. The production sources and all 45 tests in those three groups were byte-identical. The worker group ran again and the final replay ran after saving the timing records.
 
-[Build and verification commands](../README.md#verify-the-preview) include the following independent checks.
+[Build and verification commands](reference.md#verify-the-preview) include the following independent checks.
 
 ```sh
 nix build . --offline

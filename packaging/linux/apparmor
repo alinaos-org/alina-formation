@@ -1,0 +1,12 @@
+# Ubuntu 24.04 and later stop programs without a profile from setting up a
+# sandbox. This lets two helpers that Formation brings do so: the one
+# for its sandbox, and the one that reads a client's sign-in state with no
+# network. It names the system-wide install only, where nobody but root can
+# replace them.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile formation-sandbox /usr/local/lib/formation/*/libexec/formation/{bwrap,unshare} flags=(unconfined) {
+  userns,
+  include if exists <local/formation-sandbox>
+}

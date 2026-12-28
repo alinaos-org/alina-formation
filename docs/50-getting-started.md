@@ -1,10 +1,10 @@
 # 50 · Getting started
 
-This page takes you from a checkout to a tested change on a branch of your own project. It needs NixOS or Linux with Nix, unprivileged user namespaces and a systemd user session. The window also needs a Wayland session. Every step works [in a terminal](#in-a-terminal) too, also over SSH. macOS and Windows cannot run the checks yet.
+This page takes you from an installed Formation to a tested change on a branch of your own project. It needs Linux with Nix, unprivileged user namespaces and a systemd user session. The window also needs a Wayland session. Every step works [in a terminal](#in-a-terminal) too, also over SSH. macOS and Windows cannot run the checks yet.
 
 ## Install
 
-From a checkout of this repository, add the package to your user profile.
+[Install](51-install.md) covers the Linux download, NixOS and Home Manager. The download can run the offline example and compare models without Nix, but [not yet a project's checks](51-install.md#what-the-download-cannot-do-yet). With Nix, add the package from a checkout to your user profile.
 
 ```sh
 nix profile add .
@@ -22,7 +22,7 @@ Formation does not include a model. It asks one you already have, and only after
 
 | Route | How to connect it | Cost |
 |---|---|---|
-| Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](../README.md#set-subscription-limits) |
+| Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](reference.md#set-subscription-limits) |
 | Codex | Run `formation-codex login` and sign in | The same |
 | Anthropic or OpenAI API | Open **API accounts** in the run window, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
 
@@ -108,6 +108,6 @@ If your computer ends every process when you log out, a run ends with it. Use th
 
 ## Upgrades and going back
 
-Formation keeps your library in `~/.local/share/formation`. Before it changes the library's format, it saves `before-upgrade-NAME-vN.sqlite3` in that folder and refuses to upgrade if it cannot. The copy is replaced at the next upgrade and removed after 14 days. To keep one longer, or to move to another computer, [make your own backup](../README.md#back-up-and-restore-a-personal-database). An older build cannot open a library that a newer one has upgraded.
+Formation keeps your library in `~/.local/share/formation`. Before it changes the library's format, it saves `before-upgrade-NAME-vN.sqlite3` in that folder and refuses to upgrade if it cannot. The copy is replaced at the next upgrade and removed after 14 days. To keep one longer, or to move to another computer, [make your own backup](reference.md#back-up-and-restore-a-personal-database). An older build cannot open a library that a newer one has upgraded.
 
 Copies hold your conversations in plain text. Packages copied into the Nix store can be read by every account on the computer, so do not use that step for a project with private packages.

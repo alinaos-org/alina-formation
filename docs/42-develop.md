@@ -4,7 +4,7 @@
 
 ## Start
 
-Choose **Formation by Alina → Develop with a team** in a launcher with desktop actions. From a saved project, choose **Develop** or press **Ctrl+6**. From the [built checkout](../README.md#verify-the-preview), run `./result/bin/formation-desktop --develop`. Click **Use example** to fill an empty brief without contacting a model.
+Choose **Formation by Alina → Develop with a team** in a launcher with desktop actions. From a saved project, choose **Develop** or press **Ctrl+6**. From the [built checkout](reference.md#verify-the-preview), run `./result/bin/formation-desktop --develop`. Click **Use example** to fill an empty brief without contacting a model.
 
 The default team has a planner, developer and reviewer. Each role has a tool, instructions and expected output. Use **Team** to change these, add up to eight roles, save versions or duplicate a team. Imported `formation.team/1` JSON opens as an editable copy. Saving a team cannot start a client or grant access to files. The latest saved team loads when you reopen the project. An unsaved change to a role applies to your next handoff without modifying its saved revision.
 
@@ -12,7 +12,7 @@ The default team has a planner, developer and reviewer. Each role has a tool, in
 
 Open **Goals** in Local chats or press **F7** while writing a task. Describe the outcome, how to verify it and any feedback. **Save & use** selects that goal for the project. On an empty brief, **Start from goal** prepares the next assignment. You can edit the brief freely. Its preview includes the active goal and only the selected evidence. A revision invalidates older unsent reviews. **Pause active goal** keeps saved goals and excludes them from future previews.
 
-The [controls and screenshots](45-persistent-projects.md#what-works-in-the-native-preview) show how to change the target and choose [Rattle](46-rattle.md). The separate [temporary demo](../README.md#try-project-goals-offline) keeps your library untouched.
+The [controls and screenshots](45-persistent-projects.md#what-works-in-the-native-preview) show how to change the target and choose [Rattle](46-rattle.md). The separate [temporary demo](reference.md#try-project-goals-offline) keeps your library untouched.
 
 ## Start with a team template
 
@@ -73,7 +73,7 @@ A saved task excludes attached decisions, just as it excludes file and answer ex
 | Unharnessed | Copy text. Paste plain text or a completed `alina-task` result. Formation keeps only the answer. |
 | Cursor, GitHub Copilot, OpenCode, Claude Desktop, ChatGPT, Gemini CLI and Other tool | Copy and paste only. External execution, permissions, identity, cost and completion are unverified. |
 
-For subscription requests, [check the limits](../README.md#set-subscription-limits). Verify included usage remains available and all paid fallback is disabled. Quota checks may contact the selected clients. Confirm only what you can verify. There is no direct paid API fallback in this build. For a clipboard handoff, another application controls any operations after paste. Never send a brief to a tool with uncertain billing or permissions. Clipboard managers and exports can retain independent copies.
+For subscription requests, [check the limits](reference.md#set-subscription-limits). Verify included usage remains available and all paid fallback is disabled. Quota checks may contact the selected clients. Confirm only what you can verify. There is no direct paid API fallback in this build. For a clipboard handoff, another application controls any operations after paste. Never send a brief to a tool with uncertain billing or permissions. Clipboard managers and exports can retain independent copies.
 
 ## Suggest a tool
 
