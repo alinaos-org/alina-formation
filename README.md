@@ -455,34 +455,34 @@ nix run . -- --smoke
 nix build .#bench-tools -o result-tools
 nix build .#accessibility-tools -o result-a11y
 nix build .#isolation-tools -o result-isolation
-result-tools/bin/python3 -B scripts/check_isolation.py
-result-tools/bin/python3 -B scripts/check_assistants_ui.py
-result-tools/bin/python3 -B scripts/check_mac_lab.py
-result-tools/bin/python3 -B scripts/check_mac_lab_ui.py
-result-tools/bin/python3 -B scripts/check_native.py
+result-a11y/bin/python3 -B scripts/check_isolation.py
+result-a11y/bin/python3 -B scripts/check_assistants_ui.py
+result-a11y/bin/python3 -B scripts/check_mac_lab.py
+result-a11y/bin/python3 -B scripts/check_mac_lab_ui.py
+result-a11y/bin/python3 -B scripts/check_native.py
 unshare -Un --map-current-user --keep-caps bash -ec 'ip link set lo up
   result-tools/bin/python3 -B scripts/check_foundation.py
   result-tools/bin/python3 -B scripts/check_recovery.py
-  result-tools/bin/python3 -B scripts/check_snapshot_ui.py
+  result-a11y/bin/python3 -B scripts/check_snapshot_ui.py
   result-tools/bin/python3 -B scripts/check_local.py
   result-tools/bin/python3 -B scripts/check_projects.py
   result-tools/bin/python3 -B scripts/check_decisions.py
   result-tools/bin/python3 -B scripts/check_budget.py
   result-tools/bin/python3 -B scripts/check_quotes.py
   result-tools/bin/python3 -B scripts/check_subscription_pair.py
-  result-tools/bin/python3 -B scripts/check_subscription_pair_ui.py
+  result-a11y/bin/python3 -B scripts/check_subscription_pair_ui.py
   result-tools/bin/python3 -B scripts/check_subscriptions.py
   result-tools/bin/python3 -B scripts/check_followups.py
-  result-tools/bin/python3 -B scripts/check_followup_ui.py
+  result-a11y/bin/python3 -B scripts/check_followup_ui.py
   result-tools/bin/python3 -B scripts/check_scheduler.py
-  result-tools/bin/python3 -B scripts/check_scheduler_ui.py
+  result-a11y/bin/python3 -B scripts/check_scheduler_ui.py
   result-tools/bin/python3 -B scripts/check_routing.py
-  result-tools/bin/python3 -B scripts/check_route_ui.py
-  result-tools/bin/python3 -B scripts/check_preferences_ui.py
+  result-a11y/bin/python3 -B scripts/check_route_ui.py
+  result-a11y/bin/python3 -B scripts/check_preferences_ui.py
   for check in input session choices archive worker_exit_ui windows windows_ui priorities_ui scores breakdown learning local_history replay route_notes score_load cleanup support \
     shared_sources reports details pilot pilot_chat analysis schedule serial stalls bursts passages_ui mixed_ui scores_ui breakdown_ui history_ui \
-    local_history_ui replay_ui cleanup_ui demo_ui shared_sources_ui reports_ui details_ui serial_ui; do
-    result-tools/bin/python3 -B "scripts/check_${check}.py"
+    local_history_ui replay_ui cleanup_ui demo_ui shared_sources_ui reports_ui details_ui serial_ui look_ui; do
+    result-a11y/bin/python3 -B "scripts/check_${check}.py"
   done
   result-a11y/bin/python3 -Bu scripts/check_library_ui.py
   result-a11y/bin/python3 -Bu scripts/check_accessibility.py
@@ -492,7 +492,7 @@ unshare -Un --map-current-user --keep-caps bash -ec 'ip link set lo up
   result-tools/bin/python3 -B scripts/check_consensus.py
   result-tools/bin/python3 -B scripts/check_synthesis.py
   result-tools/bin/python3 -B scripts/check_blind.py
-  result-tools/bin/python3 -B scripts/check_local_ui.py'
+  result-a11y/bin/python3 -B scripts/check_local_ui.py'
 nix run .#electron -- --smoke
 nix develop
 cargo test --locked
@@ -515,19 +515,21 @@ cargo build --manifest-path desktop/tauri/Cargo.toml --locked -j4
 desktop/tauri/target/debug/formation-tauri --smoke
 ```
 
-On a NixOS system with both Grok applications installed, the optional [offline launch check](scripts/check_grok_launch.py) runs with `result-tools/bin/python3 -B scripts/check_grok_launch.py`. It uses temporary profiles in separate network namespaces. The usual Assistants check needs only stand-ins.
+On a NixOS system with both Grok applications installed, the optional [offline launch check](scripts/check_grok_launch.py) runs with `result-a11y/bin/python3 -B scripts/check_grok_launch.py`. It uses temporary profiles in separate network namespaces. The usual Assistants check needs only stand-ins.
 
 The Mac lab checks use a private Linux root with a simulated native client. The file chooser check uses `dbus-daemon` and `result-a11y` for an isolated test bus. No account or cloud environment is required. Run `nix build .#pocket-check -o result-pocket && cat result-pocket` for the Swift model, SwiftUI and XCTest syntax, Xcode project structure and simulated runner checks. An [iPhone Simulator run](docs/39-mac-lab.md#verify-pocket-check) requires macOS and Xcode.
 
 The local checks use a synthetic Ollama service and temporary profiles. To run two synthetic turns with cached Qwen3 weights, use `./scripts/local_session.sh --test`. Add `--compare` with a second GGUF to test both models, private follow-ups, reopening, editing and branching in a temporary profile. The native walkthrough uses a temporary home directory and private Wayland display. Captures go to `target/native-check`. Omit `--smoke` to open the Tauri window. Run `PREVIEWS=../docs/previews npm test` inside `ui` to regenerate the web screenshots. The Rust crate also runs headlessly via `cargo run --locked` with [JSON lines on stdin](docs/25-desktop-preview.md#implementation-and-reproduction).
+
+Checks that open the window find each control by its accessible name and press it there. Three optional tools still look for the layout from before the [designed window](docs/adr/089-a-designed-window.md) and will fail until they are converted: `check_stream_load.py`, `benchmark_visibility.py` and `check_grok_launch.py`.
 
 The worker tests include a [synthetic Responses stream](docs/adr/048-responses-fixtures.md). The following optional workload checks take several minutes. They use a private compositor and synthetic profiles. The second one includes a five-minute idle observation. Never direct a test tool at your regular Wayland seat.
 
 ```sh
 unshare -Un --map-current-user --keep-caps bash -ec '
   ip link set lo up
-  result-tools/bin/python3 -Bu scripts/check_stream_load.py
-  result-tools/bin/python3 -Bu scripts/check_dashboard_load.py'
+  result-a11y/bin/python3 -Bu scripts/check_stream_load.py
+  result-a11y/bin/python3 -Bu scripts/check_dashboard_load.py'
 ```
 
 To time [text and pointer together](docs/35-desktop-evaluation.md#concurrent-visibility-protocol), use the optional instrumented run below. It requires Linux `strace` with support for tracing child processes and descriptor paths. It times file synchronization in the synthetic test application. Two positive controls inject short delays. The script writes numeric results in `target/local-check/visibility.json` and discards the trace. Pass `--smoke` for just the two controls. This is separate from normal startup and does not attach to an existing session.
@@ -535,7 +537,7 @@ To time [text and pointer together](docs/35-desktop-evaluation.md#concurrent-vis
 ```sh
 unshare -Un --map-current-user --keep-caps bash -ec '
   ip link set lo up
-  result-tools/bin/python3 -Bu scripts/benchmark_visibility.py'
+  result-a11y/bin/python3 -Bu scripts/benchmark_visibility.py'
 ```
 
 ## Benchmark the desktop hosts
@@ -546,20 +548,21 @@ From the repository root on x86_64 NixOS, build GPUI, Electron, the test tools a
 nix build .
 nix build .#electron -o result-electron
 nix build .#bench-tools -o result-tools
+nix build .#accessibility-tools -o result-a11y
 nix develop . -c bash -ec 'cd ui && npm ci --no-audit && npm test'
 nix develop . -c cargo build --release --manifest-path desktop/tauri/Cargo.toml --locked -j4
-result-tools/bin/python3 -B scripts/check_scales.py
-result-tools/bin/python3 scripts/bench.py --rounds 30 --idle 0 --out target/bench/warm
-result-tools/bin/python3 scripts/bench.py --rounds 30 --fresh --idle 0 --out target/bench/fresh
-result-tools/bin/python3 scripts/bench.py --rounds 0 --idle 300 --out target/bench/idle
+result-a11y/bin/python3 -B scripts/check_scales.py
+result-a11y/bin/python3 scripts/bench.py --rounds 30 --idle 0 --out target/bench/warm
+result-a11y/bin/python3 scripts/bench.py --rounds 30 --fresh --idle 0 --out target/bench/fresh
+result-a11y/bin/python3 scripts/bench.py --rounds 0 --idle 300 --out target/bench/idle
 result-tools/bin/python3 scripts/summarize.py target/bench
 ```
 
 The probes use their own Sway displays and keyboards. Scale screenshots go to `target/scale-check`. Each benchmark invocation replaces the corresponding local logs and samples. To inspect the saved run without launching any hosts, use `python3 scripts/summarize.py docs/benchmarks/2026-12-17-parity`. See the [method and results](docs/26-desktop-benchmarks.md) before comparing machines or changing the fixture.
 
-For a separate check of idle CPU with the text cursor active, run `result-tools/bin/python3 -B scripts/check_focus.py`. It moves focus from the prompt to the next control and back in all three hosts. Check the focus screenshots and 30-second samples in `target/bench/focus`.
+For a separate check of idle CPU with the text cursor active, run `result-a11y/bin/python3 -B scripts/check_focus.py`. It moves focus from the prompt to the next control and back in all three hosts. Check the focus screenshots and 30-second samples in `target/bench/focus`.
 
-For the populated GPUI startup trial, run `result-tools/bin/python3 -B scripts/check_startup.py`. Run `result-tools/bin/python3 -B scripts/check_cycles.py` to sample memory and SQLite size over 100 chat open and close cycles. See [Phase 1 qualification](docs/27-foundation.md) for measurements, outstanding hardware checks and the native source bundle.
+For the populated GPUI startup trial, run `result-a11y/bin/python3 -B scripts/check_startup.py`. Run `result-a11y/bin/python3 -B scripts/check_cycles.py` to sample memory and SQLite size over 100 chat open and close cycles. See [Phase 1 qualification](docs/27-foundation.md) for measurements, outstanding hardware checks and the native source bundle.
 
 ### Compare the upgrade to Develop
 
@@ -574,8 +577,8 @@ unshare -Un --map-current-user --keep-caps bash -ec '
   HOME=$(mktemp -d)
   export HOME XDG_RUNTIME_DIR="$HOME"
   result-tools/bin/python3 -B scripts/check_develop_migration.py --previous "$PREVIOUS/bin/formation-local"
-  result-tools/bin/python3 -B scripts/check_develop_startup.py --previous "$PREVIOUS"
-  result-tools/bin/python3 -B scripts/check_develop_startup.py --previous "$PREVIOUS" --reuse
+  result-a11y/bin/python3 -B scripts/check_develop_startup.py --previous "$PREVIOUS"
+  result-a11y/bin/python3 -B scripts/check_develop_startup.py --previous "$PREVIOUS" --reuse
   rmdir "$HOME" 2>/dev/null || true
 '
 ```

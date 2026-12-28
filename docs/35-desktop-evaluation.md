@@ -92,7 +92,7 @@ For a repeat on Nova, the first argument must be a trusted build with the previo
 before=/nix/store/264886yass634yr9nqji083bfhh76a31-formation-desktop-0.1.0
 taskset -c 12-21 unshare -Un --map-current-user --keep-caps bash -ec '
   ip link set lo up
-  result-tools/bin/python3 -Bu scripts/benchmark_library.py "$1" result
+  result-a11y/bin/python3 -Bu scripts/benchmark_library.py "$1" result
 ' _ "$before"
 ```
 
