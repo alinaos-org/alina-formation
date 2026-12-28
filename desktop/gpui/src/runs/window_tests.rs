@@ -361,3 +361,29 @@ fn a_new_owner_can_type_the_folder_at_once(cx: &mut TestAppContext) {
         assert!(panel.setup.root.read(cx).focus.is_focused(window));
     });
 }
+
+#[gpui::test]
+fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppContext) {
+    let undoes = |action: &wb::Action| matches!(action, wb::Action::Undeliver { .. });
+    let mut desk = Desk::new(cx);
+    let mut placed = run(A, wb::RunState::Verified);
+    placed.delivered = Some(wb::Delivered {
+        branch: "formation/x".into(),
+        commit: String::new(),
+        at: 0,
+    });
+    desk.open(placed);
+    desk.keys("ctrl-shift-p");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| undoes(a))));
+    desk.keys("ctrl-p");
+    desk.keys("escape");
+    desk.keys("ctrl-shift-p");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| undoes(a))));
+    desk.keys("ctrl-p");
+    desk.keys("ctrl-shift-p");
+    let sent = desk.take(undoes);
+    assert!(matches!(
+        sent.action,
+        wb::Action::Undeliver { run, confirmed: true } if run == A
+    ));
+}

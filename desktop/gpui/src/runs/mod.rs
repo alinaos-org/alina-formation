@@ -245,6 +245,8 @@ struct Offer {
     remove: bool,
     /// A verified change that is not on a branch yet.
     deliver: bool,
+    /// A branch Formation added, which can be taken back.
+    undeliver: bool,
     /// Finished improvements of which some can still be left out.
     leave: bool,
     /// Parts the owner can approve, or change after a run stopped.
@@ -301,6 +303,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             .then(|| (run.policy.consults + 12).min(most)),
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
+        undeliver: !busy && run.delivered.is_some(),
         leave: !busy
             && run.state == wb::RunState::Verified
             && run.delivered.is_none()
@@ -1083,7 +1086,7 @@ impl Panel {
                     false,
                 );
             }
-            (Tap::Deliver, Some(_), Some(Offer { deliver: true, .. })) => {
+            (Tap::Deliver, Some(_), Some(offer)) if offer.deliver || offer.undeliver => {
                 self.delivering = !self.delivering;
                 self.leaving.clear();
                 self.removing = false;
@@ -1097,6 +1100,23 @@ impl Panel {
                     wb::Action::Deliver {
                         run,
                         branch: String::new(),
+                        confirmed: true,
+                    },
+                    false,
+                );
+            }
+            (
+                Tap::ConfirmDeliver,
+                Some(run),
+                Some(Offer {
+                    undeliver: true, ..
+                }),
+            ) if self.delivering => {
+                self.delivering = false;
+                self.status = "Taking the branch back…".into();
+                self.ask(
+                    wb::Action::Undeliver {
+                        run,
                         confirmed: true,
                     },
                     false,
@@ -1543,6 +1563,7 @@ mod tests {
             reply: false,
             remove: false,
             deliver: false,
+            undeliver: false,
             leave: false,
             parts: false,
             allow: None,
@@ -1591,7 +1612,9 @@ mod tests {
             commit: String::new(),
             at: 0,
         });
-        assert!(!offer(&placed, false, setup::Team::default()).deliver);
+        let after = offer(&placed, false, setup::Team::default());
+        assert!(!after.deliver && after.undeliver);
+        assert!(!offer(&placed, true, setup::Team::default()).undeliver);
         // A stop already asked for is not offered twice.
         let mut halting = run(wb::RunState::Working, true);
         halting.halting = true;

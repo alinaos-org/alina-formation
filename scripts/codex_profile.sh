@@ -13,6 +13,8 @@ for dir in "$base/formation" "$profile"; do
     exit 1
   fi
 done
+me=scripts/codex_profile.sh
+[[ ${0##*/} != formation-codex ]] || me=formation-codex
 case "${1:-}" in
   login) args=(login --device-auth) ;;
   status) args=(login status) ;;
@@ -23,7 +25,7 @@ case "${1:-}" in
     args=(--sandbox read-only --disable apps --disable plugins --disable shell_tool
       --disable view_image --disable goals --disable multi_agent -c 'web_search="disabled"')
     ;;
-  *) echo 'Usage: scripts/codex_profile.sh login | status | open' >&2; exit 2 ;;
+  *) echo "Usage: $me login | status | open" >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 cli=$(command -v codex) || { echo 'Install Codex CLI first.' >&2; exit 1; }

@@ -870,11 +870,44 @@ impl Panel {
                         row()
                             .flex_wrap()
                             .child(tag(format!("git merge {}", there.branch), INK))
-                            .child(button(cx, "copy-merge", "Copy", Tap::CopyMerge, false)),
+                            .child(button(cx, "copy-merge", "Copy", Tap::CopyMerge, false))
+                            .when(offer.undeliver && !self.delivering, |r| {
+                                r.child(
+                                    quiet(cx, "undeliver", "Take it back…   Ctrl P", Tap::Deliver)
+                                        .aria_keyshortcuts("Control+P"),
+                                )
+                            }),
                     ),
                 "runs-delivered",
                 said.clone(),
             ));
+            if offer.undeliver && self.delivering {
+                let said = format!(
+                    "Remove branch {}? This works only while it is exactly as Formation made it and no worktree is on it. The verified change stays here, so you can add it again. Esc cancels.",
+                    there.branch
+                );
+                body = body.child(
+                    col()
+                        .gap_2()
+                        .child(spoken(
+                            div().child(label(&said, 14., WARN)),
+                            "runs-undeliver-warning",
+                            said.clone(),
+                        ))
+                        .child(
+                            row().child(
+                                button(
+                                    cx,
+                                    "confirm-undeliver",
+                                    "Remove the branch   Ctrl Shift P",
+                                    Tap::ConfirmDeliver,
+                                    false,
+                                )
+                                .aria_keyshortcuts("Control+Shift+P"),
+                            ),
+                        ),
+                );
+            }
         } else if offer.deliver {
             let ask = if self.delivering {
                 let said = format!(
