@@ -7,7 +7,7 @@
 //! worker is recovered on the next start, and a request whose outcome is not
 //! known is left for the owner instead of being sent again.
 use super::{
-    background, consult, cycle, health, notice, now, parts, project_name, repeat, runner, space,
+    background, consult, cycle, health, notice, now, parts, project_name, remote, repeat, runner, space,
 };
 use crate::{Result, Store, bench::*};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -237,11 +237,13 @@ struct Job {
     advisor: Advisor,
     reviewer: Option<Advisor>,
     run: Option<String>,
+    /// The other computer that does it.
+    machine: Option<i64>,
 }
 
 fn job(db: &Connection, id: i64) -> Result<Job> {
-    let (project, goal, policy, advisor, reviewer, run) = db.query_row(
-        "SELECT project,goal,policy,advisor,reviewer,run FROM queue WHERE id=?",
+    let (project, goal, policy, advisor, reviewer, run, machine) = db.query_row(
+        "SELECT project,goal,policy,advisor,reviewer,run,machine FROM queue WHERE id=?",
         [id],
         |r| {
             Ok((
@@ -251,10 +253,12 @@ fn job(db: &Connection, id: i64) -> Result<Job> {
                 r.get::<_, String>(3)?,
                 r.get::<_, Option<String>>(4)?,
                 r.get(5)?,
+                r.get(6)?,
             ))
         },
     )?;
     Ok(Job {
+        machine,
         id,
         project,
         goal,
@@ -322,6 +326,7 @@ fn faded(db: &Connection, id: i64) -> Result<QueueItem> {
         id,
         project,
         name: named(project),
+        place: String::new(),
         goal: "This entry cannot be read.".into(),
         policy: Policy::default(),
         advisor: Advisor {
@@ -365,6 +370,10 @@ pub(super) fn list(db: &Connection) -> Result<View> {
                 id,
                 project: job.project,
                 name: named(job.project),
+                place: match job.machine {
+                    Some(machine) => remote::called(db, machine)?,
+                    None => String::new(),
+                },
                 goal: job.goal,
                 policy: job.policy,
                 advisor: job.advisor,
@@ -487,6 +496,39 @@ pub(super) fn add(
     list(db)
 }
 
+/// Who answers for a queued entry.
+pub(super) fn advisors(
+    db: &Connection,
+    item: i64,
+) -> Result<(i64, Policy, Advisor, Option<Advisor>)> {
+    let job = job(db, item).map_err(|_| "That entry is no longer in the queue.")?;
+    Ok((job.project, job.policy, job.advisor, job.reviewer))
+}
+
+/// Choose which computer does a queued entry.
+pub(super) fn place(
+    db: &Connection,
+    item: i64,
+    machine: Option<i64>,
+    confirmed: bool,
+) -> Result<View> {
+    if let Some(machine) = machine {
+        if !confirmed {
+            return Err("Confirm sending this work and its project files to that computer.".into());
+        }
+        remote::known(db, machine)?;
+        remote::queueable(db, item)?;
+    }
+    if db.execute(
+        "UPDATE queue SET machine=?1,changed=?2 WHERE id=?3 AND state='queued'",
+        params![machine, now(), item],
+    )? != 1
+    {
+        return Err("Only an entry that is still queued can be moved.".into());
+    }
+    list(db)
+}
+
 /// Take an entry off the list. Its run, if it has one, stays.
 pub(super) fn remove(db: &Connection, item: i64) -> Result<View> {
     if db.execute("DELETE FROM queue WHERE id=? AND state<>'running'", [item])? != 1 {
@@ -556,6 +598,12 @@ pub(super) fn stop(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> 
 
 /// What a finished job left, in one sentence.
 fn ended(view: &RunView) -> String {
+    if let Some(away) = &view.away {
+        return format!(
+            "It is still on {}, which does not answer now. Follow the run to bring it back.",
+            away.name
+        );
+    }
     match view.state {
         RunState::Verified => "Verified. The patch is preserved for you to review.".into(),
         RunState::Unverified => "Ended without a verified change.".into(),
@@ -580,10 +628,54 @@ enum Went {
     Again(String),
 }
 
+/// How far a run got that belongs on another computer. While nobody is there
+/// to look, one that cannot be reached is looked after again later.
+fn far(view: RunView, patient: bool) -> Result<Went> {
+    if patient {
+        if let Some(away) = &view.away {
+            return Ok(Went::Again(format!(
+                "Its run is on {}. Formation looks for it there again.",
+                away.name
+            )));
+        }
+        if view.state == RunState::Working {
+            return Ok(Went::Again(
+                "The other computer did not take its run. Formation tries again.".into(),
+            ));
+        }
+    }
+    Ok(Went::Done(Box::new(view)))
+}
+
 /// Take one job from where it is to where it cannot go on alone.
 fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
     let mut db = super::ledger()?;
     let done = |view: RunView| Ok(Went::Done(Box::new(view)));
+    if let Some(machine) = job.machine {
+        let run = match &job.run {
+            Some(run) => run.clone(),
+            None => {
+                remote::known(&db, machine)?;
+                let run = cycle::open(&mut db, job.project, &job.goal, job.policy.clone(), None)?;
+                // Written down at once, so a lost worker cannot open another.
+                db.execute("UPDATE queue SET run=? WHERE id=?", params![run, job.id])?;
+                run
+            }
+        };
+        if remote::is_away(&db, &run)? {
+            return far(remote::follow(&mut db, &run, emit)?, patient);
+        }
+        let view = remote::send(
+            &mut db,
+            &run,
+            machine,
+            Some(&job.advisor),
+            job.reviewer.as_ref(),
+            true,
+            emit,
+        )?;
+        return far(view, patient);
+    }
     let view = match &job.run {
         None => {
             let view = cycle::begin(
@@ -758,6 +850,12 @@ fn settle(db: &mut Connection, id: i64) -> Result<(QueueState, String)> {
         ));
     };
     let view = cycle::view(db, &run)?;
+    if view.away.is_some() {
+        return Ok((
+            QueueState::Queued,
+            "Looks after its run on the other computer again.".into(),
+        ));
+    }
     let doubt = !view.unconfirmed.is_empty();
     // A shift leaves out the improvement a lost request was for. Two in a row
     // say that something else is wrong.
@@ -1078,7 +1176,11 @@ impl Desk {
             let room = Room::read();
             let mut chosen = None;
             for job in jobs {
+                let far =
+                    job.machine.is_some() || matches!(remote::place(db, job.project), Ok(Some(_)));
                 let wants = match need(db, job.project) {
+                    // Its checks take nothing from this computer.
+                    Ok(_) if far => Need::default(),
                     Ok(wants) => wants,
                     Err(e) if passing(e.as_ref()).is_some() => return Err(e),
                     Err(e) => {

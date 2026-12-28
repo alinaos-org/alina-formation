@@ -190,7 +190,8 @@ pub enum Action {
     /// Propose checks from the build files in the linked commit. Nothing is
     /// saved or run. The owner reviews the result and saves it. With
     /// `prepare`, packages from outside the repository are first copied from
-    /// this computer's own caches into its Nix store. Nothing is downloaded.
+    /// this computer's own caches into its Nix store, or into Formation's own
+    /// folder when there is no Nix. Nothing is downloaded.
     Suggest {
         project: i64,
         #[serde(default)]
@@ -223,7 +224,7 @@ pub enum Action {
         runner: Box<Runner>,
     },
     /// Resolve named programs on the worker's search path and list the Nix
-    /// store paths they need. Nothing is saved or run in the project.
+    /// store paths or system folders they need. Nothing is saved or run in the project.
     Toolchain {
         programs: Vec<String>,
         #[serde(default)]
@@ -463,6 +464,152 @@ pub enum Action {
         /// The most this account may spend in a calendar month (UTC), in USD.
         monthly: String,
     },
+    /// The owner's other computers, reached over SSH. Contacts nobody.
+    Machines,
+    /// Name another computer. This reads the key it presents and shows the
+    /// fingerprint. Nothing is sent there until the owner confirms it.
+    AddMachine {
+        machine: Box<Reach>,
+    },
+    /// The owner compared the fingerprint with the other computer's own.
+    TrustMachine {
+        machine: i64,
+        fingerprint: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Ask a confirmed computer whether it can hold a check. With a project,
+    /// also whether it has the store paths that project's grant names.
+    ProbeMachine {
+        machine: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<i64>,
+    },
+    /// Let that computer's own Nix fetch the store paths a grant names from
+    /// the caches it already trusts, and copy the rest from here.
+    PrepareMachine {
+        machine: i64,
+        project: i64,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Run this project's checks on that computer from now on, or here again
+    /// without one. It receives the project's files at each checkpoint.
+    UseMachine {
+        project: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        machine: Option<i64>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Forget a computer that nothing uses any more.
+    RemoveMachine {
+        machine: i64,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Move an unfinished run to that computer, where it goes on without this
+    /// one, and follow it until it is back. With an advisor, the client
+    /// signed in there answers. No sign-in or key is sent.
+    SendRun {
+        run: String,
+        machine: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        advisor: Option<Advisor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reviewer: Option<Advisor>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Look after a run on another computer again, and bring it back once it
+    /// has ended or needs the owner.
+    FollowRun {
+        run: String,
+    },
+    /// Go on here with a run as it was when it left, without what the other
+    /// computer did. For a computer that will not answer again.
+    ReclaimRun {
+        run: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Do a queued entry on that computer, or here without one.
+    PlaceEntry {
+        item: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        machine: Option<i64>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+}
+
+/// How to reach another computer. Formation uses only what is named here and
+/// never the owner's SSH settings.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Reach {
+    /// What the owner calls it. Read aloud.
+    pub name: String,
+    pub host: String,
+    pub user: String,
+    #[serde(default = "ssh_port")]
+    pub port: u16,
+    /// Full path of a private key file. SSH reads it and Formation does not.
+    /// Empty asks the owner's running SSH agent.
+    #[serde(default)]
+    pub key_file: String,
+    /// Full path of `formation-local` there.
+    pub program: String,
+}
+
+fn ssh_port() -> u16 {
+    22
+}
+
+/// Another computer and what it last said about itself.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Machine {
+    pub id: i64,
+    pub reach: Reach,
+    /// SHA-256 of the key it presented, as `ssh-keygen -l` prints it.
+    pub fingerprint: String,
+    pub trusted: bool,
+    /// Projects whose checks run there.
+    pub projects: Vec<i64>,
+    /// Unfinished runs that are there now.
+    pub runs: Vec<String>,
+    /// When it last answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<Facts>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Facts {
+    pub version: String,
+    pub cpus: u32,
+    pub memory_mib: u64,
+    /// Work there goes on after the connection is lost.
+    pub stays: bool,
+    /// What it still needs before it can hold a check, in plain sentences.
+    pub needs: Vec<String>,
+    /// Store paths of the project asked about that are not there.
+    #[serde(default)]
+    pub missing: usize,
+}
+
+/// Where a run is while another computer has it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Away {
+    pub machine: i64,
+    pub name: String,
+    pub since: i64,
+    /// When this computer last heard of the run. What is shown is from then.
+    pub seen: i64,
+    /// Why it is not known how the run stands now, in one plain sentence.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 fn one() -> u32 {
@@ -563,6 +710,9 @@ pub struct QueueItem {
     /// Why it is waiting, or what it left, in plain words.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// The other computer it is to run on.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub place: String,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1482,6 +1632,9 @@ pub struct RunView {
     /// The run this one is a part of.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whole: Option<String>,
+    /// Another computer has this run now. Nothing here can change it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away: Option<Away>,
 }
 
 /// One part of a larger goal.
@@ -1738,7 +1891,7 @@ pub struct Check {
     pub limits: Limits,
 }
 
-/// Everything a check may see besides the copy: read-only store paths, a
+/// Everything a check may see besides the copy: read-only roots, a
 /// search path within them, plain settings and small read-only files in its
 /// private home. Values are visible to project code. Never put a secret here.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1751,7 +1904,7 @@ pub struct Runner {
     pub env: BTreeMap<String, String>,
     #[serde(default)]
     pub files: BTreeMap<String, String>,
-    /// A `node_modules` folder in a listed store path. Checks find it above
+    /// A `node_modules` folder in a listed root. Checks find it above
     /// the project, where Node.js also looks.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub modules: String,
@@ -1849,6 +2002,9 @@ pub struct Record {
     pub started: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished: Option<i64>,
+    /// The other computer that measured this. Empty means this one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub place: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -2066,6 +2222,15 @@ pub enum View {
         /// The day the built-in price list was read from the providers.
         priced: String,
     },
+    Machines {
+        machines: Vec<Machine>,
+        /// The one the request was about.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        about: Option<i64>,
+        /// What came of the request, in plain sentences.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
+    },
 }
 
 /// Newline-delimited output. `say` is one short sentence suitable for speech
@@ -2257,6 +2422,115 @@ pub fn store_path(path: &str) -> bool {
     })
 }
 
+/// A computer Formation can name in one argument without a shell or an SSH
+/// option reading anything else into it.
+pub fn validate_reach(reach: &Reach) -> Result<(), &'static str> {
+    let word = |text: &str, limit: usize, more: &[u8]| {
+        (1..=limit).contains(&text.len())
+            && text.as_bytes()[0].is_ascii_alphanumeric()
+            && text
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || more.contains(&c))
+    };
+    if !word(&reach.name, 40, b" -_") || reach.name.ends_with(' ') {
+        return Err("Name the computer in up to 40 letters, digits, spaces and dashes.");
+    }
+    if !(word(&reach.host, 253, b".-") || reach.host.parse::<std::net::Ipv6Addr>().is_ok()) {
+        return Err("Give the computer's plain host name or address.");
+    }
+    let user = reach.user.strip_prefix('_').unwrap_or(&reach.user);
+    if !word(user, 32, b"._-") || reach.port == 0 {
+        return Err("Give the plain name of a user there, and its SSH port.");
+    }
+    if !reach.key_file.is_empty()
+        && (!reach.key_file.starts_with('/')
+            || !plain(&reach.key_file, 1024)
+            // SSH expands these in a file name.
+            || reach.key_file.contains(['%', '$', '"']))
+    {
+        return Err("Give the full path of the private key file.");
+    }
+    if !reach.program.starts_with('/')
+        || reach.program.len() > 1024
+        || reach.program.split('/').any(|part| part == "..")
+        || !reach
+            .program
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"/._+-".contains(&c))
+    {
+        return Err("Give the full path of formation-local on that computer.");
+    }
+    Ok(())
+}
+
+/// One version of a language tool, installed in a home folder by its usual
+/// installer. Never the home folder or the installer's own folder.
+pub fn tool_folder(path: &str) -> bool {
+    const KINDS: [&str; 4] = [
+        "/.rustup/toolchains",
+        "/.nvm/versions/node",
+        "/.local/share/uv/python",
+        "/.pyenv/versions",
+    ];
+    ordinary(path)
+        && path
+            .rsplit_once('/')
+            .is_some_and(|(folder, _)| KINDS.iter().any(|k| folder.ends_with(k)))
+}
+
+/// Outside packages Formation gathered for one project without Nix.
+pub fn gathered(path: &str) -> bool {
+    ordinary(path)
+        && path.rsplit_once('/').is_some_and(|(folder, name)| {
+            folder.ends_with("/workbench/packages") && name.starts_with("formation-")
+        })
+}
+
+/// A whole path with nothing in it that a search path or a link could change.
+fn ordinary(path: &str) -> bool {
+    path.len() <= 1024
+        && path.strip_prefix('/').is_some_and(|rest| {
+            rest.split('/')
+                .all(|part| !part.is_empty() && part != "." && part != "..")
+        })
+        && !path
+            .chars()
+            .any(|c| hidden(c) || matches!(c, ':' | '"' | '\\' | '\n'))
+}
+
+/// What a runner may name: a store path, the system's own software, one
+/// version of a language tool, or packages Formation gathered.
+pub fn valid_root(path: &str) -> bool {
+    store_path(path) || path == "/usr" || tool_folder(path) || gathered(path)
+}
+
+impl Runner {
+    /// What the owner opens to its commands besides the copy, in a sentence.
+    pub fn reads(&self) -> String {
+        let (stored, other): (Vec<&String>, Vec<&String>) =
+            self.roots.iter().partition(|r| store_path(r));
+        let mut parts: Vec<String> = vec![];
+        if !stored.is_empty() {
+            parts.push(format!(
+                "{} store path{}",
+                stored.len(),
+                if stored.len() == 1 { "" } else { "s" }
+            ));
+        }
+        for root in other {
+            parts.push(if root == "/usr" {
+                "this computer's software in /usr".into()
+            } else if gathered(root) {
+                "the outside packages Formation copied".into()
+            } else {
+                root.clone()
+            });
+        }
+        parts.dedup();
+        format!("They can read {}.", parts.join(", "))
+    }
+}
+
 pub fn valid_check_name(name: &str) -> bool {
     (1..=40).contains(&name.len())
         && !name.starts_with('-')
@@ -2275,14 +2549,16 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
     }
     if runner.roots.is_empty()
         || runner.roots.len() > 4096
-        || !runner.roots.iter().all(|r| store_path(r))
+        || !runner.roots.iter().all(|r| valid_root(r))
     {
-        return Err("A runner lists between 1 and 4096 whole Nix store paths.");
+        return Err(
+            "A runner lists between 1 and 4096 roots: whole Nix store paths, /usr, or one version of a language tool.",
+        );
     }
     let mut roots: Vec<&str> = runner.roots.iter().map(String::as_str).collect();
     roots.sort_unstable();
     if roots.windows(2).any(|w| w[0] == w[1]) {
-        return Err("A runner lists each store path once.");
+        return Err("A runner lists each root once.");
     }
     let inside = |entry: &str| {
         plain(entry, 1024)
@@ -2294,7 +2570,7 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
             })
     };
     if runner.path.is_empty() || runner.path.len() > 64 || !runner.path.iter().all(|p| inside(p)) {
-        return Err("Each search path entry is a folder inside a listed store path.");
+        return Err("Each search path entry is a folder inside a listed root.");
     }
     if runner.env.len() > 64
         || runner.env.iter().any(|(key, value)| {
@@ -2321,7 +2597,7 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
     if !runner.modules.is_empty()
         && !(inside(&runner.modules) && runner.modules.ends_with("/node_modules"))
     {
-        return Err("Outside Node.js packages are a node_modules folder in a listed store path.");
+        return Err("Outside Node.js packages are a node_modules folder in a listed root.");
     }
     if runner.checks.is_empty() || runner.checks.len() > 32 {
         return Err("A runner defines between 1 and 32 checks.");
@@ -2628,11 +2904,24 @@ mod tests {
     #[test]
     fn runners_name_whole_store_paths_and_bare_programs() {
         assert_eq!(validate_runner(&runner()), Ok(()));
+        assert_eq!(runner().reads(), "They can read 1 store path.");
         type Spoil = Box<dyn Fn(&mut Runner)>;
         let cases: Vec<Spoil> = vec![
             Box::new(|r| r.schema = "formation.runner/2".into()),
             Box::new(|r| r.roots = vec![]),
             Box::new(|r| r.roots.push("/home/someone".into())),
+            Box::new(|r| r.roots.push("/".into())),
+            Box::new(|r| r.roots.push("/etc".into())),
+            Box::new(|r| r.roots.push("/usr/".into())),
+            Box::new(|r| r.roots.push("/usr/../home".into())),
+            Box::new(|r| r.roots.push("/home/someone/.rustup".into())),
+            Box::new(|r| r.roots.push("/home/someone/.rustup/toolchains".into())),
+            Box::new(|r| r.roots.push("/home/someone/.rustup/toolchains/..".into())),
+            Box::new(|r| r.roots.push("/home/a:b/.rustup/toolchains/stable".into())),
+            Box::new(|r| {
+                r.roots
+                    .push("/home/someone/workbench/packages/other".into())
+            }),
             Box::new(|r| r.roots.push("/nix/store/abc/bin".into())),
             Box::new(|r| r.roots.push("/nix/store/..".into())),
             Box::new(|r| r.roots.push(r.roots[0].clone())),
@@ -2655,10 +2944,68 @@ mod tests {
             Box::new(|r| r.checks[0].limits.memory_mib = 1),
             Box::new(|r| r.checks[0].limits.tasks = 100_000),
         ];
+        for root in [
+            "/usr",
+            "/home/someone/.rustup/toolchains/stable-x86_64-unknown-linux-gnu",
+            "/home/someone/.nvm/versions/node/v24.1.0",
+            "/home/someone/.local/share/uv/python/cpython-3.13.1-linux-x86_64-gnu",
+            "/home/someone/.local/share/formation/workbench/packages/formation-1-crates-ab",
+        ] {
+            let mut r = runner();
+            r.roots = vec![root.into()];
+            r.path = vec![format!("{root}/bin")];
+            assert_eq!(validate_runner(&r), Ok(()), "{root}");
+            assert!(!r.reads().contains("store path"), "{root}");
+        }
         for (i, spoil) in cases.iter().enumerate() {
             let mut r = runner();
             spoil(&mut r);
             assert!(validate_runner(&r).is_err(), "case {i}");
+        }
+    }
+
+    #[test]
+    fn a_computer_is_named_without_options_or_shell_text() {
+        let good = Reach {
+            name: "Tower 2".into(),
+            host: "tower.lan".into(),
+            user: "_build".into(),
+            port: 22,
+            key_file: "/home/me/.ssh/id formation".into(),
+            program: "/nix/store/abc-formation-local-0.1.0/bin/formation-local".into(),
+        };
+        assert_eq!(validate_reach(&good), Ok(()));
+        for host in ["192.0.2.7", "::1", "fe80::1"] {
+            let host = host.into();
+            assert_eq!(
+                validate_reach(&Reach {
+                    host,
+                    ..good.clone()
+                }),
+                Ok(())
+            );
+        }
+        type Spoil = fn(&mut Reach);
+        let cases: [Spoil; 14] = [
+            |r| r.name = String::new(),
+            |r| r.name = "../x".into(),
+            |r| r.host = "-oProxyCommand=sh".into(),
+            |r| r.host = "me@tower".into(),
+            |r| r.host = "tower;sh".into(),
+            |r| r.host = String::new(),
+            |r| r.user = "-l".into(),
+            |r| r.user = "a b".into(),
+            |r| r.port = 0,
+            |r| r.key_file = "~/.ssh/id".into(),
+            |r| r.key_file = "/keys/%h".into(),
+            |r| r.program = "formation-local".into(),
+            |r| r.program = "/bin/sh -c true".into(),
+            |r| r.program = "/opt/../bin/$(id)".into(),
+        ];
+        for (i, spoil) in cases.iter().enumerate() {
+            let mut r = good.clone();
+            spoil(&mut r);
+            assert!(validate_reach(&r).is_err(), "case {i}");
         }
     }
 

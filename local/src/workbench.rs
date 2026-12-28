@@ -23,6 +23,7 @@ mod oversize_tests;
 mod parts;
 mod queue;
 mod ready;
+mod remote;
 mod repeat;
 #[cfg(test)]
 mod repeated_tests;
@@ -38,6 +39,7 @@ mod space_tests;
 mod spoken;
 mod steady;
 mod suggest;
+mod system;
 #[cfg(test)]
 mod unshown_tests;
 mod weave;
@@ -180,6 +182,35 @@ const MIGRATIONS: &[&str] = &[
         used INTEGER CHECK(used BETWEEN 0 AND 100),
         used_at INTEGER) STRICT;
     PRAGMA user_version=10;",
+    // The owner's other computers, and what each of them has now. `placed`
+    // keeps a computer's name with its results after it is forgotten.
+    "
+    CREATE TABLE machines(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        reach TEXT NOT NULL, host_key TEXT NOT NULL,
+        sender TEXT NOT NULL CHECK(length(sender)=32),
+        trusted INTEGER NOT NULL DEFAULT 0 CHECK(trusted IN (0,1)),
+        facts TEXT, seen INTEGER, created INTEGER NOT NULL) STRICT;
+    CREATE TABLE places(
+        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
+        machine INTEGER NOT NULL REFERENCES machines(id)) STRICT;
+    CREATE TABLE away(
+        run TEXT PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+        machine INTEGER NOT NULL REFERENCES machines(id),
+        trip TEXT NOT NULL, advisor TEXT, reviewer TEXT,
+        since INTEGER NOT NULL, seen INTEGER NOT NULL, view TEXT,
+        stop INTEGER NOT NULL DEFAULT 0 CHECK(stop IN (0,1)),
+        note TEXT NOT NULL DEFAULT '') STRICT;
+    CREATE TABLE copies(
+        machine INTEGER NOT NULL REFERENCES machines(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('space','run')), id TEXT NOT NULL,
+        gone INTEGER NOT NULL DEFAULT 0 CHECK(gone IN (0,1)),
+        PRIMARY KEY(machine,kind,id)) STRICT;
+    ALTER TABLE checks ADD COLUMN place INTEGER REFERENCES machines(id) ON DELETE SET NULL;
+    ALTER TABLE checks ADD COLUMN placed TEXT NOT NULL DEFAULT '';
+    ALTER TABLE queue ADD COLUMN machine INTEGER REFERENCES machines(id);
+    PRAGMA user_version=11;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -191,8 +222,19 @@ fn now() -> i64 {
         .as_secs() as i64
 }
 
+/// Where this process keeps its ledger and copies. A run that came from
+/// another computer has a folder of its own, apart from this computer's.
+static BASE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+fn base() -> Result<PathBuf> {
+    match BASE.get() {
+        Some(path) => Ok(path.clone()),
+        None => Store::private_root(),
+    }
+}
+
 fn ledger() -> Result<Connection> {
-    let root = Store::private_root()?;
+    let root = base()?;
     if health::lost(&root) {
         return Err(health::EMPTY.into());
     }
@@ -533,6 +575,22 @@ fn so_far(run: &RunView) -> String {
 
 /// Where a run stands, to follow its name in a sentence.
 fn stands(run: &RunView) -> String {
+    if let Some(away) = &run.away {
+        let there = RunView {
+            away: None,
+            ..run.clone()
+        };
+        return format!(
+            "is on {}. {} it {}",
+            away.name,
+            if away.note.is_empty() {
+                "There".to_owned()
+            } else {
+                format!("{} When it last answered,", away.note)
+            },
+            stands(&there)
+        );
+    }
     match (run.state, run.ask.as_deref()) {
         (RunState::Waiting, Some(Ask::Evidence { .. })) => {
             "needs to know which files matter for this goal".into()
@@ -737,22 +795,28 @@ fn say(view: &View) -> String {
             revision,
             ..
         } => format!(
-            "Runner revision {revision} grants {} {}.",
+            "Runner revision {revision} grants {} {}. {}",
             runner.checks.len(),
             if runner.checks.len() == 1 {
                 "check"
             } else {
                 "checks"
             },
+            runner.reads(),
         ),
         View::Toolchain { roots, missing, .. } if missing.is_empty() => {
             format!(
-                "Every program was found. They need {} store paths.",
-                roots.len()
+                "Every program was found. They need {} {}.",
+                roots.len(),
+                if roots.iter().all(|r| store_path(r)) {
+                    "store paths"
+                } else {
+                    "folders of this computer's software"
+                }
             )
         }
         View::Toolchain { missing, .. } => format!(
-            "{} {} not found in the Nix store.",
+            "{} {} not found where a check could use them.",
             missing.len(),
             if missing.len() == 1 {
                 "program was"
@@ -953,6 +1017,43 @@ fn say(view: &View) -> String {
             })
             .collect::<Vec<_>>()
             .join(" "),
+        View::Machines {
+            machines,
+            about: Some(about),
+            ..
+        } if machines.iter().any(|m| m.id == *about && !m.trusted) => {
+            "It presented a key. Compare the fingerprint on that computer, then confirm it. Nothing is sent before that.".into()
+        }
+        // A path is shown and not read aloud.
+        View::Machines { note, .. } if note.contains('/') => {
+            "That computer is forgotten. It did not confirm removing what it still holds.".into()
+        }
+        View::Machines { note, .. } if !note.is_empty() => {
+            let mut said = String::new();
+            for sentence in note.split_inclusive(". ") {
+                if said.len() + sentence.len() > 280 {
+                    break;
+                }
+                said.push_str(sentence);
+            }
+            said.trim_end().to_owned()
+        }
+        View::Machines { machines, .. } => match machines.len() {
+            0 => "No other computer is set up.".into(),
+            n => format!(
+                "{n} other {} set up. {} {} runs or checks from here.",
+                if n == 1 {
+                    "computer is"
+                } else {
+                    "computers are"
+                },
+                machines
+                    .iter()
+                    .filter(|m| !m.projects.is_empty() || !m.runs.is_empty())
+                    .count(),
+                if n == 1 { "has" } else { "have" }
+            ),
+        },
         View::Projects { projects, .. } => {
             let open: usize = projects.iter().map(|p| p.open).sum();
             match projects.len() {
@@ -1058,6 +1159,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Read { space, path } => space::read(&db, &space, path),
         Action::Close { space, confirmed } => {
             space::close(&mut db, &space, confirmed)?;
+            remote::sweep(&db);
             Ok(View::Closed { space })
         }
         Action::Runner { project } => {
@@ -1273,8 +1375,62 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             run: Box::new(parts::allow(&mut db, &run, consults, confirmed, emit)?),
         }),
         Action::Resume { run } => Ok(View::Run {
-            run: Box::new(cycle::resume(&mut db, &run, emit)?),
+            run: Box::new(if remote::is_away(&db, &run)? {
+                remote::follow(&mut db, &run, emit)?
+            } else {
+                cycle::resume(&mut db, &run, emit)?
+            }),
         }),
+        Action::Machines => remote::list(&db, None, ""),
+        Action::AddMachine { machine } => remote::add(&db, &machine),
+        Action::TrustMachine {
+            machine,
+            fingerprint,
+            confirmed,
+        } => remote::trust(&db, machine, &fingerprint, confirmed),
+        Action::ProbeMachine { machine, project } => remote::probe(&db, machine, project),
+        Action::PrepareMachine {
+            machine,
+            project,
+            confirmed,
+        } => remote::prepare(&db, machine, project, confirmed),
+        Action::UseMachine {
+            project,
+            machine,
+            confirmed,
+        } => {
+            project_name(project)?;
+            remote::set_place(&db, project, machine, confirmed)
+        }
+        Action::RemoveMachine { machine, confirmed } => remote::remove(&db, machine, confirmed),
+        Action::SendRun {
+            run,
+            machine,
+            advisor,
+            reviewer,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(remote::send(
+                &mut db,
+                &run,
+                machine,
+                advisor.as_ref(),
+                reviewer.as_ref(),
+                confirmed,
+                emit,
+            )?),
+        }),
+        Action::FollowRun { run } => Ok(View::Run {
+            run: Box::new(remote::follow(&mut db, &run, emit)?),
+        }),
+        Action::ReclaimRun { run, confirmed } => Ok(View::Run {
+            run: Box::new(remote::take_back(&mut db, &run, confirmed, emit)?),
+        }),
+        Action::PlaceEntry {
+            item,
+            machine,
+            confirmed,
+        } => queue::place(&db, item, machine, confirmed),
         Action::Halt { run } => Ok(View::Run {
             run: Box::new(cycle::halt(&mut db, &run, emit)?),
         }),
@@ -1293,6 +1449,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         }),
         Action::Discard { run, confirmed } => {
             cycle::discard(&mut db, &run, confirmed)?;
+            remote::sweep(&db);
             Ok(View::Discarded { run })
         }
         Action::Projects => projects(&db),
@@ -1306,6 +1463,12 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
 /// The supervisor half of a running check. See `runner::guard`.
 pub fn guard(dir: &std::ffi::OsStr) -> Result<()> {
     runner::guard(Path::new(dir))
+}
+
+/// The other computer's half: answer one request that came over SSH, or hold
+/// a check or a run that has to outlive the connection.
+pub fn remote(args: &[std::ffi::OsString]) -> Result<()> {
+    remote::host::run(args)
 }
 
 /// One request on stdin, one event line on stdout.
@@ -1652,6 +1815,7 @@ mod tests {
             parts: vec![],
             current: None,
             whole: None,
+            away: None,
             created: 0,
             updated: 0,
         }

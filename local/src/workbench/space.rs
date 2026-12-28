@@ -8,7 +8,7 @@ use super::{
     runner::wipe,
     weave,
 };
-use crate::{Result, Store, bench::*, protocol::nonce, snapshot};
+use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::{
     fs::{self, File},
@@ -37,7 +37,7 @@ impl std::fmt::Display for Unfit {
 impl std::error::Error for Unfit {}
 
 pub(super) fn home() -> Result<PathBuf> {
-    let path = Store::private_root()?.join("workbench");
+    let path = super::base()?.join("workbench");
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -833,6 +833,83 @@ pub(super) fn join(
     Ok(next)
 }
 
+/// The most one copy may send to or take from another computer at a time.
+pub(super) const MAX_PACK: usize = 256 * 1024 * 1024;
+
+/// Which of these commits a copy holds. None when the copy cannot be read.
+pub(super) fn holds(dir: &Path, commits: &[String]) -> Vec<String> {
+    let mut asked = String::new();
+    for c in commits.iter().filter(|c| hex(c, &[40, 64])) {
+        asked.push_str(&format!("{c}^{{commit}}\n"));
+    }
+    if asked.is_empty() || !dir.join("git/HEAD").exists() {
+        return vec![];
+    }
+    let out = Call::new(&["cat-file", "--batch-check"])
+        .space(dir)
+        .env(COPY)
+        .input(asked.as_bytes())
+        .limit(4 * 1024 * 1024)
+        .run()
+        .unwrap_or_default();
+    String::from_utf8_lossy(&out)
+        .lines()
+        .filter_map(|l| l.split_once(" commit "))
+        .map(|(c, _)| c.to_owned())
+        .filter(|c| commits.contains(c))
+        .collect()
+}
+
+/// Everything these commits need beyond the ones the other side has.
+pub(super) fn bundle(dir: &Path, want: &[String], have: &[String]) -> Result<Vec<u8>> {
+    let mut list = String::new();
+    for c in want {
+        list.push_str(&format!("{}\n", commit(c)?));
+    }
+    for c in have {
+        list.push_str(&format!("^{}\n", commit(c)?));
+    }
+    Call::new(&["pack-objects", "--stdout", "--revs", "-q"])
+        .space(dir)
+        .env(COPY)
+        .input(list.as_bytes())
+        .limit(MAX_PACK)
+        .seconds(300)
+        .run()
+        .map_err(|_| "This copy is larger than 256 MiB, or could not be read.".into())
+}
+
+/// Take commits from another computer into a copy, which is made if it is not
+/// there. Git checks each object against its own name. The copy then stands
+/// at `head`. The caller holds the lock.
+pub(super) fn receive(dir: &Path, head: &str, pack: &[u8]) -> Result<()> {
+    for part in ["git", "tree", "cache"] {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir.join(part))?;
+    }
+    if !dir.join("git/HEAD").exists() {
+        Call::new(&["init", "-q", "--template="])
+            .space(dir)
+            .env(COPY)
+            .run()?;
+    }
+    if !pack.is_empty() {
+        Call::new(&["index-pack", "--stdin", "--strict"])
+            .space(dir)
+            .env(COPY)
+            .input(pack)
+            .seconds(300)
+            .run()
+            .map_err(|_| "What arrived is not a whole set of files.")?;
+    }
+    if holds(dir, &[head.to_owned()]).is_empty() {
+        return Err("The files of that checkpoint did not arrive.".into());
+    }
+    restore(dir, head)
+}
+
 /// One change in a row of them, between two checkpoints.
 pub(super) struct Step {
     pub number: u32,
@@ -1426,6 +1503,7 @@ pub(super) fn close(db: &mut Connection, id: &str, confirmed: bool) -> Result<()
     load(db, id)?;
     {
         let _writer = lock(&dir)?;
+        super::remote::outdated(db, id)?;
         db.execute("DELETE FROM spaces WHERE id=?", [id])?;
     }
     wipe(&dir)?;

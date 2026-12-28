@@ -104,6 +104,8 @@
         FORMATION_REPO_GIT = "${pkgs.gitMinimal}/bin/git";
         FORMATION_REPO_BWRAP = "${pkgs.bubblewrap}/bin/bwrap";
         FORMATION_REPO_ROOTS = gitRoots;
+        # Reaches the owner's other computers. It reads no SSH settings.
+        FORMATION_SSH = "${pkgs.openssh}/bin";
         FORMATION_TIMEOUT = "${pkgs.coreutils}/bin/timeout";
         FORMATION_UNSHARE = "${pkgs.lib.getBin pkgs.util-linuxMinimal}/bin/unshare";
         FORMATION_SETPRIV = "${pkgs.lib.getBin pkgs.util-linuxMinimal}/bin/setpriv";

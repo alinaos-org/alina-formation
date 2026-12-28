@@ -573,6 +573,47 @@ On 2026-12-27 a goal started this way with live models was on a branch after 17 
 
 Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) records the rules.
 
+## Run on another computer
+
+A stronger or always-on computer of yours can run a project's checks, or take over a whole run while this one is closed. You name the computer and compare its key, and Formation there does the work under the same limits. [ADR 094](adr/094-another-computer.md) records the rules. For now you set it up with JSON requests. The window and the `formation` command do not have it yet.
+
+**On the other computer.** It needs Linux with a systemd user manager, Nix, an SSH server and the same version of Formation. The project's checks must use tools from Nix, because this computer's own software is not the same there. Allow your key to start that one program and nothing else, in `~/.ssh/authorized_keys`:
+
+```text
+restrict,command="/path/to/formation-local --remote-host" ssh-ed25519 AAAA... formation
+```
+
+Run `loginctl enable-linger` there once if work should go on after you sign out.
+
+**On this computer.** Each line below is one request to `formation-local --workbench`.
+
+```json
+{"v": 1, "action": {"action": "add_machine", "machine": {"name": "Tower", "host": "tower.lan", "user": "me",
+  "key_file": "/home/me/.ssh/formation", "program": "/path/to/formation-local"}}}
+{"v": 1, "action": {"action": "trust_machine", "machine": 1, "fingerprint": "SHA256:...", "confirmed": true}}
+{"v": 1, "action": {"action": "prepare_machine", "machine": 1, "project": 1, "confirmed": true}}
+{"v": 1, "action": {"action": "use_machine", "project": 1, "machine": 1, "confirmed": true}}
+```
+
+1. `add_machine` shows the fingerprint the computer presents. On the other computer, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints its own. Confirm only if they match. Leave out `key_file` to use your running SSH agent.
+2. `prepare_machine` brings the tools your checks use into its Nix store. `probe_machine` says what is still missing.
+3. `use_machine` runs that project's checks there from now on. Without `machine`, they run here again.
+
+To move a whole run, or a queued entry:
+
+```json
+{"v": 1, "action": {"action": "send_run", "run": "...", "machine": 1, "confirmed": true,
+  "advisor": {"client": "claude", "model": "claude-sonnet-5-6"}}}
+{"v": 1, "action": {"action": "place_entry", "item": 3, "machine": 1, "confirmed": true}}
+```
+
+* The advisor is the client signed in for Formation on the other computer. No sign-in or key is sent. API accounts answer only on the computer that holds them, so an automatic choice that may use one is refused.
+* You can close this computer. `follow_run` picks the run up again and brings it back once it has ended, stopped or needs you. `halt` stops it there and brings it back.
+* If the connection is lost, the work goes on and Formation connects again. If a stop cannot be confirmed, the result says so.
+* `reclaim_run` goes on here with the run as it was when it left, for a computer that will not answer again.
+* Every result and every spoken status names the computer it came from.
+* `remove_machine` forgets a computer that nothing uses any more, and has it remove what it kept.
+
 ## Limits
 
 | Area | Limit in this preview |
@@ -590,6 +631,7 @@ Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) r
 | Runs | 1 to 8 attempts. One worker drives a run. A stop reaches a running check within about two seconds |
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
+| Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. No window control yet. Checked against an SSH server on the same computer, not between two |
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
 | Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
@@ -618,6 +660,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, one improvement left out, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |

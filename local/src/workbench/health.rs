@@ -550,6 +550,9 @@ fn prepare(from: &Path, new: &Path) -> Result<()> {
             "Formation went back to a copy from before this ended. Resume the run yourself."
         ],
     )?;
+    // A run on another computer may have come home since. Looking for it
+    // again could send it a second time.
+    tx.execute("DELETE FROM away", [])?;
     tx.execute(
         "UPDATE runs SET state='stopped' WHERE state IN ('working','waiting')",
         [],

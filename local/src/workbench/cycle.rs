@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, runner, searching, space, steady};
+use super::{beside, now, parts, remote, runner, searching, space, steady};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -319,13 +319,21 @@ pub(super) fn drive_lock(space: &str) -> Result<Option<File>> {
 /// The same lock for a driver. A reader holds it for an instant to see if
 /// anyone drives, so a short wait tells that apart from a real driver.
 pub(super) fn take(space: &str) -> Result<Option<File>> {
+    let mut found = drive_lock(space)?;
     for _ in 0..20 {
-        if let Some(lock) = drive_lock(space)? {
-            return Ok(Some(lock));
+        if found.is_some() {
+            break;
         }
         std::thread::sleep(std::time::Duration::from_millis(15));
+        found = drive_lock(space)?;
     }
-    drive_lock(space)
+    // Asked while the lock is held, so a run cannot leave in between.
+    if found.is_some() && remote::elsewhere(space)? {
+        return Err(
+            "This run is on another computer. Follow it there, or take it back first.".into(),
+        );
+    }
+    Ok(found)
 }
 
 pub(super) fn halt_file(space: &str) -> Result<PathBuf> {
@@ -433,6 +441,10 @@ fn searches(db: &Connection, run: &Run) -> Result<Vec<String>> {
 }
 
 fn view_of(db: &Connection, run: Run) -> Result<RunView> {
+    let away = remote::seen(db, &run)?;
+    if let Some((_, Some(there))) = away {
+        return Ok(there);
+    }
     let driven = (run.state == RunState::Working || !run.memo.consulting.is_empty())
         && drive_lock(&run.space)?.is_none();
     let current = parts::current(db, &run)?.map(Box::new);
@@ -488,6 +500,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         beside: run.memo.beside,
         created: run.created,
         updated: run.updated,
+        away: away.map(|(away, _)| away),
     })
 }
 
@@ -574,6 +587,19 @@ pub(super) fn begin(
     script: Option<Script>,
     emit: &mut Emit,
 ) -> Result<RunView> {
+    let id = open(db, project, goal, policy, script)?;
+    drive(db, &id, emit)?;
+    view(db, &id)
+}
+
+/// Write down a new run in its private copy. Nothing works on it yet.
+pub(super) fn open(
+    db: &mut Connection,
+    project: i64,
+    goal: &str,
+    policy: Policy,
+    script: Option<Script>,
+) -> Result<String> {
     if !valid_goal(goal) {
         return Err("Describe the goal in up to 4000 plain characters.".into());
     }
@@ -601,8 +627,7 @@ pub(super) fn begin(
     enter(
         db, &id, project, &copy.id, goal, &policy, script, "{}", None,
     )?;
-    drive(db, &id, emit)?;
-    view(db, &id)
+    Ok(id)
 }
 
 /// A check the owner requires has to be one the runner grants.
@@ -1236,7 +1261,11 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
         Outcome::Stopped => Measured::Halt(format!(
             "Check {name} was stopped before it finished. Resume runs it again."
         )),
-        Outcome::Refused | Outcome::Interrupted | Outcome::Running => Measured::Halt(format!(
+        Outcome::Interrupted => Measured::Halt(format!(
+            "Check {name} has no result. {}",
+            record.detail.reason
+        )),
+        Outcome::Refused | Outcome::Running => Measured::Halt(format!(
             "Check {name} did not run. {}",
             record.detail.reason
         )),
@@ -1284,6 +1313,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             if run.state != RunState::Stopped {
                 // Build output is of no use to a finished run and can be large.
                 let _ = runner::wipe(&space::dir(&space)?.join("cache/kept"));
+                remote::outdated(db, &space)?;
             }
             return Ok(());
         }
@@ -2305,6 +2335,10 @@ pub(super) fn undeliver(
 /// the request at its next step, and a check in progress is ended.
 pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
     let mut run = load(db, id)?;
+    let whole = run.whole.clone().unwrap_or_else(|| id.to_owned());
+    if remote::is_away(db, &whole)? {
+        return remote::halt(db, &whole, emit);
+    }
     if matches!(run.state, RunState::Working | RunState::Waiting) {
         // The part first. The whole has stopped only once its part has.
         let settled = match parts::current(db, &run)? {

@@ -1,7 +1,7 @@
 //! The shared libraries compiled packages ask for. Python packages from an
 //! index expect a few of them from the system, such as libstdc++, and Nix has
-//! no such place. Formation reads the names from each compiled file and looks
-//! only in store paths the check is already granted. No package code runs.
+//! no such place. Elsewhere the loader finds them in `/usr` by itself. Formation reads the names from each compiled file and looks
+//! only in the roots the check is already granted. No package code runs.
 use crate::Result;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -135,7 +135,16 @@ pub(super) fn needed(folder: &Path, roots: &[String]) -> Result<Found> {
             brought.insert(name);
         }
     }
-    let places: Vec<PathBuf> = roots.iter().map(|r| Path::new(r).join("lib")).collect();
+    // The last two are where other distributions keep them.
+    let folders = [
+        "lib".to_owned(),
+        "lib64".to_owned(),
+        format!("lib/{}-linux-gnu", std::env::consts::ARCH),
+    ];
+    let places: Vec<PathBuf> = roots
+        .iter()
+        .flat_map(|r| folders.iter().map(move |f| Path::new(r).join(f)))
+        .collect();
     // The loader finds everything beside the C library by itself.
     let own: Vec<&PathBuf> = places
         .iter()
