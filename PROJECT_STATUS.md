@@ -20,6 +20,25 @@ Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code o
 CHECKS
 
 **Not done.** The window has no control for this yet. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
+||||||| e7dbce4
+## Formation improves its own window · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.com/alinaos-org/alina-formation/pull/13) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation can now build and test its desktop in its own sandbox**, offline. The grant is the `desktop-runner` output of [`flake.nix`](flake.nix).
+* **It found and fixed eight faults there** in 49 minutes with 35 requests. ALINA read all eight, judged them real and took them in. [What it found](docs/49-development-workbench.md#formation-on-its-own-window-live), [record](docs/benchmarks/2026-12-27/live-self-desktop.json).
+* **Seven of its tests were replaced.** They searched the source for words. The [new ones](desktop/gpui/src/runs/window_tests.rs) open the run window without a display, press its keys and answer in place of the worker.
+* **The tests need 45 more open-source crates**, all under MIT or Apache 2.0. They are not part of the program. They are in the source bundle, so their notices were reviewed and added.
+
+| Check | Result |
+|---|---|
+| Rust tests | Desktop 78, 0 failed. The worker did not change |
+| Clippy with warnings denied, rustfmt | Clean for the desktop |
+| Putting back each of the seven faults in the run window | At least one window test failed each time |
+| `verify_phase_two.py`, every group, on the final package | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
+| Live usage | Sonnet 5.6: 27 requests, 2,412,077 input, 39,150 cached and 105,826 output tokens. Haiku 5.5: 8 requests, 111,296, 18,024 and 19,415. Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. A model may still write a test that proves little, and nothing flags it.
 
 ## Formation improves its own code · 2026-12-27
 
@@ -39,7 +58,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.co
 | Joining neighbouring lines, 3,000 random pairs of changes with a known answer | 1,978 separated, all correctly. The rest were refused |
 | Live usage | Sonnet 5.6: 30 requests, 2,849,844 input, 43,500 cached and 132,891 output tokens. Haiku 5.5: 8 requests, 257,127, 18,024 and 9,805. Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** The desktop's own code has not been through this. Formation's grant for itself covers only the worker.
+**Not done.** The desktop's own code had not been through this yet.
 
 ## Keep most of a batch, and a Node.js library · 2026-12-27
 
