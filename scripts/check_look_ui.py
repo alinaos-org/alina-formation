@@ -33,6 +33,7 @@ def run():
         tempfile.TemporaryDirectory(prefix="formation-look-") as home,
         (OUT / "session.log").open("w") as log,
         display(log) as seat,
+        process(["formation-test-pointer"], seat, log),
     ):
         env = dict(host_env(seat, "gpui", Path(home) / "profile"), HOME=home)
         folder = Path(env["XDG_CONFIG_HOME"]) / "formation"
@@ -48,7 +49,12 @@ def run():
             p = Walkthrough(env, "gpui", proc)
 
             def said(name):
-                p.until(lambda: p.shows(name), name)
+                try:
+                    p.until(lambda: p.shows(name), name)
+                except RuntimeError as error:
+                    p.capture("look-failed")
+                    seen = [e.name[:60] for e in p.elements() if e.name]
+                    raise RuntimeError(f"{error}. The window said: {seen[:60]}") from None
 
             def shot(name):
                 sleep(0.5)
@@ -66,6 +72,7 @@ def run():
 
             # Every main page is one key away. Escape leads back to Home.
             said(CHANGE)
+            p.until(p.focused, "the window to take keys")
             assert not kept.exists(), "opening the window wrote a choice"
             p.shortcut("2")
             said("Formation development runs")
