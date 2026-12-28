@@ -74,6 +74,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.co
 | The rule for tests that search the code, on the 59 sets of tests in the recorded live runs | The seven bad ones named, and nothing else |
 | Putting back each of the seven faults in the run window | At least one window test failed each time |
 | `verify_phase_two.py`, every group, on the window fixes. The rule for tests came after, with `check_cycle.py`, `check_parts.py`, `check_consult.py`, `check_shift.py` and `check_controls.py --runs` run again | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
+| `verify_phase_two.py`, every group but `replay`, on the rule for tests together with [the command line](https://github.com/alinaos-org/alina-formation/pull/16) | 119 passed, 0 failed. `evaluation`, the one check of the `replay` group, was not run. The installer from [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14) was not in that package |
 | Live usage | Sonnet 5.6: 27 requests, 2,412,077 input, 39,150 cached and 105,826 output tokens. Haiku 5.5: 8 requests, 111,296, 18,024 and 19,415. Included in the subscription, with usage credits off. No API call was made |
 
 **Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. The rule for tests that search the code knows the usual ways to do that and will miss others.
