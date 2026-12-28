@@ -624,10 +624,19 @@ impl Panel {
             )
             .child(heading(&run.goal, 20.))
             .when_some(run.revises.as_ref(), |b, earlier| {
-                let said = format!(
-                    "This changes a finished result and holds both. Asked for before: {}",
-                    earlier.goals.join(" Then: ")
-                );
+                let said = match earlier.how {
+                    wb::From::Change => format!(
+                        "This changes a finished result and holds both. Asked for before: {}",
+                        earlier.goals.join(" Then: ")
+                    ),
+                    wb::From::Move => {
+                        "This makes a finished change again on a newer commit of your project."
+                            .into()
+                    }
+                    wb::From::Redo => {
+                        "This does a finished goal again on a newer commit of your project.".into()
+                    }
+                };
                 b.child(spoken(
                     div().child(hint(&said)),
                     "runs-revises",
@@ -965,7 +974,7 @@ impl Panel {
                         "one commit for each improvement,"
                     } else if run.parts.len() > 1 {
                         "one commit for each part,"
-                    } else if run.revises.is_some() {
+                    } else if run.revises.as_ref().is_some_and(|r| !r.goals.is_empty()) {
                         "the earlier result and this change, each with its own commit,"
                     } else {
                         "one commit"
@@ -998,6 +1007,9 @@ impl Panel {
                 )
             };
             body = body.child(ask);
+        }
+        if offer.revise && self.behind() {
+            body = body.child(self.behind_card(cx));
         }
         if offer.revise {
             body = body.child(self.revise_card(window, cx));
@@ -1068,6 +1080,45 @@ impl Panel {
             body = body.child(self.detail(run));
         }
         body
+    }
+
+    /// The project has moved on since this result.
+    fn behind_card(&self, cx: &Context<Self>) -> Div {
+        const SAID: &str = "Your project has moved on since this result. Formation can make the same change on your newest commit in a private copy and run its checks again. No model is asked, unless the change comes out different and needs a review. If both changed the same place, a model can do it again instead. This run stays as it is.";
+        card()
+            .p_4()
+            .gap_3()
+            .child(heading("Bring it up to date", 17.))
+            .child(spoken(
+                div().child(label(SAID, 14., INK)),
+                "runs-behind",
+                SAID.into(),
+            ))
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        button(
+                            cx,
+                            "refresh",
+                            "Bring it up to date   Ctrl U",
+                            Tap::Update,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+U"),
+                    )
+                    .child(
+                        button(
+                            cx,
+                            "redo",
+                            "Do it again instead   Ctrl Shift U",
+                            Tap::Redo,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+Shift+U"),
+                    ),
+            )
     }
 
     /// Ask for something different about a finished result.

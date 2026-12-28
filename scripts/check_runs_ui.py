@@ -483,6 +483,30 @@ def run():
                 said("1 linked project. 0 development runs are open.")
                 shot("list")
 
+                # Once the project has moved on, one key makes the same change
+                # on the newest commit, and again asks nobody.
+                (source / "moved.md").write_text("Moved on.\n")
+                fx.git(source, "add", "-A")
+                fx.git(source, "commit", "-q", "-m", "Move on")
+                newest = fx.git(source, "rev-parse", "HEAD").strip()
+                p.shortcut("1")
+                said("Your project has moved on since this result.")
+                said("Bring it up to date   Ctrl U")
+                shot("behind")
+                p.shortcut("u")
+                wait(lambda: len(runs()) == 2 and latest("verified"), "the change on the newest commit")
+                said("This makes a finished change again on a newer commit of your project.")
+                unsaid("Your project has moved on since this result.")
+                fresh = fx.ask(worker, action="evidence", run=runs()[0]["id"])["bundle"]
+                assert fresh["base"] == newest and len(asked()) == before, fresh["base"]
+                shot("moved")
+                p.shortcut("Delete")
+                said("Remove this run and its private copy")
+                p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", "Delete", "-m", "shift", "-m", "ctrl")
+                wait(lambda: len(runs()) == 1, "the moved run to be removed")
+                fx.git(source, "reset", "-q", "--hard", first)
+                said("1 linked project. 0 development runs are open.")
+
                 # A slow check holds the next run so it can be stopped from another window.
                 fx.ask(worker, action="save_runner", project=project, previous=5, runner={**runner, "checks": [runner["checks"][0], soak]})
                 script.write_text(

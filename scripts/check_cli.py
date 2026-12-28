@@ -360,6 +360,22 @@ def test(home):
     assert f"Changes run {finished['id'][:8]}" in shown and TRIPLE in shown and revise.NOTE in shown, shown
     assert "Nothing was done" in formation("revise", "--run", finished["id"][:8], revise.NOTE, code=2) and sent() == before
     assert "Say what should be different" in formation("revise", code=2)
+
+    # ---- The project moves on, and the result follows without a request.
+    assert "still at the commit" in formation("refresh", newer["id"], code=1)
+    was = cyc.git(source, "rev-parse", "HEAD").strip()
+    (source / "moved.md").write_text("Moved on.\n")
+    cyc.git(source, "add", "-A")
+    cyc.git(source, "commit", "-q", "-m", "Move on")
+    assert f"formation refresh {newer['id'][:8]}" in formation("show", newer["id"])
+    moved = last("refresh", newer["id"])
+    assert moved["state"] == "verified" and moved["revises"] | {"goals": [], "summary": ""} == {
+        "run": newer["id"], "goals": [], "summary": "", "how": "move",
+    }, moved["revises"]
+    assert sent() == before and f"Brings run {newer['id'][:8]} up to date" in formation("show")
+    assert "--script needs --redo" in formation("refresh", "--script", str(home / "replies.json"), code=2)
+    last("remove", moved["id"], "--yes")
+    cyc.git(source, "reset", "-q", "--hard", was)
     last("remove", newer["id"], "--yes")
 
     # ---- Nobody to ask means nothing is done.

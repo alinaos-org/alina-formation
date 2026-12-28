@@ -953,9 +953,9 @@ pub(super) struct Step {
     pub keep: bool,
 }
 
-/// Make one step again on top of another checkpoint. `None` when both change
-/// the same lines.
-fn again(dir: &Path, step: &Step, on: &str) -> Result<Option<String>> {
+/// Make one step again on top of another checkpoint. When both change the same
+/// lines, name the first such file.
+fn again(dir: &Path, step: &Step, on: &str) -> Result<std::result::Result<String, String>> {
     let base = format!("--merge-base={}", step.from);
     let args = [
         "merge-tree",
@@ -996,7 +996,7 @@ fn again(dir: &Path, step: &Step, on: &str) -> Result<Option<String>> {
             }
         }
         if files.is_empty() {
-            return Ok(None);
+            return Ok(Err(String::new()));
         }
         for (path, sides) in files {
             let [
@@ -1005,13 +1005,13 @@ fn again(dir: &Path, step: &Step, on: &str) -> Result<Option<String>> {
                 [theirs_mode, theirs, "3"],
             ] = sides[..]
             else {
-                return Ok(None);
+                return Ok(Err(path.to_owned()));
             };
             if mode != ours_mode || mode != theirs_mode || !matches!(mode, "100644" | "100755") {
-                return Ok(None);
+                return Ok(Err(path.to_owned()));
             }
             let Some(text) = woven(dir, old, ours, theirs)? else {
-                return Ok(None);
+                return Ok(Err(path.to_owned()));
             };
             import.extend(format!("M {mode} inline {path}\ndata {}\n{text}\n", text.len()).bytes());
         }
@@ -1027,7 +1027,7 @@ fn again(dir: &Path, step: &Step, on: &str) -> Result<Option<String>> {
         .space(dir)
         .env(COPY)
         .line()?;
-    Ok(Some(commit(&next)?))
+    Ok(Ok(commit(&next)?))
 }
 
 /// One file with both changes, line by line.
@@ -1090,8 +1090,8 @@ pub(super) fn without(db: &mut Connection, id: &str, steps: &[Step]) -> Result<V
             continue;
         }
         at = match again(&dir, step, &at)? {
-            Some(next) => next,
-            None => {
+            Ok(next) => next,
+            Err(_) => {
                 return Err(format!(
                     "Improvement {} changes the same lines as improvement {}, which came before it. Leave out both or neither. The finished work is as it was.",
                     step.number,
@@ -1102,6 +1102,15 @@ pub(super) fn without(db: &mut Connection, id: &str, steps: &[Step]) -> Result<V
         };
         made.push((at.clone(), step.summary.clone()));
     }
+    put(db, &space, &made)?;
+    restore(&dir, &at)?;
+    Ok(made.into_iter().map(|(head, _)| head).collect())
+}
+
+/// Record these checkpoints one after another and point the copy at the last.
+fn put(db: &mut Connection, space: &Space, made: &[(String, String)]) -> Result<()> {
+    let id = &space.id;
+    let at = made.last().map_or(&space.head, |(head, _)| head);
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if tx.execute(
         "UPDATE spaces SET head=? WHERE id=? AND head=?",
@@ -1111,7 +1120,7 @@ pub(super) fn without(db: &mut Connection, id: &str, steps: &[Step]) -> Result<V
         return Err(STALE.into());
     }
     let mut parent = space.head.clone();
-    for (checkpoint, summary) in &made {
+    for (checkpoint, summary) in made {
         tx.execute(
             "INSERT INTO marks(space,seq,kind,checkpoint,parent,summary,files,change,at)
              SELECT ?1,coalesce(max(seq),0)+1,'change',?2,?3,?4,0,'',?5 FROM marks WHERE space=?1",
@@ -1120,8 +1129,89 @@ pub(super) fn without(db: &mut Connection, id: &str, steps: &[Step]) -> Result<V
         parent = checkpoint.clone();
     }
     tx.commit()?;
-    restore(&dir, &at)?;
-    Ok(made.into_iter().map(|(head, _)| head).collect())
+    Ok(())
+}
+
+/// What making a finished change again on a newer commit came to.
+pub(super) enum Moved {
+    /// The new copy, still at that commit, and each step as it is there. A
+    /// step whose change that commit already holds has none.
+    Ready(Space, Vec<Option<String>>),
+    /// The newer commit changes the same place, in this file when it is known.
+    Clash(String),
+    /// The checkout is still at the commit the change started from.
+    Still,
+}
+
+/// Open a copy of the checkout's commit and make another copy's steps again
+/// there, without standing on them yet, so the checks can first run on that
+/// commit alone.
+pub(super) fn onto(db: &mut Connection, other: &str, steps: &[(String, String)]) -> Result<Moved> {
+    let from = load(db, other)?;
+    let new = open(db, from.project, None)?;
+    let made = (|| {
+        if new.base == from.base {
+            return Ok(Moved::Still);
+        }
+        let (dir, near) = (dir(&new.id)?, dir(other)?);
+        let _writer = lock(&dir)?;
+        let last = steps.last().ok_or("Nothing to bring over.")?;
+        let pack = {
+            let _reader = lock(&near)?;
+            bundle(&near, std::slice::from_ref(&last.0), &[])?
+        };
+        Call::new(&["index-pack", "--stdin", "--strict"])
+            .space(&dir)
+            .env(COPY)
+            .input(&pack)
+            .seconds(300)
+            .run()?;
+        let tree = |at: &str| {
+            Call::new(&["rev-parse", "--verify", &format!("{at}^{{tree}}")])
+                .space(&dir)
+                .env(COPY)
+                .line()
+        };
+        let (mut before, mut at) = (from.origin.clone(), new.head.clone());
+        let mut heads = vec![];
+        for (i, (to, summary)) in steps.iter().enumerate() {
+            let step = Step {
+                number: i as u32 + 1,
+                from: std::mem::replace(&mut before, to.clone()),
+                to: to.clone(),
+                summary: summary.clone(),
+                keep: true,
+            };
+            let next = match again(&dir, &step, &at)? {
+                Ok(next) => next,
+                Err(file) => return Ok(Moved::Clash(file)),
+            };
+            if tree(&next)? == tree(&at)? {
+                heads.push(None);
+            } else {
+                heads.push(Some(next.clone()));
+                at = next;
+            }
+        }
+        Ok(Moved::Ready(new.clone(), heads))
+    })();
+    if !matches!(made, Ok(Moved::Ready(..))) {
+        let _ = close(db, &new.id, true);
+    }
+    made
+}
+
+/// Stand on steps that `onto` made. Repeating this after a lost worker
+/// changes nothing.
+pub(super) fn stand(db: &mut Connection, id: &str, made: &[(String, String)]) -> Result<()> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let (at, _) = made.last().ok_or("Nothing to bring over.")?;
+    if space.head != *at {
+        put(db, &space, made)?;
+    }
+    restore(&dir, at)
 }
 
 pub(super) fn rollback(db: &mut Connection, id: &str, checkpoint: &str) -> Result<Space> {
@@ -1338,6 +1428,20 @@ pub(super) fn deliver(
         return Err("The new branch could not be confirmed. Look at it before you use it.".into());
     }
     Ok(made)
+}
+
+/// Whether the linked checkout's current commit holds this one.
+pub(super) fn holding(db: &Connection, project: i64, commit: &str) -> bool {
+    let root = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+        r.get::<_, String>(0)
+    });
+    root.is_ok_and(|root| {
+        let asked = Call::new(&["merge-base", "--is-ancestor", commit, "HEAD"])
+            .source(Path::new(&root))
+            .env(SOURCE)
+            .status();
+        asked.is_ok_and(|(held, _)| held)
+    })
 }
 
 /// Remove a delivered branch while it still points at `commit`. False when it

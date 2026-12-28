@@ -43,6 +43,7 @@ fn recognize(text: String) -> Answer<Intent> {
         "stop the run" | "stop development" => StopRun,
         "resume the run" | "resume development" => ResumeRun,
         "put the run on a branch" | "deliver the run" => DeliverRun,
+        "bring the run up to date" | "refresh the run" => RefreshRun,
         "approve the parts" | "start the parts" => ApproveParts,
         "queue status" => QueueStatus,
         "results" | "list results" | "what is finished" => Results { page: 1 },
@@ -75,6 +76,14 @@ fn recognize(text: String) -> Answer<Intent> {
             });
             if let Some(s) = result {
                 return Ok(DeliverResult { number: number(s)? });
+            }
+            let result = command.strip_prefix("refresh result ").or_else(|| {
+                command
+                    .strip_prefix("bring result ")?
+                    .strip_suffix(" up to date")
+            });
+            if let Some(s) = result {
+                return Ok(RefreshResult { number: number(s)? });
             }
             // "leave out improvement 2 of result 1", or "leave improvement 2 out".
             let leave = command.strip_prefix("leave ").and_then(|s| {
@@ -226,6 +235,8 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | ResumeRun
         | DeliverRun
         | DeliverResult { .. }
+        | RefreshRun
+        | RefreshResult { .. }
         | LeaveOut { .. }
         | ApproveParts
         | RepeatNow
@@ -252,6 +263,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | GoalAt { number: 0 }
         | ReadResult { number: 0 }
         | DeliverResult { number: 0 }
+        | RefreshResult { number: 0 }
         | LeaveOut { improvement: 0, .. }
         | LeaveOut {
             result: Some(0), ..
@@ -335,6 +347,12 @@ mod tests {
             ("Resume the run!", Intent::ResumeRun),
             ("RESUME DEVELOPMENT", Intent::ResumeRun),
             ("Put the run on a branch.", Intent::DeliverRun),
+            ("Bring the run up to date.", Intent::RefreshRun),
+            (
+                "bring result two up to date",
+                Intent::RefreshResult { number: 2 },
+            ),
+            ("refresh result one", Intent::RefreshResult { number: 1 }),
             ("deliver the run", Intent::DeliverRun),
             ("Approve the parts.", Intent::ApproveParts),
             ("What is finished?", Intent::Results { page: 1 }),
@@ -443,6 +461,10 @@ mod tests {
             (Intent::ResumeRun, Projects, true),
             (Intent::DeliverRun, Goals, false),
             (Intent::DeliverRun, Projects, true),
+            (Intent::RefreshRun, Goals, false),
+            (Intent::RefreshRun, Projects, true),
+            (Intent::RefreshResult { number: 1 }, Goals, false),
+            (Intent::RefreshResult { number: 1 }, Projects, true),
             (Intent::Results { page: 1 }, Inspect, true),
             (Intent::ReadResult { number: 1 }, Inspect, true),
             (Intent::DeliverResult { number: 1 }, Goals, false),

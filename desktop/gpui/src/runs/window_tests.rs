@@ -118,6 +118,7 @@ fn long(action: &wb::Action) -> bool {
         action,
         wb::Action::Begin { .. }
             | wb::Action::Revise { .. }
+            | wb::Action::Refresh { .. }
             | wb::Action::Resume { .. }
             | wb::Action::Consult { .. }
     )
@@ -704,6 +705,61 @@ fn changes_to_a_finished_result_open_the_new_run(cx: &mut TestAppContext) {
     desk.open(run(B, wb::RunState::Working));
     assert_eq!(desk.shown().as_deref(), Some(B));
     desk.with(|panel, _, _| assert!(!panel.revising));
+}
+
+#[gpui::test]
+fn a_result_follows_its_project_only_once_that_moved(cx: &mut TestAppContext) {
+    let refreshes = |action: &wb::Action| matches!(action, wb::Action::Refresh { .. });
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    let stands = |desk: &mut Desk, moved: bool| {
+        let bundle: wb::Bundle = serde_json::from_value(serde_json::json!({
+            "schema": wb::EVIDENCE_SCHEMA, "run": A, "goal": "", "state": "verified",
+            "simulated": false, "repository": "", "base": "", "head": "",
+            "runner_digest": "", "criteria": null, "criteria_digest": "",
+            "policy": wb::Policy::default(), "table": [], "results": [],
+            "opinions": [], "authors": [], "attempts": [], "journal": [],
+            "files": [], "patch": "", "patch_sha256": "", "moved": moved,
+        }))
+        .unwrap();
+        desk.with(|panel, _, cx| {
+            let view = wb::View::Evidence {
+                bundle: bundle.into(),
+            };
+            panel.shown("Read.".into(), view, Then::Hush, cx);
+        });
+    };
+    stands(&mut desk, false);
+    desk.keys("ctrl-u ctrl-shift-u");
+    desk.with(|panel, _, _| assert!(panel.driver.is_none()));
+    stands(&mut desk, true);
+    desk.keys("ctrl-u");
+    let sent = desk.take(refreshes);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Refresh { run, redo: false, policy: None, script: None } if run == A
+    ));
+    // Both changed the same place. The other way on is still there.
+    let message = format!("The same place. {}", wb::CLASHES);
+    sent.say.send(wb::Event::Error { message }).unwrap();
+    drop(sent);
+    desk.quiet();
+    assert!(desk.status().ends_with(wb::CLASHES));
+    desk.keys("ctrl-shift-u");
+    let sent = desk.take(refreshes);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Refresh { redo: true, .. }
+    ));
+    let first = wb::Event::Stage {
+        v: 1,
+        run: B.into(),
+        stage: wb::Stage::Inspect,
+        say: "Recorded the goal.".into(),
+    };
+    sent.say.send(first).unwrap();
+    let reads = desk.take(reads);
+    assert!(matches!(&reads.action, wb::Action::Run { run } if run == B));
 }
 
 #[gpui::test]
