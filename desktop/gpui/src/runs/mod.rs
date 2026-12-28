@@ -1389,6 +1389,7 @@ mod tests {
             table: Vec::new(),
             beside: Vec::new(),
             altered: Vec::new(),
+            searching: Vec::new(),
             branch: String::new(),
             delivered: None,
             journal: Vec::new(),
@@ -1447,6 +1448,7 @@ mod tests {
             patch: String::new(),
             results: vec![],
             beside: vec![],
+            searching: vec![],
             author: author.into(),
         };
         // Nobody is asked for a review until the owner names a reviewer.
