@@ -17,6 +17,39 @@ RESULTS
 
 **Not done.** No second computer was used. The other side was a throwaway SSH server on this one, with a home of its own. Copying tools into another computer's Nix store was only checked where nothing was missing. No model answered from another computer. The window has no control for any of this. Nothing here was tried by voice or with glasses.
 
+## Install it anywhere, and a first release ready to publish · 2026-12-27
+
+Branch `claude/project-thread-nupt9r`, [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14). ALINA did this work through Claude Code. **Nothing is published and the repository is still private.** Both are the owner's step.
+
+* **There is a download for ordinary Linux.** It runs on glibc 2.35 or newer, installs without root, and upgrades and removes itself. It brings its own Git, Bubblewrap and `unshare`. [Install](docs/51-install.md), [ADR 090](docs/adr/090-distribution.md).
+* **NixOS and Home Manager have a module,** `programs.formation.enable`.
+* **GitHub builds and tests every pull request,** and takes the download from archive to the offline example on clean Debian, Fedora and Ubuntu. A version tag prepares a draft release and stops there.
+* **One version for the whole product,** checked by `scripts/release.py`, with [release notes](CHANGELOG.md).
+* **The README is short.** The earlier one is now the [reference](docs/reference.md).
+* **The whole Git history was scanned.** No secret was found. Details below.
+
+| Check | Result |
+|---|---|
+| Clean Debian 13, Fedora 43 and Ubuntu 24.04 containers | Install, headless engine, offline example window, reinstall and removal passed |
+| Ubuntu 24.04.5 virtual machine with its own kernel | Home install explains the sandbox limit. System install loads the profile, starts the sandbox, lets the carried `unshare` run, opens the example and links a Git repository. Removal leaves nothing |
+| NixOS virtual machine with the new module | Offline example opened. The Home Manager module evaluated. Tried before the command line was merged in |
+| GitHub: engine, worker, command line, desktop, web, Nix definitions, Linux download | Passed on the merged version |
+| Existing checks this work can affect, with the merged Nix package | Passed: `source_browser`, `patch`, `workbench`, `subscriptions`, `patch_boundary`, `foundation`, `native_notices`, `isolation`, `demo_ui`, `runner`, `cli`, `start_ui`. The rest of the suite was not run here |
+
+**What the history holds** · 73 commits, 1,920 objects, every stored version of every file, with gitleaks 8.30.1 and a search for personal details.
+
+| Found | Where |
+|---|---|
+| Secrets, keys or tokens | None |
+| The owner's Gmail address | Author of 58 of the 73 commits scanned. No file contains it |
+| A path with the owner's user name | Two lines of the [overnight report](docs/33-overnight-report.md) |
+| The owner's first name | 22 files, as the person who decides |
+| Names of the owner's other systems | [AGENTS](AGENTS.md), [extensions](docs/16-plugin-architecture.md) and some research. Names only |
+| Network addresses | Private example addresses in one live record |
+| Pictures | 157, with no embedded metadata. Their content was not reviewed one by one |
+
+**Not done.** The download cannot run a project's own checks without Nix, because the sandbox accepts only Nix store paths. That is the next item for people on other distributions. Arch, a physical graphics card and a long upgrade path were not tried. Links to old README sections in this file still work and lead to the reference.
+
 ## A command line for every step · 2026-12-27
 
 Branch `claude/project-thread-bisuwy`. ALINA did this work through Claude Code on the owner's Claude subscription.

@@ -38,7 +38,7 @@ A read-only companion can retain approved references without managing T3. An exc
 
 ## Reproduce and reconsider
 
-Use the packaged worker from [Verify the preview](../../README.md#verify-the-preview), the pinned Nix dependencies in the local store, user namespaces and the official `t3-0.1.17-linux-x64.tar.gz` asset. Run from the checkout root.
+Use the packaged worker from [Verify the preview](../reference.md#verify-the-preview), the pinned Nix dependencies in the local store, user namespaces and the official `t3-0.1.17-linux-x64.tar.gz` asset. Run from the checkout root.
 
 ```sh
 scripts/check_t3.sh /path/to/t3-0.1.17-linux-x64.tar.gz
