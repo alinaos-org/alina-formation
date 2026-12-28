@@ -178,7 +178,7 @@ impl Desktop {
                 theme.name,
                 if on { ", selected" } else { "" }
             ))
-            .w(px(156.))
+            .w(px(156. * theme::scale().max(1.)))
             .p_1()
             .gap_1()
             .items_start()
