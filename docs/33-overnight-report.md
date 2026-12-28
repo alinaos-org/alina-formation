@@ -23,7 +23,7 @@ If rebuilding, run `nix build . --offline` and `nix build .#bench-tools --offlin
 2. Return to Local chats. Press **Ctrl+L** and enter `Implement a Rust iterator that groups consecutive duplicates.` Choose **Auto route**. Compare the Balanced choice to the suggestions underneath. Try **Quality**, then **Check again**. Repeat with **Speed**. **Manual selection** returns to your chosen providers. No send is needed.
 3. Open **Task priorities**. Try **Code → Quality** and **Research → Local only**. **Use profile** removes just one rule. In the demo these settings vanish when the window closes. **Local pairs** illustrates local-only model selection.
 4. In **Changing leader**, press **Ctrl+P** and choose **Replay history**. Compare **All**, **Last 32** and **Last 16** on the same 40 later questions. Open the latest rating loss or slower response. Switching the window changes only this diagnostic.
-5. For your own saved project, use `result/bin/formation-desktop --local` and **Ctrl+P**. This can migrate the ordinary plaintext database to schema 22. See [backup instructions](../README.md#back-up-and-restore-a-personal-database) first. Opening Performance does not contact a provider. Choose **Local only** before running Auto route to avoid subscription checks. Real remote work still needs appropriate eligibility and confirmation. No remote test is required to explore this build.
+5. For your own saved project, use `result/bin/formation-desktop --local` and **Ctrl+P**. This can migrate the ordinary plaintext database to schema 22. See [backup instructions](reference.md#back-up-and-restore-a-personal-database) first. Opening Performance does not contact a provider. Choose **Local only** before running Auto route to avoid subscription checks. Real remote work still needs appropriate eligibility and confirmation. No remote test is required to explore this build.
 
 ## Screenshots
 
@@ -129,7 +129,7 @@ The [package receipt](benchmarks/2026-12-23/verification.json) identifies both b
 | Packaging | Nix evaluated four cached check outputs and launched zero new check jobs. Separate forced offline rebuilds of the worker and desktop matched. The host Wayland smoke test and [isolated launch](27-foundation.md) passed outside the development shell on Nova |
 | Evidence | All six saved analyses matched byte for byte. Four stream timing summaries, 20 burst trials, two series of 90 stop trials, all eight list comparisons, two 100-cycle and two 400-cycle records and 16 concurrent visibility trials checked |
 
-[Build and test commands](../README.md#verify-the-preview) are in the README. To reproduce the six archived results, four timing summaries and burst and cancellation checks with the cached toolchain, use the following.
+[Build and test commands](reference.md#verify-the-preview) are in the README. To reproduce the six archived results, four timing summaries and burst and cancellation checks with the cached toolchain, use the following.
 
 ```sh
 cd /home/matthew/projects/Personal/alina-formation

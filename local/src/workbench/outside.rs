@@ -7,7 +7,7 @@ use super::{
     gitbox::{self, Call, SOURCE},
     runner, shared, space,
 };
-use crate::{Result, bench::*, protocol::nonce};
+use crate::{Result, bench::*, protocol::nonce, tools::tools};
 use std::{
     collections::BTreeMap,
     env, fs,
@@ -200,7 +200,7 @@ impl Stage {
     /// downloaded crates and this stage's copy of the commit.
     fn cargo(&self, roots: &[String], path: &[String], write: bool) -> Result<Command> {
         let cache = under("CARGO_HOME", ".cargo")?;
-        let bwrap = option_env!("FORMATION_REPO_BWRAP").ok_or(gitbox::UNAVAILABLE)?;
+        let bwrap = &tools().ok_or(gitbox::UNAVAILABLE)?.bwrap;
         let out = self.dir.join("out/crates");
         let _ = runner::wipe(&out);
         private(&out)?;
