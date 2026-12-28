@@ -116,9 +116,10 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | See whether it can be left alone | `formation health` |
 | Choose who answers and reviews | `--answers claude:MODEL --reviews codex` |
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
+| Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
 | Read or change checks | `formation checks`, `formation checks --suggest` |
 
-A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified and 5 when it stopped.
+A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified, 5 when it stopped and 6 while it is still on another computer.
 
 If your computer ends every process when you log out, a run ends with it. Use the queue with `formation queue background on` there.
 

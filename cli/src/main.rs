@@ -1,6 +1,7 @@
 //! `formation`: every step from a new project to a branch, from a terminal.
 //! Each command is one or more requests to the headless worker, so this
 //! program adds no rule of its own and holds no state.
+mod computers;
 mod generate;
 mod project;
 mod queue;
@@ -59,6 +60,9 @@ fn run(args: &[String]) -> Res<u8> {
         "remove" => runs::remove(&ctx),
         "queue" => queue::queue(&ctx),
         "health" => queue::health(&ctx),
+        "computer" => computers::computer(&ctx),
+        "send" => computers::send(&ctx),
+        "take-back" => computers::take_back(&ctx),
         "completion" => {
             print(&generate::completion(ctx.line.word().unwrap_or_default())?);
             Ok(0)

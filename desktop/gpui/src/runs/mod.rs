@@ -86,6 +86,8 @@ fn request(action: wb::Action, then: Then) -> io::Result<Job> {
                 "XDG_DATA_HOME",
                 "XDG_CONFIG_HOME",
                 "PATH",
+                // Another computer may take a key that only the agent holds.
+                "SSH_AUTH_SOCK",
                 // A check's folder that stands in for the service manager.
                 "FORMATION_SYNTHETIC_SERVICES",
             ]

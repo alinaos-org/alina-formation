@@ -13,7 +13,7 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 * **One verified copy of the saved work a day**, while Formation goes on by itself. `formation health --repair` goes back to it after a yes, keeps the damaged file and pauses the queue.
 * **A request that could not leave is tried again at night**, after 15 minutes and then up to every 6 hours. That includes an automatic choice that finds no account to ask.
 * **A start is no longer lost while the window looks at the queue.** Looking holds the queue's lock for an instant, and a worker that began in that instant gave up.
-* **A run can ask a client on another computer where Formation was never opened.** A queued run waits while that computer is away and goes there later.
+* **A queued run for another computer waits while that computer is away** and goes there later.
 * **A check that the service manager could not place is tried again.** A system upgrade had most likely stopped a run this way.
 
 | Check | Result |
@@ -22,7 +22,8 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 | New [`check_week.py`](scripts/check_week.py) | Passed. Eight simulated days, a full disk at 7 places, wrong clocks, nine hours asleep, no network, an upgrade during a run and four kinds of damage |
 | `check_week.py every crash shift`: the worker killed after every durable write | Passed. Of 62 and 156 writes, 29 and 13 left the run to its owner because a request may have been out. No client was asked the same thing twice |
 | `remote`, `runner`, `queue`, `cycle`, `consult`, `choose`, `shift`, `parts`, `api`, `workbench`, `cli`, `packages` | Passed on a packaged build of this worker |
-| `runs_ui`, `start_ui`, `shift_ui`, `parts_ui`, `choose_ui`, `machines_ui`, `controls_runs` | Passed on the package after the last merge |
+| `runs_ui`, `start_ui`, `shift_ui`, `parts_ui`, `choose_ui`, `machines_ui`, `controls_runs` | Passed on the package before the merge with pull request 25 |
+@@LAST@@
 | `queue`, before the fix above | Failed once in four runs: the started queue did not begin. The lock explains it, but the failure was not reproduced on purpose |
 | Other groups of `verify_phase_two.py` | Not run for this change |
 | Live usage | None |
@@ -30,6 +31,27 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 **Not done.** No real week has passed. The simulated one uses synthetic clients and moves the worker's clock. It was not run to an end on the earlier worker, so there is no comparison. The full suite did not run for this change. The window has no page for the health report and no button for the repair. They would send `health`, and `mend` with `confirmed`.
 
 **Next.** Leave the installed version on for real nights and read `formation health` each morning.
+
+## Another computer from the terminal · 2026-12-28
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **The `formation` command can use another computer.** `computer` names one, compares its key and chooses where checks run. `send`, `status --follow`, `stop` and `take-back` move a run and bring it back. `queue place` does the same for queued work. [How](docs/49-development-workbench.md#run-on-another-computer).
+* **`--yes` never confirms a key.** Somebody compares it, or a script gives the fingerprint that was read on the other computer.
+* **A key that only an SSH agent holds now works** from the command, the window and voice. Before, all three left out the agent's address when they started the worker, so only a key file worked.
+* **Reading a computer's key takes one connection, not four.** SSH servers refuse whoever connects often without signing in. A few tries at `add` were enough to be shut out for 15 seconds.
+* **A model can answer on a computer that never had a Formation project.** Its library is created when a run first needs the limits kept there. Before, every request there failed before it was sent.
+
+| Check | Result |
+|---|---|
+| Unit tests in the package builds | 191 for the worker, 20 for the command line and 110 for the window passed, 0 failed |
+| Clippy with warnings denied on the worker and command line, rustfmt | Clean |
+| New [`check_cli_remote.py`](scripts/check_cli_remote.py) | Passed on a packaged build, against a throwaway SSH server on the same computer. It found the two faults above |
+| `remote`, `machines_ui`, `cli`, `queue`, `choose`, `consult`, `choose_ui`, `runs_ui`, `start_ui`, `controls_runs`, `controls`, `controls_ui` | Passed on the same build, with the window's controls merged |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** No second computer was used, and the client that answered on the other side was synthetic. The agent fix was run from the command only. The window and voice have the same line and were not tried with it.
 
 ## Other computers in the window · 2026-12-28
 

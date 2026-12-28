@@ -769,6 +769,16 @@ fn drop_run(db: &mut Connection, run: &str) -> Result<()> {
     Ok(())
 }
 
+/// The owner's limits for a subscription are in this computer's library, which
+/// is not there yet when Formation only ever worked for another one. One that
+/// exists is left as it is.
+fn library() -> Result<()> {
+    if !Store::private_root()?.join("chats.sqlite3").exists() {
+        Store::open()?;
+    }
+    Ok(())
+}
+
 /// Go on with a run until it ends or needs its owner.
 fn drive(run: &str, trip: &str) -> Result<()> {
     let Some(came) = trip_of(run, trip)? else {
@@ -799,11 +809,7 @@ fn drive(run: &str, trip: &str) -> Result<()> {
         if view.state != RunState::Waiting || left == 0 || cancelled.exists() {
             return Ok(());
         }
-        // Clients read their limits from the conversation library. Nobody may
-        // have opened Formation on this computer yet.
-        if !Store::private_root()?.join("chats.sqlite3").try_exists()? {
-            drop(Store::open()?);
-        }
+        library()?;
         let most = if view.policy.shift.is_some() {
             MAX_SHIFT_CONSULTS
         } else {

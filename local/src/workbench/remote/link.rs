@@ -365,18 +365,24 @@ pub(super) fn ask(place: &Place, ask: &Ask, within: Duration) -> Tried<(Answer, 
 }
 
 /// The key a computer presents now. Nothing is sent to it but the question.
+/// Each kind takes a connection that never signs in, and a server refuses
+/// whoever makes many of those. So the usual kind is asked for alone first.
 pub(super) fn host_key(reach: &Reach) -> Result<String> {
-    let mut cmd = Command::new(program("ssh-keyscan")?);
-    cmd.env_clear()
-        .args(["-T", "10", "-p", &reach.port.to_string()])
-        .args(["-t", "ed25519,ecdsa,rsa", "--", &reach.host])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let child = leashed(&mut cmd).spawn()?;
-    let (_, out) = super::super::gitbox::collect(child, 64 * 1024, 40)?;
-    strongest(&String::from_utf8_lossy(&out))
-        .ok_or_else(|| format!("{} did not present a key over SSH.", reach.name).into())
+    for kinds in ["ed25519", "ecdsa,rsa"] {
+        let mut cmd = Command::new(program("ssh-keyscan")?);
+        cmd.env_clear()
+            .args(["-T", "10", "-p", &reach.port.to_string()])
+            .args(["-t", kinds, "--", &reach.host])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        let child = leashed(&mut cmd).spawn()?;
+        let (_, out) = super::super::gitbox::collect(child, 64 * 1024, 40)?;
+        if let Some(key) = strongest(&String::from_utf8_lossy(&out)) {
+            return Ok(key);
+        }
+    }
+    Err(format!("{} did not present a key over SSH.", reach.name).into())
 }
 
 const KINDS: [&str; 5] = [

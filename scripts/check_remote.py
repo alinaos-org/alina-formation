@@ -130,6 +130,16 @@ class Tower:
             self.server.wait()
             self.server = None
 
+    def finish(self):
+        """Go away, and end anything a failed test left running there."""
+        self.down()
+        for unit in glob.glob(str(self.home / "data/formation/remote/*/workbench/*/jobs/*")):
+            for name in (f"{Path(unit).name}.scope", f"{Path(unit).name}-keeper.service"):
+                subprocess.run(["systemctl", "--user", "stop", name], capture_output=True, check=False)
+        for trip in glob.glob(str(self.home / "data/formation/remote/*/runs/*.json")):
+            pattern = f"formation-run-{Path(trip).stem}-*"
+            subprocess.run(["systemctl", "--user", "stop", pattern], capture_output=True, check=False)
+
     def print(self):
         out = subprocess.run([KEYGEN, "-lf", self.etc / "host.pub"], capture_output=True, text=True, check=True).stdout
         return out.split()[1]
@@ -474,16 +484,9 @@ if __name__ == "__main__":
         try:
             test(base / "home", tower)
         finally:
-            tower.down()
+            tower.finish()
             for worker in cycle.STARTED:
                 if worker.poll() is None:
                     worker.kill()
                     worker.wait()
-            # End anything a failed test left running under this sender.
-            for unit in glob.glob(str(base / "tower/data/formation/remote/*/workbench/*/jobs/*")):
-                for name in (f"{Path(unit).name}.scope", f"{Path(unit).name}-keeper.service"):
-                    subprocess.run(["systemctl", "--user", "stop", name], capture_output=True, check=False)
-            for trip in glob.glob(str(base / "tower/data/formation/remote/*/runs/*.json")):
-                pattern = f"formation-run-{Path(trip).stem}-*"
-                subprocess.run(["systemctl", "--user", "stop", pattern], capture_output=True, check=False)
     print("remote checks and runs: ok")

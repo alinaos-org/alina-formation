@@ -10,6 +10,7 @@ pub enum Words {
     Folders,
     Projects,
     Runs,
+    Computers,
     These(&'static [&'static str]),
 }
 
@@ -540,7 +541,7 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "queue",
-        args: "[ACTION [N|on|off]]",
+        args: "[ACTION [N|on|off] [COMPUTER]]",
         words: Words::These(&[
             "start",
             "stop",
@@ -550,10 +551,11 @@ pub const COMMANDS: &[Cmd] = &[
             "end-repeat",
             "background",
             "notice",
+            "place",
         ]),
-        most: 2,
+        most: 3,
         summary: "Read the queue, start it or change it",
-        detail: "Without ACTION it lists the queue. 'start' works through it and goes on after the command ends, 'stop' ends it and what it started. 'remove N' takes entry N off. 'slots N' lets up to 4 runs work at once. 'repeat-now N' and 'end-repeat N' act on repeated work. 'background on' lets this computer go on with it after a restart. 'notice on' shows a desktop notice when it is done.",
+        detail: "Without ACTION it lists the queue. 'start' works through it and goes on after the command ends, 'stop' ends it and what it started. 'remove N' takes entry N off. 'slots N' lets up to 4 runs work at once. 'repeat-now N' and 'end-repeat N' act on repeated work. 'background on' lets this computer go on with it after a restart. 'notice on' shows a desktop notice when it is done. 'place N COMPUTER' does entry N on another computer, and 'place N here' on this one.",
         options: &[FOLLOW],
         examples: &["formation queue start --follow", "formation queue remove 3"],
     },
@@ -570,6 +572,74 @@ pub const COMMANDS: &[Cmd] = &[
             "Put the last daily copy in place of damaged saved work. The damaged file is kept for two weeks",
         )]],
         examples: &["formation health", "formation health --repair"],
+    },
+    Cmd {
+        name: "computer",
+        args: "[ACTION [COMPUTER]]",
+        words: Words::These(&["add", "look", "prepare", "use", "remove"]),
+        most: 2,
+        summary: "Name other computers and choose where checks run",
+        detail: "Without ACTION it lists them. 'add' names one that you reach over SSH and shows its key, which you compare before anything is sent. 'look' asks whether it can hold a project's checks. 'prepare' brings the tools they need. 'use' runs a project's checks there from now on, and 'use here' on this computer again. 'remove' forgets one.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "at",
+                    None,
+                    "[USER@]HOST[:PORT]",
+                    ON,
+                    "With add: where it is",
+                ),
+                value(
+                    "program",
+                    None,
+                    "PATH",
+                    ON,
+                    "With add: the full path of formation-local on that computer",
+                ),
+                value(
+                    "key",
+                    None,
+                    "FILE",
+                    Words::Files,
+                    "With add: the private SSH key to use. Without it, your running SSH agent. Work that goes on after a restart needs a file",
+                ),
+                value(
+                    "fingerprint",
+                    None,
+                    "SHA256:TEXT",
+                    ON,
+                    "With add: the fingerprint you read on that computer. It is confirmed only if it matches, and --yes alone never confirms one",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation computer add Tower --at me@tower.lan --program /home/me/.nix-profile/bin/formation-local",
+            "formation computer use Tower",
+        ],
+    },
+    Cmd {
+        name: "send",
+        args: "COMPUTER [RUN]",
+        words: Words::Computers,
+        most: 2,
+        summary: "Move an unfinished run to another computer",
+        detail: "It goes on there, also while this computer is off, and comes back once it has ended or needs you. The subscriptions signed in for Formation on that computer answer. No sign-in or key is sent, and an API account cannot be used there. Without --answers and --reviews, Formation there picks for each request.",
+        options: &[PROJECT, TEAM, AGAIN],
+        examples: &[
+            "formation send Tower",
+            "formation send Tower 5f1c0a9e --answers claude",
+        ],
+    },
+    Cmd {
+        name: "take-back",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Go on here without what another computer did",
+        detail: "For a computer that will not answer again. The run is as it was when it left. If the computer does answer, use 'formation status RUN --follow', which brings its work back.",
+        options: &[PROJECT],
+        examples: &["formation take-back 5f1c0a9e"],
     },
     Cmd {
         name: "completion",
@@ -616,6 +686,10 @@ pub const EXITS: &[(&str, &str)] = &[
     ("3", "The run waits for you."),
     ("4", "The run ended and nothing was verified."),
     ("5", "The run is stopped. 'formation resume' goes on."),
+    (
+        "6",
+        "The run is still on another computer. 'formation status --follow' looks again.",
+    ),
 ];
 
 pub fn find(name: &str) -> Option<&'static Cmd> {
