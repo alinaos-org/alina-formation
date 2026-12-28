@@ -40,6 +40,10 @@ Formation then no longer sees what a change does to those tests. If more than 40
 
 Checks can pass because the change altered what a test expects. When a kept change removes or rewrites lines in a test file from before the run, the result says so in the window, in the spoken status and before a session puts it on a branch. The window and the evidence name the files. Adding tests to such a file is ordinary and is not reported. Formation knows a test file by the usual names and folders, and by the edits its own criteria made. It counts lost lines and does not judge them.
 
+### When a test only searches the code
+
+A test can fail before a change and pass after it without running anything, by opening a source file and looking for words. Formation finds such tests in what a model proposes and asks once for a test that runs the code. If one stays, the result says so, the evidence names the file under `searching`, and the reviewer is told that it shows nothing. Read that part of the patch yourself. [ADR 088](adr/088-tests-that-search-the-code.md) records the rule and what it misses.
+
 ## Split a larger goal
 
 A goal that needs several steps can be done as several runs, each on top of the last. [ADR 081](adr/081-split-goals.md) records the rules.
@@ -418,7 +422,7 @@ The same evening Formation was given a grant for its own desktop code and the sa
 | Ctrl J on a partial reply | The reply was gone, and nothing was attached |
 | Marks outlived the run they were made in | Escape on the list did nothing |
 
-**Its tests were weaker than its changes.** The project had no way to test the window without a display, so seven of its tests searched the source for certain words. Such a test passes whatever the window does. Neither the checks nor the reviewer objected. ALINA replaced them with tests that [open the window](../desktop/gpui/src/runs/window_tests.rs), press its keys and answer in place of the worker. Each of the seven faults in the run window was then put back, one at a time, and a test failed for each. A model can only test what a project lets it test.
+**Its tests were weaker than its changes.** The project had no way to test the window without a display, so seven of its tests searched the source for certain words. Such a test passes whatever the window does. Neither the checks nor the reviewer objected. ALINA replaced them with tests that [open the window](../desktop/gpui/src/runs/window_tests.rs), press its keys and answer in place of the worker. Each of the seven faults in the run window was then put back, one at a time, and a test failed for each. A model can only test what a project lets it test. Formation now [notices such tests](#when-a-test-only-searches-the-code).
 
 Read this with care. A few small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 

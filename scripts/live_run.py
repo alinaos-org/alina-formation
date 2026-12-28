@@ -367,6 +367,7 @@ def live(home, options):
         "table": bundle["table"],
         "beside": bundle.get("beside", []),
         "altered": bundle.get("altered", []),
+        "searching": bundle.get("searching", []),
         "attempts": bundle["attempts"],
         "opinions": bundle["opinions"],
         "journal": bundle["journal"],

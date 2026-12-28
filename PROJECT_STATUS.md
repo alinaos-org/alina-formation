@@ -21,6 +21,7 @@ Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code o
 CHECKS
 
 **Not done.** The window has no control for this yet, and the command line cannot set the bounds. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
+
 ## A designed window, with a choice of appearance · 2026-12-27
 
 Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner said the window looked as if a model had made it. [ADR 089](docs/adr/089-a-designed-window.md) has the comparison with popular tools and the reasons.
@@ -108,17 +109,20 @@ Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.co
 * **Formation can now build and test its desktop in its own sandbox**, offline. The grant is the `desktop-runner` output of [`flake.nix`](flake.nix).
 * **It found and fixed eight faults there** in 49 minutes with 35 requests. ALINA read all eight, judged them real and took them in. [What it found](docs/49-development-workbench.md#formation-on-its-own-window-live), [record](docs/benchmarks/2026-12-27/live-self-desktop.json).
 * **Seven of its tests were replaced.** They searched the source for words. The [new ones](desktop/gpui/src/runs/window_tests.rs) open the run window without a display, press its keys and answer in place of the worker.
+* **Formation now notices such tests.** It asks once for one that runs the code. If the test stays, the owner and the reviewer are told. [ADR 088](docs/adr/088-tests-that-search-the-code.md).
 * **The tests need 45 more open-source crates**, all under MIT or Apache 2.0. They are not part of the program. They are in the source bundle, so their notices were reviewed and added.
 
 | Check | Result |
 |---|---|
-| Rust tests | Desktop 78, 0 failed. The worker did not change |
-| Clippy with warnings denied, rustfmt | Clean for the desktop |
+| Rust tests | Desktop 78, worker 169, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| The rule for tests that search the code, on the 59 sets of tests in the recorded live runs | The seven bad ones named, and nothing else |
 | Putting back each of the seven faults in the run window | At least one window test failed each time |
-| `verify_phase_two.py`, every group, on the final package | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
+| `verify_phase_two.py`, every group, on the window fixes. The rule for tests came after, with `check_cycle.py`, `check_parts.py`, `check_consult.py`, `check_shift.py` and `check_controls.py --runs` run again | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
+| `verify_phase_two.py`, every group but `replay`, on the rule for tests together with [the command line](https://github.com/alinaos-org/alina-formation/pull/16) | 119 passed, 0 failed. `evaluation`, the one check of the `replay` group, was not run. The installer from [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14) was not in that package |
 | Live usage | Sonnet 5.6: 27 requests, 2,412,077 input, 39,150 cached and 105,826 output tokens. Haiku 5.5: 8 requests, 111,296, 18,024 and 19,415. Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. A model may still write a test that proves little, and nothing flags it.
+**Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. The rule for tests that search the code knows the usual ways to do that and will miss others.
 
 ## Formation improves its own code · 2026-12-27
 
@@ -951,6 +955,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [085 New goals from a session](docs/adr/085-new-goals-from-a-session.md) | Implemented in Linux preview, off by default | A private session can start a new goal with the models, limits and daily count its owner chose on a trusted screen |
 | [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
 | [087 Tests that were already there](docs/adr/087-tests-that-were-already-there.md) | Implemented in Linux preview | A result says when a change rewrites earlier tests, and the owner can leave out tests that already fail |
+| [088 Tests that search the code](docs/adr/088-tests-that-search-the-code.md) | Implemented in Linux preview | A test that reads the code as text instead of running it is sent back once, and marked for the owner and the reviewer if it stays |
 
 ## Resume here
 
