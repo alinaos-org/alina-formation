@@ -75,7 +75,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       # Evaluates every package and both modules. Building them all takes
-      # longer than a pull request should wait.
+      # longer than a pull request should wait. nixos.yml does it weekly.
       - run: nix flake check --no-build
       - run: nix build --print-build-logs .#local-worker
   download:

@@ -53,7 +53,7 @@ Ubuntu 24.04 and later allow them only to programs with an AppArmor profile. `in
 sudo ./formation-0.1.0-x86_64-linux/install.sh --system
 ```
 
-This puts Formation in `/usr/local` and adds a profile at `/etc/apparmor.d/formation-sandbox`. The profile lets one file, Formation's sandbox helper, create user namespaces. Only root can replace that file, which is why there is no profile for an install in your home folder. Remove both with `sudo /usr/local/lib/formation/*/install.sh --system --uninstall`.
+This puts Formation in `/usr/local` and adds a profile at `/etc/apparmor.d/formation-sandbox`. The profile lets two helper files that Formation brings create user namespaces. One sets up the sandbox. The other reads whether Claude Code or Codex is signed in, with the network cut off. Only root can replace these files, which is why there is no profile for an install in your home folder. Remove both with `sudo /usr/local/lib/formation/*/install.sh --system --uninstall`.
 
 ### What the download cannot do yet
 
@@ -94,7 +94,7 @@ packaging/linux/build.sh dist
 packaging/linux/try.sh dist/formation-0.1.0-x86_64-linux.tar.xz
 ```
 
-The second command takes the archive from download to the offline example in new Debian, Fedora and Ubuntu containers, and leaves a picture from each in `dist/tried`. `dist` also holds the complete source: this repository, every Rust package and the source of Git and Bubblewrap.
+The second command takes the archive from download to the offline example in new Debian, Fedora and Ubuntu containers, and leaves a picture from each in `dist/tried`. `dist` also holds the complete source: this repository, every Rust package and the source of Git, Bubblewrap and util-linux.
 
 ## Make a release
 

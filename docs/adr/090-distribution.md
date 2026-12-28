@@ -9,7 +9,7 @@ Formation installed only through Nix, from a private repository. Its worker take
 ## Decision
 
 * **One archive built against glibc 2.35, in containers.** It uses the graphics drivers, Wayland libraries and fonts of the computer it runs on. [How to build it](../51-install.md#build-the-download).
-* **Formation brings its own Git and Bubblewrap.** Both are static programs built from pinned sources. The worker finds them beside itself in `libexec/formation`, and refuses them if they are links or another account could have changed them. It never falls back to the computer's own copies. Git still runs alone in its sandbox, now without any library beside it.
+* **Formation brings its own Git and Bubblewrap.** Both are static programs built from pinned sources. So is `unshare`, which takes a client off the network while Formation reads its sign-in. The worker finds them beside itself in `libexec/formation`, and refuses them if they are links or another account could have changed them. It never falls back to the computer's own copies. Git still runs alone in its sandbox, now without any library beside it.
 * **An installer that needs no root.** It touches only its own files and refuses to replace a program it did not install. It never opens the library.
 * **An AppArmor profile only for the system-wide install.** Ubuntu 24.04 stops unprivileged sandboxes without one. A profile for a file in a home folder would let any program of that user take the file's place, so there is none.
 * **One module for NixOS and Home Manager,** with the same options. A new virtual machine with only that module opens the offline example as a test.
@@ -26,7 +26,7 @@ Formation installed only through Nix, from a private repository. Its worker take
 
 ## Consequences
 
-* Security fixes in Git and Bubblewrap need a new Formation release.
+* Security fixes in Git, Bubblewrap and util-linux need a new Formation release.
 * The archive's contents come from pinned sources, a pinned compiler and pinned base images. The Ubuntu build packages are not pinned, so two builds can differ.
 * Project checks still need tools from the Nix store. On other distributions that means installing Nix. Allowing a distribution's own compilers is a change to the sandbox's rules and needs its own record.
 * The menu entry, icon and file layout are now shared by Nix and the archive, so they cannot drift.

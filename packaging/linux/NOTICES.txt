@@ -1,4 +1,4 @@
-The bundled Git and Bubblewrap programs are linked statically with these
+The bundled Git, Bubblewrap and unshare programs are linked statically with these
 libraries from Alpine Linux 3.22.
 
 musl libc. Copyright © 2005-2020 Rich Felker, et al. MIT license.

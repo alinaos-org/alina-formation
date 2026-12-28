@@ -9,6 +9,8 @@ use std::{fs, os::unix::fs::MetadataExt, path::Path, sync::OnceLock};
 
 pub(crate) struct Tools {
     pub bwrap: String,
+    /// Starts a client with no network, to read its sign-in state.
+    pub unshare: String,
     /// Where Git appears inside its sandbox.
     pub git: String,
     /// Everything Git needs, as a path here and a path in the sandbox.
@@ -44,6 +46,7 @@ fn packaged(bwrap: &str, git: &str, roots: &str) -> Option<Tools> {
         .collect::<Option<Vec<_>>>()?;
     Some(Tools {
         bwrap: bwrap.into(),
+        unshare: option_env!("FORMATION_UNSHARE").unwrap_or("unshare").into(),
         git: git.into(),
         mounts,
     })
@@ -61,9 +64,10 @@ fn carried(dir: &Path) -> Option<Tools> {
                 && m.mode() & 0o100 != 0
         })
     };
-    let (bwrap, git) = (dir.join("bwrap"), dir.join("git"));
+    let (bwrap, unshare, git) = (dir.join("bwrap"), dir.join("unshare"), dir.join("git"));
     if !(kept(dir, true)
         && kept(&bwrap, false)
+        && kept(&unshare, false)
         && kept(&git, true)
         && kept(&git.join("git"), false))
     {
@@ -71,6 +75,7 @@ fn carried(dir: &Path) -> Option<Tools> {
     }
     Some(Tools {
         bwrap: bwrap.to_str()?.into(),
+        unshare: unshare.to_str()?.into(),
         git: format!("{INSIDE}/git"),
         mounts: vec![(git.to_str()?.into(), INSIDE.into())],
     })
@@ -106,14 +111,14 @@ mod tests {
         mode(&dir, 0o755);
         mode(&dir.join("git"), 0o755);
         assert!(carried(&dir).is_none());
-        for name in ["bwrap", "git/git"] {
+        for name in ["bwrap", "unshare", "git/git"] {
             fs::write(dir.join(name), "").unwrap();
             mode(&dir.join(name), 0o755);
         }
         let found = carried(&dir).unwrap();
         assert_eq!(found.git, "/formation/git/git");
         assert_eq!(found.mounts[0].1, "/formation/git");
-        for name in ["", "git", "bwrap", "git/git"] {
+        for name in ["", "git", "bwrap", "unshare", "git/git"] {
             let path = dir.join(name);
             mode(&path, 0o775);
             assert!(carried(&dir).is_none(), "{name}");

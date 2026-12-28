@@ -11,6 +11,8 @@ ADD --checksum=sha256:f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd3
   https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz ./
 ADD --checksum=sha256:b5cdc362b4bbe8906318ec68418de1fb050a8c6701534a81c0e94088ad74c22e \
   https://github.com/containers/bubblewrap/archive/refs/tags/v0.13.1.tar.gz bubblewrap-0.13.1.tar.gz
+ADD --checksum=sha256:fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec \
+  https://cdn.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz ./
 ARG JOBS=4
 # One static program with the built-in commands only: no network transport, no
 # scripts and no helper programs. The worker mounts it alone at /formation/git.
@@ -25,7 +27,12 @@ RUN tar xf bubblewrap-0.13.1.tar.gz && cd bubblewrap-0.13.1 \
   && ninja -C build -j "$JOBS" bwrap \
   && install -Dsm755 build/bwrap /out/libexec/bwrap \
   && install -Dm644 COPYING.LIB /out/notices/bubblewrap/COPYING.LIB
-RUN mkdir -p /out/source && cp git-2.56.1.tar.xz bubblewrap-0.13.1.tar.gz /out/source/
+RUN tar xf util-linux-2.42.4.tar.xz && cd util-linux-2.42.4 \
+  && ./configure --disable-all-programs --disable-shared --disable-nls --enable-unshare --enable-static-programs=unshare >/dev/null \
+  && make -j"$JOBS" unshare.static \
+  && install -Dsm755 unshare.static /out/libexec/unshare \
+  && install -Dm644 COPYING /out/notices/util-linux/COPYING
+RUN mkdir -p /out/source && cp *.tar.* /out/source/
 
 FROM ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
