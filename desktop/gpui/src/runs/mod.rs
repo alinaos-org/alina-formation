@@ -1524,6 +1524,7 @@ mod tests {
             parts: vec![],
             current: None,
             whole: None,
+            away: None,
             created: 0,
             updated: 0,
         }

@@ -4,6 +4,49 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Automatic model choice in the window · 2026-12-28
+
+Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Ctrl I on the runs page lets Formation choose who answers and who reviews.** A card shows whom it would ask for each request, and why. [How](docs/49-development-workbench.md#let-formation-choose-the-model).
+* **The owner names the routes it may take.** A paid account appears only while it is on and says that it costs money. Without named routes, only signed-in subscriptions are used.
+* **One kind of request can keep one model,** with nothing in its place.
+* **The confirmation names every allowed route** before anything is sent, and a run's details give the reason for each choice.
+* The bounds also go with queued and repeated work and with goals from a private session.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests, Clippy with warnings denied, rustfmt | 92 passed, 0 failed. Clean |
+| New [`check_choose_ui.py`](scripts/check_choose_ui.py) | Passed on a packaged build. Synthetic clients, and no request to the paid account |
+| `choose`, `consult`, `runs_ui`, `queue`, `parts_ui`, `start_ui`, `controls_runs`, `look_ui` | Passed on a packaged build |
+| `shift_ui` | Failed once: a key pressed just as a refusal arrived was ignored. It then passed twice, unchanged |
+| After the merge with the work on other computers | Unit tests here and GitHub's checks. The window checks were not repeated on that merge |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** The command line still offers `auto` without the bounds. The controls for other computers are next.
+
+## Run on another computer · 2026-12-27
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A project's checks, or a whole run, can use another computer over SSH.** The owner names it and confirms its key. Formation there does the work under the same limits. [How](docs/49-development-workbench.md#run-on-another-computer), [rules](docs/adr/094-another-computer.md).
+* **A lost connection ends nothing and starts nothing twice.** Formation connects again and follows the same work. A run goes on while this computer is closed and is brought back afterwards.
+* **A stop is confirmed by the computer that ran the work, or the result says that it is not.**
+* **The workbench ledger is now version 11.** An older Formation cannot open it afterwards.
+
+| Check | Result |
+|---|---|
+| Tests in the package build | 191 for the worker, 19 for the command line and 91 for the window passed |
+| Clippy and rustfmt on the worker | Clean |
+| [SSH test](scripts/check_remote.py) with a throwaway server on this computer | Passed: key confirmation and a changed key, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a whole run that finishes alone and comes back, one taken back, and removal |
+| Existing checks this can affect, with the Nix package | Passed: `runner`, `cycle`, `queue`, `choose`, `consult`, `parts`, `shift`, `api`, `packages`, `cli`, `workbench`, `support`, `controls`, `native_notices`, and for the window `runs_ui`, `parts_ui`, `shift_ui`, `start_ui`, `controls_runs`. The rest of the suite was not run here |
+| Live usage | None. No model was asked |
+
+`queue` failed once on an earlier package, while a system update restarted the owner's service manager. That is the likely cause, not a proven one. It passed 12 repeats then and passes on this package.
+
+**Not done.** No second computer was used. The other side was a throwaway SSH server on this one, with a home of its own. Copying tools into another computer's Nix store was only checked where nothing was missing. No model answered from another computer. The window has no control for any of this, and the `formation` command does not cover it. Nothing here was tried by voice or with glasses.
+
 ## Checks without Nix · 2026-12-27
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code.
