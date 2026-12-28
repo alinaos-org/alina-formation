@@ -153,7 +153,7 @@ fn asked<'a>(
     let mut names = Vec::<wb::Advisor>::new();
     for (policy, advisor, reviewer) in all {
         let who = std::iter::once(advisor).chain(reviewer);
-        for a in who.flat_map(|a| policy.reach(a)) {
+        for a in who.flat_map(|a| runs::reach(policy, a)) {
             if !names.contains(&a) {
                 names.push(a);
             }
