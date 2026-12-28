@@ -16,7 +16,16 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 * **A run can ask a client on another computer where Formation was never opened.** A queued run waits while that computer is away and goes there later.
 * **A check that the service manager could not place is tried again.** A system upgrade had most likely stopped a run this way.
 
-@@CHECKS@@
+| Check | Result |
+|---|---|
+| Worker unit tests, Clippy with warnings denied, rustfmt | 196 passed, 0 failed. Clean |
+| New [`check_week.py`](scripts/check_week.py) | Passed. Eight simulated days, a full disk at 7 places, wrong clocks, nine hours asleep, no network, an upgrade during a run and four kinds of damage |
+| `check_week.py every crash shift`: the worker killed after every durable write | Passed. Of 62 and 156 writes, 29 and 13 left the run to its owner because a request may have been out. No client was asked the same thing twice |
+| `remote`, `runner`, `queue`, `cycle`, `consult`, `choose`, `shift`, `parts`, `api`, `workbench`, `cli`, `packages` | Passed on a packaged build of this worker |
+| `runs_ui`, `start_ui`, `shift_ui`, `parts_ui`, `choose_ui`, `machines_ui`, `controls_runs` | Passed on the package after the last merge |
+| `queue`, before the fix above | Failed once in four runs: the started queue did not begin. The lock explains it, but the failure was not reproduced on purpose |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
 
 **Not done.** No real week has passed. The simulated one uses synthetic clients and moves the worker's clock. It was not run to an end on the earlier worker, so there is no comparison. The full suite did not run for this change. The window has no page for the health report and no button for the repair. They would send `health`, and `mend` with `confirmed`.
 

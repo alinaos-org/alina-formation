@@ -16,6 +16,7 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 * **Works in a terminal.** `formation` sets up a repository, improves it, delivers the change to a branch and undoes it.
 * **Works without a screen.** Every step has a headless form, and a private voice or glasses session can read, stop and resume runs.
 * **Can use another Linux computer of yours** over SSH, for a project's checks or a whole run. For now you set this up with [JSON requests](docs/49-development-workbench.md#run-on-another-computer).
+* **Says whether you can leave it alone.** `formation health` names what needs you, and can bring damaged work back from a daily copy.
 * **Keeps your library on your computer.** There is no Formation account and no telemetry.
 
 **How to get it**
