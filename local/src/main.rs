@@ -40,6 +40,7 @@ mod stream;
 mod subscriptions;
 mod support;
 mod synthesis;
+mod tools;
 mod workbench;
 
 use ollama::Ollama;

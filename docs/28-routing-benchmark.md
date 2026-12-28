@@ -36,4 +36,4 @@ From the checkout with the local Rust dependencies cached, run the following com
 cargo test --manifest-path local/Cargo.toml --locked --offline benchmark::workload -- --nocapture
 ```
 
-The test preserves the original detector for paired comparisons. Run the [packaged checks](../README.md#verify-the-preview) separately to exercise synthetic client probes, user confirmation, stale choices and actual dispatch to isolated fixtures.
+The test preserves the original detector for paired comparisons. Run the [packaged checks](reference.md#verify-the-preview) separately to exercise synthetic client probes, user confirmation, stale choices and actual dispatch to isolated fixtures.
