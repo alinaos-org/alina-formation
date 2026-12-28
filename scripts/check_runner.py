@@ -15,6 +15,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -441,6 +442,20 @@ def test(home):
     unlimited = check(env, sid, "stamp", prefix=ISOLATE)
     assert unlimited["outcome"] == "refused" and "enforced limits" in unlimited["detail"]["reason"], unlimited
     assert unlimited["detail"]["ended"] and check(env, sid, "stamp")["output"].strip() == "count 3"
+
+    # A service manager that answers late costs a moment. The check runs once.
+    here, there = data / "late-manager", data / "real-manager"
+    here.mkdir()
+    there.mkdir()
+    runtime = f"/run/user/{os.getuid()}"
+    late = [ISOLATE[0], "--dev-bind", "/", "/", "--bind", runtime, str(there), "--bind", str(here), runtime, "--"]
+    arrive = threading.Timer(0.6, lambda: [(here / name).symlink_to(there / name) for name in ("bus", "systemd")])
+    arrive.start()
+    begun = time.monotonic()
+    delayed = check(env, sid, "stamp", prefix=late)
+    arrive.join()
+    assert delayed["outcome"] == "passed" and delayed["output"].strip() == "count 4", delayed
+    assert time.monotonic() - begun >= 1, "the first try did not meet a missing manager"
 
     # Stopping is a request. The result says what ended, including a detached child.
     idle = set(scopes())

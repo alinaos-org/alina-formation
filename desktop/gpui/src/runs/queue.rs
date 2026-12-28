@@ -30,6 +30,12 @@ impl Queue {
                 .is_none_or(|at| at.elapsed() >= Duration::from_secs(2))
     }
 
+    /// A queued entry and the other computer it goes to, if any.
+    pub(super) fn placed(&self, i: usize) -> Option<(i64, String)> {
+        let item = self.items.get(i)?;
+        (item.state == wb::QueueState::Queued).then(|| (item.id, item.place.clone()))
+    }
+
     /// Everyone the waiting entries may ask, once each.
     fn asked(&self) -> Vec<wb::Advisor> {
         let mut all = Vec::<wb::Advisor>::new();
@@ -71,6 +77,9 @@ fn entry(i: &wb::QueueItem) -> String {
         ),
     };
     let mut line = format!("{state}. {}: {} {who}", i.name, closed(&i.goal));
+    if !i.place.is_empty() {
+        line.push_str(&format!(" On {}.", i.place));
+    }
     if !i.note.is_empty() {
         line.push(' ');
         line.push_str(&i.note);
@@ -137,7 +146,7 @@ impl Panel {
                         wb::Action::Repeat {
                             project,
                             goal,
-                            policy: self.plan.policy(),
+                            policy: self.policy(),
                             advisor: self.setup.team.answers(),
                             reviewer: self.setup.team.reviews(),
                             every,
@@ -150,7 +159,7 @@ impl Panel {
                     wb::Action::Enqueue {
                         project,
                         goal,
-                        policy: self.plan.policy(),
+                        policy: self.policy(),
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                     },
@@ -234,7 +243,7 @@ impl Panel {
                 self.ask(
                     wb::Action::AllowSpoken {
                         project,
-                        policy: self.plan.spoken(),
+                        policy: self.spoken_policy(),
                         advisor: self.setup.team.answers(),
                         reviewer,
                         daily: DAILY[1],
@@ -357,18 +366,24 @@ impl Panel {
                 .role(Role::ListItem),
             );
             if item.state != wb::QueueState::Running {
-                line = line.child(
-                    row().child(
-                        button(
-                            cx,
-                            gpui::SharedString::from(format!("dequeue-{}", item.id)),
-                            "Remove",
-                            Tap::Dequeue(i),
-                            false,
-                        )
-                        .aria_label(format!("Remove from the queue: {}", closed(&item.goal))),
-                    ),
-                );
+                let place = (item.state == wb::QueueState::Queued)
+                    .then(|| self.place_row(i, item, cx))
+                    .flatten();
+                let (change, question) = place.unzip();
+                line = line
+                    .child(
+                        row().flex_wrap().gap_2().children(change).child(
+                            button(
+                                cx,
+                                gpui::SharedString::from(format!("dequeue-{}", item.id)),
+                                "Remove",
+                                Tap::Dequeue(i),
+                                false,
+                            )
+                            .aria_label(format!("Remove from the queue: {}", closed(&item.goal))),
+                        ),
+                    )
+                    .children(question.flatten());
             }
             body = body.child(line);
         }

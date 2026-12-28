@@ -68,7 +68,7 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 3. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
 4. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
 5. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
-6. When the run is verified, read the change under **Review details**. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
+6. When the run is verified, its page shows the change, file by file. **Review details** adds the criteria, every attempt and the journal. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
 7. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
 
 **Verified** means the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. The [live trials](49-development-workbench.md#live-trials) show how often it was.

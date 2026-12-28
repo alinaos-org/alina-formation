@@ -2,6 +2,9 @@
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
+mod change;
+mod choosing;
+mod machines;
 mod plan;
 mod queue;
 mod setup;
@@ -260,6 +263,21 @@ struct Offer {
 }
 
 fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
+    if run.away.is_some() {
+        // Only the other computer can change it. A stop also brings it back.
+        return Offer {
+            stop: !run.halting,
+            resume: false,
+            reply: false,
+            remove: false,
+            deliver: false,
+            undeliver: false,
+            leave: false,
+            parts: false,
+            allow: None,
+            consult: None,
+        };
+    }
     // A request to a client is work in progress, whoever started it.
     let busy = run.active || driving || !run.asking.is_empty();
     let waiting = !busy && run.state == wb::RunState::Waiting;
@@ -366,6 +384,8 @@ enum Tap {
     Stop,
     Resume,
     Details,
+    /// Open or close one file of the change.
+    File(usize),
     Advanced,
     Reply,
     Remove,
@@ -389,6 +409,14 @@ enum Tap {
     Answers,
     Reviews,
     Suggested,
+    /// Leave who answers and who reviews to Formation, or take it back.
+    Itself,
+    AnyRoute,
+    Route(usize),
+    /// Give one kind of request to one model, by its place in `REQUESTS`.
+    Fix(usize),
+    Unfix(usize),
+    Offers,
     Split,
     Find,
     Most,
@@ -401,6 +429,24 @@ enum Tap {
     StartParts,
     EndParts,
     Allow,
+    /// Another computer of the owner's, and what to do with it.
+    Machines,
+    Machine(usize),
+    MachineNew,
+    MachineEdit,
+    MachineSave,
+    MachineMatch,
+    MachineLook,
+    MachineWant(machines::Want),
+    MachineHere,
+    ConfirmMachine,
+    /// Send the open run elsewhere, or take it back.
+    Send,
+    ConfirmSend,
+    Elsewhere,
+    Follow,
+    /// Do a queued entry on another computer, or here again.
+    Place(usize),
     Accounts,
     Account(usize),
     AccountOn,
@@ -432,7 +478,9 @@ pub(super) struct Panel {
     /// The owner is changing the parts of a stopped run.
     changing: bool,
     setup: setup::Setup,
+    choosing: choosing::Choosing,
     accounts: accounts::Accounts,
+    machines: machines::Machines,
     lines: queue::Queue,
     projects: Vec<wb::Linked>,
     project: Option<i64>,
@@ -440,6 +488,12 @@ pub(super) struct Panel {
     opening: Option<String>,
     run: Option<Box<wb::RunView>>,
     bundle: Option<Box<wb::Bundle>>,
+    /// The run, and when it last changed, whose evidence was asked for.
+    evidence: Option<(String, i64)>,
+    /// The change in that evidence, by file.
+    changed: Vec<change::File>,
+    /// Files of it the owner opened or closed.
+    turned: Vec<usize>,
     details: bool,
     advanced: bool,
     removing: bool,
@@ -523,7 +577,9 @@ impl Panel {
             plan: plan::Plan::default(),
             changing: false,
             setup: setup::Setup::new(cx),
+            choosing: choosing::Choosing::default(),
             accounts: accounts::Accounts::new(cx),
+            machines: machines::Machines::new(cx),
             lines: queue::Queue::default(),
             projects: Vec::new(),
             project,
@@ -531,6 +587,9 @@ impl Panel {
             opening: None,
             run: None,
             bundle: None,
+            evidence: None,
+            changed: vec![],
+            turned: vec![],
             details: false,
             advanced: false,
             removing: false,
@@ -557,6 +616,7 @@ impl Panel {
         };
         panel.ask(wb::Action::Projects, true);
         panel.ask(wb::Action::Accounts, true);
+        panel.ask(wb::Action::Machines, true);
         panel.ask(wb::Action::Queue, true);
         panel
     }
@@ -641,6 +701,9 @@ impl Panel {
             | wb::Action::Reply { .. }
             | wb::Action::Consult { .. }
             | wb::Action::LeaveOut { .. }
+            | wb::Action::SendRun { .. }
+            | wb::Action::FollowRun { .. }
+            | wb::Action::ReclaimRun { .. }
             | wb::Action::Approve { .. } => self.open_run().map(str::to_owned),
             _ => None,
         };
@@ -667,13 +730,14 @@ impl Panel {
     }
 
     /// What is open. A change can take the focused field off the screen.
-    fn screen(&self) -> (bool, bool, bool, bool, bool) {
+    fn screen(&self) -> (bool, bool, bool, bool, bool, bool) {
         (
             self.run.is_some(),
             self.setup.linking,
             self.setup.grant.is_some(),
             self.accounts.open,
             self.lines.open,
+            self.machines.form(),
         )
     }
 
@@ -714,6 +778,7 @@ impl Panel {
                 let then = Then::after(std::mem::take(&mut self.refused));
                 self.ask(wb::Action::Projects, true);
                 self.ask(wb::Action::Accounts, true);
+                self.ask(wb::Action::Machines, true);
                 if let Some(run) = self.open_run().map(str::to_owned) {
                     self.ask_for(wb::Action::Run { run: run.clone() }, then);
                     if self.details {
@@ -870,7 +935,7 @@ impl Panel {
                 let opening = self.opening.as_deref() == Some(run.id.as_str());
                 if opening {
                     self.opening = None;
-                    self.bundle = None;
+                    self.forget();
                     self.details = false;
                     self.removing = false;
                     self.consulting = false;
@@ -893,6 +958,14 @@ impl Panel {
                         self.consulting = offer(&run, false, self.setup.team).consult.is_some();
                     }
                     self.unshown.seen(&run.id);
+                    // A finished run shows its change without being asked.
+                    let now = (run.id.clone(), run.updated);
+                    if matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified)
+                        && self.evidence.as_ref() != Some(&now)
+                    {
+                        self.ask(wb::Action::Evidence { run: now.0.clone() }, true);
+                        self.evidence = Some(now);
+                    }
                     self.run = Some(run);
                 }
             }
@@ -922,8 +995,36 @@ impl Panel {
                 self.lines.background = background;
                 self.queued(say, items, policy, working, then, cx)
             }
+            wb::View::Choices {
+                project,
+                offers,
+                choices,
+            } => {
+                if then == Then::Say {
+                    self.status = say;
+                }
+                self.chose(project, offers, choices);
+            }
+            wb::View::Machines {
+                machines,
+                about,
+                note,
+            } => {
+                if then == Then::Say {
+                    self.status = say;
+                }
+                self.machines_listed(machines, about, note);
+            }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
+                if self
+                    .bundle
+                    .as_ref()
+                    .is_none_or(|b| b.patch_sha256 != bundle.patch_sha256)
+                {
+                    self.changed = change::read(&bundle.patch);
+                    self.turned.clear();
+                }
                 self.bundle = Some(bundle);
             }
             wb::View::Discarded { run } => {
@@ -937,13 +1038,21 @@ impl Panel {
         }
     }
 
+    fn forget(&mut self) {
+        self.bundle = None;
+        self.evidence = None;
+        self.changed.clear();
+        self.turned.clear();
+    }
+
     fn close(&mut self) {
         self.run = None;
         self.opening = None;
-        self.bundle = None;
+        self.forget();
         self.details = false;
         self.removing = false;
         self.consulting = false;
+        self.machines.quiet();
         self.delivering = false;
         self.leaving.clear();
         self.changing = false;
@@ -963,6 +1072,7 @@ impl Panel {
             (Tap::Refresh, run, _) => {
                 self.ask(wb::Action::Projects, true);
                 self.ask(wb::Action::Accounts, true);
+                self.ask(wb::Action::Machines, true);
                 if let Some(run) = run {
                     self.ask(wb::Action::Run { run }, false);
                 }
@@ -1019,6 +1129,13 @@ impl Panel {
                 self.details = !self.details;
                 if self.details {
                     self.ask(wb::Action::Evidence { run }, true);
+                }
+            }
+            (Tap::File(i), ..) => {
+                if let Some(at) = self.turned.iter().position(|t| *t == i) {
+                    self.turned.remove(at);
+                } else {
+                    self.turned.push(i);
                 }
             }
             (Tap::Advanced, ..) => self.advanced = !self.advanced,
@@ -1251,6 +1368,29 @@ impl Panel {
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
+            (Tap::Itself, ..) if !working => self.choose(tap),
+            (
+                Tap::Machines
+                | Tap::Machine(_)
+                | Tap::MachineNew
+                | Tap::MachineEdit
+                | Tap::MachineSave
+                | Tap::MachineMatch
+                | Tap::MachineLook
+                | Tap::MachineWant(_)
+                | Tap::MachineHere
+                | Tap::ConfirmMachine,
+                None,
+                _,
+            ) => self.machine(tap, window, cx),
+            (Tap::Send | Tap::ConfirmSend | Tap::Elsewhere | Tap::Follow | Tap::Place(_), ..) => {
+                self.moving(tap)
+            }
+            (
+                Tap::AnyRoute | Tap::Route(_) | Tap::Fix(_) | Tap::Unfix(_) | Tap::Offers,
+                None,
+                _,
+            ) => self.choose(tap),
             (
                 Tap::Linking
                 | Tap::Target(_)
@@ -1267,6 +1407,7 @@ impl Panel {
             ) => self.prepare(tap, window, cx),
             _ => {}
         }
+        self.rechoose();
         cx.notify();
     }
 
@@ -1320,7 +1461,7 @@ impl Panel {
         self.drive(wb::Action::Begin {
             project,
             goal,
-            policy: self.plan.policy(),
+            policy: self.policy(),
             script,
         });
         if self.driver.is_some() {
@@ -1341,10 +1482,15 @@ impl Panel {
                 "j" if self.run.is_none() => Tap::Lines,
                 "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
                 "t" if self.run.is_none() && k.modifiers.shift => Tap::Notice,
+                "t" if self.run.is_none() => Tap::Machines,
+                "t" if k.modifiers.shift => Tap::ConfirmSend,
+                "t" if self.run.as_ref().is_some_and(|r| r.away.is_some()) => Tap::Follow,
+                "t" => Tap::Send,
                 "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
                 "." if self.trying() => Tap::StopTrying,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
+                "r" if self.run.is_none() && k.modifiers.shift => Tap::ConfirmMachine,
                 "r" => Tap::Resume,
                 "d" => Tap::Details,
                 "e" => {
@@ -1381,6 +1527,8 @@ impl Panel {
                 "s" => Tap::Parts,
                 "m" if k.modifiers.shift => Tap::Reviews,
                 "m" => Tap::Answers,
+                "i" if self.run.is_none() && k.modifiers.shift => Tap::Offers,
+                "i" if !k.modifiers.shift => Tap::Itself,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
                 "k" if self.run.is_none() => {
@@ -1429,6 +1577,15 @@ impl Panel {
                     return;
                 }
                 "escape" if self.removing => Tap::Remove,
+                "escape" if self.run.is_some() && self.machines.sending => Tap::Send,
+                "escape" if self.run.is_none() && self.machines.asking() => {
+                    self.machines.quiet();
+                    self.status = "Nothing was changed.".into();
+                    cx.notify();
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
                 "escape" if self.consulting => Tap::Consult,
                 "escape" if self.delivering => Tap::Deliver,
                 "escape" if !self.leaving.is_empty() => {
@@ -1445,6 +1602,7 @@ impl Panel {
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
                 "escape" if self.setup.linking => Tap::Linking,
                 "escape" if self.accounts.open => Tap::Accounts,
+                "escape" if self.machines.open => Tap::Machines,
                 "escape" if self.lines.open => Tap::Lines,
                 "f5" => Tap::Refresh,
                 "f6" => Tap::Read,

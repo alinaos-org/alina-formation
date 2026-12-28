@@ -4,6 +4,65 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Other computers in the window · 2026-12-28
+
+Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Ctrl T on the runs page lists the owner's other computers.** Adding one reads its key and shows how to compare it. Nothing is sent there before the owner says that the two match. [How](docs/49-development-workbench.md#run-on-another-computer).
+* **A project's checks can run there,** and here again. Its tools can be copied there first.
+* **A waiting or stopped run can go on there.** The page then says where it is, and it can be followed, stopped or taken back.
+* **A queued entry can be done there.**
+* **A run's details name the computer** that ran each check.
+* Everything that sends something asks first and takes a second press.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests, Clippy with warnings denied, rustfmt | 110 passed, 0 failed. Clean |
+| New [`check_machines_ui.py`](scripts/check_machines_ui.py) | Passed on a packaged build, against a throwaway SSH server on the same computer |
+| `remote`, `queue`, `choose_ui`, `runs_ui`, `shift_ui`, `parts_ui`, `start_ui`, `controls_runs`, `look_ui` | Passed on the same build |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** No second computer was used. In the window, following a run again after closing it, taking one back, copying tools that are missing, and a model answering there were not tried from start to finish. The `formation` command does not have these controls.
+
+## Steadier on a busy computer, and a tested private session · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
+
+* **A busy computer no longer ends a run.** When the system was too slow to set a check's limits, nothing had run, yet the whole run stopped. Formation now tries again after 1 and 4 seconds. The command had not begun, so nothing is repeated. This was seen in `check_cycle.py` at a load of 30.
+* **A finished run shows its change at once,** file by file, with line numbers, counts and what the model said it did. It was behind a button, below digests, as raw Git text cut off at 400 lines. A screen reader now reads the changed lines too. [`change.rs`](desktop/gpui/src/runs/change.rs).
+* **The private session's window has tests.** [Ten tests](desktop/gpui/src/controls/window_tests.rs) open it without a display and hold the worker's ends of its sockets. A change is confirmed once, never late, and only after its review. Switching windows clears everything.
+* **Two checks start again.** After the window checks moved to accessible names, `patch_boundary` and `evaluation` ran with a Python that lacks the library for it.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests | 106 passed, 0 failed |
+| Ten faults put into the private session's window, one at a time | Eight were noticed. A second guard makes the other two harmless |
+| `check_runner.py`, with a service manager that answers late | Passed. The check ran once |
+| `verify_phase_two.py` on main with pull requests 14 to 17 and 19 | All 121 passed. `patch_boundary` and `evaluation` could not start at first and passed after the fix here. `followup_ui`, `passages_ui` and `native` did so with the current test tools, because the old ones lack a mouse gesture |
+
+## Automatic model choice in the window · 2026-12-28
+
+Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Ctrl I on the runs page lets Formation choose who answers and who reviews.** A card shows whom it would ask for each request, and why. [How](docs/49-development-workbench.md#let-formation-choose-the-model).
+* **The owner names the routes it may take.** A paid account appears only while it is on and says that it costs money. Without named routes, only signed-in subscriptions are used.
+* **One kind of request can keep one model,** with nothing in its place.
+* **The confirmation names every allowed route** before anything is sent, and a run's details give the reason for each choice.
+* The bounds also go with queued and repeated work and with goals from a private session.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests, Clippy with warnings denied, rustfmt | 92 passed, 0 failed. Clean |
+| New [`check_choose_ui.py`](scripts/check_choose_ui.py) | Passed on a packaged build. Synthetic clients, and no request to the paid account |
+| `choose`, `consult`, `runs_ui`, `queue`, `parts_ui`, `start_ui`, `controls_runs`, `look_ui` | Passed on a packaged build |
+| `shift_ui` | Failed once: a key pressed just as a refusal arrived was ignored. It then passed twice, unchanged |
+| After the merge with the work on other computers | Unit tests here and GitHub's checks. The window checks were not repeated on that merge |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** The command line still offers `auto` without the bounds.
+
 ## Run on another computer · 2026-12-27
 
 Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
