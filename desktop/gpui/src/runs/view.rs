@@ -438,6 +438,7 @@ impl Panel {
                     .child(hint(
                         "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your files are only read.",
                     ))
+                    .children(self.choosing_card(cx))
                     .children(self.advice_row(cx))
                     .child(self.plan_card(cx))
                     .child(
@@ -740,30 +741,25 @@ impl Panel {
                 }
             }
             if let Some((asked, left)) = offer.consult {
-                let who = asked.label();
-                let mut clients = vec![asked.client.name()];
-                let mut advisors = vec![asked.clone()];
+                let policy = &run.policy;
+                let itself = asked.client == wb::Client::Auto;
+                let who = choosing::who(policy, &asked);
+                let mut advisors = policy.reach(&asked);
                 let review = matches!(ask, wb::Ask::Review { .. });
                 let then = if review {
                     let next = self.setup.team.answers();
-                    advisors.push(next.clone());
-                    if !clients.contains(&next.client.name()) {
-                        clients.push(next.client.name());
-                    }
+                    advisors.extend(policy.reach(&next));
                     format!(
                         "If it rejects the change, {} may be asked for another",
-                        next.label()
+                        choosing::who(policy, &next)
                     )
                 } else if let Some(reviewer) = self.setup.team.reviews() {
-                    advisors.push(reviewer.clone());
-                    if !clients.contains(&reviewer.client.name()) {
-                        clients.push(reviewer.client.name());
-                    }
-                    format!("{} reviews the change", reviewer.label())
+                    advisors.extend(policy.reach(&reviewer));
+                    format!("{} reviews the change", choosing::whom(policy, &reviewer))
                 } else {
                     "The run waits at the review of the change".into()
                 };
-                let clients = clients.join(" and ");
+                let clients = choosing::clients(&advisors);
                 let price = self.accounts.price(&advisors);
                 let counts = if advisors.iter().all(|a| a.client.metered().is_some()) {
                     ""
@@ -773,8 +769,13 @@ impl Panel {
                     ", and counts toward a subscription where one is used"
                 };
                 wait = wait.child(if self.consulting {
+                    let asks = if itself {
+                        format!("{} answers", choosing::whom(policy, &asked))
+                    } else {
+                        format!("Ask {who}? It answers")
+                    };
                     let warning = format!(
-                        "Ask {who}? It answers this request and the ones that follow, up to {left} more model {}. {then}. Each request sends this project's text to your {clients}{counts}.{price} Esc cancels.",
+                        "{asks} this request and the ones that follow, up to {left} more model {}. {then}. Each request sends this project's text to your {clients}{counts}.{price} Esc cancels.",
                         if left == 1 { "request" } else { "requests" }
                     );
                     col()
@@ -788,7 +789,11 @@ impl Panel {
                             button(
                                 cx,
                                 "confirm-consult",
-                                format!("Send to {who}   Ctrl Shift G"),
+                                if itself {
+                                    "Let Formation choose and send   Ctrl Shift G".into()
+                                } else {
+                                    format!("Send to {who}   Ctrl Shift G")
+                                },
                                 Tap::ConfirmConsult,
                                 false,
                             )
@@ -799,7 +804,11 @@ impl Panel {
                         button(
                             cx,
                             "consult",
-                            format!("Ask {who}…   Ctrl G"),
+                            if itself {
+                                "Let Formation choose who to ask…   Ctrl G".into()
+                            } else {
+                                format!("Ask {who}…   Ctrl G")
+                            },
                             Tap::Consult,
                             false,
                         )
@@ -1188,6 +1197,7 @@ impl Panel {
                 ));
             }
         }
+        d = d.children(choosing::reasons(bundle));
         if !bundle.opinions.is_empty() {
             let mut opinions = col()
                 .gap_1()

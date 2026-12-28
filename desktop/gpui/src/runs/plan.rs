@@ -54,7 +54,15 @@ fn hours(minutes: u32) -> String {
 }
 
 impl Plan {
-    /// The policy a new run starts with. More work has more to ask about.
+    pub(super) fn splits(&self) -> bool {
+        self.split && !self.find
+    }
+
+    pub(super) fn finds(&self) -> bool {
+        self.find
+    }
+
+    /// The policy a new run starts with, before who may be asked. More work has more to ask about.
     pub(super) fn policy(&self) -> wb::Policy {
         let must = self.must.iter().filter(|(_, on)| *on);
         let policy = wb::Policy {
