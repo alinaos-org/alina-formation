@@ -431,6 +431,16 @@ pub enum Action {
     Scorecard {
         project: i64,
     },
+    /// The models each route offers, and whom an automatic choice under this
+    /// policy would ask for each kind of request. No model is asked. With
+    /// `refresh`, routes that may be used are asked for their lists first.
+    Choices {
+        project: i64,
+        #[serde(default)]
+        policy: Policy,
+        #[serde(default)]
+        refresh: bool,
+    },
     /// The owner's direct API accounts, their ceilings and this month's use.
     Accounts,
     /// The owner's choice for one API account. `previous` is the revision the
@@ -658,6 +668,8 @@ pub enum Client {
     Gemini,
     AnthropicApi,
     OpenaiApi,
+    /// Not a route. Formation picks one for each request, within `Choosing`.
+    Auto,
 }
 
 impl Client {
@@ -668,6 +680,7 @@ impl Client {
             Self::Gemini => "Gemini",
             Self::AnthropicApi => Provider::Anthropic.name(),
             Self::OpenaiApi => Provider::Openai.name(),
+            Self::Auto => "Automatic",
         }
     }
 
@@ -676,16 +689,17 @@ impl Client {
         match self {
             Self::AnthropicApi => Some(Provider::Anthropic),
             Self::OpenaiApi => Some(Provider::Openai),
-            Self::Codex | Self::Claude | Self::Gemini => None,
+            Self::Codex | Self::Claude | Self::Gemini | Self::Auto => None,
         }
     }
 
     /// Whose models answer, whichever way they are reached.
-    fn maker(self) -> u8 {
+    pub fn maker(self) -> u8 {
         match self {
             Self::Claude | Self::AnthropicApi => 0,
             Self::Codex | Self::OpenaiApi => 1,
             Self::Gemini => 2,
+            Self::Auto => 3,
         }
     }
 }
@@ -706,6 +720,14 @@ impl Advisor {
             self.client.name().into()
         } else {
             format!("{} {}", self.client.name(), self.model)
+        }
+    }
+
+    /// Where a request to it goes, as a sentence names it.
+    pub fn place(&self) -> String {
+        match self.client {
+            Client::Auto => "your signed-in subscriptions".into(),
+            _ => self.label(),
         }
     }
 
@@ -733,6 +755,10 @@ impl Advisor {
     /// never independent of a named one from the same maker. One model is one
     /// opinion, whether a subscription or an API account reached it.
     pub fn independent(&self, author: &str) -> bool {
+        // An automatic reviewer is picked among those who are.
+        if self.client == Client::Auto {
+            return true;
+        }
         if let Some(known) = Self::parse(author)
             && known.client.maker() == self.client.maker()
             && (known.model.is_empty() || self.model.is_empty() || known.model == self.model)
@@ -925,6 +951,114 @@ pub struct Policy {
     /// The goal then only says what to look for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shift: Option<Shift>,
+    /// What an automatic choice of model may use in this run.
+    #[serde(skip_serializing_if = "Choosing::is_default")]
+    pub choosing: Choosing,
+}
+
+impl Policy {
+    /// Everyone this advisor could turn out to be, once each, to warn about
+    /// what is sent or billed. `Auto` stands for signed-in subscriptions.
+    pub fn reach(&self, advisor: &Advisor) -> Vec<Advisor> {
+        if advisor.client != Client::Auto {
+            return vec![advisor.clone()];
+        }
+        let whole = |client: &Client| Advisor {
+            client: *client,
+            model: String::new(),
+        };
+        let mut all: Vec<Advisor> = self.choosing.among.iter().map(whole).collect();
+        if all.is_empty() {
+            all.push(advisor.clone());
+        }
+        for f in &self.choosing.fixed {
+            if !all.contains(&f.advisor) {
+                all.push(f.advisor.clone());
+            }
+        }
+        all
+    }
+
+    /// Who may be asked, for the owner to read before they agree. An
+    /// automatic choice names every route it may take.
+    pub fn asks(&self, advisor: &Advisor) -> String {
+        if advisor.client != Client::Auto {
+            return advisor.label();
+        }
+        let names: Vec<String> = self
+            .reach(advisor)
+            .iter()
+            .map(|a| match a.client.metered() {
+                Some(_) => format!("{} (costs money)", a.place()),
+                None => a.place(),
+            })
+            .collect();
+        format!("Automatic from {}", names.join(", "))
+    }
+}
+
+/// The owner's bounds on an automatic choice. The default never costs money
+/// for a request.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields, default)]
+pub struct Choosing {
+    /// The only routes it may take. Empty means every subscription client that
+    /// is signed in. An API account is used only when it is named here.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub among: Vec<Client>,
+    /// Requests the owner gave to one exact advisor. Nothing stands in for it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub fixed: Vec<Fixed>,
+}
+
+impl Choosing {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Fixed {
+    /// One of `REQUESTS`.
+    pub request: String,
+    pub advisor: Advisor,
+}
+
+/// The requests a model can answer, by the name a run records them under.
+pub const REQUESTS: [&str; 6] = [
+    "evidence", "criteria", "change", "review", "split", "survey",
+];
+
+/// One route and what is known of it. Reading this contacts nobody.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Offer {
+    pub client: Client,
+    /// It could be asked now.
+    pub ready: bool,
+    /// Why not, or why its list may be out of date, in plain words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+    /// The models it listed itself, as it names them.
+    pub models: Vec<String>,
+    /// When it listed them, in seconds since 1970.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read: Option<i64>,
+    /// Percent of the plan's allowance in use, if it said so in the last hours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used: Option<u8>,
+    /// Requests left today under the owner's own limit, if there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<u32>,
+}
+
+/// Whom an automatic choice would ask for one kind of request now, and why.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Choice {
+    pub request: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisor: Option<Advisor>,
+    pub why: String,
 }
 
 /// How long a shift may go on. It ends at the first limit it reaches.
@@ -953,6 +1087,7 @@ impl Default for Policy {
             preapproved: false,
             must: vec![],
             shift: None,
+            choosing: Choosing::default(),
         }
     }
 }
@@ -1518,6 +1653,9 @@ pub struct Exchange {
     pub request: String,
     /// The advisor asked, as recorded beside its reply.
     pub by: String,
+    /// Why Formation picked this advisor itself. Empty when the owner did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub chosen: String,
     /// Evidence that did not fit in the request, so the model did not see it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unseen: Vec<String>,
@@ -1895,6 +2033,11 @@ pub enum View {
         suggested: Option<Advisor>,
         /// Why that advisor, or why none, in plain sentences.
         why: String,
+    },
+    Choices {
+        project: i64,
+        offers: Vec<Offer>,
+        choices: Vec<Choice>,
     },
     Ready {
         /// What a run needs, in order, then each way to reach a model.
@@ -2303,6 +2446,20 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
         || !names.all(|(i, m)| valid_check_name(m) && !policy.must[..i].contains(m))
     {
         return Err("Name up to 16 checks that must pass, each once.");
+    }
+    let choosing = &policy.choosing;
+    let mut among = choosing.among.iter().enumerate();
+    if !among.all(|(i, c)| *c != Client::Auto && !choosing.among[..i].contains(c)) {
+        return Err("Name each route an automatic choice may take once.");
+    }
+    let mut fixed = choosing.fixed.iter().enumerate();
+    if !fixed.all(|(i, f)| {
+        REQUESTS.contains(&f.request.as_str())
+            && f.advisor.client != Client::Auto
+            && f.advisor.valid()
+            && choosing.fixed[..i].iter().all(|g| g.request != f.request)
+    }) {
+        return Err("Fix one exact model for each kind of request, each once.");
     }
     let Some(shift) = policy.shift else {
         if policy.consults > MAX_CONSULTS {
