@@ -1058,7 +1058,7 @@ impl Desk {
                 }
                 return Ok(self.running.is_empty());
             }
-            let rests = |id| {
+            let rests = |id: &i64| {
                 let back = self.back.get(id);
                 back.is_some_and(|at| at.elapsed() < Duration::from_secs(60))
             };

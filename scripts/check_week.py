@@ -57,6 +57,7 @@ class Lab:
         self.clock = self.home / "clock"
         self.full = self.home / "full"
         self.home.mkdir()
+        self.seen = 0
         self.services.mkdir()
         fake = CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}")
         pick = """    import re
@@ -167,8 +168,8 @@ class Lab:
         goal = sh.GOAL if "shift" in policy else sh.IDEAS["triple"][0]
         return dict(project=self.project, goal=goal, policy=policy, advisor=ASKS, reviewer=CHECKS)
 
-    def shift(self, most=2):
-        return self.work(shift={"most": most, "minutes": 0}, preapproved=True)
+    def shift(self, most=2, minutes=0):
+        return self.work(shift={"most": most, "minutes": minutes}, preapproved=True, rehearse=True)
 
     def repeat(self, work=None, days=1, at=120):
         return self.do(action="repeat", **(work or self.work()), every={"days": days, "at": at})["repeats"][-1]
@@ -232,8 +233,10 @@ class Lab:
             self.do(action="close", space=space, confirmed=True)
 
     def once(self):
-        """No request was ever made twice."""
-        asked = self.sent()
+        """No request was made twice since this was last asked. Another run
+        of the same goal asks the same, so ask after each."""
+        asked = self.sent()[self.seen :]
+        self.seen += len(asked)
         assert len(asked) == len(set(asked)), "a request was sent twice"
 
 
@@ -263,7 +266,8 @@ def crash(home, name, work, step=1, shards=4):
             code = lab.attend(FAULT_SYNCS=syncs, FAULT_KILL=number)
             if code == 0:
                 ends.append(number)
-                lab.once()
+                asked = lab.sent()[before:]
+                assert len(asked) == len(set(asked)), "a request was sent twice"
                 verified(lab.last())
                 break
             try:
@@ -313,6 +317,7 @@ def week(home):
         assert lab.attend() == 0, hour
         if len(lab.sql("SELECT id FROM queue")) > had:
             starts.append(hour)
+        lab.once()
         if hour % 12 == 11:
             well, lines = lab.health()
             assert well, (hour, lines)
@@ -324,7 +329,6 @@ def week(home):
     # Two o'clock is hour 14 in winter and 13 in summer, and the third night
     # has none. After the fifth it waits for a commit, which comes at hour 6.
     assert starts == [14, 46, 62, 85, 126, 150, 174], starts
-    lab.once()
     lab.whole()
     notices = (lab.services / "asked").read_text().count("Formation is done for now")
     assert notices == len(items), notices
@@ -345,6 +349,7 @@ def disk(home):
     lab.disk(50_000)
     assert lab.attend() == 0
     verified(lab.last())
+    lab.once()
     lab.clear()
     # It runs out between two requests, and the run waits where it is.
     lab.commit("Fuller")
@@ -357,6 +362,7 @@ def disk(home):
     lab.disk(50_000)
     assert lab.attend() == 0
     verified(lab.last())
+    lab.once()
     lab.clear()
     # The disk is really full, from a chosen write on.
     unsure = 0
@@ -398,6 +404,7 @@ def clock(home):
     assert lab.attend() == 0 and lab.attend() == 0
     assert len(lab.items()) == 1
     verified(lab.last())
+    lab.once()
     # The clock is right again, and the next night still comes.
     lab.at(NOON + HOUR)
     lab.commit("Right again")
@@ -407,6 +414,7 @@ def clock(home):
     lab.at(NOON + DAY)
     assert lab.attend() == 0 and len(lab.items()) == 2
     verified(lab.last())
+    lab.once()
     # It moves in the middle of a request, both ways.
     for move in (-3 * DAY, 3 * DAY):
         lab.commit(f"Moved {move}")
@@ -414,7 +422,7 @@ def clock(home):
         lab.hook(lab.leap(move))
         assert lab.attend() == 0
         verified(lab.last())
-    lab.once()
+        lab.once()
     lab.whole()
     return "five years ahead and back, and days either way during a request"
 
@@ -423,8 +431,7 @@ def sleep(home):
     lab = Lab(home, "sleep")
     lab.at(NOON)
     # An hour to work, and the computer sleeps all night in its first request.
-    work = lab.work(shift={"most": 2, "minutes": 60}, preapproved=True)
-    lab.repeat(work)
+    lab.repeat(lab.shift(minutes=60))
     lab.sql("UPDATE repeats SET due=1")
     lab.hook(lab.leap(9 * HOUR))
     assert lab.attend() == 0
@@ -454,6 +461,7 @@ def network(home):
     lab.network(True)
     assert lab.attend() == 0
     verified(lab.last())
+    lab.once()
     # Its client is gone for a while, as during its own update. Nothing leaves,
     # nothing counts, and it tries less and less often.
     lab.commit("Client gone")
@@ -465,15 +473,17 @@ def network(home):
         lab.at(NOON + quarter * 15 * 60 + 30)
         assert lab.attend() == 0
         run = lab.last()["run"]
-        view = lab.do(action="run", run=run)
-        assert view["consults"] == 0, view["consults"]
-        tries.append(len(view["exchanges"]))
+        [(memo,)] = lab.sql("SELECT memo FROM runs WHERE id=?", run)
+        memo = json.loads(memo)
+        assert memo["consults"] == 0, memo["consults"]
+        tries.append(len(memo["exchanges"]))
     assert tries[0] == 1 and tries[-1] in (4, 5), tries
     assert lab.last()["state"] == "queued" and "tries again" in lab.last()["note"] and len(lab.sent()) == sent, lab.last()
     link.with_suffix(".away").rename(link)
     lab.at(NOON + 13 * HOUR)
     assert lab.attend() == 0
     verified(lab.last())
+    lab.once()
     # A request leaves and nothing comes back. It is not sent again, and the
     # next night tries the same commit afresh.
     lab.commit("Cut")
@@ -510,6 +520,7 @@ def upgrade(home):
     states = [i["state"] for i in lab.items()]
     assert states[0] == "done" and states[1] == "queued", lab.items()
     verified(lab.items()[0])
+    lab.once()
     # The new version goes on, and says plainly that an old one cannot.
     assert lab.attend() == 0
     verified(lab.last())
