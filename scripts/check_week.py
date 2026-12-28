@@ -512,10 +512,11 @@ def upgrade(home):
     lab.do(action="enqueue", **lab.work())
     lab.sql("UPDATE queue SET cleared=1")
     ledger = str(lab.profile / "workbench.sqlite3")
+    [(version,)] = lab.sql("PRAGMA user_version")
     lab.hook(f"os.unlink({str(own)!r});d=sqlite3.connect({ledger!r},timeout=20);d.execute('PRAGMA user_version=99');d.close()")
     request = json.dumps({"v": 1, "action": {"action": "attend"}})
     done = subprocess.run([own, "--workbench"], input=request.encode(), env=lab.env, capture_output=True, timeout=120, check=False)
-    lab.sql("PRAGMA user_version=9")
+    lab.sql(f"PRAGMA user_version={version}")
     assert done.returncode == 0 and not own.exists(), done.stderr[-300:]
     states = [i["state"] for i in lab.items()]
     assert states[0] == "done" and states[1] == "queued", lab.items()
@@ -528,7 +529,7 @@ def upgrade(home):
     assert lab.attend() == 1
     _, lines = lab.health()
     assert "newer Formation" in lines["ledger"]["detail"], lines
-    lab.sql("PRAGMA user_version=9")
+    lab.sql(f"PRAGMA user_version={version}")
     lab.once()
     lab.whole()
     return "its program and its ledger replaced during a run"

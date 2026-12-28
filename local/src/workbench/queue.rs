@@ -978,8 +978,9 @@ fn drive(db: &mut Connection, _worker: &File, woken: bool, emit: &mut cycle::Emi
                 desk.tell(db);
                 return list(db);
             }
-            // Ending now would cut off the runs that still work.
-            Err(_) if !desk.running.is_empty() => {}
+            // Ending now would cut off the runs that still work. Once none
+            // does, the next worker writes down what this one could not.
+            Err(_) if desk.running.len() > desk.ended.len() => {}
             Err(e) => return Err(e),
         }
     }
