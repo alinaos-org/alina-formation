@@ -29,7 +29,7 @@ icon=$prefix/share/icons/hicolor/128x128/apps/$id.png
 programs=(formation-desktop formation-local formation-claude)
 
 check() {
-  local root=$1 out missing ok=0
+  local root=$1 out missing known ok=0
   if ! out=$("$root/bin/formation-local" --version 2>&1); then
     echo "This computer cannot run Formation. It needs 64-bit x86 Linux with glibc 2.35 or newer."
     echo "$out"
@@ -42,8 +42,9 @@ check() {
     ok=1
   fi
   # wgpu and the Wayland client open these by name when the window starts.
+  known=$(PATH=$PATH:/usr/sbin:/sbin ldconfig -p)
   for name in libvulkan.so.1 libwayland-client.so.0 libxkbcommon.so.0; do
-    if ! { ldconfig -p 2>/dev/null || /sbin/ldconfig -p; } | grep -qF "$name"; then
+    if [[ $known != *"$name"* ]]; then
       echo "The window needs $name."
       ok=1
     fi
@@ -54,7 +55,7 @@ check() {
     echo '  sudo dnf install libwayland-client libxkbcommon fontconfig freetype vulkan-loader mesa-vulkan-drivers dejavu-sans-fonts'
     echo '  sudo pacman -S --needed wayland libxkbcommon fontconfig freetype2 vulkan-icd-loader vulkan-swrast ttf-dejavu'
   fi
-  if ! "$root/libexec/formation/bwrap" --unshare-all --unshare-user --disable-userns \
+  if ! "$root/libexec/formation/bwrap" --unshare-all --unshare-user --disable-userns --dev /dev \
     --ro-bind "$root/libexec/formation/git" /formation/git /formation/git/git version >/dev/null 2>&1; then
     echo 'This computer does not let Formation set up its sandbox. The offline example works.'
     echo 'Working on your own projects does not, until you allow it. See docs/51-install.md#the-sandbox.'

@@ -13,9 +13,9 @@ case $ID in
       libfreetype6 libvulkan1 mesa-vulkan-drivers fonts-dejavu-core >/dev/null
     apt-get install -qqy --no-install-recommends sway grim >/dev/null ;;
   fedora)
-    dnf install -qy xz tar libwayland-client libxkbcommon fontconfig freetype vulkan-loader mesa-vulkan-drivers \
+    dnf install -qqy xz tar libwayland-client libxkbcommon fontconfig freetype vulkan-loader mesa-vulkan-drivers \
       dejavu-sans-fonts >/dev/null
-    dnf install -qy --setopt=install_weak_deps=False sway grim util-linux procps-ng >/dev/null ;;
+    dnf install -qqy --setopt=install_weak_deps=False sway grim util-linux procps-ng >/dev/null ;;
 esac
 useradd -m someone
 install -d -m700 -o someone /run/someone
@@ -32,8 +32,13 @@ echo '== headless'
 ask() { echo "{\"v\":1,\"action\":$1}" | formation-local --workbench; echo; }
 ask '{"action":"ready"}' | tee ready.json
 echo '== window'
-WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null > sway.log 2>&1 &
-for _ in $(seq 60); do compgen -G "$XDG_RUNTIME_DIR/wayland-?" >/dev/null && break; sleep .5; done
+# A copy loses the file capability that Fedora gives Sway and a container refuses.
+cp /usr/bin/sway sway
+WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 ./sway --unsupported-gpu -c /dev/null > sway.log 2>&1 &
+for _ in $(seq 60); do
+  compgen -G "$XDG_RUNTIME_DIR/wayland-?" >/dev/null && compgen -G "$XDG_RUNTIME_DIR/sway-ipc.*" >/dev/null && break
+  sleep .5
+done
 export WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$(echo "$XDG_RUNTIME_DIR"/sway-ipc.*)
 swaymsg output HEADLESS-1 resolution 1440x940 >/dev/null
 formation-desktop --demo > window.log 2>&1 & app=$!
@@ -53,6 +58,6 @@ PERSON
 result=0
 su someone -c 'bash /tmp/person.sh' || result=$?
 for f in demo.png sway.log window.log; do
-  if [[ -f /home/someone/$f ]]; then install -o "${OWNER%:*}" -g "${OWNER#*:}" -m644 "/home/someone/$f" "/out/$NAME-$f"; fi
+  if [[ -f /home/someone/$f ]]; then install -o "${OWNER%:*}" -g "${OWNER#*:}" -m644 "/home/someone/$f" "/out/$TRIAL-$f"; fi
 done
 exit "$result"

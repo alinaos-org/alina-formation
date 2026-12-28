@@ -26,6 +26,9 @@ jobs:
           outputs: type=local,dest=dist
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
+      # The runner is Ubuntu 24.04, whose rule against unprivileged sandboxes also
+      # reaches into containers. docs/51-install.md#the-sandbox
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: packaging/linux/try.sh "dist/formation-${{ steps.version.outputs.version }}-x86_64-linux.tar.xz"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

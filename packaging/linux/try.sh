@@ -18,7 +18,7 @@ for image in "$@"; do
   docker run --rm --init --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
     --security-opt systempaths=unconfined \
     -v "$archive:/download.tar.xz:ro" -v "$me/try_inside.sh:/try.sh:ro" \
-    -e "OWNER=$(id -u):$(id -g)" -e "NAME=$name" -v "$out:/out" \
+    -e "OWNER=$(id -u):$(id -g)" -e "TRIAL=$name" -v "$out:/out" \
     "$image" bash /try.sh > "$out/$name.log" 2>&1 &
   pids+=("$!:$name")
 done
