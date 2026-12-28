@@ -26,6 +26,6 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 
 * The window needs Wayland and a Vulkan driver. X11, macOS and Windows are not supported.
 * Checks need unprivileged user namespaces and a systemd user session. Ubuntu 24.04 and later need the system-wide install for this.
-* The download takes the tools for a project's checks from the Nix store. Without Nix, it can compare models and browse projects but not run checks yet.
+* Checks use the tools in `/usr`, or from rustup, nvm, uv, pyenv or Nix. A system update can change them. Programs in `/opt` or from a snap are not found.
 * Offline dictation is only in the Nix `voice` package.
 * Physical glasses have not been tested.

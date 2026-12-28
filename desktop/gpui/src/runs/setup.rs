@@ -721,7 +721,7 @@ impl Panel {
                 );
             }
             // What else the grant opens to those commands.
-            let mut also = format!("They can read {} store paths.", runner.roots.len());
+            let mut also = runner.reads();
             if !runner.files.is_empty() {
                 also.push_str(&format!(
                     " They can also read these files: {}.",
