@@ -474,6 +474,8 @@ def test(home, tower):
     left = ask(env, action="remove_machine", machine=tower_id, confirmed=True)
     assert left["machines"] == [] and "forgotten" in left["note"], left
     assert sorted(p.name for p in (tower.house() / "workbench").iterdir() if p.is_dir()) == []
+    # Nothing keeps the tools from being cleaned up there.
+    assert not (tower.house() / "roots").exists()
 
 
 if __name__ == "__main__":
