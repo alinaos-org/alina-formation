@@ -69,6 +69,8 @@ const SUPERVISORS: u64 = 3;
 const SETUP: &str = "Formation could not set up this check, so nothing ran.";
 const NO_LIMITS: &str =
     "This computer did not place the check under enforced limits, so nothing ran.";
+/// How long to wait before each further try when the limits were not set.
+const RETRY_LIMITS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
 const NO_SANDBOX: &str = "The Linux sandbox could not start, so nothing ran.";
 pub(super) const UNCONFIRMED: &str =
     "A check in this copy may still be running. Its processes could not be confirmed ended.";
@@ -1365,7 +1367,7 @@ pub(super) fn check_with(
     {
         return record(db, row);
     }
-    let unit = format!("formation-check-{}", nonce()?);
+    let mut unit = format!("formation-check-{}", nonce()?);
     // A stop request left from an earlier run must not end this one. It is
     // cleared before the result row exists, so a later request is never lost.
     let _ = fs::remove_file(dir.join("stop"));
@@ -1398,7 +1400,35 @@ pub(super) fn check_with(
             let job = remote::Job::new(&unit, &space, &saved.runner, check);
             remote::check(db, place, &dir, &job, progress)?
         }
-        None => execute(&dir, &unit, &saved.runner, check, &space.head, progress),
+        None => {
+            let mut finish = execute(&dir, &unit, &saved.runner, check, &space.head, progress);
+            // A busy computer can be too slow to set the limits. The command
+            // had not begun, so another try repeats nothing.
+            for pause in RETRY_LIMITS {
+                if finish.outcome != Outcome::Refused
+                    || finish.detail.reason != NO_LIMITS
+                    || !finish.detail.ended
+                {
+                    break;
+                }
+                let until = Instant::now() + pause;
+                while Instant::now() < until && fs::symlink_metadata(dir.join("stop")).is_err() {
+                    thread::sleep(Duration::from_millis(50));
+                }
+                if fs::symlink_metadata(dir.join("stop")).is_ok() {
+                    finish.outcome = Outcome::Stopped;
+                    finish.detail.reason = "Stopped on request before it began.".into();
+                    break;
+                }
+                space::restore(&dir, &space.head)?;
+                wipe(&dir.join("run"))?;
+                // A lost worker finds the new scope by this name.
+                unit = format!("formation-check-{}", nonce()?);
+                db.execute("UPDATE checks SET unit=? WHERE id=?", params![unit, row])?;
+                finish = execute(&dir, &unit, &saved.runner, check, &space.head, progress);
+            }
+            finish
+        }
     };
     conclude(db, row, &unit, finish)?;
     let _ = fs::remove_file(dir.join("stop"));

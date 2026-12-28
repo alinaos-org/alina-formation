@@ -3,8 +3,6 @@ use super::*;
 pub(super) const WARN: Tone = Tone::Warn;
 const BAD: Tone = Tone::Bad;
 const BLUE: Tone = Tone::Info;
-/// A patch is shown for review, not edited. Longer ones are read headlessly.
-const PATCH_LINES: usize = 400;
 
 pub(super) fn button(
     cx: &Context<Panel>,
@@ -1048,6 +1046,10 @@ impl Panel {
             });
         }
         body = body.child(controls);
+        let finished = matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified);
+        if let Some(bundle) = self.bundle.as_ref().filter(|_| finished || self.details) {
+            body = body.child(self.change(bundle, cx));
+        }
         if self.details {
             body = body.child(self.detail(run));
         }
@@ -1253,62 +1255,14 @@ impl Panel {
             }
             d = d.child(opinions);
         }
-        let mut patch = col().gap_1().child(heading("Proposed change", 17.));
-        if bundle.patch.is_empty() {
-            patch = patch.child(
-                spoken(
-                    col().child(hint("No change stands in the private copy.")),
-                    "runs-patch",
-                    "No change stands in the private copy.".into(),
-                )
-                .role(Role::Document),
-            );
-        } else {
-            let about = format!(
-                "{} {} against commit {}. Digest {}.",
-                bundle.files.len(),
-                if bundle.files.len() == 1 {
-                    "file"
-                } else {
-                    "files"
-                },
+        if !bundle.patch.is_empty() {
+            let digest = bundle.patch_sha256.get(..12);
+            d = d.child(hint(format!(
+                "The change is against commit {}. Its digest is {}.",
                 bundle.base.get(..12).unwrap_or(&bundle.base),
-                bundle
-                    .patch_sha256
-                    .get(..12)
-                    .unwrap_or(&bundle.patch_sha256)
-            );
-            let mut text = col()
-                .p_3()
-                .rounded(theme::corner(1.))
-                .bg(rgb(PANEL))
-                .font_family(theme::mono())
-                .overflow_x_hidden();
-            for line in bundle.patch.lines().take(PATCH_LINES) {
-                let color = match line.as_bytes().first() {
-                    Some(b'+') if !line.starts_with("+++") => GOOD,
-                    Some(b'-') if !line.starts_with("---") => BAD,
-                    Some(b'@') => BLUE,
-                    _ => MUTED,
-                };
-                text = text.child(label(if line.is_empty() { " " } else { line }, 12., color));
-            }
-            // The patch text itself is read with the headless evidence action.
-            patch = patch.child(hint(&about)).child(
-                spoken(
-                    text,
-                    "runs-patch",
-                    format!("Proposed change as a patch. {about}"),
-                )
-                .role(Role::Document),
-            );
-            if bundle.patch.lines().count() > PATCH_LINES {
-                patch = patch.child(hint(format!(
-                    "Showing the first {PATCH_LINES} lines. The evidence action returns the whole patch."
-                )));
-            }
+                digest.unwrap_or(&bundle.patch_sha256)
+            )));
         }
-        d = d.child(patch);
         let mut journal = col().gap_1().child(heading("Journal", 17.));
         for step in &bundle.journal {
             journal = journal.child(
