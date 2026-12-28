@@ -341,7 +341,7 @@ pub(super) fn probe(db: &Connection, machine: i64, project: Option<i64>) -> Resu
     let place = known(db, machine)?;
     let roots = project.map_or(Ok(vec![]), |p| roots(db, p))?;
     let (facts, _) = hello(db, &place, roots)?;
-    clear(db, &place);
+    clear(db, &place, false);
     list(db, Some(machine), &describe(&place.name, &facts))
 }
 
@@ -461,9 +461,7 @@ pub(super) fn remove(db: &Connection, machine: i64, confirmed: bool) -> Result<V
         return Err("Confirm forgetting this computer.".into());
     }
     db.execute("UPDATE copies SET gone=1 WHERE machine=?", [machine])?;
-    if found.trusted {
-        clear(db, &found.place);
-    }
+    let released = !found.trusted || clear(db, &found.place, true);
     let left: i64 = db.query_row(
         "SELECT count(*) FROM copies WHERE machine=?",
         [machine],
@@ -473,8 +471,13 @@ pub(super) fn remove(db: &Connection, machine: i64, confirmed: bool) -> Result<V
     db.execute("UPDATE checks SET settled=1 WHERE place=?", [machine])?;
     db.execute("DELETE FROM machines WHERE id=?", [machine])?;
     link::forget_key(machine);
-    let note = if left == 0 {
+    let note = if left == 0 && released {
         format!("{name} is forgotten.")
+    } else if left == 0 {
+        format!(
+            "{name} is forgotten. It did not answer, so tools that were copied there stay in its Nix store until you remove formation/remote/{} from its data folder.",
+            found.place.sender
+        )
     } else {
         format!(
             "{name} is forgotten. It did not confirm removing {} it still holds under formation/remote/{} in its data folder.",
@@ -520,12 +523,13 @@ pub(super) fn sweep(db: &Connection) {
         .unwrap_or_default();
     for id in ids {
         if let Ok(place) = known(db, id) {
-            clear(db, &place);
+            clear(db, &place, false);
         }
     }
 }
 
-fn clear(db: &Connection, place: &Place) {
+/// Whether that computer answered. `tools` lets go of the tools as well.
+fn clear(db: &Connection, place: &Place, tools: bool) -> bool {
     let gone = |kind: &str| -> Result<Vec<String>> {
         Ok(db
             .prepare("SELECT id FROM copies WHERE machine=? AND kind=? AND gone=1 LIMIT 200")?
@@ -533,22 +537,28 @@ fn clear(db: &Connection, place: &Place) {
             .collect::<rusqlite::Result<_>>()?)
     };
     let (Ok(spaces), Ok(runs)) = (gone("space"), gone("run")) else {
-        return;
+        return false;
     };
-    if spaces.is_empty() && runs.is_empty() {
-        return;
+    if spaces.is_empty() && runs.is_empty() && !tools {
+        return true;
     }
-    let ask = Ask::Forget { spaces, runs };
-    if let Ok((Answer::Forgotten { spaces, runs }, _)) = link::ask(place, &ask, 3 * BRIEF) {
-        for (kind, ids) in [("space", spaces), ("run", runs)] {
-            for id in ids {
-                let _ = db.execute(
-                    "DELETE FROM copies WHERE machine=? AND kind=? AND id=? AND gone=1",
-                    params![place.id, kind, id],
-                );
-            }
+    let ask = Ask::Forget {
+        spaces,
+        runs,
+        tools,
+    };
+    let Ok((Answer::Forgotten { spaces, runs }, _)) = link::ask(place, &ask, 3 * BRIEF) else {
+        return false;
+    };
+    for (kind, ids) in [("space", spaces), ("run", runs)] {
+        for id in ids {
+            let _ = db.execute(
+                "DELETE FROM copies WHERE machine=? AND kind=? AND id=? AND gone=1",
+                params![place.id, kind, id],
+            );
         }
     }
+    true
 }
 
 // ------------------------------------------------------------------ checks
@@ -1341,7 +1351,7 @@ fn bring_back(db: &mut Connection, run: &str, trip: &str, place: &Place, note: &
     for copy in &copies {
         let _ = outdated(db, copy);
     }
-    clear(db, place);
+    clear(db, place, false);
     Ok(())
 }
 
@@ -1392,7 +1402,7 @@ pub(super) fn take_back(
     };
     db.execute("UPDATE copies SET gone=1 WHERE kind='run' AND id=?", [run])?;
     if known(db, trip.place.id).is_ok() {
-        clear(db, &trip.place);
+        clear(db, &trip.place, false);
     }
     let left = db
         .prepare("SELECT 1 FROM copies WHERE kind='run' AND id=?")?
