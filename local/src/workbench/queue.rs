@@ -314,6 +314,20 @@ pub(super) fn lock() -> Result<Option<File>> {
     }
 }
 
+/// The same lock for a worker. A reader holds it for an instant to see if
+/// anyone works, so a short wait tells that apart from a real worker.
+fn worker_lock() -> Result<Option<File>> {
+    let mut found = lock()?;
+    for _ in 0..10 {
+        if found.is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+        found = lock()?;
+    }
+    Ok(found)
+}
+
 /// A project's name, or that it cannot be read. A list still shows the rest.
 pub(super) fn named(project: i64) -> String {
     project_name(project).unwrap_or_else(|_| "A project that cannot be read".into())
@@ -994,7 +1008,7 @@ fn next(db: &Connection, busy: &BTreeSet<i64>, fresh: &dyn Fn(i64) -> bool) -> R
 pub(super) fn work(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> {
     // The start is written down first, so a worker lost later is replaced.
     let fresh = db.execute("UPDATE queue_policy SET open=1 WHERE NOT open", [])? == 1;
-    match lock()? {
+    match worker_lock()? {
         Some(worker) => drive(db, &worker, false, emit),
         // Whoever is working takes the rest as well.
         None if fresh => list(db),
@@ -1017,7 +1031,7 @@ pub(super) fn attend(db: &mut Connection, woken: bool, emit: &mut cycle::Emit) -
         [],
         |r| r.get(0),
     )?;
-    match lock()? {
+    match worker_lock()? {
         Some(worker) if some => drive(db, &worker, woken, emit),
         _ => list(db),
     }

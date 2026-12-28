@@ -274,7 +274,10 @@ def test(home):
     later = max(i["id"] for i in add(one)["items"])
     report(percent=12)
     worker = work()
-    wait_for(lambda: "12 percent" in item(waits).get("note", ""), "the started queue to wait for power")
+    try:
+        wait_for(lambda: "12 percent" in item(waits).get("note", ""), "the started queue to wait for power")
+    except AssertionError as e:
+        raise AssertionError(f"{e}: {queue()}, worker {worker.poll()}") from None
     worker.send_signal(signal.SIGKILL)
     worker.wait()
     report()

@@ -58,7 +58,7 @@ class Lab:
         self.clock = self.home / "clock"
         self.full = self.home / "full"
         self.home.mkdir()
-        self.seen = 0
+        self.seen = {}
         self.most = 0
         self.services.mkdir()
         fake = CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}")
@@ -210,6 +210,17 @@ class Lab:
             texts += path.read_text().splitlines() if path.exists() else []
         return texts
 
+    def once(self):
+        """No request was made twice since this was last asked. Another run
+        of the same goal asks the same, so ask after each. Each client keeps
+        its own list, so each is counted by itself."""
+        for client in ("claude", "codex"):
+            path = self.profile / client / "requests"
+            texts = path.read_text().splitlines() if path.exists() else []
+            asked = texts[self.seen.get(client, 0) :]
+            self.seen[client] = len(texts)
+            assert len(asked) == len(set(asked)), f"a request was sent twice to {client}"
+
     def whole(self):
         """The ledger is sound and nothing is left over from a lost worker."""
         assert self.sql("PRAGMA integrity_check") == [("ok",)] and not self.sql("PRAGMA foreign_key_check")
@@ -245,13 +256,6 @@ class Lab:
         for (space,) in self.sql("SELECT id FROM spaces"):
             self.do(action="close", space=space, confirmed=True)
 
-    def once(self):
-        """No request was made twice since this was last asked. Another run
-        of the same goal asks the same, so ask after each."""
-        asked = self.sent()[self.seen :]
-        self.seen += len(asked)
-        assert len(asked) == len(set(asked)), "a request was sent twice"
-
 
 def verified(item):
     assert item["state"] == "done" and item["outcome"] == "verified", item
@@ -274,13 +278,11 @@ def crash(home, name, work, step=1, shards=4):
                 number = next(numbers)
             lab.commit(f"Round {number}")
             lab.sql("UPDATE repeats SET due=1")
-            before = len(lab.sent())
             syncs.unlink(missing_ok=True)
             code = lab.attend(FAULT_SYNCS=syncs, FAULT_KILL=number)
             if code == 0:
                 ends.append(number)
-                asked = lab.sent()[before:]
-                assert len(asked) == len(set(asked)), "a request was sent twice"
+                lab.once()
                 verified(lab.last())
                 break
             try:
@@ -290,8 +292,7 @@ def crash(home, name, work, step=1, shards=4):
                     if all(i["state"] == "done" for i in lab.items()) and lab.items():
                         break
                 [item] = lab.items()
-                asked = lab.sent()[before:]
-                assert len(asked) == len(set(asked)), "a request was sent twice"
+                lab.once()
                 assert item["state"] == "done", item["note"]
                 if item["outcome"] != "verified":
                     # Only a request that may have left is a reason to wait.
@@ -300,6 +301,7 @@ def crash(home, name, work, step=1, shards=4):
                 lab.whole()
             except AssertionError as e:
                 said.setdefault(str(e)[:200], []).append(number)
+            lab.seen = {c: len(p.read_text().splitlines()) for c in ("claude", "codex") if (p := lab.profile / c / "requests").exists()}
             lab.clear()
 
     with ThreadPoolExecutor(shards) as pool:
