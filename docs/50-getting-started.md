@@ -1,6 +1,6 @@
 # 50 · Getting started
 
-This page takes you from a checkout to a tested change on a branch of your own project. It needs NixOS or Linux with Nix, a Wayland session, unprivileged user namespaces and a systemd user session. macOS and Windows cannot run the checks yet.
+This page takes you from a checkout to a tested change on a branch of your own project. It needs NixOS or Linux with Nix, unprivileged user namespaces and a systemd user session. The window also needs a Wayland session. Every step works [in a terminal](#in-a-terminal) too, also over SSH. macOS and Windows cannot run the checks yet.
 
 ## Install
 
@@ -10,7 +10,7 @@ From a checkout of this repository, add the package to your user profile.
 nix profile add .
 ```
 
-This gives you the **Formation by Alina** menu entry and three commands. `formation-desktop` opens the window. `formation-local` is the headless worker. `formation-claude` connects Claude Code. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
+This gives you the **Formation by Alina** menu entry and these commands. `formation` does every step in a terminal. `formation-desktop` opens the window. `formation-claude` and `formation-codex` sign a subscription client in. `formation-local` is the headless worker behind all of them. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
 
 To try it without installing, run `nix build .` and use the programs in `result/bin`.
 
@@ -23,8 +23,8 @@ Formation does not include a model. It asks one you already have, and only after
 | Route | How to connect it | Cost |
 |---|---|---|
 | Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](../README.md#set-subscription-limits) |
-| Codex | Sign in on the [subscription page](../README.md#ask-multiple-models-live) | The same |
-| Anthropic or OpenAI API | Open **API accounts** in the run window. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
+| Codex | Run `formation-codex login` and sign in | The same |
+| Anthropic or OpenAI API | Open **API accounts** in the run window, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
 
 One route is enough. Two different models are better, because the reviewer must not be the model that wrote the change.
 
@@ -32,11 +32,7 @@ One route is enough. Two different models are better, because the reviewer must 
 
 **Formation by Alina** opens on **Start**. It lists what is ready, what a run still needs and the runs you already have. **F5** reads it again. **Offline example** opens the scripted demonstration, which never touches your work.
 
-The same report is available without a screen.
-
-```sh
-echo '{"v":1,"action":{"action":"ready"}}' | formation-local --workbench
-```
+The same report is available without a screen. Type `formation`.
 
 ## Improve a project
 
@@ -54,17 +50,60 @@ For a larger goal, press **Ctrl+S** before you start. A model proposes a few par
 
 Not sure what to improve? Press **Ctrl+F** and let Formation [find the work itself](49-development-workbench.md#let-formation-find-the-work). It names what it would change and why, and does what you approve, one improvement at a time. It can also do this every night, and [go on by itself](49-development-workbench.md#go-on-after-a-restart-and-repeat) after a restart, if you turn that on.
 
-To leave several runs going, use **Add to queue** and open the queue with **Ctrl+J**. For the headless form of every step, see [the development workbench](49-development-workbench.md). A [voice or glasses session](48-project-controls.md#development-runs) can read a run, stop or resume it, start its proposed parts, put a verified change on a branch, and read or stop the queue.
+To leave several runs going, use **Add to queue** and open the queue with **Ctrl+J**. The same steps are described [in a terminal](#in-a-terminal) below, and as JSON in [the development workbench](49-development-workbench.md#use-it-without-a-display). A [voice or glasses session](48-project-controls.md#development-runs) can read a run, stop or resume it, start its proposed parts, put a verified change on a branch, and read or stop the queue.
+
+## In a terminal
+
+`formation` does the same without a window. Everything here works over SSH. It shows what it is about to do and asks before it sends project text, allows a check, changes your repository or removes something.
+
+```sh
+cd ~/projects/calculator
+formation setup
+```
+
+`setup` checks this computer, connects a model, links the repository and shows the checks it suggests. It skips what is done, so you can run it again. A sign-in prints an address that you can open on another device.
+
+```sh
+formation improve "Refuse a negative amount with a clear error"
+```
+
+Read who answers, who reviews and how many requests the run may make, and type `y`. Each step is shown as it happens. **Ctrl+C** or a lost connection does not stop the run. `formation status --follow` shows it again and `formation stop` ends it.
+
+```sh
+formation show            # the checks, the review and the requests
+formation show --patch    # only the change
+formation deliver         # put it on a new branch
+git merge BRANCH          # the command it prints, when you are satisfied
+```
+
+`formation undo` takes the branch back and keeps the change, as long as nothing was added to the branch and no worktree is on it. What you merged stays merged.
+
+| To do this | Type |
+|---|---|
+| Split a larger goal, read the parts and start them | `formation improve --split 4 "GOAL"`, `formation parts`, `formation parts --start` |
+| Let Formation find the work | `formation shift`, then `formation parts --start` |
+| Leave improvement 2 out of finished work | `formation leave-out 2` |
+| Go on with a run that stopped or waits | `formation resume` |
+| Leave several runs going | `formation improve --queue "GOAL"`, then `formation queue start` |
+| Repeat a shift every night | `formation shift --alone --every day`, then `formation queue background on` |
+| See whether it can be left alone | `formation health` |
+| Choose who answers and reviews | `--answers claude:MODEL --reviews codex` |
+| Read or change checks | `formation checks`, `formation checks --suggest` |
+
+A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified and 5 when it stopped.
+
+If your computer ends every process when you log out, a run ends with it. Use the queue with `formation queue background on` there.
 
 ## If something does not work
 
 | What you see | What to do |
 |---|---|
-| No checks are suggested | The project has no tests that Formation recognizes, or their tool is not installed. Give the checks yourself with [`save_runner`](49-development-workbench.md) |
+| No checks are suggested | The project has no tests that Formation recognizes, or their tool is not installed. Give the checks yourself with `formation checks --file` and a [runner](49-development-workbench.md) |
 | "Some packages are missing" or a check cannot find a package | Fetch the packages with the project's own tool, then use **Copy what it needs** again |
 | Checks fail before any change | Formation tries them first and asks no model until the setup works. Run the same command in the project to see the cause |
 | The runner changed | The project's dependencies or tools moved since you allowed the checks. Suggest and allow them again |
 | A request is reported as uncertain | Formation cannot tell whether the provider received it, and it does not send it again. Check the provider's usage page before you continue |
+| "Formation's saved work is damaged" | `formation health --repair` goes back to the last daily copy and pauses the queue. The damaged file is kept for two weeks, and your projects are not touched |
 | Checks need a systemd user session | Sign in to a normal desktop or `loginctl enable-linger` for a headless account |
 
 ## Upgrades and going back

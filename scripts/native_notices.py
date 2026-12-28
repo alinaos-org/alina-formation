@@ -8,7 +8,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-INDEX = "1be6ee185bbf6d92c8675730f5164883dd9ccb55de9aca8faaa7e3c58e33efec"
+INDEX = "4ab4bb0506fae131a0391bab96d25c69ea7264c66040bba4627d0de6ddb42408"
 
 
 def digest(body):
@@ -98,7 +98,7 @@ def collect(out, review, roots):
                     files.append(item.name)
             entries[key] = (declaration, " ".join(files))
             if not files:
-                gaps[key] = (file.parent, crate["repository"].rstrip("/"))
+                gaps[key] = (file.parent, crate["repository"].rstrip("/").removesuffix(".git"))
     out.mkdir(parents=True, exist_ok=True)
     manifest = out / "licenses.csv"
     with manifest.open("w", newline="") as stream:
@@ -113,5 +113,5 @@ def collect(out, review, roots):
 if __name__ == "__main__":
     inventory = collect(Path(sys.argv[1]), Path(sys.argv[2]), map(Path, sys.argv[3:]))
     # A change in version, license expression or notice coverage needs fresh review.
-    if inventory != "028160641ccd25de92715d0d1b87b3e7cfba225e1258fb4e0a1408ffbf3267c7":
+    if inventory != "e0007708b1f35ecafc945e4407a5a24c3ca91867116e3ceaa621dbed2abb5ed5":
         raise SystemExit(f"Review updated native dependency inventory {inventory}")

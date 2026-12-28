@@ -4,6 +4,45 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## A command line for every step · 2026-12-27
+
+Branch `claude/project-thread-bisuwy`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **`formation` takes a project from setup to a branch in a terminal**, also over SSH. It covers setup, sign-in, improvements, shifts, the queue, following a run, reading a result, leaving one out, delivery and undo. [How](docs/50-getting-started.md#in-a-terminal), [ADR 091](docs/adr/091-command-line.md).
+* **It sends the worker's own requests and adds no rule.** `--json` passes on the worker's events. Help, the manual page and completions for bash, zsh and fish come from the table that drives the parser.
+* **A run outlives its terminal.** Ctrl+C or a lost connection does not end it.
+* **A delivered branch can be taken back.** The worker's new `undeliver` removes it only while it is exactly as Formation made it. The change is kept.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 166, command 17, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for the worker and the command |
+| [`check_cli.py`](scripts/check_cli.py) | Passed on the merged package. Stand-in clients, from setup to a merged branch over SSH, then an interrupt, a cut connection, stop, resume, every refusal of undo, parts, a shift, the queue and JSON |
+| Existing checks this can affect | `native_notices`, `isolation` and `start_ui` passed on the merged package. `workbench`, `cycle`, `shift`, `queue` and `parts` passed on the build before main was merged in, which has the same worker |
+| Completion in zsh and fish | Tried by hand in both on three words. bash is part of the check |
+| Live usage | None. No model was asked |
+
+**Not done.** The full suite did not run for this change. No real model has answered a run started with this command, and nobody has signed in through it with a real account. The SSH connection was real, but it went to the same computer and the check supplied the terminal. The run window has no button for undo yet. It would send `undeliver` with `confirmed`.
+
+## Formation improves its own window · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.com/alinaos-org/alina-formation/pull/13) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation can now build and test its desktop in its own sandbox**, offline. The grant is the `desktop-runner` output of [`flake.nix`](flake.nix).
+* **It found and fixed eight faults there** in 49 minutes with 35 requests. ALINA read all eight, judged them real and took them in. [What it found](docs/49-development-workbench.md#formation-on-its-own-window-live), [record](docs/benchmarks/2026-12-27/live-self-desktop.json).
+* **Seven of its tests were replaced.** They searched the source for words. The [new ones](desktop/gpui/src/runs/window_tests.rs) open the run window without a display, press its keys and answer in place of the worker.
+* **The tests need 45 more open-source crates**, all under MIT or Apache 2.0. They are not part of the program. They are in the source bundle, so their notices were reviewed and added.
+
+| Check | Result |
+|---|---|
+| Rust tests | Desktop 78, 0 failed. The worker did not change |
+| Clippy with warnings denied, rustfmt | Clean for the desktop |
+| Putting back each of the seven faults in the run window | At least one window test failed each time |
+| `verify_phase_two.py`, every group, on the final package | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
+| Live usage | Sonnet 5.6: 27 requests, 2,412,077 input, 39,150 cached and 105,826 output tokens. Haiku 5.5: 8 requests, 111,296, 18,024 and 19,415. Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. A model may still write a test that proves little, and nothing flags it.
+
 ## Formation improves its own code · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.com/alinaos-org/alina-formation/pull/12) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -22,7 +61,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.co
 | Joining neighbouring lines, 3,000 random pairs of changes with a known answer | 1,978 separated, all correctly. The rest were refused |
 | Live usage | Sonnet 5.6: 30 requests, 2,849,844 input, 43,500 cached and 132,891 output tokens. Haiku 5.5: 8 requests, 257,127, 18,024 and 9,805. Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** The desktop's own code has not been through this. Formation's grant for itself covers only the worker.
+**Not done.** The desktop's own code had not been through this yet.
 
 ## Keep most of a batch, and a Node.js library · 2026-12-27
 

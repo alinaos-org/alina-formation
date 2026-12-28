@@ -1206,6 +1206,94 @@ pub(super) fn deliver(
     Ok(made)
 }
 
+/// Remove a delivered branch while it still points at `commit`. False when it
+/// is already gone.
+pub(super) fn undeliver(db: &Connection, id: &str, branch: &str, commit: &str) -> Result<bool> {
+    let space = load(db, id)?;
+    let root: String = db.query_row(
+        "SELECT root FROM links WHERE project=?",
+        [space.project],
+        |r| r.get(0),
+    )?;
+    let root = PathBuf::from(root);
+    let name = format!("refs/heads/{branch}");
+    let read = || -> Result<Option<String>> {
+        let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &name])
+            .source(&root)
+            .env(SOURCE)
+            .status()?;
+        Ok(there.then(|| String::from_utf8_lossy(&at).trim().to_owned()))
+    };
+    match read()? {
+        // An unreadable repository must not look like a missing branch.
+        None => {
+            Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
+                .source(&root)
+                .env(SOURCE)
+                .run()
+                .map_err(|_| "The linked repository could not be read.")?;
+            return Ok(false);
+        }
+        Some(at) if at != commit => {
+            return Err("That branch has moved since Formation made it, so it was left alone. Remove it yourself if you no longer want it.".into());
+        }
+        Some(_) => {}
+    }
+    if in_use(&root.join(".git"), &name)? {
+        return Err(
+            "A worktree is on that branch. Switch it to another branch first. Nothing was removed."
+                .into(),
+        );
+    }
+    // Git compares the old commit as it removes the branch, so one that moves
+    // in between is refused and never lost.
+    Call::new(&["update-ref", "--no-deref", "-d", &name, commit])
+        .source(&root)
+        .adding()
+        .env(SOURCE)
+        .run()
+        .map_err(|_| "Git did not remove that branch. It may have moved or been packed. Nothing was removed. You can use git branch -D.")?;
+    if read()?.is_some() {
+        return Err("The branch is still there. Look at it before you use it.".into());
+    }
+    Ok(true)
+}
+
+/// Whether the checkout or one of its worktrees is on a branch, or is in the
+/// middle of rebasing it.
+fn in_use(git: &Path, name: &str) -> Result<bool> {
+    let mut places = vec![git.to_path_buf()];
+    match std::fs::read_dir(git.join("worktrees")) {
+        Ok(all) => {
+            for entry in all {
+                places.push(entry?.path());
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    for place in places {
+        for file in ["HEAD", "rebase-merge/head-name", "rebase-apply/head-name"] {
+            match std::fs::read(place.join(file)) {
+                Ok(text) => {
+                    let text = String::from_utf8_lossy(&text);
+                    let text = text.trim();
+                    if text.strip_prefix("ref:").map_or(text, str::trim) == name {
+                        return Ok(true);
+                    }
+                }
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                    ) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+    }
+    Ok(false)
+}
+
 pub(super) fn files(db: &Connection, id: &str, folder: String, page: u32) -> Result<View> {
     valid_folder(&folder)?;
     let dir = dir(id)?;
