@@ -22,6 +22,8 @@ formation-claude connect # sign in Claude Code for Formation
 formation-desktop
 ```
 
+Without a display, or over SSH, use the `formation` command. `formation setup` gets a repository ready, `formation improve "GOAL"` makes one tested change and `formation deliver` puts it on a branch. See [the terminal guide](docs/50-getting-started.md#in-a-terminal).
+
 The window opens on **Start**, which shows what is ready and what a run still needs. The menu entry **Formation by Alina** opens the same page. Launchers with action support also offer the development runs, **Local chats**, **Develop with a team**, **Private project controls**, **Compare subscriptions**, **Personal assistants** and **Offline example**. The scripted demonstration opens only when you ask for it, or with `formation-desktop --demo`.
 
 **Upgrading?** Close earlier Formation windows first. Before this build changes the format of your library it [keeps a private copy](docs/50-getting-started.md#upgrades-and-going-back). An older build cannot open an upgraded library.
@@ -53,7 +55,7 @@ See the [command list, permissions, keyboard controls and integration guide](doc
 
 ## Develop a project inside Formation
 
-Link a project to a repository, describe an improvement and let Formation take it to a verified patch in a private copy. Formation freezes how success is measured, builds and tests each proposal with no network under limits you grant, rolls back what fails and keeps the evidence. A verified change goes on a new local branch only after you confirm. Your files and other branches stay as they are. A larger goal can be [split into several runs](docs/49-development-workbench.md#split-a-larger-goal), once you approve the parts. Formation can also [find the work itself](docs/49-development-workbench.md#let-formation-find-the-work), within limits you set, and [repeat that every night](docs/49-development-workbench.md#go-on-after-a-restart-and-repeat). Open the window with `formation-desktop --runs`, or drive the same steps with one JSON line each through `formation-local --workbench`.
+Link a project to a repository, describe an improvement and let Formation take it to a verified patch in a private copy. Formation freezes how success is measured, builds and tests each proposal with no network under limits you grant, rolls back what fails and keeps the evidence. A verified change goes on a new local branch only after you confirm. Your files and other branches stay as they are. A larger goal can be [split into several runs](docs/49-development-workbench.md#split-a-larger-goal), once you approve the parts. Formation can also [find the work itself](docs/49-development-workbench.md#let-formation-find-the-work), within limits you set, and [repeat that every night](docs/49-development-workbench.md#go-on-after-a-restart-and-repeat). Open the window with `formation-desktop --runs`, use [`formation` in a terminal](docs/50-getting-started.md#in-a-terminal), or send the same steps as JSON to `formation-local --workbench`.
 
 See [how a run works, the keys, the headless actions and the limits](docs/49-development-workbench.md). This preview needs Linux with a systemd user manager. A run can ask one of your subscription clients for its proposals, inside a cap you set, and only after you confirm what will be sent. Twenty-two of the first twenty-five [live runs](docs/49-development-workbench.md#live-trials) reached a verified change. Most were small tasks, so this is not a rate to rely on. You can also turn on an Anthropic or OpenAI API account with a monthly ceiling, and queue runs across projects. Voice and glasses sessions can read a run, stop or resume it, start its proposed parts, put its verified change on a branch, read or stop the queue, and start work you saved to repeat.
 
@@ -345,13 +347,13 @@ Choose **Compare externally** below a local answer. **Copy question** copies onl
 For an optional **Codex** import on Linux, run the installed CLI from a terminal outside the offline helper. The [profile helper](scripts/codex_profile.sh) uses a dedicated personal Codex home at `$XDG_DATA_HOME/formation/codex` (default `~/.local/share/formation/codex`). It configures file-based credential storage managed by Codex. Keep that directory private and out of exports. Never copy sign-in files between clients.
 
 ```sh
-./scripts/codex_profile.sh login
-./scripts/codex_profile.sh status
+formation-codex login
+formation-codex status
 ```
 
 In a normal networked launch (`nix run . -- --local`), use **Limits → Check Codex online**. The installed client checks ChatGPT sign-in and quota. Formation sends no question and saves no account details in the chat database. The offline model helper blocks this connection. An available quota cannot guarantee that the next turn will stay within included usage.
 
-To submit a question yourself, run `./scripts/codex_profile.sh open`.
+To submit a question yourself, run `formation-codex open`.
 
 The native client is interactive. Check **/status** first. A submitted question can use credits after included usage runs out. Ask exactly the copied question once, without tools, get the thread UUID from **/status**, then exit the client. Choose **Codex · read thread** in Formation and enter that ID. The reader requires `codex`, `timeout`, `unshare` and Linux user namespaces. It reads the saved answer offline. Formation never submits the remote question or falls back to API billing. See [provider limits and verification](docs/10-model-provider-integrations.md#subscription-import-trial).
 
@@ -497,6 +499,7 @@ nix run .#electron -- --smoke
 nix develop
 cargo test --locked
 cargo test --locked --manifest-path local/Cargo.toml
+cargo test --locked --manifest-path cli/Cargo.toml
 cargo test --locked --offline --manifest-path local/Cargo.toml benchmark::workload -- --nocapture
 mkdir -p target
 python3 -B scripts/benchmark_routing.py > target/routing.json
