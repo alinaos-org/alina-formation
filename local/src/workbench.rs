@@ -15,6 +15,7 @@ mod choose;
 mod consult;
 mod cycle;
 mod gitbox;
+mod health;
 mod notice;
 mod outside;
 #[cfg(test)]
@@ -36,6 +37,7 @@ mod space;
 #[cfg(test)]
 mod space_tests;
 mod spoken;
+mod steady;
 mod suggest;
 mod system;
 #[cfg(test)]
@@ -211,6 +213,8 @@ const MIGRATIONS: &[&str] = &[
     PRAGMA user_version=11;",
 ];
 
+const NEWER: &str = "This workbench ledger was written by a newer Formation.";
+
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -231,6 +235,9 @@ fn base() -> Result<PathBuf> {
 
 fn ledger() -> Result<Connection> {
     let root = base()?;
+    if health::lost(&root) {
+        return Err(health::EMPTY.into());
+    }
     let path = root.join("workbench.sqlite3");
     let meta = File::options()
         .read(true)
@@ -259,7 +266,7 @@ fn migrate(db: &mut Connection) -> Result<()> {
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if !(0..=MIGRATIONS.len() as i64).contains(&version) {
-        return Err("This workbench ledger was written by a newer Formation.".into());
+        return Err(NEWER.into());
     }
     for sql in &MIGRATIONS[version as usize..] {
         tx.execute_batch(sql)?;
@@ -972,6 +979,22 @@ fn say(view: &View) -> String {
             Some(next) => format!("Next step. {next}"),
             None => "Everything a run needs is in place.".into(),
         },
+        View::Health { needs, well } => {
+            let mut open = needs.iter().filter(|n| !n.done);
+            match (open.next(), open.count()) {
+                _ if *well => "Formation is well. Nothing needs you.".into(),
+                (Some(first), 0) => {
+                    format!("One thing needs you. {}. {}", first.title, first.detail)
+                }
+                (Some(first), more) => format!(
+                    "{} things need you. First, {}. {}",
+                    more + 1,
+                    first.title.to_lowercase(),
+                    first.detail
+                ),
+                (None, _) => "Formation is well. Nothing needs you.".into(),
+            }
+        }
         View::Accounts { accounts, .. } => accounts
             .iter()
             .map(|a| {
@@ -1064,6 +1087,14 @@ fn target(action: &Action) -> Option<(&str, bool)> {
 
 /// `emit` receives progress and stage events while the action works.
 pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
+    steady::begin();
+    match action {
+        // These work, or say why not, when the ledger cannot be read.
+        Action::Health => return health::report(),
+        Action::Mend { confirmed } => return health::mend(confirmed),
+        Action::Attend => return health::attend(emit),
+        _ => {}
+    }
     let mut db = ledger()?;
     if let Some((space, quiet)) = target(&action)
         && !runner::settle(&db, space)?
@@ -1268,19 +1299,21 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             confirmed,
         } => {
             spoken::start(&mut db, project, goal.trim(), &seen, confirmed)?;
-            queue::attend(&mut db, emit)
+            queue::attend(&mut db, false, emit)
         }
         Action::RepeatNow { repeat, confirmed } => {
             repeat::once(&mut db, repeat, confirmed)?;
-            queue::attend(&mut db, emit)
+            queue::attend(&mut db, false, emit)
         }
         Action::EndRepeat { repeat } => repeat::end(&db, repeat),
         Action::SetBackground { on } => {
             background::set(on)?;
+            if !on {
+                health::forget();
+            }
             queue::list(&db)
         }
         Action::SetNotice { on } => queue::tell(&db, on),
-        Action::Attend => queue::attend(&mut db, emit),
         Action::Accounts => meter::accounts(),
         Action::Scorecard { project } => {
             project_name(project)?;
@@ -1318,6 +1351,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 &advisor,
                 reviewer.as_ref(),
                 rounds,
+                &mut || true,
                 emit,
             )?),
         }),
@@ -1420,6 +1454,9 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         }
         Action::Projects => projects(&db),
         Action::Ready => ready::ready(&db),
+        Action::Health | Action::Mend { .. } | Action::Attend => {
+            Err("That is answered without the ledger.".into())
+        }
     }
 }
 
@@ -1515,7 +1552,7 @@ pub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> 
         None => db
             .query_row(
                 "SELECT id FROM runs WHERE project=? AND whole IS NULL
-                 ORDER BY state IN ('working','waiting','stopped') DESC,updated DESC,id LIMIT 1",
+                 ORDER BY state IN ('working','waiting','stopped') DESC,updated DESC,rowid DESC LIMIT 1",
                 [project],
                 |r| r.get(0),
             )
@@ -1567,6 +1604,8 @@ pub(crate) struct QueueGlance {
     pub own_repeats: usize,
     /// This project's verified changes that are not on a branch.
     pub own_finished: usize,
+    /// Things in Formation's health report that need its owner.
+    pub wants: usize,
 }
 
 pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {

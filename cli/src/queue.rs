@@ -411,3 +411,33 @@ fn watch(term: &Term, mut now: Now) -> Res<u8> {
     term.view(&now.say.clone(), now.view);
     Ok(0)
 }
+
+/// Whether Formation can be left alone, and the way back from damaged work.
+pub fn health(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let action = if ctx.line.has("repair") {
+        term.confirm(
+            "Go back to the last copy of the saved work? Work since then is not in it, and the queue is paused.",
+        )?;
+        Action::Mend { confirmed: true }
+    } else {
+        Action::Health
+    };
+    let (say, view) = worker::ask(action)?;
+    let View::Health { needs, well } = &view else {
+        return project::unexpected();
+    };
+    for need in needs {
+        term.mark(
+            if need.done { "✓" } else { "!" },
+            &format!("{}. {}", need.title, need.detail),
+        );
+        if !need.done && !need.command.is_empty() {
+            term.next("Settle it with", &need.command);
+        }
+    }
+    let code = if *well { 0 } else { 3 };
+    term.line(&say);
+    term.view(&say, view);
+    Ok(code)
+}

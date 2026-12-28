@@ -32,7 +32,7 @@ A reply is a proposal. Formation decides nothing on its word.
 
 ### Leave out tests that already fail
 
-One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test` and `go test` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
+One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test`, `go test` and `ctest` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
 
 Formation then no longer sees what a change does to those tests. If more than 40 fail, it says the setup may be wrong and proposes nothing. It cannot do this for other test tools yet.
 
@@ -253,7 +253,7 @@ A waiting run shows one request. `consult` sends that request to Codex, Claude C
 | What leaves the computer | The request and the project text it carries: file names, the excerpts you or a model chose, check output, or the patch. Nothing else |
 | Your limits come first | Each request passes the same subscription settings, daily limits and included-usage check as a blind review. A paused or limited client is not asked |
 | A cap for each run | The run's `consults` policy sets how many requests it may send in total. The default is 12 and 0 keeps models out |
-| Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one |
+| Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one. Only when the queue tries again by itself is a request that never left given back |
 | One answer or nothing | The reply must be one JSON answer. Text around it, a second answer or an unknown field refuses the whole reply |
 | Never repeated | A request that did not move the run is not sent again. `rounds` only continues after progress |
 | Says why the last reply was lost | When a reply was cut off at the output limit, or was not one JSON answer, the next request for the same thing says so |
@@ -333,6 +333,43 @@ What the runs changed:
 While these were checked, one recovery check failed under load. A Git command killed together with its worker could leave a lock file in the private copy, and that run could then never resume. Formation now clears such a file, and [`check_cycle.py`](../scripts/check_cycle.py) covers it.
 
 Read this with care too. Three libraries are few, ALINA chose them and wrote the goals and hidden tests, and all are well known, so the models may have seen their code in training. A check that already fails, such as lint here, protects nothing: new lint faults in a change were not noticed in these runs. Formation has [shown them since](#how-a-run-works).
+
+### More real projects
+
+On 2026-12-28 Formation was tried on 15 more published projects that this computer already had. First without a model: [`try_projects.py`](../scripts/try_projects.py) lets Formation suggest the checks, bring in the outside packages and run everything on the untouched code. **The tests of 10 of the 15 can be used, 2 of those after Formation left out tests that already fail. 5 can not.** The [record](benchmarks/2026-12-28/projects-tried.json) has every check and its output.
+
+| Project | Files | Result |
+|---|---:|---|
+| direnv, Go with a vendor folder | 533 | Tests pass in 32 seconds, vet too |
+| vte, Rust | 25 | Tests pass. Lint and format already fail |
+| crossbeam-channel, Rust | 40 | Tests pass in 118 seconds, format too. Lint already fails |
+| harfrust, Rust | 78 | Tests pass in 73 seconds, format too. Lint already fails |
+| lyon_geom, Rust | 11 | Tests pass. Lint and format already fail |
+| bitstream-io, Rust | 23 | Tests pass, format too. Lint already fails |
+| brlaser, C++ with CMake | 29 | Tests pass in 22 seconds |
+| zlib, C with CMake | 253 | Tests pass in 6 seconds |
+| pdfplumber, Python with pandas, Pillow and pypdfium2 | 151 | 166 tests pass and 7 fail, 6 of them for want of Ghostscript. Formation leaves the 7 out |
+| geopandas, Python with pandas, Shapely, pyproj and pyogrio | 398 | 2,096 tests pass and 3 need the network. Formation leaves the 3 out |
+| brotli, Rust, 243,000 lines | 80 | **No.** The published package lacks the test data its tests are built with |
+| avoid-ai-writing, Node.js | 746 | **No.** 30 of 37 test files pass. 6 ask Git about the project's history, which a check does not have. Formation cannot leave out Node.js tests |
+| pyiceberg, Python with pyarrow | 283 | **No.** 34 test files need packages that were not here, and others need running services |
+| fastmcp, Python | 1,281 | **No.** 15 test files need packages that were not here |
+| kitty, Go, C and Python | 3,171 | **No.** Its Go code is partly written by its own build, which Formation does not run |
+
+What the trials changed is in [ADR 093](adr/093-real-projects.md): Nix shells read without a network, Go vendor folders, Python environments and source found in more places, version files that a build writes, C and C++ with CMake, and small programs such as `git` and `sed`.
+
+Then Claude Sonnet 5.6 looked for work in four of them, as [shifts](#shifts-live), and Claude Haiku 5.5 reviewed. The goal only said to fix real faults that a test can show. **All four ended verified, with five faults found and fixed.** Outside Formation, the new tests failed without each change and passed with it. The [record](benchmarks/2026-12-28/live-real-projects.json) has every request, journal and patch.
+
+| Project | Fault it found and fixed | Effort |
+|---|---|---|
+| pdfplumber | Bytes that are not UTF-8 became empty in exported data. Annotations on a cropped page had the wrong coordinates | 10 requests, 293 seconds |
+| geopandas | `set_geometry` with a `crs` changed the coordinate system of the table it was called on | 7 requests, 328 seconds |
+| direnv | Asking for version 1.4 could pick 1.40 | 6 requests, 128 seconds |
+| brlaser | A line of exactly the widest accepted size stopped the program | 6 requests, 119 seconds |
+
+These are improvements nobody at those projects has seen or asked for, and nothing was sent to them. The first try on brlaser asked no model, because a Nix cleanup had removed its development shell and its check no longer passed.
+
+Read this with care. ALINA chose the projects from what was already here, and prepared some of them: it made commits of published packages, put together the Python environments, and gave brlaser a development shell. Someone with a fresh checkout has to fetch the packages first. None of the three largest projects, brotli, fastmcp and kitty, could be used. Lint failures come from a newer Clippy than the projects use. No Java project was tried.
 
 ### Checks outside the criteria, live
 
@@ -525,6 +562,49 @@ Add several improvements, in one project or many, then start the queue once. [AD
 
 `at` counts minutes after midnight. End a repeat with `end_repeat` and its number. [ADR 084](adr/084-going-on-alone.md) records the rules.
 
+### Leave it alone for a week
+
+Ask for its health at any time with `formation health`, or with the request below. Every line says how one thing is, and one that is not done says what to do. The command ends with exit code 3 when something needs you.
+
+```json
+{"v": 1, "action": {"action": "health"}}
+```
+
+| Line | What it looks at |
+|---|---|
+| Saved work | Whether the ledger is sound, and how old its copy is |
+| Going on by itself | Whether the timer is on, when it last looked and why it failed |
+| Queue | What waits, what holds it up and how many entries need you |
+| Repeated work | Whether each repeat could start on time |
+| Last seven days | How many runs ended with a verified change, and how many without |
+| Disk space | How much is free |
+| An API account | Only when it is paused or near its ceiling |
+
+What happens when something fails while nobody looks:
+
+| What happens | What Formation does |
+|---|---|
+| Its worker is lost, for example in a restart | It goes on within 15 minutes. Only a request that was on its way is left to you, because it may have been counted. A shift leaves that improvement out and goes on |
+| The disk has too little room, or the network is gone | The run waits where it is and says so. No request is sent |
+| A request cannot leave, for example because a client is being updated | Formation gives it back to the run's limit and tries again after 15 minutes, then less and less often, up to every 6 hours |
+| The computer sleeps | Work that was due starts after it wakes. The sleep does not use up the time of a shift |
+| The clock is wrong for a while | Repeats go on at their time once it is right |
+| Formation is upgraded during a run | The run ends as it began, and the new version takes the rest |
+| The system is upgraded and its service manager starts again | A check that got no sandbox in that moment has not run. It waits up to 15 seconds in all and is tried again |
+| Formation's saved work is damaged | Nothing starts. After an hour you get one notice, if notices are on. The health report offers the last daily copy |
+
+To go back to that copy, use `formation health --repair` or send the request below. It keeps the damaged file for two weeks, pauses the queue and stops every open run. Work since the copy is not in it. Turning off going on by itself deletes the copy.
+
+```json
+{"v": 1, "action": {"action": "mend", "confirmed": true}}
+```
+
+[ADR 095](adr/095-left-alone-for-a-week.md) records the rules.
+
+**What was tried.** [`check_week.py`](../scripts/check_week.py) moves the worker's clock through eight days in minutes, with synthetic clients. It ends the worker after each durable write of a run and of a shift, and after each it checks that the work was finished or left to its owner and that no request was sent twice. It also fills the disk, puts the computer to sleep, sets the clock wrong, cuts the network, replaces the program and damages the files.
+
+**What it found.** The weak places were found by reading the code while writing it, so it did not show them failing in the earlier version. Running it found one fault in the new code: with a full disk, a worker did not stop after its last run ended. One more case came from a real system upgrade on the owner's computer, which most likely took the service manager away for a moment and stopped a queued run in another check. No real week has passed yet.
+
 ### Start a new goal from a private session
 
 ![The queue with new goals from voice and glasses turned on](previews/native-runs-spoken.png)
@@ -611,7 +691,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Programs | Whole Nix store paths only. No network, credentials, host home or user namespaces inside a check |
 | Ceilings | Time, memory, processes, processors and output are enforced as the check runs. Disk is polled about twice a second at apparent size |
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
-| Outside packages | Rust, Go, Python and Node.js packages already on this computer. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
+| Outside packages | Rust, Go, Python and Node.js packages already on this computer. C and C++ projects with CMake get libraries only from their own Nix development shell, which you have to enter once first. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
 | Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
 | Checks outside the criteria | Compared line by line on the last 64 KiB of output, only when the run tried the checks first. A line that changed for another reason also counts as new, and a fault that differs only in a number does not |
@@ -624,6 +704,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
 | Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
+| Weeks alone | Simulated only. The health report and the repair have no page in the window yet |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
 | Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
 
@@ -641,12 +722,14 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_choose.py`](../scripts/check_choose.py) | An automatic choice with synthetic clients and a synthetic provider: lists of models, one choice and reason for each request, fixed models, a refusing client, no bill unless a paid route is named, a poor reply, a lost worker, a shift and the queue |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
+| [`check_week.py`](../scripts/check_week.py) | A simulated week with a clock it moves: eight nights, a worker ended after its durable writes, a full disk, sleep, a wrong clock, a lost network, an upgrade during a run, damaged files and the health report |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
 | [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
-| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, a Rust library without a lock file, a Go project with a vendor folder and a C project with CMake, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
 | [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |
@@ -672,6 +755,8 @@ The replies are simulated. Everything Formation measured is live. The record sta
 * Checks: [`runner.rs`](../local/src/workbench/runner.rs)
 * Runs: [`cycle.rs`](../local/src/workbench/cycle.rs)
 * Parts of a larger goal: [`parts.rs`](../local/src/workbench/parts.rs)
+* Queue, repeats and timer: [`queue.rs`](../local/src/workbench/queue.rs), [`repeat.rs`](../local/src/workbench/repeat.rs) and [`background.rs`](../local/src/workbench/background.rs)
+* Health report, daily copy and repair: [`health.rs`](../local/src/workbench/health.rs)
 * Model replies: [`consult.rs`](../local/src/workbench/consult.rs)
 * Session controls: [`runs.rs`](../local/src/interaction/runs.rs)
 * Run window: [`runs/mod.rs`](../desktop/gpui/src/runs/mod.rs) and [`runs/view.rs`](../desktop/gpui/src/runs/view.rs)

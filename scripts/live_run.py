@@ -335,6 +335,8 @@ def live(home, options):
     with sqlite3.connect(library) as db:
         starts = dict(db.execute("SELECT origin,sum(starts) FROM native_usage GROUP BY origin"))
         blocked = [row[0] for row in db.execute("SELECT origin FROM native_limits WHERE blocked=1")]
+    if "exchanges" not in bundle:
+        raise SystemExit(f"The run ended before any model was asked. {ended}")
     record = {
         "schema": "formation.live-run/1",
         "label": "live",

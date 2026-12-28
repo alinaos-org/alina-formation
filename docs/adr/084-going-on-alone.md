@@ -4,6 +4,8 @@
 
 This changes two consequences of [ADR 079](079-run-queue.md): the queue lasted only as long as its worker, and nothing started unless the owner was there. That record named this as a reason to reconsider.
 
+[ADR 095](095-left-alone-for-a-week.md) adds what holds when nobody looks for a week.
+
 ## Decision
 
 * **A start is written down.** Starting the queue records that it is open until it is empty, paused or stopped. A worker that is lost, for example in a restart, leaves it open.

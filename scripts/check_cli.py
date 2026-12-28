@@ -408,6 +408,12 @@ def test(home):
     for item in last("queue")["items"]:
         last("queue", "remove", str(item["id"]))
 
+    # ---- One report says whether it can be left alone, and changes nothing.
+    report = views("health")[-1]["view"]
+    assert report["well"] and "Saved work" in formation("health"), report
+    assert "Nothing was done. Add --yes" in formation("health", "--repair", code=2)
+    assert "nothing to repair" in formation("health", "--repair", "--yes", code=1)
+
     # ---- Completion and the manual page.
     runs = formation("--words", "runs").split()
     assert lost in runs and formation("--words", "projects") == "calculator\n"

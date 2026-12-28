@@ -822,6 +822,7 @@ fn drive(run: &str, trip: &str) -> Result<()> {
             &advisor,
             came.reviewer.as_ref(),
             left.min(most),
+            &mut || true,
             &mut |_| {},
         )?;
         Ok(())

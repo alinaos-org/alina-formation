@@ -400,6 +400,29 @@ def test(home, port):
     assert entry["outcome"] == "verified", entry
     assert all(e["chosen"] for e in exchanges({"id": entry["run"]})), entry
 
+    # ---- When no route can be asked at night, the work waits and Formation
+    # tries again later, less and less often.
+    def night(minutes):
+        with sqlite3.connect(profile / "workbench.sqlite3", timeout=20) as db:
+            db.execute("UPDATE queue SET cleared=1 WHERE state='queued'")
+            db.execute("UPDATE runs SET updated=updated-? WHERE id=(SELECT run FROM queue ORDER BY id DESC LIMIT 1)", [minutes * 60])
+        return max(ask(env, action="attend")["items"], key=lambda i: i["id"])
+
+    ask(env, action="enqueue", project=project, goal=GOAL, policy={"consults": 6}, advisor=AUTO, reviewer=AUTO)
+    for sign in signs.values():
+        sign.rename(sign.with_suffix(".away"))
+    before = len(asked())
+    entry = night(0)
+    assert entry["state"] == "queued" and "again in about 15 minutes" in entry["note"], entry
+    steps = len(journal({"id": entry["run"]}))
+    assert night(10)["state"] == "queued" and len(journal({"id": entry["run"]})) == steps
+    entry = night(10)
+    assert "again in about 30 minutes" in entry["note"] and len(asked()) == before, entry
+    for sign in signs.values():
+        sign.with_suffix(".away").rename(sign)
+    entry = night(40)
+    assert entry["outcome"] == "verified", entry
+
     # ---- Nothing of the owner's is in what a client or the record was given.
     assert len(Provider.seen) == 1 and git(source, "status", "--porcelain") == ""
     with sqlite3.connect(profile / "workbench.sqlite3") as db:
