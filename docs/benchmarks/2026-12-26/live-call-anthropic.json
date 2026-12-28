@@ -4,7 +4,7 @@
   "date_local": "2026-12-26",
   "worker": "pii6512jk86nyg4yfrpzi11cxvirkgy5-formation-local-0.1.0",
   "runner_digest": "c0865072879aec7ecc012fcb5633d179d253d53b7ea8510bcd4ba7edab41e617",
-  "base_commit": "c6d23f352819f0339a49cdc07c6b81fea5c1050c",
+  "base_commit": "1e1b29e0e0db27674f115a018e95bf2730ca552b",
   "goal": "Warn before an API account runs out. The sentence that `formation-local --workbench` speaks for the `accounts` action gives each account's use, but nothing draws attention to an account that is nearly at its monthly ceiling. When an account is on and its settled plus held amount is at least 80 percent of its monthly ceiling, add one short plain sentence that names the account and says it is close to its ceiling. Add nothing for an account that is off, has a zero ceiling or is below 80 percent. Do not change any amount, any limit or any other sentence. Cover the boundary with tests.",
   "state": "waiting",
   "stage": "criteria",
@@ -74,7 +74,7 @@
     {
       "seq": 2,
       "stage": "inspect",
-      "summary": "Opened a private copy of commit c6d23f352819 with 801 files. The owner's runner grants 3 checks.",
+      "summary": "Opened a private copy of commit 1e1b29e0e0db with 801 files. The owner's runner grants 3 checks.",
       "at": 1798274154
     },
     {

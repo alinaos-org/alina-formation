@@ -8,7 +8,7 @@
     "reviewer": "claude-haiku-5-5"
   },
   "notes": [
-    "Formation worked on its own desktop window at commit e7dbce4, with the grant in the desktop-runner output of flake.nix. The goal said where to look and what counts as a fault, and named none.",
+    "Formation worked on its own desktop window at commit 1ef29a0, with the grant in the desktop-runner output of flake.nix. The goal said where to look and what counts as a fault, and named none.",
     "ALINA took in all eight changes to the window as they were. Seven of the tests were replaced: they searched the source for words, because the project had no way to test the window without a display. The tests in window_tests.rs open it instead."
   ],
   "judged_by_hand": {
@@ -42,7 +42,7 @@
       "date_local": "2026-12-27",
       "worker": "fpkf0g61nizgcf79bxyy5npwly3y85f0-formation-local-0.1.0",
       "runner_digest": "d9b6ce9f4afbdf14f64af525b3193d4c06ae42a3422eacd80813ec08ba1cd7a0",
-      "base_commit": "e7dbce44a21511481fed417680c2a4b6816e192a",
+      "base_commit": "1ef29a0e1ab33f916ff7b8241d173a9a75e2ee00",
       "goal": "Find and fix real faults in Formation's desktop window, in desktop/gpui/src: cases where it would show something untrue or out of date, lose what the owner typed, act on a different project or run than the one shown, ignore a key it names, leave the keyboard or a screen reader with nothing to act on, or panic. Look first at desktop/gpui/src/runs, then at desktop/gpui/src/controls and desktop/gpui/src/develop. Prefer small, certain faults that a test without a display can show. Leave style alone and add no features.",
       "state": "verified",
       "stage": "prepare",
@@ -3003,7 +3003,7 @@
         {
           "seq": 2,
           "stage": "inspect",
-          "summary": "Opened a private copy of commit e7dbce44a215 with 865 files. The owner's runner grants 3 checks.",
+          "summary": "Opened a private copy of commit 1ef29a0e1ab3 with 865 files. The owner's runner grants 3 checks.",
           "at": 1798419908
         },
         {

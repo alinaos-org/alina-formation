@@ -4,7 +4,7 @@
   "date_local": "2026-12-25",
   "worker": "4mbpksw8r0rjbhwj04w9shahvp4jfjx5-formation-local-0.1.0",
   "runner_digest": "c0865072879aec7ecc012fcb5633d179d253d53b7ea8510bcd4ba7edab41e617",
-  "base_commit": "e1274c9299a1e7ee27bd02678b9d6fcdbc638861",
+  "base_commit": "3865dffd50d4f087e21545b16933abf455c7a7cb",
   "goal": "Include the development workbench in the support summary. `formation-local --support` describes only the conversation library today, so a problem with development runs leaves no trace in it. Add a `workbench` object that says whether the workbench ledger is missing, needs private permissions, is older or newer than this build expects, or is ready. When it is ready, include aggregate counts of linked projects, private copies, saved runners and development runs by state. Read the ledger without creating, migrating or changing it. Names, goals, paths and identifiers must never appear. The existing fields keep their meaning.",
   "state": "verified",
   "stage": "prepare",
@@ -246,7 +246,7 @@
     {
       "seq": 2,
       "stage": "inspect",
-      "summary": "Opened a private copy of commit e1274c9299a1 with 783 files. The owner's runner grants 3 checks.",
+      "summary": "Opened a private copy of commit 3865dffd50d4 with 783 files. The owner's runner grants 3 checks.",
       "at": 1798264690
     },
     {

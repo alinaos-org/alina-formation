@@ -39,7 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # The commit this demonstration improves. Later commits already hold the
 # improvement, so the run is repeatable only from here.
-BASE = "9c698f13b497e402c5a4e47043a3b8f7e4f0214c"
+BASE = "acc256974bd5f7db5e04f18f558ef8b9d87a826f"
 GOAL = (
     "Let a development run say how far along it is. Give every stage its place, "
     "counted from one, and a short spoken form such as stage 7 of 13. "

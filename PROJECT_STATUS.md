@@ -4,6 +4,8 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+**About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
+
 ## A page for the public repository · 2026-12-28
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code. No model was asked.
@@ -16,7 +18,7 @@ Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code. 
 |---|---|
 | Gitleaks over the whole history | No secrets found |
 | Search of the current files for home folder paths, personal email addresses and private network addresses | None found |
-| `start_ui`, `runs_ui`, `shift_ui` on the package built from `2814bd4` | Passed |
+| `start_ui`, `runs_ui`, `shift_ui` on the package built from `9ae2cce` | Passed |
 | `runner` with a correction to the check itself, which still expected ledger 11 | Passed |
 | Other checks | Not run here |
 
@@ -56,8 +58,8 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | `cycle`, `parts`, `shift`, `remote`, `parts_ui` on a debug build | Passed |
 | Live usage, Claude Code subscription | One run and one change to it on a made-up 28-line Python project. 8 requests, 33,759 input and 7,923 output tokens, 52 seconds. Both verified on the first attempt. [Record](docs/benchmarks/2026-12-28/live-revise.json) |
 | API spending | None |
-| Merged as [pull request 30](https://github.com/alinaos-org/alina-formation/pull/30), `c519687` | All five GitHub checks passed |
-| Every check group but the replay evaluation, on the package built from `c519687` | 127 of 127 passed |
+| Merged as pull request 30, `a429bd0` | All five GitHub checks passed |
+| Every check group but the replay evaluation, on the package built from `a429bd0` | 127 of 127 passed |
 | Owner's installed version | Updated to that package |
 
 **Not done.** One small project does not show how often such a change succeeds.
@@ -319,7 +321,7 @@ Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code o
 
 ## Install it anywhere, and a first release ready to publish · 2026-12-27
 
-Branch `claude/project-thread-nupt9r`, [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14). ALINA did this work through Claude Code. **Nothing is published and the repository is still private.** Both are the owner's step.
+Branch `claude/project-thread-nupt9r`, pull request 14. ALINA did this work through Claude Code. **Nothing is published and the repository is still private.** Both are the owner's step.
 
 * **There is a download for ordinary Linux.** It runs on glibc 2.35 or newer, installs without root, and upgrades and removes itself. It brings its own Git, Bubblewrap and `unshare`. [Install](docs/51-install.md), [ADR 090](docs/adr/090-distribution.md).
 * **NixOS and Home Manager have a module,** `programs.formation.enable`.
@@ -372,7 +374,7 @@ Branch `claude/project-thread-bisuwy`. ALINA did this work through Claude Code o
 
 ## Formation improves its own window · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.com/alinaos-org/alina-formation/pull/13) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 13 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **Formation can now build and test its desktop in its own sandbox**, offline. The grant is the `desktop-runner` output of [`flake.nix`](flake.nix).
 * **It found and fixed eight faults there** in 49 minutes with 35 requests. ALINA read all eight, judged them real and took them in. [What it found](docs/49-development-workbench.md#formation-on-its-own-window-live), [record](docs/benchmarks/2026-12-27/live-self-desktop.json).
@@ -387,14 +389,14 @@ Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.co
 | The rule for tests that search the code, on the 59 sets of tests in the recorded live runs | The seven bad ones named, and nothing else |
 | Putting back each of the seven faults in the run window | At least one window test failed each time |
 | `verify_phase_two.py`, every group, on the window fixes. The rule for tests came after, with `check_cycle.py`, `check_parts.py`, `check_consult.py`, `check_shift.py` and `check_controls.py --runs` run again | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
-| `verify_phase_two.py`, every group but `replay`, on the rule for tests together with [the command line](https://github.com/alinaos-org/alina-formation/pull/16) | 119 passed, 0 failed. `evaluation`, the one check of the `replay` group, was not run. The installer from [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14) was not in that package |
+| `verify_phase_two.py`, every group but `replay`, on the rule for tests together with the command line | 119 passed, 0 failed. `evaluation`, the one check of the `replay` group, was not run. The installer from pull request 14 was not in that package |
 | Live usage | Sonnet 5.6: 27 requests, 2,412,077 input, 39,150 cached and 105,826 output tokens. Haiku 5.5: 8 requests, 111,296, 18,024 and 19,415. Included in the subscription, with usage credits off. No API call was made |
 
 **Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. The rule for tests that search the code knows the usual ways to do that and will miss others.
 
 ## Formation improves its own code · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.com/alinaos-org/alina-formation/pull/12) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 12 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **Formation found and fixed eight faults in its own worker** in 35 minutes with 38 requests. ALINA read all eight, judged them real and took them in. Four could leave a run stuck or refuse valid work for good. [What it found](docs/49-development-workbench.md#formation-on-its-own-code-live), [record](docs/benchmarks/2026-12-27/live-self-improvement.json).
 * **Improvements on neighbouring lines can now be separated** when one is left out. Git alone calls that a conflict. [ADR 083](docs/adr/083-shifts.md#leaving-one-out-added-2026-12-27).
@@ -414,7 +416,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.co
 
 ## Keep most of a batch, and a Node.js library · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 11](https://github.com/alinaos-org/alina-formation/pull/11) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 11 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **One improvement can be left out of finished work and the rest kept.** Formation puts the others together again and runs every check. It asks no model, and if the rest does not pass, everything stays as it was. It works in the run window, headless, and from a private voice or glasses session. [How](docs/49-development-workbench.md#leave-one-improvement-out), [rules](docs/adr/083-shifts.md#leaving-one-out-added-2026-12-27).
 * **Formation made four improvements to ipaddr.js,** a JavaScript library, in under 4 minutes with 18 requests. ALINA judged all four right. [What it found](docs/49-development-workbench.md#shifts-live), [record](docs/benchmarks/2026-12-27/live-node-library.json).
@@ -433,7 +435,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 11](https://github.co
 
 ## A real Python library, and what it showed · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 10](https://github.com/alinaos-org/alina-formation/pull/10) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 10 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **Formation found and fixed three real faults in cyclopts,** a library of about 27,000 lines, with no hint. It took 8 minutes and 14 requests. [What it found](docs/49-development-workbench.md#shifts-live), [record](docs/benchmarks/2026-12-27/live-python-library.json).
 * **A result now says when a change rewrites tests that were already there.** One of the three fixes did, and only the reviewer had mentioned it. Opened with the new version, the same trial now says so. [ADR 087](docs/adr/087-tests-that-were-already-there.md).
@@ -453,7 +455,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 10](https://github.co
 
 ## A notice when queued work is done · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 9](https://github.com/alinaos-org/alina-formation/pull/9) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 9 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **One desktop notice when the queue has nothing left to do.** It says how many results are ready, how many runs need the owner and how many ended without a result. It never names a goal or a project. It is off until the owner presses Ctrl+Shift+T in the queue, which shows one at once. [ADR 084](docs/adr/084-going-on-alone.md).
 * **The workbench ledger is now version 9.** An older Formation will not open it.
@@ -470,7 +472,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 9](https://github.com
 
 ## Go through a night's results by voice or glasses · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 8](https://github.com/alinaos-org/alina-formation/pull/8) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 8 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **`Results` lists the finished changes** that are not on a branch, numbered. The numbers stay the same while more work finishes. Until now a session reached only the newest one.
 * **`Read result two` says what one does:** its goal, the model's own description, how many files it touches, the checks before and after, and who accepted it. For work Formation found itself, it reads each improvement.
@@ -489,7 +491,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 8](https://github.com
 
 ## Python projects with compiled packages · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 7](https://github.com/alinaos-org/alina-formation/pull/7) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 7 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **NumPy and packages like it now load in a check.** They expect a few libraries from the system, and Nix has no common place for those. Formation reads which ones they ask for and links them from what the check is already granted. [ADR 086](docs/adr/086-system-libraries-for-python-packages.md).
 * **A library that is missing is named** in the offer, with how to add it.
@@ -506,7 +508,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 7](https://github.com
 
 ## New goals from voice and glasses · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 6](https://github.com/alinaos-org/alina-formation/pull/6) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 6 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **A private session can start a new goal.** The owner allows it for a project on a trusted screen, with the models, the limits and how many goals a day. After that, `Start work on` and a goal is enough. The session reads everything back, and only a confirmation starts it. [How to use it](docs/49-development-workbench.md#start-a-new-goal-from-a-private-session), [ADR 085](docs/adr/085-new-goals-from-a-session.md).
 * **Starting one piece of work ends a stop.** After `Stop the queue`, an empty queue could not be started again from a session or the window. The card says when a start ends a stop.
@@ -525,7 +527,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 6](https://github.com
 
 ## Formation finds the work itself · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com/alinaos-org/alina-formation/pull/5) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+Branch `claude/project-thread-nfcelc`, after pull request 5 was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **A shift needs no goal.** Formation reads a project, names what is most worth improving and does one improvement after another, each with its own test, change and independent review. What does not stand is left out with the reason. It ends when it finds nothing more or reaches a limit the owner set, and leaves one branch with one commit for each improvement. [How to use it](docs/49-development-workbench.md#let-formation-find-the-work) and [ADR 083](docs/adr/083-shifts.md).
 * **Checks that must pass.** The owner can require granted checks by name in any run. In a shift, every check that worked must go on working.
@@ -547,7 +549,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 5](https://github.com
 
 ## Checks outside the criteria · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 4](https://github.com/alinaos-org/alina-formation/pull/4) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+Branch `claude/project-thread-nfcelc`, after pull request 4 was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
 
 * **A run shows when a change may have made another check worse.** The criteria can leave out a granted check, for example one that already fails. Formation now runs it again after the change and shows only what is new. The owner sees it in the window, hears it in the status and finds it in the evidence. The reviewer sees it too. It never decides the result. [ADR 082](docs/adr/082-checks-outside-criteria.md).
 * **This also covers a passing check that the criteria did not name.** Before, a change could break one in an ordinary run and nobody was told.
@@ -567,7 +569,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 4](https://github.com
 
 ## Projects Formation had not seen · 2026-12-27
 
-Branch `claude/project-thread-nfcelc`, after [pull request 3](https://github.com/alinaos-org/alina-formation/pull/3) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+Branch `claude/project-thread-nfcelc`, after pull request 3 was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
 
 Formation worked on three published open-source libraries, copied from this computer's own package caches. All three goals were verified in the end and passed a hidden test. [What happened](docs/49-development-workbench.md#projects-formation-had-not-seen). The runs led to these changes:
 
@@ -592,7 +594,7 @@ The live runs used three builds of the worker, as each fault was corrected. The 
 
 ## Larger goals · 2026-12-26
 
-Branch `claude/project-thread-nfcelc`, after [pull request 2](https://github.com/alinaos-org/alina-formation/pull/2) was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+Branch `claude/project-thread-nfcelc`, after pull request 2 was merged. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
 
 * **A larger goal is done as several runs.** A model proposes up to eight parts. The owner reads, changes and starts them. Each part is tested and reviewed on top of the last, and the whole is checked and reviewed once more. The result is one branch with one commit for each part. [How to use it](docs/49-development-workbench.md#split-a-larger-goal) and [ADR 081](docs/adr/081-split-goals.md).
 * **Every way in.** The window, the headless worker, the queue and a private voice or glasses session can each start the approved parts. No model and no recorded reply can.
@@ -616,7 +618,7 @@ The live runs used a worker built just before the last two small corrections: th
 
 ## Usable end to end · 2026-12-26
 
-Branch `claude/project-thread-nfcelc`, which starts from the merged [pull request 1](https://github.com/alinaos-org/alina-formation/pull/1). ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
+Branch `claude/project-thread-nfcelc`, which starts from the merged pull request 1. ALINA did this work through Claude Code on the owner's Claude subscription. Nothing was released, deployed or installed.
 
 * **The result reaches your project.** A verified change goes on one new local branch after you confirm, from the window, the headless worker or a private voice or glasses session. [ADR 080](docs/adr/080-delivery-and-setup.md).
 * **Real projects work.** Formation suggests checks for Rust, Go, Python and Node.js, and prepares the outside packages this computer already has. Nothing is downloaded.
@@ -644,7 +646,7 @@ Branch `claude/project-thread-nfcelc`, which starts from the merged [pull reques
 
 Branch `development/claude-self-hosting`. Merged into `main` as pull request 1 on 2026-12-26. ALINA did this work through Claude Code on the owner's Claude subscription. The owner authorized live model calls on 2026-12-25.
 
-* **The first live run succeeded.** Formation asked the Claude Code subscription client for every reply of one run on its own repository and reached a verified patch in 387 seconds, on the second of three attempts. The patch is commit `a1a41c3`. ALINA supplied the goal, the granted checks, the limits and the models. This shows that the whole cycle can work once on a modest change. It does not show reliability. See the [record](docs/benchmarks/2026-12-25/live-run-1.json) and [what happened](docs/49-development-workbench.md#the-first-live-run).
+* **The first live run succeeded.** Formation asked the Claude Code subscription client for every reply of one run on its own repository and reached a verified patch in 387 seconds, on the second of three attempts. The patch is commit `1afc6c6`. ALINA supplied the goal, the granted checks, the limits and the models. This shows that the whole cycle can work once on a modest change. It does not show reliability. See the [record](docs/benchmarks/2026-12-25/live-run-1.json) and [what happened](docs/49-development-workbench.md#the-first-live-run).
 * **The run window sets a project up.** It links a repository, grants suggested checks and chooses who answers and who reviews. The headless actions are the same.
 * **API route, off by default.** Separate adapters for Anthropic and OpenAI, a monthly ceiling set by the owner, the most a request can cost reserved before it leaves, and no retry or fallback. [ADR 078](docs/adr/078-metered-api.md).
 * **Suggestions from results.** Formation compares how clients and models did in finished runs and suggests one only on a clear lead with enough runs. It never applies the suggestion.
@@ -676,7 +678,7 @@ API spending so far is $0.011236, computed from the providers' token counts and 
 
 * **Both API routes work.** One small call to each provider was answered and settled on 2026-12-26: [Anthropic](docs/benchmarks/2026-12-26/live-call-anthropic.json), [OpenAI](docs/benchmarks/2026-12-26/live-call-openai.json).
 * **Run 2 stopped and verified nothing.** ALINA had granted it checks built before the TLS dependency was added, so the code could not compile. Two later replies were unusable and Formation asked no more. The [record](docs/benchmarks/2026-12-26/live-run-2-stopped.json) is kept. It cost included usage that checking the grant first would have saved.
-* **Run 3 was reviewed across companies.** With a current grant, Claude proposed and an OpenAI model accepted a warning for accounts near their ceiling. It was verified on the first attempt in 317 seconds. The [record](docs/benchmarks/2026-12-26/live-run-3.json) has the journal and the next commit after `c6d23f3` has the patch. The review was one sentence, so it is weak evidence. The checks decided.
+* **Run 3 was reviewed across companies.** With a current grant, Claude proposed and an OpenAI model accepted a warning for accounts near their ceiling. It was verified on the first attempt in 317 seconds. The [record](docs/benchmarks/2026-12-26/live-run-3.json) has the journal and the next commit after `1e1b29e` has the patch. The review was one sentence, so it is weak evidence. The checks decided.
 
 Every other result below is synthetic.
 
@@ -703,12 +705,12 @@ Every other result below is synthetic.
 
 ## Development workbench · Formation develops a copy of itself · 2026-12-24
 
-Branch `development/claude-self-hosting`. At the owner's request it was pushed to `origin` on 2026-12-25. `main` is unchanged at `9e13b0f`. Nothing was merged, published or deployed. ALINA did this work through Claude Code on the owner's included Claude subscription. Usage credits were off at each check. One Claude subagent on the same plan wrote the session controls, which ALINA reviewed before landing. No other provider, API key, Codex session, paid infrastructure or network model call was used. Every reply inside Formation came from a recorded fixture or a synthetic client.
+Branch `development/claude-self-hosting`. At the owner's request it was pushed to `origin` on 2026-12-25. `main` is unchanged at `c78d0d3`. Nothing was merged, published or deployed. ALINA did this work through Claude Code on the owner's included Claude subscription. Usage credits were off at each check. One Claude subagent on the same plan wrote the session controls, which ALINA reviewed before landing. No other provider, API key, Codex session, paid infrastructure or network model call was used. Every reply inside Formation came from a recorded fixture or a synthetic client.
 
 * **[Development workbench](docs/49-development-workbench.md).** A project links one Git checkout, which Formation only reads. Work happens in private copies with structured, reversible changes. The owner grants named checks, and Formation runs them with no network under enforced time, memory, process, processor, output and disk ceilings. A development run takes a goal through thirteen journaled stages to a preserved patch with evidence. [ADR 077](docs/adr/077-development-workbench.md) records the design and what it revises.
 * **Honest by construction.** Acceptance criteria are frozen before any change. Only the owner's checks can verify a run. An opinion can block a result and never rescue one. A run driven by recorded replies is labelled simulated everywhere, including speech.
 * **Recoverable.** Every transition is written first. A killed worker, a stopped check and a closed window all leave a run that resumes from its last recorded step. A stop reports only what was confirmed.
-* **[Self-development demonstration](docs/benchmarks/2026-12-24/self-development-verification.json).** The packaged worker took one small improvement to its own worker through the whole workflow on a disposable clone in 226 seconds. It measured the original (2 of 3 checks failed, as the criteria required), rolled back a change that failed lint, refused a change that rewrote the frozen test, verified the third attempt and preserved the patch. Its worker was killed during the first build and resumed. That patch is now commit `332d20f`, applied with Git outside Formation.
+* **[Self-development demonstration](docs/benchmarks/2026-12-24/self-development-verification.json).** The packaged worker took one small improvement to its own worker through the whole workflow on a disposable clone in 226 seconds. It measured the original (2 of 3 checks failed, as the criteria required), rolled back a change that failed lint, refused a change that rewrote the frozen test, verified the third attempt and preserved the patch. Its worker was killed during the first build and resumed. That patch is now commit `abd9dc7`, applied with Git outside Formation.
 * **Native run window.** `formation-desktop --runs`, or **Development runs** in Develop, starts, shows, stops, resumes and removes runs by keyboard. It shows the same sentence the headless worker speaks. A run outlives its window.
 * **Model replies, on request.** A waiting run can ask Codex, Claude Code or Gemini for its reply through the subscription client you are signed in to. Each request passes your subscription limits and the included-usage check, counts against a cap for that run and is journaled before it leaves. The reply must be one exact JSON answer and is measured like any typed reply. The proposer cannot review its own change. The window asks with Ctrl G and sends only after Ctrl Shift G. This was checked with synthetic clients only.
 * **Voice and glasses.** The [private sessions](docs/48-project-controls.md#development-runs) read a run's status, request a stop and resume a run after the host confirms the exact run shown. They cannot start a run, answer one or ask a model.
@@ -725,7 +727,7 @@ Branch `development/claude-self-hosting`. At the owner's request it was pushed t
 | `check_consult.py` and `check_controls.py --runs` on the package | Passed |
 | `check_fresh_vm.py` | Passed on the package built just before the window's Stop fix. Not rerun after that one desktop change |
 | `verify_phase_two.py --text-only`, every group, on the package | 111 passed, 0 failed. One earlier attempt, chained after other checks, failed 102 checks at once with no output. The cause was not identified |
-| `demo_self_development.py` | Passed on the packaged worker at `9c698f1`, where the host toolchain then passed 84 tests on a fresh clone with the patch. Passed again with the final worker in 158 seconds |
+| `demo_self_development.py` | Passed on the packaged worker at `acc2569`, where the host toolchain then passed 84 tests on a fresh clone with the patch. Passed again with the final worker in 158 seconds |
 
 **Limits.** Linux with a systemd user manager, unprivileged user namespaces and a Nix store. No runner on macOS or Windows. The sandbox and limits were tested on one NixOS host with no independent security assessment. Reply labels are recorded and not authenticated. A change can still alter build configuration outside the protected paths. Linking a repository and granting a runner are headless. The window was checked on a private Wayland display and not on Hyprland hardware. Model replies were checked with synthetic clients, send project text to the chosen provider and judge independence by client and model name. Sessions act on the most recently updated open run. See the [limits table](docs/49-development-workbench.md#limits).
 
@@ -734,7 +736,7 @@ Branch `development/claude-self-hosting`. At the owner's request it was pushed t
 ## Foundation · Run controls in private sessions · 2026-12-24
 
 * **[Run controls](docs/48-project-controls.md#development-runs).** A voice, glasses or desktop session can ask `Run status`, `Stop the run` and `Resume the run` for the selected project's development run. Status needs read-only access. A stop needs goal access and the owner's confirmation of the presented run, and it reports a request, never an ended run. A resume needs project access and a confirmation bound to the run, state, stage, attempt, step and last update on the card. A run that changed since the card closes the session as stale. A confirmed resume starts one detached `formation-local --workbench` worker with `HOME`, `XDG_DATA_HOME` and `PATH` only and returns without waiting. The [decision revision](docs/adr/076-project-controls.md) lists what the contract grants and what it still does not: starting runs, replies, models, spending and publication.
-* **Changes.** Three intents and one reply in the [session contract](local/interaction.rs), the [run controls](local/src/interaction/runs.rs), a card that carries the goal, state, stage, attempts and check counts, and a read and a stop request in the [workbench](local/src/workbench.rs). The desktop gained status text for the new reply and no screen. No schema, permission level or receipt type changed. The work sits on the development runs branch at `2823c14`.
+* **Changes.** Three intents and one reply in the [session contract](local/interaction.rs), the [run controls](local/src/interaction/runs.rs), a card that carries the goal, state, stage, attempts and check counts, and a read and a stop request in the [workbench](local/src/workbench.rs). The desktop gained status text for the new reply and no screen. No schema, permission level or receipt type changed. The work sits on the development runs branch at `7030d9a`.
 * **Commands and results.** In `local/` with the three `FORMATION_REPO_*` build variables: `cargo build --locked --offline`, `cargo fmt --check` and `cargo clippy --locked --offline --all-targets -- -D warnings` passed, and `cargo test --locked --offline` passed 90 worker tests. `nix develop --offline -c desktop/gpui/build.sh clippy --locked --offline --all-targets -- -D warnings` passed and the same with `test` passed 55 desktop tests. With the debug worker linked as `result/bin/formation-local`, `python3 -B scripts/check_controls.py`, the same with `--measured` inside the offline namespace, `python3 -B scripts/check_controls.py --runs`, `scripts/check_cycle.py result`, `scripts/check_runner.py result` and `scripts/check_workbench.py` passed. The `--runs` part passed in all ten of its runs, eight of them with the final worker. It covers status with the narrowest grant, refusals below each grant, a transcript that changed nothing before the owner confirmed, a stop of a held check from a screenless review, a stale resume and a resume that reached a verified patch after its session closed. Ruff on the two changed scripts and `git diff --check` passed.
 * **Verified after landing.** The package was built and the full suite passed with `controls_runs` in the `runner` group. The fresh guest check passed. A session can also stop a request to a subscription client that is still out. That case has a unit test and no packaged session check.
 * **Limits.** The controls choose the most recently updated open run. A project with several open runs needs the runs window to reach the others. A run waiting for a reply answers `unchanged` to a resume. A stale resume closes the session. Run controls leave no session receipt, so the run's journal is the only record. The resumed worker's descriptor sweep needs `close_range` from Linux 5.11 and refuses to start without it.

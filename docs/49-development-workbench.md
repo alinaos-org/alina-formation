@@ -306,7 +306,7 @@ On 2026-12-25 Formation asked Claude Code for every reply of one run on its own 
 | Change | claude-sonnet-5-6 | 147,072 | 11,487 | Passed every check |
 | Review | claude-haiku-5-5 | 14,312 | 3,333 | Accepted, with two findings |
 
-Formation inspected the code, froze the criteria, applied the change, built and tested it and kept the patch. ALINA supplied the goal, the granted checks, the limits and the choice of models. A fresh clone then passed formatting, lint and tests outside Formation, and the patch is commit `a1a41c3`. The [record](benchmarks/2026-12-25/live-run-1.json) has the journal. Both models come from one provider, so the review was by another model and not by another company.
+Formation inspected the code, froze the criteria, applied the change, built and tested it and kept the patch. ALINA supplied the goal, the granted checks, the limits and the choice of models. A fresh clone then passed formatting, lint and tests outside Formation, and the patch is commit `1afc6c6`. The [record](benchmarks/2026-12-25/live-run-1.json) has the journal. Both models come from one provider, so the review was by another model and not by another company.
 
 ### Later live runs
 

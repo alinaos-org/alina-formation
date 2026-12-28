@@ -6,7 +6,7 @@
   "worker": "iilbc52paynrbjld9l35p31p8x9br7g4-formation-local-0.1.0",
   "runner": "63nbi7wmhic0p88bc5jn4rjhd5sxkmwl-formation-self-runner.json",
   "runner_digest": "c0865072879aec7ecc012fcb5633d179d253d53b7ea8510bcd4ba7edab41e617",
-  "base_commit": "9c698f13b497e402c5a4e47043a3b8f7e4f0214c",
+  "base_commit": "acc256974bd5f7db5e04f18f558ef8b9d87a826f",
   "goal": "Let a development run say how far along it is. Give every stage its place, counted from one, and a short spoken form such as stage 7 of 13. Use it where Formation speaks about a project's latest run.",
   "result": "verified",
   "simulated": {
@@ -27,7 +27,7 @@
   },
   "performed_by_formation": [
     "understand: Recorded the goal.",
-    "inspect: Opened a private copy of commit 9c698f13b497 with 767 files. The owner's runner grants 3 checks.",
+    "inspect: Opened a private copy of commit acc256974bd5 with 767 files. The owner's runner grants 3 checks.",
     "evidence: Read 3 files as evidence.",
     "criteria: Froze the acceptance criteria, digest b21d874bab40.",
     "criteria: Resumed after the worker was lost.",

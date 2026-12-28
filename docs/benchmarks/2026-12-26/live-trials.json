@@ -2331,7 +2331,7 @@
    "attempts": 2,
    "wall_seconds": 366,
    "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
-   "base_commit": "54fea36fc7147372e3e6004c7adf6e274db026fd",
+   "base_commit": "b8fc8b7006913d1901d486fa1c30b4dff82acd8c",
    "goal": "formation-local answers --help with \"Use --backup FILE or --restore FILE\", which hides everything else it can do. Make --help and -h print a short plain-text list of what a person can run by hand: --workbench, --support [FILE.json], --backup FILE and --restore FILE, each with one line saying what it does, and exit successfully. Make --version and -V print \"formation-local\" and the crate's version on one line and exit successfully. Any other unknown option must fail with an error event that names --help and does not repeat what was typed. Every existing option must keep working as before.",
    "exchanges": [
     {
@@ -2422,7 +2422,7 @@
     {
      "seq": 2,
      "stage": "inspect",
-     "summary": "Opened a private copy of commit 54fea36fc714 with 816 files. The owner's runner grants 6 checks.",
+     "summary": "Opened a private copy of commit b8fc8b700691 with 816 files. The owner's runner grants 6 checks.",
      "at": 1798335282
     },
     {
@@ -2730,7 +2730,7 @@
    "attempts": 1,
    "wall_seconds": 308,
    "worker": "rd5zs3avx7j7wlfc1qj5qkvzv4cfxk0k-formation-local-0.1.0",
-   "base_commit": "54fea36fc7147372e3e6004c7adf6e274db026fd",
+   "base_commit": "b8fc8b7006913d1901d486fa1c30b4dff82acd8c",
    "goal": "The support summary should say how many automatic copies named before-upgrade-*.sqlite3 the private data folder holds and their total size in bytes, so an owner can see what an upgrade left behind. It must never include a file name, a path or anything from inside a copy, must not open or follow symbolic links, and must report zero for a new data folder.",
    "exchanges": [
     {
@@ -2813,7 +2813,7 @@
     {
      "seq": 2,
      "stage": "inspect",
-     "summary": "Opened a private copy of commit 54fea36fc714 with 816 files. The owner's runner grants 6 checks.",
+     "summary": "Opened a private copy of commit b8fc8b700691 with 816 files. The owner's runner grants 6 checks.",
      "at": 1798335660
     },
     {
