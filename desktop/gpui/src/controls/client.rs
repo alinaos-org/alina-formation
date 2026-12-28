@@ -49,7 +49,7 @@ impl Client {
             .arg("--interaction")
             .env_clear()
             .envs(
-                ["HOME", "XDG_DATA_HOME", "PATH"]
+                ["HOME", "XDG_DATA_HOME", "PATH", "SSH_AUTH_SOCK"]
                     .into_iter()
                     .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
             )

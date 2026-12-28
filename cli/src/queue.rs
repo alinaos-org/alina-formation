@@ -1,6 +1,6 @@
 //! Runs that wait their turn, and work that repeats.
 use crate::{
-    Ctx, project, runs,
+    Ctx, computers, project, runs,
     term::{Term, brief, clean},
     wb::{self, Action, QueueState, RunState, View},
     worker::{self, Fail, Res},
@@ -70,6 +70,11 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
         .run
         .as_deref()
         .map_or(String::new(), |r| format!(" Run {}.", runs::short(r)));
+    let place = if i.place.is_empty() {
+        String::new()
+    } else {
+        format!(" on {}", i.place)
+    };
     let note = if i.note.is_empty() {
         String::new()
     } else {
@@ -78,7 +83,7 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
     (
         mark,
         format!(
-            "{}  {word}. {}: {}{run}{note}",
+            "{}  {word}{place}. {}: {}{run}{note}",
             i.id,
             i.name,
             brief(&i.goal, 80)
@@ -240,6 +245,26 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
                 term.confirm(&format!("{what}{sends}"))?;
             }
             Action::SetBackground { on }
+        }
+        Some("place") => {
+            let item = number(ctx, "entry")?;
+            let to = ctx.line.words.get(2).map(String::as_str);
+            let to = to.ok_or(Fail::usage("Name a computer, or say here."))?;
+            let machine = if to == "here" {
+                None
+            } else {
+                let there = computers::named(to)?;
+                term.confirm(&format!(
+                    "Do entry {item} on {}? Its project files, goal and records go there, and the subscriptions signed in there answer.",
+                    there.reach.name
+                ))?;
+                Some(there.id)
+            };
+            Action::PlaceEntry {
+                item,
+                machine,
+                confirmed: true,
+            }
         }
         Some("notice") => Action::SetNotice { on: switch(ctx)? },
         Some(other) => {

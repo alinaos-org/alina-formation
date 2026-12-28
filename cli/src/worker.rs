@@ -54,6 +54,8 @@ fn start(args: &[&str], body: &[u8]) -> Res<(Child, BufReader<ChildStdout>)> {
                 "XDG_CONFIG_HOME",
                 "PATH",
                 "GOMODCACHE",
+                // Another computer may take a key that only the agent holds.
+                "SSH_AUTH_SOCK",
                 // Stand-ins that Formation's own checks use.
                 "FORMATION_SYNTHETIC_SERVICES",
                 "FORMATION_SYNTHETIC_ROOM",
