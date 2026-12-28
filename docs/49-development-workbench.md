@@ -167,6 +167,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl L, then Ctrl Shift L | Link a repository |
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
+| Ctrl T | Your other computers. On an open run, move it to one or follow it there. Ctrl Shift R, or Ctrl Shift T on a run, confirms |
 | Ctrl I | Let Formation choose both, or name them yourself again |
 | Ctrl Shift I | Read each allowed route's list of models |
 | Ctrl Shift Enter | Add the described improvement to the queue |
@@ -589,7 +590,7 @@ Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) r
 
 ## Run on another computer
 
-A stronger or always-on computer of yours can run a project's checks, or take over a whole run while this one is closed. You name the computer and compare its key, and Formation there does the work under the same limits. [ADR 094](adr/094-another-computer.md) records the rules. For now you set it up with JSON requests. The window and the `formation` command do not have it yet.
+A stronger or always-on computer of yours can run a project's checks, or take over a whole run while this one is closed. You name the computer and compare its key, and Formation there does the work under the same limits. [ADR 094](adr/094-another-computer.md) records the rules. Use the runs page or JSON requests. The `formation` command does not have it yet.
 
 **On the other computer.** It needs Linux with a systemd user manager, Nix, an SSH server and the same version of Formation. The project's checks must use tools from Nix, because this computer's own software is not the same there. Allow your key to start that one program and nothing else, in `~/.ssh/authorized_keys`:
 
@@ -599,7 +600,17 @@ restrict,command="/path/to/formation-local --remote-host" ssh-ed25519 AAAA... fo
 
 Run `loginctl enable-linger` there once if work should go on after you sign out.
 
-**On this computer.** Each line below is one request to `formation-local --workbench`.
+**On this computer, in the window.** Press Ctrl T on the runs page.
+
+1. Fill in the form and press "Read its key". Nothing is sent there yet.
+2. Compare the key as the page says, then press "I compared them, and they match".
+3. Press "Copy the tools of … there…" once, and "Check … there…" to run the open project's checks on it. Each asks first, and Ctrl Shift R confirms.
+
+An open run that is waiting or stopped has "Go on with it on …" on Ctrl T. While it is there, the page says so, Ctrl T follows it and Ctrl . stops it and brings it back. A queued entry has "Do it on …" beside it. A run's details name the computer that ran each check.
+
+![A stopped run, about to move to another computer](previews/native-runs-machines.png)
+
+**On this computer, headless.** Each line below is one request to `formation-local --workbench`.
 
 ```json
 {"v": 1, "action": {"action": "add_machine", "machine": {"name": "Tower", "host": "tower.lan", "user": "me",
@@ -645,7 +656,7 @@ To move a whole run, or a queued entry:
 | Runs | 1 to 8 attempts. One worker drives a run. A stop reaches a running check within about two seconds |
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
-| Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. No window control yet. Checked against an SSH server on the same computer, not between two |
+| Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. Checked against an SSH server on the same computer, not between two |
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
 | Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
@@ -676,6 +687,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
+| [`check_machines_ui.py`](../scripts/check_machines_ui.py) | The same from the packaged window: the key compared first, checks there and back, a queued entry, a run stopped there and one that ended there |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, one improvement left out, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |
 | [`demo_self_development.py`](../scripts/demo_self_development.py) | One run by the packaged worker on a disposable clone of this repository. See the [record](benchmarks/2026-12-24/self-development-verification.json) |

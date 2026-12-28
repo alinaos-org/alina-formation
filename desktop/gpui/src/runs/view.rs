@@ -291,7 +291,11 @@ impl Panel {
                 }
             )),
             Some(run) => {
-                if run.state == wb::RunState::Working && !run.active && !self.driving(run) {
+                if run.state == wb::RunState::Working
+                    && !run.active
+                    && run.away.is_none()
+                    && !self.driving(run)
+                {
                     said.push_str(" No worker is advancing this run. Resume continues it.");
                 }
                 if run.halting {
@@ -357,7 +361,23 @@ impl Panel {
             )
             .aria_keyshortcuts("Control+B"),
         );
+        picker = picker.child(
+            quiet(
+                cx,
+                "machines",
+                if self.machines.open {
+                    "Close other computers   Ctrl T"
+                } else {
+                    "Other computers…   Ctrl T"
+                },
+                Tap::Machines,
+            )
+            .aria_keyshortcuts("Control+T"),
+        );
         body = body.child(picker);
+        if self.machines.open {
+            body = body.child(self.machines_card(window, cx));
+        }
         if self.accounts.open {
             body = body.child(self.accounts_card(window, cx));
         }
@@ -380,7 +400,7 @@ impl Panel {
                     .to_owned(),
                 1 => "1 check is granted for this project.".into(),
                 n => format!("{n} checks are granted for this project."),
-            };
+            } + &self.checked_on();
             body = body.child(
                 row()
                     .flex_wrap()
@@ -605,7 +625,8 @@ impl Panel {
             .child(heading(&run.goal, 20.))
             .child(bar)
             .child(self.status_line());
-        if run.state == wb::RunState::Working && !run.active && !driving {
+        body = body.children(self.place_card(run, cx));
+        if run.state == wb::RunState::Working && !run.active && !driving && run.away.is_none() {
             body = body.child(label(
                 "No worker is advancing this run. Resume continues from the last recorded step.",
                 14.,
@@ -619,7 +640,7 @@ impl Panel {
                 WARN,
             ));
         }
-        if driving || run.active {
+        if driving || run.active && run.away.is_none() {
             let lines = progress(driving, &self.doing, self.checking.as_ref(), run.stage);
             let mut now = card().p_3().gap_1().child(hint("What Formation is doing"));
             for line in &lines {
@@ -1196,6 +1217,13 @@ impl Panel {
                     text,
                 ));
             }
+        }
+        if let Some(text) = machines::measured(bundle) {
+            d = d.child(spoken(
+                div().child(label(&text, 14., INK)),
+                "runs-measured",
+                text,
+            ));
         }
         d = d.children(choosing::reasons(bundle));
         if !bundle.opinions.is_empty() {

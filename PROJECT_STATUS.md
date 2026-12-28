@@ -12,6 +12,8 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 * **`formation health` says in plain lines whether it can be left alone**, also when the saved work is damaged. A headless request gives the same report.
 * **One verified copy of the saved work a day**, while Formation goes on by itself. `formation health --repair` goes back to it after a yes, keeps the damaged file and pauses the queue.
 * **A request that could not leave is tried again at night**, after 15 minutes and then up to every 6 hours. That includes an automatic choice that finds no account to ask.
+* **A start is no longer lost while the window looks at the queue.** Looking holds the queue's lock for an instant, and a worker that began in that instant gave up.
+* **A run can ask a client on another computer where Formation was never opened.** A queued run waits while that computer is away and goes there later.
 * **A check that the service manager could not place is tried again.** A system upgrade had most likely stopped a run this way.
 
 @@CHECKS@@
@@ -19,6 +21,28 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 **Not done.** No real week has passed. The simulated one uses synthetic clients and moves the worker's clock. It was not run to an end on the earlier worker, so there is no comparison. The full suite did not run for this change. The window has no page for the health report and no button for the repair. They would send `health`, and `mend` with `confirmed`.
 
 **Next.** Leave the installed version on for real nights and read `formation health` each morning.
+
+## Other computers in the window · 2026-12-28
+
+Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Ctrl T on the runs page lists the owner's other computers.** Adding one reads its key and shows how to compare it. Nothing is sent there before the owner says that the two match. [How](docs/49-development-workbench.md#run-on-another-computer).
+* **A project's checks can run there,** and here again. Its tools can be copied there first.
+* **A waiting or stopped run can go on there.** The page then says where it is, and it can be followed, stopped or taken back.
+* **A queued entry can be done there.**
+* **A run's details name the computer** that ran each check.
+* Everything that sends something asks first and takes a second press.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests, Clippy with warnings denied, rustfmt | 110 passed, 0 failed. Clean |
+| New [`check_machines_ui.py`](scripts/check_machines_ui.py) | Passed on a packaged build, against a throwaway SSH server on the same computer |
+| `remote`, `queue`, `choose_ui`, `runs_ui`, `shift_ui`, `parts_ui`, `start_ui`, `controls_runs`, `look_ui` | Passed on the same build |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** No second computer was used. In the window, following a run again after closing it, taking one back, copying tools that are missing, and a model answering there were not tried from start to finish. The `formation` command does not have these controls.
+
 ## Steadier on a busy computer, and a tested private session · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
@@ -55,7 +79,7 @@ Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code o
 | Other groups of `verify_phase_two.py` | Not run for this change |
 | Live usage | None |
 
-**Not done.** The command line still offers `auto` without the bounds. The controls for other computers are next.
+**Not done.** The command line still offers `auto` without the bounds.
 
 ## Run on another computer · 2026-12-27
 
