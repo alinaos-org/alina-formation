@@ -13,7 +13,7 @@ A grant may name four kinds of read-only folder, and nothing else.
 | Root | Why it is safe to show |
 |---|---|
 | A whole Nix store path | As before |
-| `/usr`, whole | The system's software. On a system whose `/bin` and `/lib` lead into `/usr`, which is every current one Formation supports. It holds no personal files |
+| `/usr`, whole | The system's software. On a system whose `/bin` and `/lib` lead into `/usr`, as on the three tried. It holds no personal files |
 | One version of a language tool: a Rustup toolchain, or a version from nvm, uv or pyenv | One folder of that tool. Never the home folder, or the installer's own folder with its settings |
 | Packages Formation gathered for this project | Copied by Formation, as with Nix |
 
@@ -37,7 +37,7 @@ A grant may name four kinds of read-only folder, and nothing else.
 * A check can see which software is installed, and a tool folder's path contains the account's name. Both can appear in a check's output, and output can be sent to a model.
 * `/usr/local` is part of `/usr`. Do not keep secrets there.
 * Tools in `/opt` or in snaps are not found. The suggestion says which program is missing.
-* The checks need `systemd` 252 or newer in practice, because older versions do not let a user's session limit processor time. The check is then refused, not run without the limit.
+* The user's systemd session must be allowed to limit memory, tasks and processor time. Debian 13, Fedora 43 and Ubuntu 24.04 allow it as installed. Where a system does not, the check is refused, not run without the limit. Older versions were not tried.
 
 **Revisit when** a common installer is missing from the list, or a distribution keeps programs outside `/usr`.
 
