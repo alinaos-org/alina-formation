@@ -13,7 +13,7 @@ This report covers the earlier scorecard and routing work. [Current status](../P
 Run this in a Wayland terminal. The existing output links are ready. The demo creates a disposable home, starts synthetic clients in a loopback-only network namespace and discards the database when closed.
 
 ```sh
-cd /home/matthew/projects/Personal/alina-formation
+cd alina-formation
 ./scripts/score_demo.sh
 ```
 
@@ -132,7 +132,7 @@ The [package receipt](benchmarks/2026-12-23/verification.json) identifies both b
 [Build and test commands](reference.md#verify-the-preview) are in the README. To reproduce the six archived results, four timing summaries and burst and cancellation checks with the cached toolchain, use the following.
 
 ```sh
-cd /home/matthew/projects/Personal/alina-formation
+cd alina-formation
 python3 -B scripts/check_evaluation.py
 ```
 

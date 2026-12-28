@@ -28,7 +28,7 @@ Formation installed only through Nix, from a private repository. Its worker take
 
 * Security fixes in Git, Bubblewrap and util-linux need a new Formation release.
 * The archive's contents come from pinned sources, a pinned compiler and pinned base images. The Ubuntu build packages are not pinned, so two builds can differ.
-* Project checks still need tools from the Nix store. On other distributions that means installing Nix. Allowing a distribution's own compilers is a change to the sandbox's rules and needs its own record.
+* Project checks needed tools from the Nix store when this was written. [ADR 096](096-checks-with-the-systems-tools.md) lets them use a distribution's own.
 * The menu entry, icon and file layout are now shared by Nix and the archive, so they cannot drift.
 
-**Revisit when** a second architecture is wanted, when most users ask for a distribution package, or when checks can use a distribution's own tools.
+**Revisit when** a second architecture is wanted, or when most users ask for a distribution package.

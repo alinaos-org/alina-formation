@@ -4,6 +4,26 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Checks without Nix · 2026-12-27
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code.
+
+* **The download can improve a project on Ubuntu, Debian and Fedora.** A check may now use the system's own tools in `/usr`, or one version from rustup, nvm, uv or pyenv. All are read-only, and the home folder and network stay out of reach. [ADR 096](docs/adr/096-checks-with-the-systems-tools.md).
+* **Outside packages without Nix** are copied into Formation's own folder, where only the owner's account can read them.
+* **The grant card says what a check can read,** in the window and in the terminal.
+* **With Nix nothing changes.** A tool that leads into the store is still used from there.
+* **The owner's home folder path** is gone from the current [overnight report](docs/33-overnight-report.md). It is still in the Git history.
+
+| Check | Result |
+|---|---|
+| Debian 13, Fedora 43 and Ubuntu 24.04, clean, with systemd and no Nix | Passed on each: Python, pytest, Rust, Rust with an outside crate, Node.js and Go. A failing test was reported as failed |
+| What project code could see there | No private file, host settings, network, writable system folder or new user namespace |
+| GitHub's own Ubuntu 24.04, with Rustup | The same without Go, which it keeps in `/opt` |
+| Existing checks with the Nix package | Passed: `source_browser`, `patch`, `workbench`, `foundation`, `isolation`, `runner`, `packages`, `cli`, `cycle`, `start_ui`. The rest of the suite was not run here |
+| Live usage | None. No model was asked |
+
+The first containers could not hand out limits, and Formation refused to run anything in them, as it should. nvm, uv and pyenv folders are covered by unit tests only. A whole model-driven run on a computer without Nix has not been tried.
+
 ## Automatic model choice · 2026-12-27
 
 Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription.

@@ -190,7 +190,8 @@ pub enum Action {
     /// Propose checks from the build files in the linked commit. Nothing is
     /// saved or run. The owner reviews the result and saves it. With
     /// `prepare`, packages from outside the repository are first copied from
-    /// this computer's own caches into its Nix store. Nothing is downloaded.
+    /// this computer's own caches into its Nix store, or into Formation's own
+    /// folder when there is no Nix. Nothing is downloaded.
     Suggest {
         project: i64,
         #[serde(default)]
@@ -223,7 +224,7 @@ pub enum Action {
         runner: Box<Runner>,
     },
     /// Resolve named programs on the worker's search path and list the Nix
-    /// store paths they need. Nothing is saved or run in the project.
+    /// store paths or system folders they need. Nothing is saved or run in the project.
     Toolchain {
         programs: Vec<String>,
         #[serde(default)]
@@ -1728,7 +1729,7 @@ pub struct Check {
     pub limits: Limits,
 }
 
-/// Everything a check may see besides the copy: read-only store paths, a
+/// Everything a check may see besides the copy: read-only roots, a
 /// search path within them, plain settings and small read-only files in its
 /// private home. Values are visible to project code. Never put a secret here.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1741,7 +1742,7 @@ pub struct Runner {
     pub env: BTreeMap<String, String>,
     #[serde(default)]
     pub files: BTreeMap<String, String>,
-    /// A `node_modules` folder in a listed store path. Checks find it above
+    /// A `node_modules` folder in a listed root. Checks find it above
     /// the project, where Node.js also looks.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub modules: String,
@@ -2241,6 +2242,74 @@ pub fn store_path(path: &str) -> bool {
     })
 }
 
+/// One version of a language tool, installed in a home folder by its usual
+/// installer. Never the home folder or the installer's own folder.
+pub fn tool_folder(path: &str) -> bool {
+    const KINDS: [&str; 4] = [
+        "/.rustup/toolchains",
+        "/.nvm/versions/node",
+        "/.local/share/uv/python",
+        "/.pyenv/versions",
+    ];
+    ordinary(path)
+        && path
+            .rsplit_once('/')
+            .is_some_and(|(folder, _)| KINDS.iter().any(|k| folder.ends_with(k)))
+}
+
+/// Outside packages Formation gathered for one project without Nix.
+pub fn gathered(path: &str) -> bool {
+    ordinary(path)
+        && path.rsplit_once('/').is_some_and(|(folder, name)| {
+            folder.ends_with("/workbench/packages") && name.starts_with("formation-")
+        })
+}
+
+/// A whole path with nothing in it that a search path or a link could change.
+fn ordinary(path: &str) -> bool {
+    path.len() <= 1024
+        && path.strip_prefix('/').is_some_and(|rest| {
+            rest.split('/')
+                .all(|part| !part.is_empty() && part != "." && part != "..")
+        })
+        && !path
+            .chars()
+            .any(|c| hidden(c) || matches!(c, ':' | '"' | '\\' | '\n'))
+}
+
+/// What a runner may name: a store path, the system's own software, one
+/// version of a language tool, or packages Formation gathered.
+pub fn valid_root(path: &str) -> bool {
+    store_path(path) || path == "/usr" || tool_folder(path) || gathered(path)
+}
+
+impl Runner {
+    /// What the owner opens to its commands besides the copy, in a sentence.
+    pub fn reads(&self) -> String {
+        let (stored, other): (Vec<&String>, Vec<&String>) =
+            self.roots.iter().partition(|r| store_path(r));
+        let mut parts: Vec<String> = vec![];
+        if !stored.is_empty() {
+            parts.push(format!(
+                "{} store path{}",
+                stored.len(),
+                if stored.len() == 1 { "" } else { "s" }
+            ));
+        }
+        for root in other {
+            parts.push(if root == "/usr" {
+                "this computer's software in /usr".into()
+            } else if gathered(root) {
+                "the outside packages Formation copied".into()
+            } else {
+                root.clone()
+            });
+        }
+        parts.dedup();
+        format!("They can read {}.", parts.join(", "))
+    }
+}
+
 pub fn valid_check_name(name: &str) -> bool {
     (1..=40).contains(&name.len())
         && !name.starts_with('-')
@@ -2259,14 +2328,16 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
     }
     if runner.roots.is_empty()
         || runner.roots.len() > 4096
-        || !runner.roots.iter().all(|r| store_path(r))
+        || !runner.roots.iter().all(|r| valid_root(r))
     {
-        return Err("A runner lists between 1 and 4096 whole Nix store paths.");
+        return Err(
+            "A runner lists between 1 and 4096 roots: whole Nix store paths, /usr, or one version of a language tool.",
+        );
     }
     let mut roots: Vec<&str> = runner.roots.iter().map(String::as_str).collect();
     roots.sort_unstable();
     if roots.windows(2).any(|w| w[0] == w[1]) {
-        return Err("A runner lists each store path once.");
+        return Err("A runner lists each root once.");
     }
     let inside = |entry: &str| {
         plain(entry, 1024)
@@ -2278,7 +2349,7 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
             })
     };
     if runner.path.is_empty() || runner.path.len() > 64 || !runner.path.iter().all(|p| inside(p)) {
-        return Err("Each search path entry is a folder inside a listed store path.");
+        return Err("Each search path entry is a folder inside a listed root.");
     }
     if runner.env.len() > 64
         || runner.env.iter().any(|(key, value)| {
@@ -2305,7 +2376,7 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
     if !runner.modules.is_empty()
         && !(inside(&runner.modules) && runner.modules.ends_with("/node_modules"))
     {
-        return Err("Outside Node.js packages are a node_modules folder in a listed store path.");
+        return Err("Outside Node.js packages are a node_modules folder in a listed root.");
     }
     if runner.checks.is_empty() || runner.checks.len() > 32 {
         return Err("A runner defines between 1 and 32 checks.");
@@ -2612,11 +2683,24 @@ mod tests {
     #[test]
     fn runners_name_whole_store_paths_and_bare_programs() {
         assert_eq!(validate_runner(&runner()), Ok(()));
+        assert_eq!(runner().reads(), "They can read 1 store path.");
         type Spoil = Box<dyn Fn(&mut Runner)>;
         let cases: Vec<Spoil> = vec![
             Box::new(|r| r.schema = "formation.runner/2".into()),
             Box::new(|r| r.roots = vec![]),
             Box::new(|r| r.roots.push("/home/someone".into())),
+            Box::new(|r| r.roots.push("/".into())),
+            Box::new(|r| r.roots.push("/etc".into())),
+            Box::new(|r| r.roots.push("/usr/".into())),
+            Box::new(|r| r.roots.push("/usr/../home".into())),
+            Box::new(|r| r.roots.push("/home/someone/.rustup".into())),
+            Box::new(|r| r.roots.push("/home/someone/.rustup/toolchains".into())),
+            Box::new(|r| r.roots.push("/home/someone/.rustup/toolchains/..".into())),
+            Box::new(|r| r.roots.push("/home/a:b/.rustup/toolchains/stable".into())),
+            Box::new(|r| {
+                r.roots
+                    .push("/home/someone/workbench/packages/other".into())
+            }),
             Box::new(|r| r.roots.push("/nix/store/abc/bin".into())),
             Box::new(|r| r.roots.push("/nix/store/..".into())),
             Box::new(|r| r.roots.push(r.roots[0].clone())),
@@ -2639,6 +2723,19 @@ mod tests {
             Box::new(|r| r.checks[0].limits.memory_mib = 1),
             Box::new(|r| r.checks[0].limits.tasks = 100_000),
         ];
+        for root in [
+            "/usr",
+            "/home/someone/.rustup/toolchains/stable-x86_64-unknown-linux-gnu",
+            "/home/someone/.nvm/versions/node/v24.1.0",
+            "/home/someone/.local/share/uv/python/cpython-3.13.1-linux-x86_64-gnu",
+            "/home/someone/.local/share/formation/workbench/packages/formation-1-crates-ab",
+        ] {
+            let mut r = runner();
+            r.roots = vec![root.into()];
+            r.path = vec![format!("{root}/bin")];
+            assert_eq!(validate_runner(&r), Ok(()), "{root}");
+            assert!(!r.reads().contains("store path"), "{root}");
+        }
         for (i, spoil) in cases.iter().enumerate() {
             let mut r = runner();
             spoil(&mut r);
