@@ -16,6 +16,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 |---|---|
 | Unit tests: worker, command, desktop | All passed, 118 for the desktop with one new |
 | Clippy with warnings denied on all three | Clean |
+| `support_workbench`, a worker test | Failed on GitHub first. The support summary still expected ledger 11 and would have called an upgraded library too new. Fixed, and it passes. The local run had failed too, but a script cut its output short |
 | `queue`, with a change that waits, one whose worker is lost and one whose result was removed | Passed on a debug build |
 | `controls --runs`, with changes asked for in a private session | Passed on a debug build |
 | `revise`, `runs_ui`, `cycle`, `shift` | Passed on a debug build |
