@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change a file format or an option, and its notes say so.
 
+## Not yet released
+
+* **Brings all finished results up to date at once,** with Ctrl P in the list of runs. The list marks those that your project has moved on since. `formation refresh --all` no longer tries a result again that already failed on the same commit.
+
 ## 0.1.0 · 2026-12-28
 
 The first release. A developer preview for 64-bit x86 Linux with a Wayland session.

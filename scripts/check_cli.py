@@ -374,25 +374,25 @@ def test(home):
     }, moved["revises"]
     assert sent() == before and f"Brings run {newer['id'][:8]} up to date" in formation("show")
     assert "--script needs --redo" in formation("refresh", "--script", str(home / "replies.json"), code=2)
-    # All of them at once: this one stands, and the one it came from is in it.
-    # The other finished runs of this check come along.
+    # All of them at once: the other finished runs of this check come along,
+    # and the one this one came from is left out.
     names = lambda: set(formation("--words", "runs").split())
     known = names()
     said = formation("refresh", "--all")
     others = len(names() - known)
-    assert others and f"{others} brought up to date, 1 already there, 0 left for you." in said, said
+    assert others and f"Brought {others} of {others} finished result" in said and "you." not in said.splitlines()[-1], said
     assert newer["id"][:8] not in said, said
-    assert f"0 brought up to date, {others + 1} already there, 0 left" in formation("refresh", "--all")
+    assert "No finished result has to be brought up to date." in formation("refresh", "--all")
     last("remove", moved["id"], "--yes")
     (source / "src/calc.py").write_text(CALC + "\n\ndef half(n):\n    return n / 2\n")
     cyc.git(source, "commit", "-q", "-a", "-m", "Halve")
-    said = formation("refresh", "--all", code=3)
-    assert "the same place in src/calc.py" in said and "0 brought up to date, 0 already there" in said, said
-    assert newer["id"][:8] in said.splitlines()[-1], said
     said = views("refresh", "--all", code=3)[-1]
-    assert said["view"]["kind"] == "runs" and "the same place in src/calc.py" in said["say"], said
+    assert said["say"].startswith("Brought 0 of ") and {r["became"] for r in said["view"]["results"]} == {"left"}, said
+    [left] = [r for r in said["view"]["results"] if r["run"] == newer["id"]]
+    assert "the same place in src/calc.py" in left["why"] and "new" not in left, left
+    assert left["why"] in formation("refresh", "--all", code=3)
     cyc.git(source, "reset", "-q", "--hard", "HEAD~1")
-    assert f"1 brought up to date, {others} already there, 0 left" in formation("refresh", "--all")
+    assert "Brought 1 of 1 finished result up to date." in formation("refresh", "--all")
     for name in names() - known:
         last("remove", name, "--yes")
     cyc.git(source, "reset", "-q", "--hard", was)

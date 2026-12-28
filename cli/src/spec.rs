@@ -375,7 +375,7 @@ pub const COMMANDS: &[Cmd] = &[
                 flag(
                     "all",
                     Some('a'),
-                    "Bring every finished result that is not on a branch, one after another",
+                    "Bring along every finished result that is not on a branch",
                 ),
                 flag(
                     "redo",

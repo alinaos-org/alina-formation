@@ -485,10 +485,33 @@ def run():
 
                 # Once the project has moved on, one key makes the same change
                 # on the newest commit, and again asks nobody.
+                # The list offers it for all results that are not on a branch.
+                second = fx.ask(worker, action="begin", project=project, goal=fx.GOAL, script=json.loads(script.read_text()))
+                assert second["state"] == "verified", second["state"]
                 (source / "moved.md").write_text("Moved on.\n")
                 fx.git(source, "add", "-A")
                 fx.git(source, "commit", "-q", "-m", "Move on")
                 newest = fx.git(source, "rev-parse", "HEAD").strip()
+                p.press("F5")
+                said("Your project has moved on since 1 finished result.")
+                said("Bring it up to date   Ctrl P")
+                shot("late")
+                p.shortcut("p")
+                wait(lambda: len(runs()) == 3 and latest("verified"), "every result on the newest commit")
+                said("Brought 1 of 1 finished result up to date.")
+                said(fx.GOAL.rstrip(".") + ". Up to date")
+                assert len(asked()) == before
+                shot("followed")
+                p.shortcut("1")
+                said("This makes a finished change again on a newer commit of your project.")
+                p.shortcut("Delete")
+                said("Remove this run and its private copy")
+                p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", "Delete", "-m", "shift", "-m", "ctrl")
+                wait(lambda: len(runs()) == 2, "that run to be removed")
+                said("Your project has moved on since 1 finished result.")
+                fx.ask(worker, action="discard", run=second["id"], confirmed=True)
+                p.press("F5")
+                wait(lambda: not any("moved on since 1 finished" in name for name in names()), "the offer to go")
                 p.shortcut("1")
                 said("Your project has moved on since this result.")
                 said("Bring it up to date   Ctrl U")

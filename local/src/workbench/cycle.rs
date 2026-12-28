@@ -18,6 +18,7 @@ use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     fs::{self, File},
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
@@ -973,7 +974,7 @@ pub(super) fn refresh(db: &mut Connection, id: &str) -> Result<String> {
         .collect();
     if there.is_empty() {
         space::close(db, &copy.id, true)?;
-        return Err("The project already holds this change.".into());
+        return Err(HOLDS.into());
     }
     let opinions = run.memo.opinions.iter();
     let mut authors: Vec<String> = parts::wrote(&run).map(str::to_owned).collect();
@@ -1800,6 +1801,92 @@ pub(super) fn behind(db: &Connection, run: &RunView) -> bool {
         && space::load(db, &run.space).is_ok_and(|copy| {
             moved_past(db, run.project, &copy.base, run.delivered.as_ref()) == Some(true)
         })
+}
+
+/// Finished results the project has moved on since, oldest first. One on a
+/// branch, or inside a later result, needs nothing. Beside each is a run that
+/// already tried it on this commit without coming out verified.
+pub(super) fn late(db: &Connection, project: i64) -> Result<Vec<(String, Option<String>)>> {
+    let root: String = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+        r.get(0)
+    })?;
+    let Checkout::Ready { head, .. } = super::checkout(Path::new(&root)) else {
+        return Ok(vec![]);
+    };
+    let ids = db
+        .prepare("SELECT id FROM runs WHERE project=? AND whole IS NULL ORDER BY updated,rowid")?
+        .query_map([project], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let (mut found, mut within, mut tried) = (vec![], vec![], HashMap::new());
+    for id in ids {
+        let run = load(db, &id)?;
+        let from = run.memo.revises.as_ref();
+        let from = from.and_then(|r| Some((r.runs.last()?.clone(), r.how)));
+        let base = || space::load(db, &run.space).map(|copy| copy.base);
+        if run.state == RunState::Verified {
+            within.extend(from.map(|(earlier, _)| earlier));
+            if run.memo.delivered.is_none() && run.memo.kept.is_some() && base()? != head {
+                found.push(id);
+            }
+        } else if let Some((earlier, From::Move)) = from
+            && base()? == head
+        {
+            tried.insert(earlier, id);
+        }
+    }
+    found.retain(|id| !within.contains(id));
+    Ok(found
+        .into_iter()
+        .map(|id| {
+            let there = tried.remove(&id);
+            (id, there)
+        })
+        .collect())
+}
+
+/// Bring each of them along. One that cannot come does not hold up the rest.
+pub(super) fn refresh_all(
+    db: &mut Connection,
+    project: i64,
+    emit: &mut Emit,
+) -> Result<Vec<Followed>> {
+    let mut results = vec![];
+    let mut stopped = false;
+    for (run, there) in late(db, project)? {
+        let goal = load(db, &run)?.goal;
+        let (became, new, why) = if let Some(there) = there {
+            let why = format!(
+                "It was already tried on this commit. That run {}.",
+                super::stands(&view(db, &there)?)
+            );
+            (Became::Left, Some(there), why)
+        } else if stopped {
+            (Became::Left, None, "Not tried after the stop.".into())
+        } else {
+            match refresh(db, &run).and_then(|new| start(db, &new, emit)) {
+                Ok(new) if new.state == RunState::Verified => {
+                    (Became::Moved, Some(new.id), String::new())
+                }
+                Ok(new) => {
+                    stopped = new.state == RunState::Stopped;
+                    let why = format!("The new run {}.", super::stands(&new));
+                    (Became::Left, Some(new.id), why)
+                }
+                Err(e) => match e.to_string() {
+                    why if why == HOLDS || why == STANDS => (Became::Held, None, String::new()),
+                    why => (Became::Left, None, why),
+                },
+            }
+        };
+        results.push(Followed {
+            run,
+            goal,
+            became,
+            new,
+            why,
+        });
+    }
+    Ok(results)
 }
 
 /// Stop a run where it stands, with the reason in its journal.

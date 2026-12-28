@@ -28,7 +28,7 @@ A run works on the commit its project was at when it began. After a night there 
 
 * A change elsewhere in the project can alter what the change means without touching the lines around it. Only the checks can notice that.
 * A moved result counts as one run with a private copy of its own.
-* It must be asked for. `formation refresh --all` asks for every finished result, one after another.
+* It must be asked for. `formation refresh --all`, or Ctrl P in the list of runs, asks for every finished result, one after another. The worker does this in one request, `refresh_all`, so that the command and the window behave alike.
 * A result whose delivered branch the project already contains is no longer called behind.
 * The record of who writes well is not changed by a moved result, because nobody wrote anything.
 

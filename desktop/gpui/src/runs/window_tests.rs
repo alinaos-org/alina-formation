@@ -119,6 +119,7 @@ fn long(action: &wb::Action) -> bool {
         wb::Action::Begin { .. }
             | wb::Action::Revise { .. }
             | wb::Action::Refresh { .. }
+            | wb::Action::RefreshAll { .. }
             | wb::Action::Resume { .. }
             | wb::Action::Consult { .. }
     )
@@ -760,6 +761,79 @@ fn a_result_follows_its_project_only_once_that_moved(cx: &mut TestAppContext) {
     sent.say.send(first).unwrap();
     let reads = desk.take(reads);
     assert!(matches!(&reads.action, wb::Action::Run { run } if run == B));
+}
+
+#[gpui::test]
+fn all_finished_results_follow_their_project_together(cx: &mut TestAppContext) {
+    let all = |action: &wb::Action| matches!(action, wb::Action::RefreshAll { project: 1 });
+    let mut desk = Desk::new(cx);
+    let list = |desk: &mut Desk, late: Vec<String>| {
+        desk.with(|panel, _, cx| {
+            let linked = |project| wb::Linked {
+                project,
+                name: "Calculator".into(),
+                runs: 1,
+                open: 0,
+                checks: 1,
+            };
+            panel.projects = vec![linked(1)];
+            let brief = wb::RunBrief {
+                id: A.into(),
+                goal: "Add triple".into(),
+                state: wb::RunState::Verified,
+                stage: wb::Stage::Prepare,
+                simulated: false,
+                updated: 0,
+            };
+            let view = wb::View::Runs {
+                project: 1,
+                runs: vec![brief],
+                late,
+            };
+            panel.shown("Read.".into(), view, Then::Hush, cx);
+            cx.notify();
+        });
+        desk.cx.run_until_parked();
+    };
+    list(&mut desk, vec![]);
+    desk.keys("ctrl-p");
+    desk.with(|panel, _, _| assert!(panel.driver.is_none()));
+    list(&mut desk, vec![A.into()]);
+    desk.keys("ctrl-p");
+    let sent = desk.take(all);
+    let first = wb::Event::Stage {
+        v: 1,
+        run: B.into(),
+        stage: wb::Stage::Inspect,
+        say: "Recorded the goal.".into(),
+    };
+    sent.say.send(first).unwrap();
+    // The new run is listed at once, and the page stays where it is.
+    desk.take(|a| matches!(a, wb::Action::Runs { project: 1 }));
+    assert_eq!(desk.shown(), None);
+    desk.keys("ctrl-.");
+    let halt = desk.take(|a| matches!(a, wb::Action::Halt { .. }));
+    assert!(matches!(&halt.action, wb::Action::Halt { run } if run == B));
+    let view = wb::View::Followed {
+        project: 1,
+        results: vec![wb::Followed {
+            run: A.into(),
+            goal: "Add triple".into(),
+            became: wb::Became::Left,
+            new: Some(B.into()),
+            why: "The new run is stopped.".into(),
+        }],
+    };
+    let answer = wb::Event::View {
+        v: 1,
+        say: "Brought 0 of 1 finished result up to date. 1 needs you.".into(),
+        view: view.into(),
+    };
+    sent.say.send(answer).unwrap();
+    drop(sent);
+    desk.quiet();
+    assert!(desk.status().ends_with("1 needs you."));
+    desk.with(|panel, _, _| assert!(!panel.following && panel.followed.len() == 1));
 }
 
 #[gpui::test]

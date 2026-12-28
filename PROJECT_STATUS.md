@@ -6,6 +6,23 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Bring all finished results up to date · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **The list of runs says when the project has moved on since finished results,** and marks them. Ctrl P brings all of them along and shows what became of each. [How it works](docs/49-development-workbench.md#bring-a-finished-result-up-to-date)
+* **`formation refresh --all` now uses the same request.** The worker goes from one result to the next, also when the window or the terminal closes. A result that was already tried on this commit is not tried again.
+
+| Check | Result |
+|---|---|
+| Unit tests: worker, command, desktop | All passed, 120 for the desktop with one new |
+| Clippy with warnings denied on all three | Clean |
+| `refresh`, `runs_ui`, `cli` with new parts | Passed |
+| Every check group but the replay evaluation, on the package | All 128 passed |
+| Live usage and API spending | None |
+
+**Not done.** A private session has no single phrase for all of them. A result that is on a branch is left out, even if that branch is not merged.
+
 ## Version 0.1.0 · 2026-12-28
 
 Branch `claude/project-thread-nupt9r`. ALINA prepared it through Claude Code, and the owner asked for it to be published.
@@ -38,7 +55,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 
 Later the same day, `formation refresh --all` was added for every finished result of a project.
 
-**Not done.** The window has no button for all of them at once. No physical glasses or microphone took part. One live trial shows that the path works, not how often.
+**Not done.** No physical glasses or microphone took part. One live trial shows that the path works, not how often.
 
 ## Another computer, tried with a VM · 2026-12-28
 

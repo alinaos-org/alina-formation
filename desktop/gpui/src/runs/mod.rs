@@ -391,6 +391,8 @@ enum Tap {
     Project(usize),
     Begin,
     Open(usize),
+    /// Bring every finished result along.
+    UpdateAll,
     /// Mark an improvement to be left out, or keep it after all.
     Leave(usize),
     ConfirmLeave,
@@ -516,6 +518,12 @@ pub(super) struct Panel {
     projects: Vec<wb::Linked>,
     project: Option<i64>,
     runs: Vec<wb::RunBrief>,
+    /// Listed results the project has moved on since.
+    late: Vec<String>,
+    /// The driver is bringing all of them along.
+    following: bool,
+    /// What became of them.
+    followed: Vec<wb::Followed>,
     opening: Option<String>,
     run: Option<Box<wb::RunView>>,
     bundle: Option<Box<wb::Bundle>>,
@@ -627,6 +635,9 @@ impl Panel {
             projects: Vec::new(),
             project,
             runs: Vec::new(),
+            late: vec![],
+            following: false,
+            followed: vec![],
             opening: None,
             run: None,
             bundle: None,
@@ -851,6 +862,7 @@ impl Panel {
                 changed = true;
                 self.checking = None;
                 self.driven = None;
+                self.following = false;
                 self.ended = self.run.is_none();
                 let then = Then::after(std::mem::take(&mut self.refused));
                 self.ask(wb::Action::Projects, true);
@@ -957,6 +969,13 @@ impl Panel {
                         from.update(cx, |e, cx| e.set("", cx));
                     }
                 }
+                if driving && self.following && self.driven.as_ref() != Some(&run) {
+                    self.driven = Some(run.clone());
+                    // The list shows it, so it can be opened.
+                    if let Some(project) = self.project {
+                        self.ask(wb::Action::Runs { project }, true);
+                    }
+                }
                 self.doing.push(say);
                 let extra = self.doing.len().saturating_sub(4);
                 self.doing.drain(..extra);
@@ -1012,8 +1031,13 @@ impl Panel {
                     self.status = say;
                 }
             }
-            wb::View::Runs { project, runs } if Some(project) == self.project => {
+            wb::View::Runs {
+                project,
+                runs,
+                late,
+            } if Some(project) == self.project => {
                 self.runs = runs;
+                self.late = late;
                 if then != Then::Hush {
                     self.status = say;
                 }
@@ -1104,6 +1128,10 @@ impl Panel {
                 self.machines_listed(machines, about, note);
             }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
+            wb::View::Followed { results, .. } => {
+                self.status = say;
+                self.followed = results;
+            }
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 if self
                     .bundle
@@ -1119,6 +1147,7 @@ impl Panel {
                 if self.open_run() == Some(run.as_str()) {
                     self.close();
                 }
+                self.followed.clear();
                 self.status = say;
                 self.ask(wb::Action::Projects, true);
             }
@@ -1186,6 +1215,8 @@ impl Panel {
                     self.project = Some(p.project);
                     self.setup.grant = None;
                     self.runs.clear();
+                    self.late.clear();
+                    self.followed.clear();
                     self.setup.advice = None;
                     self.ask(wb::Action::Runs { project: p.project }, false);
                     let project = self.projects[i].project;
@@ -1204,6 +1235,22 @@ impl Panel {
                         },
                         false,
                     );
+                }
+            }
+            (Tap::UpdateAll, None, _) if working => self.status = BUSY.into(),
+            (Tap::UpdateAll, None, _) if !self.late.is_empty() => {
+                if let Some(project) = self.project {
+                    self.status =
+                        "Making the same changes on your newest commit. No model is asked for this."
+                            .into();
+                    self.followed.clear();
+                    self.drive(wb::Action::RefreshAll { project });
+                    self.following = self.driver.is_some();
+                }
+            }
+            (Tap::Stop, None, _) if self.following => {
+                if let Some(run) = self.driven.clone() {
+                    self.ask(wb::Action::Halt { run }, false);
                 }
             }
             (Tap::Back, Some(_), _) => {
@@ -1661,6 +1708,7 @@ impl Panel {
                 "enter" if self.revising && k.modifiers.shift => Tap::QueueRevise,
                 "enter" if self.revising => Tap::ConfirmRevise,
                 "." if self.trying() => Tap::StopTrying,
+                "." if self.run.is_none() && self.following => Tap::Stop,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
                 "r" if self.run.is_none() && k.modifiers.shift => Tap::ConfirmMachine,
@@ -1687,6 +1735,7 @@ impl Panel {
                 "g" => Tap::Consult,
                 "p" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmDeliver,
                 "p" if self.run.is_some() => Tap::Deliver,
+                "p" if !k.modifiers.shift => Tap::UpdateAll,
                 "l" if self.run.is_none() && k.modifiers.shift => Tap::Link,
                 "l" if self.run.is_none() => Tap::Linking,
                 "u" if self.run.is_none() && k.modifiers.shift => Tap::Grant,

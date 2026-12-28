@@ -152,7 +152,7 @@ Merge one result and the others belong to an older commit. The page of such a ru
 
 Each commit of the result stays a commit. A commit that is already in your project is left out.
 
-After a night, `formation refresh --all` does this for every finished result of the project that is not on a branch, one after another, and lists those that need you.
+**All of them at once.** Press Ctrl P in the list of runs, or type `formation refresh --all`. Formation goes through the project's finished results that are not on a branch, oldest first, and says what became of each. One that cannot come along does not hold up the others. One that was tried on this commit and did not come out verified is not tried again. Stop ends the rest too. In a private session, bring them up to date one by one.
 
 **Tried once with real models.** On 2026-12-28 a made-up project learned to read `1H30M` while a finished result had taught `1h30m` about days. Both changed the same line, so Formation refused to join them. Claude Sonnet 5.6 then did the goal again on the newer code, and the new result kept the capital letters. The two runs took 8 requests, 37,105 input and 6,425 output tokens and 45 seconds on the subscription. [Record](benchmarks/2026-12-28/live-redo.json).
 
@@ -220,6 +220,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl Shift S | Start the parts shown |
 | Ctrl L, then Ctrl Shift L | Link a repository |
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
+| Ctrl P in the list of runs | Bring every finished result along that your project has moved on since |
 | Ctrl U, Ctrl Shift U on a verified run | Bring it to your project's newest commit, or have it done again there |
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
 | Ctrl T | Your other computers. On an open run, move it to one or follow it there. Ctrl Shift R, or Ctrl Shift T on a run, confirms |
@@ -274,6 +275,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
 | `refresh` | Make a verified change again on the project's newest commit, as a new run. With `redo`, have it done again there. Only that takes a `policy` |
+| `refresh_all` | Do that for every verified run of a `project` that is not on a branch and that the project has moved on since. Answers with what became of each |
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
 | `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |

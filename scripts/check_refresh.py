@@ -174,7 +174,40 @@ def test(home):
     assert any("earlier result is as it was" in line for line in journal(six["id"])), journal(six["id"])
     refuse(env, "Only a verified change", action="refresh", run=six["id"])
     assert look(one)["state"] == "verified"
+
+    # ---- All of them in one request. What was tried on this commit is not
+    # tried again, and one that cannot come does not hold up the others.
+    def late():
+        return ask(env, action="runs", project=project).get("late", [])
+
+    def every():
+        view = ask(env, action="refresh_all", project=project)
+        assert view["kind"] == "followed", view
+        return {r["run"]: r for r in view["results"]}
+
+    assert late() == []
+    count = rows("SELECT count(*) FROM runs")
+    [again] = every().values()
+    assert again["became"] == "left" and again["new"] == six["id"] and "already tried" in again["why"], again
+    assert rows("SELECT count(*) FROM runs") == count
     drop(six["id"])
+    assert late() == [one]
+    back()
+    assert late() == [] == list(every())
+    beside = begin()
+    assert late() == []
+    on = move({"README.md": "All.\n"})
+    assert late() == [one, beside]
+    came = every()
+    assert [r["became"] for r in came.values()] == ["moved", "moved"] and list(came) == [one, beside], came
+    assert all(bundle(r["new"])["base"] == on for r in came.values()) and late() == [] == list(every())
+    # Put one of them in the project. The other has nothing left to add.
+    ask(env, action="deliver", run=came[one]["new"], branch="all", confirmed=True)
+    git(source, "merge", "-q", "--ff-only", "all")
+    git(source, "branch", "-D", "all")
+    assert late() == [came[beside]["new"]]
+    assert [r["became"] for r in every().values()] == ["held"]
+    drop(*[r["new"] for r in came.values()], beside)
     back()
 
     # ---- One result moved twice, and then changed further.
@@ -251,7 +284,7 @@ def test(home):
     assert cyc.scopes() <= scopes, "a check scope was left behind"
     print(
         "A finished result followed its project: the same change on a newer commit, one that came out different, the same place on both "
-        "sides, a failing check, a change already there, a chain, parts and a lost worker passed. No model was asked."
+        "sides, a failing check, a change already there, a chain, parts and a lost worker passed. All of a project's results came along in one request. No model was asked."
     )
 
 
