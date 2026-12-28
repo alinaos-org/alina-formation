@@ -71,7 +71,8 @@ def notes(version):
     match = re.search(rf"(?ms)^## {re.escape(version)}\b[^\n]*\n(.*?)(?=^## |\Z)", text)
     if not match or not match[1].strip():
         sys.exit(f"CHANGELOG.md has no notes for {version}")
-    return match[1].strip()
+    # On the release's own page a relative link leads nowhere.
+    return match[1].strip().replace("](docs/", f"](https://github.com/alinaos-org/alina-formation/blob/v{version}/docs/")
 
 
 if __name__ == "__main__":

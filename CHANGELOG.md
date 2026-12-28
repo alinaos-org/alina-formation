@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change a file format or an option, and its notes say so.
 
-## 0.1.0 · not yet published
+## 0.1.0 · 2026-12-28
 
 The first release. A developer preview for 64-bit x86 Linux with a Wayland session.
 
@@ -10,20 +10,22 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 
 * **Improves your projects.** Give it a Git repository and one improvement in plain words. A model writes the change, another reviews it, and the checks you allowed run in a sandbox with no network. A verified change goes on a new branch. Nothing is pushed. It suggests checks for Rust, Go, Python, Node.js, and C and C++ with CMake.
 * **Changes a result you have read.** Say what should be different, and a new run starts from the finished one and keeps both requests. This works in the window, a terminal, the queue and a private voice or glasses session.
+* **Brings a finished result up to date** after your project has moved on. No model is asked while the change stays the same.
 * **Finds work itself** when you ask, one approved improvement at a time, and can go through a queue overnight.
 * **Compares models.** Ask Ollama, Claude Code, Codex and Gemini the same question side by side, and keep the decision with its evidence.
 * **Chooses the model for you** when you ask, within the routes you allow. It never uses a paid account unless you name it.
 * **Looks the way you like.** 22 light and dark themes, your own colours, text from 90 to 175%, fonts and spacing.
 * **Works in a terminal.** `formation` sets up a repository, improves it, delivers the change to a branch and undoes it.
-* **Works without a screen.** Every step has a headless form, and a private voice or glasses session can read, stop and resume runs.
+* **Works without a screen.** Every step has a headless form, and a private voice or glasses session can start, change, read and stop runs.
 * **Can use another Linux computer of yours** over SSH, for a project's checks or a whole run. You set this up on the runs page or [in a terminal](docs/49-development-workbench.md#run-on-another-computer).
 * **Says whether you can leave it alone.** `formation health` names what needs you, and can bring damaged work back from a daily copy.
 * **Keeps your library on your computer.** There is no Formation account and no telemetry.
 
 **How to get it**
 
-* A download for ordinary Linux with glibc 2.35 or newer.
-* A Nix package, with NixOS and Home Manager modules.
+* A download for ordinary Linux with glibc 2.35 or newer: `formation-0.1.0-x86_64-linux.tar.xz` below. [Install](docs/51-install.md#the-download) has the steps, and `SHA256SUMS` checks it.
+* A Nix package, `github:alinaos-org/alina-formation/v0.1.0`, with NixOS and Home Manager modules.
+* The other archives hold the complete source, also of the programs that the download includes. You do not need them to use Formation.
 
 **Known limits**
 

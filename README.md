@@ -18,7 +18,7 @@ Formation is a desktop app and a command line for Linux. It improves software wi
 
 It is free software. Your library stays on your computer, and there is no Formation account and no telemetry. The models you choose receive the parts of your project that a request needs, and Formation shows you who will get them before you start.
 
-> **Developer preview.** Formats and options still change between versions. There is no published release yet, so today you build it with Nix or Docker, as described [below](#install).
+> **Developer preview.** Formats and options still change between versions. Version 0.1.0 is the first release, and [its notes](CHANGELOG.md) list the known limits.
 
 ## How it works
 
@@ -37,6 +37,18 @@ In [14 live trials](docs/49-development-workbench.md#live-trials), mostly on sma
 
 You need 64-bit x86 Linux and a Wayland session, which GNOME, KDE Plasma, Sway and Hyprland offer. X11, macOS and Windows are not supported yet.
 
+**Ubuntu, Debian, Fedora and others** with glibc 2.35 or newer:
+
+```sh
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/formation-0.1.0-x86_64-linux.tar.xz
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+tar xf formation-0.1.0-x86_64-linux.tar.xz
+./formation-0.1.0-x86_64-linux/install.sh
+```
+
+This installs for you alone in `~/.local` and names any library that is missing. Ubuntu 24.04 and later need [the system-wide install](docs/51-install.md#the-sandbox) to work on your own projects and to connect Claude Code or Codex.
+
 **With Nix:**
 
 ```sh
@@ -44,18 +56,6 @@ nix profile add github:alinaos-org/alina-formation
 ```
 
 There are also [modules for NixOS and Home Manager](docs/51-install.md#nixos-and-home-manager).
-
-**On Ubuntu, Debian, Fedora and others,** [build the download](docs/51-install.md#build-the-download) from a checkout. This needs Docker, Git and Python 3.
-
-```sh
-git clone https://github.com/alinaos-org/alina-formation
-cd alina-formation
-packaging/linux/build.sh dist
-tar xf dist/formation-0.1.0-x86_64-linux.tar.xz
-./formation-0.1.0-x86_64-linux/install.sh
-```
-
-This installs for you alone in `~/.local` and names any library that is missing. Ubuntu 24.04 and later need [the system-wide install](docs/51-install.md#the-sandbox) to work on your own projects and to connect Claude Code or Codex.
 
 **Look around first.** The offline example uses made-up answers. It needs no account, contacts nobody and leaves your work alone.
 
@@ -99,7 +99,7 @@ formation deliver
 | **Keeps results current** | [Ask for changes](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result) to a finished result, or [bring it to your newest commit](docs/49-development-workbench.md#bring-a-finished-result-up-to-date) after your project has moved on |
 | **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
 | **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |
-| **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Not yet tried between two real computers |
+| **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Tried with a separate Linux VM, not yet with a second physical computer |
 | **Works without a screen** | A private voice or glasses session can [start, change, read and stop runs](docs/48-project-controls.md#development-runs). No physical glasses or microphone has been tested |
 | **Looks the way you like** | 22 light and dark themes or your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks) |
 

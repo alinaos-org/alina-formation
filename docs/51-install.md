@@ -10,9 +10,11 @@ Formation runs on 64-bit x86 Linux with a Wayland session. The window needs a Vu
 
 ## The download
 
-No release has been published yet, so [build the archive](#build-the-download) first. Check it, unpack it and install.
+Get it from [the releases page](https://github.com/alinaos-org/alina-formation/releases), check it, unpack it and install.
 
 ```sh
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/formation-0.1.0-x86_64-linux.tar.xz
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 tar xf formation-0.1.0-x86_64-linux.tar.xz
 ./formation-0.1.0-x86_64-linux/install.sh
@@ -114,8 +116,8 @@ The second command takes the archive from download to the offline example in new
 ## Make a release
 
 1. Run `python3 scripts/release.py set 0.2.0` for a new version. It changes every manifest.
-2. Write its section in [the release notes](../CHANGELOG.md) and take out "not yet published".
-3. Merge that to `main`, tag the commit `v0.2.0` and push the tag.
-4. GitHub builds the archives, tries them and prepares a **draft** release. Read it and publish it yourself.
+2. Write its section in [the release notes](../CHANGELOG.md) and put the date in place of "not yet published". Change the version in the download commands of this page and the [README](../README.md).
+3. Open a pull request with that. When its checks pass, tag its last commit `v0.2.0` and push the tag.
+4. GitHub builds the archives, tries them and prepares a **draft** release. Read it, publish it yourself, and then merge the pull request, so `main` never names a download that is not there.
 
 Every pull request runs the same build and trials. [ADR 090](adr/090-distribution.md) explains the choices.
