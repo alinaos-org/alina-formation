@@ -114,7 +114,16 @@ fn answer(sender: &str, ask: Ask, blob: Vec<u8>, input: File) -> Result<()> {
         Ask::Stop { space, job } => Answer::Done {
             finish: stop(&space, &job)?,
         },
-        Ask::Forget { spaces, runs } => forget(spaces, runs)?,
+        Ask::Forget {
+            spaces,
+            runs,
+            tools,
+        } => {
+            if tools {
+                release()?;
+            }
+            forget(spaces, runs)?
+        }
         Ask::Fetch { roots } => fetch(roots)?,
         Ask::Import => import(input)?,
         Ask::RunPut {
@@ -221,6 +230,14 @@ fn fetch(roots: Vec<String>) -> Result<Answer> {
             .status()?;
     }
     Ok(Answer::Missing { roots: left })
+}
+
+/// Nothing holds the fetched tools any more once these links are gone.
+fn release() -> Result<()> {
+    match fs::remove_dir_all(super::super::base()?.join("roots")) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
 }
 
 fn import(input: File) -> Result<Answer> {

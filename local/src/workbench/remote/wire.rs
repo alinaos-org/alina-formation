@@ -85,6 +85,9 @@ pub(super) enum Ask {
     Forget {
         spaces: Vec<String>,
         runs: Vec<String>,
+        /// This computer is forgotten, so its Nix may clean up the tools too.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        tools: bool,
     },
     /// Fetch store paths from the caches that computer already uses.
     Fetch {
