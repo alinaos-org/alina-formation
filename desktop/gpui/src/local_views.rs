@@ -11,55 +11,45 @@ impl Desktop {
             .overflow_y_scroll()
             .min_h_0()
             .flex_1()
-            .gap_1()
-            .child(label("Projects", 11., MUTED).px_3().mt_5());
+            .gap(px(1.))
+            .pt_3()
+            .child(caption("Projects").px(gpui::rems(0.5)).pb_1());
         for p in &l.projects {
-            list = list.child(
-                self.button(
-                    cx,
-                    format!("nav-project-{}", p.id),
-                    "",
-                    p.id == l.project,
-                    Chat(Switch(p.id)),
-                )
-                .aria_label(p.name.clone())
-                .child(div().min_w_0().truncate().child(p.name.clone()))
-                .flex_shrink_0(),
-            );
+            list = list.child(self.place(
+                cx,
+                format!("nav-project-{}", p.id),
+                Icon::Folder,
+                &p.name,
+                p.id == l.project && l.id.is_none(),
+                Chat(Switch(p.id)),
+            ));
         }
         if !l.threads.is_empty() {
             list = list.child(
-                label(
-                    if l.query.is_empty() {
-                        "Recent chats"
-                    } else {
-                        "Search results"
-                    },
-                    11.,
-                    MUTED,
-                )
-                .px_3()
-                .mt_4(),
+                caption(if l.query.is_empty() {
+                    "Recent chats"
+                } else {
+                    "Search results"
+                })
+                .px(gpui::rems(0.5))
+                .pt_4()
+                .pb_1(),
             );
             for thread in l.threads.iter().take(10) {
-                list = list.child(
-                    self.button(
-                        cx,
-                        format!("nav-thread-{}", thread.id),
-                        "",
-                        l.id == Some(thread.id),
-                        Chat(Open(thread.id)),
-                    )
-                    .aria_label(thread.title.clone())
-                    .child(div().min_w_0().truncate().child(thread.title.clone()))
-                    .flex_shrink_0(),
-                );
+                list = list.child(self.place(
+                    cx,
+                    format!("nav-thread-{}", thread.id),
+                    Icon::Chat,
+                    &thread.title,
+                    l.id == Some(thread.id),
+                    Chat(Open(thread.id)),
+                ));
             }
         }
         list
     }
 
-    fn local_library(&self, cx: &Context<Self>) -> Div {
+    fn local_library(&self, window: &Window, cx: &Context<Self>) -> Div {
         let l = &self.local;
         let mut projects = row().flex_wrap();
         for p in &l.projects {
@@ -76,7 +66,7 @@ impl Desktop {
             .child(
                 row()
                     .flex_wrap()
-                    .child(heading("Projects", 23.))
+                    .child(heading(l.project_name(), 22.))
                     .child(self.primary(
                         cx,
                         "live",
@@ -88,24 +78,16 @@ impl Desktop {
                             cx,
                             "develop-project",
                             "Develop   Ctrl 6",
-                            true,
+                            false,
                             Chat(Develop(DevAction::Open)),
                         )
                         .aria_keyshortcuts("Control+6"),
                     )
-                    .child(self.button(
-                        cx,
-                        "library-goals",
-                        "Goals",
-                        false,
+                    .child(self.quiet(cx, "library-goals", "Goals",
                         Chat(Develop(DevAction::GoalsHome)),
                     ))
                     .child(spacer())
-                    .child(self.button(
-                        cx,
-                        "project-rename",
-                        "Rename",
-                        false,
+                    .child(self.quiet(cx, "project-rename", "Rename",
                         Chat(Form(Dialog::RenameProject)),
                     ))
                     .when(
@@ -130,11 +112,12 @@ impl Desktop {
                         cx,
                         "create-project",
                         "+ New project",
-                        true,
+                        false,
                         Chat(Form(Dialog::NewProject)),
                     )),
             )
-            .child(projects)
+            // The sidebar lists the same projects.
+            .when(!self.show_sidebar(window), |c| c.child(projects))
             .child(separator().my_1());
         if l.query.is_empty() {
             let mut picker = card().p_4().gap_3().child(
@@ -150,8 +133,17 @@ impl Desktop {
                         Chat(Review(ReviewAction::ChooseThree)),
                     ))
                     .child(spacer())
-                    .child(self.primary(cx, "discover", "Check installed models", Chat(Refresh)))
-                    .child(label("Ctrl R", 12., MUTED)),
+                    .child(
+                        self.button(
+                            cx,
+                            "discover",
+                            "Check installed models   Ctrl R",
+                            false,
+                            Chat(Refresh),
+                        )
+                        .aria_label("Check installed models")
+                        .aria_keyshortcuts("Control+R"),
+                    ),
             );
             let hint = if l.models.is_empty() {
                 "Use a local Ollama daemon with cloud disabled on 127.0.0.1:11434."
@@ -780,7 +772,7 @@ impl Desktop {
                 }
             }
         } else {
-            content = content.child(self.local_library(cx))
+            content = content.child(self.local_library(window, cx))
         }
         if !l.files.is_empty()
             && !l.busy()

@@ -30,12 +30,35 @@ One route is enough. Two different models are better, because the reviewer must 
 
 ## The first page
 
-**Formation by Alina** opens on **Start**. It lists what is ready, what a run still needs and the runs you already have. **F5** reads it again. **Offline example** opens the scripted demonstration, which never touches your work.
+**Formation by Alina** opens on **Home**. Type what it should work on and choose **Continue** to see the settings of that run. Nothing starts yet. Below it are open runs and what a run still needs. **F5** reads the page again.
+
+The column on the left leads to every page and folds down to icons. **F1** opens a list of places and actions that you can search by name. **Offline example** opens the scripted demonstration, which never touches your work.
 
 The same report is available without a screen.
 
 ```sh
 echo '{"v":1,"action":{"action":"ready"}}' | formation-local --workbench
+```
+
+## Choose how it looks
+
+Open **Appearance** at the bottom of the left column, or start with `formation-desktop --appearance`. Follow the system or stay light or dark, then choose a theme, an accent, contrast, density, corners, text size and fonts. Each choice shows at once.
+
+Everything is kept in `~/.config/formation/appearance.json`. Without a display, edit that file. Formation reads it when it starts and when its window becomes active.
+
+```json
+{"mode": "dark", "dark": "Catppuccin Mocha", "text": 125}
+```
+
+Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours. Formation derives the others and corrects any pair that would be hard to read. A file that cannot be read is left out.
+
+```json
+{
+  "name": "Harbour night", "dark": true,
+  "bg": "#101418", "rail": "#0b0e11", "ink": "#e6ebf0", "accent": "#6cb6ff",
+  "good": "#7bd88f", "warn": "#e5c07b", "bad": "#f07178", "info": "#82aaff",
+  "violet": "#c792ea", "warm": "#f78c6c"
+}
 ```
 
 ## Improve a project

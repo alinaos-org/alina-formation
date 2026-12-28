@@ -831,8 +831,8 @@ impl Desktop {
         let l = &self.local;
         let review = &l.review;
         let action = |a| Chat(LocalAction::Review(a));
-        let button = |id: &str, name: &str, a| self.button(cx, id, name, false, action(a));
-        let mut bar = row().flex_wrap().p_3().child(self.button(
+        let button = |id: &str, name: &str, a| self.quiet(cx, id, name, action(a));
+        let mut bar = row().flex_wrap().px_3().py_1().child(self.quiet(
             cx,
             "close-review",
             if matches!(&review.screen,Screen::Scores(s) if s.details_open()) {
@@ -852,7 +852,6 @@ impl Desktop {
             } else {
                 "‹   Saved chats"
             },
-            false,
             Chat(LocalAction::Cancel),
         ));
         let mut body = col()
@@ -876,15 +875,13 @@ impl Desktop {
             Screen::Report(export) => {
                 bar = bar
                     .child(heading("Evidence report", 15.))
-                    .child(spacer())
-                    .child(tag(l.project_name(), MUTED));
+                    .child(spacer());
                 body = body.child(self.report_body(export, window, cx));
             }
             Screen::Cleanup(cleanup) => {
                 bar = bar
                     .child(heading("Manage history", 15.))
-                    .child(spacer())
-                    .child(tag(l.project_name(), MUTED));
+                    .child(spacer());
                 body = self.cleanup_body(cleanup, body, window, cx);
             }
             Screen::Scores(dashboard) => {
@@ -920,10 +917,7 @@ impl Desktop {
                         if dashboard.replaying() { A::ReplayHistory } else {
                             A::Scores(dashboard.report.task, dashboard.report.period)
                         },
-                    ))
-                    .when(window.viewport_size().width >= px(730.), |b| {
-                        b.child(tag(l.project_name(), MUTED))
-                    });
+                    ));
                 body = self.score_body(dashboard, body, window, cx);
             }
             Screen::Synthesis(picker) => {
@@ -994,15 +988,13 @@ impl Desktop {
                              "Auto route. Check selected candidates without sending the question."
                          })))
                     })
-                    .child(spacer())
-                    .child(tag(l.project_name(), MUTED));
+                    .child(spacer());
                 body = self.ask_body(a, body, window, cx);
             }
             Screen::Choose(s) => {
                 bar = bar
                     .child(heading("Compare three", 15.))
-                    .child(spacer())
-                    .child(tag(l.project_name(), MUTED));
+                    .child(spacer());
                 body = self.choose_three(s, body, window, cx);
             }
             Screen::Limits(d) => {

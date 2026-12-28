@@ -663,6 +663,12 @@ impl Look {
             .expect("the built-in themes are always present")
     }
     fn settle(&mut self) {
+        // A file written by hand may use the name shown on the page.
+        for wanted in [&mut self.chosen.dark, &mut self.chosen.light] {
+            if let Some(t) = self.themes.iter().find(|t| t.called(wanted)) {
+                *wanted = t.id.clone();
+            }
+        }
         self.dark = match self.chosen.mode {
             Mode::System => self.system_dark,
             Mode::Light => false,
@@ -670,6 +676,15 @@ impl Look {
         };
         let accent = ACCENTS.iter().position(|a| a.0 == self.chosen.accent);
         self.palette = self.theme(self.dark).palette(accent, self.chosen.contrast);
+    }
+}
+
+impl Theme {
+    /// Whether these words name this theme, in any case and with spaces or
+    /// hyphens. Its short name counts too.
+    fn called(&self, words: &str) -> bool {
+        let plain = |s: &str| s.trim().to_lowercase().replace(' ', "-");
+        self.id == words || plain(&self.name) == plain(words)
     }
 }
 
@@ -945,6 +960,14 @@ mod tests {
         assert_eq!(all.len(), SEEDS.len() + 1);
         assert_eq!(all.last().unwrap().id, "my-mine");
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_theme_answers_to_its_name() {
+        for (wanted, id) in [("mocha", "mocha"), ("Catppuccin Mocha", "mocha"), ("catppuccin-mocha", "mocha"), ("none", "none")] {
+            let chosen = Appearance { dark: wanted.into(), ..Default::default() };
+            assert_eq!(Look::new(chosen, built_in()).chosen.dark, id);
+        }
     }
 
     #[test]

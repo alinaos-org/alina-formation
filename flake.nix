@@ -300,6 +300,8 @@
           Exec=$out/bin/formation-desktop --demo
           EOF
           ${pkgs.desktop-file-utils}/bin/desktop-file-validate "$out/share/applications/$id.desktop"
+          install -Dm644 ${./desktop/gpui/fonts/Inter-LICENSE.txt} "$out/share/doc/formation/fonts/Inter-LICENSE.txt"
+          install -Dm644 ${./desktop/gpui/fonts/JetBrainsMono-LICENSE.txt} "$out/share/doc/formation/fonts/JetBrainsMono-LICENSE.txt"
           mkdir -p "$out/share/formation"
           cp -R ${./local/iphone} "$out/share/formation/PocketCheck"
           hosts="$out/share/formation/hosts/formation_controls"
@@ -324,6 +326,8 @@
           cp ${./local/control_socket.rs} local/control_socket.rs
           cp ${./local/workbench.rs} local/workbench.rs
           cp -R ${./desktop/gpui/src} desktop/gpui/src
+          cp -R ${./desktop/gpui/fonts} desktop/gpui/fonts
+          cp -R ${./desktop/gpui/icons} desktop/gpui/icons
           cp -Rp ${nativeDeps} target
           chmod -R u+w target
           # The Nix store normalizes mtimes, while Cargo checks vendored source mtimes.

@@ -752,19 +752,18 @@ impl Panel {
         let team = self.setup.team;
         row()
             .flex_wrap()
-            .gap_2()
+            .gap_1()
             .child(
-                button(
+                quiet(
                     cx,
                     "answers",
                     format!("Answers: {}   Ctrl M", team.answers().label()),
                     Tap::Answers,
-                    false,
                 )
                 .aria_keyshortcuts("Control+M"),
             )
             .child(
-                button(
+                quiet(
                     cx,
                     "reviews",
                     format!(
@@ -773,7 +772,6 @@ impl Panel {
                             .map_or_else(|| "wait for me".into(), |r| r.label())
                     ),
                     Tap::Reviews,
-                    false,
                 )
                 .aria_keyshortcuts("Control+Shift+M"),
             )

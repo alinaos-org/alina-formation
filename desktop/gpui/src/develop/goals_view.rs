@@ -75,18 +75,18 @@ impl Desktop {
     pub(super) fn goals_top(&self, project: &str, cx: &Context<Self>) -> Div {
         row()
             .px_4()
-            .py_3()
+            .h(px(BAR) * theme::scale().sqrt())
             .flex_shrink_0()
             .border_b_1()
             .border_color(rgb(EDGE))
             .child(
-                self.dev_btn(cx, "goals-back", "‹   Develop", A::Goals(O::Back))
+                self.dev_quiet(cx, "goals-back", "‹   Develop", A::Goals(O::Back))
                     .aria_keyshortcuts("Escape"),
             )
             .child(label("/", 14., MUTED))
-            .child(label(project, 14., ACCENT).truncate().flex_1().min_w_0())
+            .child(label(project, 13., MUTED).truncate().flex_1().min_w_0())
             .child(
-                self.dev_btn(cx, "goal-settings", "Settings", A::Goals(O::Settings))
+                self.dev_quiet(cx, "goal-settings", "Settings", A::Goals(O::Settings))
                     .aria_keyshortcuts("Control+P")
                     .aria_label("Project settings"),
             )

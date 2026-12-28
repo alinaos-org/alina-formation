@@ -111,7 +111,7 @@ impl Desktop {
     }
 
     /// One row of the sidebar.
-    fn place(
+    pub(super) fn place(
         &self,
         cx: &Context<Self>,
         id: impl Into<String>,
@@ -392,7 +392,7 @@ impl Desktop {
     }
 
     /// A row that belongs to the one above it.
-    fn nested(
+    pub(super) fn nested(
         &self,
         cx: &Context<Self>,
         id: String,

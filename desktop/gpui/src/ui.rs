@@ -121,10 +121,9 @@ macro_rules! icons {
 icons! {
     Home "home", Runs "runs", Chat "chat", Team "team", Decision "decision",
     Voice "voice", Assistant "assistant", Look "look", Search "search",
-    Plus "plus", Close "close", Check "check", Left "left", Right "right",
+    Plus "plus", Check "check", Left "left", Right "right",
     Down "down", Up "up", Arrow "arrow", Panel "panel", Folder "folder",
-    Stop "stop", Refresh "refresh", Copy "copy", Warn "warn", File "file",
-    Sample "sample", List "list", Mark "mark",
+    Refresh "refresh", Sample "sample", List "list", Mark "mark",
 }
 
 pub(crate) fn icon(kind: Icon, color: Tone) -> Svg {
@@ -177,6 +176,16 @@ pub(crate) enum Look {
 }
 
 impl Look {
+    /// How a control that has no weight of its own looks: chosen, or marked
+    /// as one that ends or removes something.
+    pub(crate) fn usual(line: &str, chosen: bool) -> Self {
+        let first = line.split(' ').next().unwrap_or_default();
+        match first {
+            _ if chosen => Self::Chosen,
+            "Stop" | "Delete" | "Remove" | "Discard" => Self::Danger,
+            _ => Self::Plain,
+        }
+    }
     fn ink(self) -> Tone {
         match self {
             Self::Quiet => Tone::Body,

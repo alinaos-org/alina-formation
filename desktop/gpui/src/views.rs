@@ -41,7 +41,8 @@ impl Desktop {
         active: bool,
         action: Action,
     ) -> Stateful<Div> {
-        let look = if active { Look::Chosen } else { Look::Plain };
+        let name = name.into();
+        let look = Look::usual(&name, active);
         self.control_on(cx, surface, name, look, action)
     }
     /// Words alone, for bars and lists that hold many controls.
@@ -209,22 +210,13 @@ impl Desktop {
             Page::Home | Page::Apps => {
                 let home = self.page == Page::Home;
                 list = list
-                    .child(label(
-                        if home {
-                            "Personal workspace"
-                        } else {
-                            "Library"
-                        },
-                        12.,
-                        ACCENT,
-                    ))
                     .child(heading(
                         if home {
                             "Welcome back"
                         } else {
                             "Formation Apps"
                         },
-                        28.,
+                        26.,
                     ))
                     .child(label(
                         if home {
@@ -266,21 +258,19 @@ impl Desktop {
                     );
                 }
                 for (i, app) in self.work.catalog.apps.iter().enumerate() {
-                    list = list.child(
-                        card()
-                            .p_5()
-                            .gap_2()
+                    list = list.child(separator()).child(
+                        col()
+                            .gap_1()
                             .child(
                                 row()
                                     .flex_wrap()
-                                    .child(tag((i + 1).to_string(), MUTED))
-                                    .child(heading(if home { NAMES[i] } else { &app.name }, 18.))
+                                    .child(heading(if home { NAMES[i] } else { &app.name }, 15.))
                                     .child(spacer())
                                     .child(self.button(
                                         cx,
                                         format!("open-{i}"),
                                         if home { "Open  →" } else { "Try app  →" },
-                                        true,
+                                        false,
                                         Open(i),
                                     )),
                             )
@@ -290,7 +280,7 @@ impl Desktop {
                                 MUTED,
                             ))
                             .when(!home && app.id == "budget", |d| {
-                                d.child(label("Includes an interactive A2UI checklist", 12., ACCENT))
+                                d.child(label("Includes an interactive A2UI checklist", 12., MUTED))
                             }),
                     );
                 }

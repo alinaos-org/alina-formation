@@ -13,8 +13,20 @@ pub(super) fn button(
     tap: Tap,
     active: bool,
 ) -> Stateful<Div> {
-    let look = if active { Look::Chosen } else { Look::Plain };
+    let text = text.into();
+    let look = Look::usual(&text, active);
     control(row().id(id), text, look)
+        .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
+}
+
+/// Words alone, for a row that holds many.
+pub(super) fn quiet(
+    cx: &Context<Panel>,
+    id: impl Into<gpui::ElementId>,
+    text: impl Into<String>,
+    tap: Tap,
+) -> Stateful<Div> {
+    control(row().id(id), text, Look::Quiet)
         .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
 }
 
@@ -317,8 +329,8 @@ impl Panel {
                 )),
             );
         }
-        picker = picker.child(
-            button(
+        picker = picker.child(spacer()).child(
+            quiet(
                 cx,
                 "linking",
                 if self.setup.linking {
@@ -327,12 +339,11 @@ impl Panel {
                     "Link a repository…   Ctrl L"
                 },
                 Tap::Linking,
-                false,
             )
             .aria_keyshortcuts("Control+L"),
         );
         picker = picker.child(
-            button(
+            quiet(
                 cx,
                 "accounts",
                 if self.accounts.open {
@@ -341,11 +352,10 @@ impl Panel {
                     "API accounts…   Ctrl B"
                 },
                 Tap::Accounts,
-                false,
             )
             .aria_keyshortcuts("Control+B"),
         );
-        body = body.child(col().gap_2().child(hint("Project")).child(picker));
+        body = body.child(picker);
         if self.accounts.open {
             body = body.child(self.accounts_card(window, cx));
         }
@@ -398,16 +408,34 @@ impl Panel {
                     ),
             );
         }
+        let focus = self.goal.read(cx).focus.clone();
+        let typing = focus.is_focused(window);
         body = body
             .child(
                 col()
-                    .gap_2()
+                    .gap_3()
                     .child(heading("Describe an improvement", 20.))
+                    .child(
+                        card()
+                            .bg(rgb(Tone::Field))
+                            .border_color(rgb(if typing { Tone::Focus } else { Tone::EdgeStrong }))
+                            .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                                window.prevent_default();
+                                focus.focus(window, cx)
+                            })
+                            .p_3()
+                            .gap_3()
+                            .child(self.goal.clone())
+                            .child(
+                                self.team_row(cx).child(spacer()).child(
+                                    primary(cx, "begin", "Start   Ctrl Enter", Tap::Begin)
+                                        .aria_keyshortcuts("Control+Enter"),
+                                ),
+                            ),
+                    )
                     .child(hint(
                         "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your files are only read.",
                     ))
-                    .child(views::field(&self.goal, window, cx))
-                    .child(self.team_row(cx))
                     .children(self.advice_row(cx))
                     .child(self.plan_card(cx))
                     .child(
@@ -415,11 +443,7 @@ impl Panel {
                             .flex_wrap()
                             .gap_2()
                             .child(
-                                primary(cx, "begin", "Start   Ctrl Enter", Tap::Begin)
-                                    .aria_keyshortcuts("Control+Enter"),
-                            )
-                            .child(
-                                button(
+                                quiet(
                                     cx,
                                     "enqueue",
                                     if self.plan.every().is_some() {
@@ -428,12 +452,11 @@ impl Panel {
                                         "Add to queue   Ctrl Shift Enter"
                                     },
                                     Tap::Enqueue,
-                                    false,
                                 )
                                 .aria_keyshortcuts("Control+Shift+Enter"),
                             )
                             .child(
-                                button(
+                                quiet(
                                     cx,
                                     "queue",
                                     if self.lines.open {
@@ -442,11 +465,10 @@ impl Panel {
                                         "Queue   Ctrl J"
                                     },
                                     Tap::Lines,
-                                    false,
                                 )
                                 .aria_keyshortcuts("Control+J"),
                             )
-                            .child(button(
+                            .child(quiet(
                                 cx,
                                 "advanced",
                                 if self.advanced {
@@ -455,7 +477,6 @@ impl Panel {
                                     "Recorded replies   Ctrl E"
                                 },
                                 Tap::Advanced,
-                                false,
                             )),
                     ),
             );
@@ -470,9 +491,10 @@ impl Panel {
                     .child(views::field(&self.file, window, cx)),
             );
         }
-        let mut list = col().gap_2().child(
+        let mut list = col().child(
             row()
-                .child(heading("Runs", 17.))
+                .pb_2()
+                .child(caption("Runs"))
                 .child(spacer())
                 .child(hint("Ctrl 1–9 to open")),
         );
@@ -487,13 +509,12 @@ impl Panel {
                 wb::Stage::ALL.len(),
                 r.stage.doing()
             );
-            list = list.child(
-                button(
+            list = list.child(separator()).child(
+                quiet(
                     cx,
                     gpui::SharedString::from(format!("run-{i}")),
                     "",
                     Tap::Open(i),
-                    false,
                 )
                 .aria_label(format!(
                     "Open run {}. {}. {name}. {at}.{}",
@@ -507,18 +528,19 @@ impl Panel {
                 ))
                 .aria_keyshortcuts(format!("Control+{}", i + 1))
                 .gap_3()
-                .py_3()
-                .child(tag((i + 1).to_string(), MUTED))
+                .py_2()
+                .w_full()
+                .font_weight(FontWeight::NORMAL)
+                .child(dot(color))
                 .child(
                     col()
-                        .gap_1()
                         .min_w_0()
                         .flex_1()
-                        .child(heading(&r.goal, 15.).truncate())
+                        .child(heading(&r.goal, 14.).truncate())
                         .child(hint(at).truncate()),
                 )
                 .when(r.simulated, |b| b.child(tag("Simulated", MUTED)))
-                .child(label(name, 13., color)),
+                .child(label(name, 13., MUTED)),
             );
         }
         body.child(list)
@@ -538,10 +560,9 @@ impl Panel {
                 run.stage.doing()
             ))
             .gap_1();
-        let finished = matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified);
         for i in 1..=wb::Stage::ALL.len() {
-            bar = bar.child(div().h(px(6.)).flex_1().rounded(theme::corner(0.6)).bg(rgb(
-                if i < at || (i == at && finished) {
+            bar = bar.child(div().h(px(4.)).flex_1().rounded(theme::corner(0.6)).bg(rgb(
+                if i < at || (i == at && run.state == wb::RunState::Verified) {
                     ACCENT
                 } else if i == at {
                     color

@@ -9,7 +9,7 @@ fn button(
 ) -> Stateful<Div> {
     let choice = matches!(tap, Tap::Access(_) | Tap::Surface(_));
     let look = match (active, choice) {
-        (false, _) => Look::Plain,
+        (false, _) => Look::usual(text, false),
         (true, true) => Look::Chosen,
         (true, false) => Look::Primary,
     };
