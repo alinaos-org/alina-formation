@@ -191,10 +191,10 @@ def live(home, options):
     saved = main(
         op="set_subscriptions",
         revision=policy["revision"],
-        settings=policy["settings"] | {"daily": [0, options.consults, 0]},
+        settings=policy["settings"] | {"daily": [0, options.consults * (1 + len(options.then)), 0]},
         clear_blocks=[False] * 3,
     )
-    assert saved["policy"]["settings"]["daily"] == [0, options.consults, 0], saved
+    assert saved["policy"]["settings"]["daily"] == [0, options.consults * (1 + len(options.then)), 0], saved
     library = home / "data/formation/chats.sqlite3"
     with sqlite3.connect(library) as db:
         [(project,)] = db.execute("SELECT id FROM projects WHERE name='Formation'")
@@ -247,7 +247,7 @@ def live(home, options):
         )
     run = view["id"]
     proposer, reviewer = advisor(options.proposer), advisor(options.reviewer)
-    ended, unusable, approved = "", 0, []
+    ended, approved = "", []
     if options.spoken and view["state"] != "verified":
         ended = note or "The run waits for its owner."
     if options.shift:
@@ -263,47 +263,67 @@ def live(home, options):
         view = formation.ask(action="run", run=run)
         if code or view["state"] == "waiting":
             ended = events[-1].get("message") or "The shift waits for its owner."
-    while view["state"] == "waiting" and not (options.shift or options.spoken):
-        if view["ask"]["ask"] == "approve":
-            # The owner's part. This script accepts what was proposed as it stands.
-            approved = view["ask"]["parts"]
-            print(f"  approved {json.dumps(approved)}", flush=True)
-            view = formation.ask(action="approve", run=run, step=view["step"], confirmed=True)
-            continue
-        if view["consults"] >= options.consults:
-            ended = "The run's request cap was reached."
+    def onward(run, view):
+        """Send one request after another until the run ends or has to stop."""
+        nonlocal approved
+        ended, unusable = "", 0
+        while view["state"] == "waiting":
+            if view["ask"]["ask"] == "approve":
+                # The owner's part. This script accepts what was proposed as it stands.
+                approved = view["ask"]["parts"]
+                print(f"  approved {json.dumps(approved)}", flush=True)
+                view = formation.ask(action="approve", run=run, step=view["step"], confirmed=True)
+                continue
+            if view["consults"] >= options.consults:
+                ended = "The run's request cap was reached."
+                break
+            step = view["step"]
+            front = view["current"]["id"] if view["ask"]["ask"] == "part" else run
+            code, events = formation.send(
+                {
+                    "action": "consult",
+                    "run": run,
+                    "step": step,
+                    "advisor": proposer,
+                    "reviewer": reviewer,
+                    "rounds": 1,
+                },
+                check=False,
+            )
+            if code or events[-1]["event"] != "view":
+                ended = f"Formation refused to ask: {events[-1].get('message', 'no reason given')}"
+                break
+            view = events[-1]["view"]["run"]
+            last = formation.ask(action="evidence", run=front)["bundle"]["exchanges"][-1]
+            print(f"  request {json.dumps(last)}", flush=True)
+            if last["used"]:
+                unusable = 0
+                continue
+            # Known outcome: the client reported what it used. Anything else is
+            # uncertain, and an uncertain request is never repeated.
+            if last["sent"] and "output_tokens" not in last:
+                ended = "A request's outcome is uncertain, so nothing more was sent."
+                break
+            unusable += 1
+            if not last["sent"] or unusable >= 2:
+                ended = "The client gave no usable reply."
+                break
+        return view, ended
+
+    if not (options.shift or options.spoken):
+        view, ended = onward(run, view)
+    earlier = []
+    for note in options.then:
+        # The owner read the finished result and wants something different.
+        if view["state"] != "verified":
             break
-        step = view["step"]
-        front = view["current"]["id"] if view["ask"]["ask"] == "part" else run
-        code, events = formation.send(
-            {
-                "action": "consult",
-                "run": run,
-                "step": step,
-                "advisor": proposer,
-                "reviewer": reviewer,
-                "rounds": 1,
-            },
-            check=False,
-        )
-        if code or events[-1]["event"] != "view":
-            ended = f"Formation refused to ask: {events[-1].get('message', 'no reason given')}"
-            break
-        view = events[-1]["view"]["run"]
-        last = formation.ask(action="evidence", run=front)["bundle"]["exchanges"][-1]
-        print(f"  request {json.dumps(last)}", flush=True)
-        if last["used"]:
-            unusable = 0
-            continue
-        # Known outcome: the client reported what it used. Anything else is
-        # uncertain, and an uncertain request is never repeated.
-        if last["sent"] and "output_tokens" not in last:
-            ended = "A request's outcome is uncertain, so nothing more was sent."
-            break
-        unusable += 1
-        if not last["sent"] or unusable >= 2:
-            ended = "The client gave no usable reply."
-            break
+        done = formation.ask(action="evidence", run=run)["bundle"]
+        kept = ("run", "goal", "state", "criteria", "table", "attempts", "opinions", "exchanges", "journal", "files", "patch")
+        earlier.append({k: done[k] for k in kept})
+        print(f"  asked for changes: {note}", flush=True)
+        view = formation.ask(action="revise", run=run, note=note)
+        run = view["id"]
+        view, ended = onward(run, view)
 
     chosen = None
     if options.choose and view["state"] == "verified" and sum(p["done"] for p in view["parts"]) > 1:
@@ -344,7 +364,7 @@ def live(home, options):
         "worker": Path(worker).resolve().parents[1].name,
         "runner_digest": grant["digest"],
         "base_commit": before["head"],
-        "goal": goal,
+        "goal": bundle["goal"],
         "state": bundle["state"],
         "stage": view["stage"],
         "simulated": bundle["simulated"],
@@ -361,6 +381,7 @@ def live(home, options):
         "parts_approved_by_this_script": approved,
         **({"private_session": said} if said else {}),
         **({"owner_left_out": chosen} if chosen is not None else {}),
+        **({"changed_results": earlier, "asked_for_then": options.then} if options.then else {}),
         "parts": parts,
         "exchanges": bundle["exchanges"],
         "authors": bundle["authors"],
@@ -424,6 +445,7 @@ if __name__ == "__main__":
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--parts", type=int, default=0, help="let a model split the goal into at most this many parts")
     parser.add_argument("--shift", type=int, default=0, help="let Formation find the work itself, up to this many improvements")
+    parser.add_argument("--then", action="append", default=[], help="once it is verified, ask for this change to the result")
     parser.add_argument("--choose", help="after a shift, wait up to an hour for this file to hold the improvements to leave out")
     parser.add_argument("--spoken", action="store_true", help="begin and deliver it from a private glasses session")
     parser.add_argument("--minutes", type=int, default=0, help="start nothing new in a shift after this long")
@@ -435,6 +457,8 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.spoken and (options.shift or options.parts):
         parser.error("A spoken goal is one run.")
+    if options.then and (options.spoken or options.choose):
+        parser.error("--then follows an ordinary run.")
     if options.proposer == options.reviewer != "auto":
         parser.error("The reviewer must be another model.")
     if INSIDE in os.environ:

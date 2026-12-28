@@ -116,7 +116,10 @@ impl<'a> Desk<'a> {
 fn long(action: &wb::Action) -> bool {
     matches!(
         action,
-        wb::Action::Begin { .. } | wb::Action::Resume { .. } | wb::Action::Consult { .. }
+        wb::Action::Begin { .. }
+            | wb::Action::Revise { .. }
+            | wb::Action::Resume { .. }
+            | wb::Action::Consult { .. }
     )
 }
 
@@ -662,4 +665,71 @@ fn the_first_page_leads_to_the_project_with_nothing_allowed(cx: &mut TestAppCont
     // Asking again leaves the open card as it is.
     desk.with(|panel, window, cx| panel.visit(Visit::Checks, window, cx));
     assert!(desk.with(|panel, _, _| panel.setup.grant.is_some()));
+}
+
+#[gpui::test]
+fn changes_to_a_finished_result_open_the_new_run(cx: &mut TestAppContext) {
+    let revises = |action: &wb::Action| matches!(action, wb::Action::Revise { .. });
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    // Nothing starts without words, or while the card is closed.
+    desk.keys("ctrl-enter ctrl-k ctrl-enter");
+    desk.with(|panel, _, _| {
+        assert!(panel.revising && panel.driver.is_none());
+        assert!(panel.status.contains("should be different"));
+    });
+    desk.with(|panel, _, cx| {
+        panel
+            .note
+            .update(cx, |e, cx| e.set("Name the function", cx))
+    });
+    // Closing the card keeps what was written for this run.
+    desk.keys("escape ctrl-k ctrl-enter");
+    let sent = desk.take(revises);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Revise { run, note, policy: None, script: None }
+            if run == A && note == "Name the function"
+    ));
+    let first = wb::Event::Stage {
+        v: 1,
+        run: B.into(),
+        stage: wb::Stage::Inspect,
+        say: "Recorded the goal.".into(),
+    };
+    sent.say.send(first).unwrap();
+    let reads = desk.take(reads);
+    assert!(matches!(&reads.action, wb::Action::Run { run } if run == B));
+    desk.with(|panel, _, cx| assert_eq!(panel.note.read(cx).value(), ""));
+    desk.open(run(B, wb::RunState::Working));
+    assert_eq!(desk.shown().as_deref(), Some(B));
+    desk.with(|panel, _, _| assert!(!panel.revising));
+}
+
+#[gpui::test]
+fn a_refused_change_keeps_the_words_and_the_finished_run(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    desk.keys("ctrl-k");
+    desk.with(|panel, _, cx| {
+        panel
+            .note
+            .update(cx, |e, cx| e.set("Name the function", cx))
+    });
+    desk.keys("ctrl-enter");
+    let sent = desk.take(|a| matches!(a, wb::Action::Revise { .. }));
+    let message = "Save a runner first.".to_owned();
+    sent.say.send(wb::Event::Error { message }).unwrap();
+    drop(sent);
+    desk.quiet();
+    assert_eq!(desk.shown().as_deref(), Some(A));
+    assert_eq!(desk.status(), "Save a runner first.");
+    desk.with(|panel, _, cx| {
+        assert!(panel.revising);
+        assert_eq!(panel.note.read(cx).value(), "Name the function");
+    });
+    // Another run starts with an empty field.
+    desk.open(run(B, wb::RunState::Verified));
+    desk.keys("ctrl-k");
+    desk.with(|panel, _, cx| assert_eq!(panel.note.read(cx).value(), ""));
 }

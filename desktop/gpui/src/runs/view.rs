@@ -623,6 +623,17 @@ impl Panel {
                     .when(run.simulated, |r| r.child(tag("Simulated replies", MUTED))),
             )
             .child(heading(&run.goal, 20.))
+            .when_some(run.revises.as_ref(), |b, earlier| {
+                let said = format!(
+                    "This changes a finished result and holds both. Asked for before: {}",
+                    earlier.goals.join(" Then: ")
+                );
+                b.child(spoken(
+                    div().child(hint(&said)),
+                    "runs-revises",
+                    said.clone(),
+                ))
+            })
             .child(bar)
             .child(self.status_line());
         body = body.children(self.place_card(run, cx));
@@ -954,6 +965,8 @@ impl Panel {
                         "one commit for each improvement,"
                     } else if run.parts.len() > 1 {
                         "one commit for each part,"
+                    } else if run.revises.is_some() {
+                        "the earlier result and this change, each with its own commit,"
                     } else {
                         "one commit"
                     }
@@ -985,6 +998,9 @@ impl Panel {
                 )
             };
             body = body.child(ask);
+        }
+        if offer.revise {
+            body = body.child(self.revise_card(window, cx));
         }
         let mut controls = row().flex_wrap().gap_2();
         if offer.stop {
@@ -1052,6 +1068,44 @@ impl Panel {
             body = body.child(self.detail(run));
         }
         body
+    }
+
+    /// Ask for something different about a finished result.
+    fn revise_card(&self, window: &Window, cx: &Context<Self>) -> Div {
+        if !self.revising {
+            return row().child(
+                button(
+                    cx,
+                    "revise",
+                    "Ask for changes…   Ctrl K",
+                    Tap::Revise,
+                    false,
+                )
+                .aria_keyshortcuts("Control+K"),
+            );
+        }
+        const SAID: &str = "Formation makes a new run that starts from this result, keeps what you asked for before and tests both. This run stays as it is, and so does its branch. Starting asks no model. Esc closes this.";
+        card()
+            .p_4()
+            .gap_3()
+            .child(heading("Ask for changes", 17.))
+            .child(spoken(
+                div().child(label(SAID, 14., INK)),
+                "runs-revise",
+                SAID.into(),
+            ))
+            .child(views::field(&self.note, window, cx))
+            .child(
+                row().child(
+                    primary(
+                        cx,
+                        "confirm-revise",
+                        "Start from this result   Ctrl Enter",
+                        Tap::ConfirmRevise,
+                    )
+                    .aria_keyshortcuts("Control+Enter"),
+                ),
+            )
     }
 
     /// The parts before they start, or those left when a run stopped.

@@ -110,6 +110,24 @@ At least one has to stay. From a private voice or glasses session, say `Leave ou
 {"v": 1, "action": {"action": "leave_out", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "numbers": [2], "confirmed": true}}
 ```
 
+### Ask for changes to a finished result
+
+When a result is good but not quite what you want, press **Ctrl+K** on its page, say what should be different and press **Ctrl+Enter**. Formation makes a new run that starts from the finished files. In a terminal it is `formation revise "What to change"`, with `--run` for a result that is not the latest.
+
+* **The new result holds both.** It is one patch against your project. On a branch it is the earlier commits and one more.
+* **What you asked for before still counts.** Every request repeats it, and the reviewer judges the whole change.
+* **The earlier run and its branch stay as they are.** If the change does not pass, you still have what you had. If you already have the earlier branch, `git merge --ff-only` moves it to the new one.
+* **Your limits hold.** The closed folders, required checks and request ceiling are those of the earlier run. The command can set others.
+* **A test the earlier run wrote may be rewritten,** when your request calls for it. The result names each such file.
+
+![Asking for changes on the page of a verified run](previews/native-runs-revise.png)
+
+You can do this again to the new result. It works on goals in parts and on shifts, as one piece. It cannot be queued yet, and a voice or glasses session cannot start it yet. [ADR 097](adr/097-changes-to-a-finished-result.md) has the reasons.
+
+```json
+{"v": 1, "action": {"action": "revise", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "note": "Name the wrong value in the error"}}
+```
+
 ### Checks that must always pass
 
 `must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
@@ -160,8 +178,8 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 
 | Key | Action |
 |---|---|
-| Ctrl K | Go to the improvement field |
-| Ctrl Enter | Start a run |
+| Ctrl K | Go to the improvement field. On a verified run, ask for changes to it |
+| Ctrl Enter | Start a run, or the changes you described |
 | Ctrl S | Split the next goal into parts, or change the parts of a stopped run |
 | Ctrl Shift S | Start the parts shown |
 | Ctrl L, then Ctrl Shift L | Link a repository |
@@ -217,6 +235,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `runner`, `save_runner`, `toolchain` | Read or grant the owner's checks |
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
+| `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
 | `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |
@@ -727,6 +746,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
 | [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
+| [`check_revise.py`](../scripts/check_revise.py) | Changes to a finished result with recorded replies: what a request repeats, one patch and one branch for both, rewritten tests, criteria that do not hold, a chain, a failed change, a lost worker, a result in parts and removal of the earlier run |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, a Rust library without a lock file, a Go project with a vendor folder and a C project with CMake, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
 | [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |

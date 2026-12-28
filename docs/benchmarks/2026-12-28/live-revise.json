@@ -1,0 +1,659 @@
+{
+  "schema": "formation.live-run/1",
+  "label": "live",
+  "date_local": "2026-12-28",
+  "worker": "livepkg",
+  "runner_digest": "0d19f0c1636c8b691b6429752271ecdfcfcb2b4a672eec10fc106e3b25844fd3",
+  "base_commit": "324c16a0b4c85a6892b2f32e37308b5e898efe90",
+  "goal": "Every ValueError names the text that was refused. Spaces between the pieces, as in 1h 30m, are read too.",
+  "state": "verified",
+  "stage": "prepare",
+  "simulated": false,
+  "ended": "The run finished.",
+  "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "claude-haiku-5-5"
+  },
+  "routes": [
+    "claude"
+  ],
+  "accounts": [
+    {
+      "provider": "anthropic",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    },
+    {
+      "provider": "openai",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    }
+  ],
+  "requests_admitted": {
+    "claude_code": 8
+  },
+  "clients_paused_by_a_warning": [],
+  "parts_approved_by_this_script": [],
+  "changed_results": [
+    {
+      "run": "fa35d8c5fb2b723f45ef24265acf93bb",
+      "goal": "durations.parse also reads days, such as 2d or 1d12h, and durations.format writes them. durations.parse refuses a text that is not a duration from start to end, such as \"\", \"abc\" or \"5x\", with a ValueError.",
+      "state": "verified",
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "durations.parse and durations.format handle days such as 2d and 1d12h, parse raises ValueError for text that is not a duration from start to end, and the existing tests still pass.",
+        "expect": [
+          {
+            "check": "python-tests",
+            "before": "fails"
+          }
+        ],
+        "tests": [
+          {
+            "edit": "write",
+            "path": "tests/test_days_and_refusals.py",
+            "text": "import unittest\n\nimport durations\n\n\nclass Days(unittest.TestCase):\n    def test_reads_days(self):\n        self.assertEqual(durations.parse(\"2d\"), 172800)\n        self.assertEqual(durations.parse(\"1d12h\"), 129600)\n        self.assertEqual(durations.parse(\"1d1h1m1s\"), 90061)\n\n    def test_writes_days(self):\n        self.assertEqual(durations.format(172800), \"2d\")\n        self.assertEqual(durations.format(129600), \"1d12h\")\n        self.assertEqual(durations.format(90061), \"1d1h1m1s\")\n\n\nclass Refusals(unittest.TestCase):\n    def test_refuses_text_that_is_not_a_duration(self):\n        for text in (\"\", \"abc\", \"5x\", \"d\", \"5\", \"1h30\", \"x1h\", \"1h30mjunk\"):\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError):\n                    durations.parse(text)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+          }
+        ],
+        "protect": [
+          "tests/test_durations.py"
+        ]
+      },
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 246,
+          "after_millis": 233,
+          "before_result": 2,
+          "after_result": 3
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Add the day unit to parse and format, and make parse raise ValueError unless the whole text is number and unit pairs.",
+          "checkpoint": "6690b76e9ccec9310a36ea565fd14ec35e48cec2",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 246,
+              "after_millis": 233,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ]
+        }
+      ],
+      "opinions": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-haiku-5-5",
+          "verdict": "accept",
+          "findings": [
+            "The parse change adds a fullmatch guard, so empty, unitless, unknown-unit and trailing-junk texts raise ValueError as the goal requires.",
+            "Adding d to UNITS and to the findall character class makes 2d, 1d12h and 1d1h1m1s parse to the expected seconds.",
+            "durations.format is not in the diff, so day output relies on format reading UNITS; the passing python-tests result is the only evidence that format writes days.",
+            "Parse now raises for inputs it used to accept, such as empty text (previously 0) and text with junk around a duration; this matches the refusal goal.",
+            "The protected tests/test_durations.py is untouched, and the check reports the python-tests result changed from failed to passed with no other check flagged."
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 2364,
+          "cached_tokens": 649,
+          "output_tokens": 50,
+          "millis": 1902
+        },
+        {
+          "step": 2,
+          "request": "criteria",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 3744,
+          "cached_tokens": 1450,
+          "output_tokens": 1102,
+          "millis": 6908
+        },
+        {
+          "step": 3,
+          "request": "change",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 4064,
+          "cached_tokens": 1450,
+          "output_tokens": 563,
+          "millis": 4005
+        },
+        {
+          "step": 4,
+          "request": "review",
+          "by": "Claude Code claude-haiku-5-5",
+          "served": "claude-haiku-5-5",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 5060,
+          "cached_tokens": 649,
+          "output_tokens": 1500,
+          "millis": 7309
+        }
+      ],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798474143
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 324c16a0b4c8 with 4 files. The owner's runner grants 1 check.",
+          "at": 1798474143
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check python-tests passed.",
+          "at": 1798474144
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798474144
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+          "at": 1798474144
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 4 files as evidence.",
+          "at": 1798474146
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+          "at": 1798474146
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Froze the acceptance criteria, digest 2d9c03508927.",
+          "at": 1798474153
+        },
+        {
+          "seq": 9,
+          "stage": "criteria",
+          "summary": "Before the change, check python-tests failed.",
+          "at": 1798474153
+        },
+        {
+          "seq": 10,
+          "stage": "criteria",
+          "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+          "at": 1798474153
+        },
+        {
+          "seq": 11,
+          "stage": "criteria",
+          "summary": "Asked for a change, attempt 1 of 3.",
+          "at": 1798474153
+        },
+        {
+          "seq": 12,
+          "stage": "propose",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+          "at": 1798474153
+        },
+        {
+          "seq": 13,
+          "stage": "propose",
+          "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+          "at": 1798474157
+        },
+        {
+          "seq": 14,
+          "stage": "apply",
+          "summary": "Applied attempt 1 as checkpoint 2.",
+          "at": 1798474157
+        },
+        {
+          "seq": 15,
+          "stage": "test",
+          "summary": "After the change, check python-tests passed.",
+          "at": 1798474158
+        },
+        {
+          "seq": 16,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798474158
+        },
+        {
+          "seq": 17,
+          "stage": "evaluate",
+          "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+          "at": 1798474158
+        },
+        {
+          "seq": 18,
+          "stage": "evaluate",
+          "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+          "at": 1798474158
+        },
+        {
+          "seq": 19,
+          "stage": "evaluate",
+          "summary": "An independent reviewer accepted the change.",
+          "at": 1798474165
+        },
+        {
+          "seq": 20,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798474165
+        },
+        {
+          "seq": 21,
+          "stage": "compare",
+          "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798474165
+        },
+        {
+          "seq": 22,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest 8036cd40de60.",
+          "at": 1798474165
+        },
+        {
+          "seq": 23,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798474165
+        }
+      ],
+      "files": [
+        {
+          "status": "M",
+          "path": "durations/__init__.py"
+        },
+        {
+          "status": "A",
+          "path": "tests/test_days_and_refusals.py"
+        }
+      ],
+      "patch": "diff --git a/durations/__init__.py b/durations/__init__.py\nindex eb54ad3ce7f91f3c57d923e5ecadcbec006aa1bc..1e0c6318caa2e68e7ce3588ee31b730277beb302 100644\n--- a/durations/__init__.py\n+++ b/durations/__init__.py\n@@ -1,13 +1,15 @@\n \"\"\"Read and write short lengths of time such as 1h30m.\"\"\"\n import re\n \n-UNITS = {\"h\": 3600, \"m\": 60, \"s\": 1}\n+UNITS = {\"d\": 86400, \"h\": 3600, \"m\": 60, \"s\": 1}\n \n \n def parse(text):\n     \"\"\"The number of seconds a text such as 1h30m stands for.\"\"\"\n+    if not re.fullmatch(r\"(?:\\d+[dhms])+\", text):\n+        raise ValueError(f\"not a duration: {text!r}\")\n     total = 0\n-    for number, unit in re.findall(r\"(\\d+)([hms])\", text):\n+    for number, unit in re.findall(r\"(\\d+)([dhms])\", text):\n         total += int(number) * UNITS[unit]\n     return total\n \ndiff --git a/tests/test_days_and_refusals.py b/tests/test_days_and_refusals.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..f9e3022843d5e831abb7ab6562996453ec867e63\n--- /dev/null\n+++ b/tests/test_days_and_refusals.py\n@@ -0,0 +1,27 @@\n+import unittest\n+\n+import durations\n+\n+\n+class Days(unittest.TestCase):\n+    def test_reads_days(self):\n+        self.assertEqual(durations.parse(\"2d\"), 172800)\n+        self.assertEqual(durations.parse(\"1d12h\"), 129600)\n+        self.assertEqual(durations.parse(\"1d1h1m1s\"), 90061)\n+\n+    def test_writes_days(self):\n+        self.assertEqual(durations.format(172800), \"2d\")\n+        self.assertEqual(durations.format(129600), \"1d12h\")\n+        self.assertEqual(durations.format(90061), \"1d1h1m1s\")\n+\n+\n+class Refusals(unittest.TestCase):\n+    def test_refuses_text_that_is_not_a_duration(self):\n+        for text in (\"\", \"abc\", \"5x\", \"d\", \"5\", \"1h30\", \"x1h\", \"1h30mjunk\"):\n+            with self.subTest(text=text):\n+                with self.assertRaises(ValueError):\n+                    durations.parse(text)\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()\n"
+    }
+  ],
+  "asked_for_then": [
+    "Every ValueError names the text that was refused. Spaces between the pieces, as in 1h 30m, are read too."
+  ],
+  "parts": [],
+  "exchanges": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 2553,
+      "cached_tokens": 1450,
+      "output_tokens": 65,
+      "millis": 1201
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 4474,
+      "cached_tokens": 1450,
+      "output_tokens": 1978,
+      "millis": 12613
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 5058,
+      "cached_tokens": 1450,
+      "output_tokens": 750,
+      "millis": 5205
+    },
+    {
+      "step": 4,
+      "request": "review",
+      "by": "Claude Code claude-haiku-5-5",
+      "served": "claude-haiku-5-5",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 6442,
+      "cached_tokens": 2253,
+      "output_tokens": 1915,
+      "millis": 9410
+    }
+  ],
+  "authors": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 4,
+      "request": "review",
+      "by": "Claude Code claude-haiku-5-5",
+      "asked": true
+    }
+  ],
+  "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "durations.parse reads spaces between number and unit pieces, as in 1h 30m, still refuses other malformed text including leading or trailing spaces, and every ValueError it raises names the refused text.",
+    "expect": [
+      {
+        "check": "python-tests",
+        "before": "fails"
+      }
+    ],
+    "tests": [
+      {
+        "edit": "write",
+        "path": "tests/test_spaces_and_messages.py",
+        "text": "import unittest\n\nimport durations\n\n\nclass Spaces(unittest.TestCase):\n    def test_reads_spaces_between_pieces(self):\n        self.assertEqual(durations.parse(\"1h 30m\"), 5400)\n        self.assertEqual(durations.parse(\"1d 12h\"), 129600)\n        self.assertEqual(durations.parse(\"1d 1h 1m 1s\"), 90061)\n        self.assertEqual(durations.parse(\"1d 1h1m 1s\"), 90061)\n        self.assertEqual(durations.parse(\"1h  30m\"), 5400)\n\n\nclass Messages(unittest.TestCase):\n    def assert_names(self, error, text):\n        message = str(error)\n        named = repr(text) in message or (text != \"\" and text in message)\n        self.assertTrue(named, f\"{text!r} is not named in {message[:200]!r}\")\n\n    def test_refusals_name_the_text(self):\n        texts = (\n            \"\",\n            \" \",\n            \"abc\",\n            \"5x\",\n            \" 1h\",\n            \"1h \",\n            \"1 h\",\n            \"1h 30\",\n            \"1h x 30m\",\n            \"1h 30mjunk\",\n        )\n        for text in texts:\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError) as caught:\n                    durations.parse(text)\n                self.assert_names(caught.exception, text)\n\n    def test_a_very_long_number_is_read_or_refused_by_name(self):\n        text = \"1\" * 5000 + \"s\"\n        try:\n            durations.parse(text)\n        except ValueError as error:\n            self.assert_names(error, text)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      }
+    ],
+    "protect": [
+      "tests/test_durations.py",
+      "tests/test_days_and_refusals.py"
+    ]
+  },
+  "criteria_digest": "0544a8597cd692eebdadcb9c2ba9ba832aad7dfd69581bb23f9d27d9a3fa1a06",
+  "table": [
+    {
+      "check": "python-tests",
+      "expected_before": "fails",
+      "before": "failed",
+      "after": "passed",
+      "before_millis": 239,
+      "after_millis": 225,
+      "before_result": 5,
+      "after_result": 6
+    }
+  ],
+  "beside": [],
+  "altered": [],
+  "searching": [],
+  "attempts": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-sonnet-5-6",
+      "summary": "Read spaces between duration pieces, and name the refused text in every ValueError, including for numbers too long to convert.",
+      "checkpoint": "dcd1aea0977c15095559b9860cc6d418849f88c2",
+      "standing": "verified",
+      "reason": "Every frozen check passes.",
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 239,
+          "after_millis": 225,
+          "before_result": 5,
+          "after_result": 6
+        }
+      ]
+    }
+  ],
+  "opinions": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-haiku-5-5",
+      "verdict": "accept",
+      "findings": [
+        "The fullmatch pattern allows spaces only between number-and-unit pieces, so 1h 30m and 1h  30m parse while leading, trailing, and inside-piece spaces are refused.",
+        "Each ValueError raised by parse includes the repr of the refused text, so the naming requirement holds for the malformed-text path.",
+        "The int() guard catches the digit-limit ValueError for very long numbers and re-raises it naming the text, which the long-number test exercises.",
+        "The regex has no nested ambiguous quantifiers because each piece requires a unit letter, so backtracking stays linear on the inputs shown.",
+        "Using \\d admits non-ASCII digits, which int() also accepts, so parsing stays consistent, though this is broader than plain 0-9.",
+        "format's day output is not changed in the diff; it depends on UNITS ordering from largest to smallest, and the passing day-writing test supports that.",
+        "The python-tests check moved from failed to passed, but tests/test_durations.py is protected and its result is not reported separately, so existing behavior is only indirectly confirmed."
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "seq": 1,
+      "stage": "understand",
+      "summary": "Recorded the goal.",
+      "at": 1798474165
+    },
+    {
+      "seq": 2,
+      "stage": "inspect",
+      "summary": "Opened a private copy of the finished result on commit 324c16a0b4c8 with 5 files. The owner's runner grants 1 check.",
+      "at": 1798474165
+    },
+    {
+      "seq": 3,
+      "stage": "inspect",
+      "summary": "On the finished result, check python-tests passed.",
+      "at": 1798474165
+    },
+    {
+      "seq": 4,
+      "stage": "inspect",
+      "summary": "1 of 1 granted check passed on the untouched code.",
+      "at": 1798474165
+    },
+    {
+      "seq": 5,
+      "stage": "evidence",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+      "at": 1798474165
+    },
+    {
+      "seq": 6,
+      "stage": "evidence",
+      "summary": "Read 5 files as evidence.",
+      "at": 1798474167
+    },
+    {
+      "seq": 7,
+      "stage": "criteria",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+      "at": 1798474167
+    },
+    {
+      "seq": 8,
+      "stage": "criteria",
+      "summary": "Froze the acceptance criteria, digest 0544a8597cd6.",
+      "at": 1798474179
+    },
+    {
+      "seq": 9,
+      "stage": "criteria",
+      "summary": "Before the change, check python-tests failed.",
+      "at": 1798474180
+    },
+    {
+      "seq": 10,
+      "stage": "criteria",
+      "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "at": 1798474180
+    },
+    {
+      "seq": 11,
+      "stage": "criteria",
+      "summary": "Asked for a change, attempt 1 of 3.",
+      "at": 1798474180
+    },
+    {
+      "seq": 12,
+      "stage": "propose",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+      "at": 1798474180
+    },
+    {
+      "seq": 13,
+      "stage": "propose",
+      "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+      "at": 1798474185
+    },
+    {
+      "seq": 14,
+      "stage": "apply",
+      "summary": "Applied attempt 1 as checkpoint 3.",
+      "at": 1798474185
+    },
+    {
+      "seq": 15,
+      "stage": "test",
+      "summary": "After the change, check python-tests passed.",
+      "at": 1798474185
+    },
+    {
+      "seq": 16,
+      "stage": "test",
+      "summary": "After the change, 1 of 1 checks passed.",
+      "at": 1798474185
+    },
+    {
+      "seq": 17,
+      "stage": "evaluate",
+      "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+      "at": 1798474185
+    },
+    {
+      "seq": 18,
+      "stage": "evaluate",
+      "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+      "at": 1798474185
+    },
+    {
+      "seq": 19,
+      "stage": "evaluate",
+      "summary": "An independent reviewer accepted the change.",
+      "at": 1798474195
+    },
+    {
+      "seq": 20,
+      "stage": "defects",
+      "summary": "Found no regressions or defects.",
+      "at": 1798474195
+    },
+    {
+      "seq": 21,
+      "stage": "compare",
+      "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+      "at": 1798474195
+    },
+    {
+      "seq": 22,
+      "stage": "preserve",
+      "summary": "Preserved a patch of 3 files, digest d0778e05884d.",
+      "at": 1798474195
+    },
+    {
+      "seq": 23,
+      "stage": "prepare",
+      "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+      "at": 1798474195
+    }
+  ],
+  "results": [
+    {
+      "check": "python-tests",
+      "checkpoint": "7dfd68801647",
+      "outcome": "failed",
+      "reason": "Failed with exit code 1 after under a second.",
+      "output_tail": "1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111s' is not named in 'Exceeds the limit (4300 digits) for integer string conversion: value has 5000 digits; use sys.set_int_max_str_digits() to increase the limit'\n\n----------------------------------------------------------------------\nRan 8 tests in 0.002s\n\nFAILED (failures=1, errors=1)\n"
+    },
+    {
+      "check": "python-tests",
+      "checkpoint": "dcd1aea0977c",
+      "outcome": "passed",
+      "reason": "Passed in under a second.",
+      "output_tail": ""
+    }
+  ],
+  "patch_sha256": "d0778e05884d8b51331fec467662a38dee95ab7979f787823a98f14dfc05bdc8",
+  "branch": "formation/every-valueerror-names-the-text-that-was-d60f7ebc",
+  "files": [
+    {
+      "status": "M",
+      "path": "durations/__init__.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/test_days_and_refusals.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/test_spaces_and_messages.py"
+    }
+  ],
+  "wall_seconds": 52,
+  "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+  },
+  "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread."
+}

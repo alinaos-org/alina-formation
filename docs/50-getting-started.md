@@ -69,7 +69,8 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 4. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
 5. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
 6. When the run is verified, its page shows the change, file by file. **Review details** adds the criteria, every attempt and the journal. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
-7. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
+7. Not quite right? Press **Ctrl+K**, say what should be different and press **Ctrl+Enter**. A new run starts [from this result](49-development-workbench.md#ask-for-changes-to-a-finished-result), and this one stays as it is.
+8. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
 
 **Verified** means the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. The [live trials](49-development-workbench.md#live-trials) show how often it was.
 
@@ -109,6 +110,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 |---|---|
 | Split a larger goal, read the parts and start them | `formation improve --split 4 "GOAL"`, `formation parts`, `formation parts --start` |
 | Let Formation find the work | `formation shift`, then `formation parts --start` |
+| Ask for changes to a finished result | `formation revise "WHAT TO CHANGE"` |
 | Leave improvement 2 out of finished work | `formation leave-out 2` |
 | Go on with a run that stopped or waits | `formation resume` |
 | Leave several runs going | `formation improve --queue "GOAL"`, then `formation queue start` |

@@ -452,7 +452,32 @@ def run():
                 assert fx.git(source, "rev-parse", "HEAD").strip() == first and fx.git(source, "status", "--porcelain") == ""
                 unsaid("Put it on a branch…")
                 shot("delivered")
+
+                # Changes to a finished result make a new run, and ask nobody.
+                before = len(asked())
+                p.shortcut("k")
+                said("This run stays as it is, and so does its branch.")
                 p.press("Escape")
+                said("Ask for changes…   Ctrl K")
+                p.shortcut("k")
+                said("Start from this result   Ctrl Enter")
+                sleep(0.4)
+                p.type_text("Refuse fractions")
+                shot("revise")
+                p.shortcut("Return")
+                wait(lambda: len(runs()) == 2 and latest("waiting"), "the run that changes it")
+                newer = fx.ask(worker, action="run", run=runs()[0]["id"])
+                assert newer["goal"] == "Refuse fractions" and newer["revises"]["goals"] == [fx.GOAL], newer
+                said("This changes a finished result and holds both. Asked for before: " + fx.GOAL)
+                said("It needs to know which files matter for this goal.")
+                said("Send to Claude Code")
+                assert len(asked()) == before and len(branches()) == 2
+                shot("revised")
+                p.press("Escape")
+                p.shortcut("Delete")
+                said("Remove this run and its private copy")
+                p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", "Delete", "-m", "shift", "-m", "ctrl")
+                wait(lambda: len(runs()) == 1, "the changed run to be removed")
                 said("Open run 1. " + fx.GOAL + " Verified. Stage 13 of 13, ")
                 said("Its replies are simulated.")
                 said("1 linked project. 0 development runs are open.")
@@ -529,7 +554,7 @@ def run():
     assert fx.scopes() == scopes, "a check scope was left behind"
     print(
         "The run window linked a repository, granted suggested checks, set up an API account and named a reviewer. It began, showed, stopped, resumed and removed runs by keyboard. A run outlived its window. "
-        "What it said matched the headless worker. A verified change went on one new branch after a second key, and nothing else in the repository changed."
+        "What it said matched the headless worker. A verified change went on one new branch after a second key, changes to it made a new run, and nothing else in the repository changed."
     )
 
 

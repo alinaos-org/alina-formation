@@ -154,12 +154,13 @@ const LIMITS: &[Opt] = &[
         ON,
         "A check that must pass after every change. Can be repeated",
     ),
-    flag(
-        "queue",
-        Some('q'),
-        "Add it to the queue instead of starting it now",
-    ),
 ];
+
+const QUEUE: &[Opt] = &[flag(
+    "queue",
+    Some('q'),
+    "Add it to the queue instead of starting it now",
+)];
 
 const FOLLOW: &[Opt] = &[flag(
     "follow",
@@ -315,6 +316,7 @@ pub const COMMANDS: &[Cmd] = &[
                 "Split a larger goal into at most N parts, 1 to 8. You approve them first",
             )],
             LIMITS,
+            QUEUE,
             &[value(
                 "script",
                 None,
@@ -326,6 +328,37 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &[
             "formation improve \"Refuse a negative amount with a clear error\"",
             "formation improve --split 4 --queue - < goal.txt",
+        ],
+    },
+    Cmd {
+        name: "revise",
+        args: "WHAT TO CHANGE...",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Ask for changes to a finished result",
+        detail: "Formation makes a new run that starts from the finished result, keeps what you asked for before and tests both. The earlier run and its branch stay as they are, and its limits hold unless you give others. Without --run it takes the latest verified change. WHAT TO CHANGE of - is read from standard input.",
+        options: &[
+            PROJECT,
+            &[value(
+                "run",
+                Some('r'),
+                "RUN",
+                Words::Runs,
+                "The finished run to change, by the first characters of its number",
+            )],
+            TEAM,
+            LIMITS,
+            &[value(
+                "script",
+                None,
+                "FILE",
+                Words::Files,
+                "Take every reply from a recorded script and ask no model",
+            )],
+        ],
+        examples: &[
+            "formation revise \"Name the wrong value in the error\"",
+            "formation revise --run 3f2a \"Keep the old spelling too\"",
         ],
     },
     Cmd {
@@ -374,6 +407,7 @@ pub const COMMANDS: &[Cmd] = &[
                 ),
             ],
             LIMITS,
+            QUEUE,
         ],
         examples: &[
             "formation shift --most 4 \"Input that crashes the parser\"",

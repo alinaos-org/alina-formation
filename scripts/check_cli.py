@@ -25,6 +25,7 @@ import tomllib
 from pathlib import Path
 
 import check_cycle as cyc
+import check_revise as revise
 import check_shift as shift
 from check_cycle import CALC, GOOD, ROOT, git, wait_for
 from check_live import CLIENT
@@ -343,11 +344,27 @@ def test(home):
     hold.unlink()
     if stopped.get("unconfirmed"):
         assert "--ask-again" in formation("resume", "--yes", code=1) and sent() == before + 1
-    assert last("resume", "--yes", "--ask-again")["state"] == "verified"
+    finished = last("resume", "--yes", "--ask-again")
+    assert finished["state"] == "verified", finished
+
+    # ---- Changes to a finished result, with recorded replies and then asked.
+    assert f"formation revise --run {finished['id'][:8]}" in formation("status", finished["id"])
+    tests = [cyc.write("tests/test_strict.py", revise.STRICT_TEST)]
+    asked = {"answer": "criteria", "criteria": cyc.criteria([("python-tests", "fails")], tests=tests)}
+    (home / "replies.json").write_text(json.dumps(revise.replies(asked, cyc.change(revise.STRICT, "Refuse fractions"))))
+    before = sent()
+    newer = last("revise", "--script", str(home / "replies.json"), "--deny", "docs", revise.NOTE)
+    assert newer["state"] == "verified" and newer["revises"]["run"] == finished["id"] and newer["policy"]["deny"] == ["docs"], newer
+    assert sent() == before and last("status", finished["id"]) == finished
+    shown = formation("show")
+    assert f"Changes run {finished['id'][:8]}" in shown and TRIPLE in shown and revise.NOTE in shown, shown
+    assert "Nothing was done" in formation("revise", "--run", finished["id"][:8], revise.NOTE, code=2) and sent() == before
+    assert "Say what should be different" in formation("revise", code=2)
+    last("remove", newer["id"], "--yes")
 
     # ---- Nobody to ask means nothing is done.
     before = sent()
-    for refused in (["improve", TRIPLE], ["shift"], ["deliver"], ["remove", lost], ["unlink"]):
+    for refused in (["improve", TRIPLE], ["revise", TRIPLE], ["shift"], ["deliver"], ["remove", lost], ["unlink"]):
         assert "Nothing was done. Add --yes" in formation(*refused, code=2)
         assert "Nothing was done" in views(*refused, code=2)[-1]["message"]
     for needle, code, *wrong in [

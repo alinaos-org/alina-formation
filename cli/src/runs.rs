@@ -630,6 +630,84 @@ pub fn improve(ctx: &Ctx) -> Res<u8> {
     begin(ctx, &p, goal, policy, &what)
 }
 
+/// Ask for changes to a finished result.
+pub fn revise(ctx: &Ctx) -> Res<u8> {
+    let note = goal(ctx)?;
+    if !wb::valid_goal(&note) {
+        return Err(Fail::usage(
+            "Say what should be different, such as: formation revise \"Name the function in the error\"",
+        ));
+    }
+    let run = pick(
+        ctx,
+        ctx.line.get("run"),
+        "has no finished result to change.",
+        &|r| r.state == RunState::Verified,
+    )?;
+    if run.state != RunState::Verified {
+        return Err(Fail::new(
+            "Only a verified change can be changed further. Start a new run.",
+        ));
+    }
+    let term = &ctx.term;
+    let line = &ctx.line;
+    // What the owner set for the earlier run holds unless said otherwise.
+    let kept = &run.policy;
+    let or = |name: &str, before: &[String]| match line.all(name) {
+        given if given.is_empty() => before.to_vec(),
+        given => given,
+    };
+    let base = wb::Policy::default();
+    let whole = kept.parts == 0 && kept.shift.is_none();
+    let policy = wb::Policy {
+        parts: 0,
+        shift: None,
+        preapproved: false,
+        attempts: line.number("attempts")?.unwrap_or(kept.attempts),
+        consults: line.number("requests")?.unwrap_or(if whole {
+            kept.consults
+        } else {
+            kept.consults.min(base.consults)
+        }),
+        allow: or("allow", &kept.allow),
+        deny: or("deny", &kept.deny),
+        must: or("must", &kept.must),
+        ..kept.clone()
+    };
+    wb::validate_policy(&policy).map_err(Fail::usage)?;
+    let script = line.get("script").map(document::<wb::Script>).transpose()?;
+    let team = if script.is_some() {
+        None
+    } else {
+        let team = Team::of(ctx, None)?;
+        term.heading(&format!(
+            "Changes to run {}: {}",
+            short(&run.id),
+            brief(&run.goal, 100)
+        ));
+        term.line(&format!("  {}", brief(&note, 200)));
+        term.confirm(&format!(
+            "Formation starts from that result in a private copy and tests both. The earlier run stays as it is. {} Start?",
+            team.says(policy.consults, &policy)?
+        ))?;
+        Some((team.answers, team.reviews))
+    };
+    drive(
+        term,
+        Drive {
+            first: vec![Action::Revise {
+                run: run.id,
+                note,
+                policy: Some(Box::new(policy)),
+                script: script.map(Box::new),
+            }],
+            run: None,
+            team,
+            again: false,
+        },
+    )
+}
+
 fn every(ctx: &Ctx) -> Res<Option<wb::Every>> {
     let Some(days) = ctx.line.get("every") else {
         return if ctx.line.has("at") {
@@ -1264,6 +1342,10 @@ fn next(term: &Term, run: &RunView) {
                 term.next("Leave one out with", &format!("formation leave-out {id} N"));
             }
             term.next(
+                "Ask for something different with",
+                &format!("formation revise --run {id} WHAT"),
+            );
+            term.next(
                 "Put it on a branch with",
                 &format!("formation deliver {id}"),
             );
@@ -1294,6 +1376,12 @@ fn report(term: &Term, say: &str, run: RunView) -> u8 {
         ));
         portions(term, &run);
         table(term, &run);
+        if let Some(earlier) = &run.revises {
+            term.line(&format!(
+                "It changes the finished result of run {} and holds both.",
+                short(&earlier.run)
+            ));
+        }
         term.line(say);
         next(term, &run);
     }
@@ -1346,6 +1434,12 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
             ""
         }
     ));
+    if let Some(earlier) = &run.revises {
+        term.heading(&format!("Changes run {}", short(&earlier.run)));
+        for goal in &earlier.goals {
+            term.mark("·", goal);
+        }
+    }
     if !run.parts.is_empty() {
         term.heading("Parts");
         portions(term, &run);
