@@ -8,7 +8,7 @@
     "reviewer": "claude-haiku-5-5"
   },
   "notes": [
-    "Formation worked on its own headless worker at commit 1e1de96. The goal said where to look and what counts as a fault, and named none.",
+    "Formation worked on its own headless worker at commit 42495e8. The goal said where to look and what counts as a fault, and named none.",
     "ALINA took in all eight changes. The test of improvement 2 was given a folder of its own, because outside the sandbox it wrote to the data folder of whoever ran it.",
     "The owner's part of this record, owner_left_out, was done by ALINA with the build before neighbouring lines could be separated."
   ],
@@ -76,7 +76,7 @@
       "date_local": "2026-12-27",
       "worker": "qqmk01b0z1mjqnihsfwwamh978czdmwk-formation-local-0.1.0",
       "runner_digest": "8b8efb071a87808125f6ac9f0fb2d0eff5734210cc7fe7b006954c4fadb0ee0a",
-      "base_commit": "1e1de96736e92b5acaa04f71f1d54419c2fdcb81",
+      "base_commit": "42495e80b52f2842fab055262608cfe731e45d5e",
       "goal": "Find and fix real faults in Formation's headless worker, in local/src and local/*.rs: cases where it would refuse valid work, lose the owner's work, report something untrue, act without permission, or fail after a restart. Look first at local/src/workbench and local/src/interaction. Prefer small, certain faults over new features, and leave style alone.",
       "state": "verified",
       "stage": "prepare",
@@ -3328,7 +3328,7 @@
         {
           "seq": 2,
           "stage": "inspect",
-          "summary": "Opened a private copy of commit 1e1de96736e9 with 855 files. The owner's runner grants 3 checks.",
+          "summary": "Opened a private copy of commit 42495e80b52f with 855 files. The owner's runner grants 3 checks.",
           "at": 1798414980
         },
         {

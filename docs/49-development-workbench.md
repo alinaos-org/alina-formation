@@ -306,7 +306,7 @@ On 2026-12-25 Formation asked Claude Code for every reply of one run on its own 
 | Change | claude-sonnet-5-6 | 147,072 | 11,487 | Passed every check |
 | Review | claude-haiku-5-5 | 14,312 | 3,333 | Accepted, with two findings |
 
-Formation inspected the code, froze the criteria, applied the change, built and tested it and kept the patch. ALINA supplied the goal, the granted checks, the limits and the choice of models. A fresh clone then passed formatting, lint and tests outside Formation, and the patch is commit `a1a41c3`. The [record](benchmarks/2026-12-25/live-run-1.json) has the journal. Both models come from one provider, so the review was by another model and not by another company.
+Formation inspected the code, froze the criteria, applied the change, built and tested it and kept the patch. ALINA supplied the goal, the granted checks, the limits and the choice of models. A fresh clone then passed formatting, lint and tests outside Formation, and the patch is commit `1afc6c6`. The [record](benchmarks/2026-12-25/live-run-1.json) has the journal. Both models come from one provider, so the review was by another model and not by another company.
 
 ### Later live runs
 
@@ -714,8 +714,8 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 
 | Area | Limit in this preview |
 |---|---|
-| Platform | Linux with a systemd user manager, unprivileged user namespaces and a Nix store. No runner on macOS or Windows |
-| Programs | Whole Nix store paths only. No network, credentials, host home or user namespaces inside a check |
+| Platform | Linux with a systemd user manager, and unprivileged user namespaces. No runner on macOS or Windows |
+| Programs | Whole Nix store paths, `/usr`, or [one version of a language tool](adr/096-checks-with-the-systems-tools.md). No network, credentials, host home or user namespaces inside a check |
 | Ceilings | Time, memory, processes, processors and output are enforced as the check runs. Disk is polled about twice a second at apparent size |
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
 | Outside packages | Rust, Go, Python and Node.js packages already on this computer. C and C++ projects with CMake get libraries only from their own Nix development shell, which you have to enter once first. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |

@@ -5195,7 +5195,7 @@
    "ended": "The shift waits for its owner.",
    "wall_seconds": 371,
    "worker": "dbg3",
-   "base_commit": "b0a816468de6ce815f798f355d952b2826eff891",
+   "base_commit": "62ca5a22f010d7c98c341f67c856e0f77ec7936e",
    "exchanges": [
     {
      "step": 1,
@@ -5418,7 +5418,7 @@
     {
      "seq": 2,
      "stage": "inspect",
-     "summary": "Opened a private copy of commit b0a816468de6 with 837 files. The owner's runner grants 3 checks.",
+     "summary": "Opened a private copy of commit 62ca5a22f010 with 837 files. The owner's runner grants 3 checks.",
      "at": 1798399640
     },
     {
@@ -5494,7 +5494,7 @@
    "ended": "The run finished.",
    "wall_seconds": 766,
    "worker": "dbg4",
-   "base_commit": "92757c00909887b88844dc282ec4b6e3846dafb4",
+   "base_commit": "3c61203a8fa76ea7694f79172d5b5fad67344f70",
    "exchanges": [
     {
      "step": 1,
@@ -6606,7 +6606,7 @@
     {
      "seq": 2,
      "stage": "inspect",
-     "summary": "Opened a private copy of commit 92757c009098 with 840 files. The owner's runner grants 3 checks.",
+     "summary": "Opened a private copy of commit 3c61203a8fa7 with 840 files. The owner's runner grants 3 checks.",
      "at": 1798400122
     },
     {
