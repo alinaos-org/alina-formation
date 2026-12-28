@@ -332,6 +332,9 @@ pub(super) fn fit(
             );
         }
     }
+    for fixed in &policy.choosing.fixed {
+        consult::check(&fixed.advisor)?;
+    }
     need(db, project)?;
     let (_, checks) = runner::grant(db, project)?.ok_or(cycle::NO_GRANT)?;
     cycle::granting(policy, &checks)
@@ -376,9 +379,9 @@ pub(super) fn add(
 }
 
 /// Who answers for a queued entry.
-pub(super) fn advisors(db: &Connection, item: i64) -> Result<(Advisor, Option<Advisor>)> {
+pub(super) fn advisors(db: &Connection, item: i64) -> Result<(Policy, Advisor, Option<Advisor>)> {
     let job = job(db, item).map_err(|_| "That entry is no longer in the queue.")?;
-    Ok((job.advisor, job.reviewer))
+    Ok((job.policy, job.advisor, job.reviewer))
 }
 
 /// Choose which computer does a queued entry.

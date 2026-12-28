@@ -634,15 +634,18 @@ fn put_run(
     let here = trip_of(&run, &trip)?.is_some();
     let at = runs()?;
     if !here {
-        for who in advisor.iter().chain(&reviewer) {
-            super::fits(who)?;
-        }
         let mut db = ledger()?;
         // An earlier trip of the same run ended without this side hearing.
         if cycle::load(&db, &run).is_ok() {
             drop_run(&mut db, &run)?;
         }
         moved::settle_in(&mut db, parcel, packs)?;
+        let policy = cycle::load(&db, &run)?.policy;
+        let fit = |who| super::fits(&policy, who);
+        if let Err(e) = advisor.iter().chain(&reviewer).try_for_each(fit) {
+            drop_run(&mut db, &run)?;
+            return Err(e);
+        }
         let came = Trip {
             trip: trip.clone(),
             advisor,

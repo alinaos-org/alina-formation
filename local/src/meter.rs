@@ -104,6 +104,12 @@ pub fn price(provider: Provider, model: &str) -> Result<&'static Price> {
         })
 }
 
+/// The list price of a request of about this size, whichever way the model is
+/// reached. For a subscription it only says how heavy a model is.
+pub fn likely(model: &str, bytes: usize) -> Option<i64> {
+    PRICES.iter().find(|p| p.model == model)?.likely(bytes)
+}
+
 /// Tokens as the provider reported them. `input` is all input. `cached` and
 /// `written` are the parts of it read from and written to a cache.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -133,6 +139,15 @@ impl Price {
             sum.checked_add(u128::from(n) * u128::from(rate))
         })?;
         i64::try_from(total.div_ceil(1_000_000)).ok()
+    }
+
+    /// About what a request of this many bytes costs, to compare models only.
+    fn likely(&self, bytes: usize) -> Option<i64> {
+        self.cost(Tokens {
+            input: bytes as u64 / 3,
+            output: 8_000,
+            ..Tokens::default()
+        })
     }
 
     /// The most a request of this many bytes can cost. A token is never
@@ -343,10 +358,25 @@ pub fn hold(project: i64, price: &Price, bytes: usize) -> Result<Hold> {
     reserve(&mut open()?, project, price, bytes)
 }
 
+/// Whether a request of this size would fit under every ceiling now, and the
+/// most it could cost. Nothing is held.
+pub fn fits(project: i64, price: &Price, bytes: usize) -> Result<i64> {
+    let mut db = open()?;
+    let tx = db.transaction()?;
+    Ok(place_hold(&tx, project, price, bytes)?.maximum)
+}
+
 fn reserve(db: &mut Connection, project: i64, price: &Price, bytes: usize) -> Result<Hold> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let hold = place_hold(&tx, project, price, bytes)?;
+    tx.commit()?;
+    Ok(hold)
+}
+
+/// The caller commits it, or drops it to have only asked.
+fn place_hold(tx: &Transaction, project: i64, price: &Price, bytes: usize) -> Result<Hold> {
     let name = price.provider.name();
     let maximum = price.bound(bytes).ok_or("The cost cannot be bounded.")?;
-    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let (enabled, key_file, monthly, blocked): (bool, String, i64, String) = tx.query_row(
         "SELECT enabled,key_file,monthly,blocked FROM api_accounts WHERE provider=?",
         [price.provider.code()],
@@ -375,8 +405,8 @@ fn reserve(db: &mut Connection, project: i64, price: &Price, bytes: usize) -> Re
         )
         .into())
     };
-    let month = month(&tx)?;
-    let (spent, held) = used(&tx, price.provider, &month)?;
+    let month = month(tx)?;
+    let (spent, held) = used(tx, price.provider, &month)?;
     if maximum > monthly.saturating_sub(spent).saturating_sub(held) {
         return over(&format!("{name} monthly ceiling"));
     }
@@ -387,10 +417,10 @@ fn reserve(db: &mut Connection, project: i64, price: &Price, bytes: usize) -> Re
         [project],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
     )?;
-    if maximum > budget::usage(&tx, &day, Some(project), daily)?.1 {
+    if maximum > budget::usage(tx, &day, Some(project), daily)?.1 {
         return over("project's daily limit");
     }
-    if maximum > budget::usage(&tx, &day, None, profile)?.1 {
+    if maximum > budget::usage(tx, &day, None, profile)?.1 {
         return over("daily limit for all projects");
     }
     tx.execute(
@@ -402,7 +432,6 @@ fn reserve(db: &mut Connection, project: i64, price: &Price, bytes: usize) -> Re
         "INSERT INTO api_charges(reservation,provider,model,month) VALUES(?,?,?,?)",
         params![id, price.provider.code(), price.model, month],
     )?;
-    tx.commit()?;
     Ok(Hold {
         id,
         maximum,

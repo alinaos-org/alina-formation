@@ -61,9 +61,17 @@ const fn value(
     }
 }
 
-const CLIENTS: Words = Words::These(&["claude", "codex", "gemini", "anthropic-api", "openai-api"]);
+const CLIENTS: Words = Words::These(&[
+    "auto",
+    "claude",
+    "codex",
+    "gemini",
+    "anthropic-api",
+    "openai-api",
+]);
 const REVIEWERS: Words = Words::These(&[
     "none",
+    "auto",
     "claude",
     "codex",
     "gemini",
@@ -98,14 +106,14 @@ const TEAM: &[Opt] = &[
         None,
         "CLIENT[:MODEL]",
         CLIENTS,
-        "Who writes the change. Without it, a connected subscription, never an API account",
+        "Who writes the change, or auto to let Formation pick for each request. Without it, a connected subscription, never an API account",
     ),
     value(
         "reviews",
         None,
         "CLIENT[:MODEL]",
         REVIEWERS,
-        "Who reviews it, always another model. 'none' leaves the review to you",
+        "Who reviews it, always another model, or auto. 'none' leaves the review to you",
     ),
 ];
 

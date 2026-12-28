@@ -11,6 +11,7 @@ mod background;
 #[cfg(test)]
 mod battery_tests;
 mod beside;
+mod choose;
 mod consult;
 mod cycle;
 mod gitbox;
@@ -168,6 +169,16 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE queue_policy ADD COLUMN tell INTEGER NOT NULL DEFAULT 0 CHECK(tell IN (0,1));
     PRAGMA user_version=9;",
+    // What each route said it offers and how much of its allowance is used.
+    // An advisor may now be `auto`, which an older Formation cannot read.
+    "
+    CREATE TABLE offers(
+        client TEXT PRIMARY KEY, models TEXT NOT NULL DEFAULT '[]',
+        note TEXT NOT NULL DEFAULT '', read INTEGER,
+        tried INTEGER NOT NULL DEFAULT 0,
+        used INTEGER CHECK(used BETWEEN 0 AND 100),
+        used_at INTEGER) STRICT;
+    PRAGMA user_version=10;",
     // The owner's other computers, and what each of them has now. `placed`
     // keeps a computer's name with its results after it is forgotten.
     "
@@ -196,7 +207,7 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE checks ADD COLUMN place INTEGER REFERENCES machines(id) ON DELETE SET NULL;
     ALTER TABLE checks ADD COLUMN placed TEXT NOT NULL DEFAULT '';
     ALTER TABLE queue ADD COLUMN machine INTEGER REFERENCES machines(id);
-    PRAGMA user_version=10;",
+    PRAGMA user_version=11;",
 ];
 
 fn now() -> i64 {
@@ -912,6 +923,7 @@ fn say(view: &View) -> String {
             .cloned()
             .unwrap_or_else(|| "No checks to suggest.".into()),
         View::Scorecard { why, .. } => why.clone(),
+        View::Choices { choices, .. } => choose::say(choices),
         View::Queue {
             items,
             policy,
@@ -1266,6 +1278,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Scorecard { project } => {
             project_name(project)?;
             scorecard::scorecard(&db, project)
+        }
+        Action::Choices {
+            project,
+            policy,
+            refresh,
+        } => {
+            project_name(project)?;
+            choose::choices(&db, project, &policy, refresh)
         }
         Action::SaveAccount {
             provider,

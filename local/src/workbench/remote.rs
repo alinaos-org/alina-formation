@@ -1008,10 +1008,15 @@ fn follower(db: &Connection, run: &str) -> Result<Option<File>> {
 }
 
 /// An advisor another computer may use for a run. An API account there has
-/// limits this computer cannot see, so only signed-in clients are used.
-pub(super) fn fits(advisor: &Advisor) -> Result<()> {
+/// limits this computer cannot see, so only signed-in clients are used. An
+/// automatic choice counts as everyone its policy lets it ask.
+pub(super) fn fits(policy: &Policy, advisor: &Advisor) -> Result<()> {
     consult::check(advisor)?;
-    if advisor.client.metered().is_some() {
+    if policy
+        .reach(advisor)
+        .iter()
+        .any(|a| a.client.metered().is_some())
+    {
         return Err("A run on another computer uses a subscription signed in there. API accounts answer only on this computer.".into());
     }
     Ok(())
@@ -1033,10 +1038,10 @@ pub(super) fn send(
         );
     }
     let place = known(db, machine)?;
-    for who in advisor.into_iter().chain(reviewer) {
-        fits(who)?;
-    }
     let found = cycle::load(db, run)?;
+    for who in advisor.into_iter().chain(reviewer) {
+        fits(&found.policy, who)?;
+    }
     if found.whole.is_some() {
         return Err("This is one part of a larger goal. Send the whole instead.".into());
     }
@@ -1381,7 +1386,35 @@ pub(super) fn take_back(
 
 /// Whether queued work can go to another computer with these advisors.
 pub(super) fn queueable(db: &Connection, item: i64) -> Result<()> {
-    let (advisor, reviewer) = queue::advisors(db, item)?;
-    fits(&advisor)?;
-    reviewer.as_ref().map_or(Ok(()), fits)
+    let (policy, advisor, reviewer) = queue::advisors(db, item)?;
+    fits(&policy, &advisor)?;
+    reviewer.map_or(Ok(()), |who| fits(&policy, &who))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_choice_can_reach_an_api_account_on_another_computer() {
+        let who = |client, model: &str| Advisor {
+            client,
+            model: model.into(),
+        };
+        let auto = who(Client::Auto, "");
+        let free = Policy::default();
+        assert!(fits(&free, &auto).is_ok());
+        assert!(fits(&free, &who(Client::Claude, "claude-haiku-5-5")).is_ok());
+        assert!(fits(&free, &who(Client::AnthropicApi, "claude-haiku-5-5")).is_err());
+        let mut named = Policy::default();
+        named.choosing.among = vec![Client::Claude, Client::AnthropicApi];
+        assert!(fits(&named, &auto).is_err());
+        assert!(fits(&named, &who(Client::Claude, "claude-haiku-5-5")).is_ok());
+        let mut fixed = Policy::default();
+        fixed.choosing.fixed = vec![Fixed {
+            request: "review".into(),
+            advisor: who(Client::OpenaiApi, "gpt-6-luna"),
+        }];
+        assert!(fits(&fixed, &auto).is_err());
+    }
 }

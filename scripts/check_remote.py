@@ -343,7 +343,7 @@ def test(home, tower):
 
     def leave():
         """A run stopped in the middle of its first measurement here."""
-        worker = start(env, action="begin", project=project, goal=GOAL, script=script, policy={"rehearse": False})
+        worker = start(env, action="begin", project=project, goal=GOAL, script=script, policy={"rehearse": False, "choosing": {"among": ["openai_api"]}})
         wait_for(lambda: glob.glob(str(data / "formation/workbench/*/cache/kept/starts")), "the run's own check", 90)
         [(run,)] = rows("SELECT id FROM runs WHERE state='working'")
         call(env, action="halt", run=run)
@@ -359,6 +359,8 @@ def test(home, tower):
     before = rows("SELECT id,unit,outcome FROM checks WHERE space=? ORDER BY id", copy)
     metered = {"client": "openai_api", "model": "gpt-6-luna"}
     refuse(env, "only on this computer", action="send_run", run=run, machine=tower_id, confirmed=True, advisor=metered)
+    # Nor may an automatic choice reach one there.
+    refuse(env, "only on this computer", action="send_run", run=run, machine=tower_id, confirmed=True, advisor={"client": "auto"})
     refuse(env, "Confirm moving", action="send_run", run=run, machine=tower_id)
     follower = send(run)
     away = tower.cache(copy)

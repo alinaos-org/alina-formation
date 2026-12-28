@@ -24,7 +24,7 @@ Every check and every run uses the computer Formation is opened on. A laptop is 
 * **A stop is confirmed there or not claimed.** The other computer ends the whole control group and says so. If it cannot be reached, the result says that the stop is not confirmed. A check that never arrived is refused if it arrives later.
 * **A run moves and is never in two places.** Its records and files go together. While it is away, everything here that would change it is refused. It comes back by itself once it ends, stops or needs its owner.
 * **What comes back is checked.** Journal lines, checkpoints and results that were here before are never replaced. New ones are added with the computer's name. The preserved patch is made again here from the files that came back, and a finished run whose patch differs is refused.
-* **Models answer there with that computer's own sign-in.** No sign-in or key travels. Only subscription clients are used, because the ceilings of an API account are kept on the computer that holds it.
+* **Models answer there with that computer's own sign-in.** No sign-in or key travels. Only subscription clients are used, because the ceilings of an API account are kept on the computer that holds it. An [automatic choice](092-automatic-model-choice.md) is refused too when its bounds name an API account.
 * **The owner can take a run back** as it was when it left. Formation says when the other copy may still be working, and has it removed at the next contact.
 
 ## What is trusted

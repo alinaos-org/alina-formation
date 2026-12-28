@@ -99,6 +99,18 @@ fn latest(ctx: &Ctx) -> Res<RunView> {
 
 fn advisor(text: &str) -> Res<Advisor> {
     let (client, model) = text.split_once(':').unwrap_or((text, ""));
+    if client == "auto" {
+        return if model.is_empty() && !text.contains(':') {
+            Ok(Advisor {
+                client: Client::Auto,
+                model: String::new(),
+            })
+        } else {
+            Err(Fail::usage(
+                "With auto, Formation picks the model. Leave the name out, or name a client.",
+            ))
+        };
+    }
     let client = match client {
         "claude" => Client::Claude,
         "codex" => Client::Codex,
@@ -107,7 +119,7 @@ fn advisor(text: &str) -> Res<Advisor> {
         "openai-api" => Client::OpenaiApi,
         _ => {
             return Err(Fail::usage(format!(
-                "Nobody is called {client:?}. Use claude, codex, gemini, anthropic-api or openai-api, with a model after a colon if you like."
+                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, anthropic-api or openai-api, with a model after a colon if you like."
             )));
         }
     };
@@ -189,6 +201,7 @@ impl Team {
                 )));
             }
             Some(chosen) => chosen,
+            None if answers.client == Client::Auto => Some(answers.clone()),
             None => [
                 (ready.0, claude(HAIKU)),
                 (ready.0, claude(SONNET)),
@@ -200,22 +213,29 @@ impl Team {
         Ok(Self { answers, reviews })
     }
 
-    fn names(&self) -> Vec<Advisor> {
-        let mut all = vec![self.answers.clone()];
-        all.extend(self.reviews.clone());
+    fn names(&self, policy: &wb::Policy) -> Vec<Advisor> {
+        let mut all = policy.reach(&self.answers);
+        all.extend(self.reviews.iter().flat_map(|r| policy.reach(r)));
         all
     }
 
     /// What asking them does, as the owner reads it before saying yes.
-    fn says(&self, most: u32) -> Res<String> {
-        let names = self.names();
+    fn says(&self, most: u32, policy: &wb::Policy) -> Res<String> {
+        let names = self.names(policy);
         let clients: Vec<&str> = names.iter().fold(vec![], |mut all, a| {
-            if !all.contains(&a.client.name()) {
-                all.push(a.client.name());
+            let name = match a.client {
+                Client::Auto => "your signed-in subscriptions",
+                named => named.name(),
+            };
+            if !all.contains(&name) {
+                all.push(name);
             }
             all
         });
         let review = match &self.reviews {
+            Some(r) if r.client == Client::Auto => {
+                "It also picks another model to review the change.".into()
+            }
             Some(r) => format!("{} reviews the change.", r.label()),
             None => "Nobody reviews it, so the run waits for you at the review.".into(),
         };
@@ -224,9 +244,12 @@ impl Team {
         } else {
             ""
         };
+        let answers = match self.answers.client {
+            Client::Auto => "Formation picks who".into(),
+            _ => self.answers.label(),
+        };
         Ok(format!(
-            "{} answers, with up to {}. {review} Each request sends project text to {}.{counts}{}",
-            self.answers.label(),
+            "{answers} answers, with up to {}. {review} Each request sends project text to {}.{counts}{}",
             count(most as usize, "model request", "model requests"),
             clients.join(" and "),
             price(&names)?
@@ -523,7 +546,10 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
         let team = Team::of(ctx, None)?;
         alone(&policy, &team)?;
         term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
-        term.confirm(&format!("{what} {} Start?", team.says(policy.consults)?))?;
+        term.confirm(&format!(
+            "{what} {} Start?",
+            team.says(policy.consults, &policy)?
+        ))?;
         Some((team.answers, team.reviews))
     };
     drive(
@@ -645,7 +671,7 @@ pub fn shift(ctx: &Ctx) -> Res<u8> {
         term.confirm(&format!(
             "Repeat this {}, once the project has a new commit? Each time, {}",
             every.say(),
-            team.says(policy.consults)?
+            team.says(policy.consults, &policy)?
         ))?;
         let done = queue::add(
             term,
@@ -804,7 +830,7 @@ fn go_on(ctx: &Ctx, run: RunView, first: Vec<Action>, what: &str) -> Res<u8> {
                 "The run waits for a review by another model than the one that wrote the change. Name one with --reviews.",
             ));
         }
-        term.confirm(&format!("{what} {}", team.says(most)?))?;
+        term.confirm(&format!("{what} {}", team.says(most, &run.policy)?))?;
         Some((team.answers, team.reviews))
     };
     drive(
@@ -1594,12 +1620,32 @@ mod tests {
     }
 
     #[test]
+    fn an_automatic_choice_names_every_paid_route_it_may_take() {
+        let auto = named("auto");
+        let mut policy = wb::Policy::default();
+        assert_eq!(policy.reach(&auto), std::slice::from_ref(&auto));
+        policy.choosing.among = vec![Client::Claude, Client::OpenaiApi];
+        let names = policy.reach(&auto);
+        assert!(names.iter().any(|a| a.client.metered().is_some()));
+        assert_eq!(policy.reach(&named("codex")), [named("codex")]);
+    }
+
+    #[test]
     fn advisors_are_named_by_client_and_model() {
         assert_eq!(
             named("claude:claude-opus-5-6").label(),
             "Claude Code claude-opus-5-6"
         );
-        for bad in ["gpt", "openai-api", "claude:a b", "", "anthropic-api:"] {
+        assert_eq!(named("auto").client, Client::Auto);
+        for bad in [
+            "gpt",
+            "auto:claude-opus-5-6",
+            "auto:",
+            "openai-api",
+            "claude:a b",
+            "",
+            "anthropic-api:",
+        ] {
             assert_eq!(advisor(bad).err().map(|e| e.code), Some(2), "{bad}");
         }
     }
