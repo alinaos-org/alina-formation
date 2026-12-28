@@ -30,6 +30,12 @@ impl Queue {
                 .is_none_or(|at| at.elapsed() >= Duration::from_secs(2))
     }
 
+    /// A queued entry and the other computer it goes to, if any.
+    pub(super) fn placed(&self, i: usize) -> Option<(i64, String)> {
+        let item = self.items.get(i)?;
+        (item.state == wb::QueueState::Queued).then(|| (item.id, item.place.clone()))
+    }
+
     /// Everyone the waiting entries may ask, once each.
     fn asked(&self) -> Vec<wb::Advisor> {
         let mut all = Vec::<wb::Advisor>::new();
@@ -71,6 +77,9 @@ fn entry(i: &wb::QueueItem) -> String {
         ),
     };
     let mut line = format!("{state}. {}: {} {who}", i.name, closed(&i.goal));
+    if !i.place.is_empty() {
+        line.push_str(&format!(" On {}.", i.place));
+    }
     if !i.note.is_empty() {
         line.push(' ');
         line.push_str(&i.note);
@@ -369,6 +378,9 @@ impl Panel {
                         .aria_label(format!("Remove from the queue: {}", closed(&item.goal))),
                     ),
                 );
+            }
+            if item.state == wb::QueueState::Queued {
+                line = line.children(self.place_row(i, item, cx));
             }
             body = body.child(line);
         }

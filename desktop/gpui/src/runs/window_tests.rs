@@ -510,3 +510,79 @@ fn an_automatic_choice_names_its_routes_before_anything_is_sent(cx: &mut TestApp
         "Claude Code and OpenAI API"
     );
 }
+
+fn tower(trusted: bool) -> wb::Machine {
+    wb::Machine {
+        id: 7,
+        reach: wb::Reach {
+            name: "Tower".into(),
+            host: "tower.lan".into(),
+            user: "me".into(),
+            port: 22,
+            key_file: String::new(),
+            program: "/opt/formation-local".into(),
+        },
+        fingerprint: "SHA256:synthetic".into(),
+        trusted,
+        projects: vec![],
+        runs: vec![],
+        seen: None,
+        facts: None,
+    }
+}
+
+#[gpui::test]
+fn a_run_goes_to_a_confirmed_computer_only_after_a_second_key(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Stopped));
+    desk.quiet();
+    // A computer whose key nobody compared is never offered.
+    desk.with(|panel, _, _| panel.machines_listed(vec![tower(false)], None, String::new()));
+    desk.keys("ctrl-t");
+    desk.with(|panel, _, _| {
+        assert!(!panel.machines.sending);
+        panel.machines_listed(vec![tower(true)], None, String::new());
+    });
+    desk.keys("ctrl-shift-t");
+    desk.with(|panel, _, _| assert!(panel.driver.is_none()));
+    desk.keys("ctrl-t escape ctrl-shift-t");
+    desk.with(|panel, _, _| assert!(panel.driver.is_none() && panel.run.is_some()));
+    desk.keys("ctrl-t ctrl-shift-t");
+    let sent = SENT.with_borrow_mut(|sent| {
+        let at = sent
+            .iter()
+            .position(|s| matches!(s.action, wb::Action::SendRun { .. }));
+        sent.remove(at.expect("the run was not sent"))
+    });
+    assert!(matches!(
+        sent.action,
+        wb::Action::SendRun { run, machine: 7, confirmed: true, advisor: Some(_), .. } if run == A
+    ));
+}
+
+#[gpui::test]
+fn a_run_that_is_away_can_only_be_followed_stopped_or_taken_back(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let mut gone = run(A, wb::RunState::Waiting);
+    gone.away = Some(wb::Away {
+        machine: 7,
+        name: "Tower".into(),
+        since: 1,
+        seen: 1,
+        note: String::new(),
+    });
+    let can = offer(&gone, false, setup::Team::complete());
+    assert!(can.stop && !can.remove && !can.reply && !can.resume && can.consult.is_none());
+    desk.open(gone);
+    desk.quiet();
+    // Giving up what it did takes a second key.
+    desk.keys("ctrl-shift-t");
+    desk.with(|panel, _, _| assert!(panel.driver.is_none()));
+    desk.keys("ctrl-t");
+    desk.with(|panel, _, _| assert!(panel.driver.is_some()));
+    SENT.with_borrow(|sent| {
+        assert!(sent.iter().any(
+            |s| matches!(&s.action, wb::Action::FollowRun { run } if run == A)
+        ));
+    });
+}
