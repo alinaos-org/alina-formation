@@ -175,7 +175,7 @@ def cmake(env, base):
     already fail are found by name."""
     root = base / "cmake"
     top = (
-        "cmake_minimum_required(VERSION 3.16)\nproject(app C)\nenable_testing()\nadd_executable(app app.c)\n"
+        "cmake_minimum_required(VERSION 3.19)\nproject(app C)\nenable_testing()\nadd_executable(app app.c)\n"
         'add_test(NAME adds COMMAND app 2)\nadd_test(NAME "c++ (old)" COMMAND app 3)\n'
     )
     files = {"CMakeLists.txt": top, "app.c": "int main(int n, char **v) { return v[1][0] != '2'; }\n"}

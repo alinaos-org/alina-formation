@@ -420,7 +420,7 @@ impl Stage {
             .iter()
             .find(|p| Path::new(p).is_file())
             .ok_or("This needs Nix.")?;
-        let bwrap = option_env!("FORMATION_REPO_BWRAP").ok_or(gitbox::UNAVAILABLE)?;
+        let bwrap = &tools().ok_or(gitbox::UNAVAILABLE)?.bwrap;
         let mut cmd = Command::new(bwrap);
         cmd.args(["--unshare-net", "--die-with-parent", "--new-session"])
             .args(["--dev-bind", "/", "/", "--", nix]);

@@ -358,7 +358,16 @@ On 2026-12-28 Formation was tried on 15 more published projects that this comput
 
 What the trials changed is in [ADR 093](adr/093-real-projects.md): Nix shells read without a network, Go vendor folders, Python environments and source found in more places, version files that a build writes, C and C++ with CMake, and small programs such as `git` and `sed`.
 
-LIVE
+Then Claude Sonnet 5.6 looked for work in four of them, as [shifts](#shifts-live), and Claude Haiku 5.5 reviewed. The goal only said to fix real faults that a test can show. **All four ended verified, with five faults found and fixed.** Outside Formation, the new tests failed without each change and passed with it. The [record](benchmarks/2026-12-28/live-real-projects.json) has every request, journal and patch.
+
+| Project | Fault it found and fixed | Effort |
+|---|---|---|
+| pdfplumber | Bytes that are not UTF-8 became empty in exported data. Annotations on a cropped page had the wrong coordinates | 10 requests, 293 seconds |
+| geopandas | `set_geometry` with a `crs` changed the coordinate system of the table it was called on | 7 requests, 328 seconds |
+| direnv | Asking for version 1.4 could pick 1.40 | 6 requests, 128 seconds |
+| brlaser | A line of exactly the widest accepted size stopped the program | 6 requests, 119 seconds |
+
+These are improvements nobody at those projects has seen or asked for, and nothing was sent to them. The first try on brlaser asked no model, because a Nix cleanup had removed its development shell and its check no longer passed.
 
 Read this with care. ALINA chose the projects from what was already here, and prepared some of them: it made commits of published packages, put together the Python environments, and gave brlaser a development shell. Someone with a fresh checkout has to fetch the packages first. None of the three largest projects, brotli, fastmcp and kitty, could be used. Lint failures come from a newer Clippy than the projects use. No Java project was tried.
 
@@ -667,7 +676,8 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
-| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, a Rust library without a lock file, a Go project with a vendor folder and a C project with CMake, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
 | [`check_machines_ui.py`](../scripts/check_machines_ui.py) | The same from the packaged window: the key compared first, checks there and back, a queued entry, a run stopped there and one that ended there |

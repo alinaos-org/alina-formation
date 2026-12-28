@@ -15,16 +15,16 @@
   ],
   "usage": {
     "claude-sonnet-5-6": {
-      "requests": 19,
-      "input_tokens": 1013563,
-      "cached_tokens": 36408,
-      "output_tokens": 34988
+      "requests": 24,
+      "input_tokens": 1106998,
+      "cached_tokens": 42857,
+      "output_tokens": 40363
     },
     "claude-haiku-5-5": {
-      "requests": 4,
-      "input_tokens": 26013,
-      "cached_tokens": 5804,
-      "output_tokens": 7308
+      "requests": 5,
+      "input_tokens": 32769,
+      "cached_tokens": 6453,
+      "output_tokens": 9082
     }
   },
   "runs": [
@@ -1884,6 +1884,490 @@
         "check_scopes_left": 0
       },
       "patch": "diff --git a/internal/cmd/semver_search_test.go b/internal/cmd/semver_search_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..bf2f84bd5e80d5797dc6fddb1a2845ed75a870aa\n--- /dev/null\n+++ b/internal/cmd/semver_search_test.go\n@@ -0,0 +1,56 @@\n+package cmd\n+\n+import (\n+\t\"os\"\n+\t\"os/exec\"\n+\t\"path/filepath\"\n+\t\"strings\"\n+\t\"testing\"\n+)\n+\n+func TestSemverSearchComponentBoundary(t *testing.T) {\n+\tscript, err := filepath.Abs(filepath.Join(\"..\", \"..\", \"stdlib.sh\"))\n+\tif err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\n+\tcases := []struct {\n+\t\tname      string\n+\t\tinstalled []string\n+\t\tprefix    string\n+\t\tpartial   string\n+\t\twant      string\n+\t}{\n+\t\t{\"minor over longer minor\", []string{\"program-1.4.1\", \"program-1.40.0\"}, \"program-\", \"1.4\", \"1.4.1\"},\n+\t\t{\"only longer minor\", []string{\"program-1.40.0\"}, \"program-\", \"1.4\", \"\"},\n+\t\t{\"minor is not a string prefix\", []string{\"node-v18.19.0\"}, \"node-v\", \"18.1\", \"\"},\n+\t\t{\"exact patch over longer patch\", []string{\"15.2.1\", \"15.2.10\"}, \"\", \"15.2.1\", \"15.2.1\"},\n+\t\t{\"only longer patch\", []string{\"15.2.10\"}, \"\", \"15.2.1\", \"\"},\n+\t\t{\"major over longer major\", []string{\"program-1.5.0\", \"program-10.0.0\"}, \"program-\", \"1\", \"1.5.0\"},\n+\t\t{\"end of name\", []string{\"program-1.4\"}, \"program-\", \"1.4\", \"1.4\"},\n+\t\t{\"dot boundary\", []string{\"program-1.4.0\", \"program-1.4.1\"}, \"program-\", \"1.4\", \"1.4.1\"},\n+\t\t{\"hyphen boundary\", []string{\"program-2.0.0-rc1\"}, \"program-\", \"2.0.0\", \"2.0.0-rc1\"},\n+\t\t{\"plus boundary\", []string{\"program-3.1.0+build5\"}, \"program-\", \"3.1.0\", \"3.1.0+build5\"},\n+\t\t{\"empty partial\", []string{\"program-1.4.1\", \"program-1.40.0\"}, \"program-\", \"\", \"1.40.0\"},\n+\t}\n+\n+\tfor _, tc := range cases {\n+\t\tt.Run(tc.name, func(t *testing.T) {\n+\t\t\tdir := t.TempDir()\n+\t\t\tfor _, name := range tc.installed {\n+\t\t\t\tif err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {\n+\t\t\t\t\tt.Fatal(err)\n+\t\t\t\t}\n+\t\t\t}\n+\n+\t\t\tout, err := exec.Command(\"bash\", \"-c\", `source \"$1\"; semver_search \"$2\" \"$3\" \"$4\"`,\n+\t\t\t\t\"_\", script, dir, tc.prefix, tc.partial).Output()\n+\t\t\tif err != nil {\n+\t\t\t\tt.Fatalf(\"semver_search failed: %v\", err)\n+\t\t\t}\n+\t\t\tif got := strings.TrimSpace(string(out)); got != tc.want {\n+\t\t\t\tt.Errorf(\"semver_search %q %q = %q, want %q\", tc.prefix, tc.partial, got, tc.want)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\ndiff --git a/stdlib.sh b/stdlib.sh\nindex 3bee6ab956c6df9994c3d5ee7dadc975f9b11e6a..14951f0c6cb6aae042dd19ddedc32e54698704f1 100755\n--- a/stdlib.sh\n+++ b/stdlib.sh\n@@ -777,7 +777,13 @@ semver_search() {\n   # strip $version_dir/$prefix prefix from line.\n   # Sort by version: split by \".\" then reverse numeric sort for each piece of the version string\n   # The first one is the highest\n-  find \"$version_dir\" -maxdepth 1 -mindepth 1 -type d -name \"${prefix}${partial_version}*\" |\n+  # A non-empty partial version must end at a component boundary\n+  local pattern=\"${prefix}${partial_version}\"\n+  local -a match=(-name \"${pattern}*\")\n+  if [[ -n $partial_version ]]; then\n+    match=('(' -name \"$pattern\" -o -name \"${pattern}[.+-]*\" ')')\n+  fi\n+  find \"$version_dir\" -maxdepth 1 -mindepth 1 -type d \"${match[@]}\" |\n     while IFS= read -r line; do echo \"${line#\"${version_dir%/}\"/\"${prefix}\"}\"; done |\n     sort -t . -k 1,1rn -k 2,2rn -k 3,3rn |\n     head -1\n"
+    },
+    {
+      "name": "shift-brlaser",
+      "project": "pdewacht/brlaser (GPL-2.0-or-later)",
+      "checked_outside_formation": "The new test aborts without the change. With it all 4 test programs pass.",
+      "state": "verified",
+      "ended": "The run finished.",
+      "wall_seconds": 119,
+      "worker": "dev5",
+      "base_commit": "9456ddc92ae06d786c33056dcd1591e1c6d726c1",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 6
+      },
+      "parts": [
+        {
+          "part": "In src/line.cc, encode_line(line, reference) must encode a 10000-byte line of one repeated non-zero value against a different reference, the widest line src/main.cc accepts, instead of aborting on the count assertion in write_repeat.",
+          "why": "src/main.cc allows cupsBytesPerLine up to 10000 but write_repeat asserts count < 10000 with assertions enabled in all builds, so a solid line of that width kills the filter mid-job.",
+          "left_out": "",
+          "joined": true,
+          "goal": "In src/line.cc, encode_line(line, reference) must encode a 10000-byte line of one repeated non-zero value against a different reference, the widest line src/main.cc accepts, instead of aborting on the count assertion in write_repeat.",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 2718,
+              "cached_tokens": 1450,
+              "output_tokens": 289,
+              "millis": 3203
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 21176,
+              "cached_tokens": 1450,
+              "output_tokens": 1756,
+              "millis": 11615
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 23403,
+              "cached_tokens": 1450,
+              "output_tokens": 507,
+              "millis": 5906
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 6756,
+              "cached_tokens": 649,
+              "output_tokens": 1774,
+              "millis": 8914
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "encode_line encodes a 10000-byte line of one repeated non-zero value against an all-zero reference as a single repeat command with the correct overflow bytes, without aborting, and all existing tests still pass.",
+            "expect": [
+              {
+                "check": "cmake-tests",
+                "before": "fails"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "test/test_line.cc",
+                "text": "// This file is part of the brlaser printer driver.\n//\n// Copyright 2014 Peter De Wachter\n//\n// brlaser is free software: you can redistribute it and/or modify\n// it under the terms of the GNU General Public License as published by\n// the Free Software Foundation, either version 2 of the License, or\n// (at your option) any later version.\n//\n// brlaser is distributed in the hope that it will be useful,\n// but WITHOUT ANY WARRANTY; without even the implied warranty of\n// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n// GNU General Public License for more details.\n//\n// You should have received a copy of the GNU General Public License\n// along with brlaser.  If not, see <http://www.gnu.org/licenses/>.\n\n#include \"lest.hpp\"\n#include <assert.h>\n#include <stdint.h>\n#include <vector>\n#include \"../src/line.h\"\n\ntypedef std::vector<uint8_t> vec;\n\n\nuint8_t sub(uint8_t offset, uint8_t count) {\n  assert(offset < 16);\n  assert(count < 8);\n  return (offset << 3) | count;\n}\n\nuint8_t rep(uint8_t offset, uint8_t count) {\n  assert(offset < 4);\n  assert(count < 32);\n  return 128 | (offset << 5) | count;\n}\n\n\nconst lest::test specification[] = {\n  \"Don't crash on zero-length lines\",\n  [] {\n    EXPECT(( encode_line(vec{}) == vec{0xFF} ));\n    EXPECT(( encode_line(vec{}, vec{}) == vec{0xFF} ));\n  },\n\n  \"Encoding an initial blank line\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,0}) == vec{0xFF} ));\n  },\n\n  \"Encoding an initial non-blank line\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3}) == (vec{1,sub(0,2),1,2,3}) ));\n  },\n\n  \"Encoding a (non-initial) blank line\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,0}, vec{1,2,3}) == vec{0xFF} ));\n  },\n\n  \"Encoding a repeated line\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3}, vec{1,2,3}) == vec{0} ));\n  },\n\n  \"Using a subsitute command\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,1,2,3,0,0}, vec(7)) == vec{1,sub(2,2),1,2,3} ));\n  },\n\n  \"Using a repeat command\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,1,1,0,0}, vec(6)) == vec{1,rep(2,0),1} ));\n  },\n\n  \"Repeat command followed by substitute command\",\n  [] {\n    EXPECT(( encode_line(vec{1,1,1,2,3}, vec(5)) == vec{2,rep(0,1),1,sub(0,1),2,3} ));\n  },\n\n  \"Substitute comand followed by repeat command\",\n  [] {\n    EXPECT(( encode_line(vec{3,2,1,1,1}, vec(5)) == vec{2,sub(0,1),3,2,rep(0,1),1} ));\n  },\n\n  \"Substitute with an unmodified byte in the middle\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3,0,1,2,3}, vec(7)) == vec{1,sub(0,6),1,2,3,0,1,2,3} ));\n  },\n\n  \"Substitue with two unmodified bytes in the middle\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3,0,0,1,2,3}, vec(8)) == vec{2,sub(0,2),1,2,3,sub(2,2),1,2,3} ));\n  },\n\n  \"Repeat with an unmodified byte in the middle\",\n  [] {\n    EXPECT(( encode_line(vec{1,1,1,0,1,1,1}, vec(7)) == vec{2,rep(0,1),1,rep(1,1),1} ));\n  },\n\n  \"254 edits needed for a single line\",\n  [] {\n    vec line, result;\n    for (int i = 0; i < 254; ++i)\n      line.insert(line.end(), {0,0,1});\n    result.push_back(254);\n    for (int i = 0; i < 254; ++i)\n      result.insert(result.end(), {sub(2,0),1});\n    EXPECT(( encode_line(line, vec(line.size())) == result ));\n  },\n\n  \"Give up if more than 254 edits needed...\",\n  [] {\n    vec line, result;\n    for (int i = 0; i < 255; ++i)\n      line.insert(line.end(), {0,0,1});\n    result.push_back(254);\n    for (int i = 0; i < 253; ++i)\n      result.insert(result.end(), {sub(2,0),1});\n    result.insert(result.end(), {sub(2,3),1,0,0,1});\n    EXPECT(( encode_line(line, vec(line.size())) == result ));\n  },\n\n  \"Repeat command with overflow bytes\",\n  [] {\n    vec line(3, 0);\n    line.insert(line.end(), 512, 1);\n    vec ref(line.size(), 0);\n    vec expected{1,rep(3,31),0,255,224,1};\n    EXPECT(encode_line(line, ref) == expected);\n  },\n\n  \"Repeat command spanning the widest accepted line\",\n  [] {\n    vec line(10000, 1);\n    vec ref(line.size(), 0);\n    vec expected{1,rep(0,31)};\n    expected.insert(expected.end(), 39, 255);\n    expected.insert(expected.end(), {22,1});\n    EXPECT(encode_line(line, ref) == expected);\n  },\n\n  \"Substitute command with overflow bytes\",\n  [] {\n    vec expected{1,sub(15,7),255,0,255,237};\n    vec line(270, 0);\n    for (int i = 0; i < 250; ++i) {\n      expected.insert(expected.end(), {1,2});\n      line.insert(line.end(), {1,2});\n    }\n    vec ref(line.size(), 0);\n    EXPECT(encode_line(line, ref) == expected);\n  },\n};\n\n\nint main() {\n  return lest::run(specification);\n}\n"
+              }
+            ],
+            "protect": [
+              "CMakeLists.txt"
+            ]
+          },
+          "table": [
+            {
+              "check": "cmake-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 15655,
+              "after_millis": 12420,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "Allow a repeat count of 10000 in write_repeat so a solid line of the widest accepted width encodes instead of aborting.",
+              "checkpoint": "87dbfc1a909e51e4006a34d2653ff6b8e8b31f0f",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "cmake-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 15655,
+                  "after_millis": 12420,
+                  "before_result": 2,
+                  "after_result": 3
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "The one-line change in write_repeat relaxes the count assertion from count < 10000 to count <= 10000, which matches the widest line src/main.cc accepts.",
+                "The added test expects 10000 ones against zeros to encode as 1, rep(0,31), 39 bytes of 255, 22, 1; this follows the existing overflow scheme where the stored total is count minus 2 (31 + 39*255 + 22 = 9998).",
+                "The check cmake-tests went from failed to passed, and the test file in the patch matches the criteria's test text, so the reported result applies to this patch.",
+                "CMakeLists.txt is protected and not modified by the patch.",
+                "The patch does not touch encode_line itself, so any other count limit elsewhere in src/line.cc is not visible here and was not verified by this review."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798463385
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798463385
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798463385
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 9 files as evidence.",
+              "at": 1798463389
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798463389
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest de0e035eba9d.",
+              "at": 1798463400
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check cmake-tests failed.",
+              "at": 1798463416
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798463416
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798463416
+            },
+            {
+              "seq": 10,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798463416
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798463422
+            },
+            {
+              "seq": 12,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798463422
+            },
+            {
+              "seq": 13,
+              "stage": "test",
+              "summary": "After the change, check cmake-tests passed.",
+              "at": 1798463435
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, 1 of 1 checks passed.",
+              "at": 1798463435
+            },
+            {
+              "seq": 15,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798463435
+            },
+            {
+              "seq": 16,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+              "at": 1798463435
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798463444
+            },
+            {
+              "seq": 18,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798463444
+            },
+            {
+              "seq": 19,
+              "stage": "compare",
+              "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+              "at": 1798463444
+            },
+            {
+              "seq": 20,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 2 files, digest ba7a3c2d7cb4.",
+              "at": 1798463444
+            },
+            {
+              "seq": 21,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798463444
+            }
+          ],
+          "files": [
+            {
+              "status": "M",
+              "path": "src/line.cc"
+            },
+            {
+              "status": "M",
+              "path": "test/test_line.cc"
+            }
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 2630,
+          "cached_tokens": 649,
+          "output_tokens": 332,
+          "millis": 4004
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 43508,
+          "cached_tokens": 1450,
+          "output_tokens": 2491,
+          "millis": 18117
+        }
+      ],
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+        "expect": [
+          {
+            "check": "cmake-tests",
+            "before": "any"
+          }
+        ]
+      },
+      "table": [
+        {
+          "check": "cmake-tests",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 12566,
+          "after_millis": 16485,
+          "before_result": 1,
+          "after_result": 4
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Made 1 improvement",
+          "checkpoint": "e07f5e89211bc716fb1e9b031880d385c50c1e02",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "cmake-tests",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 12566,
+              "after_millis": 16485,
+              "before_result": 1,
+              "after_result": 4
+            }
+          ]
+        }
+      ],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798463350
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 9456ddc92ae0 with 29 files. The owner's runner grants 1 check.",
+          "at": 1798463350
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check cmake-tests passed.",
+          "at": 1798463363
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798463363
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798463363
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798463367
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798463367
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found 1 improvement worth making. The policy approved them in advance.",
+          "at": 1798463385
+        },
+        {
+          "seq": 9,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798463385
+        },
+        {
+          "seq": 10,
+          "stage": "preserve",
+          "summary": "Improvement 1 is verified and joined to the whole.",
+          "at": 1798463444
+        },
+        {
+          "seq": 11,
+          "stage": "preserve",
+          "summary": "Joined 1 improvement. Checking the whole change as one.",
+          "at": 1798463444
+        },
+        {
+          "seq": 12,
+          "stage": "test",
+          "summary": "After the change, check cmake-tests passed.",
+          "at": 1798463461
+        },
+        {
+          "seq": 13,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798463461
+        },
+        {
+          "seq": 14,
+          "stage": "evaluate",
+          "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+          "at": 1798463461
+        },
+        {
+          "seq": 15,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798463461
+        },
+        {
+          "seq": 16,
+          "stage": "compare",
+          "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798463461
+        },
+        {
+          "seq": 17,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest ba7a3c2d7cb4.",
+          "at": 1798463461
+        },
+        {
+          "seq": 18,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798463461
+        }
+      ],
+      "patch_sha256": "ba7a3c2d7cb40dad6bf5bd376d9386af460226671194707398583e05747b9235",
+      "files": [
+        {
+          "status": "M",
+          "path": "src/line.cc"
+        },
+        {
+          "status": "M",
+          "path": "test/test_line.cc"
+        }
+      ],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": true,
+        "check_scopes_left": 0
+      },
+      "patch": "diff --git a/src/line.cc b/src/line.cc\nindex 4310b581721760a847451a52ad03ad88d48db325..442f118f2451f40655d5340bc7f1a7168be4acfa 100644\n--- a/src/line.cc\n+++ b/src/line.cc\n@@ -58,7 +58,7 @@ void write_repeat(int offset, int count, int value, vector<uint8_t> *out) {\n   assert(offset >= 0);\n   assert(offset < 10000);\n   assert(count >= 2);\n-  assert(count < 10000);\n+  assert(count <= 10000);\n \n   const int offset_max = 3;\n   const int count_max = 31;\ndiff --git a/test/test_line.cc b/test/test_line.cc\nindex 9ab12c672707936754d7b41445c493e43b958b86..891257b27ffbaa30221f0aef69e52152a08b6ce1 100644\n--- a/test/test_line.cc\n+++ b/test/test_line.cc\n@@ -131,6 +131,16 @@ const lest::test specification[] = {\n     EXPECT(encode_line(line, ref) == expected);\n   },\n \n+  \"Repeat command spanning the widest accepted line\",\n+  [] {\n+    vec line(10000, 1);\n+    vec ref(line.size(), 0);\n+    vec expected{1,rep(0,31)};\n+    expected.insert(expected.end(), 39, 255);\n+    expected.insert(expected.end(), {22,1});\n+    EXPECT(encode_line(line, ref) == expected);\n+  },\n+\n   \"Substitute command with overflow bytes\",\n   [] {\n     vec expected{1,sub(15,7),255,0,255,237};\n"
     }
   ]
 }

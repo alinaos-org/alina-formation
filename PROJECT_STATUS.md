@@ -4,6 +4,28 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Real projects · 2026-12-28
+
+Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **15 more real projects were tried.** The tests of 10 can be used, 2 of them after Formation left out tests that already fail. 5 can not, and [the table](docs/49-development-workbench.md#more-real-projects) says why.
+* **C and C++ projects with CMake can be improved,** when their top `CMakeLists.txt` turns on CTest.
+* **Reading a project's Nix shell downloads nothing now.** Before, Nix could still fetch a missing input although it was told to be offline.
+* **More projects work as they are:** Go with a vendor folder, Python environments linked as a whole or with source installed by name, version files that a build writes, and tests that call `git`, `sed` and other small programs. [ADR 093](docs/adr/093-real-projects.md).
+* **Formation found and fixed five faults by itself** in pdfplumber, geopandas, direnv and brlaser. Nothing was sent to those projects.
+
+| Check | Result |
+|---|---|
+| Worker unit tests for the workbench | 81 passed |
+| `packages`, with new parts for a vendor folder, CMake and a shell that must not fetch | Passed |
+| `runner`, `cycle`, `shift`, `parts`, `consult`, `remote` | Passed, on a debug build of this branch |
+| Tests of the four improvements, outside Formation | Failed without each change, passed with it |
+| Live usage | 29 requests through the Claude subscription. No API account was used |
+
+The rest of the suite, the window and the Nix package were not checked here.
+
+**Not done.** Java was not tried. Formation cannot leave out single Node.js tests, run a project's own build before its checks, or give a check the project's Git history. Projects whose packages are not on this computer still need the owner to fetch them. CMake without Nix, with the system's own tools, was not tried.
+
 ## Other computers in the window · 2026-12-28
 
 Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription.
