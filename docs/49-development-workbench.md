@@ -98,12 +98,12 @@ You may like three improvements and not the fourth. Before the work is on a bran
 
 * **If the others pass**, the result holds only them. This cannot be taken back.
 * **If they do not pass without it**, nothing changes and Formation says how many checks failed.
-* **If a later improvement changes the same lines**, nothing changes and Formation names the two. Leave out both or neither.
+* **If a later improvement changes the same lines**, nothing changes and Formation names the two. Leave out both or neither. Changes that only stand beside each other are separated.
 
 At least one has to stay. From a private voice or glasses session, say `Leave out improvement two`, or `Leave improvement two out of result one`, or choose **Leave out** beside it on the result's card. You confirm what goes and what stays. [The rules](adr/083-shifts.md#leaving-one-out-added-2026-12-27).
 
 ```json
-{"v": 1, "action": "leave_out", "run": "…", "numbers": [2], "confirmed": true}
+{"v": 1, "action": {"action": "leave_out", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "numbers": [2], "confirmed": true}}
 ```
 
 ### Checks that must always pass
@@ -377,6 +377,25 @@ ALINA compared 60,000 made-up IPv6 texts with Python's own reading. The library 
 Leaving out the second one shows why the checks run again. Git separates it from the others without a conflict, and then four tests fail, because the third builds on it. The other three can each go.
 
 Both trials left one question open. A shift was all or nothing, so an owner who disliked one fix could not keep the others. Now they can [leave one out](#leave-one-improvement-out).
+
+### Formation on its own code, live
+
+Later on 2026-12-27 the same models worked on Formation's own headless worker. They were told where to look and what counts as a fault, and no fault was named. **Formation found and fixed eight in 35 minutes with 38 requests.** ALINA read each one, judged all eight to be real and took them in. The [record](benchmarks/2026-12-27/live-self-improvement.json) has every request and the patch.
+
+| Fault | What an owner would have seen |
+|---|---|
+| A lock file that a killed worker left in one folder | Every later change to that copy refused |
+| An edit that makes a file larger than 1 MiB | The run stops, and stops again at every resume |
+| An edit to a file that already holds a form feed or a text direction mark | Refused for characters the edit did not add |
+| A change to a text file that is not UTF-8 | The run can never finish |
+| A model that names one file twice as evidence | It counts twice toward the limit |
+| Two batteries, of which only one drains | Low power does not hold back queued work |
+| A failing Rust test that should panic | It cannot be left out of a check, because its name is read wrong |
+| A failing pytest test with ` - ` in its parameter | The same |
+
+The last two were in code written the same day. ALINA changed one thing: the test for the second fault wrote to the data folder of whoever ran it. The sandbox hid that, and nobody running the tests by hand would have been told. Read the tests a model writes as well as its changes.
+
+The batch also tried [leaving one out](#leave-one-improvement-out) on real work. The first build refused to separate two unrelated fixes, because each had added a name on neighbouring lines of one list. Formation now joins neighbouring lines itself. After that, six of the eight could each go alone. The other two were refused for a reason: one shares lines with a later fix, and another is needed by a later test.
 
 Read this with care. A few small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 

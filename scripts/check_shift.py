@@ -242,7 +242,10 @@ def test(home):
     discard(run)
 
     # ---- The owner can take one out of the finished work and keep the rest.
-    # No model is asked, and everything that stays is checked again.
+    # No model is asked, and everything that stays is checked again. Here the
+    # second one also rewrites a line of the first.
+    twist = BOTH.replace("return 3 * n", "return n * 3")
+    answers(change_quadruple=change(twist, "Add quadruple"))
     def drop(run, *numbers):
         return dict(action="leave_out", run=run, numbers=list(numbers), confirmed=True)
 
@@ -256,7 +259,6 @@ def test(home):
     for wrong in ([], [0], [3], [1, 3]):
         refuse(env, "by number", **drop(run, *wrong))
     refuse(env, "Nothing would be left", **drop(run, 1, 2))
-    # Both add to the same place in one file.
     refuse(env, "changes the same lines as improvement 1", **drop(run, 1))
     now = look(run)
     assert "The finished work is as it was." in now["journal"].pop()["summary"], now["journal"]
@@ -270,6 +272,18 @@ def test(home):
     assert git(source, "show", f"{there['branch']}:src/calc.py") == GOOD
     assert "test_quadruple" not in git(source, "ls-tree", "-r", "--name-only", there["branch"])
     refuse(env, "already on a branch", **drop(run, 1))
+    git(source, "branch", "-D", there["branch"])
+    discard(run)
+
+    # Two that only stand beside each other in one file can be separated.
+    answers()
+    run = begin()
+    ask(env, **asking(run))
+    view, _, say = call(env, **drop(run, 1))
+    assert kept(view) == [goals["quadruple"]] and "left out 1" in say, (say, journal(run))
+    there = ask(env, action="deliver", run=run, branch="formation/second", confirmed=True)["delivered"]
+    assert git(source, "show", f"{there['branch']}:src/calc.py") == CALC + BOTH.removeprefix(GOOD)
+    assert git(source, "log", "--format=%an", f"{first}..{there['branch']}").count("\n") == 1
     git(source, "branch", "-D", there["branch"])
     discard(run)
 

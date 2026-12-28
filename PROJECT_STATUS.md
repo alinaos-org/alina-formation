@@ -4,6 +4,26 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Formation improves its own code · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.com/alinaos-org/alina-formation/pull/12) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation found and fixed eight faults in its own worker** in 35 minutes with 38 requests. ALINA read all eight, judged them real and took them in. Four could leave a run stuck or refuse valid work for good. [What it found](docs/49-development-workbench.md#formation-on-its-own-code-live), [record](docs/benchmarks/2026-12-27/live-self-improvement.json).
+* **Improvements on neighbouring lines can now be separated** when one is left out. Git alone calls that a conflict. [ADR 083](docs/adr/083-shifts.md#leaving-one-out-added-2026-12-27).
+* **One test it wrote was changed.** Run outside the sandbox, it wrote to the data folder of whoever ran it.
+* **`live_run.py --choose` waits for the owner's choice** of what to leave out, so a trial can include that step.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 166, desktop 65, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| `verify_phase_two.py`, every group, on the final package | 119 passed, 0 failed |
+| Leaving out each of the eight in turn, on copies of the finished live run, with all its checks | Six went alone, and so did two together. Two were refused, one for shared lines and one because a later test needs it |
+| Joining neighbouring lines, 3,000 random pairs of changes with a known answer | 1,978 separated, all correctly. The rest were refused |
+| Live usage | Sonnet 5.6: 30 requests, 2,849,844 input, 43,500 cached and 132,891 output tokens. Haiku 5.5: 8 requests, 257,127, 18,024 and 9,805. Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** The desktop's own code has not been through this. Formation's grant for itself covers only the worker.
+
 ## Keep most of a batch, and a Node.js library · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 11](https://github.com/alinaos-org/alina-formation/pull/11) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -21,7 +41,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 11](https://github.co
 | ipaddr.js against Python on 60,000 made-up IPv6 texts | 3,840 valid addresses rejected before, 0 after. No result changed to a wrong one |
 | Live usage | Sonnet 5.6: 14 requests, 178,185 input, 20,300 cached and 22,807 output tokens. Haiku 5.5: 4 requests, 27,683, 9,012 and 9,304. Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** Formation itself has left an improvement out only of synthetic work so far. The cyclopts tests were not run again without each fix. The published ipaddr.js has no tests, so ALINA added three small ones. Its authors have not seen the changes.
+**Not done.** The cyclopts tests were not run again without each fix. The published ipaddr.js has no tests, so ALINA added three small ones. Its authors have not seen the changes.
 
 ## A real Python library, and what it showed · 2026-12-27
 

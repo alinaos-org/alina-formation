@@ -14,7 +14,7 @@ const ROUNDS: usize = 8;
 const SHOWN: usize = 6;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Tool {
+pub(super) enum Tool {
     Pytest,
     Cargo,
     Go,
@@ -31,20 +31,45 @@ fn tool(argv: &[String]) -> Option<Tool> {
     }
 }
 
+/// A pytest line without its ` - message`. A parameter in brackets can hold
+/// ` - ` too, so only one outside every bracket ends the name.
+fn pytest_name(line: &str) -> &str {
+    let mut open = 0usize;
+    for (at, c) in line.char_indices() {
+        match c {
+            '[' => open += 1,
+            ']' => open = open.saturating_sub(1),
+            ' ' if open == 0 && line[at..].starts_with(" - ") => return &line[..at],
+            _ => {}
+        }
+    }
+    if open == 0 {
+        return line;
+    }
+    // A parameter can hold a bracket that never closes.
+    line.split(" - ").next().unwrap_or(line)
+}
+
 /// The tests a tool reports as failed, in its own names for them.
-fn failed(tool: Tool, output: &str) -> Vec<String> {
+pub(super) fn failed(tool: Tool, output: &str) -> Vec<String> {
     let mut names: Vec<String> = vec![];
     for line in output.lines() {
         let name = match tool {
             Tool::Pytest => line
                 .strip_prefix("FAILED ")
                 .or_else(|| line.strip_prefix("ERROR "))
-                .map(|l| l.split(" - ").next().unwrap_or(l))
+                .map(pytest_name)
                 // A log line can start with the same word.
                 .filter(|n| n.contains("::") || n.ends_with(".py")),
             Tool::Cargo => line
                 .strip_prefix("test ")
-                .and_then(|l| l.strip_suffix(" ... FAILED")),
+                .and_then(|l| l.strip_suffix(" ... FAILED"))
+                // libtest shows a mode beside some names. It is not part of them.
+                .map(|l| {
+                    l.strip_suffix(" - should panic")
+                        .or_else(|| l.strip_suffix(" - compile fail"))
+                        .unwrap_or(l)
+                }),
             Tool::Go => line
                 .strip_prefix("--- FAIL: ")
                 .and_then(|l| l.split(' ').next()),

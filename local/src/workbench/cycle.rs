@@ -692,6 +692,27 @@ fn refuse(run: &mut Run, reason: String) {
     run.stage = Stage::Correct;
 }
 
+/// A patch that cannot be shown refuses the attempt, and `None` says so. Any
+/// other failure is returned and never charged to the attempt.
+pub(super) fn patched<T>(run: &mut Run, got: Result<T>) -> Result<Option<T>> {
+    match got {
+        Ok(value) => Ok(Some(value)),
+        Err(e) => {
+            let unfit = e.downcast::<space::Unfit>()?;
+            refuse(run, unfit.to_string());
+            Ok(None)
+        }
+    }
+}
+
+/// The journal line for an attempt whose patch could not be kept.
+fn unshown(run: &Run) -> String {
+    format!(
+        "Refused attempt {}. Its patch is not UTF-8 text.",
+        run.attempt
+    )
+}
+
 /// A model's own words, cut to something a record can hold.
 fn shown(text: &str) -> String {
     text.chars().filter(|c| !hidden(*c)).take(500).collect()
@@ -699,6 +720,27 @@ fn shown(text: &str) -> String {
 
 pub(super) fn plain(text: &str, limit: usize) -> bool {
     text.len() <= limit && !text.chars().any(|c| hidden(c) && c != '\n')
+}
+
+/// The evidence for the named files, each read and counted once, in the
+/// order first named.
+pub(super) fn gather(
+    paths: Vec<String>,
+    mut read: impl FnMut(String) -> Result<Excerpt>,
+) -> Result<Vec<Excerpt>> {
+    let (mut evidence, mut total) = (Vec::<Excerpt>::new(), 0);
+    for path in paths {
+        if evidence.iter().any(|e| e.path == path) {
+            continue;
+        }
+        let excerpt = read(path)?;
+        total += excerpt.text.len();
+        if total > MAX_EVIDENCE_BYTES {
+            return Err("That evidence is larger than 512 KiB in total.".into());
+        }
+        evidence.push(excerpt);
+    }
+    Ok(evidence)
 }
 
 /// Accept one reply to the waiting request. An error leaves the stored run
@@ -729,20 +771,15 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             if paths.len() > MAX_EVIDENCE_FILES {
                 return Err("Choose at most 24 files as evidence.".into());
             }
-            let (mut evidence, mut total) = (vec![], 0);
-            for path in paths {
+            let evidence = gather(paths, |path| {
                 let View::Source {
                     path, text, sha256, ..
                 } = space::read(db, &run.space, path)?
                 else {
                     return Err("That file could not be read.".into());
                 };
-                total += text.len();
-                if total > MAX_EVIDENCE_BYTES {
-                    return Err("That evidence is larger than 512 KiB in total.".into());
-                }
-                evidence.push(Excerpt { path, text, sha256 });
-            }
+                Ok(Excerpt { path, text, sha256 })
+            })?;
             let checks = granted(db, run)?;
             let note = format!(
                 "Read {} as evidence.",
@@ -846,13 +883,15 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             let frozen = if criteria.tests.is_empty() {
                 copy.origin
             } else {
-                criteria.tests = space::resolve(db, &run.space, &criteria.tests)?;
+                // `apply` takes the tests as asked, so it can tell what they
+                // write from what their files already held.
                 let tests = Change {
                     schema: CHANGE_SCHEMA.into(),
                     parent: copy.origin,
                     summary: "Acceptance tests".into(),
                     edits: criteria.tests.clone(),
                 };
+                criteria.tests = space::resolve(db, &run.space, &criteria.tests)?;
                 space::apply(db, &run.space, &tests)?.0.head
             };
             let memo = &mut run.memo;
@@ -906,16 +945,17 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 .err()
                 .map(str::to_owned)
                 .or_else(|| objection(&run.policy, &run.memo.protect, &edits));
-            // The copy stands at the frozen checkpoint the proposer saw.
-            let whole = match objection {
-                Some(reason) => Err(reason),
+            // The copy stands at the frozen checkpoint the proposer saw. The
+            // edits stay as asked, so `apply` can tell what they write.
+            let unfit = match objection {
+                Some(reason) => Some(reason),
                 None => match space::resolve(db, &run.space, &edits) {
-                    Ok(edits) => Ok(edits),
-                    Err(e) => Err(e.downcast::<space::Unfit>()?.to_string()),
+                    Ok(_) => None,
+                    Err(e) => Some(e.downcast::<space::Unfit>()?.to_string()),
                 },
             };
-            match whole {
-                Err(reason) => {
+            match unfit {
+                Some(reason) => {
                     // A reason about one passage names a path, which the
                     // spoken line leaves out.
                     let note = format!(
@@ -930,7 +970,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                     refuse(run, reason);
                     note
                 }
-                Ok(edits) => {
+                None => {
                     let note = format!(
                         "Accepted attempt {} for checking. It changes {}.",
                         run.attempt,
@@ -1459,7 +1499,13 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     "Every check passes on all the improvements at once. Each was reviewed alone."
                         .into()
                 } else if all && run.policy.review != ReviewRule::Off {
-                    let View::Patch { patch, .. } = space::patch(db, &space)? else {
+                    let got = space::patch(db, &space);
+                    let Some(got) = patched(&mut run, got)? else {
+                        let note = unshown(&run);
+                        save(db, &mut run, Some((did, &note)), emit)?;
+                        continue;
+                    };
+                    let View::Patch { patch, .. } = got else {
                         return Err("The patch could not be read.".into());
                     };
                     let request = Ask::Review {
@@ -1624,13 +1670,19 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 )
             }
             Stage::Preserve => {
+                let got = space::patch(db, &space);
+                let Some(got) = patched(&mut run, got)? else {
+                    let note = unshown(&run);
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                };
                 let View::Patch {
                     head,
                     files,
                     patch,
                     sha256,
                     ..
-                } = space::patch(db, &space)?
+                } = got
                 else {
                     return Err("The patch could not be read.".into());
                 };
