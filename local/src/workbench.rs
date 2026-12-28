@@ -29,6 +29,7 @@ mod repeated_tests;
 mod resolved_tests;
 mod runner;
 mod scorecard;
+mod searching;
 mod shared;
 mod space;
 #[cfg(test)]
@@ -650,7 +651,7 @@ fn stands(run: &RunView) -> String {
                 } else {
                     "it waits for you to add it as a branch"
                 },
-                rewritten(run)
+                rewritten(run) + &searches(run)
             )
         }
         (RunState::Unverified, _) if run.policy.shift.is_some() => match run.parts.len() {
@@ -674,7 +675,7 @@ fn stands(run: &RunView) -> String {
                 1 => ". 1 check outside the criteria may be worse than before".into(),
                 n => format!(". {n} checks outside the criteria may be worse than before"),
             },
-            rewritten(run)
+            rewritten(run) + &searches(run)
         ),
         (RunState::Unverified, _) => {
             "ended with nothing verified. Its copy is back at the starting point".into()
@@ -688,6 +689,15 @@ fn rewritten(run: &RunView) -> String {
         0 => String::new(),
         1 => ". It removes or rewrites lines in 1 test file you already had".into(),
         n => format!(". It removes or rewrites lines in {n} test files you already had"),
+    }
+}
+
+/// A test that searches the code passes whatever the code does.
+fn searches(run: &RunView) -> String {
+    match run.searching.len() {
+        0 => String::new(),
+        1 => ". 1 of its test files searches the code and does not run it".into(),
+        n => format!(". {n} of its test files search the code and do not run it"),
     }
 }
 
@@ -1734,6 +1744,7 @@ mod tests {
             table: vec![],
             beside: vec![],
             altered: vec![],
+            searching: vec![],
             journal: vec![],
             parts: vec![],
             current: None,

@@ -502,6 +502,7 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         table: vec![],
         beside: vec![],
         altered: vec![],
+        searching: vec![],
         journal: vec![],
         parts: vec![],
         current: None,

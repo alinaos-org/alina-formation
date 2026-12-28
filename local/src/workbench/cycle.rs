@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, remote, runner, space};
+use super::{beside, now, parts, remote, runner, searching, space};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -87,6 +87,10 @@ pub(super) struct Memo {
     pub table: Vec<Row>,
     /// Granted checks outside the criteria, after the change being judged.
     pub beside: Vec<Aside>,
+    /// Test files in the criteria that search the code instead of running it.
+    pub searching: Vec<String>,
+    /// Better tests were asked for once.
+    pub urged: bool,
     pub opinions: Vec<Opinion>,
     pub authors: Vec<Author>,
     pub attempts: Vec<Attempt>,
@@ -410,6 +414,23 @@ fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
     Ok(losing)
 }
 
+/// Test files behind the kept change that search the code instead of running
+/// it, in this run and in the parts that are still in it.
+fn searches(db: &Connection, run: &Run) -> Result<Vec<String>> {
+    if run.memo.kept.is_none() {
+        return Ok(vec![]);
+    }
+    let mut found = run.memo.searching.clone();
+    for part in parts::joined(&run.memo) {
+        for path in load(db, part)?.memo.searching {
+            if !found.contains(&path) {
+                found.push(path);
+            }
+        }
+    }
+    Ok(found)
+}
+
 fn view_of(db: &Connection, run: Run) -> Result<RunView> {
     let away = remote::seen(db, &run)?;
     if let Some((_, Some(there))) = away {
@@ -434,6 +455,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
     };
     Ok(RunView {
         altered: altered(db, &run)?,
+        searching: searches(db, &run)?,
         journal: journal(db, &run.id)?,
         halting: halting(&run.space) || current.as_ref().is_some_and(|c| c.halting),
         consults: run.memo.consults + parts::spent(db, &run.id)?,
@@ -905,6 +927,30 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             if copy.head != copy.origin {
                 space::rollback(db, &run.space, &copy.origin)?;
             }
+            let found = if criteria.tests.is_empty() {
+                vec![]
+            } else {
+                let (names, _) = space::inventory(db, &run.space)?;
+                searching::among(&criteria.tests, &names, |path| {
+                    match space::read(db, &run.space, path.to_owned()) {
+                        Ok(View::Source { text, .. }) => Some(text),
+                        _ => None,
+                    }
+                })
+            };
+            if !found.is_empty() && !std::mem::replace(&mut run.memo.urged, true) {
+                let note = "A test in the criteria searches the code instead of running it. Asked once for a test that runs it.";
+                let request = Ask::Criteria {
+                    goal: run.aim(),
+                    evidence: run.memo.evidence.clone(),
+                    checks: granted(db, run)?,
+                    feedback: vec![searching::lesson(&found)],
+                    bounds: bounds(&run.policy),
+                };
+                self::ask(run, Stage::Criteria, request);
+                run.memo.authors.push(author);
+                return save(db, run, Some((did, note)), emit);
+            }
             let frozen = if criteria.tests.is_empty() {
                 copy.origin
             } else {
@@ -920,6 +966,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 space::apply(db, &run.space, &tests)?.0.head
             };
             let memo = &mut run.memo;
+            memo.searching = found.into_iter().map(|(path, _)| path).collect();
             memo.protect = criteria.protect.clone();
             memo.protect
                 .extend(criteria.tests.iter().map(|e| e.path().to_owned()));
@@ -945,8 +992,13 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             memo.ask = None;
             run.state = RunState::Working;
             format!(
-                "Froze the acceptance criteria, digest {}.",
-                &memo.criteria_digest[..12]
+                "Froze the acceptance criteria, digest {}.{}",
+                &memo.criteria_digest[..12],
+                if memo.searching.is_empty() {
+                    ""
+                } else {
+                    " A test in them only searches the code."
+                }
             )
         }
         (Ask::Change { .. }, Answer::Change { summary, edits }) => {
@@ -1565,6 +1617,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                                 ..a.clone()
                             })
                             .collect(),
+                        searching: run.memo.searching.clone(),
                         author: run.memo.author.clone(),
                     };
                     ask(&mut run, Stage::Evaluate, request);
@@ -2258,9 +2311,11 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
     }
     let portions = parts::views(db, &run)?;
     let altered = altered(db, &run)?;
+    let searching = searches(db, &run)?;
     let kept = run.memo.kept;
     Ok(Bundle {
         altered,
+        searching,
         schema: EVIDENCE_SCHEMA.into(),
         journal: journal(db, &run.id)?,
         parts: portions,

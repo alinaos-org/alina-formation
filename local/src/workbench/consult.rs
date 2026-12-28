@@ -107,7 +107,7 @@ SHAPE
         .into(),
         Ask::Criteria { .. } => format!(
             "TASK
-Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. The statement is one plain line of at most 2000 characters. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
+Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. A test must run the code and look at the result. Never read or search a source file from a test: that passes whatever the code does. The statement is one plain line of at most 2000 characters. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
 SHAPE
 {{\"answer\":\"criteria\",\"criteria\":{{\"schema\":\"{CRITERIA_SCHEMA}\",\"statement\":\"one plain sentence\",\"expect\":[{{\"check\":\"name\",\"before\":\"fails\"}}],\"tests\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}],\"protect\":[]}}}}
 {EDITS}"
@@ -133,7 +133,7 @@ SHAPE
         ),
         Ask::Approve { .. } | Ask::Part { .. } => String::new(),
         Ask::Review { .. } => "TASK
-Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. `beside`, when present, lists checks outside the criteria that may be worse than before the change. `added` holds lines they printed only after it, and numbers in them were ignored. Judge from the patch whether it caused them, and say so in a finding. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
+Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. `beside`, when present, lists checks outside the criteria that may be worse than before the change. `added` holds lines they printed only after it, and numbers in them were ignored. Judge from the patch whether it caused them, and say so in a finding. `searching`, when present, names test files that search the code instead of running it. Their passing shows nothing about what the change does, so judge that from the patch alone, and reject a change you cannot judge that way. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
 SHAPE
 {\"answer\":\"review\",\"verdict\":\"accept\",\"findings\":[\"one plain sentence\"]}
 "
@@ -516,6 +516,7 @@ mod tests {
                 patch: String::new(),
                 results: vec![],
                 beside: vec![],
+                searching: vec![],
                 author: "Codex".into(),
             },
         ];
