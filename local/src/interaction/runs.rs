@@ -25,6 +25,8 @@ pub(super) enum Kind {
     Stop,
     Resume,
     Deliver,
+    /// Make a finished change again on the project's newer commit.
+    Refresh,
     Approve,
     /// Take this improvement out of finished work.
     Leave(u8),
@@ -100,7 +102,7 @@ impl Listed {
 fn mark(kind: Kind, run: &RunView) -> Answer<String> {
     let place = matches!(
         kind,
-        Kind::Resume | Kind::Deliver | Kind::Approve | Kind::Leave(_)
+        Kind::Resume | Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_)
     )
     .then(|| {
         (
@@ -118,6 +120,7 @@ fn mark(kind: Kind, run: &RunView) -> Answer<String> {
         Kind::Stop => "stop",
         Kind::Resume => "resume",
         Kind::Deliver => "deliver",
+        Kind::Refresh => "refresh",
         Kind::Approve => "approve",
         Kind::Leave(_) => "leave",
     };
@@ -151,6 +154,11 @@ fn deliverable(run: &RunView) -> bool {
     run.state == RunState::Verified && run.delivered.is_none()
 }
 
+/// A verified change whose project has moved on since.
+pub(super) fn refreshable(glance: &workbench::Glance) -> bool {
+    changeable(&glance.run) && glance.behind
+}
+
 /// Finished work of several improvements, one of which can still go.
 pub(super) fn leavable(run: &RunView) -> bool {
     deliverable(run)
@@ -181,6 +189,12 @@ fn request(kind: Kind, run: &str, step: i64) -> Answer<Vec<u8>> {
                 run: run.to_owned(),
                 branch: String::new(),
                 confirmed: true,
+            },
+            Kind::Refresh => bench::Action::Refresh {
+                run: run.to_owned(),
+                redo: false,
+                policy: None,
+                script: None,
             },
             // The parts exactly as the card read them out.
             Kind::Approve => bench::Action::Approve {
@@ -302,10 +316,11 @@ impl Control {
             Kind::Stop if run.is_some_and(stoppable) => {}
             Kind::Resume if run.is_some_and(resumable) => {}
             Kind::Deliver if run.is_some_and(deliverable) => {}
+            Kind::Refresh if found.as_ref().is_some_and(refreshable) => {}
             Kind::Approve if run.is_some_and(approvable) => {}
             Kind::Leave(n) if run.is_some_and(|r| leavable(r) && holds(r, n)) => {}
             Kind::Leave(_) if run.is_some_and(leavable) => return Err(Reason::Missing),
-            Kind::Deliver | Kind::Approve | Kind::Leave(_) if run.is_some() => {
+            Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_) if run.is_some() => {
                 return Err(Reason::Unchanged);
             }
             Kind::Resume
@@ -314,14 +329,20 @@ impl Control {
             {
                 return Err(Reason::Unchanged);
             }
-            Kind::Stop | Kind::Resume | Kind::Deliver | Kind::Approve | Kind::Leave(_) => {
+            Kind::Stop
+            | Kind::Resume
+            | Kind::Deliver
+            | Kind::Refresh
+            | Kind::Approve
+            | Kind::Leave(_) => {
                 return Ok(None);
             }
         }
         let mut card = prepare::run(self.kind, found.as_ref());
         if let (Kind::Read, Some(number)) = (self.kind, self.number) {
             let keep = widest && run.is_some_and(deliverable);
-            prepare::beside(&mut card, number, more, keep);
+            let renew = widest && found.as_ref().is_some_and(refreshable);
+            prepare::beside(&mut card, number, more, keep, renew);
             if widest && let Some(run) = run.filter(|r| leavable(r)) {
                 prepare::choose(&mut card, run, number);
             }
@@ -336,7 +357,12 @@ impl Control {
         }
         let binding = match (self.kind, run) {
             (
-                Kind::Stop | Kind::Resume | Kind::Deliver | Kind::Approve | Kind::Leave(_),
+                Kind::Stop
+                | Kind::Resume
+                | Kind::Deliver
+                | Kind::Refresh
+                | Kind::Approve
+                | Kind::Leave(_),
                 Some(run),
             ) => {
                 let mark = mark(self.kind, run)?;
@@ -364,13 +390,18 @@ impl Control {
                     Ok(Reply::NoRun)
                 }
             }
-            kind @ (Kind::Resume | Kind::Deliver | Kind::Approve | Kind::Leave(_)) => {
+            kind @ (Kind::Resume
+            | Kind::Deliver
+            | Kind::Refresh
+            | Kind::Approve
+            | Kind::Leave(_)) => {
                 let now = workbench::glance(project, Some(&seen.run))
                     .available()?
                     .ok_or(Reason::Stale)?;
                 let (fits, reply) = match kind {
                     Kind::Resume => (resumable(&now.run), Reply::ResumeRequested),
                     Kind::Approve => (approvable(&now.run), Reply::ApproveRequested),
+                    Kind::Refresh => (refreshable(&now), Reply::RefreshRequested),
                     Kind::Leave(n) => (
                         leavable(&now.run) && holds(&now.run, n),
                         Reply::LeaveRequested,

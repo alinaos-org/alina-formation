@@ -1256,6 +1256,36 @@ def runs(home):
             ], card
             fx.ask(env, action="discard", run=night[2], confirmed=True)
             reason(h.review("read result one"), "missing")
+        # The project moves on. The change that is left follows it, as a new
+        # run that asks nobody.
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            assert "Your project moved on" not in private(h.review("read result one"))
+            reason(h.review("bring result one up to date"), "unchanged")
+        was = fx.git(source, "rev-parse", "HEAD").strip()
+        (source / "moved.md").write_text("Moved on.\n")
+        fx.git(source, "add", "-A")
+        fx.git(source, "commit", "-q", "-m", "Move on")
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            reason(h.review("bring result one up to date"), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            read = h.review("read result one")
+            assert private(read)["Your project moved on"] == "Bring result 1 up to date", read
+            item = h.pick(read, len(read.fields) - 1)
+            assert item.review and item.title == "Bring this change up to date?", item
+            assert "It asks no model" in item.note and private(item)["Goal"] == "Triple a number, version two.", item
+            assert h.confirm(item) == {"kind": "refresh_requested"}
+            runs = lambda: fx.ask(env, action="runs", project=project)["runs"]
+            fx.wait_for(lambda: runs()[0]["id"] not in night and runs()[0]["state"] == "verified", "the change on the newer commit")
+            fx.wait_for(lambda: not workers(), "that worker to finish")
+            moved = runs()[0]["id"]
+            # The new one stands in for the one it came from.
+            assert [text for _, text in h.review("results").fields] == ["Triple a number, version two."]
+            reason(h.review("bring result one up to date"), "unchanged")
+        fx.ask(env, action="discard", run=moved, confirmed=True)
+        fx.git(source, "reset", "-q", "--hard", was)
         for one in night[:2]:
             fx.ask(env, action="discard", run=one, confirmed=True)
 

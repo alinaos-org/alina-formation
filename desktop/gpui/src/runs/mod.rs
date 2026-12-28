@@ -411,6 +411,10 @@ enum Tap {
     /// Write what to change about a finished result, or close that again.
     Revise,
     ConfirmRevise,
+    /// Make a finished change again on the project's newest commit.
+    Update,
+    /// Have a model do it again there.
+    Redo,
     /// Let the changes wait in the queue.
     QueueRevise,
     CopyMerge,
@@ -783,6 +787,12 @@ impl Panel {
             }
             Err(_) => self.status = UNAVAILABLE.into(),
         }
+    }
+
+    /// Whether the project has moved on since the finished result on screen.
+    fn behind(&self) -> bool {
+        let shown = self.bundle.as_ref();
+        shown.is_some_and(|b| self.open_run() == Some(b.run.as_str()) && b.moved == Some(true))
     }
 
     fn open_run(&self) -> Option<&str> {
@@ -1163,6 +1173,8 @@ impl Panel {
                 | Tap::ConfirmConsult
                 | Tap::ConfirmLeave
                 | Tap::ConfirmRevise
+                | Tap::Update
+                | Tap::Redo
                 | Tap::QueueRevise
                 | Tap::StartParts
                 | Tap::EndParts,
@@ -1385,6 +1397,27 @@ impl Panel {
                         self.described = Some(note);
                         self.revised = Some(run);
                     }
+                }
+            }
+            (tap @ (Tap::Update | Tap::Redo), Some(run), Some(Offer { revise: true, .. }))
+                if self.behind() =>
+            {
+                let redo = matches!(tap, Tap::Redo);
+                self.status = if redo {
+                    "Formation is opening a private copy of your newest commit…"
+                } else {
+                    "Making the same change on your newest commit. No model is asked for this."
+                }
+                .into();
+                self.drive(wb::Action::Refresh {
+                    run: run.clone(),
+                    redo,
+                    policy: None,
+                    script: None,
+                });
+                if self.driver.is_some() {
+                    self.described = Some(String::new());
+                    self.revised = Some(run);
                 }
             }
             (Tap::QueueRevise, Some(run), Some(Offer { revise: true, .. })) if self.revising => {
@@ -1678,6 +1711,8 @@ impl Panel {
                     return;
                 }
                 "k" if !k.modifiers.shift => Tap::Revise,
+                "u" if k.modifiers.shift => Tap::Redo,
+                "u" => Tap::Update,
                 "x" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmLeave,
                 digit @ ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
                     let at = digit.parse::<usize>().unwrap_or(1) - 1;

@@ -7,7 +7,7 @@ use super::{
     *,
 };
 use crate::{
-    bench::{Ask, Outcome, RunState},
+    bench::{Ask, CLASHES, Outcome, RunState},
     protocol::{Command, develop::Goal as GoalRecord},
     workbench::{AS_IT_WAS, Glance},
 };
@@ -462,6 +462,17 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         {
             fields.push(part("Nothing left out", &cut(&why.summary, 420)));
         }
+        // Without the file's name, which stays on the screen.
+        if run
+            .journal
+            .last()
+            .is_some_and(|j| j.summary.ends_with(CLASHES))
+        {
+            fields.push(part(
+                "Not brought up to date",
+                &format!("Your project changed the same place since. {CLASHES}"),
+            ));
+        }
         for (i, piece) in run.parts.iter().enumerate() {
             // A shift can try many. Only what is still to come is read out.
             if shift && (piece.done || !piece.left.is_empty()) {
@@ -532,6 +543,10 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         Kind::Leave(_) => (
             "Leave this improvement out?",
             "Puts the others together again in the private copy and runs every check on them. It asks no model. If they do not pass, everything stays as it is. If they do, this cannot be taken back.",
+        ),
+        Kind::Refresh => (
+            "Bring this change up to date?",
+            "Makes the same change on the commit your project is at now, in a new private copy, and runs your granted checks there. It asks no model. If the change comes out different it may wait for a review. This result stays as it is.",
         ),
         Kind::Deliver if run.parts.iter().filter(|p| p.done).count() > 1 => (
             "Put this change on a new branch?",
@@ -691,7 +706,7 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
 }
 
 /// Ways on from one finished change.
-pub(super) fn beside(card: &mut Card, number: u8, more: bool, keep: bool) {
+pub(super) fn beside(card: &mut Card, number: u8, more: bool, keep: bool, renew: bool) {
     let mut way = |label: &str, text: String, pick: Intent| {
         card.fields.push(Part {
             pick: Some(pick),
@@ -703,6 +718,13 @@ pub(super) fn beside(card: &mut Card, number: u8, more: bool, keep: bool) {
             "Keep it",
             format!("Put result {number} on a branch"),
             Intent::DeliverResult { number },
+        );
+    }
+    if renew {
+        way(
+            "Your project moved on",
+            format!("Bring result {number} up to date"),
+            Intent::RefreshResult { number },
         );
     }
     if more {
@@ -952,6 +974,7 @@ mod tests {
             changed: "2026-12-24 19:06:45".into(),
             told: Default::default(),
             run,
+            behind: false,
         }
     }
 
@@ -1093,7 +1116,7 @@ mod tests {
         assert_eq!(text(&card, "Size").unwrap(), "1 file changed");
         assert_eq!(text(&card, "Accepted by").unwrap(), "Claude Code");
         assert!(text(&card, "Checks").is_none());
-        beside(&mut card, 2, true, false);
+        beside(&mut card, 2, true, false, false);
         assert_eq!(text(&card, "Next").unwrap(), "Read result 3");
         assert!(text(&card, "Keep it").is_none());
         // A model wrote this, so it is held to the rule for every card.

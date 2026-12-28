@@ -1247,6 +1247,22 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             let run = cycle::revise(&mut db, &run, &note, policy, script.map(|s| *s), emit)?;
             Ok(View::Run { run: Box::new(run) })
         }
+        Action::Refresh {
+            run,
+            redo,
+            policy,
+            script,
+        } => {
+            let new = if redo {
+                cycle::redo(&mut db, &run, policy.map(|p| *p), script.map(|s| *s))?
+            } else if policy.is_some() || script.is_some() {
+                return Err("Only doing it again takes other limits or a script.".into());
+            } else {
+                cycle::refresh(&mut db, &run)?
+            };
+            let run = cycle::start(&mut db, &new, emit)?;
+            Ok(View::Run { run: Box::new(run) })
+        }
         Action::Run { run } => Ok(View::Run {
             run: Box::new(cycle::view(&db, &run)?),
         }),
@@ -1529,6 +1545,8 @@ pub(crate) struct Glance {
     /// When the run last changed, in UTC.
     pub changed: String,
     pub told: Told,
+    /// The project has moved on since this finished change.
+    pub behind: bool,
 }
 
 /// What is known of a run's change without reading the change itself.
@@ -1592,6 +1610,7 @@ pub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> 
     })?;
     Ok(Some(Glance {
         told: cycle::told(&db, &id)?,
+        behind: cycle::behind(&db, &run),
         run: *run,
         say,
         changed,

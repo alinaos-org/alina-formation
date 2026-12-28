@@ -6,6 +6,24 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Bring a finished result up to date · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A finished result can follow a project that has moved on.** Ctrl U on its page, `formation refresh`, or `Bring result two up to date` in a private session. Git makes the same change on the newest commit in a new private copy, and the granted checks run there. [How it works](docs/49-development-workbench.md#bring-a-finished-result-up-to-date), [ADR 098](docs/adr/098-results-follow-the-project.md)
+* **No model is asked while the change stays line for line the same.** If it comes out different, the run waits for a review where its limits want one.
+* **If both changed the same place, nothing is made.** Ctrl Shift U or `--redo` has the goal done again on the newest commit, by a model that sees the earlier change.
+
+| Check | Result |
+|---|---|
+| Unit tests: worker, command, desktop | All passed, 119 for the desktop with one new |
+| Clippy with warnings denied on all three | Clean |
+| New [`check_refresh.py`](scripts/check_refresh.py) | Passed on a debug build |
+| `runs_ui`, `controls --runs`, `revise`, `cycle`, `shift` | Passed on a debug build |
+| Live usage and API spending | None. Every reply is synthetic |
+
+**Not done.** Doing it again with a model was tried with recorded replies only. No physical glasses or microphone took part. Each result has to be brought up to date by hand, one at a time.
+
 ## A page for the public repository · 2026-12-28
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code. No model was asked.

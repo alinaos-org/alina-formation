@@ -87,6 +87,12 @@ pub(super) fn wrote(run: &Run) -> impl Iterator<Item = &str> {
         .iter()
         .map(|p| p.author.as_str())
         .chain([run.memo.author.as_str()])
+        .chain(
+            run.memo
+                .moving
+                .iter()
+                .flat_map(|m| m.authors.iter().map(String::as_str)),
+        )
         .filter(|by| !by.is_empty())
 }
 

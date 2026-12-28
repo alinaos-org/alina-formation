@@ -262,6 +262,21 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         script: Option<Box<Script>>,
     },
+    /// Bring a verified change to the commit the linked checkout is at now. A
+    /// new run makes the same change there in a private copy and runs its
+    /// checks again. Nobody is asked unless the change came out different and
+    /// the policy wants a review. With `redo`, a model does it again on that
+    /// commit instead and sees what was done before. Only that takes a policy
+    /// or a script. The earlier run stays as it is.
+    Refresh {
+        run: String,
+        #[serde(default)]
+        redo: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        policy: Option<Box<Policy>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        script: Option<Box<Script>>,
+    },
     Run {
         run: String,
     },
@@ -1671,7 +1686,30 @@ pub struct RunView {
     pub revises: Option<Revises>,
 }
 
-/// What a run that changes a finished result started from.
+/// How a refusal to bring a result up to date ends when both sides changed
+/// the same place. A host then offers to have it done again.
+pub const CLASHES: &str = "Have it done again on the newer code, or merge it yourself.";
+
+/// What a run does with the finished result it came from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum From {
+    /// It changes that result further.
+    #[default]
+    Change,
+    /// It makes the same change on a newer commit.
+    Move,
+    /// It does the same goal again on a newer commit.
+    Redo,
+}
+
+impl From {
+    pub fn is_change(&self) -> bool {
+        *self == Self::Change
+    }
+}
+
+/// The finished result a run came from.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Revises {
     /// The run it started from. It may have been removed since.
@@ -1681,6 +1719,8 @@ pub struct Revises {
     /// What that run did, in its author's words.
     #[serde(default)]
     pub summary: String,
+    #[serde(default, skip_serializing_if = "From::is_change")]
+    pub how: From,
 }
 
 /// One part of a larger goal.

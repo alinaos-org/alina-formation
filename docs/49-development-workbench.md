@@ -136,6 +136,30 @@ You can do this again to the new result. It works on goals in parts and on shift
 
 In `enqueue`, name the finished run in `revises` and put the change in `goal`.
 
+### Bring a finished result up to date
+
+Merge one result and the others belong to an older commit. The page of such a run then says that your project has moved on. Press **Ctrl+U** there, or use `formation refresh` in a terminal. Formation makes the same change on the commit your checkout is at now, in a new private copy, and runs your granted checks without it and then with it. The earlier run stays as it is.
+
+![The page of a finished run after its project moved on](previews/native-runs-behind.png)
+
+| What happens | What you get |
+|---|---|
+| The change is line for line the same | A verified result on your newest commit. No model is asked, and the earlier review stands |
+| It fits, but the lines around it differ | The checks run, and then it waits for a review if its limits want one |
+| The checks do not pass there | An unverified run. Nothing else changes |
+| Your project already holds it | Formation says so and makes nothing |
+| Both changed the same place | Formation names the file and makes nothing. **Ctrl+Shift+U** or `--redo` has the goal done again on the newest commit by a model that sees the earlier change |
+
+Each commit of the result stays a commit. A commit that is already in your project is left out.
+
+**By voice or glasses.** Say `Bring the run up to date`, or `Bring result two up to date` after `Results`, and confirm. Doing it again with a model needs the window or a terminal.
+
+Passing checks do not prove that the change still means the same in newer code. [ADR 098](adr/098-results-follow-the-project.md) has the reasons.
+
+```json
+{"v": 1, "action": {"action": "refresh", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e"}}
+```
+
 ### Checks that must always pass
 
 `must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
@@ -192,6 +216,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl Shift S | Start the parts shown |
 | Ctrl L, then Ctrl Shift L | Link a repository |
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
+| Ctrl U, Ctrl Shift U on a verified run | Bring it to your project's newest commit, or have it done again there |
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
 | Ctrl T | Your other computers. On an open run, move it to one or follow it there. Ctrl Shift R, or Ctrl Shift T on a run, confirms |
 | Ctrl I | Let Formation choose both, or name them yourself again |
@@ -244,6 +269,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
+| `refresh` | Make a verified change again on the project's newest commit, as a new run. With `redo`, have it done again there. Only that takes a `policy` |
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
 | `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |
@@ -755,6 +781,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_revise.py`](../scripts/check_revise.py) | Changes to a finished result with recorded replies: what a request repeats, one patch and one branch for both, rewritten tests, criteria that do not hold, a chain, a failed change, a lost worker, a result in parts and removal of the earlier run |
+| [`check_refresh.py`](../scripts/check_refresh.py) | A finished result on a newer commit: the same change, one that comes out different and goes to a reviewer, the same place changed on both sides, a check that fails there, a change the project already holds, a chain, a result in parts and a lost worker |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, a Rust library without a lock file, a Go project with a vendor folder and a C project with CMake, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
 | [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |

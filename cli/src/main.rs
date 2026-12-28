@@ -49,6 +49,7 @@ fn run(args: &[String]) -> Res<u8> {
         "checks" => project::checks(&ctx),
         "improve" => runs::improve(&ctx),
         "revise" => runs::revise(&ctx),
+        "refresh" => runs::refresh(&ctx),
         "shift" => runs::shift(&ctx),
         "status" => runs::status(&ctx),
         "show" => runs::show(&ctx),

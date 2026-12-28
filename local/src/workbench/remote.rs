@@ -1064,6 +1064,12 @@ pub(super) fn send(
     if matches!(found.state, RunState::Verified | RunState::Unverified) {
         return Err("This run has finished. There is nothing left to do elsewhere.".into());
     }
+    if found.moving() {
+        return Err(
+            "This result is still being brought up to date here. Send it once its own checks run."
+                .into(),
+        );
+    }
     roots(db, found.project)?;
     let copies = spaces(db, run)?;
     {

@@ -132,6 +132,24 @@ pub(super) struct Memo {
     /// The finished result this run was asked to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revises: Option<Revision>,
+    /// The finished result this run brings up to date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moving: Option<Moving>,
+}
+
+/// A finished change on its way to a newer commit.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Moving {
+    /// The change made again there, each checkpoint with its summary.
+    pub steps: Vec<(String, String)>,
+    /// The copy stands on them.
+    pub placed: bool,
+    /// The verified change without its line numbers.
+    pub print: String,
+    /// What reviewers said about it.
+    pub opinions: Vec<Opinion>,
+    pub authors: Vec<String>,
 }
 
 /// A finished result that a run starts from, as it was then. The run it came
@@ -150,6 +168,11 @@ pub(super) struct Revision {
     pub searching: Vec<String>,
     /// Test files in place at the start that this run then took lines from.
     pub rewrote: Vec<String>,
+    #[serde(default)]
+    pub how: From,
+    /// The run's own goal is already among the goals.
+    #[serde(default)]
+    pub said: bool,
 }
 
 impl Revision {
@@ -158,6 +181,7 @@ impl Revision {
             run: self.runs.last().cloned().unwrap_or_default(),
             goals: self.goals.clone(),
             summary: self.summary.clone(),
+            how: self.how,
         }
     }
 }
@@ -207,9 +231,22 @@ impl Run {
             .map_or(&copy.origin, |c| &c.head)
     }
 
+    /// The change still has to be made again on the newer commit.
+    pub(super) fn moving(&self) -> bool {
+        self.memo.moving.as_ref().is_some_and(|m| !m.placed)
+    }
+
+    /// Whether this run starts from the files of a finished result.
+    fn further(&self) -> bool {
+        self.memo
+            .revises
+            .as_ref()
+            .is_some_and(|r| r.how.is_change())
+    }
+
     /// Where a check runs before this run changes anything.
     fn ground(&self) -> &'static str {
-        if self.memo.revises.is_some() {
+        if self.further() {
             "On the finished result"
         } else {
             "On the untouched code"
@@ -631,6 +668,10 @@ pub(super) fn histories(db: &Connection, project: i64, days: i64) -> Result<Vec<
     ids.iter()
         .map(|id| {
             let mut memo = load(db, id)?.memo;
+            // Nobody wrote anything for a change that was only moved.
+            if memo.moving.is_some() {
+                memo.attempts.clear();
+            }
             // The parts taken together answer no request for a change.
             if memo.together && !memo.attempts.is_empty() {
                 memo.attempts.remove(0);
@@ -785,7 +826,7 @@ pub(super) fn reopen(
         if run.policy.shift.is_some() {
             // What a shift was told to look for is not what it has to keep.
             goals.extend(parts::goals(&run.memo));
-        } else {
+        } else if !earlier.is_some_and(|r| r.said) {
             goals.push(run.goal.clone());
         }
         let files: Vec<&str> = kept.files.iter().map(|f| f.path.as_str()).collect();
@@ -809,6 +850,8 @@ pub(super) fn reopen(
             tests: written(db, &run)?,
             searching: searches(db, &run)?,
             rewrote: vec![],
+            how: From::Change,
+            said: false,
         };
         let (new, copy) = (nonce()?, nonce()?);
         for (commit, head) in commits
@@ -839,6 +882,241 @@ pub(super) fn reopen(
         )?;
         new
     };
+    Ok(new)
+}
+
+/// What a run that puts a finished one on a newer commit keeps of it.
+fn carried(db: &Connection, run: &Run, how: From) -> Result<Revision> {
+    let earlier = run.memo.revises.as_ref();
+    let mut runs = earlier.map(|r| r.runs.clone()).unwrap_or_default();
+    runs.push(run.id.clone());
+    let mut goals = earlier.map(|r| r.goals.clone()).unwrap_or_default();
+    let shift = run.policy.shift.is_some();
+    if shift {
+        goals.extend(parts::goals(&run.memo));
+    }
+    Ok(Revision {
+        runs,
+        goals,
+        summary: run.memo.summary.clone(),
+        commits: vec![],
+        tests: written(db, run)?,
+        searching: searches(db, run)?,
+        rewrote: earlier.map(|r| r.rewrote.clone()).unwrap_or_default(),
+        how,
+        said: shift || earlier.is_some_and(|r| r.said),
+    })
+}
+
+/// A patch without what only says where its lines are.
+fn print(patch: &str) -> String {
+    let lines = patch.lines().filter(|l| !l.starts_with("index "));
+    let bare: Vec<&str> = lines
+        .map(|l| if l.starts_with("@@ ") { "@@" } else { l })
+        .collect();
+    snapshot::hash(bare.join("\n").as_bytes())
+}
+
+/// Make the run that brings a finished one to the commit the checkout is at
+/// now, without advancing it. The change is made again there by Git alone.
+pub(super) fn refresh(db: &mut Connection, id: &str) -> Result<String> {
+    revisable(db, id, None)?;
+    let Some(_driver) = take(&load(db, id)?.space)? else {
+        return Err(BUSY.into());
+    };
+    revisable(db, id, None)?;
+    let run = load(db, id)?;
+    let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
+    let policy = run.policy.single();
+    startable(db, run.project, &policy, None)?;
+    if let Some((_, checks)) = runner::grant(db, run.project)?
+        && let Some(gone) = run
+            .memo
+            .table
+            .iter()
+            .find(|r| !checks.iter().any(|c| c.name == r.check))
+    {
+        return Err(format!(
+            "The project's runner no longer has the check {}, which this result has to pass.",
+            gone.check
+        )
+        .into());
+    }
+    let revision = carried(db, &run, From::Move)?;
+    let before = commits(&run)?;
+    let title = |c: &space::Commit| c.message.lines().next().unwrap_or_default().to_owned();
+    let steps: Vec<_> = before.iter().map(|c| (c.head.clone(), title(c))).collect();
+    let (copy, heads) = match space::onto(db, &run.space, &steps)? {
+        space::Moved::Ready(copy, heads) => (copy, heads),
+        space::Moved::Still => {
+            return Err("The project is still at the commit this result started from.".into());
+        }
+        space::Moved::Clash(file) => {
+            let why = format!(
+                "The project's newer code changes the same place{} as this result. {CLASHES}",
+                if file.is_empty() {
+                    String::new()
+                } else {
+                    format!(" in {file}")
+                }
+            );
+            // A session that asked reads this in the run's status.
+            let mut run = run;
+            save(db, &mut run, Some((Stage::Prepare, &why)), &mut |_| {})?;
+            return Err(why.into());
+        }
+    };
+    let there: Vec<space::Commit> = before
+        .into_iter()
+        .zip(heads)
+        .filter_map(|(c, head)| head.map(|head| space::Commit { head, ..c }))
+        .collect();
+    if there.is_empty() {
+        space::close(db, &copy.id, true)?;
+        return Err("The project already holds this change.".into());
+    }
+    let opinions = run.memo.opinions.iter();
+    let mut authors: Vec<String> = parts::wrote(&run).map(str::to_owned).collect();
+    authors.sort();
+    authors.dedup();
+    let moving = Moving {
+        steps: there.iter().map(|c| (c.head.clone(), title(c))).collect(),
+        placed: false,
+        print: print(&kept.patch),
+        opinions: opinions
+            .filter(|o| o.attempt == run.attempt)
+            .map(|o| Opinion {
+                attempt: 1,
+                ..o.clone()
+            })
+            .collect(),
+        authors,
+    };
+    let memo = Memo {
+        evidence: run.memo.evidence.clone(),
+        criteria: run.memo.criteria.clone(),
+        criteria_digest: run.memo.criteria_digest.clone(),
+        protect: run.memo.protect.clone(),
+        searching: run.memo.searching.clone(),
+        context: run.memo.context.clone(),
+        author: run.memo.author.clone(),
+        summary: run.memo.summary.clone(),
+        baseline: true,
+        table: run
+            .memo
+            .table
+            .iter()
+            .map(|r| Row {
+                check: r.check.clone(),
+                expected_before: Before::Any,
+                before: None,
+                after: None,
+                before_millis: None,
+                after_millis: None,
+                before_result: None,
+                after_result: None,
+            })
+            .collect(),
+        revises: Some(Revision {
+            commits: there,
+            ..revision
+        }),
+        moving: Some(moving),
+        ..Memo::default()
+    };
+    let new = nonce()?;
+    enter(
+        db,
+        &new,
+        run.project,
+        &copy.id,
+        &run.goal,
+        &policy,
+        run.script.as_ref().map(|s| Script {
+            schema: s.schema.clone(),
+            replies: vec![],
+            parts: vec![],
+        }),
+        &serde_json::to_string(&memo)?,
+        None,
+    )?;
+    Ok(new)
+}
+
+/// Stand on the change, now that every check ran on the newer commit alone.
+fn place(db: &mut Connection, run: &mut Run) -> Result<()> {
+    let Some(moving) = &mut run.memo.moving else {
+        return Ok(());
+    };
+    space::stand(db, &run.space, &moving.steps)?;
+    moving.placed = true;
+    run.memo.frozen = space::load(db, &run.space)?.head;
+    for row in &mut run.memo.table {
+        if let Some(seen) = run.memo.rehearsed.iter().find(|r| r.check == row.check) {
+            row.before = Some(seen.outcome);
+            row.before_millis = Some(runner::record(db, seen.result)?.detail.millis);
+            row.before_result = Some(seen.result);
+        }
+    }
+    run.attempt = 1;
+    run.stage = Stage::Test;
+    Ok(())
+}
+
+/// The most of an earlier patch that a request shows.
+const MAX_SEEN: usize = 64 * 1024;
+
+/// Make a run that does a finished one's goal again on the commit the
+/// checkout is at now. Its requests show what was done before.
+pub(super) fn redo(
+    db: &mut Connection,
+    id: &str,
+    policy: Option<Policy>,
+    script: Option<Script>,
+) -> Result<String> {
+    revisable(db, id, policy.as_ref())?;
+    let run = load(db, id)?;
+    let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
+    let policy = policy.unwrap_or_else(|| run.policy.single());
+    startable(db, run.project, &policy, script.as_ref())?;
+    let revision = carried(db, &run, From::Redo)?;
+    let mut context = String::from(
+        "This was done before, on an older commit of this project. The project has changed since, and the earlier change no longer fits. Do it again on the files as they are now, and keep what the project has gained.",
+    );
+    if !revision.goals.is_empty() {
+        context.push_str("\nAsked for along with it:");
+        context.push_str(&parts::numbered(
+            revision.goals.iter().map(String::as_str).enumerate(),
+        ));
+    }
+    context.push_str(&format!("\nWhat was done then: {}", run.memo.summary));
+    if kept.patch.len() <= MAX_SEEN {
+        context.push_str(&format!("\nThe earlier change:\n{}", kept.patch));
+    } else {
+        let files: Vec<&str> = kept.files.iter().map(|f| f.path.as_str()).collect();
+        context.push_str(&format!(
+            "\nFiles it changed: {}",
+            files[..files.len().min(MAX_EVIDENCE_FILES)].join(", ")
+        ));
+    }
+    let memo = serde_json::to_string(&Memo {
+        context,
+        revises: Some(revision),
+        ..Memo::default()
+    })?;
+    let copy = space::open(db, run.project, None)?;
+    let new = nonce()?;
+    enter(
+        db,
+        &new,
+        run.project,
+        &copy.id,
+        &run.goal,
+        &policy,
+        script,
+        &memo,
+        None,
+    )?;
     Ok(new)
 }
 
@@ -1502,6 +1780,28 @@ fn moved(db: &Connection, project: i64, base: &str) -> Option<bool> {
     }
 }
 
+/// The same for a finished change. A project that holds its delivered branch
+/// has what it needs.
+fn moved_past(
+    db: &Connection,
+    project: i64,
+    base: &str,
+    delivered: Option<&Delivered>,
+) -> Option<bool> {
+    let moved = moved(db, project, base)?;
+    let held = |there: &Delivered| space::holding(db, project, &there.commit);
+    Some(moved && !delivered.is_some_and(held))
+}
+
+/// Whether the project has moved on since this verified change.
+pub(super) fn behind(db: &Connection, run: &RunView) -> bool {
+    run.state == RunState::Verified
+        && run.whole.is_none()
+        && space::load(db, &run.space).is_ok_and(|copy| {
+            moved_past(db, run.project, &copy.base, run.delivered.as_ref()) == Some(true)
+        })
+}
+
 /// Stop a run where it stands, with the reason in its journal.
 pub(super) fn park(db: &mut Connection, run: &mut Run, why: &str, emit: &mut Emit) -> Result<()> {
     let did = run.stage;
@@ -1580,7 +1880,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 let (_, total) = space::inventory(db, &space)?;
                 let opened = format!(
                     "Opened a private copy of {}commit {} with {}. The owner's runner grants {}.",
-                    if run.memo.revises.is_some() {
+                    if run.further() {
                         "the finished result on "
                     } else {
                         ""
@@ -1592,7 +1892,15 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 // Try the grant before anyone is asked. A grant that changed
                 // while the run was stopped is tried again from the start.
                 let mut note = opened;
-                if run.policy.rehearse {
+                if run.policy.rehearse || run.moving() {
+                    // A moved change needs the checks it has to pass, tried
+                    // or not.
+                    let checks: Vec<_> = checks
+                        .into_iter()
+                        .filter(|c| {
+                            run.policy.rehearse || run.memo.table.iter().any(|r| r.check == c.name)
+                        })
+                        .collect();
                     if run.memo.rehearsed_digest != digest {
                         run.memo.rehearsed.clear();
                         run.memo.warned = false;
@@ -1639,7 +1947,12 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         run.ground().replacen('O', "o", 1)
                     );
                 }
-                look(db, &mut run)?;
+                if run.moving() {
+                    place(db, &mut run)?;
+                    note.push_str(" Made the finished change again there.");
+                } else {
+                    look(db, &mut run)?;
+                }
                 note
             }
             Stage::Criteria if !run.memo.baseline => {
@@ -1820,6 +2133,15 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     let View::Patch { patch, .. } = got else {
                         return Err("The patch could not be read.".into());
                     };
+                    if let Some(moving) = &run.memo.moving
+                        && moving.print == print(&patch)
+                    {
+                        run.memo.opinions = moving.opinions.clone();
+                        run.stage = Stage::Defects;
+                        let note = "Every check passes. The change is line for line the one that was verified before, so nobody was asked again.";
+                        save(db, &mut run, Some((did, note)), emit)?;
+                        continue;
+                    }
                     let request = Ask::Review {
                         goal: run.aim(),
                         criteria: Box::new(run.memo.criteria.clone().ok_or("No frozen criteria.")?),
@@ -1951,6 +2273,11 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     note
                 }
             }
+            Stage::Correct if run.memo.moving.is_some() => {
+                run.state = RunState::Unverified;
+                "The same change does not stand on the newer commit. The earlier result is as it was."
+                    .into()
+            }
             Stage::Correct => {
                 // Every attempt starts from the frozen checkpoint, never from
                 // a change that did not stand.
@@ -2014,7 +2341,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     table: run.memo.table.clone(),
                 });
                 run.memo.undo = None;
-                if run.memo.revises.is_some() {
+                if run.further() {
                     let copy = space::load(db, &space)?;
                     // Text the whole patch no longer has can still be unfit.
                     let own = match space::since(db, &space, run.start(&copy)) {
@@ -2476,6 +2803,17 @@ fn commits(run: &Run) -> Result<Vec<space::Commit>> {
     );
     let earlier = run.memo.revises.as_ref();
     let mut commits = earlier.map(|r| r.commits.clone()).unwrap_or_default();
+    if run.memo.moving.is_some()
+        && let Some(last) = commits.last_mut()
+    {
+        last.message.push_str(&format!(
+            "\nBrought up to date by Formation. Checks passed there: {}.\n\nFormation-Run: {}\nFormation-Patch: {}\n",
+            checks.join(", "),
+            run.id,
+            kept.sha256
+        ));
+        return Ok(commits);
+    }
     let own = parts::commits(run);
     // The last part's commit also carries what the whole came to, unless a
     // correction after the parts has a commit of its own.
@@ -2680,7 +3018,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         schema: EVIDENCE_SCHEMA.into(),
         journal: journal(db, &run.id)?,
         parts: portions,
-        moved: moved(db, run.project, &copy.base),
+        moved: moved_past(db, run.project, &copy.base, run.memo.delivered.as_ref()),
         revises: run.memo.revises.as_ref().map(Revision::shown),
         run: run.id,
         goal: run.goal,

@@ -298,6 +298,7 @@ impl Panel {
             Reply::StopRequested
             | Reply::ResumeRequested
             | Reply::DeliverRequested
+            | Reply::RefreshRequested
             | Reply::ApproveRequested
             | Reply::LeaveRequested
             | Reply::RepeatRequested
@@ -317,6 +318,9 @@ impl Panel {
                     }
                     Reply::DeliverRequested => {
                         "Branch requested. Ask for the run status, or read the result again, to see its name."
+                    }
+                    Reply::RefreshRequested => {
+                        "Asked to bring that up to date. Ask for the run status to see whether it passes on your newest commit."
                     }
                     Reply::LeaveRequested => {
                         "Asked to leave that out. Ask for the run status, or read the result again, to see whether the others pass without it."
@@ -480,6 +484,9 @@ impl Panel {
                     Intent::ReadResult { number } => format!("Read result {number}"),
                     Intent::DeliverResult { number } => {
                         format!("Put result {number} on a branch")
+                    }
+                    Intent::RefreshResult { number } => {
+                        format!("Bring result {number} up to date")
                     }
                     Intent::LeaveOut {
                         improvement,

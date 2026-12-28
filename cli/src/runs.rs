@@ -717,6 +717,70 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
     )
 }
 
+/// Bring a finished result to the commit the project is at now.
+pub fn refresh(ctx: &Ctx) -> Res<u8> {
+    let (term, line) = (&ctx.term, &ctx.line);
+    let redo = line.has("redo");
+    let script = line.get("script").map(document::<wb::Script>).transpose()?;
+    if script.is_some() && !redo {
+        return Err(Fail::usage("--script needs --redo."));
+    }
+    let run = pick(
+        ctx,
+        line.word(),
+        "has no verified change that is not on a branch.",
+        &|r| r.state == RunState::Verified && r.delivered.is_none(),
+    )?;
+    if run.state != RunState::Verified {
+        return Err(Fail::new(
+            "Only a verified change can be brought up to date.",
+        ));
+    }
+    term.heading(&format!(
+        "Run {}: {}",
+        short(&run.id),
+        brief(&run.goal, 100)
+    ));
+    let policy = run.policy.single();
+    let team = if script.is_some() {
+        None
+    } else if redo {
+        let team = Team::of(ctx, None)?;
+        term.confirm(&format!(
+            "Formation does this again on your newest commit in a private copy and shows the earlier change to the model. The earlier run stays as it is. {} Start?",
+            team.says(policy.consults, &policy)?
+        ))?;
+        Some((team.answers, team.reviews))
+    } else {
+        // Whoever a review would need is asked for separately.
+        None
+    };
+    let done = drive(
+        term,
+        Drive {
+            first: vec![Action::Refresh {
+                run: run.id.clone(),
+                redo,
+                policy: None,
+                script: script.map(Box::new),
+            }],
+            run: None,
+            team,
+            again: false,
+        },
+    );
+    if let Err(e) = &done
+        && !redo
+        && e.message.ends_with(wb::CLASHES)
+    {
+        term.next(
+            "Have it done again with",
+            &format!("formation refresh {} --redo", short(&run.id)),
+        );
+    }
+    done
+}
+
 fn every(ctx: &Ctx) -> Res<Option<wb::Every>> {
     let Some(days) = ctx.line.get("every") else {
         return if ctx.line.has("at") {
@@ -1386,10 +1450,14 @@ fn report(term: &Term, say: &str, run: RunView) -> u8 {
         portions(term, &run);
         table(term, &run);
         if let Some(earlier) = &run.revises {
-            term.line(&format!(
-                "It changes the finished result of run {} and holds both.",
-                short(&earlier.run)
-            ));
+            let from = short(&earlier.run);
+            term.line(&match earlier.how {
+                wb::From::Change => {
+                    format!("It changes the finished result of run {from} and holds both.")
+                }
+                wb::From::Move => format!("It makes run {from}'s change again on a newer commit."),
+                wb::From::Redo => format!("It does run {from}'s goal again on a newer commit."),
+            });
         }
         term.line(say);
         next(term, &run);
@@ -1444,7 +1512,12 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
         }
     ));
     if let Some(earlier) = &run.revises {
-        term.heading(&format!("Changes run {}", short(&earlier.run)));
+        let from = short(&earlier.run);
+        term.heading(&match earlier.how {
+            wb::From::Change => format!("Changes run {from}"),
+            wb::From::Move => format!("Brings run {from} up to date"),
+            wb::From::Redo => format!("Does run {from} again"),
+        });
         for goal in &earlier.goals {
             term.mark("·", goal);
         }
@@ -1529,6 +1602,12 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
     }
     if bundle.moved == Some(true) && run.delivered.is_none() {
         term.mark("!", "Your repository has moved on since this run started.");
+        if run.state == RunState::Verified && run.whole.is_none() {
+            term.next(
+                "Bring it up to date with",
+                &format!("formation refresh {}", short(&run.id)),
+            );
+        }
     }
     if ctx.line.has("journal") {
         term.heading("Journal");

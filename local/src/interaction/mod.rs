@@ -125,6 +125,10 @@ impl Session {
             Intent::StopRun => Item::Run(runs::Control::new(runs::Kind::Stop)),
             Intent::ResumeRun => Item::Run(runs::Control::new(runs::Kind::Resume)),
             Intent::DeliverRun => Item::Run(runs::Control::new(runs::Kind::Deliver)),
+            Intent::RefreshRun => Item::Run(runs::Control::new(runs::Kind::Refresh)),
+            Intent::RefreshResult { number } => {
+                Item::Run(runs::Control::numbered(runs::Kind::Refresh, number))
+            }
             Intent::ApproveParts => Item::Run(runs::Control::new(runs::Kind::Approve)),
             Intent::ReadResult { number } => {
                 Item::Run(runs::Control::numbered(runs::Kind::Read, number))

@@ -143,6 +143,9 @@ pub enum Intent {
     /// Propose putting that run's verified change on a new branch in its
     /// linked repository. Only the host can confirm it.
     DeliverRun,
+    /// Propose making that run's verified change again on the commit the
+    /// project is at now. Only the host can confirm it. No model is asked.
+    RefreshRun,
     /// Verified changes of this project that are not on a branch yet.
     Results {
         page: u8,
@@ -154,6 +157,10 @@ pub enum Intent {
     /// Propose putting one of them on a new branch. Only the host can
     /// confirm it.
     DeliverResult {
+        number: u8,
+    },
+    /// Propose the same for one of them.
+    RefreshResult {
         number: u8,
     },
     /// Propose taking one improvement out of finished work that Formation found
@@ -259,6 +266,9 @@ pub enum Reply {
     /// A separate worker was started to add one branch. Read the run's status
     /// for the branch it added.
     DeliverRequested,
+    /// A separate worker was started to bring a finished change to a newer
+    /// commit. That is a new run. Read the run's status for how it ended.
+    RefreshRequested,
     /// A separate worker was started to leave one improvement out and check the
     /// others again. Read the run's status for how it ended.
     LeaveRequested,
