@@ -44,6 +44,8 @@ echo '{"v":1,"action":{"action":"ready"}}' | formation-local --workbench
 
 Open **Appearance** at the bottom of the left column, or start with `formation-desktop --appearance`. Follow the system or stay light or dark, then choose a theme, an accent, contrast, density, corners, text size and fonts. Each choice shows at once.
 
+![The Appearance page, with a sample of work and the dark and light themes](previews/native-appearance.png)
+
 Everything is kept in `~/.config/formation/appearance.json`. Without a display, edit that file. Formation reads it when it starts and when its window becomes active.
 
 ```json

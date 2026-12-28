@@ -451,6 +451,8 @@ pub(super) struct Panel {
     /// once that run exists, so a refusal loses nothing.
     described: Option<String>,
     loaded: bool,
+    /// The owner asked to describe work and the page is not ready for it yet.
+    eager: bool,
     status: String,
     /// The last few things the driving worker said it did.
     doing: Vec<String>,
@@ -535,6 +537,7 @@ impl Panel {
             unasked: Unasked::default(),
             described: None,
             loaded: false,
+            eager: false,
             status: "Reading your linked projects…".into(),
             doing: Vec::new(),
             checking: None,
@@ -582,7 +585,10 @@ impl Panel {
         }
         self.root.focus(window, cx);
         match to {
-            Visit::Describe => self.goal.read(cx).focus.clone().focus(window, cx),
+            Visit::Describe => {
+                self.eager = true;
+                self.settle(window, cx);
+            }
             Visit::Project(id) => {
                 let place = self.projects.iter().position(|p| p.project == id);
                 if let Some(i) = place.filter(|_| self.project != Some(id)) {
@@ -592,6 +598,18 @@ impl Panel {
             Visit::Run(i) => self.act(Tap::Open(i), window, cx),
         }
         cx.notify();
+    }
+    /// Send the keys to the field that comes next, once it is known which one
+    /// is on the page. A project has to be linked before work is described.
+    fn settle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.loaded && std::mem::take(&mut self.eager) {
+            let next = if self.projects.is_empty() {
+                &self.setup.root
+            } else {
+                &self.goal
+            };
+            next.read(cx).focus.clone().focus(window, cx);
+        }
     }
     /// Put the owner's words in the field. Nothing starts.
     pub(super) fn describe(&mut self, goal: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -750,6 +768,7 @@ impl Panel {
             // The focused field left the screen. Keep the keys reachable.
             self.root.focus(window, cx);
         }
+        self.settle(window, cx);
         if changed {
             cx.notify();
         }
@@ -763,7 +782,12 @@ impl Panel {
     fn heard(&mut self, event: wb::Event, driving: bool, then: Then, cx: &mut Context<Self>) {
         match event {
             wb::Event::Error { message } => {
-                self.status = message;
+                // Before the first project there is nothing more to read, and
+                // the page already says what to do.
+                let expected = then == Then::Hush && self.loaded && self.projects.is_empty();
+                if driving || !expected {
+                    self.status = message;
+                }
                 self.refused |= driving;
                 self.opening = None;
                 self.unprepared();

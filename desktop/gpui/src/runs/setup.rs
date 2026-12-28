@@ -568,6 +568,15 @@ impl Panel {
         }
         const READS: &str =
             "Formation reads the folder's last commit. It writes there only when you add a branch.";
+        let goal = self.goal.read(cx).value().trim();
+        if self.projects.is_empty() && !goal.is_empty() {
+            let kept = format!("Your words are kept for the next step: {goal}");
+            body = body.child(spoken(
+                div().child(label(&kept, 14., INK)),
+                "runs-link-kept",
+                kept.clone(),
+            ));
+        }
         body = body
             .child(picker)
             .child(spoken(

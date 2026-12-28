@@ -106,7 +106,7 @@ def run():
             p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
             sleep(0.5)
 
-            # Runs open in their own window.
+            # Runs are a page of the same window.
             p.shortcut("2")
             said("Formation development runs")
             shot("runs")

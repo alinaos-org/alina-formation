@@ -307,6 +307,7 @@ impl Desktop {
         if !full {
             return ready;
         }
+        let command = self.setup_command();
         let mut list = col();
         for (i, need) in s.needs.iter().enumerate() {
             // The routes to a model are shown until one of them works.
@@ -345,17 +346,39 @@ impl Desktop {
                             .w(px(150.) * theme::scale())
                             .flex_shrink_0(),
                     )
-                    .child(label(&need.detail, 13., MUTED).flex_1().min_w_0()),
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(label(&need.detail, 13., MUTED))
+                            .when(command.as_ref() == Some(&need.command), |d| {
+                                d.child(
+                                    row()
+                                        .flex_wrap()
+                                        .child(label("In a terminal, run", 13., MUTED))
+                                        .child(
+                                            tag(need.command.clone(), INK)
+                                                .font_family(theme::mono()),
+                                        )
+                                        .child(self.quiet(
+                                            cx,
+                                            "copy-setup",
+                                            "Copy",
+                                            Action::CopySetup,
+                                        )),
+                                )
+                            }),
+                    ),
             );
         }
-        if let Some(need) = s.needs.iter().find(|n| !n.command.is_empty()) {
-            ready = ready.child(
-                row()
-                    .flex_wrap()
-                    .child(label("In a terminal, run", 13., MUTED))
-                    .child(tag(need.command.clone(), INK).font_family(theme::mono()))
-                    .child(self.button(cx, "copy-setup", "Copy", false, Action::CopySetup)),
-            );
+        if s.needs.iter().any(|n| n.key == "repository" && !n.done) {
+            ready = ready.child(row().child(self.button(
+                cx,
+                "start-link",
+                "Link a folder…",
+                false,
+                Action::Visit(runs::Visit::Describe),
+            )));
         }
         ready.child(list)
     }

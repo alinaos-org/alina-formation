@@ -339,3 +339,25 @@ fn closing_a_run_forgets_what_was_marked_in_it(cx: &mut TestAppContext) {
         assert!(!panel.lines.open);
     });
 }
+
+#[gpui::test]
+fn a_new_owner_can_type_the_folder_at_once(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, window, cx| panel.describe("Keep twenty results", window, cx));
+    // The projects are read only after the owner arrived.
+    desk.with(|panel, _, cx| {
+        let none = wb::View::Projects {
+            projects: vec![],
+            unlinked: vec![],
+        };
+        panel.shown("No project is linked yet.".into(), none, Then::Hush, cx);
+        let message = "Create a project first.".into();
+        panel.heard(wb::Event::Error { message }, false, Then::Hush, cx);
+    });
+    desk.tick();
+    assert_eq!(desk.status(), "No project is linked yet.");
+    assert_eq!(desk.goal(), "Keep twenty results");
+    desk.with(|panel, window, cx| {
+        assert!(panel.setup.root.read(cx).focus.is_focused(window));
+    });
+}
