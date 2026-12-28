@@ -102,6 +102,9 @@ pub(super) struct Memo {
     /// Who is being asked. Still set after a restart means the worker was
     /// lost with that request in flight.
     pub consulting: String,
+    /// The step for which no route could be asked, and how often in a row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unasked: Option<(i64, usize)>,
     /// What a part should know about the goal it belongs to, or a whole
     /// about its finished parts. It follows the goal in every request.
     pub context: String,
@@ -2026,6 +2029,9 @@ pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit)
         return Err(BUSY.into());
     };
     let stage = run.stage;
+    let step = run.memo.step;
+    let before = run.memo.unasked.filter(|(at, _)| *at == step);
+    run.memo.unasked = Some((step, before.map_or(0, |(_, times)| times) + 1));
     save(db, &mut run, Some((stage, note)), emit)
 }
 
@@ -2077,6 +2083,11 @@ pub(super) fn unsent(db: &Connection, id: &str) -> Result<Option<(usize, i64)>> 
                 && e.unusable != super::consult::TOO_LARGE
         })
         .count();
+    // An automatic choice can try several routes at once, so its turns count.
+    let times = match run.memo.unasked {
+        Some((at, turns)) if at == step => turns,
+        _ => times,
+    };
     Ok((times > 0 && run.state == RunState::Waiting).then_some((times, run.updated)))
 }
 
