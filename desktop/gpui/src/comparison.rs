@@ -264,8 +264,7 @@ impl Desktop {
     }
 
     fn grid(&self, window: &Window, n: usize) -> Grid {
-        let width = f32::from(window.viewport_size().width)
-            - f32::from(self.side(window));
+        let width = f32::from(window.viewport_size().width) - f32::from(self.side(window));
         if self.local.second.is_some() && !self.local.unified() {
             Grid::local(width - 40.)
         } else {
@@ -486,11 +485,13 @@ impl Desktop {
             .hover(|d| d.bg(rgb(Tone::Hover)))
             .focus_visible(|d| d.bg(rgb(Tone::AccentSoft)))
             .when(dragging, |d| d.bg(rgb(ACCENT_SOFT)))
-            .child(div().w(px(3.)).h(px(46.)).rounded(theme::corner(1.)).bg(rgb(if dragging {
-                ACCENT
-            } else {
-                Tone::Faint
-            })))
+            .child(
+                div()
+                    .w(px(3.))
+                    .h(px(46.))
+                    .rounded(theme::corner(1.))
+                    .bg(rgb(if dragging { ACCENT } else { Tone::Faint })),
+            )
             .on_mouse_down(
                 left,
                 cx.listener(move |this, e: &MouseDownEvent, window, cx| {

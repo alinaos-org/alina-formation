@@ -144,7 +144,10 @@ fn document<T: serde::de::DeserializeOwned>(path: &str) -> Option<T> {
 impl wb::RunBrief {
     /// Something is still to happen in it.
     pub(super) fn open(&self) -> bool {
-        !matches!(self.state, wb::RunState::Verified | wb::RunState::Unverified)
+        !matches!(
+            self.state,
+            wb::RunState::Verified | wb::RunState::Unverified
+        )
     }
 }
 

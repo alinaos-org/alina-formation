@@ -10,7 +10,7 @@ Formation is an open-source, local-first workstation for developing software wit
 
 **Rust and GPUI are the primary desktop.** Local chats save projects, conversations and cited decisions on this device. [Ask once](#ask-multiple-models-live) to watch Ollama, Codex, Claude Code and Google Gemini side by side. You can also compare two local models or review existing replies offline. The demo workspace and both web versions use scripted responses. Direct metered API access is off for chats, and off for development runs until you turn it on. Native clients use their own plans. [Set subscription limits](#set-subscription-limits) before comparing.
 
-![A new developer task on the native Linux desktop](docs/previews/native-develop-start.png)
+![Home, with a field for the next improvement and the open runs](docs/previews/native-home.png)
 
 ## Start in the desktop
 
@@ -22,7 +22,7 @@ formation-claude connect # sign in Claude Code for Formation
 formation-desktop
 ```
 
-The window opens on **Start**, which shows what is ready and what a run still needs. The menu entry **Formation by Alina** opens the same page. Launchers with action support also offer the development runs, **Local chats**, **Develop with a team**, **Private project controls**, **Compare subscriptions**, **Personal assistants** and **Offline example**. The scripted demonstration opens only when you ask for it, or with `formation-desktop --demo`.
+The window opens on **Home**. Say what Formation should work on, see what is under way and what a run still needs. **F1** finds any page by name. **[Appearance](docs/50-getting-started.md#choose-how-it-looks)** offers 22 light and dark themes, your own colours, text from 90 to 175%, fonts and spacing. The menu entry **Formation by Alina** opens the same page. Launchers with action support also offer the development runs, **Local chats**, **Develop with a team**, **Private project controls**, **Compare subscriptions**, **Personal assistants** and **Offline example**. The scripted demonstration opens only when you ask for it, or with `formation-desktop --demo`.
 
 **Upgrading?** Close earlier Formation windows first. Before this build changes the format of your library it [keeps a private copy](docs/50-getting-started.md#upgrades-and-going-back). An older build cannot open an upgraded library.
 

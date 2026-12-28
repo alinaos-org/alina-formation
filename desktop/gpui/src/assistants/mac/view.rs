@@ -146,8 +146,7 @@ impl Desktop {
     pub(crate) fn mac_page(&self, window: &Window, cx: &Context<Self>) -> Div {
         let a = &self.assistants;
         let l = &a.lab;
-        let available = window.viewport_size().width
-            - self.side(window);
+        let available = window.viewport_size().width - self.side(window);
         let wide = available >= px(890.);
         let button =
             |id: &str, title: &str, cmd: Control| self.button(cx, id, title, false, action(cmd));

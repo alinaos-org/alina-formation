@@ -83,11 +83,17 @@ impl Desktop {
                         )
                         .aria_keyshortcuts("Control+6"),
                     )
-                    .child(self.quiet(cx, "library-goals", "Goals",
+                    .child(self.quiet(
+                        cx,
+                        "library-goals",
+                        "Goals",
                         Chat(Develop(DevAction::GoalsHome)),
                     ))
                     .child(spacer())
-                    .child(self.quiet(cx, "project-rename", "Rename",
+                    .child(self.quiet(
+                        cx,
+                        "project-rename",
+                        "Rename",
                         Chat(Form(Dialog::RenameProject)),
                     ))
                     .when(
@@ -99,11 +105,10 @@ impl Desktop {
                                 .iter()
                                 .any(|p| p.id == l.project && p.has_development),
                         |bar| {
-                            bar.child(self.button(
+                            bar.child(self.quiet(
                                 cx,
                                 "project-remove",
                                 "Delete empty project",
-                                false,
                                 Chat(Delete),
                             ))
                         },
@@ -558,9 +563,7 @@ impl Desktop {
                 14.,
                 ACCENT,
             ));
-            let wide = window.viewport_size().width
-                - self.side(window)
-                >= px(1080.);
+            let wide = window.viewport_size().width - self.side(window) >= px(1080.);
             let mut inputs = vec![];
             let paths = std::iter::once(selection.path.as_deref().unwrap_or_default())
                 .chain(selection.additional.iter().map(|a| a.path.as_str()));

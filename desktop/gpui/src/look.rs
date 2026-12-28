@@ -64,7 +64,10 @@ fn apply(a: &mut Appearance, change: Change, themes: &[Theme]) {
             }
         }
         Change::Accent(i) => {
-            a.accent = i.and_then(|i| ACCENTS.get(i)).map_or("", |c| c.0).to_owned()
+            a.accent = i
+                .and_then(|i| ACCENTS.get(i))
+                .map_or("", |c| c.0)
+                .to_owned()
         }
         Change::Contrast(level) => a.contrast = level,
         Change::Density(density) => a.density = density,
@@ -96,9 +99,18 @@ impl Desktop {
         on: bool,
         change: Change,
     ) -> Stateful<Div> {
-        self.button(cx, format!("{group}-{name}"), name, on, Action::Restyle(change))
-            .role(Role::RadioButton)
-            .aria_label(format!("{group}: {name}{}", if on { ", selected" } else { "" }))
+        self.button(
+            cx,
+            format!("{group}-{name}"),
+            name,
+            on,
+            Action::Restyle(change),
+        )
+        .role(Role::RadioButton)
+        .aria_label(format!(
+            "{group}: {name}{}",
+            if on { ", selected" } else { "" }
+        ))
     }
 
     /// A theme drawn in its own colors.
@@ -188,11 +200,7 @@ impl Desktop {
     }
 
     fn sample(&self) -> Div {
-        let state = |words: &str, tone| {
-            row()
-                .child(dot(tone))
-                .child(label(words, 12., MUTED))
-        };
+        let state = |words: &str, tone| row().child(dot(tone)).child(label(words, 12., MUTED));
         card()
             .p_4()
             .gap_3()
@@ -280,7 +288,10 @@ impl Desktop {
                     if on { Look::Chosen } else { Look::Plain },
                 )
                 .role(Role::RadioButton)
-                .aria_label(format!("Accent: {name}{}", if on { ", selected" } else { "" }))
+                .aria_label(format!(
+                    "Accent: {name}{}",
+                    if on { ", selected" } else { "" }
+                ))
                 .child(dot_in(color).size(px(11.)))
                 .child(*name)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -347,15 +358,27 @@ impl Desktop {
         let mut fonts = row().flex_wrap();
         for (name, family) in FONTS.into_iter().filter(|f| present(f.1)) {
             fonts = fonts.child(
-                self.option(cx, "Interface font", name, a.font == family, Change::Font(family))
-                    .font_family(family),
+                self.option(
+                    cx,
+                    "Interface font",
+                    name,
+                    a.font == family,
+                    Change::Font(family),
+                )
+                .font_family(family),
             );
         }
         let mut code = row().flex_wrap();
         for (name, family) in CODE_FONTS.into_iter().filter(|f| present(f.1)) {
             code = code.child(
-                self.option(cx, "Code font", name, a.code_font == family, Change::Code(family))
-                    .font_family(family),
+                self.option(
+                    cx,
+                    "Code font",
+                    name,
+                    a.code_font == family,
+                    Change::Code(family),
+                )
+                .font_family(family),
             );
         }
         col()
@@ -455,7 +478,10 @@ mod tests {
         assert_eq!((a.mode, a.dark.as_str()), (Mode::Dark, "nord"));
         // The dark choice is kept for later.
         apply(&mut a, Change::Theme(place("sand")), &themes);
-        assert_eq!((a.mode, a.light.as_str(), a.dark.as_str()), (Mode::Light, "sand", "nord"));
+        assert_eq!(
+            (a.mode, a.light.as_str(), a.dark.as_str()),
+            (Mode::Light, "sand", "nord")
+        );
         apply(&mut a, Change::Accent(Some(1)), &themes);
         assert_eq!(a.accent, ACCENTS[1].0);
         apply(&mut a, Change::Accent(None), &themes);

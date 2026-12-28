@@ -980,7 +980,11 @@ impl Desktop {
             } else if let Some(max) = cap {
                 (
                     format!("{} left", max.saturating_sub(used)),
-                    if used >= max { three::COLORS[2] } else { ACCENT },
+                    if used >= max {
+                        three::COLORS[2]
+                    } else {
+                        ACCENT
+                    },
                 )
             } else {
                 ("No local cap".into(), MUTED)

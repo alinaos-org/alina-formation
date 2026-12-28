@@ -195,7 +195,11 @@ fn expected(before: wb::Before) -> &'static str {
 fn checks(table: &[wb::Row]) -> Div {
     let mut list = col().gap_1();
     for r in table {
-        let (before, before_color) = outcome(r.before, r.before_millis);
+        let (before, mut before_color) = outcome(r.before, r.before_millis);
+        if r.expected_before == wb::Before::Fails && r.before == Some(wb::Outcome::Failed) {
+            // It had to fail first, so this is nothing to worry about.
+            before_color = MUTED;
+        }
         let (after, after_color) = outcome(r.after, r.after_millis);
         list = list.child(
             row()
@@ -679,7 +683,8 @@ impl Panel {
                                 cx,
                                 "confirm-leave",
                                 format!("Leave out {which}   Ctrl Shift X"),
-                                Tap::ConfirmLeave)
+                                Tap::ConfirmLeave,
+                            )
                             .aria_keyshortcuts("Control+Shift+X"),
                         ),
                     );
@@ -896,19 +901,16 @@ impl Panel {
                                 cx,
                                 "confirm-deliver",
                                 "Add the branch   Ctrl Shift P",
-                                Tap::ConfirmDeliver)
+                                Tap::ConfirmDeliver,
+                            )
                             .aria_keyshortcuts("Control+Shift+P"),
                         ),
                     )
             } else {
                 col().child(
                     row().child(
-                        primary(
-                            cx,
-                            "deliver",
-                            "Put it on a branch…   Ctrl P",
-                            Tap::Deliver)
-                        .aria_keyshortcuts("Control+P"),
+                        primary(cx, "deliver", "Put it on a branch…   Ctrl P", Tap::Deliver)
+                            .aria_keyshortcuts("Control+P"),
                     ),
                 )
             };
@@ -1020,7 +1022,8 @@ impl Panel {
                 } else {
                     "Start these parts   Ctrl Shift S"
                 },
-                Tap::StartParts)
+                Tap::StartParts,
+            )
             .aria_keyshortcuts("Control+Shift+S"),
         );
         if done > 0 || shift {

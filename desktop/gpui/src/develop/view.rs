@@ -162,7 +162,6 @@ impl Desktop {
                     col()
                         .flex_1()
                         .min_w_0()
-                        
                         .child(heading(role, 13.).truncate())
                         .child(label(m.provider.label(), 12., color)),
                 );
@@ -1117,13 +1116,19 @@ impl Desktop {
             .child(spacer())
             .when(wide, |r| {
                 r.child(
-                    self.quiet(cx, "project-controls", "Project controls",
+                    self.quiet(
+                        cx,
+                        "project-controls",
+                        "Project controls",
                         Action::ProjectControls,
                     )
                     .aria_keyshortcuts("Control+Shift+G"),
                 )
                 .child(
-                    self.quiet(cx, "development-runs", "Development runs",
+                    self.quiet(
+                        cx,
+                        "development-runs",
+                        "Development runs",
                         Action::DevelopmentRuns,
                     )
                     .aria_keyshortcuts("Control+Shift+U"),
@@ -1152,9 +1157,7 @@ impl Desktop {
                         b.aria_keyshortcuts("Control+T")
                     }),
             )
-            .child(
-                self.dev_btn(cx, "dev-new", "+ New task", A::Reset),
-            );
+            .child(self.dev_btn(cx, "dev-new", "+ New task", A::Reset));
         let top = if d.step == Step::Goals {
             self.goals_top(project, cx)
         } else {
@@ -1262,7 +1265,9 @@ impl Desktop {
                             })
                             .when_some(spoken, |p, s| p.aria_label(s))
                             .aria_keyshortcuts("F6")
-                            .focus_visible(|p| p.border_l_2().border_color(rgb(Tone::Focus)).pl_3()),
+                            .focus_visible(|p| {
+                                p.border_l_2().border_color(rgb(Tone::Focus)).pl_3()
+                            }),
                     ),
             );
         col().size_full().child(top).child(

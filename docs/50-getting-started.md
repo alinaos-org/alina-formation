@@ -24,7 +24,7 @@ Formation does not include a model. It asks one you already have, and only after
 |---|---|---|
 | Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](../README.md#set-subscription-limits) |
 | Codex | Sign in on the [subscription page](../README.md#ask-multiple-models-live) | The same |
-| Anthropic or OpenAI API | Open **API accounts** in the run window. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
+| Anthropic or OpenAI API | Open **API accounts** on the **Runs** page. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
 
 One route is enough. Two different models are better, because the reviewer must not be the model that wrote the change.
 

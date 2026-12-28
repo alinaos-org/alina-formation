@@ -892,8 +892,7 @@ impl Desktop {
                 "f5" if self.page == Page::Start => ReadStart,
                 "escape" if self.page == Page::Start => return,
                 "enter"
-                    if self.page == Page::Start
-                        && self.idea.read(cx).focus.is_focused(window) =>
+                    if self.page == Page::Start && self.idea.read(cx).focus.is_focused(window) =>
                 {
                     Idea
                 }
@@ -1074,34 +1073,38 @@ fn main() {
     } else {
         Page::Start
     };
-    gpui_platform::application().with_assets(ui::Assets).run(move |cx: &mut App| {
-        theme::start(cx);
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
-                cx.quit()
+    gpui_platform::application()
+        .with_assets(ui::Assets)
+        .run(move |cx: &mut App| {
+            theme::start(cx);
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit()
+                }
+            })
+            .detach();
+            if controls {
+                controls::open(None, cx);
+                cx.activate(true);
+                return;
             }
-        })
-        .detach();
-        if controls {
-            controls::open(None, cx);
-            cx.activate(true);
-            return;
-        }
-        let bounds = Bounds::centered(None, size(px(1440.), px(940.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Formation by Alina".into()),
+            let bounds = Bounds::centered(None, size(px(1440.), px(940.)), cx);
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Formation by Alina".into()),
+                        ..Default::default()
+                    }),
+                    app_id: Some("dev.alina.formation.gpui".into()),
+                    window_min_size: Some(size(px(390.), px(520.))),
                     ..Default::default()
-                }),
-                app_id: Some("dev.alina.formation.gpui".into()),
-                window_min_size: Some(size(px(390.), px(520.))),
-                ..Default::default()
-            },
-            move |window, cx| cx.new(|cx| Desktop::new(page, example, smoke, draft, window, cx)),
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+                },
+                move |window, cx| {
+                    cx.new(|cx| Desktop::new(page, example, smoke, draft, window, cx))
+                },
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }

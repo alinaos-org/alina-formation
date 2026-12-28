@@ -437,8 +437,7 @@ impl Desktop {
         }
         let selected = a.selected;
         let data = selected.product();
-        let available = window.viewport_size().width
-            - self.side(window);
+        let available = window.viewport_size().width - self.side(window);
         let wide = available >= px(850.);
         let action = Action::Assistant;
         let button = |id: &str, title: &str, active: bool, cmd: Command| {

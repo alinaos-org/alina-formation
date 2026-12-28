@@ -123,13 +123,7 @@ impl Desktop {
         self.line(cx, id, here, action)
             .aria_label(name.to_owned())
             .child(icon(kind, if here { Tone::Ink } else { Tone::Muted }))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(name.to_owned()),
-            )
+            .child(div().flex_1().min_w_0().truncate().child(name.to_owned()))
     }
     /// A row of the sidebar without its words.
     pub(super) fn line(
@@ -274,24 +268,22 @@ impl Desktop {
             self.projects(cx)
         };
         nav.child(list)
-            .child(
-                self.place(
-                    cx,
-                    "about",
-                    Icon::Sample,
-                    if self.example {
-                        "Demo workspace"
-                    } else {
-                        "Offline example"
-                    },
-                    self.page == Page::About,
-                    if self.example {
-                        Action::Go(Page::About)
-                    } else {
-                        Action::Example
-                    },
-                ),
-            )
+            .child(self.place(
+                cx,
+                "about",
+                Icon::Sample,
+                if self.example {
+                    "Demo workspace"
+                } else {
+                    "Offline example"
+                },
+                self.page == Page::About,
+                if self.example {
+                    Action::Go(Page::About)
+                } else {
+                    Action::Example
+                },
+            ))
             .child(self.place(
                 cx,
                 "nav-look",
@@ -304,18 +296,19 @@ impl Desktop {
 
     /// The key that leads somewhere, shown while the pointer is on its row.
     fn reach(&self, key: &str) -> Div {
-        div()
-            .when(theme::keys(), |d| {
-                d.invisible()
-                    .group_hover("line", |d| d.visible())
-                    .child(keycap(&format!("Ctrl {key}")))
-            })
+        div().when(theme::keys(), |d| {
+            d.invisible()
+                .group_hover("line", |d| d.visible())
+                .child(keycap(&format!("Ctrl {key}")))
+        })
     }
 
     fn example_places(&self, mut nav: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
         for (name, kind, key, page) in EXAMPLE {
             let action = match (self.page == Page::Local, page) {
-                (true, Page::Decisions) => Action::Chat(LocalAction::Review(local::ReviewAction::Index)),
+                (true, Page::Decisions) => {
+                    Action::Chat(LocalAction::Review(local::ReviewAction::Index))
+                }
                 (true, Page::Search) => Action::Chat(LocalAction::Form(local::Form::Search)),
                 _ => Action::Go(page),
             };
@@ -385,7 +378,8 @@ impl Desktop {
         if !self.folded {
             for (i, name) in NAMES.iter().enumerate() {
                 let here = self.page == Page::Workspace && self.title() == *name;
-                list = list.child(self.nested(cx, format!("thread-{i}"), name, here, Action::Open(i)));
+                list =
+                    list.child(self.nested(cx, format!("thread-{i}"), name, here, Action::Open(i)));
             }
         }
         list
@@ -431,7 +425,12 @@ impl Desktop {
                     b.child(label(p.open.to_string(), 12., MUTED))
                 }),
             );
-            for (i, r) in panel.runs().iter().enumerate().take(if open { 8 } else { 0 }) {
+            for (i, r) in panel
+                .runs()
+                .iter()
+                .enumerate()
+                .take(if open { 8 } else { 0 })
+            {
                 let (state, tone) = runs::state_name(r.state);
                 let here = self.page == Page::Runs && panel.showing() == Some(r.id.as_str());
                 list = list.child(
@@ -442,7 +441,10 @@ impl Desktop {
                         here,
                         Action::Visit(Visit::Run(i)),
                     )
-                    .aria_label(format!("Show run. {}. {state}.", r.goal.trim_end_matches('.')))
+                    .aria_label(format!(
+                        "Show run. {}. {state}.",
+                        r.goal.trim_end_matches('.')
+                    ))
                     .child(spacer())
                     .child(dot(tone)),
                 );

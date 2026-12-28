@@ -461,8 +461,7 @@ impl Desktop {
                 .child(label("Try another filter or run a chat. Choose Useful or Missed under a completed answer to record a preference.",15.,INK))
                 .child(label("Imports, snapshots and private follow-ups are excluded. No client is contacted by this view.",14.,MUTED)));
         }
-        let width =
-            window.viewport_size().width - self.side(window);
+        let width = window.viewport_size().width - self.side(window);
         let limit = if width >= px(1000.) {
             4
         } else if width > px(830.) {
@@ -760,8 +759,7 @@ impl Desktop {
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        let width =
-            window.viewport_size().width - self.side(window);
+        let width = window.viewport_size().width - self.side(window);
         let count = if width >= px(945.) {
             4
         } else if width >= px(765.) {

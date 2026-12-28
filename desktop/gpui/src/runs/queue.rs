@@ -441,7 +441,8 @@ impl Panel {
                     cx,
                     "queue-start",
                     "Start the queue   Ctrl Shift J",
-                    Tap::WorkQueue)
+                    Tap::WorkQueue,
+                )
                 .aria_keyshortcuts("Control+Shift+J"),
             );
         }
@@ -451,7 +452,8 @@ impl Panel {
                     cx,
                     "queue-lift",
                     "End the stop   Ctrl Shift J",
-                    Tap::WorkQueue)
+                    Tap::WorkQueue,
+                )
                 .aria_label("End the stop, so that what repeats can start again")
                 .aria_keyshortcuts("Control+Shift+J"),
             );

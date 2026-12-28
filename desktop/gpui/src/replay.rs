@@ -98,7 +98,11 @@ fn results(name: &str, r: &ReplayComparison, total: u32) -> Div {
     } else {
         row()
             .gap_2()
-            .child(label(r.wins.to_string(), 14., ACCENT).w(px(38.)).text_right())
+            .child(
+                label(r.wins.to_string(), 14., ACCENT)
+                    .w(px(38.))
+                    .text_right(),
+            )
             .child(
                 label(r.losses.to_string(), 14., Tone::Warm)
                     .w(px(38.))

@@ -194,8 +194,7 @@ pub(super) fn excerpt(text: &str, limit: usize) -> String {
 
 impl Desktop {
     pub(in crate::local) fn columns(&self, window: &Window, cards: Vec<Div>) -> Div {
-        let width =
-            window.viewport_size().width - self.side(window);
+        let width = window.viewport_size().width - self.side(window);
         if cards.len() == 4 && width < px(1000.) && width > px(580.) {
             let mut first = cards;
             let last = first.split_off(2);

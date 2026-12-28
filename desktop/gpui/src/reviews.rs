@@ -873,15 +873,11 @@ impl Desktop {
         match &review.screen {
             Screen::Chat => unreachable!(),
             Screen::Report(export) => {
-                bar = bar
-                    .child(heading("Evidence report", 15.))
-                    .child(spacer());
+                bar = bar.child(heading("Evidence report", 15.)).child(spacer());
                 body = body.child(self.report_body(export, window, cx));
             }
             Screen::Cleanup(cleanup) => {
-                bar = bar
-                    .child(heading("Manage history", 15.))
-                    .child(spacer());
+                bar = bar.child(heading("Manage history", 15.)).child(spacer());
                 body = self.cleanup_body(cleanup, body, window, cx);
             }
             Screen::Scores(dashboard) => {
@@ -992,9 +988,7 @@ impl Desktop {
                 body = self.ask_body(a, body, window, cx);
             }
             Screen::Choose(s) => {
-                bar = bar
-                    .child(heading("Compare three", 15.))
-                    .child(spacer());
+                bar = bar.child(heading("Compare three", 15.)).child(spacer());
                 body = self.choose_three(s, body, window, cx);
             }
             Screen::Limits(d) => {

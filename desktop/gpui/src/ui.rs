@@ -1,8 +1,7 @@
 //! The parts every page is built from: text, blocks, controls and icons.
 use crate::theme::{self, Tone, corner, rgb, text};
 use gpui::{
-    AnyElement, AssetSource, Div, FontWeight, SharedString, Stateful, Svg, div, prelude::*, px,
-    svg,
+    AnyElement, AssetSource, Div, FontWeight, SharedString, Stateful, Svg, div, prelude::*, px, svg,
 };
 use std::borrow::Cow;
 
@@ -140,17 +139,15 @@ pub(crate) const BAR: f32 = 46.;
 struct Tip(SharedString);
 impl gpui::Render for Tip {
     fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        div()
-            .font_family(theme::sans())
-            .child(
-                label(self.0.to_string(), 12., Tone::Ink)
-                    .px_2()
-                    .py_1()
-                    .bg(rgb(Tone::Raised))
-                    .border_1()
-                    .border_color(rgb(Tone::EdgeStrong))
-                    .rounded(corner(1.)),
-            )
+        div().font_family(theme::sans()).child(
+            label(self.0.to_string(), 12., Tone::Ink)
+                .px_2()
+                .py_1()
+                .bg(rgb(Tone::Raised))
+                .border_1()
+                .border_color(rgb(Tone::EdgeStrong))
+                .rounded(corner(1.)),
+        )
     }
 }
 /// The name of a control that shows only an icon.
@@ -252,7 +249,9 @@ fn words(line: &str) -> Words<'_> {
     let mut name = line.trim();
     let mut keys = None;
     if let Some((start, end)) = name.rsplit_once("   ")
-        && ["Ctrl", "Alt", "Shift", "Esc"].iter().any(|k| end.starts_with(k))
+        && ["Ctrl", "Alt", "Shift", "Esc"]
+            .iter()
+            .any(|k| end.starts_with(k))
             | (end.starts_with('F') && end[1..].parse::<u8>().is_ok())
     {
         (name, keys) = (start.trim(), Some(end));
@@ -319,7 +318,11 @@ pub(crate) fn spell(line: &str, color: Tone) -> Vec<AnyElement> {
 }
 
 /// A control with its words, shape and spoken name.
-pub(crate) fn control(surface: Stateful<Div>, line: impl Into<String>, look: Look) -> Stateful<Div> {
+pub(crate) fn control(
+    surface: Stateful<Div>,
+    line: impl Into<String>,
+    look: Look,
+) -> Stateful<Div> {
     let line = line.into();
     dress(surface, look)
         .focusable()
@@ -327,7 +330,8 @@ pub(crate) fn control(surface: Stateful<Div>, line: impl Into<String>, look: Loo
         .role(gpui::Role::Button)
         // A row without a line draws its own words.
         .when(!line.is_empty(), |b| {
-            b.aria_label(line.clone()).children(spell(&line, look.ink()))
+            b.aria_label(line.clone())
+                .children(spell(&line, look.ink()))
         })
 }
 
@@ -339,14 +343,34 @@ mod tests {
     fn a_line_is_taken_apart() {
         let all = |line| {
             let w = words(line);
-            (w.before, w.name.to_owned(), w.after, w.keys.map(str::to_owned))
+            (
+                w.before,
+                w.name.to_owned(),
+                w.after,
+                w.keys.map(str::to_owned),
+            )
         };
         let plain = |s: &str| s.to_owned();
-        assert_eq!(all("Queue   Ctrl J"), (None, plain("Queue"), None, Some(plain("Ctrl J"))));
-        assert_eq!(all("+   New thread"), (Some(Icon::Plus), plain("New thread"), None, None));
-        assert_eq!(all("+ New task"), (Some(Icon::Plus), plain("New task"), None, None));
-        assert_eq!(all("Open  →"), (None, plain("Open"), Some(Icon::Arrow), None));
-        assert_eq!(all("Send  ↵"), (None, plain("Send"), None, Some(plain("↵"))));
+        assert_eq!(
+            all("Queue   Ctrl J"),
+            (None, plain("Queue"), None, Some(plain("Ctrl J")))
+        );
+        assert_eq!(
+            all("+   New thread"),
+            (Some(Icon::Plus), plain("New thread"), None, None)
+        );
+        assert_eq!(
+            all("+ New task"),
+            (Some(Icon::Plus), plain("New task"), None, None)
+        );
+        assert_eq!(
+            all("Open  →"),
+            (None, plain("Open"), Some(Icon::Arrow), None)
+        );
+        assert_eq!(
+            all("Send  ↵"),
+            (None, plain("Send"), None, Some(plain("↵")))
+        );
         assert_eq!(all("‹"), (Some(Icon::Left), String::new(), None, None));
         assert_eq!(all("Project goals   F7").3, Some(plain("F7")));
         // Words that only look like signs or keys stay words.

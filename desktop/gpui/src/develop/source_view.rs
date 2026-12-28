@@ -280,7 +280,11 @@ impl Desktop {
                     .min_w_0()
                     .gap_3()
                     .pr_2()
-                    .bg(rgb(if chosen && !diff { Tone::AccentSoft } else { bg }))
+                    .bg(rgb(if chosen && !diff {
+                        Tone::AccentSoft
+                    } else {
+                        bg
+                    }))
                     .child(
                         self.button(
                             cx,

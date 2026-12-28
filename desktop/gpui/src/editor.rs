@@ -370,7 +370,8 @@ impl Editor {
         for line in &self.layout.lines {
             let h = line.size(line_height()).height;
             if pos.y + h > bounds.top() && pos.y < bounds.bottom() {
-                let _ = line.paint_background(pos, line_height(), TextAlign::Left, None, window, cx);
+                let _ =
+                    line.paint_background(pos, line_height(), TextAlign::Left, None, window, cx);
                 let _ = line.paint(pos, line_height(), TextAlign::Left, None, window, cx);
             }
             pos.y += h;

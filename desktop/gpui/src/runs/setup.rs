@@ -588,7 +588,8 @@ impl Panel {
                                 Some(t) => format!("Link to {}   Ctrl Shift L", t.name),
                                 None => "Link this folder   Ctrl Shift L".into(),
                             },
-                            Tap::Link)
+                            Tap::Link,
+                        )
                         .aria_keyshortcuts("Control+Shift+L"),
                     )
                     .child(button(cx, "pick", "Choose folder…", Tap::Pick, false)),
@@ -613,7 +614,8 @@ impl Panel {
                         cx,
                         "packages",
                         "Copy what it needs   Ctrl Shift K",
-                        Tap::Packages)
+                        Tap::Packages,
+                    )
                     .aria_keyshortcuts("Control+Shift+K"),
                 ),
             );
@@ -718,7 +720,8 @@ impl Panel {
                                     format!("these {} checks", runner.checks.len())
                                 }
                             ),
-                            Tap::Grant)
+                            Tap::Grant,
+                        )
                         .aria_keyshortcuts("Control+Shift+U"),
                     ),
                 );
@@ -753,6 +756,8 @@ impl Panel {
         row()
             .flex_wrap()
             .gap_1()
+            // The words line up with the text above them.
+            .ml(gpui::rems(-0.625))
             .child(
                 quiet(
                     cx,

@@ -245,7 +245,8 @@ impl Panel {
                     if chosen.enabled { "Save" } else { "Turn on" },
                     chosen.provider.name()
                 ),
-                Tap::AccountOn)
+                Tap::AccountOn,
+            )
             .aria_keyshortcuts("Control+Shift+B"),
         );
         if chosen.enabled {

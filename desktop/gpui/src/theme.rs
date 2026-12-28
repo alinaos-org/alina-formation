@@ -420,9 +420,8 @@ impl Theme {
     pub fn palette(&self, accent: Option<usize>, level: Contrast) -> Palette {
         let pole = if self.dark { 0xffffff } else { 0x000000 };
         // Light pages need smaller steps than dark ones to look as far apart.
-        let step = |dark: f32, light: f32| {
-            mix(self.bg, self.ink, if self.dark { dark } else { light })
-        };
+        let step =
+            |dark: f32, light: f32| mix(self.bg, self.ink, if self.dark { dark } else { light });
         let (line, quiet) = match level {
             Contrast::Soft => (0.75, 4.5),
             Contrast::Standard => (1., 5.),
@@ -437,15 +436,13 @@ impl Theme {
         let panel = step(0.035, 0.018);
         let raised = step(0.085, 0.045);
         let selected = step(0.125, 0.075);
-        let accent = accent.and_then(|i| ACCENTS.get(i)).map_or(self.accent, |a| {
-            if self.dark { a.1 } else { a.2 }
-        });
+        let accent = accent
+            .and_then(|i| ACCENTS.get(i))
+            .map_or(self.accent, |a| if self.dark { a.1 } else { a.2 });
         let soft = |c: u32| mix(self.bg, c, if self.dark { 0.16 } else { 0.11 });
         let surfaces = [self.bg, self.rail, panel, raised];
         // A state is read on its own tint as well as on the page.
-        let state = |c: u32| {
-            legible(c, pole, &[self.bg, self.rail, panel, raised, soft(c)], 4.5)
-        };
+        let state = |c: u32| legible(c, pole, &[self.bg, self.rail, panel, raised, soft(c)], 4.5);
         let accent_ink = legible(
             accent,
             pole,
@@ -725,7 +722,12 @@ fn gather(folder: &Path) -> Vec<Theme> {
         };
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
         theme.id = format!("my-{stem}");
-        theme.name = theme.name.chars().filter(|c| !c.is_control()).take(40).collect();
+        theme.name = theme
+            .name
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(40)
+            .collect();
         if !theme.name.trim().is_empty() && seen.insert(theme.id.clone()) {
             themes.push(theme);
         }
@@ -755,8 +757,7 @@ pub(crate) fn reload(cx: &mut App) {
     let themes = gather(&folder);
     let dark = is_dark(cx.window_appearance());
     let changed = LOOK.with_borrow_mut(|look| {
-        let changed =
-            look.chosen != chosen || look.themes != themes || look.system_dark != dark;
+        let changed = look.chosen != chosen || look.themes != themes || look.system_dark != dark;
         if changed {
             look.chosen = chosen;
             look.themes = themes;
@@ -787,10 +788,7 @@ pub(crate) fn system(appearance: WindowAppearance, cx: &mut App) {
 }
 
 /// Change a choice, show it at once in every window and keep it.
-pub(crate) fn choose(
-    change: impl FnOnce(&mut Appearance),
-    cx: &mut App,
-) -> std::io::Result<()> {
+pub(crate) fn choose(change: impl FnOnce(&mut Appearance), cx: &mut App) -> std::io::Result<()> {
     let chosen = LOOK.with_borrow_mut(|look| {
         change(&mut look.chosen);
         look.settle();
@@ -964,8 +962,16 @@ mod tests {
 
     #[test]
     fn a_theme_answers_to_its_name() {
-        for (wanted, id) in [("mocha", "mocha"), ("Catppuccin Mocha", "mocha"), ("catppuccin-mocha", "mocha"), ("none", "none")] {
-            let chosen = Appearance { dark: wanted.into(), ..Default::default() };
+        for (wanted, id) in [
+            ("mocha", "mocha"),
+            ("Catppuccin Mocha", "mocha"),
+            ("catppuccin-mocha", "mocha"),
+            ("none", "none"),
+        ] {
+            let chosen = Appearance {
+                dark: wanted.into(),
+                ..Default::default()
+            };
             assert_eq!(Look::new(chosen, built_in()).chosen.dark, id);
         }
     }

@@ -56,7 +56,12 @@ impl Desktop {
         };
         let mut all = vec![
             entry(Icon::Home, "Home", "Ctrl 0", Action::Go(Page::Start)),
-            entry(Icon::Plus, "Improve a project", "", Action::Visit(Visit::Describe)),
+            entry(
+                Icon::Plus,
+                "Improve a project",
+                "",
+                Action::Visit(Visit::Describe),
+            ),
             entry(Icon::Runs, "Runs", "Ctrl 2", Action::DevelopmentRuns),
             entry(Icon::Chat, "Chats", "Ctrl 4", Action::Go(Page::Local)),
             entry(
@@ -71,8 +76,18 @@ impl Desktop {
                 "",
                 Action::Chat(LocalAction::Develop(local::DevAction::GoalsHome)),
             ),
-            entry(Icon::Assistant, "Assistants", "Ctrl 5", Action::Go(Page::Assistants)),
-            entry(Icon::Voice, "Voice and glasses", "Ctrl 3", Action::ProjectControls),
+            entry(
+                Icon::Assistant,
+                "Assistants",
+                "Ctrl 5",
+                Action::Go(Page::Assistants),
+            ),
+            entry(
+                Icon::Voice,
+                "Voice and glasses",
+                "Ctrl 3",
+                Action::ProjectControls,
+            ),
             entry(Icon::Look, "Appearance", "", Action::Go(Page::Look)),
             entry(Icon::Panel, "Show or hide the sidebar", "", Action::Sidebar),
             entry(Icon::Sample, "Offline example", "", Action::Example),
@@ -154,11 +169,7 @@ impl Desktop {
         let entries = self.entries(cx);
         let at = self.palette.at.min(entries.len().saturating_sub(1));
         let first = (at + 1).saturating_sub(SHOWN);
-        let mut list = col()
-            .p_1()
-            .gap(px(1.))
-            .border_t_1()
-            .border_color(rgb(EDGE));
+        let mut list = col().p_1().gap(px(1.)).border_t_1().border_color(rgb(EDGE));
         if entries.is_empty() {
             list = list.child(label("Nothing by that name.", 13., MUTED).p_2());
         }
@@ -171,7 +182,11 @@ impl Desktop {
                     .border_color(gpui::transparent_black())
                     .gap(gpui::rems(0.625))
                     .py(gpui::rems(0.375))
-                    .aria_label(format!("{}{}", e.name, if here { ", selected" } else { "" }))
+                    .aria_label(format!(
+                        "{}{}",
+                        e.name,
+                        if here { ", selected" } else { "" }
+                    ))
                     .child(icon(e.icon, if here { Tone::Ink } else { Tone::Muted }))
                     .child(e.name.clone())
                     .child(spacer())

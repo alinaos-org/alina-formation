@@ -950,7 +950,7 @@ impl Render for Desktop {
                         cx,
                         "project-decisions",
                         "Decisions   Ctrl H",
-                            Chat(LocalAction::Review(local::ReviewAction::Index)),
+                        Chat(LocalAction::Review(local::ReviewAction::Index)),
                     ))
                 })
                 .child(self.quiet(
@@ -971,9 +971,9 @@ impl Render for Desktop {
                 })
                 .child(label(message, 13., ACCENT).min_w_0().flex_1())
             } else {
-                top.child(heading("Assistants", 14.))
-                    .child(spacer())
-                    .when(remaining >= px(390.), |top| {
+                top.child(heading("Assistants", 14.)).child(spacer()).when(
+                    remaining >= px(390.),
+                    |top| {
                         top.child(tag(
                             if self.assistants.in_lab() {
                                 "Attended only"
@@ -982,7 +982,8 @@ impl Render for Desktop {
                             },
                             ACCENT,
                         ))
-                    })
+                    },
+                )
             };
         } else if let Some(name) = match self.page {
             Page::Start => Some("Home"),

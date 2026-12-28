@@ -1,8 +1,6 @@
 //! Native counterparts of the worktree and sandbox illustrations in the shared fixture.
 use super::{ACCENT, BG, MUTED, Tone, rgb, theme};
-use gpui::{
-    Bounds, PathBuilder, Role, TextAlign, canvas, div, fill, point, prelude::*, px, size,
-};
+use gpui::{Bounds, PathBuilder, Role, TextAlign, canvas, div, fill, point, prelude::*, px, size};
 
 pub fn diagram(branches: bool) -> impl IntoElement {
     div()
@@ -46,7 +44,11 @@ pub fn diagram(branches: bool) -> impl IntoElement {
                                 tint,
                                 false,
                             );
-                            draw(&[(290., y), (303., y), (339., 71.)], Tone::EdgeStrong, false);
+                            draw(
+                                &[(290., y), (303., y), (339., 71.)],
+                                Tone::EdgeStrong,
+                                false,
+                            );
                         }
                         for (y, color, xs) in [
                             (71., MUTED, &[38., 75., 130., 230., 339.][..]),

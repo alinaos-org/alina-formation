@@ -163,7 +163,11 @@ impl Desktop {
                     .role(Role::Group)
                     .aria_label(format!("Improve a project. {ABOUT}"))
                     .bg(rgb(Tone::Field))
-                    .border_color(rgb(if typing { Tone::Focus } else { Tone::EdgeStrong }))
+                    .border_color(rgb(if typing {
+                        Tone::Focus
+                    } else {
+                        Tone::EdgeStrong
+                    }))
                     .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                         window.prevent_default();
                         focus.focus(window, cx)
@@ -174,6 +178,7 @@ impl Desktop {
                     .child(
                         row()
                             .flex_wrap()
+                            .ml(gpui::rems(-0.625))
                             .when_some(on, |r, name| {
                                 r.child(
                                     self.quiet(cx, "idea-project", "", Action::DevelopmentRuns)
@@ -200,17 +205,31 @@ impl Desktop {
         if let Some(panel) = &self.runs {
             let panel = panel.read(cx);
             let many = panel.projects().len() > 1;
-            for (i, r) in panel.runs().iter().enumerate().filter(|(_, r)| r.open()).take(5) {
+            for (i, r) in panel
+                .runs()
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| r.open())
+                .take(5)
+            {
                 let (state, tone) = runs::state_name(r.state);
                 any = true;
                 list = list.child(separator()).child(
-                    self.line(cx, format!("open-run-{i}"), false, Action::Visit(Visit::Run(i)))
-                        .aria_label(format!("Open run. {}. {state}.", r.goal.trim_end_matches('.')))
-                        .py_2()
-                        .gap_3()
-                        .child(dot(tone))
-                        .child(div().flex_1().min_w_0().truncate().child(r.goal.clone()))
-                        .child(label(state, 12., MUTED)),
+                    self.line(
+                        cx,
+                        format!("open-run-{i}"),
+                        false,
+                        Action::Visit(Visit::Run(i)),
+                    )
+                    .aria_label(format!(
+                        "Open run. {}. {state}.",
+                        r.goal.trim_end_matches('.')
+                    ))
+                    .py_2()
+                    .gap_3()
+                    .child(dot(tone))
+                    .child(div().flex_1().min_w_0().truncate().child(r.goal.clone()))
+                    .child(label(state, 12., MUTED)),
                 );
             }
             for p in panel
@@ -259,12 +278,14 @@ impl Desktop {
         let mut ready = col().gap_3().child(
             row()
                 .items_start()
-                .child(dot(match (s.needs.is_empty(), missing) {
-                    (true, false) => Tone::Faint,
-                    (_, true) => Tone::Warn,
-                    _ => GOOD,
-                })
-                .mt(px(7.) * theme::scale()))
+                .child(
+                    dot(match (s.needs.is_empty(), missing) {
+                        (true, false) => Tone::Faint,
+                        (_, true) => Tone::Warn,
+                        _ => GOOD,
+                    })
+                    .mt(px(7.) * theme::scale()),
+                )
                 .child(
                     label(said, 14., if missing { INK } else { MUTED })
                         .flex_1()
