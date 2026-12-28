@@ -26,10 +26,30 @@ jobs:
           outputs: type=local,dest=dist
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
+      # The build's own layers and an unused SDK leave too little disk for the
+      # clean systems below.
+      - run: |
+          docker buildx prune --all --force | tail -1
+          sudo rm -rf /usr/local/lib/android
+          df -h /
       # The runner is Ubuntu 24.04, whose rule against unprivileged sandboxes also
       # reaches into containers. docs/51-install.md#the-sandbox
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: packaging/linux/try.sh "dist/formation-${{ steps.version.outputs.version }}-x86_64-linux.tar.xz"
+      # The runner itself is an ordinary Ubuntu without Nix, with Rustup.
+      - name: Checks on this computer
+        run: |
+          sudo loginctl enable-linger "$USER"
+          XDG_RUNTIME_DIR=/run/user/$(id -u)
+          export XDG_RUNTIME_DIR
+          for _ in $(seq 30); do [[ -S $XDG_RUNTIME_DIR/systemd/private ]] && break; sleep 1; done
+          systemctl show "user@$(id -u)" -p Delegate -p DelegateControllers
+          tar xf dist/formation-*-x86_64-linux.tar.xz -C "$RUNNER_TEMP"
+          bash "$RUNNER_TEMP"/formation-*-linux/install.sh
+          python3 scripts/check_system_tools.py ~/.local/bin/formation-local --need "Python,Rust,Rust crates,Node.js,pytest"
+      # Checks with the distribution's own compilers. The containers run systemd,
+      # which sets the limits of a check, and have no Nix.
+      - run: packaging/linux/try_checks.sh "dist/formation-${{ steps.version.outputs.version }}-x86_64-linux.tar.xz"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

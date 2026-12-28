@@ -19,6 +19,7 @@ Every check and every run uses the computer Formation is opened on. A laptop is 
 
 * **Formation there does the work, under its own limits.** The same sandbox and the same ceilings apply. It keeps what it receives in a folder of its own for each sender, away from that computer's conversations, projects and runs.
 * **A check sends little.** It sends the files of one checkpoint as Git objects, the grant's settings and one command. It sends no goal, history, reply, sign-in or key.
+* **Only tools from Nix are used there.** A store path holds the same files on both computers. The [system's own tools](096-checks-with-the-systems-tools.md) and packages Formation gathered here do not, so a project that uses them is refused.
 * **Work is named before it is sent.** The name is written down here first. Sending the same name twice finds the same work, so an uncertain connection never starts a check twice.
 * **A connection is not a lifeline.** A service of the user's own service manager holds each check and each run there. When the connection is lost, Formation connects again and follows the same work. When Formation here is lost, the next request finds the result.
 * **A stop is confirmed there or not claimed.** The other computer ends the whole control group and says so. If it cannot be reached, the result says that the stop is not confirmed. A check that never arrived is refused if it arrives later.
@@ -44,7 +45,7 @@ The other computer trusts whoever holds the key with one account's rights to sta
 
 ## Consequences
 
-* Both computers need Linux, a systemd user manager and Nix. Checks need the same version of the protocol on both. Whole runs need the same version of the ledger.
+* Both computers need Linux, a systemd user manager and Nix, and the project's checks need their tools from Nix. Checks need the same version of the protocol on both. Whole runs need the same version of the ledger.
 * Work there ends when its user signs out, unless `loginctl enable-linger` was run once. Formation reports which of the two holds and changes nothing.
 * A project's tools have to be in the other computer's Nix store. Formation asks that computer's own caches first and copies the rest. Nix there refuses unsigned paths from a user it does not trust, and Formation says so.
 * A run moves in one piece of at most 512 MiB, and a copy's files in at most 256 MiB.

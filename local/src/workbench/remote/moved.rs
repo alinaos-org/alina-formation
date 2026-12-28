@@ -279,6 +279,7 @@ pub(super) fn settle_in(db: &mut Connection, mut parcel: Parcel, bytes: &[u8]) -
         .take()
         .ok_or("Save a runner for this project first.")?;
     validate_runner(&grant)?;
+    super::portable(&grant)?;
     let first = parcel.runs.first().ok_or(BAD)?;
     if text(first, "id")? != parcel.run || !hex(&parcel.identity, &[40, 64]) {
         return Err(BAD.into());

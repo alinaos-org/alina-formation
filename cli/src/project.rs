@@ -644,7 +644,7 @@ fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool) -> Res<()> {
             term.mark("·", note);
         }
         if (term.asks() || term.yes)
-            && term.agreed("Copy what is needed into the Nix store? Every account on this computer can read it there.")?
+            && term.agreed("Copy what is needed, to the place named above?")?
         {
             answer = suggest(true)?;
         }
@@ -677,6 +677,7 @@ fn grant(term: &Term, project: i64, previous: i64, runner: Box<wb::Runner>) -> R
     for check in &runner.checks {
         term.mark("·", &spelled(check));
     }
+    term.mark("·", &clean(&runner.reads()));
     term.confirm("Allow these checks? They run the project's code in a sandbox with no network.")?;
     let (say, view) = worker::ask(Action::SaveRunner {
         project,

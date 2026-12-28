@@ -4,7 +4,7 @@ This page takes you from an installed Formation to a tested change on a branch o
 
 ## Install
 
-[Install](51-install.md) covers the Linux download, NixOS and Home Manager. The download can run the offline example and compare models without Nix, but [not yet a project's checks](51-install.md#what-the-download-cannot-do-yet). With Nix, add the package from a checkout to your user profile.
+[Install](51-install.md) covers the Linux download, NixOS and Home Manager. The download needs no Nix. It checks a project with [the tools you already have](51-install.md#checks-for-your-own-projects). With Nix, add the package from a checkout to your user profile.
 
 ```sh
 nix profile add .
@@ -64,7 +64,7 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 ## Improve a project
 
 1. Choose **+ Improve a project** and give the folder of a Git repository. **New project** names it after the folder. Commit your work first, because a run starts from the current commit.
-2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. Fetch missing ones yourself first, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
+2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store, or into Formation's own folder if you have no Nix. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. Fetch missing ones yourself first, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
 3. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
 4. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
 5. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.

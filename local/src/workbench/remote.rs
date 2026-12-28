@@ -293,11 +293,24 @@ fn hello(db: &Connection, place: &Place, roots: Vec<String>) -> Result<(Facts, V
     Ok((facts, missing))
 }
 
+/// A store path holds the same files on every computer. The system's own
+/// software and a home folder do not, so a result measured with those there
+/// would not answer the same question.
+fn portable(runner: &Runner) -> Result<()> {
+    if runner.roots.iter().all(|r| store_path(r)) {
+        Ok(())
+    } else {
+        Err("This project's checks use this computer's own software. Only tools from Nix are the same on another computer.".into())
+    }
+}
+
+/// The store paths of a project whose checks another computer can run.
 fn roots(db: &Connection, project: i64) -> Result<Vec<String>> {
-    Ok(runner::saved(db, project)?
+    let runner = runner::saved(db, project)?
         .ok_or("Save a runner for this project first.")?
-        .runner
-        .roots)
+        .runner;
+    portable(&runner)?;
+    Ok(runner.roots)
 }
 
 fn describe(name: &str, facts: &Facts) -> String {
@@ -756,6 +769,9 @@ pub(super) fn check(
     job: &Job,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Finish> {
+    if let Err(e) = portable(&job.runner) {
+        return Ok(runner::refused(&format!("{e} Nothing ran.")));
+    }
     let stale = db
         .prepare("SELECT 1 FROM copies WHERE machine=? AND kind='space' AND id=? AND gone=1")?
         .exists(params![place.id, job.space])?;
@@ -1048,6 +1064,7 @@ pub(super) fn send(
     if matches!(found.state, RunState::Verified | RunState::Unverified) {
         return Err("This run has finished. There is nothing left to do elsewhere.".into());
     }
+    roots(db, found.project)?;
     let copies = spaces(db, run)?;
     {
         let mut held = vec![];
@@ -1386,7 +1403,8 @@ pub(super) fn take_back(
 
 /// Whether queued work can go to another computer with these advisors.
 pub(super) fn queueable(db: &Connection, item: i64) -> Result<()> {
-    let (policy, advisor, reviewer) = queue::advisors(db, item)?;
+    let (project, policy, advisor, reviewer) = queue::advisors(db, item)?;
+    roots(db, project)?;
     fits(&policy, &advisor)?;
     reviewer.map_or(Ok(()), |who| fits(&policy, &who))
 }
@@ -1394,6 +1412,27 @@ pub(super) fn queueable(db: &Connection, item: i64) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_tools_that_are_the_same_everywhere_are_used_there() {
+        let with = |root: &str| Runner {
+            schema: RUNNER_SCHEMA.into(),
+            roots: vec![format!("/nix/store/{}-tools", "a".repeat(32)), root.into()],
+            path: vec![],
+            env: Default::default(),
+            files: Default::default(),
+            modules: String::new(),
+            checks: vec![],
+        };
+        assert!(portable(&with(&format!("/nix/store/{}-more", "b".repeat(32)))).is_ok());
+        for root in [
+            "/usr",
+            "/home/someone/.rustup/toolchains/stable",
+            "/home/someone/.local/share/formation/workbench/packages/formation-1-x",
+        ] {
+            assert!(valid_root(root) && portable(&with(root)).is_err(), "{root}");
+        }
+    }
 
     #[test]
     fn no_choice_can_reach_an_api_account_on_another_computer() {

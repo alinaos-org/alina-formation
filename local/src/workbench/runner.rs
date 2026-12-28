@@ -4,7 +4,7 @@
 //! memory, task and processor ceiling over every process it starts. Inside the
 //! scope a small supervisor from this same program confirms those ceilings
 //! before anything untrusted starts. The command then runs in a Linux
-//! namespace that holds only the runner's store paths, the copy's tree, a
+//! namespace that holds only the runner's read-only roots, the copy's tree, a
 //! cache and a scratch home. It has no network, no host home and no devices.
 //! When the ceilings or the namespace cannot be confirmed, nothing runs.
 //!
@@ -12,7 +12,7 @@
 //! the programs, the settings or the ceilings. Those belong to the owner.
 use super::{
     gitbox::{self, COPY, Call},
-    now, remote, space,
+    now, remote, space, system,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot, tools::tools};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
@@ -164,12 +164,10 @@ pub(super) fn save(
     runner: &Runner,
 ) -> Result<View> {
     validate_runner(runner)?;
-    if runner
-        .roots
-        .iter()
-        .any(|root| fs::symlink_metadata(root).is_err())
-    {
-        return Err("A store path this runner lists is not on this computer.".into());
+    if !runner.roots.iter().all(|root| system::present(root)) {
+        return Err(
+            "A folder this runner lists is not on this computer, or a check cannot use it.".into(),
+        );
     }
     if let Some(check) = runner
         .checks
@@ -209,7 +207,8 @@ pub(super) fn save(
 }
 
 /// Follow a program name from a search folder into the Nix store, keeping the
-/// folder that still holds an entry of that name.
+/// folder that still holds an entry of that name. A folder that does not lead
+/// there may hold the system's own program.
 pub(super) fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
     for dir in search {
         let mut at = dir.join(name);
@@ -228,11 +227,14 @@ pub(super) fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
                 _ => break,
             }
         }
+        if let Some(at) = system::locate(dir, name) {
+            return Some(at);
+        }
     }
     None
 }
 
-/// Store paths and search folders for named programs. Asks the computer's own
+/// Store paths, system folders and search folders for named programs. Asks the computer's own
 /// Nix which paths each program needs. Nothing is saved and nothing runs in a
 /// project.
 pub(super) fn toolchain(programs: &[String], extra: &[String]) -> Result<View> {
@@ -280,8 +282,11 @@ pub(super) fn toolchain_in(
     for name in programs {
         let found = locate(search, name).and_then(|at| {
             let folder = at.parent()?.to_str()?.to_owned();
-            let entry = folder.strip_prefix("/nix/store/")?.split('/').next()?;
-            Some((format!("/nix/store/{entry}"), folder))
+            let root = match folder.strip_prefix("/nix/store/") {
+                Some(rest) => format!("/nix/store/{}", rest.split('/').next()?),
+                None => system::root_of(&at)?,
+            };
+            Some((root, folder))
         });
         match found {
             Some((root, folder)) => {
@@ -295,6 +300,7 @@ pub(super) fn toolchain_in(
     }
     wanted.sort_unstable();
     wanted.dedup();
+    let (wanted, mut own): (Vec<_>, Vec<_>) = wanted.into_iter().partition(|p| store_path(p));
     let mut roots = vec![];
     if !wanted.is_empty() {
         let child = Command::new(nix_store()?)
@@ -317,9 +323,10 @@ pub(super) fn toolchain_in(
         if !roots.iter().all(|r| store_path(r)) {
             return Err("Nix returned an unexpected store path.".into());
         }
-        roots.sort_unstable();
-        roots.dedup();
     }
+    roots.append(&mut own);
+    roots.sort_unstable();
+    roots.dedup();
     Ok(View::Toolchain {
         roots,
         path,
@@ -630,14 +637,8 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
         .iter()
         .find(|p| Path::new(p).is_file())
         .ok_or("This computer has no service manager to enforce limits, so nothing ran.")?;
-    if runner
-        .roots
-        .iter()
-        .any(|root| fs::symlink_metadata(root).is_err())
-    {
-        return Err(
-            "A store path this runner lists is no longer on this computer, so nothing ran.",
-        );
+    if !runner.roots.iter().all(|root| system::present(root)) {
+        return Err("A folder this runner lists is no longer on this computer, so nothing ran.");
     }
     let program = resolve(runner, &check.argv[0])
         .ok_or("The runner's search path no longer has this check's program, so nothing ran.")?;
@@ -658,6 +659,14 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
         wipe(&run)?;
         for part in ["home", "tmp", "etc"] {
             folder(&run.join(part))?;
+        }
+        for (path, whole) in system::settings(&runner.roots) {
+            let at = run.join(path.trim_start_matches('/'));
+            if whole {
+                folder(&at)?;
+            } else {
+                put(&at, "", 0o444)?;
+            }
         }
         folder(&cache)?;
         if let Some(kept) = &kept {
@@ -718,18 +727,21 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
         "/proc",
         "--dev",
         "/dev",
-        "--dir",
-        "/bin",
-        "--dir",
-        "/usr/bin",
     ]
     .map(String::from)
     .to_vec();
     let mut add = |items: &[&str]| argv.extend(items.iter().map(|i| (*i).to_owned()));
-    for root in &runner.roots {
-        add(&["--ro-bind", root, root]);
+    let whole = system::whole(&runner.roots);
+    if !whole {
+        add(&["--dir", "/bin", "--dir", "/usr/bin"]);
+    }
+    for item in system::mounts(&runner.roots) {
+        add(&[&item]);
     }
     add(&["--ro-bind", &text(&run.join("etc"))?, "/etc"]);
+    for (path, _) in system::settings(&runner.roots) {
+        add(&["--ro-bind", path, path]);
+    }
     add(&["--bind", &text(&run.join("tmp"))?, "/tmp"]);
     add(&["--bind", &text(&run.join("home"))?, "/home/check"]);
     add(&["--bind", &text(&cache)?, "/cache"]);
@@ -737,7 +749,7 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
     // Build tools expect these two names. They exist only when the owner's
     // search path provides them.
     for (name, to) in [("sh", "/bin/sh"), ("env", "/usr/bin/env")] {
-        if let Some(found) = resolve(runner, name) {
+        if let Some(found) = resolve(runner, name).filter(|_| !whole) {
             add(&["--symlink", &found, to]);
         }
     }

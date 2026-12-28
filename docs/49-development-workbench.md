@@ -534,7 +534,7 @@ Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) r
 
 A stronger or always-on computer of yours can run a project's checks, or take over a whole run while this one is closed. You name the computer and compare its key, and Formation there does the work under the same limits. [ADR 094](adr/094-another-computer.md) records the rules. For now you set it up with JSON requests. The window and the `formation` command do not have it yet.
 
-**On the other computer.** It needs Linux with a systemd user manager, Nix, an SSH server and the same version of Formation. Allow your key to start that one program and nothing else, in `~/.ssh/authorized_keys`:
+**On the other computer.** It needs Linux with a systemd user manager, Nix, an SSH server and the same version of Formation. The project's checks must use tools from Nix, because this computer's own software is not the same there. Allow your key to start that one program and nothing else, in `~/.ssh/authorized_keys`:
 
 ```text
 restrict,command="/path/to/formation-local --remote-host" ssh-ed25519 AAAA... formation

@@ -376,6 +376,7 @@ fn check(sender: &str, job: Job, known: &[String], blob: &[u8]) -> Result<()> {
     let (dir, at) = places(&job.space, &job.id)?;
     if !at.join("request.json").exists() && !at.join("result.json").exists() {
         validate_runner(&job.runner)?;
+        super::portable(&job.runner)?;
         if job.runner.checks.len() != 1 || !hex(&job.head, &[40, 64]) {
             return Err("Send one check and its checkpoint.".into());
         }
