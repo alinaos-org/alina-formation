@@ -20,6 +20,9 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | `cycle`, `parts`, `shift`, `remote`, `parts_ui` on a debug build | Passed |
 | Live usage, Claude Code subscription | One run and one change to it on a made-up 28-line Python project. 8 requests, 33,759 input and 7,923 output tokens, 52 seconds. Both verified on the first attempt. [Record](docs/benchmarks/2026-12-28/live-revise.json) |
 | API spending | None |
+| Merged as [pull request 30](https://github.com/alinaos-org/alina-formation/pull/30), `c519687` | All five GitHub checks passed |
+| Every check group but the replay evaluation, on the package built from `c519687` | 127 of 127 passed |
+| Owner's installed version | Updated to that package |
 
 **Not done.** A change to a finished result cannot be queued, and a private voice or glasses session cannot ask for one. One small project does not show how often such a change succeeds.
 
