@@ -1,5 +1,6 @@
 // Give an isolated headless Sway seat a pointer capability for swaymsg clicks.
 #include "pointer.h"
+#include <stdlib.h>
 #include <string.h>
 #include <linux/input-event-codes.h>
 #include <time.h>
@@ -50,6 +51,25 @@ int main(int argc, char **argv) {
             zwlr_virtual_pointer_v1_frame(pointer);
             if (x == from || x == to) {
                 zwlr_virtual_pointer_v1_button(pointer, now(), BTN_LEFT, x == from);
+                zwlr_virtual_pointer_v1_frame(pointer);
+            }
+            if (wl_display_roundtrip(display) < 0) return 1;
+            usleep(30000);
+        }
+        wl_display_disconnect(display);
+        return 0;
+    }
+    // "path WIDTH HEIGHT X0 Y0 X1 Y1" drags between two points of that output.
+    if (argc == 8 && !strcmp(argv[1], "path")) {
+        int at[6];
+        for (int i = 0; i < 6; i++) at[i] = atoi(argv[i + 2]);
+        for (int i = 0; i <= 10; i++) {
+            zwlr_virtual_pointer_v1_motion_absolute(pointer, now(),
+                                                    at[2] + (at[4] - at[2]) * i / 10,
+                                                    at[3] + (at[5] - at[3]) * i / 10, at[0], at[1]);
+            zwlr_virtual_pointer_v1_frame(pointer);
+            if (i == 0 || i == 10) {
+                zwlr_virtual_pointer_v1_button(pointer, now(), BTN_LEFT, i == 0);
                 zwlr_virtual_pointer_v1_frame(pointer);
             }
             if (wl_display_roundtrip(display) < 0) return 1;

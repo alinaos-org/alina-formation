@@ -6,7 +6,7 @@ use protocol::Attempt;
 use std::ops::Range;
 use unicode_segmentation::UnicodeSegmentation;
 
-const CORAL: u32 = 0xffaa91;
+const CORAL: Tone = Tone::Bad;
 const MAX_CELLS: usize = 1_000_000;
 type Spans = Vec<Range<usize>>;
 
@@ -94,9 +94,9 @@ impl Difference {
 
     fn pane(&self, side: usize, a: &Attempt) -> Div {
         let (color, background, legend) = if side == 0 {
-            (CORAL, 0x613a37, "Removed")
+            (CORAL, Tone::BadSoft, "Removed")
         } else {
-            (MINT, 0x1b5147, "Added")
+            (GOOD, Tone::GoodSoft, "Added")
         };
         let text = &self.answers[side];
         let changed = &self.spans[side];
@@ -148,7 +148,7 @@ impl Difference {
             );
             pane = pane.child(
                 div()
-                    .text_size(px(16.))
+                    .text_size(theme::text(16.))
                     .line_height(px(26.))
                     .text_color(rgb(INK))
                     .child(marked),
@@ -160,7 +160,7 @@ impl Difference {
 
 fn state(a: &Attempt) -> Div {
     let (text, color) = match a.state.as_str() {
-        "complete" => ("Complete", MINT),
+        "complete" => ("Complete", GOOD),
         "length" => ("Length limit", CORAL),
         _ => ("Interrupted", CORAL),
     };
@@ -225,7 +225,7 @@ impl Desktop {
                 .when_some(v.duration_ns, |r, ns| {
                     r.child(label(format!("{:.1} s", ns as f64 / 1e9), 13., MUTED))
                 })
-                .when(current, |r| r.child(tag("In this chat", 0x98bcff)))
+                .when(current, |r| r.child(tag("In this chat", Tone::Info)))
                 .child(spacer());
             if versions.len() > 2 {
                 if v.number < right.number {

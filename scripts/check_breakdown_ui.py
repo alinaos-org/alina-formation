@@ -11,6 +11,7 @@ from check_history_ui import tabs
 from check_local import fixture
 from check_local_ui import OUT, desktop
 from check_scheduler import counts
+from check_scores_ui import score_bar
 from score_demo import seed
 
 
@@ -23,10 +24,7 @@ def exercise(home, log, server):
         p.press("Return")
         sleep(0.6)
         p.capture("task-ratings")
-        assert all(
-            bytes.fromhex(color) in p.pixels("252,310 1140x440")
-            for color in ["94bcff", "ffbd92", "c6acff"]
-        )
+        assert len(p.bars(p.region("Rated useful by task. Research"))) >= 3, "one bar per model"
         for index, name in enumerate(
             ["complete", "timing", "checks", "citations", "retries"], 2
         ):
@@ -50,7 +48,7 @@ def exercise(home, log, server):
         p.press("Return")
         sleep(0.7)
         p.capture("task-opened")
-        assert bytes.fromhex("94bcff") in p.pixels("546,290 285x210")
+        assert score_bar(p, "Codex codex-example")
         assert not server.seen and counts(path.parent) == [0, 0, 0]
         print(
             "Six keyboard measures, narrow table, 30-day filter and task drill-down passed without probing a provider."

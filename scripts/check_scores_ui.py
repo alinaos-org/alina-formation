@@ -15,6 +15,16 @@ from check_scheduler import counts
 from score_demo import seed
 
 
+def score_bar(p, name):
+    """Whether a model's card shows a long progress bar above its details button."""
+    card, period = p.find(name, role="button"), p.find("Period 30 days")
+    if not card or not period:
+        return False
+    x, y, w, _ = p.place(card)
+    below = p.place(period)[1] + p.place(period)[3]
+    return p.bar(f"{round(x)},{round(below)} {round(w)}x{round(y - below)}") > w / 2
+
+
 def exercise(home, log, server):
     env, path = seed(home)
 
@@ -28,21 +38,25 @@ def exercise(home, log, server):
         p.shortcut("p")
         sleep(0.6)
         p.capture("scores")
-        assert bytes.fromhex("94bcff") in p.pixels("546,290 285x210")
+        assert score_bar(p, "Codex codex-example")
         for _ in range(14):
             p.press("Tab")
         p.press("Return")
         sleep(0.5)
         p.capture("scores-detail")
-        assert bytes.fromhex("94bcff") in p.pixels("260,385 360x32")
+        completed = p.find("Completed. 46 / 48")
+        assert p.bar(p.region("Completed. 46 / 48")) > completed.w // 2
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "570x940")
         sleep(0.5)
         p.capture("scores-detail-narrow")
         p.press("Escape")
         sleep(0.3)
         p.capture("scores-narrow")
-        region = "18,170 510x650"
-        top = p.pixels(region)
+
+        def page():
+            return p.find("Model performance", role="panel").y
+
+        top = page()
         for key, at_top in (
             ("Page_Down", False),
             ("Page_Up", True),
@@ -51,43 +65,45 @@ def exercise(home, log, server):
         ):
             p.press(key)
             sleep(0.4)
-            assert (p.pixels(region) == top) == at_top, key
+            assert (page() == top) == at_top, key
         # The fourth model's details button starts well below the fold.
         tabs(p, 16)
         sleep(0.6)
         p.capture("scores-focus-last")
-        focus = bytes.fromhex("365566")
-        assert p.pixels("12,151 540x775").count(focus) > 320
+        fourth = "Gemini gemini-4-hydrogen-medium"
+        assert p.marked(fourth, "Claude Code claude-example")
         p.press("Page_Up")
         sleep(0.45)
-        assert p.pixels("12,151 540x775").count(focus) < 60
+        assert p.focused(fourth) and not p.seen(p.find(fourth))
         tabs(p, -1)
         sleep(0.55)
-        assert p.pixels("12,151 540x775").count(focus) > 320
+        assert p.marked("Claude Code claude-example", "Codex codex-example")
         p.press("Home")
         sleep(0.4)
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
         sleep(0.4)
-        p.click(478, 244)
+        p.tap("Filter by Code")
         sleep(0.45)
-        p.click(1226, 244)
+        p.tap("Period 30 days")
         sleep(0.4)
         p.capture("scores-filtered")
-        p.click(700, 658)
+        p.tap("Codex codex-example")
         sleep(0.3)
         p.capture("scores-filtered-detail")
-        p.click(1377, 699)
+        # The newest attempt is the first in the list.
+        recent = next(e.name for e in p.elements() if e.name.endswith("Open chat 48, answer 190"))
+        p.tap(recent)
         sleep(0.5)
         p.capture("scores-open")
         assert preference() == ("missed", 1)
-        p.click(660, 753)
+        p.tap("Clear Missed rating for Codex answer 190")
         p.until(lambda: preference() == (None, 2), "clear rating")
         sleep(0.3)
         # Retry, citation, handoff, copy and follow-up precede the rating.
         for key in ["F7", "F7"] + ["Tab"] * 6:
             p.press(key)
         sleep(0.25)
-        assert bytes.fromhex("365566") in p.pixels("567,739 48x26")
+        assert p.marked("Mark Useful rating for Codex", "Mark Useful rating for Ollama")
         p.capture("scores-rating-focus")
         p.press("Return")
         p.until(lambda: preference() == ("useful", 3), "keyboard rating", 2)

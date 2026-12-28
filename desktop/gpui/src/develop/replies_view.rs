@@ -12,7 +12,7 @@ impl Desktop {
         let mut panel=col().gap_3()
             .child(row().flex_wrap().child(heading("Compare saved replies",23.)).when_some(selections.scope.as_ref(),|r,(id,_)|r.child(tag(format!("Task {id}"),BLUE)).child(self.dev_btn(cx,"all-items","All project replies",A::Recent))))
             .child(hint("Pick two to four completed replies in the order you want to read them. No tools run."))
-            .child(row().flex_wrap().child(tag("OFFLINE",MINT))
+            .child(row().flex_wrap().child(tag("Offline",MUTED))
                 .child(small("Latest 30 replies    ·    Ctrl 1–9 to select on this page"))
                 .child(spacer())
                 .when(pages>1, |r|r.child(self.dev_btn(cx,"prev-page","‹",A::FlipReplies(false))
@@ -80,7 +80,7 @@ impl Desktop {
             .child(hint(if review.comparison.is_some(){"Select passages from the original answers. Your comparison stays unchanged. No tools run."}else{"A saved comparison keeps a copy of each input and answer in this project. It uses no allowance."}))
             .child(row().flex_wrap().child(if review.different {
                 tag("Inputs differ",WARM)
-            }else{tag("Identical inputs",MINT)})
+            }else{tag("Identical inputs",GOOD)})
             .when(review.repeated,|r|r.child(tag("Repeated tool or model",WARM)))
             .child(small("Confirm the roles, instructions and evidence.")));
         for (i, entry) in review.items.iter().enumerate() {
@@ -91,7 +91,7 @@ impl Desktop {
                 .child(
                     row()
                         .flex_wrap()
-                        .child(tag(LETTERS[i], MINT))
+                        .child(tag(LETTERS[i], MUTED))
                         .child(heading(&entry.source.model.name, 15.))
                         .child(hint(&entry.role))
                         .child(spacer())

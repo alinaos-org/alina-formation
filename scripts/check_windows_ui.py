@@ -27,14 +27,20 @@ def exercise(home, log, server):
             p.press("Return")
             sleep(0.55)
             p.capture("window-" + name)
-            return p.pixels("262,415 1145x270")
+            cards = [
+                e.name
+                for e in p.elements()
+                if e.role == "panel" and " distinct questions" in e.name
+            ]
+            # What the cards say, and what the first one looks like.
+            return tuple(cards), p.pixels(p.region(cards[0]))
 
         p.shortcut("p")
         sleep(0.75)
         full = open_choice(-4, "all")
         medium = open_choice(11, "32")
         recent = open_choice(12, "16")
-        assert len({bytes(full), bytes(medium), bytes(recent)}) == 3
+        assert len({full, medium, recent}) == 3
         speed = open_choice(2, "speed")
         assert speed != recent
         assert open_choice(1, "quality") == recent

@@ -110,7 +110,7 @@ impl Desktop {
                     .flex_wrap()
                     .child(heading(s.outcome(), 21.))
                     .child(spacer())
-                    .child(tag("No prompt sent", MINT)),
+                    .child(tag("No prompt sent", MUTED)),
             )
             .child(label(
                 s.prompt(),
@@ -119,7 +119,7 @@ impl Desktop {
             ));
         if let Some(p) = s.fresh() {
             if let Some(detail) = s.explanation() {
-                summary = summary.child(label(detail, 14., MINT));
+                summary = summary.child(label(detail, 14., ACCENT));
             }
             if !local_only {
                 for (i, origin) in NATIVE.iter().enumerate() {
@@ -128,11 +128,11 @@ impl Desktop {
                         row()
                             .flex_wrap()
                             .child(
-                                label(CLIENTS[i], 14., if highlighted { MINT } else { INK })
+                                label(CLIENTS[i], 14., if highlighted { ACCENT } else { INK })
                                     .w(px(134.)),
                             )
                             .child(
-                                label(&p.reasons[i], 14., if highlighted { MINT } else { MUTED })
+                                label(&p.reasons[i], 14., if highlighted { ACCENT } else { MUTED })
                                     .flex_1()
                                     .min_w(px(126.)),
                             ),

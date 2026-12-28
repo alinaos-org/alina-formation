@@ -5,7 +5,8 @@ from time import sleep
 
 import check_live
 import check_local
-from bench import HOSTS, display, host_env, process
+from accessible import display
+from bench import HOSTS, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_develop_ui import submit
 from check_local_ui import states

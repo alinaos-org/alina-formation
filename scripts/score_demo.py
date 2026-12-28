@@ -152,6 +152,9 @@ if __name__ == "__main__":
             for k in ["XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "LANG"]
             if k in os.environ
         }
+        # A window check reads the demo over its own private session bus.
+        if os.environ.get("FORMATION_TEST_ATSPI") == "1":
+            clean |= {k: os.environ[k] for k in ("DBUS_SESSION_BUS_ADDRESS", "FORMATION_TEST_ATSPI")}
         env = host_env(
             dict(clean, HOME=str(home), PATH=str(home)), "gpui", home / "profile"
         )

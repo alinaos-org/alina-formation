@@ -23,7 +23,7 @@ impl Desktop {
                         23.,
                     ))
                     .child(spacer())
-                    .child(tag("Working file unchanged", MINT)),
+                    .child(tag("Working file unchanged", GOOD)),
             )
             .child(
                 row()
@@ -41,11 +41,11 @@ impl Desktop {
             for (i, line) in p.diff.lines().enumerate() {
                 // A line of source can itself start with two plus or minus signs.
                 let (fg, bg) = if i < 3 {
-                    (BLUE, 0x192a3d)
+                    (BLUE, Tone::InfoSoft)
                 } else if line.starts_with('+') {
-                    (MINT, 0x16342e)
+                    (GOOD, Tone::GoodSoft)
                 } else if line.starts_with('-') {
-                    (0xf6aaa2, 0x3d2429)
+                    (Tone::Bad, Tone::BadSoft)
                 } else {
                     (INK, PANEL)
                 };
@@ -53,12 +53,12 @@ impl Desktop {
                     label(line.replace('\t', "    "), 14., fg)
                         .bg(rgb(bg))
                         .px_3()
-                        .font_family("DejaVu Sans Mono")
+                        .font_family(theme::mono())
                         .py_1(),
                 );
             }
             view=view.child(card().p_4().gap_2().child(row().flex_wrap()
-                .child(tag("Git check passed",MINT))
+                .child(tag("Git check passed",GOOD))
                 .child(label(format!("+{}   −{}",p.added,p.removed),14.,INK))
                 .child(spacer()).child(small(format!("Result   {}",p.result_sha256.chars().take(10).collect::<String>()))))
                 .child(hint("The patch applies to the frozen file in isolation. No project code or tests ran.")))
@@ -66,11 +66,11 @@ impl Desktop {
                 .child(hint("Copy or save includes the relative file name. Attach change replaces earlier excerpts with just these diff lines. Editing again removes the attachment."));
         } else {
             view=view.child(card().p_4().gap_2().child(heading("Original",14.))
-                .child(label(s.original.replace('\t',"    "),13.,MUTED).font_family("DejaVu Sans Mono")))
+                .child(label(s.original.replace('\t',"    "),13.,MUTED).font_family(theme::mono())))
                 .child(row().flex_wrap().child(heading("Replacement",16.)).child(spacer())
                     .when(s.suggestion.is_some(),|r|r.child(self.dev_btn(cx,"scratch-suggestion","Use reply code",patch_button(P::Suggestion)).aria_keyshortcuts("Control+U")))
                     .child(self.dev_btn(cx,"scratch-original","Reset",patch_button(P::Reset))))
-                .child(self.dev_input("Replace the selected lines",&s.editor,w,cx).font_family("DejaVu Sans Mono"))
+                .child(self.dev_input("Replace the selected lines",&s.editor,w,cx).font_family(theme::mono()))
                 .child(hint("This scratch edit stays in this window. Check the resulting diff against the original file before you copy or save a patch."));
         }
         view

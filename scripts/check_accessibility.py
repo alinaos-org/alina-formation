@@ -8,7 +8,9 @@ from time import sleep
 
 import check_consensus
 import dbus
-from bench import ROOT, display, example, host_env, process
+from accessible import display
+from accessible import display
+from bench import ROOT, example, host_env, process
 from check_local import fixture
 from check_native import Walkthrough
 from check_scheduler import counts
@@ -99,7 +101,7 @@ def run():
                     p.ready()
                     p.shortcut("4")
                     sleep(0.6)
-                    p.click(103, 515)
+                    p.tap("Live · Should we release the offline editor on Friday?")
                     sleep(0.7)
                     p.press("F6")
                     sleep(0.6)

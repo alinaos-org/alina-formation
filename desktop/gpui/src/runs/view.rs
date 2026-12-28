@@ -1,8 +1,8 @@
 use super::*;
 
-pub(super) const WARN: u32 = 0xffce94;
-const BAD: u32 = 0xffaf9c;
-const BLUE: u32 = 0x8fc4ff;
+pub(super) const WARN: Tone = Tone::Warn;
+const BAD: Tone = Tone::Bad;
+const BLUE: Tone = Tone::Info;
 /// A patch is shown for review, not edited. Longer ones are read headlessly.
 const PATCH_LINES: usize = 400;
 
@@ -14,24 +14,30 @@ pub(super) fn button(
     active: bool,
 ) -> Stateful<Div> {
     let text = text.into();
-    row()
-        .id(id)
-        .tab_stop(true)
-        .focusable()
-        .role(Role::Button)
-        .aria_label(text.clone())
-        .px_3()
-        .py_2()
-        .rounded_md()
-        .text_size(px(14.))
-        .cursor_pointer()
-        .bg(rgb(if active { MINT } else { 0x242c35 }))
-        .text_color(rgb(if active { BG } else { INK }))
-        .border_1()
-        .border_color(rgb(if active { MINT } else { 0x35414d }))
-        .hover(|b| b.bg(rgb(if active { 0xa9f2df } else { 0x354451 })))
-        .focus_visible(|b| b.border_color(rgb(0xfbcb87)))
-        .child(text)
+    let look = Look::usual(&text, active);
+    control(row().id(id), text, look)
+        .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
+}
+
+/// Words alone, for a row that holds many.
+pub(super) fn quiet(
+    cx: &Context<Panel>,
+    id: impl Into<gpui::ElementId>,
+    text: impl Into<String>,
+    tap: Tap,
+) -> Stateful<Div> {
+    control(row().id(id), text, Look::Quiet)
+        .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
+}
+
+/// The one control a page wants pressed.
+pub(super) fn primary(
+    cx: &Context<Panel>,
+    id: impl Into<gpui::ElementId>,
+    text: impl Into<String>,
+    tap: Tap,
+) -> Stateful<Div> {
+    control(row().id(id), text, Look::Primary)
         .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
 }
 
@@ -44,18 +50,18 @@ pub(super) fn hint(text: impl Into<String>) -> Div {
     label(text, 13., MUTED)
 }
 
-fn state_name(state: wb::RunState) -> (&'static str, u32) {
+pub(crate) fn state_name(state: wb::RunState) -> (&'static str, Tone) {
     match state {
         wb::RunState::Working => ("Working", BLUE),
         wb::RunState::Waiting => ("Waiting for a reply", WARN),
         wb::RunState::Stopped => ("Stopped", WARN),
-        wb::RunState::Verified => ("Verified", MINT),
+        wb::RunState::Verified => ("Verified", GOOD),
         wb::RunState::Unverified => ("Not verified", BAD),
     }
 }
 
 /// A split run names who it waits for, and a part at work is not a wait.
-fn standing(run: &wb::RunView) -> (&'static str, u32) {
+fn standing(run: &wb::RunView) -> (&'static str, Tone) {
     match run.ask.as_deref() {
         Some(wb::Ask::Approve { .. }) => ("Waiting for you", WARN),
         Some(wb::Ask::Part { .. }) if run.active && run.state == wb::RunState::Waiting => {
@@ -76,7 +82,7 @@ fn reasons(run: &wb::RunView) -> Option<Stateful<Div>> {
     if whys.is_empty() {
         return None;
     }
-    let mut list = col().gap_1().child(hint("WHY, IN THE SAME ORDER"));
+    let mut list = col().gap_1().child(hint("Why, in the same order"));
     for (i, why) in whys.iter().enumerate() {
         list = list.child(label(format!("{}. {why}", i + 1), 13., MUTED));
     }
@@ -109,7 +115,7 @@ fn portions(
     let mut list = col().gap_1().child(heading(title, 17.)).child(hint(about));
     for (i, p) in run.parts.iter().enumerate() {
         let (name, color) = match p.state {
-            _ if p.done => ("Done", MINT),
+            _ if p.done => ("Done", GOOD),
             _ if !p.left.is_empty() => ("Left out", WARN),
             Some(state) if run.state != wb::RunState::Unverified => match state {
                 wb::RunState::Waiting | wb::RunState::Working => ("In progress", BLUE),
@@ -169,10 +175,10 @@ fn portions(
     list
 }
 
-fn outcome(result: Option<wb::Outcome>, millis: Option<u64>) -> (String, u32) {
+fn outcome(result: Option<wb::Outcome>, millis: Option<u64>) -> (String, Tone) {
     match result {
         None => ("not measured".into(), MUTED),
-        Some(wb::Outcome::Passed) => (format!("passed{}", took(millis)), MINT),
+        Some(wb::Outcome::Passed) => (format!("passed{}", took(millis)), GOOD),
         Some(wb::Outcome::Failed) => (format!("failed{}", took(millis)), BAD),
         Some(other) => (other.code().replace('_', " "), WARN),
     }
@@ -189,7 +195,11 @@ fn expected(before: wb::Before) -> &'static str {
 fn checks(table: &[wb::Row]) -> Div {
     let mut list = col().gap_1();
     for r in table {
-        let (before, before_color) = outcome(r.before, r.before_millis);
+        let (before, mut before_color) = outcome(r.before, r.before_millis);
+        if r.expected_before == wb::Before::Fails && r.before == Some(wb::Outcome::Failed) {
+            // It had to fail first, so this is nothing to worry about.
+            before_color = MUTED;
+        }
         let (after, after_color) = outcome(r.after, r.after_millis);
         list = list.child(
             row()
@@ -323,8 +333,8 @@ impl Panel {
                 )),
             );
         }
-        picker = picker.child(
-            button(
+        picker = picker.child(spacer()).child(
+            quiet(
                 cx,
                 "linking",
                 if self.setup.linking {
@@ -333,12 +343,11 @@ impl Panel {
                     "Link a repository…   Ctrl L"
                 },
                 Tap::Linking,
-                false,
             )
             .aria_keyshortcuts("Control+L"),
         );
         picker = picker.child(
-            button(
+            quiet(
                 cx,
                 "accounts",
                 if self.accounts.open {
@@ -347,11 +356,10 @@ impl Panel {
                     "API accounts…   Ctrl B"
                 },
                 Tap::Accounts,
-                false,
             )
             .aria_keyshortcuts("Control+B"),
         );
-        body = body.child(col().gap_2().child(hint("PROJECT")).child(picker));
+        body = body.child(picker);
         if self.accounts.open {
             body = body.child(self.accounts_card(window, cx));
         }
@@ -404,16 +412,34 @@ impl Panel {
                     ),
             );
         }
+        let focus = self.goal.read(cx).focus.clone();
+        let typing = focus.is_focused(window);
         body = body
             .child(
                 col()
-                    .gap_2()
+                    .gap_3()
                     .child(heading("Describe an improvement", 20.))
+                    .child(
+                        card()
+                            .bg(rgb(Tone::Field))
+                            .border_color(rgb(if typing { Tone::Focus } else { Tone::EdgeStrong }))
+                            .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
+                                window.prevent_default();
+                                focus.focus(window, cx)
+                            })
+                            .p_3()
+                            .gap_3()
+                            .child(self.goal.clone())
+                            .child(
+                                self.team_row(cx).child(spacer()).child(
+                                    primary(cx, "begin", "Start   Ctrl Enter", Tap::Begin)
+                                        .aria_keyshortcuts("Control+Enter"),
+                                ),
+                            ),
+                    )
                     .child(hint(
                         "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your files are only read.",
                     ))
-                    .child(views::field(&self.goal, window, cx))
-                    .child(self.team_row(cx))
                     .children(self.advice_row(cx))
                     .child(self.plan_card(cx))
                     .child(
@@ -421,11 +447,7 @@ impl Panel {
                             .flex_wrap()
                             .gap_2()
                             .child(
-                                button(cx, "begin", "Start   Ctrl Enter", Tap::Begin, true)
-                                    .aria_keyshortcuts("Control+Enter"),
-                            )
-                            .child(
-                                button(
+                                quiet(
                                     cx,
                                     "enqueue",
                                     if self.plan.every().is_some() {
@@ -434,12 +456,11 @@ impl Panel {
                                         "Add to queue   Ctrl Shift Enter"
                                     },
                                     Tap::Enqueue,
-                                    false,
                                 )
                                 .aria_keyshortcuts("Control+Shift+Enter"),
                             )
                             .child(
-                                button(
+                                quiet(
                                     cx,
                                     "queue",
                                     if self.lines.open {
@@ -448,11 +469,10 @@ impl Panel {
                                         "Queue   Ctrl J"
                                     },
                                     Tap::Lines,
-                                    false,
                                 )
                                 .aria_keyshortcuts("Control+J"),
                             )
-                            .child(button(
+                            .child(quiet(
                                 cx,
                                 "advanced",
                                 if self.advanced {
@@ -461,7 +481,6 @@ impl Panel {
                                     "Recorded replies   Ctrl E"
                                 },
                                 Tap::Advanced,
-                                false,
                             )),
                     ),
             );
@@ -476,9 +495,10 @@ impl Panel {
                     .child(views::field(&self.file, window, cx)),
             );
         }
-        let mut list = col().gap_2().child(
+        let mut list = col().child(
             row()
-                .child(heading("Runs", 17.))
+                .pb_2()
+                .child(caption("Runs"))
                 .child(spacer())
                 .child(hint("Ctrl 1–9 to open")),
         );
@@ -493,13 +513,12 @@ impl Panel {
                 wb::Stage::ALL.len(),
                 r.stage.doing()
             );
-            list = list.child(
-                button(
+            list = list.child(separator()).child(
+                quiet(
                     cx,
                     gpui::SharedString::from(format!("run-{i}")),
                     "",
                     Tap::Open(i),
-                    false,
                 )
                 .aria_label(format!(
                     "Open run {}. {}. {name}. {at}.{}",
@@ -513,18 +532,19 @@ impl Panel {
                 ))
                 .aria_keyshortcuts(format!("Control+{}", i + 1))
                 .gap_3()
-                .py_3()
-                .child(tag(format!("{:02}", i + 1), MINT))
+                .py_2()
+                .w_full()
+                .font_weight(FontWeight::NORMAL)
+                .child(dot(color))
                 .child(
                     col()
-                        .gap_1()
                         .min_w_0()
                         .flex_1()
-                        .child(heading(&r.goal, 15.).truncate())
+                        .child(heading(&r.goal, 14.).truncate())
                         .child(hint(at).truncate()),
                 )
                 .when(r.simulated, |b| b.child(tag("Simulated", MUTED)))
-                .child(label(name, 13., color)),
+                .child(label(name, 13., MUTED)),
             );
         }
         body.child(list)
@@ -544,11 +564,10 @@ impl Panel {
                 run.stage.doing()
             ))
             .gap_1();
-        let finished = matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified);
         for i in 1..=wb::Stage::ALL.len() {
-            bar = bar.child(div().h(px(6.)).flex_1().rounded_sm().bg(rgb(
-                if i < at || (i == at && finished) {
-                    MINT
+            bar = bar.child(div().h(px(4.)).flex_1().rounded(theme::corner(0.6)).bg(rgb(
+                if i < at || (i == at && run.state == wb::RunState::Verified) {
+                    ACCENT
                 } else if i == at {
                     color
                 } else {
@@ -603,7 +622,7 @@ impl Panel {
         }
         if driving || run.active {
             let lines = progress(driving, &self.doing, self.checking.as_ref(), run.stage);
-            let mut now = card().p_3().gap_1().child(hint("WHAT FORMATION IS DOING"));
+            let mut now = card().p_3().gap_1().child(hint("What Formation is doing"));
             for line in &lines {
                 now = now.child(label(line, 14., INK));
             }
@@ -660,12 +679,11 @@ impl Panel {
                     ))
                     .child(
                         row().child(
-                            button(
+                            primary(
                                 cx,
                                 "confirm-leave",
                                 format!("Leave out {which}   Ctrl Shift X"),
                                 Tap::ConfirmLeave,
-                                true,
                             )
                             .aria_keyshortcuts("Control+Shift+X"),
                         ),
@@ -852,11 +870,44 @@ impl Panel {
                         row()
                             .flex_wrap()
                             .child(tag(format!("git merge {}", there.branch), INK))
-                            .child(button(cx, "copy-merge", "Copy", Tap::CopyMerge, false)),
+                            .child(button(cx, "copy-merge", "Copy", Tap::CopyMerge, false))
+                            .when(offer.undeliver && !self.delivering, |r| {
+                                r.child(
+                                    quiet(cx, "undeliver", "Take it back…   Ctrl P", Tap::Deliver)
+                                        .aria_keyshortcuts("Control+P"),
+                                )
+                            }),
                     ),
                 "runs-delivered",
                 said.clone(),
             ));
+            if offer.undeliver && self.delivering {
+                let said = format!(
+                    "Remove branch {}? This works only while it is exactly as Formation made it and no worktree is on it. The verified change stays here, so you can add it again. Esc cancels.",
+                    there.branch
+                );
+                body = body.child(
+                    col()
+                        .gap_2()
+                        .child(spoken(
+                            div().child(label(&said, 14., WARN)),
+                            "runs-undeliver-warning",
+                            said.clone(),
+                        ))
+                        .child(
+                            row().child(
+                                button(
+                                    cx,
+                                    "confirm-undeliver",
+                                    "Remove the branch   Ctrl Shift P",
+                                    Tap::ConfirmDeliver,
+                                    false,
+                                )
+                                .aria_keyshortcuts("Control+Shift+P"),
+                            ),
+                        ),
+                );
+            }
         } else if offer.deliver {
             let ask = if self.delivering {
                 let said = format!(
@@ -879,12 +930,11 @@ impl Panel {
                     ))
                     .child(
                         row().child(
-                            button(
+                            primary(
                                 cx,
                                 "confirm-deliver",
                                 "Add the branch   Ctrl Shift P",
                                 Tap::ConfirmDeliver,
-                                true,
                             )
                             .aria_keyshortcuts("Control+Shift+P"),
                         ),
@@ -892,14 +942,8 @@ impl Panel {
             } else {
                 col().child(
                     row().child(
-                        button(
-                            cx,
-                            "deliver",
-                            "Put it on a branch…   Ctrl P",
-                            Tap::Deliver,
-                            true,
-                        )
-                        .aria_keyshortcuts("Control+P"),
+                        primary(cx, "deliver", "Put it on a branch…   Ctrl P", Tap::Deliver)
+                            .aria_keyshortcuts("Control+P"),
                     ),
                 )
             };
@@ -915,7 +959,7 @@ impl Panel {
         }
         if offer.resume {
             controls = controls.child(
-                button(cx, "resume", "Resume   Ctrl R", Tap::Resume, true)
+                primary(cx, "resume", "Resume   Ctrl R", Tap::Resume)
                     .aria_keyshortcuts("Control+R"),
             );
         }
@@ -1003,7 +1047,7 @@ impl Panel {
             "Write the parts that are left, one on each line. Parts that are done stay as they are."
         };
         let mut controls = row().flex_wrap().gap_2().child(
-            button(
+            primary(
                 cx,
                 "start-parts",
                 if shift {
@@ -1012,7 +1056,6 @@ impl Panel {
                     "Start these parts   Ctrl Shift S"
                 },
                 Tap::StartParts,
-                true,
             )
             .aria_keyshortcuts("Control+Shift+S"),
         );
@@ -1081,7 +1124,7 @@ impl Panel {
                     wb::Standing::Refused => ("refused", WARN),
                     wb::Standing::Failed => ("failed its checks", BAD),
                     wb::Standing::Rejected => ("rejected in review", BAD),
-                    wb::Standing::Verified => ("verified", MINT),
+                    wb::Standing::Verified => ("verified", GOOD),
                 };
                 let title = format!("Attempt {} by {}: {standing}", a.attempt, a.by);
                 let why = format!("{}. {}", a.summary.trim_end_matches('.'), a.reason);
@@ -1188,13 +1231,13 @@ impl Panel {
             );
             let mut text = col()
                 .p_3()
-                .rounded_md()
+                .rounded(theme::corner(1.))
                 .bg(rgb(PANEL))
-                .font_family("Noto Sans Mono")
+                .font_family(theme::mono())
                 .overflow_x_hidden();
             for line in bundle.patch.lines().take(PATCH_LINES) {
                 let color = match line.as_bytes().first() {
-                    Some(b'+') if !line.starts_with("+++") => MINT,
+                    Some(b'+') if !line.starts_with("+++") => GOOD,
                     Some(b'-') if !line.starts_with("---") => BAD,
                     Some(b'@') => BLUE,
                     _ => MUTED,
@@ -1235,23 +1278,23 @@ impl Panel {
     }
 }
 
+impl Panel {
+    /// What this page adds to the bar above it.
+    pub(crate) fn bar(&self, bar: Div, cx: &Context<Self>) -> Div {
+        let quiet = |id: &'static str, text: &str, tap: Tap| {
+            control(row().id(id), text, Look::Quiet)
+                .on_click(cx.listener(move |this, _, w, cx| this.act(tap, w, cx)))
+        };
+        bar.when(self.run.is_some(), |bar| {
+            bar.child(quiet("back", "All runs   Esc", Tap::Back))
+        })
+        .child(quiet("refresh", "Refresh   F5", Tap::Refresh))
+    }
+}
+
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let small = window.viewport_size().width < px(600.);
-        let mut top = row()
-            .flex_wrap()
-            .flex_shrink_0()
-            .gap_2()
-            .p_3()
-            .border_b_1()
-            .border_color(rgb(EDGE))
-            .child(label("Formation", 15., MINT).font_weight(FontWeight::SEMIBOLD))
-            .child(heading("Development runs", 16.))
-            .child(spacer());
-        if self.run.is_some() {
-            top = top.child(button(cx, "back", "All runs   Esc", Tap::Back, false));
-        }
-        top = top.child(button(cx, "refresh", "Refresh   F5", Tap::Refresh, false));
         let body = match &self.run {
             Some(run) => self.opened(run, window, cx),
             None => self.home(window, cx),
@@ -1260,13 +1303,12 @@ impl Render for Panel {
             .size_full()
             .bg(rgb(BG))
             .text_color(rgb(INK))
-            .font_family("Noto Sans")
+            .font_family(theme::sans())
             .id("development-runs")
-            .role(Role::Application)
+            .role(Role::Group)
             .aria_label("Formation development runs")
             .track_focus(&self.root)
             .on_key_down(cx.listener(Self::key))
-            .child(top)
             .child(
                 col()
                     .id("runs-scroll")
@@ -1291,8 +1333,6 @@ impl Render for Panel {
                     .p_3()
                     .border_t_1()
                     .border_color(rgb(EDGE))
-                    .bg(rgb(PANEL))
-                    .child(tag("Local", MINT))
                     .child(hint(format!(
                         "Private copy   ·   Checks run with no network   ·   {}",
                         match self.run.as_ref().map_or(0, |r| r.consults) {

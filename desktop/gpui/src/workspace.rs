@@ -22,7 +22,6 @@ pub struct Model {
     pub id: String,
     pub name: String,
     pub access: String,
-    pub color: String,
 }
 #[derive(Deserialize)]
 pub struct Skill {
