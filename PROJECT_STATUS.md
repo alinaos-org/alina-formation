@@ -15,7 +15,7 @@ Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code o
 
 RESULTS
 
-**Not done.** No second computer was used. The other side was a throwaway SSH server on this one, with a home of its own. Copying tools into another computer's Nix store was only checked where nothing was missing. No model answered from another computer. The window has no control for any of this. Nothing here was tried by voice or with glasses.
+**Not done.** No second computer was used. The other side was a throwaway SSH server on this one, with a home of its own. Copying tools into another computer's Nix store was only checked where nothing was missing. No model answered from another computer. The window has no control for any of this, and the `formation` command does not cover it. Nothing here was tried by voice or with glasses.
 
 ## A designed window, with a choice of appearance · 2026-12-27
 
