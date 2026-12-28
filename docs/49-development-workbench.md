@@ -194,6 +194,8 @@ No model answers by itself. A run started with only a goal waits. Press Ctrl G t
 
 ## Use it without a display
 
+The `formation` command does every step in a terminal, also over SSH. [Getting started](50-getting-started.md#in-a-terminal) shows how, and [ADR 091](adr/091-command-line.md) records its design. It sends the requests below, which other programs can use directly.
+
 Every request is one JSON line to `formation-local --workbench` and every answer carries a `say` sentence with no paths or source text. Nothing needs a window or a keystroke. A run sends one `stage` line at each transition while it works.
 
 ```json
@@ -225,6 +227,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `allow` | Raise the most requests an open run may make. Needs `confirmed` |
 | `leave_out` | Take improvements out of a finished shift by number, and check the others again. Needs `confirmed` |
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
+| `undeliver` | Remove that branch while it is still as Formation made it and no worktree is on it. The change is kept. Needs `confirmed` |
 | `ready` | Say what is set up and what a run still needs |
 | `adopt` | Create a project named after a folder and link it |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
@@ -541,6 +544,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
+| [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
@@ -559,6 +563,7 @@ The replies are simulated. Everything Formation measured is live. The record sta
 ## Implementation references
 
 * Contract: [`local/workbench.rs`](../local/workbench.rs)
+* Command line: [`cli/src`](../cli/src/main.rs)
 * Ledger and dispatch: [`local/src/workbench.rs`](../local/src/workbench.rs)
 * Private copies: [`space.rs`](../local/src/workbench/space.rs) with sandboxed Git in [`gitbox.rs`](../local/src/workbench/gitbox.rs)
 * Checks: [`runner.rs`](../local/src/workbench/runner.rs)
