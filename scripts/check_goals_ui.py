@@ -11,7 +11,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_develop_ui import ready
 from check_goals import BOOK, GOAL, save
 from check_native import Walkthrough
@@ -55,7 +56,7 @@ def test(home, seat, log):
     with process([*HOSTS["gpui"], "--goals"], env, log) as proc:
         p = Walkthrough(env, "gpui", proc)
         try:
-            ready(p)
+            ready(p, "Save & use")
             p.shortcut("n")
             sleep(0.35)
             p.type_text("Make the log parser faster")
@@ -170,7 +171,7 @@ def demo(home, seat, log, measured=False, feedback=False):
     env = seat | {"TMPDIR": str(scratch), "XDG_DATA_HOME": str(home / "untouched")}
     with process(cmd, env, log) as proc:
         p = Walkthrough(env, "gpui", proc)
-        ready(p)
+        ready(p, "Save & use")
         roots = list(scratch.glob("formation-example-*/DATA/formation"))
         assert len(roots) == 1 and counts(roots[0]) == [0] * 3
         with sqlite3.connect(roots[0] / "chats.sqlite3") as con:

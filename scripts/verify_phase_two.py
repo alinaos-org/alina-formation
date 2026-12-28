@@ -17,7 +17,7 @@ GROUPS = {
         choices archive windows scores breakdown learning local_history replay
         route_notes score_load cleanup support shared_sources reports details
         pilot pilot_chat analysis schedule serial stalls bursts live consensus synthesis blind develop develop_migration develop_compare source_browser patch manual role_review goals monitorless controls tasks decision_handoff suggestions reply_passages developer_case patch_boundary workbench""",
-    "desktop": """subscription_pair_ui scheduler_ui history_ui route_ui
+    "desktop": """subscription_pair_ui look_ui scheduler_ui history_ui route_ui
         followup_ui preferences_ui snapshot_ui worker_exit_ui windows_ui
         priorities_ui passages_ui mixed_ui scores_ui breakdown_ui local_history_ui
         replay_ui cleanup_ui demo_ui shared_sources_ui reports_ui details_ui
@@ -33,11 +33,9 @@ PARTS = {"controls_runs": ("controls", "--runs")}
 
 
 def run(name, group, text_only=False):
-    python = (
-        ROOT
-        / ("result-a11y" if group == "accessibility" or name in ("runs_ui", "parts_ui", "shift_ui", "start_ui") else "result-tools")
-        / "bin/python3"
-    )
+    # Window checks press and read controls through the accessibility bus.
+    window = name.endswith("_ui") or name in ("native", "isolation", "mac_lab") or group == "accessibility"
+    python = ROOT / ("result-a11y" if window else "result-tools") / "bin/python3"
     script, *part = PARTS.get(name, (name,))
     test = ROOT / f"scripts/check_{script}.py"
     with tempfile.TemporaryDirectory(prefix="formation-test-") as empty:

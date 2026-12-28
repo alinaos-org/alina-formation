@@ -55,7 +55,7 @@ impl Desktop {
         for (i, (item, p)) in g.preview.items.iter().zip(choices).enumerate() {
             view = view.child(
                 row()
-                    .child(tag(LABELS[i], MINT))
+                    .child(tag(LABELS[i], MUTED))
                     .child(
                         label(
                             &item.source.model.name,
@@ -113,7 +113,7 @@ impl Desktop {
                 .border_1()
                 .border_color(rgb(EDGE))
                 .py_3()
-                .child(tag(key, MINT))
+                .child(tag(key, MUTED))
                 .child(
                     col()
                         .gap_1()
@@ -136,7 +136,7 @@ impl Desktop {
         let pages = section.ranges.len();
         let active = &d.team.members[s.role];
         let mut body=col().gap_3()
-            .child(row().flex_wrap().child(heading("Select reply passages",23.)).child(spacer()).child(tag("Local selection",MINT)))
+            .child(row().flex_wrap().child(heading("Select reply passages",23.)).child(spacer()).child(tag("Local selection",MUTED)))
             .child(label("Keep one exact passage from each reply. The reviewer sees the letters and warnings. Original prompts and tool names stay here unless quoted.",14.,INK))
             .child(choices)
             .child(row().flex_wrap()
@@ -145,7 +145,7 @@ impl Desktop {
                 .when(s.preview.items.iter().any(|x|x.source.origin==Origin::Manual),|r|r.child(tag("Includes a pasted reply",WARM)))
                 .child(spacer()).child(small(format!("{} bytes of excerpts",s.bytes(cx)))))
             .child(card().gap_3().p_4()
-                .child(row().flex_wrap().child(tag(LABELS[index],MINT))
+                .child(row().flex_wrap().child(tag(LABELS[index],MUTED))
                     .child(heading(&item.role,16.)).child(hint(&item.source.model.name))
                     .child(spacer()).child(if item.source.origin==Origin::Manual {label("Unverified",13.,WARM)} else {small("Saved client reply")}))
                 .child(hint(&item.objective))

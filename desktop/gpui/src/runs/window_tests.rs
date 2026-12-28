@@ -339,3 +339,51 @@ fn closing_a_run_forgets_what_was_marked_in_it(cx: &mut TestAppContext) {
         assert!(!panel.lines.open);
     });
 }
+
+#[gpui::test]
+fn a_new_owner_can_type_the_folder_at_once(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, window, cx| panel.describe("Keep twenty results", window, cx));
+    // The projects are read only after the owner arrived.
+    desk.with(|panel, _, cx| {
+        let none = wb::View::Projects {
+            projects: vec![],
+            unlinked: vec![],
+        };
+        panel.shown("No project is linked yet.".into(), none, Then::Hush, cx);
+        let message = "Create a project first.".into();
+        panel.heard(wb::Event::Error { message }, false, Then::Hush, cx);
+    });
+    desk.tick();
+    assert_eq!(desk.status(), "No project is linked yet.");
+    assert_eq!(desk.goal(), "Keep twenty results");
+    desk.with(|panel, window, cx| {
+        assert!(panel.setup.root.read(cx).focus.is_focused(window));
+    });
+}
+
+#[gpui::test]
+fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppContext) {
+    let undoes = |action: &wb::Action| matches!(action, wb::Action::Undeliver { .. });
+    let mut desk = Desk::new(cx);
+    let mut placed = run(A, wb::RunState::Verified);
+    placed.delivered = Some(wb::Delivered {
+        branch: "formation/x".into(),
+        commit: String::new(),
+        at: 0,
+    });
+    desk.open(placed);
+    desk.keys("ctrl-shift-p");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| undoes(a))));
+    desk.keys("ctrl-p");
+    desk.keys("escape");
+    desk.keys("ctrl-shift-p");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| undoes(a))));
+    desk.keys("ctrl-p");
+    desk.keys("ctrl-shift-p");
+    let sent = desk.take(undoes);
+    assert!(matches!(
+        sent.action,
+        wb::Action::Undeliver { run, confirmed: true } if run == A
+    ));
+}

@@ -17,7 +17,7 @@ def exercise(home, log, server):
     with desktop(home, log) as p:
         p.shortcut("r")
         sleep(0.45)
-        p.click(510, 322)
+        p.tap("example:latest")
         p.type_text("Summarize")
         before = len(server.seen)
         p.shortcut("u")
@@ -31,7 +31,7 @@ def exercise(home, log, server):
         sleep(0.4)
         p.capture("text-result")
         source.unlink()
-        p.click(1080, 196)
+        p.tap("Retry in branch")
         sleep(0.5)
         p.capture("text-retry")
         assert states(database) == ["complete"] * 2

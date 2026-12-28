@@ -15,6 +15,7 @@ from bench import HOSTS, ROOT
 from check_local import WORKER
 from check_local_ui import OUT, desktop
 from check_score_load import seed
+from check_scores_ui import score_bar
 
 
 def worker():
@@ -64,10 +65,10 @@ def exercise(home, log):
     with patch.dict(HOSTS, gpui=[startup]), desktop(home, log) as p:
 
         def library():
-            return p.pixels("1030,210 185x48").count(bytes.fromhex("80e0c7")) > 600
+            return p.shows("Compare two") and p.shows("Live compare")
 
         def scores():
-            return p.pixels("270,374 518x126").count(bytes.fromhex("80e0c7")) > 600
+            return p.shows("Model performance", role="panel") and score_bar(p, "Codex")
 
         p.until(library, "library before delayed reply")
         for mode in ("open", "closed", "failed", "hung", "recovered"):

@@ -14,23 +14,26 @@ from check_scheduler import counts
 
 
 def check_widths(p):
-    # Each splitter has a 3-pixel grey grip. Measure it on the 1440x960 seat.
+    first = "Resize columns 1 and 2"
+
     def first_grip():
-        line = p.pixels("485,360 150x1")
-        return 485 + line.index(bytes.fromhex("596775")) // 3 + 1
+        return p.point(p.find(first))[0]
 
     original = first_grip()
-    assert abs(original - 541) <= 1
+    widths = [p.find(f"Column {letter}.").w for letter in "ABCD"]
+    assert max(widths) - min(widths) <= 2, widths
+    assert p.ink(p.region(first), 40) > 60, "the grip must be visible"
     p.press("F6")
     p.press("Right")
     p.capture("comparison-keyboard")
     assert abs(first_grip() - original - 32) <= 1
     p.press("Home")
     assert first_grip() == original
-    p.call("formation-test-pointer", "resize")
+    x, y = p.point(p.find(first))
+    p.drag(x, y, x + 51, y)
     p.capture("comparison-drag")
     assert abs(first_grip() - original - 51) <= 1
-    p.click(1360, 253)
+    p.tap("Equal widths")
     assert first_grip() == original
     p.call("swaymsg", "output", "HEADLESS-1", "mode", "830x940")
     sleep(0.4)
@@ -46,24 +49,24 @@ def exercise(home, log, server):
     env, path, h = check_consensus.setup(home)
     before = len(server.seen)
     with patch.dict(os.environ, PATH=env["PATH"]), desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.6)
         p.capture("follow-compare")
         check_widths(p)
         (path.parent / "codex/credits").touch()
-        p.click(1235, 161)
+        p.tap("Check usage")
         sleep(0.75)
         p.capture("follow-credits")
         assert counts(path.parent) == [1, 1, 1]
-        p.click(970, 729)
+        p.tap("Follow up with Claude Code only")
         sleep(0.4)
         p.type_text("Earlier draft")
-        p.click(1362, 925)
+        p.tap("Review send to Claude Code only")
         sleep(0.3)
-        p.click(470, 837)
+        p.tap("Follow up with Claude Code only", role="entry")
         p.shortcut("a")
         p.type_text("What should I document before the pilot?")
-        p.click(1362, 925)
+        p.tap("Review send to Claude Code only")
         sleep(0.35)
         # Switching to a local draft and back must revoke the remote approval.
         p.shortcut("1", "alt")
@@ -71,20 +74,20 @@ def exercise(home, log, server):
         p.shortcut("3", "alt")
         sleep(0.25)
         p.capture("comparison-drafts")
-        p.click(1362, 925)
+        p.tap("Review send to Claude Code only")
         sleep(0.45)
         p.capture("follow-confirm")
         assert counts(path.parent) == [1, 1, 1]
-        p.click(1362, 925)
+        p.tap("Confirm & send to Claude Code only")
         p.until(lambda: states(path) == ["complete"] * 5, "one private Claude reply")
         sleep(0.5)
         p.capture("follow-claude")
         assert counts(path.parent) == [1, 2, 1] and len(server.seen) == before
         p.press("Escape")
         sleep(0.45)
-        p.click(390, 729)
+        p.tap("Resume draft with Ollama only")
         sleep(0.4)
-        p.click(1362, 925)
+        p.tap("Send locally to Ollama only")
         p.until(lambda: states(path) == ["complete"] * 6, "one private local reply")
         sleep(0.4)
         p.capture("follow-local")
@@ -98,21 +101,32 @@ def exercise(home, log, server):
         p.press("Escape")
         sleep(0.4)
         p.capture("comparison-private-hidden")
-        region = "270,713 210x32"
-        hidden = p.pixels(region)
-        p.click(1050, 254)
+
+        def private():
+            """The part of the first column that private exchanges are shown in."""
+            above, below = (
+                p.find(name) for name in ("Copy Ollama answer", "Mark Useful rating for Ollama")
+            )
+            x, y, w, h = p.place(below)
+            top = p.place(above)[1] + p.place(above)[3]
+            strip = f"{round(x)},{round(top)} 210x{round(y - top)}"
+            return round(y - top), p.ink(strip)
+
+        hidden = private()
+        p.tap("Show follow-ups")
         sleep(0.3)
         p.capture("comparison-private")
-        assert p.pixels(region) != hidden
-        p.click(1050, 254)
+        tall, drawn = private()
+        assert tall > hidden[0] + 60 and drawn > hidden[1] + 200, (tall, drawn, hidden)
+        p.tap("Hide follow-ups")
         sleep(0.25)
-        assert p.pixels(region) == hidden
+        assert private()[0] == hidden[0]
         assert counts(path.parent) == [1, 2, 1]
     with desktop(home, log) as p:
-        p.click(103, 515)
+        p.tap("Live · Should we release the offline editor on Friday?")
         sleep(0.55)
         p.capture("follow-reopened")
-        p.click(970, 729)
+        p.tap("Follow-ups · 1 with Claude Code only")
         sleep(0.4)
         p.capture("follow-history")
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "570x940")

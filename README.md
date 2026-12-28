@@ -4,7 +4,7 @@
 
 Formation is a desktop app for Linux that improves software with AI models you already have. One model writes the change, another reviews it, and your own tests run in a sandbox with no network. You read the result and decide. It is free software, it keeps your data on your computer, and there is no Formation account.
 
-![Formation on Linux, with a new developer task](docs/previews/native-develop-start.png)
+![Home, with a field for the next improvement and the open runs](docs/previews/native-home.png)
 
 > **Developer preview.** Formats and options still change between versions. No release has been published yet. Until one is, [build the download yourself](docs/51-install.md#build-the-download) or use Nix.
 
@@ -54,6 +54,7 @@ The same steps work in a terminal, also over SSH: `formation setup`, `formation 
 * **Compare models.** Ask Claude Code, Codex, Gemini and local Ollama models the same question and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live).
 * **Work without a screen.** Every step runs headless, and a private voice or glasses session can [read, stop and resume runs](docs/48-project-controls.md). Working [without a monitor](docs/47-monitorless-computing.md) is where Formation is heading. Physical glasses have not been tested yet.
 * **Use a stronger computer.** Checks and whole runs can use [another Linux computer of yours over SSH](docs/49-development-workbench.md#run-on-another-computer). This is headless for now and not yet tried between two computers.
+* **Make it yours.** Choose from 22 light and dark themes or set your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks).
 * **Stay in control of cost.** Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits).
 
 ## Learn more

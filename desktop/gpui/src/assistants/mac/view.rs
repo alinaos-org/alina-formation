@@ -3,7 +3,7 @@ use crate::environment::Outcome;
 use Control::*;
 use Phase::{Cancelled, Issued, Linked, Prepared, Reconciled, StopRequested, Transferred};
 
-const AMBER: u32 = 0xffc488;
+const AMBER: Tone = Tone::Warn;
 
 fn stage(run: Option<&Run>) -> (&'static str, &'static str, usize) {
     match run.map(|r| r.phase) {
@@ -146,12 +146,7 @@ impl Desktop {
     pub(crate) fn mac_page(&self, window: &Window, cx: &Context<Self>) -> Div {
         let a = &self.assistants;
         let l = &a.lab;
-        let available = window.viewport_size().width
-            - if self.show_sidebar(window) {
-                px(232.)
-            } else {
-                px(0.)
-            };
+        let available = window.viewport_size().width - self.side(window);
         let wide = available >= px(890.);
         let button =
             |id: &str, title: &str, cmd: Control| self.button(cx, id, title, false, action(cmd));
@@ -169,7 +164,7 @@ impl Desktop {
         {
             // A later phase never implies that every earlier action succeeded.
             let active = i == index.min(3);
-            let color = if active { MINT } else { MUTED };
+            let color = if active { ACCENT } else { MUTED };
             let number = (i + 1).to_string();
             let name = if index == 4 && active {
                 "Closed"
@@ -178,10 +173,10 @@ impl Desktop {
             };
             progress = progress.child(
                 row()
-                    .rounded_md()
+                    .rounded(theme::corner(1.))
                     .px_3()
                     .py_2()
-                    .when(active, |d| d.bg(rgb(GREEN)))
+                    .when(active, |d| d.bg(rgb(ACCENT_SOFT)))
                     .child(heading(number, 13.).text_color(rgb(color)))
                     .child(label(name, 13., color)),
             );
@@ -224,7 +219,7 @@ impl Desktop {
                     .role(Role::Group)
                     .aria_keyshortcuts("F6")
                     .aria_label(speech)
-                    .focus_visible(|d| d.bg(rgb(GREEN))),
+                    .focus_visible(crate::ui::reading),
             );
         if let Some((_, body, confirm)) = modal {
             work = work
@@ -232,7 +227,7 @@ impl Desktop {
                 .when_some(preview, |d, text| {
                     d.child(
                         col()
-                            .rounded_md()
+                            .rounded(theme::corner(1.))
                             .bg(rgb(BG))
                             .p_3()
                             .child(label(text, 13., INK).min_w_0().w_full()),
@@ -286,7 +281,7 @@ impl Desktop {
             .min_w_0()
             .when(wide, |d| d.w(px(315.)).flex_shrink_0())
             .when(!wide, |d| d.w_full())
-            .child(label("SWIFTUI SAMPLE", 11., MINT).font_weight(FontWeight::SEMIBOLD))
+            .child(label("SwiftUI sample", 11., ACCENT).font_weight(FontWeight::SEMIBOLD))
             .child(
                 row()
                     .child(
@@ -296,9 +291,9 @@ impl Desktop {
                             .w(px(31.))
                             .h(px(42.))
                             .border_2()
-                            .border_color(rgb(MINT))
-                            .rounded_md()
-                            .child(heading("✓", 17.).text_color(rgb(MINT))),
+                            .border_color(rgb(ACCENT))
+                            .rounded(theme::corner(1.))
+                            .child(heading("✓", 17.).text_color(rgb(ACCENT))),
                     )
                     .child(col().child(heading("Pocket Check", 18.)).child(label(
                         "iPhone Simulator  ·  iOS 17+",
@@ -392,7 +387,7 @@ impl Desktop {
                         ),
                         Some(true) => (
                             "File hashes and test count match the receipt. Origin remains unverified.",
-                            MINT,
+                            ACCENT,
                         ),
                         Some(false) => (
                             "Files missing, unsafe or inconsistent with the receipt.",
@@ -437,7 +432,7 @@ impl Desktop {
         {
             summary = summary
                 .child(separator())
-                .child(label("RECENT TRIALS", 11., MUTED));
+                .child(label("Recent trials", 11., MUTED));
             for r in &data.past {
                 summary = summary.child(
                     row()
@@ -453,8 +448,8 @@ impl Desktop {
             .child(row().flex_wrap().child(heading("Mac lab",26.).id(&a.directory).track_focus(&a.directory)
                 .role(Role::Group).aria_keyshortcuts("F6")
                 .aria_label("Mac lab. Grok Build, attended macOS development. F6 moves to the current step.")
-                .focus_visible(|d|d.bg(rgb(GREEN))))
-                .child(tag("Grok Build",MINT)).child(tag("macOS beta",MUTED))
+                .focus_visible(crate::ui::reading))
+                .child(tag("Grok Build",MUTED)).child(tag("macOS beta",MUTED))
                 .child(spacer()).child(button("mac-exit","Back to assistants",Exit)))
             .child(progress)
             .child(section.w_full().gap_5().child(work).child(summary))
@@ -481,7 +476,7 @@ impl Desktop {
             };
             panel = panel.child(
                 col()
-                    .rounded_md()
+                    .rounded(theme::corner(1.))
                     .p_3()
                     .gap_2()
                     .bg(rgb(BG))
@@ -546,7 +541,7 @@ impl Desktop {
                             .px_2()
                             .py_1()
                             .child(
-                                label(*item, 13., if l.checked[i] { MINT } else { INK })
+                                label(*item, 13., if l.checked[i] { ACCENT } else { INK })
                                     .flex_1()
                                     .min_w_0(),
                             ),

@@ -7,7 +7,7 @@ impl Desktop {
         let page = r.page + 1;
         let pages = r.total.div_ceil(PER_PAGE).max(1);
         let mut list=col().gap_3()
-            .child(row().flex_wrap().child(heading("Project decisions",23.)).child(spacer()).child(tag(format!("{} found",r.total),MINT)))
+            .child(row().flex_wrap().child(heading("Project decisions",23.)).child(spacer()).child(tag(format!("{} found",r.total),MUTED)))
             .child(hint("Choose a record to inspect its conclusion and dissent. Opening a record keeps your current task intact."))
             .child(self.dev_input("Find a decision",&r.query,window,cx))
             .child(row().flex_wrap()
@@ -45,7 +45,7 @@ impl Desktop {
                 .border_1()
                 .border_color(rgb(EDGE))
                 .py_3()
-                .child(tag(format!("{:02}", i + 1), MINT))
+                .child(tag((i + 1).to_string(), MUTED))
                 .child(heading(&info.title, 15.).flex_1().min_w_0().truncate())
                 .child(label(
                     status,
@@ -64,7 +64,7 @@ impl Desktop {
             return col();
         };
         let mut body=col().gap_4()
-            .child(row().flex_wrap().child(heading("Use a saved decision",23.)).child(spacer()).child(tag("Local selection",MINT)))
+            .child(row().flex_wrap().child(heading("Use a saved decision",23.)).child(spacer()).child(tag("Local selection",MUTED)))
             .child(card().gap_2().p_4()
                 .child(heading(&s.info.title,17.))
                 .child(hint(format!("Revision {}   ·   {}   ·   Title and citations stay here",s.info.key.revision,
