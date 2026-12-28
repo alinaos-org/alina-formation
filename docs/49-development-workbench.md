@@ -220,6 +220,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `set_aside`, `stop_checks` | Try the granted tests on the untouched code and propose the grant without those that already fail. Stop such a trial |
 | `accounts`, `save_account` | Read or set an API account, its key file and its monthly ceiling |
 | `scorecard` | Compare how clients and models did in earlier runs |
+| `choices` | List the models each route offers, and whom an automatic choice would ask now and why. Asks no model. With `refresh`, first ask the allowed routes for their lists |
 | `enqueue`, `queue`, `dequeue`, `set_queue` | Add, read and remove queued runs, pause them or change how many run at once |
 | `work_queue`, `stop_queue` | Work through the queue, or stop it and what it started |
 | `halt`, `resume` | Stop a run at the next safe point, or continue one that stopped or lost its worker |
@@ -443,7 +444,30 @@ Formation reserves the most a request could cost before it leaves, and refuses o
 
 ## Let results suggest a model
 
-`scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it, and it says when the suggested route is paid. It needs finished runs in your own library before it can suggest anything.
+`scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it to a route you named, and it says when the suggested route is paid. It needs finished runs in your own library before it can suggest anything.
+
+## Let Formation choose the model
+
+`formation improve --answers auto "GOAL"` lets Formation pick a model for each request. Headless, give `auto` as the advisor, the reviewer or both. It works for single runs, split goals, shifts, queued and repeated work. [ADR 092](adr/092-automatic-model-choice.md) records the rules.
+
+```json
+{"v": 1, "action": {"action": "consult", "run": "RUN", "step": 1, "rounds": 8,
+  "advisor": {"client": "auto"}, "reviewer": {"client": "auto"}}}
+```
+
+It takes the lightest model that fits the request. Finding files and reviewing need less than writing criteria or a change. A large request, or an earlier reply that was no use, asks for a stronger model. Your project's own results can raise or lower a model after eight runs. Among models that fit, it spares a plan that is at least 80 percent used, prefers what a subscription includes, and prefers a reviewer from another company. The journal and the evidence give the reason for every choice.
+
+**It never spends money unless you name the paid route.** Set the bounds when a run begins, in its `policy`:
+
+| Policy | Meaning |
+|---|---|
+| no `choosing` | Any subscription client that is signed in. No API account |
+| `"choosing": {"among": ["claude", "anthropic_api"]}` | Only these routes. The Anthropic API may be billed, under your ceilings, and only when no included model will do |
+| `"choosing": {"fixed": [{"request": "change", "advisor": {"client": "claude", "model": "claude-opus-5-6"}}]}` | This exact model for that request, and nothing in its place |
+
+If a client refuses before anything was sent, for example because it is signed out, another allowed route is asked, and that counts as one more request. A request that did leave is never moved. If nobody is left, the run waits and its journal says why.
+
+`choices` shows what each route offers. Claude Code and Codex are asked for their own lists, and an API account for its provider's list, at most once a day. No prompt is sent. Gemini uses the names built into Formation. A model whose family Formation does not know is listed and never picked.
 
 ## Queue runs across projects
 
@@ -524,7 +548,7 @@ Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) r
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
-| Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
+| Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
 | Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
@@ -540,6 +564,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_cycle.py`](../scripts/check_cycle.py) | A scripted run through all thirteen stages with recovery from a wrong change and a change to a frozen test, a run answered step by step with a killed worker and a stopped check, refusals outside policy, review rules, a changed runner, checks outside the criteria, removal |
 | [`check_runs_ui.py`](../scripts/check_runs_ui.py) | The packaged window on a private display, by keyboard and through an isolated accessibility bus: a run that waits honestly, removal with two keys, a verified run, details, a run that outlives its window, stop from a second window and resume |
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
+| [`check_choose.py`](../scripts/check_choose.py) | An automatic choice with synthetic clients and a synthetic provider: lists of models, one choice and reason for each request, fixed models, a refusing client, no bill unless a paid route is named, a poor reply, a lost worker, a shift and the queue |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |

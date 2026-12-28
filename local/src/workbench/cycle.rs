@@ -1824,6 +1824,8 @@ pub(super) fn consult(
     id: &str,
     step: i64,
     who: &Advisor,
+    // Why Formation picked them, or empty when the owner did.
+    chosen: &str,
     ask: &mut dyn FnMut(&Ask, &str, &AtomicBool) -> Outcomes,
     emit: &mut Emit,
 ) -> Result<RunView> {
@@ -1898,7 +1900,7 @@ pub(super) fn consult(
         let _ = fs::remove_file(halt_file(&run.space)?);
         run.memo.consults += 1;
         run.memo.consulting = by.to_owned();
-        let note = format!(
+        let mut note = format!(
             "Asked {by} for {}. Model request {} of {}.",
             match request {
                 Ask::Evidence { .. } => "the files that matter",
@@ -1912,6 +1914,9 @@ pub(super) fn consult(
             used + 1,
             run.policy.consults
         );
+        if !chosen.is_empty() {
+            note.push_str(&format!(" {chosen}"));
+        }
         save(db, &mut run, Some((did, &note)), emit)?;
 
         let (stop, done) = (AtomicBool::new(false), AtomicBool::new(false));
@@ -1937,6 +1942,7 @@ pub(super) fn consult(
             step,
             request: request.code().into(),
             by: by.to_owned(),
+            chosen: chosen.to_owned(),
             millis: started.elapsed().as_millis() as u64,
             used: false,
             ..exchange
@@ -2005,6 +2011,16 @@ pub(super) fn consult(
     view(db, id)
 }
 
+/// Say in the journal why a waiting run goes no further by itself.
+pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit) -> Result<()> {
+    let mut run = load(db, id)?;
+    let Some(_driver) = take(&run.space)? else {
+        return Err(BUSY.into());
+    };
+    let stage = run.stage;
+    save(db, &mut run, Some((stage, note)), emit)
+}
+
 /// What became of the last request a run made for its open step.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Spent {
@@ -2034,6 +2050,16 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
         Some(e) if e.sent => Spent::Lost,
         _ => Spent::Unsent,
     })
+}
+
+/// Whether the last request for this step was refused before anything left
+/// this computer, for a reason that belongs to its route.
+pub(super) fn kept_back(db: &Connection, id: &str, step: i64) -> Result<bool> {
+    let memo = load(db, id)?.memo;
+    let last = memo.exchanges.iter().rfind(|e| e.step == step);
+    Ok(last.is_some_and(|e| {
+        !e.sent && !e.used && !e.stopped && e.unusable != super::consult::TOO_LARGE
+    }))
 }
 
 pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {

@@ -253,6 +253,10 @@ def test(home):
     for part in ("claude-sonnet-5-6 answers", "claude-haiku-5-5 reviews", "up to", "sends project text", "Nothing was done."):
         assert part in shown, (part, shown)
     assert sent() == 0
+    shown = shell.run(f"formation improve --answers auto '{TRIPLE}'", ("Start? [y/N]", "n"), code=1)
+    for part in ("Formation picks who answers", "picks another model to review", "your signed-in subscriptions"):
+        assert part in " ".join(shown.split()), (part, shown)
+    assert sent() == 0
     shown = shell.run(f"formation improve '{TRIPLE}'", ("Start? [y/N]", "y"))
     run = re.search(r"Run ([0-9a-f]{8})\. It goes on if you leave", shown)[1]
     assert "failed before and passed after" in shown and f"formation deliver {run}" in shown, shown
