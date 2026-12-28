@@ -123,9 +123,8 @@ impl Panel {
                     return;
                 }
                 self.lines.open = true;
-                self.adding = true;
                 if let Some(every) = self.plan.every() {
-                    self.ask(
+                    self.ask_for(
                         wb::Action::Repeat {
                             project,
                             goal,
@@ -134,11 +133,11 @@ impl Panel {
                             reviewer: self.setup.team.reviews(),
                             every,
                         },
-                        false,
+                        Then::Add,
                     );
                     return;
                 }
-                self.ask(
+                self.ask_for(
                     wb::Action::Enqueue {
                         project,
                         goal,
@@ -146,7 +145,7 @@ impl Panel {
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                     },
-                    false,
+                    Then::Add,
                 );
             }
             Tap::Lines => {
@@ -168,14 +167,13 @@ impl Panel {
                 }
                 if let Some(p) = paused {
                     // The owner is starting it, which ends the pause first.
-                    self.starting = !empty;
-                    self.ask(
+                    self.ask_for(
                         wb::Action::SetQueue {
                             previous: p.revision,
                             paused: false,
                             slots: p.slots,
                         },
-                        false,
+                        if empty { Then::Say } else { Then::Start },
                     );
                 } else {
                     self.start_queue();
@@ -286,7 +284,7 @@ impl Panel {
     fn launch(&mut self, action: wb::Action) {
         // Its events are for whoever follows a run. The queue itself is read
         // from the ledger, so this window can close at any time.
-        match request(action, true) {
+        match request(action, Then::Hush) {
             Ok(job) => {
                 self.launched = Some(job);
                 self.unfocused = true;
@@ -304,7 +302,7 @@ impl Panel {
         items: Vec<wb::QueueItem>,
         policy: wb::QueuePolicy,
         working: bool,
-        quiet: bool,
+        then: Then,
         cx: &mut Context<Self>,
     ) {
         let ended = self.lines.working && !working;
@@ -312,17 +310,18 @@ impl Panel {
         self.lines.policy = Some(policy);
         self.lines.working = working;
         self.lines.read = Some(Instant::now());
-        if std::mem::take(&mut self.adding) {
-            self.goal.update(cx, |e, cx| e.set("", cx));
-            self.status = if self.plan.every().is_some() {
-                format!("Saved. {say}")
-            } else {
-                format!("Added. Nothing starts until you start the queue. {say}")
-            };
-        } else if std::mem::take(&mut self.starting) {
-            self.start_queue();
-        } else if !quiet || ended {
-            self.status = say.clone();
+        match then {
+            Then::Add => {
+                self.goal.update(cx, |e, cx| e.set("", cx));
+                self.status = if self.plan.every().is_some() {
+                    format!("Saved. {say}")
+                } else {
+                    format!("Added. Nothing starts until you start the queue. {say}")
+                };
+            }
+            Then::Start => self.start_queue(),
+            Then::Hush | Then::Keep if !ended => {}
+            Then::Say | Then::Hush | Then::Keep => self.status = say.clone(),
         }
         if ended {
             self.ask(wb::Action::Projects, true);
