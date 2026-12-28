@@ -387,3 +387,36 @@ fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppCont
         wb::Action::Undeliver { run, confirmed: true } if run == A
     ));
 }
+
+#[gpui::test]
+fn a_finished_run_shows_its_change_unasked(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    let asks = |a: &wb::Action| matches!(a, wb::Action::Evidence { run } if run == A);
+    desk.take(asks);
+    let files = |desk: &mut Desk| desk.with(|panel, _, _| (panel.changed.len(), panel.details));
+    assert_eq!(files(&mut desk), (0, false));
+    let bundle = |patch: &str| {
+        let bundle = serde_json::json!({
+            "schema": "", "run": A, "goal": "", "state": "verified", "simulated": true,
+            "repository": "", "base": "", "head": "", "runner_digest": "", "criteria": null,
+            "criteria_digest": "", "policy": {}, "table": [], "results": [], "opinions": [],
+            "authors": [], "attempts": [], "journal": [], "files": [],
+            "patch": patch, "patch_sha256": patch.len().to_string(),
+        });
+        wb::View::Evidence {
+            bundle: serde_json::from_value(bundle).unwrap(),
+        }
+    };
+    let one = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n";
+    desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle(one), Then::Hush, cx));
+    assert_eq!(files(&mut desk), (1, false));
+    // A file the owner closed stays closed when the same change is read again.
+    desk.with(|panel, window, cx| panel.act(Tap::File(0), window, cx));
+    desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle(one), Then::Hush, cx));
+    assert_eq!(desk.with(|panel, _, _| panel.turned.clone()), [0]);
+    // Nothing of it is left for the next run.
+    desk.open(run(B, wb::RunState::Working));
+    assert_eq!(files(&mut desk), (0, false));
+    assert!(desk.with(|panel, _, _| panel.turned.is_empty() && panel.bundle.is_none()));
+}

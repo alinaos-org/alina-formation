@@ -9,6 +9,7 @@
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
 
 * **A busy computer no longer ends a run.** When the system was too slow to set a check's limits, nothing had run, yet the whole run stopped. Formation now tries again after 1 and 4 seconds. The command had not begun, so nothing is repeated. This was seen in `check_cycle.py` at a load of 30.
+* **A finished run shows its change at once,** file by file, with line numbers, counts and what the model said it did. It was behind a button, below digests, as raw Git text cut off at 400 lines. A screen reader now reads the changed lines too. [`change.rs`](desktop/gpui/src/runs/change.rs).
 * **The private session's window has tests.** [Ten tests](desktop/gpui/src/controls/window_tests.rs) open it without a display and hold the worker's ends of its sockets. A change is confirmed once, never late, and only after its review. Switching windows clears everything.
 * **Two checks start again.** After the window checks moved to accessible names, `patch_boundary` and `evaluation` ran with a Python that lacks the library for it.
 
