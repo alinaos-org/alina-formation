@@ -20,7 +20,6 @@ Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code o
 CHECKS
 
 **Not done.** The window has no control for this yet. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
-||||||| e7dbce4
 ## Formation improves its own window · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.com/alinaos-org/alina-formation/pull/13) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
