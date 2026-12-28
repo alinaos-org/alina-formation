@@ -714,7 +714,7 @@ impl Panel {
             body = body.child(self.parts_card(run, window, cx));
         }
         if let Some(ask) = front(run).ask.as_deref().filter(|_| offer.reply) {
-            const NO_MODEL: &str = "No model answers by itself. You can ask a subscription client or an API account you turned on, or a trusted host can reply through the headless workbench.";
+            const NO_MODEL: &str = "No model answers by itself. Nothing is sent until you ask one.";
             let mut lines = vec![needs(ask)];
             if let wb::Ask::Change { feedback, .. } = ask {
                 lines.extend(
@@ -807,7 +807,7 @@ impl Panel {
                             warning.clone(),
                         ))
                         .child(row().child(
-                            button(
+                            primary(
                                 cx,
                                 "confirm-consult",
                                 if itself {
@@ -816,13 +816,12 @@ impl Panel {
                                     format!("Send to {who}   Ctrl Shift G")
                                 },
                                 Tap::ConfirmConsult,
-                                false,
                             )
                             .aria_keyshortcuts("Control+Shift+G"),
                         ))
                 } else {
                     col().child(row().child(
-                        button(
+                        primary(
                             cx,
                             "consult",
                             if itself {
@@ -831,7 +830,6 @@ impl Panel {
                                 format!("Ask {who}…   Ctrl G")
                             },
                             Tap::Consult,
-                            false,
                         )
                         .aria_keyshortcuts("Control+G"),
                     ))

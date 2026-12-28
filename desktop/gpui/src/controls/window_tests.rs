@@ -65,6 +65,9 @@ struct Desk<'a> {
 fn window(cx: &mut TestAppContext) -> (Entity<Panel>, &mut VisualTestContext) {
     WORKERS.with_borrow_mut(Vec::clear);
     let (panel, cx) = cx.add_window_view(|window, cx| Panel::new(None, window, cx));
+    // Two controls with one name path would hide one of them from a screen
+    // reader. With a reader connected, a debug build stops on that.
+    cx.simulate_accessibility_activation();
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
     (panel, cx)

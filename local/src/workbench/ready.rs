@@ -157,7 +157,11 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
         } else {
             "Codex was not found."
         },
-        "",
+        if on_path("codex") {
+            "formation-codex login"
+        } else {
+            ""
+        },
     ));
     needs.push(item(
         "api",
