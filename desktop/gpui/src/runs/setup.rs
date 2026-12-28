@@ -6,7 +6,7 @@ use super::{view::*, *};
 /// Clients and models the owner can name. An empty model is the client's own
 /// default. An API account's models are offered only while the owner has that
 /// account on. Nothing here is asked until the owner confirms a request.
-pub(super) const CHOICES: [(wb::Client, &str); 12] = [
+pub(super) const CHOICES: [(wb::Client, &str); 13] = [
     (wb::Client::Claude, ""),
     (wb::Client::Claude, "claude-haiku-5-5"),
     (wb::Client::Claude, "claude-sonnet-5-6"),
@@ -19,7 +19,10 @@ pub(super) const CHOICES: [(wb::Client, &str); 12] = [
     (wb::Client::OpenaiApi, "gpt-6-luna"),
     (wb::Client::OpenaiApi, "gpt-6.1-terra"),
     (wb::Client::OpenaiApi, "gpt-6.2-sol"),
+    // Formation picks one for each request, within the owner's bounds.
+    (wb::Client::Auto, ""),
 ];
+const AUTO: usize = CHOICES.len() - 1;
 
 fn advisor(i: usize) -> wb::Advisor {
     let (client, model) = CHOICES[i % CHOICES.len()];
@@ -48,6 +51,21 @@ impl Team {
             reviews: Some(1),
             on: [false; 2],
         }
+    }
+
+    /// Whether Formation chooses who answers, and who reviews.
+    pub(super) fn automatic(self) -> (bool, bool) {
+        (self.answers == AUTO, self.reviews == Some(AUTO))
+    }
+
+    /// Leave both to Formation, or go back to the two named models.
+    pub(super) fn choose_itself(&mut self, on: bool) {
+        let named = Self::complete();
+        (self.answers, self.reviews) = if on {
+            (AUTO, Some(AUTO))
+        } else {
+            (named.answers, named.reviews)
+        };
     }
 
     fn offered(self, i: usize) -> bool {
@@ -418,7 +436,7 @@ impl Panel {
         Some(line)
     }
 
-    fn team_line(&self) -> String {
+    pub(super) fn team_line(&self) -> String {
         let team = self.setup.team;
         format!(
             "{} answers when you ask. {}",
@@ -789,6 +807,19 @@ impl Panel {
                 )
                 .aria_keyshortcuts("Control+Shift+M"),
             )
+            .child(
+                quiet(
+                    cx,
+                    "itself",
+                    if team.automatic() == (true, true) {
+                        "Choose them myself   Ctrl I"
+                    } else {
+                        "Let Formation choose   Ctrl I"
+                    },
+                    Tap::Itself,
+                )
+                .aria_keyshortcuts("Control+I"),
+            )
     }
 }
 
@@ -809,6 +840,8 @@ mod tests {
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Codex);
         team.next_reviews(None);
+        assert_eq!(team.reviews().unwrap().client, wb::Client::Auto);
+        team.next_reviews(None);
         assert_eq!(team.reviews(), None);
         // A named model can be reviewed by another named one.
         team.next_answers();
@@ -822,7 +855,7 @@ mod tests {
             );
             seen.push(r.label());
         }
-        assert_eq!(seen.len(), 4, "{seen:?}");
+        assert_eq!(seen.len(), 5, "{seen:?}");
         // Choosing the reviewer's model to answer clears the reviewer.
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().model, "claude-sonnet-5-6");
@@ -842,7 +875,7 @@ mod tests {
             let Some(r) = paid.reviews() else { break };
             offered.push(r.client);
         }
-        assert_eq!(offered.len(), 9);
+        assert_eq!(offered.len(), 10);
         assert!(!offered.contains(&wb::Client::AnthropicApi));
         paid.next_reviews(Some("Claude Code"));
         paid.next_reviews(Some("Claude Code"));
