@@ -117,6 +117,18 @@ pub fn capacity(origin: Origin, count: u32) -> Result<u8> {
     Ok(policy.settings.reserve_pct)
 }
 
+/// How many more requests the owner's own daily limit allows this client. None
+/// is no limit. An error says why the client may not be asked at all.
+pub(crate) fn left(origin: Origin) -> Result<Option<u32>> {
+    let policy = read(&connection()?)?;
+    check(&policy, origin, 1)?;
+    let i = NATIVE
+        .iter()
+        .position(|o| *o == origin)
+        .ok_or("Unknown subscription")?;
+    Ok(policy.settings.daily[i].map(|daily| daily.saturating_sub(policy.starts[i])))
+}
+
 // The counted transition must precede the write to the native client's stdin.
 // There is no refund on error, cancellation or lost acknowledgement.
 pub fn admit(origin: Origin, turn: Option<i64>) -> Result<()> {

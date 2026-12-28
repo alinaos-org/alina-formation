@@ -324,6 +324,9 @@ pub(super) fn fit(
             );
         }
     }
+    for fixed in &policy.choosing.fixed {
+        consult::check(&fixed.advisor)?;
+    }
     need(db, project)?;
     let (_, checks) = runner::grant(db, project)?.ok_or(cycle::NO_GRANT)?;
     cycle::granting(policy, &checks)

@@ -1,7 +1,7 @@
 //! What each advisor's requests came to in this project's own runs. Only
 //! requests Formation sent itself count, never a typed name or a recorded
-//! script. The result can name an advisor to try. It chooses nothing, asks
-//! nobody and cannot turn on a paid route.
+//! script. The result can name an advisor to try. It asks nobody and cannot
+//! turn on a paid route. An automatic choice in `choose` reads the same counts.
 use super::cycle::{self, History};
 use crate::{Result, bench::*, budget, scores};
 use rusqlite::Connection;
@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 
 /// Runs an advisor needs before it is compared. The same number of matched
 /// questions a conversation route needs.
-const MIN_RUNS: u32 = 8;
-const DAYS: i64 = 90;
+pub(super) const MIN_RUNS: u32 = 8;
+pub(super) const DAYS: i64 = 90;
 
 #[derive(Default)]
 struct Tally {
@@ -33,10 +33,10 @@ fn fate(h: &History, e: &Exchange) -> Option<Standing> {
     h.attempts.get(at).map(|a| a.standing)
 }
 
-fn tally(histories: &[History]) -> Vec<Score> {
+pub(super) fn tally(histories: &[History]) -> Vec<Score> {
     let mut all = BTreeMap::<String, Tally>::new();
     for h in histories {
-        let mut tried = Vec::<&str>::new();
+        let mut tried = false;
         // A stop is the owner's choice and says nothing about the advisor.
         for e in h.exchanges.iter().filter(|e| e.sent && !e.stopped) {
             let t = all.entry(e.by.clone()).or_default();
@@ -59,9 +59,10 @@ fn tally(histories: &[History]) -> Vec<Score> {
             t.score.changes += 1;
             t.score.verified += u32::from(good);
             // Later attempts in a run share its goal and its feedback, so
-            // only the first one is an independent observation.
-            if !tried.contains(&e.by.as_str()) {
-                tried.push(&e.by);
+            // only the first one is an independent observation, whoever
+            // makes the others. A model called in late gets harder work.
+            if !tried {
+                tried = true;
                 t.score.runs += 1;
                 t.score.first += u32::from(good);
             }
@@ -79,7 +80,7 @@ fn tally(histories: &[History]) -> Vec<Score> {
 
 /// The advisor whose first changes were verified clearly more often, or why
 /// there is none to name.
-fn suggest(scores: &[Score]) -> (Option<Advisor>, String) {
+pub(super) fn suggest(scores: &[Score]) -> (Option<Advisor>, String) {
     let ready: Vec<_> = scores
         .iter()
         .filter(|s| s.runs >= MIN_RUNS)
