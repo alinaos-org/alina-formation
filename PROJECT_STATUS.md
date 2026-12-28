@@ -13,7 +13,15 @@ Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code o
 * **A stop is confirmed by the computer that ran the work, or the result says that it is not.**
 * **The workbench ledger is now version 11.** An older Formation cannot open it afterwards.
 
-RESULTS
+| Check | Result |
+|---|---|
+| Tests in the package build | 191 for the worker, 19 for the command line and 91 for the window passed |
+| Clippy and rustfmt on the worker | Clean |
+| [SSH test](scripts/check_remote.py) with a throwaway server on this computer | Passed: key confirmation and a changed key, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a whole run that finishes alone and comes back, one taken back, and removal |
+| Existing checks this can affect, with the Nix package | Passed: `runner`, `cycle`, `queue`, `choose`, `consult`, `parts`, `shift`, `api`, `packages`, `cli`, `workbench`, `support`, `controls`, `native_notices`, and for the window `runs_ui`, `parts_ui`, `shift_ui`, `start_ui`, `controls_runs`. The rest of the suite was not run here |
+| Live usage | None. No model was asked |
+
+`queue` failed once on an earlier package, while a system update restarted the owner's service manager. That is the likely cause, not a proven one. It passed 12 repeats then and passes on this package.
 
 **Not done.** No second computer was used. The other side was a throwaway SSH server on this one, with a home of its own. Copying tools into another computer's Nix store was only checked where nothing was missing. No model answered from another computer. The window has no control for any of this, and the `formation` command does not cover it. Nothing here was tried by voice or with glasses.
 
