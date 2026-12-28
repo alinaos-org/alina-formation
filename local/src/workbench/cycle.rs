@@ -949,7 +949,7 @@ pub(super) fn refresh(db: &mut Connection, id: &str) -> Result<String> {
     let (copy, heads) = match space::onto(db, &run.space, &steps)? {
         space::Moved::Ready(copy, heads) => (copy, heads),
         space::Moved::Still => {
-            return Err("The project is still at the commit this result started from.".into());
+            return Err(STANDS.into());
         }
         space::Moved::Clash(file) => {
             let why = format!(

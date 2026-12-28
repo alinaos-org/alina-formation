@@ -152,6 +152,10 @@ Merge one result and the others belong to an older commit. The page of such a ru
 
 Each commit of the result stays a commit. A commit that is already in your project is left out.
 
+After a night, `formation refresh --all` does this for every finished result of the project that is not on a branch, one after another, and lists those that need you.
+
+**Tried once with real models.** On 2026-12-28 a made-up project learned to read `1H30M` while a finished result had taught `1h30m` about days. Both changed the same line, so Formation refused to join them. Claude Sonnet 5.6 then did the goal again on the newer code, and the new result kept the capital letters. The two runs took 8 requests, 37,105 input and 6,425 output tokens and 45 seconds on the subscription. [Record](benchmarks/2026-12-28/live-redo.json).
+
 **By voice or glasses.** Say `Bring the run up to date`, or `Bring result two up to date` after `Results`, and confirm. Doing it again with a model needs the window or a terminal.
 
 Passing checks do not prove that the change still means the same in newer code. [ADR 098](adr/098-results-follow-the-project.md) has the reasons.
@@ -755,7 +759,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Identity | Reply labels are recorded and not authenticated |
 | Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. Checked against a separate Linux VM, not a second physical computer |
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
-| Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
+| Models | [More than twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Weeks alone | Simulated only |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |

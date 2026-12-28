@@ -20,9 +20,15 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | Clippy with warnings denied on all three | Clean |
 | New [`check_refresh.py`](scripts/check_refresh.py) | Passed |
 | `refresh`, `revise`, `runs_ui`, `controls_runs`, `cli`, `queue`, `cycle`, `parts`, `shift`, `remote`, `week` and seven window and accessibility checks, on the package | All 18 passed |
-| Live usage and API spending | None. Every reply is synthetic |
+| Merged into main as `c3c9ea7`, with the second-computer fixes | All five GitHub checks passed |
+| Every check group but the replay evaluation, on the package built from it | All 128 passed |
+| Owner's installed version | Updated to that package |
+| Live usage, Claude Code subscription | One made-up project whose own code had changed the same line. The result was refused, then done again and verified, and kept what the project had gained. Two runs, 8 requests, 37,105 input and 6,425 output tokens, 45 seconds. [Record](docs/benchmarks/2026-12-28/live-redo.json) |
+| API spending | None |
 
-**Not done.** Doing it again with a model was tried with recorded replies only. No physical glasses or microphone took part. Each result has to be brought up to date by hand, one at a time.
+Later the same day, `formation refresh --all` was added for every finished result of a project.
+
+**Not done.** The window has no button for all of them at once. No physical glasses or microphone took part. One live trial shows that the path works, not how often.
 
 ## Another computer, tried with a VM · 2026-12-28
 

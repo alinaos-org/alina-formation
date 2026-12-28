@@ -1690,6 +1690,9 @@ pub struct RunView {
 /// the same place. A host then offers to have it done again.
 pub const CLASHES: &str = "Have it done again on the newer code, or merge it yourself.";
 
+/// The refusal when a result already is on the project's current commit.
+pub const STANDS: &str = "The project is still at the commit this result started from.";
+
 /// What a run does with the finished result it came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
