@@ -35,6 +35,9 @@ impl<'a> Desk<'a> {
     fn new(cx: &'a mut TestAppContext) -> Self {
         SENT.with_borrow_mut(Vec::clear);
         let (panel, cx) = cx.add_window_view(|window, cx| Panel::new(Some(1), window, cx));
+        // Two controls with one name path would hide one of them from a screen
+        // reader. With a reader connected, a debug build stops on that.
+        cx.simulate_accessibility_activation();
         let mut desk = Self { panel, cx };
         desk.quiet();
         desk
@@ -619,4 +622,44 @@ fn a_run_that_is_away_can_only_be_followed_stopped_or_taken_back(cx: &mut TestAp
                 .any(|s| matches!(&s.action, wb::Action::FollowRun { run } if run == A))
         );
     });
+}
+
+#[gpui::test]
+fn the_first_page_leads_to_the_project_with_nothing_allowed(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let linked = |project, checks| wb::Linked {
+        project,
+        name: format!("Project {project}"),
+        runs: 0,
+        open: 0,
+        checks,
+    };
+    let suggests = |a: &wb::Action| {
+        matches!(
+            a,
+            wb::Action::Suggest {
+                project: 2,
+                prepare: false
+            }
+        )
+    };
+    // The page has not read its projects yet, so the request waits.
+    desk.with(|panel, window, cx| {
+        panel.loaded = false;
+        panel.visit(Visit::Checks, window, cx);
+    });
+    assert!(desk.with(|panel, _, _| panel.setup.grant.is_none()));
+    desk.with(|panel, window, cx| {
+        let view = wb::View::Projects {
+            projects: vec![linked(1, 2), linked(2, 0)],
+            unlinked: vec![],
+        };
+        panel.shown("Read.".into(), view, Then::Hush, cx);
+        panel.settle(window, cx);
+    });
+    desk.take(suggests);
+    assert_eq!(desk.with(|panel, _, _| panel.project), Some(2));
+    // Asking again leaves the open card as it is.
+    desk.with(|panel, window, cx| panel.visit(Visit::Checks, window, cx));
+    assert!(desk.with(|panel, _, _| panel.setup.grant.is_some()));
 }

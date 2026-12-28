@@ -30,7 +30,7 @@ One route is enough. Two different models are better, because the reviewer must 
 
 ## The first page
 
-**Formation by Alina** opens on **Home**. Type what it should work on and choose **Continue** to see the settings of that run. Nothing starts yet. Below it are open runs and what a run still needs. **F5** reads the page again.
+**Formation by Alina** opens on **Home**. Type what it should work on and choose **Continue** to see the settings of that run. Nothing starts yet. Below it are open runs and what a run still needs. The next step has its own button, and each way to connect a model shows its command. **F5** reads the page again.
 
 The column on the left leads to every page and folds down to icons. **F1** opens a list of places and actions that you can search by name. **Offline example** opens the scripted demonstration, which never touches your work.
 

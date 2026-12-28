@@ -32,6 +32,10 @@ pub(super) enum Visit {
     /// The field that describes an improvement.
     Describe,
     Project(i64),
+    /// What Formation may run to prove a change, for the first project that
+    /// has nothing allowed yet.
+    Checks,
+    Accounts,
     /// One of the listed runs of the open project.
     Run(usize),
 }
@@ -510,6 +514,8 @@ pub(super) struct Panel {
     loaded: bool,
     /// The owner asked to describe work and the page is not ready for it yet.
     eager: bool,
+    /// The owner asked to allow checks and the page is not ready for it yet.
+    allowing: bool,
     status: String,
     /// The last few things the driving worker said it did.
     doing: Vec<String>,
@@ -600,6 +606,7 @@ impl Panel {
             described: None,
             loaded: false,
             eager: false,
+            allowing: false,
             status: "Reading your linked projects…".into(),
             doing: Vec::new(),
             checking: None,
@@ -652,6 +659,15 @@ impl Panel {
                 self.eager = true;
                 self.settle(window, cx);
             }
+            Visit::Checks => {
+                self.allowing = true;
+                self.settle(window, cx);
+            }
+            Visit::Accounts => {
+                if !self.accounts.open {
+                    self.act(Tap::Accounts, window, cx);
+                }
+            }
             Visit::Project(id) => {
                 let place = self.projects.iter().position(|p| p.project == id);
                 if let Some(i) = place.filter(|_| self.project != Some(id)) {
@@ -672,6 +688,17 @@ impl Panel {
                 &self.goal
             };
             next.read(cx).focus.clone().focus(window, cx);
+        }
+        if self.loaded
+            && std::mem::take(&mut self.allowing)
+            && let Some(i) = self.projects.iter().position(|p| p.checks == 0)
+        {
+            if self.project != Some(self.projects[i].project) {
+                self.act(Tap::Project(i), window, cx);
+            }
+            if self.setup.grant.is_none() {
+                self.act(Tap::Suggest, window, cx);
+            }
         }
     }
     /// Put the owner's words in the field. Nothing starts.
