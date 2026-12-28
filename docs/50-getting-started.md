@@ -1,10 +1,10 @@
 # 50 · Getting started
 
-This page takes you from a checkout to a tested change on a branch of your own project. It needs NixOS or Linux with Nix, a Wayland session, unprivileged user namespaces and a systemd user session. macOS and Windows cannot run the checks yet.
+This page takes you from an installed Formation to a tested change on a branch of your own project. It needs Linux with Nix, a Wayland session, unprivileged user namespaces and a systemd user session. macOS and Windows cannot run the checks yet.
 
 ## Install
 
-From a checkout of this repository, add the package to your user profile.
+[Install](51-install.md) covers the Linux download, NixOS and Home Manager. The download can run the offline example and compare models without Nix, but [not yet a project's checks](51-install.md#what-the-download-cannot-do-yet). With Nix, add the package from a checkout to your user profile.
 
 ```sh
 nix profile add .
