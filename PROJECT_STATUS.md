@@ -6,6 +6,30 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Another computer, tried with a VM · 2026-12-28
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A Linux VM took the part of the second computer.** It had its own kernel, disk and Nix store, an ordinary account and only the narrow key that [the guide](docs/49-development-workbench.md#run-on-another-computer) describes. [`second_computer.sh`](scripts/second_computer.sh) builds it, uses it and removes it.
+* **Fixed: a forgotten computer kept the copied tools for good.** Links that Formation left there stopped Nix from cleaning them up. They are now removed, or the note says that the computer did not answer.
+
+| On the VM | Result |
+|---|---|
+| It lacked 92 store paths that the checks use | Fetched there from the public Nix cache in about a minute and a half |
+| A run answered by a synthetic client and checked there | Verified, came back and was delivered to a branch |
+| A minute without a network during a request | The run went on. No request was repeated |
+| A power cut during a request | The stop was claimed only once the VM was back. The run finished there after its owner said to ask again |
+| Forgotten | No project text was left, and Nix there could remove the tools |
+
+| Check | Result |
+|---|---|
+| Unit tests in the package build, Clippy on the worker, rustfmt | Passed, 0 failed. Clean |
+| `remote`, `cli_remote`, `machines_ui` | Passed on the same build |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** No second physical computer or real network between two. No real model answered from the VM. Tools that no public cache has signed were not tried. An ordinary account cannot add those, and Formation says so.
+
 ## A page for the public repository · 2026-12-28
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code. No model was asked.

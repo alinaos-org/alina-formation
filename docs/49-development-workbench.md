@@ -727,7 +727,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Runs | 1 to 8 attempts. One worker drives a run. A stop reaches a running check within about two seconds |
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
-| Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. Checked against an SSH server on the same computer, not between two |
+| Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. Checked against a separate Linux VM, not a second physical computer |
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
 | Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
@@ -761,6 +761,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
 | [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |
+| [`second_computer.sh`](../scripts/second_computer.sh) | The same with a VM that has its own kernel, disk and Nix store: missing tools fetched, checks and a run there, a minute without a network, a power cut, and nothing kept after it is forgotten. Needs KVM and is run by hand |
 | [`check_machines_ui.py`](../scripts/check_machines_ui.py) | The same from the packaged window: the key compared first, checks there and back, a queued entry, a run stopped there and one that ended there |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, one improvement left out, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |

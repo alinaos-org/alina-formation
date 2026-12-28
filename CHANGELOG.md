@@ -31,5 +31,5 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 * Checks need unprivileged user namespaces and a systemd user session. Ubuntu 24.04 and later need the system-wide install for this.
 * Checks use the tools in `/usr`, or from rustup, nvm, uv, pyenv or Nix. A system update can change them. Programs in `/opt` or from a snap are not found.
 * Offline dictation is only in the Nix `voice` package.
-* Running on another computer was tested against an SSH server on the same computer, not between two.
+* Running on another computer was tested with a separate Linux VM, not with a second physical computer.
 * No physical glasses or microphone has been tested.
