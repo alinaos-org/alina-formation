@@ -33,12 +33,12 @@ def exercise(home, log, server):
     def open_decision(p):
         p.shortcut("h")
         sleep(0.75)
-        p.click(490, 211)
+        p.tap("On restart, chat 1")
         sleep(0.65)
 
     with desktop(home, log) as p:
         open_decision(p)
-        p.click(1027, 90)
+        p.tap("Edit")
         sleep(0.55)
         tabs(p, 2)
         p.capture("detail-toggle")
@@ -55,8 +55,8 @@ def exercise(home, log, server):
         p.call("swaymsg", "output HEADLESS-1 mode 560x760")
         sleep(0.65)
         p.capture("detail-narrow")
-        # A visible mint input border, independent of text antialiasing.
-        assert p.pixels("8,149 545x600").count(bytes.fromhex("80e0c7")) > 460
+        # The last field keeps focus inside the window, with a border to show it.
+        assert p.marked("Acceptance evidence", "Open questions")
         p.call("swaymsg", "output HEADLESS-1 mode 1440x960")
         sleep(0.65)
         p.shortcut("s")
@@ -67,12 +67,18 @@ def exercise(home, log, server):
         open_decision(p)
         p.capture("detail-reopen")
         assert saved() == FIELDS
-        region = "380,138 810x470"
+        # Low enough that the page has to scroll in any layout.
+        p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x560")
+        sleep(0.5)
+        heading = p.find("Use in Develop")
+        region = p.region("Use in Develop")
         top = p.pixels(region)
         p.press("End")
         sleep(0.5)
-        assert p.pixels(region) != top
-        p.click(492, 696)
+        assert p.find("Use in Develop").y < heading.y and p.pixels(region) != top
+        p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
+        sleep(0.5)
+        p.tap("Preview detailed export")
         sleep(0.6)
         p.capture("detail-preview")
         tabs(p, 4)

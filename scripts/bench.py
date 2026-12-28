@@ -161,8 +161,10 @@ def snapshot(pid):
 
 
 class Probe:
-    def __init__(self, env, name, proc):
+    def __init__(self, env, name, proc, places=None):
         self.env, self.name, self.proc = env, name, proc
+        # Where the native window draws what is timed. See accessible.measure.
+        self.places = places
 
     def pixels(self, region):
         if self.proc.poll() is not None:
@@ -173,15 +175,20 @@ class Probe:
         return data.split(b"\n", 3)[3]
 
     def enabled(self):
-        # The mint Replay button disappears or dims while responses are live.
-        data = self.pixels("1240,841 165x85")
-        color = bytes.fromhex("80e0c7" if self.name == "gpui" else "83e2cc")
-        return data.count(color) > 900
+        # The filled Replay button disappears or dims while responses are live.
+        if self.places:
+            data = self.pixels(self.places["replay"])
+            return data.count(self.places["fill"]) > len(data) // 6
+        return self.pixels("1240,841 165x85").count(bytes.fromhex("83e2cc")) > 900
 
     def answers(self):
         # First five letters of each answer. Distinguish real text from an
         # empty lane or a narrow streaming cursor at either origin.
-        x, y, offset = (296, 369, 568) if self.name == "gpui" else (310, 414, 563)
+        if self.places:
+            from accessible import ink as drawn
+
+            return [drawn(self.pixels(region)) for region in self.places["answers"]]
+        x, y, offset = 310, 414, 563
         width = offset + 36
         pixels = self.pixels(f"{x},{y} {width}x18")
 
@@ -249,6 +256,9 @@ def ms(duration):
 def trials(args, log):
     # Reset the virtual seat between launches. Sway can advertise modifiers
     # without a keymap after the previous short-lived input device disconnects.
+    from accessible import measure
+
+    places = {"gpui": measure(example(), log)}
     with tempfile.TemporaryDirectory(prefix="formation-profiles-") as folder:
         names = list(HOSTS)
         for i in range(args.rounds + 1):
@@ -260,7 +270,7 @@ def trials(args, log):
                     app_env = host_env(env, name, profile)
                     start = now()
                     with process(example(name), app_env, log) as proc:
-                        probe = Probe(env, name, proc)
+                        probe = Probe(env, name, proc, places.get(name))
                         ready = probe.ready()
                         if i == 0:
                             sp.run(
@@ -279,13 +289,16 @@ def trials(args, log):
 
 def idle(args, log):
     # One private, unobscured output per host. All three windows stay mapped.
+    from accessible import measure
+
+    places = {"gpui": measure(example(), log)}
     with ExitStack() as stack:
         hosts = {}
         for name in HOSTS:
             env = stack.enter_context(display(log))
             app_env = host_env(env, name, Path(env["XDG_RUNTIME_DIR"]) / name)
             proc = stack.enter_context(process(example(name), app_env, log))
-            Probe(env, name, proc).ready()
+            Probe(env, name, proc, places.get(name)).ready()
             hosts[name] = proc.pid
         sleep(5)
         initial = {name: snapshot(pid) for name, pid in hosts.items()}

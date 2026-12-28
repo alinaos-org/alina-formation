@@ -11,7 +11,8 @@ import check_live
 import check_local
 import check_native
 import review_pilot
-from bench import HOSTS, display, host_env, process
+from accessible import display
+from bench import HOSTS, host_env, process
 from check_isolation import menu_commands, store_path
 from check_local_ui import OUT, live_controls, states
 from check_native import Walkthrough
@@ -50,8 +51,7 @@ def blank_comparison(home, log, seat):
 
             def selected():
                 return all(
-                    bytes.fromhex("80e0c7") in p.pixels(f"{x},535 220x36")
-                    for x in (862, 1157)
+                    p.shows(f"{name} subscription. Selected") for name in ("Claude Code", "Gemini")
                 )
 
             p.until(selected, "blank subscription pair", 12)
@@ -60,8 +60,8 @@ def blank_comparison(home, log, seat):
             assert not list(root.glob("*/opened")) and not server.seen
             assert not states(path)
             p.type_text("A private test question")
-            row, ready = live_controls(p)
-            p.click(1365, 366)
+            confirm, ready = live_controls(p)
+            p.tap("Check usage. Subscriptions only. Claude Code, Gemini Medium")
             p.until(lambda: len(list(root.glob("*/opened"))) == 2, "selected clients")
             assert {file.parent.name for file in root.glob("*/opened")} == {
                 "claude",
@@ -69,7 +69,7 @@ def blank_comparison(home, log, seat):
             }
             sleep(0.4)
             assert not ready() and counts(root) == [0, 0, 0] and not server.seen
-            p.click(390, row)
+            confirm()
             p.until(ready, "initial two-model confirmation", 8)
             p.press("Escape")
             sleep(0.3)
@@ -149,14 +149,14 @@ def exercise(home, log, seat):
         assert proc.poll() is None
         p.capture("sub-stale")
         assert not any(counts(root)) and not states(path)
-        assert bytes.fromhex("80e0c7") not in p.pixels("862,618 215x31")
+        assert p.shows("Compare two") and not p.shows("Claude Code subscription")
     with (
         process(["formation-test-pointer"], env, log),
         process(launch, env, log) as proc,
     ):
         p = Walkthrough(env, "gpui", proc)
         p.until(
-            lambda: bytes.fromhex("80e0c7") in p.pixels("862,618 215x31"),
+            lambda: p.shows("Claude Code subscription. Selected"),
             "Claude selected for the matching project",
             12,
         )
@@ -169,13 +169,13 @@ def exercise(home, log, seat):
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
         sleep(0.35)
         assert counts(root) == [0] * 3 and states(path) == []
-        p.click(1364, 448)
+        p.tap("Check usage. Subscriptions only. Claude Code, Gemini Medium")
         sleep(0.65)
         p.capture("sub-usage")
         assert counts(root) == [0] * 3 and states(path) == []
 
-        row, ready = live_controls(p)
-        p.click(393, row)
+        confirm, ready = live_controls(p)
+        confirm()
         p.capture("sub-ready")
         p.until(ready, "renewed confirmation after Assistants", 8)
         p.shortcut("5")
@@ -185,22 +185,23 @@ def exercise(home, log, seat):
         p.press("Escape")
         sleep(0.3)
         assert not ready() and counts(root) == [0] * 3
-        p.click(393, row)
+        confirm()
         p.until(ready, "renewed confirmation after reselecting a provider", 8)
-        p.click(983, 637)
-        p.click(983, 637)
+        p.tap("Claude Code subscription")
+        p.tap("Claude Code subscription")
         p.until(lambda: not ready(), "selection clears consent")
-        p.click(392, row)
+        confirm()
         p.until(ready, "renewed confirmation after editing and undo", 8)
-        p.click(419, 246)
+        send = p.point(p.find("Ask 2 models"))
+        p.tap("Ask the selected models one question", role="entry")
         p.type_text("x")
         p.shortcut("z")
         p.until(lambda: not ready(), "editing clears consent")
-        p.click(1342, row)
+        p.click(*send)
         assert counts(root) == [0] * 3 and states(path) == []
-        p.click(390, row)
+        confirm()
         assert ready()
-        p.click(1342, row)
+        p.tap("Ask 2 models")
         p.until(
             lambda: states(path) == ["complete"] * 2, "two subscription replies", 12
         )
@@ -211,20 +212,18 @@ def exercise(home, log, seat):
             assert (root / client / "requests").read_text().splitlines() == [
                 json.dumps(question)
             ]
-        region = "266,334 1090x212"
-        answers = p.pixels(region)
-        # The question takes a second line with the clean guest's DejaVu
-        # fonts. Locate the control in the first or second expected row.
-        toggles = [
-            y
-            for y in (253, 281)
-            if sum(r > 140 for r in p.pixels(f"264,{y - 3} 110x7")[::3]) > 100
-        ]
-        assert len(toggles) == 1, toggles
-        p.click(317, toggles[0])
-        p.until(lambda: p.pixels(region) != answers, "expanded source text")
-        p.click(317, toggles[0])
-        p.until(lambda: p.pixels(region) == answers, "collapsed source text")
+
+        def answers():
+            return p.find("Column A. Claude Code").y
+
+        first = answers()
+        p.tap("Show full question")
+        p.until(lambda: answers() > first + 100, "expanded source text")
+        full = p.find("Hide full question")
+        x, y, _, h = p.place(full)
+        assert p.ink(f"{round(x)},{round(y + h)} 600x200") > 1000, "the question must be drawn"
+        p.tap("Hide full question")
+        p.until(lambda: answers() == first, "collapsed source text")
         p.shortcut("d")
         sleep(0.4)
         p.capture("sub-decision")

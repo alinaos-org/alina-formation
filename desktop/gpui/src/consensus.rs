@@ -304,9 +304,9 @@ impl PointEditor {
 fn act(a: BoardAction) -> Action {
     Chat(LocalAction::Review(ReviewAction::Board(a)))
 }
-fn color(s: Stance) -> u32 {
+fn color(s: Stance) -> Tone {
     match s {
-        Stance::Supports => MINT,
+        Stance::Supports => GOOD,
         Stance::Challenges => COLORS[2],
         Stance::Context => COLORS[1],
     }
@@ -316,7 +316,7 @@ fn status(point: &Point, total: usize) -> Div {
     tag(
         name,
         match name {
-            "Consensus" | "Shared view" => MINT,
+            "Consensus" | "Shared view" => GOOD,
             "Disagreement" | "Challenged" => COLORS[2],
             _ => COLORS[1],
         },
@@ -408,9 +408,9 @@ impl Desktop {
                             act(Mark(i, s)),
                         )
                         .px_1()
-                        .text_size(px(12.))
+                        .text_size(theme::text(12.))
                         .when(active, |b| {
-                            b.bg(rgb(0x28333b))
+                            b.bg(rgb(Tone::Hover))
                                 .text_color(rgb(color(s)))
                                 .font_weight(FontWeight::BOLD)
                         }),
@@ -454,7 +454,7 @@ impl Desktop {
                         } else {
                             format!("{open} open checks")
                         },
-                        if open > 0 { COLORS[2] } else { MINT },
+                        if open > 0 { COLORS[2] } else { ACCENT },
                     )),
             )
             .when(!b.notes.points.is_empty() && !different, |r| {
@@ -510,7 +510,7 @@ impl Desktop {
                                 p.check
                             ),
                             14.,
-                            if p.resolved { MINT } else { MUTED },
+                            if p.resolved { GOOD } else { MUTED },
                         ))
                     })
                     .pb_3(),

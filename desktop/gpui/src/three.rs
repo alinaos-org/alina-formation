@@ -3,7 +3,7 @@ use super::*;
 use ReviewAction as A;
 use protocol::{Choice, Origin, Source};
 
-pub(super) const COLORS: [u32; 4] = [MINT, 0x98bcff, 0xffb78c, 0xc8a9ff];
+pub(super) const COLORS: [Tone; 4] = [ACCENT, Tone::Info, Tone::Warm, Tone::Violet];
 const LETTERS: [&str; 4] = ["A", "B", "C", "D"];
 const PROVIDERS: [Origin; 5] = [
     Origin::Ollama,
@@ -194,8 +194,7 @@ pub(super) fn excerpt(text: &str, limit: usize) -> String {
 
 impl Desktop {
     pub(in crate::local) fn columns(&self, window: &Window, cards: Vec<Div>) -> Div {
-        let width =
-            window.viewport_size().width - px(if self.show_sidebar(window) { 232. } else { 0. });
+        let width = window.viewport_size().width - self.side(window);
         if cards.len() == 4 && width < px(1000.) && width > px(580.) {
             let mut first = cards;
             let last = first.split_off(2);
@@ -344,7 +343,7 @@ impl Desktop {
                         "All three questions match."
                     },
                     14.,
-                    if diff { COLORS[2] } else { MINT },
+                    if diff { COLORS[2] } else { ACCENT },
                 ))
                 .child(spacer())
                 .child(self.primary(
@@ -424,7 +423,7 @@ impl Desktop {
                         .role(Role::Group)
                         .aria_label(info)
                         .aria_keyshortcuts("F7")
-                        .focus_visible(|v| v.bg(rgb(0x365566))),
+                        .focus_visible(crate::ui::reading),
                 )
             } else {
                 top
@@ -442,7 +441,7 @@ impl Desktop {
                     None => col()
                         .gap_1()
                         .child(label("Local compute", 12., MUTED))
-                        .child(label("No subscription required", 12., MINT)),
+                        .child(label("No subscription required", 12., ACCENT)),
                 });
                 if source.chat != thread.id {
                     item = item.child(label(format!("Kept from chat {}", source.chat), 12., MUTED));
@@ -471,8 +470,8 @@ impl Desktop {
                 let (state, color) = match t.state.as_str() {
                     "streaming" if l.waiting.contains(&i) => ("Queued", MUTED),
                     "streaming" if t.answer.is_empty() => ("Connecting…", COLORS[1]),
-                    "streaming" => ("Answering…", MINT),
-                    "complete" => ("Complete", MINT),
+                    "streaming" => ("Answering…", ACCENT),
+                    "complete" => ("Complete", GOOD),
                     "length" => ("Length limit", COLORS[2]),
                     _ => ("Interrupted", COLORS[2]),
                 };
@@ -834,7 +833,7 @@ impl Desktop {
         }
         if l.live() && l.turns.iter().any(|t| t.state == "streaming") {
             let done = l.turns.iter().filter(|t| t.state != "streaming").count();
-            return col().gap_4().child(row().flex_wrap().child(heading("Live comparison",24.)).child(spacer()).child(tag(format!("{done} of {} finished",l.turns.len()),MINT)))
+            return col().gap_4().child(row().flex_wrap().child(heading("Live comparison",24.)).child(spacer()).child(tag(format!("{done} of {} finished",l.turns.len()),MUTED)))
                 .child(self.three_cards(window,cx,false))
                 .child(label("Answers are saved as they arrive. Stopping a client cannot confirm remote shutdown or final usage.",13.,MUTED));
         }
@@ -843,7 +842,7 @@ impl Desktop {
             .child(heading("Decision", 19.))
             .child(tag(
                 format!("{} of {} selected", r.count(), l.turns.len()),
-                MINT,
+                ACCENT,
             ))
             .child(spacer());
         if r.saved.is_some() {
@@ -911,7 +910,7 @@ impl Desktop {
                         self.button(cx,"consensus",if let Some(n)=&l.review.notes{format!("Consensus & disagreement  ·  {}",n.points.len())}else{"Consensus & disagreement".to_string()},true,action(A::Consensus))))
                     .when(l.live() && !l.busy() && l.retry.is_none(),|r|r.child(
                         self.button(cx,"check-usage","Check usage",false,Chat(LocalAction::CheckUsage))))
-                    .child(tag(if single{"Saved handoff"}else{"Saved comparison"}, MINT)),
+                    .child(tag(if single{"Saved handoff"}else{"Saved comparison"}, MUTED)),
             )
             .when_some(l.retry.and_then(|turn|l.turns.iter().find(|t|t.id==turn)),|body,t|{
                 let source=&l.thread().unwrap().sources[t.lane];
@@ -961,7 +960,7 @@ impl Desktop {
         }
         let mut body=col().gap_3().child(
             row().flex_wrap().child(self.button(cx,"back-answers","‹   Compare answers",false,Chat(LocalAction::Cancel)))
-            .child(spacer()).child(tag("One model only",MINT))
+            .child(spacer()).child(tag("One model only",MUTED))
         ).child(tabs).child(source_header(lane,source))
         .child(label("Only completed exchanges here go to this model. Alt + 1–4 switches models. Drafts clear when you leave this comparison.",14.,MUTED));
         if let Some(i) = Local::plan_index(source.origin) {
@@ -1009,7 +1008,7 @@ impl Desktop {
                     .role(Role::Group)
                     .focusable()
                     .tab_stop(true)
-                    .focus_visible(|v| v.border_color(rgb(MINT)))
+                    .focus_visible(|v| v.border_color(rgb(Tone::Focus)))
                     .aria_label(format!(
                         "You. {}. {}. {}. {}. {}",
                         t.prompt,

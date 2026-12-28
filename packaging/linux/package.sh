@@ -32,6 +32,7 @@ install -Dm644 -t "$doc" LICENSE CHANGELOG.md
 for crate in gpui gpui-macros gpui_platform_linux; do cp -R "/crates/compat/$crate" "/patched/$crate-0.3.0"; done
 python3 scripts/native_notices.py "$doc/third-party" desktop/gpui/notices /crates/src/* /patched
 cp -R /tools/notices/. "$doc/third-party/"
+install -Dm644 -t "$doc/fonts" desktop/gpui/fonts/{Inter,JetBrainsMono}-LICENSE.txt
 install -m644 packaging/linux/NOTICES.txt "$doc/third-party/STATIC-LIBRARIES.txt"
 cat > "$doc/BUILD.txt" <<TEXT
 Formation $version, built from revision $revision.

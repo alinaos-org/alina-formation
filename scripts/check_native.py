@@ -4,10 +4,11 @@ import subprocess as sp
 from pathlib import Path
 from time import sleep
 
-from bench import ROOT, Probe, display, example, host_env, process
+from accessible import Reader, display
+from bench import ROOT, Probe, example, host_env, process
 
 
-class Walkthrough(Probe):
+class Walkthrough(Reader, Probe):
     def call(self, *command):
         sp.run(command, env=self.env, check=True, timeout=10, stdout=sp.DEVNULL)
         sleep(0.12)
@@ -50,18 +51,19 @@ class Walkthrough(Probe):
         self.capture("compare")
         self.replay(cancel=True)
         self.press("Return")
-        self.click(311, 435)  # stop only the first lane before the second completes
+        self.tap("Stop")  # stop only the first lane before the second completes
         self.until(self.enabled, "second answer finished")
         self.capture("partial")
-        self.click(311, 660)  # retry first lane beside complete answer
+        self.tap("Retry")  # retry first lane beside complete answer
         self.until(lambda: not self.enabled(), "retry")
         self.ready()
         # Drag the beginning of the first answer into the clipboard.
-        self.call("formation-test-pointer", "drag")
+        x, y = map(int, self.places["answers"][0].split()[0].split(","))
+        self.drag(x - 4, y + 10, x + 166, y + 10)
         self.capture("drag")
         self.shortcut("c")
-        self.click(340, 660)
-        self.click(747, 718)
+        self.tap("Use in decision")
+        self.tap("Use in decision")  # the first now says that it was added
         self.type_text("Use worktrees for edits and sandboxes for execution.")
         self.press("Return")
         self.type_text("Verify the combined patch.")
@@ -86,17 +88,17 @@ class Walkthrough(Probe):
 
         self.shortcut("1", "alt")
         self.shortcut("i")
-        self.click(1170, 401)  # remove policy file
-        self.click(1195, 266)  # remove instructions
-        self.click(1190, 532)
+        self.tap("workspace-policy.md", nth=1)  # remove policy file
+        self.tap("Remove app instructions")
+        self.tap("View request JSON")
         self.capture("context")
         self.press("Escape")
-        self.click(342, 276)
+        self.tap("Claude Opus")
         self.capture("models")
-        self.click(500, 423)  # Qwen
+        self.tap("Qwen")
         self.shortcut("i")
         self.capture("single")
-        self.click(324, 678)
+        self.tap("Use in decision")
         single = self.save_and_read(1)
         assert (
             "— Qwen" in single
@@ -106,13 +108,13 @@ class Walkthrough(Probe):
 
         self.shortcut("3")
         self.capture("apps")
-        self.click(1170, 446)
-        self.click(430, 658)  # include the pending-charge test
+        self.tap("Try app", nth=1)
+        self.tap("A charge is still pending after a restart")
         self.capture("review")
-        self.click(519, 698)
+        self.tap("View UI description")
         self.capture("description")
-        self.click(519, 698)
-        self.click(360, 698)
+        self.tap("View UI description")
+        self.tap("Add tests to draft")
         self.press("Escape")
         self.shortcut("3", "alt")
         self.capture("formation")
@@ -120,7 +122,7 @@ class Walkthrough(Probe):
         sleep(1.3)
         self.press("Escape")
         self.capture("stopped")
-        self.click(1290, 278)
+        self.tap("Use in decision")
         tests = self.save_and_read(2)
         assert (
             "pending after a restart" in tests

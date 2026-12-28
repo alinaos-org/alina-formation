@@ -7,33 +7,39 @@ from pathlib import Path
 from time import sleep
 
 import check_native
-from bench import HOSTS, display, process
+from accessible import display, ground, sandbox
+from bench import HOSTS, process
 from check_isolation import isolated_root, store_path
 from check_local_ui import OUT
 from check_native import Walkthrough
+
+
+TILES = [
+    "Meta Muse · Meta",
+    "Claude Duet · Anthropic",
+    "ChatGPT Dots · OpenAI",
+    "Grok Bot · Grok",
+    "Gemini agent · Google",
+]
 
 
 def clipboard(env):
     return sp.check_output(["wl-paste", "--no-newline"], env=env, timeout=5).decode()
 
 
-def primary(p):
-    # One filled primary action at the right edge of a reviewed brief or launch.
-    raw = p.pixels("1300,195 50x700")
-    active = [
-        y
-        for y in range(700)
-        if raw[150 * y : 150 * (y + 1)].count(bytes.fromhex("80e0c7")) > 20
-    ]
-    assert len(active) > 15 and max(active) - min(active) < 45, active[:10]
-    p.click(1318, 195 + active[len(active) // 2])
+def primary(p, name="Copy brief", quiet="Edit brief"):
+    # One filled primary action beside a quiet one on a reviewed brief or launch.
+    filled, plain = (ground(p.pixels(p.region(n, role="button"))) for n in (name, quiet))
+    assert max(abs(a - b) for a, b in zip(filled, plain, strict=True)) > 60, (filled, plain)
+    p.tap(name)
 
 
 def check_icons(p, package, has_bot):
     # Sample just the decorative tiles. All checks exclude the adjacent labels
     # and selection dots, and would fail for a blank tile or the fallback glyph.
     def tile(index):
-        raw = p.pixels(f"308,{208 + 49 * index} 28x28")
+        x, y, _, h = p.place(p.find(TILES[index]))
+        raw = p.pixels(f"{round(x) + 12},{round(y + h / 2) - 14} 28x28")
         return list(zip(raw[0::3], raw[1::3], raw[2::3], strict=True))
 
     if (package / "share/formation/assistant-icons").is_dir():
@@ -87,6 +93,7 @@ def exercise(root, log, env):
             "--setenv",
             "WAYLAND_DISPLAY",
             "wayland-0",
+            *sandbox(env),
             "--setenv",
             "XAI_API_KEY",
             "synthetic-sentinel",
@@ -99,7 +106,7 @@ def exercise(root, log, env):
     ):
         p = Walkthrough(env, "gpui", proc)
         p.until(
-            lambda: bytes.fromhex("203631") in p.pixels("308,208 205x23"),
+            lambda: p.shows("Meta Muse · Meta, selected"),
             "assistant directory",
             25,
         )
@@ -107,7 +114,7 @@ def exercise(root, log, env):
         assert proc.poll() is None
         p.capture("assistants-personal")
         check_icons(p, package, icon.is_file())
-        p.click(852, 377)
+        p.tap("Task for this destination", role="entry")
         p.type_text("Organize a day trip.")
         p.shortcut("Return")
         p.capture("assistants-muse-check")
@@ -119,32 +126,33 @@ def exercise(root, log, env):
             and "No paid APIs" in trip
         )
         p.press("Escape")
-        for name, y in [
-            ("duet", 267),
-            ("dots", 321),
-            ("bot", 372),
-            ("gemini", 420),
-            ("other", 470),
-            ("coding", 560),
+        for name, button in [
+            ("duet", TILES[1]),
+            ("dots", TILES[2]),
+            ("bot", TILES[3]),
+            ("gemini", TILES[4]),
+            ("other", "Other assistant · Manual"),
+            ("coding", "Grok Build, iPhone development"),
         ]:
-            p.click(370, y)
+            p.tap(button)
             p.capture("assistants-" + name)
-            assert bytes.fromhex("80e0c7") * 20 not in p.pixels("1240,443 116x258")
+            assert p.shows(button + ", selected")
+            assert not p.shows("Review brief", role="button")
             if name == "bot":
-                p.click(1294, 527)
+                p.tap("Open Grok Bot")
                 p.capture("assistants-bot-confirm")
                 assert not list(home.glob("grok*.log"))
                 p.press("Escape")
-                p.click(1294, 527)
-                primary(p)
+                p.tap("Open Grok Bot")
+                primary(p, "Open app", "Cancel")
                 path = home / "grok-bot.log"
                 p.until(path.exists, "no-argument Grok Bot test launcher")
                 assert path.read_text().splitlines() == [
                     "/run/current-system/sw/bin/grok-bot"
                 ]
-                p.click(370, 372)
-        p.click(713, 436)
-        p.click(1306, 496)
+                p.tap("Grok Bot · Grok")
+        p.tap("Xcode 26.6")
+        p.tap("Use example")
         p.capture("assistants-mobile")
         p.shortcut("Return")
         p.capture("assistants-review")
@@ -163,18 +171,20 @@ def exercise(root, log, env):
         )
         assert "day trip" not in mobile
         p.press("Escape")
-        before = p.pixels("1216,806 138x26")
-        p.click(1294, 759)
-        assert before == p.pixels("1216,806 138x26")
+        launch = p.find("Open Grok Build")
+        before = p.pixels(p.region("Open Grok Build"))
+        p.tap("Copy environment JSON")
+        assert p.find("Open Grok Build")[3:7] == launch[3:7]
+        assert before == p.pixels(p.region("Open Grok Build"))
         assert json.loads(clipboard(env)) == {
             "platform": "macos",
             "macos": {"xcode": "26.6"},
         }
-        p.click(1271, 821)
+        p.tap("Open Grok Build")
         p.capture("assistants-editor-confirm")
         path = home / "grok-build.log"
         assert not path.exists()
-        primary(p)
+        primary(p, "Open new window", "Cancel")
         p.until(path.exists, "Grok Build test launcher")
         assert path.read_text().splitlines() == [
             "/run/current-system/sw/bin/grok-build",
@@ -182,10 +192,10 @@ def exercise(root, log, env):
             "--disable-extensions",
         ]
         assert not (home / "grok.log").exists()
-        p.click(370, 560)
-        p.click(781, 260)
+        p.tap("Grok Build, iPhone development")
+        p.tap("Code review")
         p.capture("assistants-code")
-        assert bytes.fromhex("80e0c7") * 20 not in p.pixels("1240,443 116x258")
+        assert not p.shows("Review brief", role="button")
         p.shortcut("Return")
         p.type_text("Inspect only this snippet.")
         p.shortcut("Return")
@@ -196,7 +206,7 @@ def exercise(root, log, env):
             and "iPhone" not in code
             and "SwiftUI" not in code
         )
-        p.click(370, 560)
+        p.tap("Grok Build, iPhone development")
         p.shortcut("Return")
         primary(p)
         assert clipboard(env) == mobile
@@ -207,7 +217,8 @@ def exercise(root, log, env):
             p.capture(f"assistants-{w}")
         p.press("Page_Down")
         p.capture("assistants-compact-controls")
-        assert p.pixels("376,95 9x710") == bytes.fromhex("101317") * (9 * 710)
+        margin = p.pixels("376,95 9x710")
+        assert margin == margin[:3] * (9 * 710), "nothing may run past the narrow page"
         p.press("Escape")
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
         sleep(0.3)
@@ -218,7 +229,7 @@ def exercise(root, log, env):
     with process([*cmd, "--demo", "--grok-build"], env, log) as proc:
         p = Walkthrough(env, "gpui", proc)
         p.until(
-            lambda: bytes.fromhex("203631") in p.pixels("304,534 203x42"),
+            lambda: p.shows("Grok Build, iPhone development, selected"),
             "direct Grok Build page",
             25,
         )
@@ -228,10 +239,10 @@ def exercise(root, log, env):
         p.until(p.enabled, "workspace after replacing the keyboard")
         p.shortcut("5")
         p.until(
-            lambda: bytes.fromhex("203631") in p.pixels("304,534 203x42"),
+            lambda: p.shows("Grok Build, iPhone development, selected"),
             "return to Grok Build by keyboard",
         )
-        assert bytes.fromhex("80e0c7") * 20 not in p.pixels("1240,443 116x258")
+        assert not p.shows("Review brief", role="button")
         assert not list(home.rglob("chats.sqlite3"))
     print(
         "Independent drafts, exact clipboard content, mobile config, managed launch confirmations against stand-ins, keyboard and narrow layout passed."

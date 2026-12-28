@@ -6,7 +6,8 @@ from time import sleep
 
 import check_local
 import check_native
-from bench import display, example, host_env, process
+from accessible import display
+from bench import example, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_local_ui import OUT
 
@@ -84,9 +85,9 @@ def run():
             p.shortcut("4")
             expect("Review", 99, 32)
             p.capture("library-first")
-            p.click(687, 337)
+            p.tap("Next page")
             expect("Review", 67, 32)
-            p.click(695, 337)
+            p.tap("Previous page")
             expect("Review", 99, 32)
             p.shortcut("Page_Down")
             expect("Review", 67, 32, True)

@@ -11,55 +11,45 @@ impl Desktop {
             .overflow_y_scroll()
             .min_h_0()
             .flex_1()
-            .gap_1()
-            .child(label("LOCAL PROJECTS", 11., MUTED).px_3().mt_5());
+            .gap(px(1.))
+            .pt_3()
+            .child(caption("Projects").px(gpui::rems(0.5)).pb_1());
         for p in &l.projects {
-            list = list.child(
-                self.button(
-                    cx,
-                    format!("nav-project-{}", p.id),
-                    "",
-                    p.id == l.project,
-                    Chat(Switch(p.id)),
-                )
-                .aria_label(p.name.clone())
-                .child(div().min_w_0().truncate().child(p.name.clone()))
-                .flex_shrink_0(),
-            );
+            list = list.child(self.place(
+                cx,
+                format!("nav-project-{}", p.id),
+                Icon::Folder,
+                &p.name,
+                p.id == l.project && l.id.is_none(),
+                Chat(Switch(p.id)),
+            ));
         }
         if !l.threads.is_empty() {
             list = list.child(
-                label(
-                    if l.query.is_empty() {
-                        "RECENT CHATS"
-                    } else {
-                        "SEARCH RESULTS"
-                    },
-                    11.,
-                    MUTED,
-                )
-                .px_3()
-                .mt_4(),
+                caption(if l.query.is_empty() {
+                    "Recent chats"
+                } else {
+                    "Search results"
+                })
+                .px(gpui::rems(0.5))
+                .pt_4()
+                .pb_1(),
             );
             for thread in l.threads.iter().take(10) {
-                list = list.child(
-                    self.button(
-                        cx,
-                        format!("nav-thread-{}", thread.id),
-                        "",
-                        l.id == Some(thread.id),
-                        Chat(Open(thread.id)),
-                    )
-                    .aria_label(thread.title.clone())
-                    .child(div().min_w_0().truncate().child(thread.title.clone()))
-                    .flex_shrink_0(),
-                );
+                list = list.child(self.place(
+                    cx,
+                    format!("nav-thread-{}", thread.id),
+                    Icon::Chat,
+                    &thread.title,
+                    l.id == Some(thread.id),
+                    Chat(Open(thread.id)),
+                ));
             }
         }
         list
     }
 
-    fn local_library(&self, cx: &Context<Self>) -> Div {
+    fn local_library(&self, window: &Window, cx: &Context<Self>) -> Div {
         let l = &self.local;
         let mut projects = row().flex_wrap();
         for p in &l.projects {
@@ -76,7 +66,7 @@ impl Desktop {
             .child(
                 row()
                     .flex_wrap()
-                    .child(heading("Projects", 23.))
+                    .child(heading(l.project_name(), 22.))
                     .child(self.primary(
                         cx,
                         "live",
@@ -88,24 +78,22 @@ impl Desktop {
                             cx,
                             "develop-project",
                             "Develop   Ctrl 6",
-                            true,
+                            false,
                             Chat(Develop(DevAction::Open)),
                         )
                         .aria_keyshortcuts("Control+6"),
                     )
-                    .child(self.button(
+                    .child(self.quiet(
                         cx,
                         "library-goals",
                         "Goals",
-                        false,
                         Chat(Develop(DevAction::GoalsHome)),
                     ))
                     .child(spacer())
-                    .child(self.button(
+                    .child(self.quiet(
                         cx,
                         "project-rename",
                         "Rename",
-                        false,
                         Chat(Form(Dialog::RenameProject)),
                     ))
                     .when(
@@ -117,11 +105,10 @@ impl Desktop {
                                 .iter()
                                 .any(|p| p.id == l.project && p.has_development),
                         |bar| {
-                            bar.child(self.button(
+                            bar.child(self.quiet(
                                 cx,
                                 "project-remove",
                                 "Delete empty project",
-                                false,
                                 Chat(Delete),
                             ))
                         },
@@ -130,11 +117,12 @@ impl Desktop {
                         cx,
                         "create-project",
                         "+ New project",
-                        true,
+                        false,
                         Chat(Form(Dialog::NewProject)),
                     )),
             )
-            .child(projects)
+            // The sidebar lists the same projects.
+            .when(!self.show_sidebar(window), |c| c.child(projects))
             .child(separator().my_1());
         if l.query.is_empty() {
             let mut picker = card().p_4().gap_3().child(
@@ -150,8 +138,17 @@ impl Desktop {
                         Chat(Review(ReviewAction::ChooseThree)),
                     ))
                     .child(spacer())
-                    .child(self.primary(cx, "discover", "Check installed models", Chat(Refresh)))
-                    .child(label("Ctrl R", 12., MUTED)),
+                    .child(
+                        self.button(
+                            cx,
+                            "discover",
+                            "Check installed models   Ctrl R",
+                            false,
+                            Chat(Refresh),
+                        )
+                        .aria_label("Check installed models")
+                        .aria_keyshortcuts("Control+R"),
+                    ),
             );
             let hint = if l.models.is_empty() {
                 "Use a local Ollama daemon with cloud disabled on 127.0.0.1:11434."
@@ -181,7 +178,7 @@ impl Desktop {
                         m.version_label(),
                         if picked { ", selected" } else { "" }
                     ))
-                    .when(picked, |b| b.child(tag("A", MINT)))
+                    .when(picked, |b| b.child(tag("A", MUTED)))
                     .child(spacer())
                     .child(label(m.short_digest(12), 12., MUTED)),
                 );
@@ -194,7 +191,7 @@ impl Desktop {
     fn local_lane(&self, lane: usize, model: &Model, cx: &Context<Self>) -> Div {
         let l = &self.local;
         let imported = l.imported() && lane == 1;
-        let color = if lane == 0 { MINT } else { 0xa9bfff };
+        let color = if lane == 0 { ACCENT } else { Tone::Info };
         let latest = l.turns.iter().rposition(|turn| turn.lane == lane);
         let mut lane_view = col().gap_3().min_w_0().child(
             row()
@@ -282,7 +279,7 @@ impl Desktop {
                 answer = self.reveal_local_answer(lane, answer);
             }
             if let Some(problem) = &t.problem {
-                answer = answer.child(label(problem, 13., 0xffbd92));
+                answer = answer.child(label(problem, 13., Tone::Warm));
             }
             if !l.busy() && !t.answer.is_empty() {
                 answer = answer.child(
@@ -366,7 +363,7 @@ impl Desktop {
         if let Some((i, _)) = l.edit {
             let model = l.route(l.turns[i].lane).unwrap();
             controls = controls
-                .child(label(format!("New branch  ·  {}", model.name), 13., MINT))
+                .child(label(format!("New branch  ·  {}", model.name), 13., ACCENT))
                 .child(self.button(cx, "discard-edit", "Cancel", false, Chat(Cancel)));
             send = "Send as branch  ↵";
         } else if l.second.is_some() {
@@ -435,7 +432,7 @@ impl Desktop {
                     Chat(Send),
                 )))
                 .border_color(rgb(if l.input.read(cx).focus.is_focused(window) {
-                    MINT
+                    ACCENT
                 } else {
                     EDGE
                 })),
@@ -544,7 +541,7 @@ impl Desktop {
                     .child(spacer())
                     .child(
                         self.button(cx, "delete-now", "Delete permanently", false, Chat(Confirm))
-                            .text_color(rgb(0xff9988)),
+                            .text_color(rgb(Tone::Bad)),
                     )
                     .child(self.button(cx, "cancel-delete", "Cancel", false, Chat(Cancel))),
             );
@@ -564,11 +561,9 @@ impl Desktop {
                     snap.excluded.len()
                 ),
                 14.,
-                MINT,
+                ACCENT,
             ));
-            let wide = window.viewport_size().width
-                - px(if self.show_sidebar(window) { 232. } else { 0. })
-                >= px(1080.);
+            let wide = window.viewport_size().width - self.side(window) >= px(1080.);
             let mut inputs = vec![];
             let paths = std::iter::once(selection.path.as_deref().unwrap_or_default())
                 .chain(selection.additional.iter().map(|a| a.path.as_str()));
@@ -597,7 +592,7 @@ impl Desktop {
                             .focusable()
                             .tab_stop(true)
                             .aria_label(format!("{info}. {path}. {sha}"))
-                            .focus_visible(|v| v.bg(rgb(GREEN))),
+                            .focus_visible(crate::ui::reading),
                     ),
                 );
             }
@@ -633,11 +628,11 @@ impl Desktop {
                             .focusable()
                             .tab_stop(true)
                             .aria_label(format!("{name}. {digest}. Request JSON. {data}"))
-                            .focus_visible(|v| v.bg(rgb(GREEN)))
+                            .focus_visible(crate::ui::reading)
                             .child(heading(name, 16.))
                             .child(label(digest, 12., MUTED))
                             .child(separator())
-                            .child(label(data, 14., INK).font_family("monospace")),
+                            .child(label(data, 14., INK).font_family(theme::mono())),
                     ),
                 );
             }
@@ -727,7 +722,7 @@ impl Desktop {
                     } else {
                         "Local conversation"
                     },
-                    MINT,
+                    ACCENT,
                 ))
             }
             panel = panel.child(bar.p_3()).child(separator());
@@ -780,7 +775,7 @@ impl Desktop {
                 }
             }
         } else {
-            content = content.child(self.local_library(cx))
+            content = content.child(self.local_library(window, cx))
         }
         if !l.files.is_empty()
             && !l.busy()

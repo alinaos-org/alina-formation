@@ -7,7 +7,8 @@ from time import sleep
 import check_live
 import check_local
 import review_pilot as pilot
-from bench import HOSTS, display, host_env, process
+from accessible import display
+from bench import HOSTS, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_native import Walkthrough
 from check_scheduler import counts

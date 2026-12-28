@@ -172,14 +172,14 @@ impl Desktop {
                         .role(Role::Group)
                         .track_focus(&c.title)
                         .aria_label(message.clone())
-                        .focus_visible(|v| v.bg(rgb(GREEN))),
+                        .focus_visible(crate::ui::reading),
                 )
-                .child(label(message, 14., 0xffbd92))
+                .child(label(message, 14., Tone::Warm))
                 .child(options);
         }
         body=body.child(heading("Review local history",24.).id("cleanup-heading").role(Role::Group)
                 .track_focus(&c.title).aria_label(format!("History cleanup preview for {project}. {name}. {why} {total}. No change yet."))
-                .focus_visible(|v|v.bg(rgb(GREEN))))
+                .focus_visible(crate::ui::reading))
             .child(label(format!("Project   /   {project}    ·    Preview only. Select a scope to see what would change."),14.,MUTED))
             .child(options);
         let mut preview = card()
@@ -189,7 +189,7 @@ impl Desktop {
             .child(label(why, 14., INK));
         if let Some(id) = &p.source_hash {
             preview=preview.child(label(format!("File SHA-256   {id}"),13.,MUTED))
-                .child(label("Includes other selections from this exact file version. Manually pasted text, older unlinked copies and other file versions may remain.",13.,0xffbd92));
+                .child(label("Includes other selections from this exact file version. Manually pasted text, older unlinked copies and other file versions may remain.",13.,Tone::Warm));
         } else if !matches!(scope, Scope::AllHistory | Scope::Ratings) {
             preview=preview.child(label("Keep imports, file selections, linked chats, interrupted attempts and conversations with ratings, decisions, working notes or reviews.",14.,MUTED));
         }
@@ -210,7 +210,7 @@ impl Desktop {
         body=body.child(preview)
             .child(label("Backups, exported files and provider copies remain. Usage counters and replay protection stay in place. Disk erasure cannot be guaranteed.",14.,MUTED));
         if p.count() == 0 {
-            return body.child(tag("Nothing to remove in this scope", MINT));
+            return body.child(tag("Nothing to remove in this scope", GOOD));
         }
         let text = p.phrase();
         let mut bar = row()
@@ -218,7 +218,7 @@ impl Desktop {
             .child(label(
                 "This change cannot be undone. The preview expires in 5 minutes.",
                 13.,
-                0xffbd92,
+                Tone::Warm,
             ))
             .child(spacer());
         if self.local.review.cleanup_request(cx).is_some() && !self.local.busy() {
@@ -235,8 +235,8 @@ impl Desktop {
                     false,
                     Chat(LocalAction::Review(ReviewAction::ApplyCleanup)),
                 )
-                .bg(rgb(0x562e34))
-                .text_color(rgb(0xffd4d0))
+                .bg(rgb(Tone::BadSoft))
+                .text_color(rgb(Tone::Bad))
                 .aria_label(format!("{name} in {project}. Confirm {text}")),
             );
         }
