@@ -6,6 +6,7 @@ itself, and the checks then pass with no network. A link that leaves the
 packages is not followed. Pass a worker to test another build.
 """
 
+import http.server
 import os
 import subprocess
 import sys
@@ -147,6 +148,93 @@ def already(env, base):
     assert fx.ask(env, action="desk", project=project)["spaces"] == [], "the stopped copy was left"
 
 
+def vendored(env, base):
+    """A Go project that commits its packages needs none from this computer."""
+    root = base / "vendored"
+    name = "example.invalid/greeting"
+    files = {
+        "go.mod": f"module example.invalid/app\n\ngo 1.21\n\nrequire {name} v1.0.0\n",
+        "vendor/modules.txt": f"# {name} v1.0.0\n## explicit; go 1.21\n{name}\n",
+        f"vendor/{name}/greeting.go": 'package greeting\n\nfunc Hello() string { return "hello" }\n',
+        "app_test.go": 'package app\n\nimport (\n\t"testing"\n\n\tgreeting "example.invalid/greeting"\n)\n\nfunc TestHello(t *testing.T) {\n\tif greeting.Hello() != "hello" {\n\t\tt.Fatal("wrong")\n\t}\n}\n',
+    }
+    packages.commit(fx.git, root, files)
+    project = fx.ask(env, action="adopt", root=str(root))["project"]
+    offer = fx.ask(env, action="suggest", project=project)
+    assert offer["kinds"] == ["Go"] and not offer["notes"] and not offer["prepare"], offer
+    fx.ask(env, action="save_runner", project=project, previous=0, runner=offer["runner"])
+    space = fx.ask(env, action="open", project=project)["space"]["id"]
+    for check in offer["runner"]["checks"]:
+        done = fx.ask(env, action="check", space=space, name=check["name"])
+        assert "'outcome': 'passed'" in str(done), (check["name"], done)
+    fx.ask(env, action="close", space=space, confirmed=True)
+
+
+def cmake(env, base):
+    """A C project with CTest is configured, built and tested, and tests that
+    already fail are found by name."""
+    root = base / "cmake"
+    top = (
+        "cmake_minimum_required(VERSION 3.19)\nproject(app C)\nenable_testing()\nadd_executable(app app.c)\n"
+        'add_test(NAME adds COMMAND app 2)\nadd_test(NAME "c++ (old)" COMMAND app 3)\n'
+    )
+    files = {"CMakeLists.txt": top, "app.c": "int main(int n, char **v) { return v[1][0] != '2'; }\n"}
+    packages.commit(fx.git, root, files)
+    project = fx.ask(env, action="adopt", root=str(root))["project"]
+    offer = fx.ask(env, action="suggest", project=project)
+    assert offer["kinds"] == ["CMake"] and not offer["notes"], offer
+    fx.ask(env, action="save_runner", project=project, previous=0, runner=offer["runner"])
+    ready = fx.ask(env, action="set_aside", project=project)
+    [check] = ready["runner"]["checks"]
+    assert check["argv"][-2:] == ["-E", "^(c\\+\\+ \\(old\\))$"], ready
+    fx.ask(env, action="save_runner", project=project, previous=1, runner=ready["runner"])
+    space = fx.ask(env, action="open", project=project)["space"]
+    done = fx.ask(env, action="check", space=space["id"], name="cmake-tests")
+    assert "'outcome': 'passed'" in str(done), done
+    # The build folder is kept, and a change is still built and noticed.
+    edit = {"edit": "write", "path": "app.c", "text": "int main(void) { return 1; }\n"}
+    change = {"schema": "formation.change/1", "parent": space["head"], "summary": "Break it", "edits": [edit]}
+    fx.ask(env, action="apply", space=space["id"], change=change)
+    done = fx.ask(env, action="check", space=space["id"], name="cmake-tests")
+    assert "'outcome': 'failed'" in str(done) and "adds" in str(done), done
+    fx.ask(env, action="close", space=space["id"], confirmed=True)
+    assert fx.git(root, "status", "--porcelain") == ""
+
+    root = base / "cmake-untested"
+    packages.commit(fx.git, root, {**files, "CMakeLists.txt": top.replace("enable_testing()", "# enable_testing()")})
+    project = fx.ask(env, action="adopt", root=str(root))["project"]
+    offer = fx.ask(env, action="suggest", project=project)
+    assert "runner" not in offer and "does not turn on CTest" in offer["notes"][0], offer
+
+
+def fetches(env, base):
+    """Reading a project's Nix shell asks the network for nothing, even when
+    the shell names something that is not here."""
+    asked = []
+
+    class Answer(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_error(404)
+
+        do_HEAD = do_GET
+
+        def log_message(self, *_):
+            pass
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Answer) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        address = f"http://127.0.0.1:{server.server_port}/absent.tar.gz"
+        root = base / "shell"
+        flake = f'{{ inputs.absent.url = "tarball+{address}"; outputs = {{ absent, ... }}: absent; }}\n'
+        packages.commit(fx.git, root, {"flake.nix": flake, "go.mod": "module a\n\ngo 1.21\n"})
+        project = fx.ask(env, action="adopt", root=str(root))["project"]
+        ready = fx.ask(env, action="suggest", project=project, prepare=True)
+        server.shutdown()
+    assert "development shell could not be read" in ready["notes"][0], ready
+    assert ready["kinds"] == ["Go"] and not asked, asked
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="formation-packages-") as folder:
         base = Path(folder)
@@ -160,7 +248,7 @@ def main():
             "GOMODCACHE": str(base / "gomod"),
             "CARGO_HOME": str(base / "cargo"),
         }
-        tools = fx.ask(env, action="toolchain", programs=["cargo", "rustc", "go", "npm", "node", "python3", "sh", "env"])
+        tools = fx.ask(env, action="toolchain", programs=["cargo", "rustc", "go", "npm", "node", "python3", "sh", "env", "ctest", "cmake", "make", "cc"])
         packages.go(fx.git, base / "go", base / "gomod")
         packages.python(fx.git, base / "python", Path(os.path.realpath(sys.executable)).parent)
         packages.node(fx.git, base / "node")
@@ -210,6 +298,15 @@ def main():
             tested.append("rust-tests")
         compiled(env, base)
         tested.append("python-tests with a compiled package")
+        if "go" not in tools["missing"]:
+            vendored(env, base)
+            tested.append("go-tests with a vendor folder")
+            fetches(env, base)
+        if {"ctest", "cmake", "make", "cc"} & set(tools["missing"]):
+            print("SKIPPED CMake: its tools are not in this computer's Nix store")
+        else:
+            cmake(env, base)
+            tested.append("cmake-tests")
         assert not list((data / "formation/workbench").glob("prepare-*")), "a preparation folder was left behind"
         subprocess.run(["chmod", "-R", "u+rwX", str(base)], check=True)
     assert "python-tests" in tested

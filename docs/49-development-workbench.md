@@ -32,7 +32,7 @@ A reply is a proposal. Formation decides nothing on its word.
 
 ### Leave out tests that already fail
 
-One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test` and `go test` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
+One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test`, `go test` and `ctest` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
 
 Formation then no longer sees what a change does to those tests. If more than 40 fail, it says the setup may be wrong and proposes nothing. It cannot do this for other test tools yet.
 
@@ -334,6 +334,43 @@ While these were checked, one recovery check failed under load. A Git command ki
 
 Read this with care too. Three libraries are few, ALINA chose them and wrote the goals and hidden tests, and all are well known, so the models may have seen their code in training. A check that already fails, such as lint here, protects nothing: new lint faults in a change were not noticed in these runs. Formation has [shown them since](#how-a-run-works).
 
+### More real projects
+
+On 2026-12-28 Formation was tried on 15 more published projects that this computer already had. First without a model: [`try_projects.py`](../scripts/try_projects.py) lets Formation suggest the checks, bring in the outside packages and run everything on the untouched code. **The tests of 10 of the 15 can be used, 2 of those after Formation left out tests that already fail. 5 can not.** The [record](benchmarks/2026-12-28/projects-tried.json) has every check and its output.
+
+| Project | Files | Result |
+|---|---:|---|
+| direnv, Go with a vendor folder | 533 | Tests pass in 32 seconds, vet too |
+| vte, Rust | 25 | Tests pass. Lint and format already fail |
+| crossbeam-channel, Rust | 40 | Tests pass in 118 seconds, format too. Lint already fails |
+| harfrust, Rust | 78 | Tests pass in 73 seconds, format too. Lint already fails |
+| lyon_geom, Rust | 11 | Tests pass. Lint and format already fail |
+| bitstream-io, Rust | 23 | Tests pass, format too. Lint already fails |
+| brlaser, C++ with CMake | 29 | Tests pass in 22 seconds |
+| zlib, C with CMake | 253 | Tests pass in 6 seconds |
+| pdfplumber, Python with pandas, Pillow and pypdfium2 | 151 | 166 tests pass and 7 fail, 6 of them for want of Ghostscript. Formation leaves the 7 out |
+| geopandas, Python with pandas, Shapely, pyproj and pyogrio | 398 | 2,096 tests pass and 3 need the network. Formation leaves the 3 out |
+| brotli, Rust, 243,000 lines | 80 | **No.** The published package lacks the test data its tests are built with |
+| avoid-ai-writing, Node.js | 746 | **No.** 30 of 37 test files pass. 6 ask Git about the project's history, which a check does not have. Formation cannot leave out Node.js tests |
+| pyiceberg, Python with pyarrow | 283 | **No.** 34 test files need packages that were not here, and others need running services |
+| fastmcp, Python | 1,281 | **No.** 15 test files need packages that were not here |
+| kitty, Go, C and Python | 3,171 | **No.** Its Go code is partly written by its own build, which Formation does not run |
+
+What the trials changed is in [ADR 093](adr/093-real-projects.md): Nix shells read without a network, Go vendor folders, Python environments and source found in more places, version files that a build writes, C and C++ with CMake, and small programs such as `git` and `sed`.
+
+Then Claude Sonnet 5.6 looked for work in four of them, as [shifts](#shifts-live), and Claude Haiku 5.5 reviewed. The goal only said to fix real faults that a test can show. **All four ended verified, with five faults found and fixed.** Outside Formation, the new tests failed without each change and passed with it. The [record](benchmarks/2026-12-28/live-real-projects.json) has every request, journal and patch.
+
+| Project | Fault it found and fixed | Effort |
+|---|---|---|
+| pdfplumber | Bytes that are not UTF-8 became empty in exported data. Annotations on a cropped page had the wrong coordinates | 10 requests, 293 seconds |
+| geopandas | `set_geometry` with a `crs` changed the coordinate system of the table it was called on | 7 requests, 328 seconds |
+| direnv | Asking for version 1.4 could pick 1.40 | 6 requests, 128 seconds |
+| brlaser | A line of exactly the widest accepted size stopped the program | 6 requests, 119 seconds |
+
+These are improvements nobody at those projects has seen or asked for, and nothing was sent to them. The first try on brlaser asked no model, because a Nix cleanup had removed its development shell and its check no longer passed.
+
+Read this with care. ALINA chose the projects from what was already here, and prepared some of them: it made commits of published packages, put together the Python environments, and gave brlaser a development shell. Someone with a fresh checkout has to fetch the packages first. None of the three largest projects, brotli, fastmcp and kitty, could be used. Lint failures come from a newer Clippy than the projects use. No Java project was tried.
+
 ### Checks outside the criteria, live
 
 Later on 2026-12-27 the two Rust goals above were run again, after Formation learned to [watch the checks that the criteria leave out](adr/082-checks-outside-criteria.md). Both libraries already fail lint and format. **Both goals were verified, and both branches passed the hidden test.** The [record](benchmarks/2026-12-27/live-checks-outside-criteria.json) has every request, journal and patch.
@@ -611,7 +648,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Programs | Whole Nix store paths only. No network, credentials, host home or user namespaces inside a check |
 | Ceilings | Time, memory, processes, processors and output are enforced as the check runs. Disk is polled about twice a second at apparent size |
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
-| Outside packages | Rust, Go, Python and Node.js packages already on this computer. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
+| Outside packages | Rust, Go, Python and Node.js packages already on this computer. C and C++ projects with CMake get libraries only from their own Nix development shell, which you have to enter once first. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
 | Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
 | Checks outside the criteria | Compared line by line on the last 64 KiB of output, only when the run tried the checks first. A line that changed for another reason also counts as new, and a fault that differs only in a number does not |
@@ -646,7 +683,8 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
-| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, a Rust library without a lock file, a Go project with a vendor folder and a C project with CMake, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
 | [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |

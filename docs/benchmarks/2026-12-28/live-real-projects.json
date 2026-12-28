@@ -1,0 +1,2373 @@
+{
+  "schema": "formation.live-trials/1",
+  "label": "live",
+  "date_local": "2026-12-28",
+  "route": "Claude Code subscription",
+  "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "claude-haiku-5-5"
+  },
+  "notes": [
+    "Published projects from this computer's own Nix store, as shifts. The goal names no fault. Formation chose what to improve.",
+    "The checks are the ones Formation suggests. For pdfplumber and geopandas it first left out 7 and 3 tests that already failed.",
+    "The worker is a debug build of this branch.",
+    "Where this_repository_refs_unchanged is false, another session fetched into the same repository during the run."
+  ],
+  "usage": {
+    "claude-sonnet-5-6": {
+      "requests": 24,
+      "input_tokens": 1106998,
+      "cached_tokens": 42857,
+      "output_tokens": 40363
+    },
+    "claude-haiku-5-5": {
+      "requests": 5,
+      "input_tokens": 32769,
+      "cached_tokens": 6453,
+      "output_tokens": 9082
+    }
+  },
+  "runs": [
+    {
+      "name": "shift-pdfplumber",
+      "project": "jsvine/pdfplumber (MIT)",
+      "checked_outside_formation": "With the change 181 tests passed and the same 7 failed as before. With only the new tests, 11 more failed.",
+      "state": "verified",
+      "ended": "The run finished.",
+      "wall_seconds": 293,
+      "worker": "dev4",
+      "base_commit": "e92ce9f77a73fd6d235bfc2016b7e0c2fb956bbb",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 10
+      },
+      "parts": [
+        {
+          "part": "In pdfplumber/page.py Page.annots, a derived page starts from its parent's annots and applies its own crop (if any), so rotated-page crops keep the root page's coordinates, clipped, and filtered or nested crops keep every ancestor's crop.",
+          "why": "Cropped pages rotate annotations using the crop's width and height, giving wrong coordinates, and filter(), dedupe_chars() or a second crop brings back annotations an earlier crop had removed.",
+          "left_out": "",
+          "joined": true,
+          "goal": "In pdfplumber/page.py Page.annots, a derived page starts from its parent's annots and applies its own crop (if any), so rotated-page crops keep the root page's coordinates, clipped, and filtered or nested crops keep every ancestor's crop.",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 5395,
+              "cached_tokens": 1450,
+              "output_tokens": 300,
+              "millis": 3407
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 61672,
+              "cached_tokens": 1450,
+              "output_tokens": 3772,
+              "millis": 24863
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 62691,
+              "cached_tokens": 1450,
+              "output_tokens": 2006,
+              "millis": 13622
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 7149,
+              "cached_tokens": 649,
+              "output_tokens": 1220,
+              "millis": 6711
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "Annotations on cropped pages keep the root page's coordinates, clipped to the crop, including on rotated pages, and filter(), dedupe_chars() and further crops never bring back annotations or extents that an ancestor crop removed, while the existing tests still pass.",
+            "expect": [
+              {
+                "check": "python-tests",
+                "before": "fails"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "tests/test_derived_annots.py",
+                "text": "#!/usr/bin/env python\nimport logging\nimport os\n\nimport pytest\n\nimport pdfplumber\nfrom pdfplumber import utils\n\nlogging.disable(logging.ERROR)\n\nHERE = os.path.abspath(os.path.dirname(__file__))\n\nKEYS = [\"x0\", \"top\", \"x1\", \"bottom\", \"width\", \"height\", \"doctop\"]\n\n\ndef boxes(annots):\n    return [[annot[key] for key in KEYS] for annot in annots]\n\n\ndef quadrants(bbox):\n    x0, top, x1, bottom = bbox\n    xm = (x0 + x1) / 2\n    ym = (top + bottom) / 2\n    return [\n        (x0, top, xm, ym),\n        (xm, top, x1, ym),\n        (x0, ym, xm, bottom),\n        (xm, ym, x1, bottom),\n    ]\n\n\n@pytest.mark.parametrize(\n    \"filename\",\n    [\n        \"annotations.pdf\",\n        \"annotations-rotated-90.pdf\",\n        \"annotations-rotated-180.pdf\",\n        \"annotations-rotated-270.pdf\",\n    ],\n)\ndef test_cropped_annots_keep_root_coordinates(filename):\n    with pdfplumber.open(os.path.join(HERE, \"pdfs\", filename)) as pdf:\n        page = pdf.pages[0]\n        found = 0\n        for bbox in quadrants(page.bbox):\n            expected = utils.crop_to_bbox(page.annots, bbox)\n            found += len(expected)\n            cropped = page.crop(bbox)\n            assert boxes(cropped.annots) == boxes(expected)\n            nested = cropped.crop(page.bbox, strict=False)\n            assert boxes(nested.annots) == boxes(expected)\n        assert found > 0\n\n\ndef test_derived_pages_keep_ancestor_crops():\n    with pdfplumber.open(os.path.join(HERE, \"pdfs/pdffill-demo.pdf\")) as pdf:\n        page = pdf.pages[0]\n        x0, top, x1, bottom = utils.obj_to_bbox(page.hyperlinks[0])\n        bbox = (x0, top, (x0 + x1) / 2, bottom)\n        cropped = page.crop(bbox)\n        expected = boxes(utils.crop_to_bbox(page.annots, bbox))\n        assert len(expected) == 1\n        assert boxes(cropped.annots) == expected\n\n        derived = [\n            cropped.filter(lambda obj: True),\n            cropped.dedupe_chars(),\n            cropped.crop(page.bbox, strict=False),\n            cropped.filter(lambda obj: True).crop(page.bbox, strict=False),\n        ]\n        for child in derived:\n            assert boxes(child.annots) == expected\n            assert len(child.hyperlinks) == 1\n\n\ndef test_nested_crop_keeps_outside_bbox_exclusion():\n    with pdfplumber.open(os.path.join(HERE, \"pdfs/pdffill-demo.pdf\")) as pdf:\n        page = pdf.pages[0]\n        outside = page.outside_bbox(utils.obj_to_bbox(page.hyperlinks[0]))\n        assert len(outside.annots) < len(page.annots)\n        assert boxes(outside.crop(page.bbox).annots) == boxes(outside.annots)\n"
+              }
+            ]
+          },
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 36088,
+              "after_millis": 23489,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "Derived pages now take annotations from their parent and cropped pages clip them, so rotation uses root page dimensions and ancestor crops are kept.",
+              "checkpoint": "4bad00f3f343bbb8ec8051b935c7ce1c090f3e1a",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "python-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 36088,
+                  "after_millis": 23489,
+                  "before_result": 2,
+                  "after_result": 3
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "The base Page.annots no longer applies a crop, which is correct because only derived pages should carry a crop filter.",
+                "DerivedPage.annots returns the parent's annots, so filter() and dedupe_chars() keep the ancestor crop without re-filtering.",
+                "CroppedPage.annots applies its crop function to the root-coordinate parent annots, which fixes the rotated-page coordinate problem described in the goal.",
+                "The python-tests check went from failed to passed in the measurements, and no other checks were reported as worse.",
+                "The new tests cover four PDFs (unrotated and three rotations), nested crops, filter/dedupe derivations and outside_bbox, but only one hyperlink-based crop case per file.",
+                "The patch touches only annots handling in pdfplumber/page.py and adds one test file, with no changes to convert.py, so it stays within the stated scope."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798443908
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798443908
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798443908
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 11 files as evidence.",
+              "at": 1798443912
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798443912
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest 856fecbe5db3.",
+              "at": 1798443937
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check python-tests failed.",
+              "at": 1798443973
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798443973
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798443973
+            },
+            {
+              "seq": 10,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798443973
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798443987
+            },
+            {
+              "seq": 12,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798443987
+            },
+            {
+              "seq": 13,
+              "stage": "test",
+              "summary": "After the change, check python-tests passed.",
+              "at": 1798444011
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, 1 of 1 checks passed.",
+              "at": 1798444011
+            },
+            {
+              "seq": 15,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798444011
+            },
+            {
+              "seq": 16,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+              "at": 1798444011
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798444017
+            },
+            {
+              "seq": 18,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798444017
+            },
+            {
+              "seq": 19,
+              "stage": "compare",
+              "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+              "at": 1798444017
+            },
+            {
+              "seq": 20,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 2 files, digest 9b6655b60b76.",
+              "at": 1798444017
+            },
+            {
+              "seq": 21,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798444017
+            }
+          ],
+          "files": [
+            {
+              "status": "M",
+              "path": "pdfplumber/page.py"
+            },
+            {
+              "status": "A",
+              "path": "tests/test_derived_annots.py"
+            }
+          ]
+        },
+        {
+          "part": "In pdfplumber/convert.py Serializer.do_bytes, bytes that are not valid UTF-8 serialize to their text (UTF-16 when they start with a byte-order mark, otherwise Latin-1) instead of None, with valid UTF-8 unchanged.",
+          "why": "The first UnicodeDecodeError returns None without trying the other listed encodings, so to_json and to_csv silently drop non-UTF-8 values such as UTF-16 annotation strings.",
+          "left_out": "",
+          "joined": true,
+          "goal": "In pdfplumber/convert.py Serializer.do_bytes, bytes that are not valid UTF-8 serialize to their text (UTF-16 when they start with a byte-order mark, otherwise Latin-1) instead of None, with valid UTF-8 unchanged.",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 5401,
+              "cached_tokens": 1450,
+              "output_tokens": 236,
+              "millis": 3005
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 50172,
+              "cached_tokens": 1450,
+              "output_tokens": 1557,
+              "millis": 10818
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 50558,
+              "cached_tokens": 1450,
+              "output_tokens": 1335,
+              "millis": 8811
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 5972,
+              "cached_tokens": 2253,
+              "output_tokens": 1649,
+              "millis": 7911
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "Serializer turns bytes that are not valid UTF-8 into text (UTF-16 if they start with a byte-order mark, otherwise Latin-1) instead of None, valid UTF-8 is unchanged, and the test suite passes with new tests for this.",
+            "expect": [
+              {
+                "check": "python-tests",
+                "before": "fails"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "tests/test_convert_bytes.py",
+                "text": "#!/usr/bin/env python\nimport codecs\n\nimport pytest\n\nfrom pdfplumber.convert import Serializer\n\nTEXT = \"Caf\\u00e9 d\\u00e9j\\u00e0\"\n\n\n@pytest.mark.parametrize(\n    \"data, expected\",\n    [\n        (b\"\", \"\"),\n        (b\"plain ascii\", \"plain ascii\"),\n        (TEXT.encode(\"utf-8\"), TEXT),\n        (b\"a\\x00b\\x00\", \"a\\x00b\\x00\"),\n    ],\n)\ndef test_valid_utf8_bytes_are_unchanged(data, expected):\n    assert Serializer().serialize(data) == expected\n\n\n@pytest.mark.parametrize(\n    \"data, expected\",\n    [\n        (TEXT.encode(\"latin-1\"), TEXT),\n        (b\"ab\\xff\\xfe\", \"ab\\u00ff\\u00fe\"),\n        (codecs.BOM_UTF16_LE + TEXT.encode(\"utf-16-le\"), TEXT),\n        (codecs.BOM_UTF16_BE + TEXT.encode(\"utf-16-be\"), TEXT),\n    ],\n)\ndef test_non_utf8_bytes_are_decoded(data, expected):\n    assert Serializer().serialize(data) == expected\n\n\ndef test_nested_non_utf8_bytes_are_decoded():\n    data = {\"values\": [TEXT.encode(\"latin-1\"), (TEXT.encode(\"utf-16\"),)]}\n    assert Serializer().serialize(data) == {\"values\": [TEXT, (TEXT,)]}\n"
+              }
+            ]
+          },
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 18655,
+              "after_millis": 18335,
+              "before_result": 4,
+              "after_result": 5
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "Serializer.do_bytes now decodes non-UTF-8 bytes as UTF-16 when they start with a byte-order mark, otherwise as Latin-1, instead of returning None.",
+              "checkpoint": "1d8e1256f89711a10277c773a7c7c1801b517ee7",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "python-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 18655,
+                  "after_millis": 18335,
+                  "before_result": 4,
+                  "after_result": 5
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "do_bytes now always returns str: valid UTF-8 is decoded unchanged, bytes starting with a UTF-16 byte-order mark decode as UTF-16, and everything else falls back to Latin-1, which cannot fail, so None is no longer returned.",
+                "The 0xFF and 0xFE bytes can never occur in valid UTF-8, so a BOM-prefixed input never takes the UTF-8 path and the two branches do not overlap.",
+                "The UTF-16 branch uses errors=\"replace\", so malformed UTF-16 after a BOM yields replacement characters instead of raising, which matches the stated goal.",
+                "Non-UTF-8 input that lacks a BOM is decoded as Latin-1, so arbitrary binary data becomes mojibake text rather than None; this is the intended behavior per the goal but is a lossy fallback.",
+                "The patch removes the module-level ENCODINGS_TO_TRY constant from pdfplumber/convert.py. The diff does not show whether any other module imports it, so a search for references is needed before merging.",
+                "The new tests cover valid UTF-8, ASCII, empty bytes, Latin-1 text, BOM-prefixed UTF-16 LE and BE, a non-BOM Latin-1-style byte pair, and nested containers, and their expected values match the implemented behavior.",
+                "The test for b\"\\xff\\xfe\" expects the Latin-1 result, which is consistent with the implementation since no UTF-16 body follows the bytes.",
+                "The recorded check results show python-tests failing before the change and passing after, with no other checks listed as affected."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798444019
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798444019
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798444019
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 7 files as evidence.",
+              "at": 1798444022
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798444022
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest b610e31704e6.",
+              "at": 1798444033
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check python-tests failed.",
+              "at": 1798444052
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798444052
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798444052
+            },
+            {
+              "seq": 10,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798444052
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798444061
+            },
+            {
+              "seq": 12,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798444061
+            },
+            {
+              "seq": 13,
+              "stage": "test",
+              "summary": "After the change, check python-tests passed.",
+              "at": 1798444080
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, 1 of 1 checks passed.",
+              "at": 1798444080
+            },
+            {
+              "seq": 15,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798444080
+            },
+            {
+              "seq": 16,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+              "at": 1798444080
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798444088
+            },
+            {
+              "seq": 18,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798444088
+            },
+            {
+              "seq": 19,
+              "stage": "compare",
+              "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+              "at": 1798444088
+            },
+            {
+              "seq": 20,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 2 files, digest 718af73d2df3.",
+              "at": 1798444088
+            },
+            {
+              "seq": 21,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798444088
+            }
+          ],
+          "files": [
+            {
+              "status": "M",
+              "path": "pdfplumber/convert.py"
+            },
+            {
+              "status": "A",
+              "path": "tests/test_convert_bytes.py"
+            }
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 5200,
+          "cached_tokens": 649,
+          "output_tokens": 422,
+          "millis": 5410
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 67643,
+          "cached_tokens": 1450,
+          "output_tokens": 6369,
+          "millis": 43381
+        }
+      ],
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+        "expect": [
+          {
+            "check": "python-tests",
+            "before": "any"
+          }
+        ],
+        "protect": [
+          "tests/test_derived_annots.py",
+          "tests/test_convert_bytes.py"
+        ]
+      },
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 39221,
+          "after_millis": 19655,
+          "before_result": 1,
+          "after_result": 6
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Made 2 improvements",
+          "checkpoint": "b86be42f41c804c9bed13cf612d3a456f34de120",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 39221,
+              "after_millis": 19655,
+              "before_result": 1,
+              "after_result": 6
+            }
+          ]
+        }
+      ],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798443818
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit e92ce9f77a73 with 151 files. The owner's runner grants 1 check.",
+          "at": 1798443818
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check python-tests passed.",
+          "at": 1798443858
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798443858
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 20.",
+          "at": 1798443858
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798443863
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 20.",
+          "at": 1798443863
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found 2 improvements worth making. The policy approved them in advance.",
+          "at": 1798443907
+        },
+        {
+          "seq": 9,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798443907
+        },
+        {
+          "seq": 10,
+          "stage": "preserve",
+          "summary": "Improvement 1 is verified and joined to the whole.",
+          "at": 1798444018
+        },
+        {
+          "seq": 11,
+          "stage": "propose",
+          "summary": "Starting improvement 2.",
+          "at": 1798444018
+        },
+        {
+          "seq": 12,
+          "stage": "preserve",
+          "summary": "Improvement 2 is verified and joined to the whole.",
+          "at": 1798444088
+        },
+        {
+          "seq": 13,
+          "stage": "preserve",
+          "summary": "Joined 2 improvements. Checking the whole change as one.",
+          "at": 1798444088
+        },
+        {
+          "seq": 14,
+          "stage": "test",
+          "summary": "After the change, check python-tests passed.",
+          "at": 1798444108
+        },
+        {
+          "seq": 15,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798444108
+        },
+        {
+          "seq": 16,
+          "stage": "evaluate",
+          "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+          "at": 1798444108
+        },
+        {
+          "seq": 17,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798444108
+        },
+        {
+          "seq": 18,
+          "stage": "compare",
+          "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798444108
+        },
+        {
+          "seq": 19,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 4 files, digest 4849fc1e3986.",
+          "at": 1798444108
+        },
+        {
+          "seq": 20,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798444108
+        }
+      ],
+      "patch_sha256": "4849fc1e398661581703317781d8532cf708a4f4ff63a002cf2930aebe49d2a9",
+      "files": [
+        {
+          "status": "M",
+          "path": "pdfplumber/convert.py"
+        },
+        {
+          "status": "M",
+          "path": "pdfplumber/page.py"
+        },
+        {
+          "status": "A",
+          "path": "tests/test_convert_bytes.py"
+        },
+        {
+          "status": "A",
+          "path": "tests/test_derived_annots.py"
+        }
+      ],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": true,
+        "check_scopes_left": 0
+      },
+      "patch": "diff --git a/pdfplumber/convert.py b/pdfplumber/convert.py\nindex 9abfc876431affaa7accf7627c6e94c0d309e7a3..cdf0d614a02e4372f6d9cffeeded862346961756 100644\n--- a/pdfplumber/convert.py\n+++ b/pdfplumber/convert.py\n@@ -1,17 +1,11 @@\n import base64\n+import codecs\n from typing import Any, Callable, Dict, List, Optional, Tuple\n \n from pdfminer.psparser import PSLiteral\n \n from .utils import decode_text\n \n-ENCODINGS_TO_TRY = [\n-    \"utf-8\",\n-    \"latin-1\",\n-    \"utf-16\",\n-    \"utf-16le\",\n-]\n-\n CSV_COLS_REQUIRED = [\n     \"object_type\",\n ]\n@@ -115,13 +109,11 @@ class Serializer:\n     def do_PSLiteral(self, obj: PSLiteral) -> str:\n         return decode_text(obj.name)\n \n-    def do_bytes(self, obj: bytes) -> Optional[str]:\n-        for e in ENCODINGS_TO_TRY:\n-            try:\n-                return obj.decode(e)\n-            except UnicodeDecodeError:  # pragma: no cover\n-                return None\n-        # If none of the decodings work, raise whatever error\n-        # decoding with utf-8 causes\n-        obj.decode(ENCODINGS_TO_TRY[0])  # pragma: no cover\n-        return None  # pragma: no cover\n+    def do_bytes(self, obj: bytes) -> str:\n+        try:\n+            return obj.decode(\"utf-8\")\n+        except UnicodeDecodeError:\n+            if obj.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):\n+                # Malformed UTF-16 gets replacement characters, not an error\n+                return obj.decode(\"utf-16\", errors=\"replace\")\n+            return obj.decode(\"latin-1\")\ndiff --git a/pdfplumber/page.py b/pdfplumber/page.py\nindex 286e7e158c12da8305520ecc1f550f3bd8f1a906..843494a0bf601a90ae980b1b46b3e25784b5aa34 100644\n--- a/pdfplumber/page.py\n+++ b/pdfplumber/page.py\n@@ -329,11 +329,7 @@ class Page(Container):\n             return parsed\n \n         raw = resolve_all(self.page_obj.annots) or []\n-        parsed = list(map(parse, raw))\n-        if isinstance(self, CroppedPage):\n-            return self._crop_fn(parsed)\n-        else:\n-            return parsed\n+        return list(map(parse, raw))\n \n     @property\n     def hyperlinks(self) -> T_obj_list:\n@@ -653,6 +649,10 @@ class DerivedPage(Page):\n         self.flush_cache(Container.cached_properties)\n         self.get_textmap = lru_cache()(self._get_textmap)\n \n+    @property\n+    def annots(self) -> T_obj_list:\n+        return self.parent_page.annots\n+\n \n def test_proposed_bbox(bbox: T_bbox, parent_bbox: T_bbox) -> None:\n     bbox_area = utils.calculate_area(bbox)\n@@ -704,6 +704,10 @@ class CroppedPage(DerivedPage):\n         else:\n             self.bbox = crop_bbox\n \n+    @property\n+    def annots(self) -> T_obj_list:\n+        return self._crop_fn(self.parent_page.annots)\n+\n     @property\n     def objects(self) -> Dict[str, T_obj_list]:\n         if hasattr(self, \"_objects\"):\ndiff --git a/tests/test_convert_bytes.py b/tests/test_convert_bytes.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..1a1caf4e4c409e991b97e1fb891f437287eff694\n--- /dev/null\n+++ b/tests/test_convert_bytes.py\n@@ -0,0 +1,39 @@\n+#!/usr/bin/env python\n+import codecs\n+\n+import pytest\n+\n+from pdfplumber.convert import Serializer\n+\n+TEXT = \"Caf\\u00e9 d\\u00e9j\\u00e0\"\n+\n+\n+@pytest.mark.parametrize(\n+    \"data, expected\",\n+    [\n+        (b\"\", \"\"),\n+        (b\"plain ascii\", \"plain ascii\"),\n+        (TEXT.encode(\"utf-8\"), TEXT),\n+        (b\"a\\x00b\\x00\", \"a\\x00b\\x00\"),\n+    ],\n+)\n+def test_valid_utf8_bytes_are_unchanged(data, expected):\n+    assert Serializer().serialize(data) == expected\n+\n+\n+@pytest.mark.parametrize(\n+    \"data, expected\",\n+    [\n+        (TEXT.encode(\"latin-1\"), TEXT),\n+        (b\"ab\\xff\\xfe\", \"ab\\u00ff\\u00fe\"),\n+        (codecs.BOM_UTF16_LE + TEXT.encode(\"utf-16-le\"), TEXT),\n+        (codecs.BOM_UTF16_BE + TEXT.encode(\"utf-16-be\"), TEXT),\n+    ],\n+)\n+def test_non_utf8_bytes_are_decoded(data, expected):\n+    assert Serializer().serialize(data) == expected\n+\n+\n+def test_nested_non_utf8_bytes_are_decoded():\n+    data = {\"values\": [TEXT.encode(\"latin-1\"), (TEXT.encode(\"utf-16\"),)]}\n+    assert Serializer().serialize(data) == {\"values\": [TEXT, (TEXT,)]}\ndiff --git a/tests/test_derived_annots.py b/tests/test_derived_annots.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..2d3010cd544a011c7f04c26010cbd8b3f4c23068\n--- /dev/null\n+++ b/tests/test_derived_annots.py\n@@ -0,0 +1,82 @@\n+#!/usr/bin/env python\n+import logging\n+import os\n+\n+import pytest\n+\n+import pdfplumber\n+from pdfplumber import utils\n+\n+logging.disable(logging.ERROR)\n+\n+HERE = os.path.abspath(os.path.dirname(__file__))\n+\n+KEYS = [\"x0\", \"top\", \"x1\", \"bottom\", \"width\", \"height\", \"doctop\"]\n+\n+\n+def boxes(annots):\n+    return [[annot[key] for key in KEYS] for annot in annots]\n+\n+\n+def quadrants(bbox):\n+    x0, top, x1, bottom = bbox\n+    xm = (x0 + x1) / 2\n+    ym = (top + bottom) / 2\n+    return [\n+        (x0, top, xm, ym),\n+        (xm, top, x1, ym),\n+        (x0, ym, xm, bottom),\n+        (xm, ym, x1, bottom),\n+    ]\n+\n+\n+@pytest.mark.parametrize(\n+    \"filename\",\n+    [\n+        \"annotations.pdf\",\n+        \"annotations-rotated-90.pdf\",\n+        \"annotations-rotated-180.pdf\",\n+        \"annotations-rotated-270.pdf\",\n+    ],\n+)\n+def test_cropped_annots_keep_root_coordinates(filename):\n+    with pdfplumber.open(os.path.join(HERE, \"pdfs\", filename)) as pdf:\n+        page = pdf.pages[0]\n+        found = 0\n+        for bbox in quadrants(page.bbox):\n+            expected = utils.crop_to_bbox(page.annots, bbox)\n+            found += len(expected)\n+            cropped = page.crop(bbox)\n+            assert boxes(cropped.annots) == boxes(expected)\n+            nested = cropped.crop(page.bbox, strict=False)\n+            assert boxes(nested.annots) == boxes(expected)\n+        assert found > 0\n+\n+\n+def test_derived_pages_keep_ancestor_crops():\n+    with pdfplumber.open(os.path.join(HERE, \"pdfs/pdffill-demo.pdf\")) as pdf:\n+        page = pdf.pages[0]\n+        x0, top, x1, bottom = utils.obj_to_bbox(page.hyperlinks[0])\n+        bbox = (x0, top, (x0 + x1) / 2, bottom)\n+        cropped = page.crop(bbox)\n+        expected = boxes(utils.crop_to_bbox(page.annots, bbox))\n+        assert len(expected) == 1\n+        assert boxes(cropped.annots) == expected\n+\n+        derived = [\n+            cropped.filter(lambda obj: True),\n+            cropped.dedupe_chars(),\n+            cropped.crop(page.bbox, strict=False),\n+            cropped.filter(lambda obj: True).crop(page.bbox, strict=False),\n+        ]\n+        for child in derived:\n+            assert boxes(child.annots) == expected\n+            assert len(child.hyperlinks) == 1\n+\n+\n+def test_nested_crop_keeps_outside_bbox_exclusion():\n+    with pdfplumber.open(os.path.join(HERE, \"pdfs/pdffill-demo.pdf\")) as pdf:\n+        page = pdf.pages[0]\n+        outside = page.outside_bbox(utils.obj_to_bbox(page.hyperlinks[0]))\n+        assert len(outside.annots) < len(page.annots)\n+        assert boxes(outside.crop(page.bbox).annots) == boxes(outside.annots)\n"
+    },
+    {
+      "name": "shift-geopandas",
+      "project": "geopandas/geopandas (BSD-3-Clause)",
+      "checked_outside_formation": "The new tests fail without the change (2 of 5) and pass with it. geopandas/tests then ends with 1562 passed and 0 failed.",
+      "state": "verified",
+      "ended": "The run finished.",
+      "wall_seconds": 328,
+      "worker": "dev4",
+      "base_commit": "0ca780302e46e7b5e2f7812f269373311e21dd2c",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 7
+      },
+      "parts": [
+        {
+          "part": "GeoDataFrame.set_geometry in geopandas/geodataframe.py, given an explicit crs that differs from the input's, sets it on the result only, leaving a passed GeometryArray or GeoSeries (and any frame sharing that data) with its original CRS.",
+          "why": "set_geometry assigns the new CRS directly to the GeometryArray passed in, so set_geometry(other.geometry.values, crs=...) silently relabels the other frame's coordinates without reprojecting them.",
+          "left_out": "",
+          "joined": true,
+          "goal": "GeoDataFrame.set_geometry in geopandas/geodataframe.py, given an explicit crs that differs from the input's, sets it on the result only, leaving a passed GeometryArray or GeoSeries (and any frame sharing that data) with its original CRS.",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": false,
+              "answered": true,
+              "unusable": "That evidence is larger than 512 KiB in total.",
+              "input_tokens": 11912,
+              "cached_tokens": 1450,
+              "output_tokens": 141,
+              "millis": 2102
+            },
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 11912,
+              "cached_tokens": 11910,
+              "output_tokens": 216,
+              "millis": 2403
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "unseen": [
+                "CHANGELOG.md"
+              ],
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 146374,
+              "cached_tokens": 1450,
+              "output_tokens": 3123,
+              "millis": 19848
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "unseen": [
+                "CHANGELOG.md"
+              ],
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 146697,
+              "cached_tokens": 1450,
+              "output_tokens": 1845,
+              "millis": 14156
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 5695,
+              "cached_tokens": 2253,
+              "output_tokens": 1570,
+              "millis": 8010
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "set_geometry with an explicit crs different from the input's gives the result that CRS, while the passed GeometryArray or GeoSeries, the frame it came from, and (when not inplace) a source column named by label keep their original CRS.",
+            "expect": [
+              {
+                "check": "python-tests",
+                "before": "fails"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "geopandas/tests/test_set_geometry_crs.py",
+                "text": "from shapely.geometry import Point\n\nfrom geopandas import GeoDataFrame\n\nimport pytest\n\npytest.importorskip(\"pyproj\")\n\n\ndef _frame():\n    return GeoDataFrame(geometry=[Point(0, 0), Point(1, 1)], crs=\"EPSG:4326\")\n\n\n@pytest.mark.parametrize(\"inplace\", [False, True])\n@pytest.mark.parametrize(\n    \"get_input\",\n    [lambda df: df.geometry.values, lambda df: df.geometry],\n    ids=[\"array\", \"geoseries\"],\n)\ndef test_set_geometry_crs_does_not_relabel_input(get_input, inplace):\n    other = _frame()\n    passed = get_input(other)\n    df = _frame()\n\n    result = df.set_geometry(passed, crs=\"EPSG:3857\", inplace=inplace)\n    if inplace:\n        result = df\n\n    assert result.crs == \"EPSG:3857\"\n    assert result.geometry.values.crs == \"EPSG:3857\"\n    # the coordinates are relabelled on the result, not reprojected\n    assert result.geometry.tolist() == [Point(0, 0), Point(1, 1)]\n    assert passed.crs == \"EPSG:4326\"\n    assert other.crs == \"EPSG:4326\"\n    assert other.geometry.values.crs == \"EPSG:4326\"\n\n\ndef test_set_geometry_crs_does_not_relabel_source_column():\n    df = _frame()\n    df[\"other\"] = df.geometry.copy()\n\n    result = df.set_geometry(\"other\", crs=\"EPSG:3857\")\n\n    assert result.crs == \"EPSG:3857\"\n    assert df[\"other\"].crs == \"EPSG:4326\"\n    assert df.crs == \"EPSG:4326\"\n"
+              }
+            ]
+          },
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 60378,
+              "after_millis": 61460,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "set_geometry now copies the geometries before assigning a different crs, so the passed data and source column keep their original CRS.",
+              "checkpoint": "3be1b2de4c6e1bfde429e333cc4e29080cafdf56",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "python-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 60378,
+                  "after_millis": 61460,
+                  "before_result": 2,
+                  "after_result": 3
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "The patch copies the level before setting its CRS, so the GeometryArray or GeoSeries passed in keeps its original CRS.",
+                "A column passed by label is also copied before relabelling, so the source column and the frame it came from keep EPSG:4326.",
+                "The change is limited to set_geometry in geopandas/geodataframe.py and adds one new test module, which matches the goal.",
+                "The new tests cover array and GeoSeries inputs with inplace both False and True, plus the source-column case, and they check the coordinates are relabelled rather than reprojected.",
+                "The python-tests check went from failed before the change to passed after it, and no other checks were reported as worse.",
+                "The copy also runs when the CRS is None and the input already has one, which keeps the result unchanged while avoiding mutation of the input.",
+                "The copy is made even when the level is freshly created by _ensure_geometry and nothing else holds a reference, so large inputs pay an unneeded memory and time cost."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798444811
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798444811
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798444811
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Claude Code claude-sonnet-5-6 answered, and the reply could not be used. That evidence is larger than 512 KiB in total.",
+              "at": 1798444813
+            },
+            {
+              "seq": 5,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 2 of 12.",
+              "at": 1798444813
+            },
+            {
+              "seq": 6,
+              "stage": "evidence",
+              "summary": "Read 6 files as evidence.",
+              "at": 1798444815
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 3 of 12.",
+              "at": 1798444816
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest 282334a4fb03.",
+              "at": 1798444836
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Before the change, check python-tests failed.",
+              "at": 1798444896
+            },
+            {
+              "seq": 10,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798444896
+            },
+            {
+              "seq": 11,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798444896
+            },
+            {
+              "seq": 12,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 4 of 12.",
+              "at": 1798444896
+            },
+            {
+              "seq": 13,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798444911
+            },
+            {
+              "seq": 14,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798444911
+            },
+            {
+              "seq": 15,
+              "stage": "test",
+              "summary": "After the change, check python-tests passed.",
+              "at": 1798444972
+            },
+            {
+              "seq": 16,
+              "stage": "test",
+              "summary": "After the change, 1 of 1 checks passed.",
+              "at": 1798444973
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798444973
+            },
+            {
+              "seq": 18,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 5 of 12.",
+              "at": 1798444973
+            },
+            {
+              "seq": 19,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798444981
+            },
+            {
+              "seq": 20,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798444981
+            },
+            {
+              "seq": 21,
+              "stage": "compare",
+              "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+              "at": 1798444981
+            },
+            {
+              "seq": 22,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 2 files, digest 43f4b46c087f.",
+              "at": 1798444981
+            },
+            {
+              "seq": 23,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798444981
+            }
+          ],
+          "files": [
+            {
+              "status": "M",
+              "path": "geopandas/geodataframe.py"
+            },
+            {
+              "status": "A",
+              "path": "geopandas/tests/test_set_geometry_crs.py"
+            }
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 11814,
+          "cached_tokens": 1450,
+          "output_tokens": 463,
+          "millis": 4006
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "unseen": [
+            "geopandas/tools/sjoin.py",
+            "geopandas/tools/tests/test_sjoin.py",
+            "geopandas/tools/overlay.py",
+            "geopandas/tests/test_overlay.py",
+            "geopandas/tools/clip.py",
+            "geopandas/tools/tests/test_clip.py"
+          ],
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 165634,
+          "cached_tokens": 1450,
+          "output_tokens": 5470,
+          "millis": 35543
+        }
+      ],
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+        "expect": [
+          {
+            "check": "python-tests",
+            "before": "any"
+          }
+        ],
+        "protect": [
+          "geopandas/tests/test_set_geometry_crs.py"
+        ]
+      },
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 58817,
+          "after_millis": 55471,
+          "before_result": 1,
+          "after_result": 4
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Made 1 improvement",
+          "checkpoint": "4cede56531106b10888e4c206ca22f27592d0f1f",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 58817,
+              "after_millis": 55471,
+              "before_result": 1,
+              "after_result": 4
+            }
+          ]
+        }
+      ],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798444711
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 0ca780302e46 with 398 files. The owner's runner grants 1 check.",
+          "at": 1798444711
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check python-tests passed.",
+          "at": 1798444770
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798444770
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798444770
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798444774
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798444775
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found 1 improvement worth making. The policy approved them in advance.",
+          "at": 1798444810
+        },
+        {
+          "seq": 9,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798444810
+        },
+        {
+          "seq": 10,
+          "stage": "preserve",
+          "summary": "Improvement 1 is verified and joined to the whole.",
+          "at": 1798444981
+        },
+        {
+          "seq": 11,
+          "stage": "preserve",
+          "summary": "Joined 1 improvement. Checking the whole change as one.",
+          "at": 1798444981
+        },
+        {
+          "seq": 12,
+          "stage": "test",
+          "summary": "After the change, check python-tests passed.",
+          "at": 1798445037
+        },
+        {
+          "seq": 13,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798445037
+        },
+        {
+          "seq": 14,
+          "stage": "evaluate",
+          "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+          "at": 1798445037
+        },
+        {
+          "seq": 15,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798445037
+        },
+        {
+          "seq": 16,
+          "stage": "compare",
+          "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798445037
+        },
+        {
+          "seq": 17,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest 43f4b46c087f.",
+          "at": 1798445037
+        },
+        {
+          "seq": 18,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798445037
+        }
+      ],
+      "patch_sha256": "43f4b46c087feafc9a0b2b6cb42e0e68ff01526a9846bb958bf26d6f41d93191",
+      "files": [
+        {
+          "status": "M",
+          "path": "geopandas/geodataframe.py"
+        },
+        {
+          "status": "A",
+          "path": "geopandas/tests/test_set_geometry_crs.py"
+        }
+      ],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": true,
+        "check_scopes_left": 0
+      },
+      "patch": "diff --git a/geopandas/geodataframe.py b/geopandas/geodataframe.py\nindex 21d7e7490b159da2507345b50141ce45b928b08b..6262e029d333dade1d5c865ee7af3889fa203d68 100644\n--- a/geopandas/geodataframe.py\n+++ b/geopandas/geodataframe.py\n@@ -466,10 +466,13 @@ class GeoDataFrame(GeoPandasBase, DataFrame):\n         # Check that we are using a listlike of geometries\n         level = _ensure_geometry(level, crs=crs)\n         # ensure_geometry only sets crs on level if it has crs==None\n-        if isinstance(level, GeoSeries):\n-            level.array.crs = crs\n-        else:\n-            level.crs = crs\n+        if level.crs != crs:\n+            # copy to avoid changing the CRS of data shared with the caller\n+            level = level.copy()\n+            if isinstance(level, GeoSeries):\n+                level.array.crs = crs\n+            else:\n+                level.crs = crs\n         # update _geometry_column_name prior to assignment\n         # to avoid default is None warning\n         frame._geometry_column_name = geo_column_name\ndiff --git a/geopandas/tests/test_set_geometry_crs.py b/geopandas/tests/test_set_geometry_crs.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..ae54cfef68b86bd54c637205fb4c8d9c898cd783\n--- /dev/null\n+++ b/geopandas/tests/test_set_geometry_crs.py\n@@ -0,0 +1,46 @@\n+from shapely.geometry import Point\n+\n+from geopandas import GeoDataFrame\n+\n+import pytest\n+\n+pytest.importorskip(\"pyproj\")\n+\n+\n+def _frame():\n+    return GeoDataFrame(geometry=[Point(0, 0), Point(1, 1)], crs=\"EPSG:4326\")\n+\n+\n+@pytest.mark.parametrize(\"inplace\", [False, True])\n+@pytest.mark.parametrize(\n+    \"get_input\",\n+    [lambda df: df.geometry.values, lambda df: df.geometry],\n+    ids=[\"array\", \"geoseries\"],\n+)\n+def test_set_geometry_crs_does_not_relabel_input(get_input, inplace):\n+    other = _frame()\n+    passed = get_input(other)\n+    df = _frame()\n+\n+    result = df.set_geometry(passed, crs=\"EPSG:3857\", inplace=inplace)\n+    if inplace:\n+        result = df\n+\n+    assert result.crs == \"EPSG:3857\"\n+    assert result.geometry.values.crs == \"EPSG:3857\"\n+    # the coordinates are relabelled on the result, not reprojected\n+    assert result.geometry.tolist() == [Point(0, 0), Point(1, 1)]\n+    assert passed.crs == \"EPSG:4326\"\n+    assert other.crs == \"EPSG:4326\"\n+    assert other.geometry.values.crs == \"EPSG:4326\"\n+\n+\n+def test_set_geometry_crs_does_not_relabel_source_column():\n+    df = _frame()\n+    df[\"other\"] = df.geometry.copy()\n+\n+    result = df.set_geometry(\"other\", crs=\"EPSG:3857\")\n+\n+    assert result.crs == \"EPSG:3857\"\n+    assert df[\"other\"].crs == \"EPSG:4326\"\n+    assert df.crs == \"EPSG:4326\"\n"
+    },
+    {
+      "name": "shift-direnv",
+      "project": "direnv/direnv (MIT)",
+      "checked_outside_formation": "The new test fails without the change and passes with it, with the rest of its package.",
+      "state": "verified",
+      "ended": "The run finished.",
+      "wall_seconds": 128,
+      "worker": "dev4",
+      "base_commit": "ea90d6dc92016e2d1ae7d6d0ea2186d1a5d2e257",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 6
+      },
+      "parts": [
+        {
+          "part": "In stdlib.sh, semver_search matches a non-empty partial version only at a whole component boundary (end of name, `.`, `-` or `+`), so `1.4` picks 1.4.1 over 1.40.0 and returns nothing if only 1.40.0 exists, while existing semver_search results stay the same.",
+          "why": "semver_search matches by raw string prefix, so `use node 18.1` can silently load 18.19.0, and an exact request such as 15.2.1 through use_nodenv can load 15.2.10.",
+          "left_out": "",
+          "joined": true,
+          "goal": "In stdlib.sh, semver_search matches a non-empty partial version only at a whole component boundary (end of name, `.`, `-` or `+`), so `1.4` picks 1.4.1 over 1.40.0 and returns nothing if only 1.40.0 exists, while existing semver_search results stay the same.",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 15642,
+              "cached_tokens": 1450,
+              "output_tokens": 262,
+              "millis": 3004
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 51298,
+              "cached_tokens": 1450,
+              "output_tokens": 3233,
+              "millis": 19624
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 52593,
+              "cached_tokens": 1450,
+              "output_tokens": 1013,
+              "millis": 7710
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 7197,
+              "cached_tokens": 649,
+              "output_tokens": 2869,
+              "millis": 12917
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "semver_search matches a non-empty partial version only where it is followed by the end of the name, `.`, `-` or `+`, so `1.4` selects 1.4.1 over 1.40.0 and returns nothing when only 1.40.0 exists, while empty partials and whole-component matches return the same results as before.",
+            "expect": [
+              {
+                "check": "go-tests",
+                "before": "fails"
+              },
+              {
+                "check": "go-vet",
+                "before": "passes"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "internal/cmd/semver_search_test.go",
+                "text": "package cmd\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"path/filepath\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestSemverSearchComponentBoundary(t *testing.T) {\n\tscript, err := filepath.Abs(filepath.Join(\"..\", \"..\", \"stdlib.sh\"))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\n\tcases := []struct {\n\t\tname      string\n\t\tinstalled []string\n\t\tprefix    string\n\t\tpartial   string\n\t\twant      string\n\t}{\n\t\t{\"minor over longer minor\", []string{\"program-1.4.1\", \"program-1.40.0\"}, \"program-\", \"1.4\", \"1.4.1\"},\n\t\t{\"only longer minor\", []string{\"program-1.40.0\"}, \"program-\", \"1.4\", \"\"},\n\t\t{\"minor is not a string prefix\", []string{\"node-v18.19.0\"}, \"node-v\", \"18.1\", \"\"},\n\t\t{\"exact patch over longer patch\", []string{\"15.2.1\", \"15.2.10\"}, \"\", \"15.2.1\", \"15.2.1\"},\n\t\t{\"only longer patch\", []string{\"15.2.10\"}, \"\", \"15.2.1\", \"\"},\n\t\t{\"major over longer major\", []string{\"program-1.5.0\", \"program-10.0.0\"}, \"program-\", \"1\", \"1.5.0\"},\n\t\t{\"end of name\", []string{\"program-1.4\"}, \"program-\", \"1.4\", \"1.4\"},\n\t\t{\"dot boundary\", []string{\"program-1.4.0\", \"program-1.4.1\"}, \"program-\", \"1.4\", \"1.4.1\"},\n\t\t{\"hyphen boundary\", []string{\"program-2.0.0-rc1\"}, \"program-\", \"2.0.0\", \"2.0.0-rc1\"},\n\t\t{\"plus boundary\", []string{\"program-3.1.0+build5\"}, \"program-\", \"3.1.0\", \"3.1.0+build5\"},\n\t\t{\"empty partial\", []string{\"program-1.4.1\", \"program-1.40.0\"}, \"program-\", \"\", \"1.40.0\"},\n\t}\n\n\tfor _, tc := range cases {\n\t\tt.Run(tc.name, func(t *testing.T) {\n\t\t\tdir := t.TempDir()\n\t\t\tfor _, name := range tc.installed {\n\t\t\t\tif err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {\n\t\t\t\t\tt.Fatal(err)\n\t\t\t\t}\n\t\t\t}\n\n\t\t\tout, err := exec.Command(\"bash\", \"-c\", `source \"$1\"; semver_search \"$2\" \"$3\" \"$4\"`,\n\t\t\t\t\"_\", script, dir, tc.prefix, tc.partial).Output()\n\t\t\tif err != nil {\n\t\t\t\tt.Fatalf(\"semver_search failed: %v\", err)\n\t\t\t}\n\t\t\tif got := strings.TrimSpace(string(out)); got != tc.want {\n\t\t\t\tt.Errorf(\"semver_search %q %q = %q, want %q\", tc.prefix, tc.partial, got, tc.want)\n\t\t\t}\n\t\t})\n\t}\n}\n"
+              }
+            ]
+          },
+          "table": [
+            {
+              "check": "go-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 23991,
+              "after_millis": 880,
+              "before_result": 3,
+              "after_result": 5
+            },
+            {
+              "check": "go-vet",
+              "expected_before": "passes",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 3081,
+              "after_millis": 290,
+              "before_result": 4,
+              "after_result": 6
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "semver_search now matches a non-empty partial version only when the name ends there or continues with `.`, `-` or `+`.",
+              "checkpoint": "f9dbf3909856ea9fd855aa98f8f1c11be5186a5c",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "go-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 23991,
+                  "after_millis": 880,
+                  "before_result": 3,
+                  "after_result": 5
+                },
+                {
+                  "check": "go-vet",
+                  "expected_before": "passes",
+                  "before": "passed",
+                  "after": "passed",
+                  "before_millis": 3081,
+                  "after_millis": 290,
+                  "before_result": 4,
+                  "after_result": 6
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "The non-empty partial branch requires either an exact name or a name followed by `.`, `-` or `+`, which is the component-boundary rule the goal asks for.",
+                "Empty partials keep the original `${prefix}*` glob, so their results are unchanged.",
+                "Tracing the new cases by hand gives the expected results, including 1.4.1 over 1.40.0, no match for 1.4 against 1.40.0 alone, and 15.2.1 over 15.2.10.",
+                "The check results match the expectations: go-tests moves from failed to passed and go-vet still passes.",
+                "The find expression passes '(' and ')' as literal arguments, which find accepts, and `[.+-]` keeps the hyphen literal.",
+                "The partial version is still placed unescaped into the find -name glob, so glob characters in it behave as they did before; this predates the change and is not introduced by it."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798451966
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "2 of 2 granted checks passed on the untouched code.",
+              "at": 1798451966
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798451966
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 7 files as evidence.",
+              "at": 1798451969
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798451969
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest 1bb07e713b7b.",
+              "at": 1798451988
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check go-tests failed.",
+              "at": 1798452013
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, check go-vet passed.",
+              "at": 1798452016
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Before the change, 1 of 2 checks passed, as the criteria expect.",
+              "at": 1798452016
+            },
+            {
+              "seq": 10,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798452016
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798452016
+            },
+            {
+              "seq": 12,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798452024
+            },
+            {
+              "seq": 13,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798452024
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, check go-tests passed.",
+              "at": 1798452025
+            },
+            {
+              "seq": 15,
+              "stage": "test",
+              "summary": "After the change, check go-vet passed.",
+              "at": 1798452025
+            },
+            {
+              "seq": 16,
+              "stage": "test",
+              "summary": "After the change, 2 of 2 checks passed.",
+              "at": 1798452025
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798452025
+            },
+            {
+              "seq": 18,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+              "at": 1798452025
+            },
+            {
+              "seq": 19,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798452038
+            },
+            {
+              "seq": 20,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798452038
+            },
+            {
+              "seq": 21,
+              "stage": "compare",
+              "summary": "Before the change 1 of 2 checks passed. After it 2 of 2 passed.",
+              "at": 1798452038
+            },
+            {
+              "seq": 22,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 2 files, digest 33ce331cd968.",
+              "at": 1798452038
+            },
+            {
+              "seq": 23,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798452038
+            }
+          ],
+          "files": [
+            {
+              "status": "A",
+              "path": "internal/cmd/semver_search_test.go"
+            },
+            {
+              "status": "M",
+              "path": "stdlib.sh"
+            }
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 15534,
+          "cached_tokens": 649,
+          "output_tokens": 433,
+          "millis": 4406
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 75421,
+          "cached_tokens": 1450,
+          "output_tokens": 2792,
+          "millis": 19926
+        }
+      ],
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+        "expect": [
+          {
+            "check": "go-tests",
+            "before": "any"
+          },
+          {
+            "check": "go-vet",
+            "before": "any"
+          }
+        ],
+        "protect": [
+          "internal/cmd/semver_search_test.go"
+        ]
+      },
+      "table": [
+        {
+          "check": "go-tests",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 21377,
+          "after_millis": 1360,
+          "before_result": 1,
+          "after_result": 7
+        },
+        {
+          "check": "go-vet",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 3936,
+          "after_millis": 360,
+          "before_result": 2,
+          "after_result": 8
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Made 1 improvement",
+          "checkpoint": "aed16f65e281c8cc33ac1237239df2022e772225",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "go-tests",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 21377,
+              "after_millis": 1360,
+              "before_result": 1,
+              "after_result": 7
+            },
+            {
+              "check": "go-vet",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 3936,
+              "after_millis": 360,
+              "before_result": 2,
+              "after_result": 8
+            }
+          ]
+        }
+      ],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798451915
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit ea90d6dc9201 with 533 files. The owner's runner grants 2 checks.",
+          "at": 1798451915
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check go-tests passed.",
+          "at": 1798451937
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "On the untouched code, check go-vet passed.",
+          "at": 1798451941
+        },
+        {
+          "seq": 5,
+          "stage": "inspect",
+          "summary": "2 of 2 granted checks passed on the untouched code.",
+          "at": 1798451941
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798451941
+        },
+        {
+          "seq": 7,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798451945
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798451945
+        },
+        {
+          "seq": 9,
+          "stage": "criteria",
+          "summary": "Found 1 improvement worth making. The policy approved them in advance.",
+          "at": 1798451965
+        },
+        {
+          "seq": 10,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798451965
+        },
+        {
+          "seq": 11,
+          "stage": "preserve",
+          "summary": "Improvement 1 is verified and joined to the whole.",
+          "at": 1798452038
+        },
+        {
+          "seq": 12,
+          "stage": "preserve",
+          "summary": "Joined 1 improvement. Checking the whole change as one.",
+          "at": 1798452038
+        },
+        {
+          "seq": 13,
+          "stage": "test",
+          "summary": "After the change, check go-tests passed.",
+          "at": 1798452040
+        },
+        {
+          "seq": 14,
+          "stage": "test",
+          "summary": "After the change, check go-vet passed.",
+          "at": 1798452040
+        },
+        {
+          "seq": 15,
+          "stage": "test",
+          "summary": "After the change, 2 of 2 checks passed.",
+          "at": 1798452040
+        },
+        {
+          "seq": 16,
+          "stage": "evaluate",
+          "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+          "at": 1798452040
+        },
+        {
+          "seq": 17,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798452040
+        },
+        {
+          "seq": 18,
+          "stage": "compare",
+          "summary": "Before the change 2 of 2 checks passed. After it 2 of 2 passed.",
+          "at": 1798452040
+        },
+        {
+          "seq": 19,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest 33ce331cd968.",
+          "at": 1798452040
+        },
+        {
+          "seq": 20,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798452041
+        }
+      ],
+      "patch_sha256": "33ce331cd968ae8ff710b28e0b91152934ba15c1be95079dc6857a022cd1174e",
+      "files": [
+        {
+          "status": "A",
+          "path": "internal/cmd/semver_search_test.go"
+        },
+        {
+          "status": "M",
+          "path": "stdlib.sh"
+        }
+      ],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": false,
+        "check_scopes_left": 0
+      },
+      "patch": "diff --git a/internal/cmd/semver_search_test.go b/internal/cmd/semver_search_test.go\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..bf2f84bd5e80d5797dc6fddb1a2845ed75a870aa\n--- /dev/null\n+++ b/internal/cmd/semver_search_test.go\n@@ -0,0 +1,56 @@\n+package cmd\n+\n+import (\n+\t\"os\"\n+\t\"os/exec\"\n+\t\"path/filepath\"\n+\t\"strings\"\n+\t\"testing\"\n+)\n+\n+func TestSemverSearchComponentBoundary(t *testing.T) {\n+\tscript, err := filepath.Abs(filepath.Join(\"..\", \"..\", \"stdlib.sh\"))\n+\tif err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\n+\tcases := []struct {\n+\t\tname      string\n+\t\tinstalled []string\n+\t\tprefix    string\n+\t\tpartial   string\n+\t\twant      string\n+\t}{\n+\t\t{\"minor over longer minor\", []string{\"program-1.4.1\", \"program-1.40.0\"}, \"program-\", \"1.4\", \"1.4.1\"},\n+\t\t{\"only longer minor\", []string{\"program-1.40.0\"}, \"program-\", \"1.4\", \"\"},\n+\t\t{\"minor is not a string prefix\", []string{\"node-v18.19.0\"}, \"node-v\", \"18.1\", \"\"},\n+\t\t{\"exact patch over longer patch\", []string{\"15.2.1\", \"15.2.10\"}, \"\", \"15.2.1\", \"15.2.1\"},\n+\t\t{\"only longer patch\", []string{\"15.2.10\"}, \"\", \"15.2.1\", \"\"},\n+\t\t{\"major over longer major\", []string{\"program-1.5.0\", \"program-10.0.0\"}, \"program-\", \"1\", \"1.5.0\"},\n+\t\t{\"end of name\", []string{\"program-1.4\"}, \"program-\", \"1.4\", \"1.4\"},\n+\t\t{\"dot boundary\", []string{\"program-1.4.0\", \"program-1.4.1\"}, \"program-\", \"1.4\", \"1.4.1\"},\n+\t\t{\"hyphen boundary\", []string{\"program-2.0.0-rc1\"}, \"program-\", \"2.0.0\", \"2.0.0-rc1\"},\n+\t\t{\"plus boundary\", []string{\"program-3.1.0+build5\"}, \"program-\", \"3.1.0\", \"3.1.0+build5\"},\n+\t\t{\"empty partial\", []string{\"program-1.4.1\", \"program-1.40.0\"}, \"program-\", \"\", \"1.40.0\"},\n+\t}\n+\n+\tfor _, tc := range cases {\n+\t\tt.Run(tc.name, func(t *testing.T) {\n+\t\t\tdir := t.TempDir()\n+\t\t\tfor _, name := range tc.installed {\n+\t\t\t\tif err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {\n+\t\t\t\t\tt.Fatal(err)\n+\t\t\t\t}\n+\t\t\t}\n+\n+\t\t\tout, err := exec.Command(\"bash\", \"-c\", `source \"$1\"; semver_search \"$2\" \"$3\" \"$4\"`,\n+\t\t\t\t\"_\", script, dir, tc.prefix, tc.partial).Output()\n+\t\t\tif err != nil {\n+\t\t\t\tt.Fatalf(\"semver_search failed: %v\", err)\n+\t\t\t}\n+\t\t\tif got := strings.TrimSpace(string(out)); got != tc.want {\n+\t\t\t\tt.Errorf(\"semver_search %q %q = %q, want %q\", tc.prefix, tc.partial, got, tc.want)\n+\t\t\t}\n+\t\t})\n+\t}\n+}\ndiff --git a/stdlib.sh b/stdlib.sh\nindex 3bee6ab956c6df9994c3d5ee7dadc975f9b11e6a..14951f0c6cb6aae042dd19ddedc32e54698704f1 100755\n--- a/stdlib.sh\n+++ b/stdlib.sh\n@@ -777,7 +777,13 @@ semver_search() {\n   # strip $version_dir/$prefix prefix from line.\n   # Sort by version: split by \".\" then reverse numeric sort for each piece of the version string\n   # The first one is the highest\n-  find \"$version_dir\" -maxdepth 1 -mindepth 1 -type d -name \"${prefix}${partial_version}*\" |\n+  # A non-empty partial version must end at a component boundary\n+  local pattern=\"${prefix}${partial_version}\"\n+  local -a match=(-name \"${pattern}*\")\n+  if [[ -n $partial_version ]]; then\n+    match=('(' -name \"$pattern\" -o -name \"${pattern}[.+-]*\" ')')\n+  fi\n+  find \"$version_dir\" -maxdepth 1 -mindepth 1 -type d \"${match[@]}\" |\n     while IFS= read -r line; do echo \"${line#\"${version_dir%/}\"/\"${prefix}\"}\"; done |\n     sort -t . -k 1,1rn -k 2,2rn -k 3,3rn |\n     head -1\n"
+    },
+    {
+      "name": "shift-brlaser",
+      "project": "pdewacht/brlaser (GPL-2.0-or-later)",
+      "checked_outside_formation": "The new test aborts without the change. With it all 4 test programs pass.",
+      "state": "verified",
+      "ended": "The run finished.",
+      "wall_seconds": 119,
+      "worker": "dev5",
+      "base_commit": "9456ddc92ae06d786c33056dcd1591e1c6d726c1",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 6
+      },
+      "parts": [
+        {
+          "part": "In src/line.cc, encode_line(line, reference) must encode a 10000-byte line of one repeated non-zero value against a different reference, the widest line src/main.cc accepts, instead of aborting on the count assertion in write_repeat.",
+          "why": "src/main.cc allows cupsBytesPerLine up to 10000 but write_repeat asserts count < 10000 with assertions enabled in all builds, so a solid line of that width kills the filter mid-job.",
+          "left_out": "",
+          "joined": true,
+          "goal": "In src/line.cc, encode_line(line, reference) must encode a 10000-byte line of one repeated non-zero value against a different reference, the widest line src/main.cc accepts, instead of aborting on the count assertion in write_repeat.",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 2718,
+              "cached_tokens": 1450,
+              "output_tokens": 289,
+              "millis": 3203
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 21176,
+              "cached_tokens": 1450,
+              "output_tokens": 1756,
+              "millis": 11615
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 23403,
+              "cached_tokens": 1450,
+              "output_tokens": 507,
+              "millis": 5906
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 6756,
+              "cached_tokens": 649,
+              "output_tokens": 1774,
+              "millis": 8914
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "encode_line encodes a 10000-byte line of one repeated non-zero value against an all-zero reference as a single repeat command with the correct overflow bytes, without aborting, and all existing tests still pass.",
+            "expect": [
+              {
+                "check": "cmake-tests",
+                "before": "fails"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "test/test_line.cc",
+                "text": "// This file is part of the brlaser printer driver.\n//\n// Copyright 2014 Peter De Wachter\n//\n// brlaser is free software: you can redistribute it and/or modify\n// it under the terms of the GNU General Public License as published by\n// the Free Software Foundation, either version 2 of the License, or\n// (at your option) any later version.\n//\n// brlaser is distributed in the hope that it will be useful,\n// but WITHOUT ANY WARRANTY; without even the implied warranty of\n// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n// GNU General Public License for more details.\n//\n// You should have received a copy of the GNU General Public License\n// along with brlaser.  If not, see <http://www.gnu.org/licenses/>.\n\n#include \"lest.hpp\"\n#include <assert.h>\n#include <stdint.h>\n#include <vector>\n#include \"../src/line.h\"\n\ntypedef std::vector<uint8_t> vec;\n\n\nuint8_t sub(uint8_t offset, uint8_t count) {\n  assert(offset < 16);\n  assert(count < 8);\n  return (offset << 3) | count;\n}\n\nuint8_t rep(uint8_t offset, uint8_t count) {\n  assert(offset < 4);\n  assert(count < 32);\n  return 128 | (offset << 5) | count;\n}\n\n\nconst lest::test specification[] = {\n  \"Don't crash on zero-length lines\",\n  [] {\n    EXPECT(( encode_line(vec{}) == vec{0xFF} ));\n    EXPECT(( encode_line(vec{}, vec{}) == vec{0xFF} ));\n  },\n\n  \"Encoding an initial blank line\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,0}) == vec{0xFF} ));\n  },\n\n  \"Encoding an initial non-blank line\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3}) == (vec{1,sub(0,2),1,2,3}) ));\n  },\n\n  \"Encoding a (non-initial) blank line\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,0}, vec{1,2,3}) == vec{0xFF} ));\n  },\n\n  \"Encoding a repeated line\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3}, vec{1,2,3}) == vec{0} ));\n  },\n\n  \"Using a subsitute command\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,1,2,3,0,0}, vec(7)) == vec{1,sub(2,2),1,2,3} ));\n  },\n\n  \"Using a repeat command\",\n  [] {\n    EXPECT(( encode_line(vec{0,0,1,1,0,0}, vec(6)) == vec{1,rep(2,0),1} ));\n  },\n\n  \"Repeat command followed by substitute command\",\n  [] {\n    EXPECT(( encode_line(vec{1,1,1,2,3}, vec(5)) == vec{2,rep(0,1),1,sub(0,1),2,3} ));\n  },\n\n  \"Substitute comand followed by repeat command\",\n  [] {\n    EXPECT(( encode_line(vec{3,2,1,1,1}, vec(5)) == vec{2,sub(0,1),3,2,rep(0,1),1} ));\n  },\n\n  \"Substitute with an unmodified byte in the middle\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3,0,1,2,3}, vec(7)) == vec{1,sub(0,6),1,2,3,0,1,2,3} ));\n  },\n\n  \"Substitue with two unmodified bytes in the middle\",\n  [] {\n    EXPECT(( encode_line(vec{1,2,3,0,0,1,2,3}, vec(8)) == vec{2,sub(0,2),1,2,3,sub(2,2),1,2,3} ));\n  },\n\n  \"Repeat with an unmodified byte in the middle\",\n  [] {\n    EXPECT(( encode_line(vec{1,1,1,0,1,1,1}, vec(7)) == vec{2,rep(0,1),1,rep(1,1),1} ));\n  },\n\n  \"254 edits needed for a single line\",\n  [] {\n    vec line, result;\n    for (int i = 0; i < 254; ++i)\n      line.insert(line.end(), {0,0,1});\n    result.push_back(254);\n    for (int i = 0; i < 254; ++i)\n      result.insert(result.end(), {sub(2,0),1});\n    EXPECT(( encode_line(line, vec(line.size())) == result ));\n  },\n\n  \"Give up if more than 254 edits needed...\",\n  [] {\n    vec line, result;\n    for (int i = 0; i < 255; ++i)\n      line.insert(line.end(), {0,0,1});\n    result.push_back(254);\n    for (int i = 0; i < 253; ++i)\n      result.insert(result.end(), {sub(2,0),1});\n    result.insert(result.end(), {sub(2,3),1,0,0,1});\n    EXPECT(( encode_line(line, vec(line.size())) == result ));\n  },\n\n  \"Repeat command with overflow bytes\",\n  [] {\n    vec line(3, 0);\n    line.insert(line.end(), 512, 1);\n    vec ref(line.size(), 0);\n    vec expected{1,rep(3,31),0,255,224,1};\n    EXPECT(encode_line(line, ref) == expected);\n  },\n\n  \"Repeat command spanning the widest accepted line\",\n  [] {\n    vec line(10000, 1);\n    vec ref(line.size(), 0);\n    vec expected{1,rep(0,31)};\n    expected.insert(expected.end(), 39, 255);\n    expected.insert(expected.end(), {22,1});\n    EXPECT(encode_line(line, ref) == expected);\n  },\n\n  \"Substitute command with overflow bytes\",\n  [] {\n    vec expected{1,sub(15,7),255,0,255,237};\n    vec line(270, 0);\n    for (int i = 0; i < 250; ++i) {\n      expected.insert(expected.end(), {1,2});\n      line.insert(line.end(), {1,2});\n    }\n    vec ref(line.size(), 0);\n    EXPECT(encode_line(line, ref) == expected);\n  },\n};\n\n\nint main() {\n  return lest::run(specification);\n}\n"
+              }
+            ],
+            "protect": [
+              "CMakeLists.txt"
+            ]
+          },
+          "table": [
+            {
+              "check": "cmake-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 15655,
+              "after_millis": 12420,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "Allow a repeat count of 10000 in write_repeat so a solid line of the widest accepted width encodes instead of aborting.",
+              "checkpoint": "87dbfc1a909e51e4006a34d2653ff6b8e8b31f0f",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "cmake-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 15655,
+                  "after_millis": 12420,
+                  "before_result": 2,
+                  "after_result": 3
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "The one-line change in write_repeat relaxes the count assertion from count < 10000 to count <= 10000, which matches the widest line src/main.cc accepts.",
+                "The added test expects 10000 ones against zeros to encode as 1, rep(0,31), 39 bytes of 255, 22, 1; this follows the existing overflow scheme where the stored total is count minus 2 (31 + 39*255 + 22 = 9998).",
+                "The check cmake-tests went from failed to passed, and the test file in the patch matches the criteria's test text, so the reported result applies to this patch.",
+                "CMakeLists.txt is protected and not modified by the patch.",
+                "The patch does not touch encode_line itself, so any other count limit elsewhere in src/line.cc is not visible here and was not verified by this review."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798463385
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798463385
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798463385
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 9 files as evidence.",
+              "at": 1798463389
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798463389
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest de0e035eba9d.",
+              "at": 1798463400
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check cmake-tests failed.",
+              "at": 1798463416
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798463416
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798463416
+            },
+            {
+              "seq": 10,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798463416
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798463422
+            },
+            {
+              "seq": 12,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798463422
+            },
+            {
+              "seq": 13,
+              "stage": "test",
+              "summary": "After the change, check cmake-tests passed.",
+              "at": 1798463435
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, 1 of 1 checks passed.",
+              "at": 1798463435
+            },
+            {
+              "seq": 15,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798463435
+            },
+            {
+              "seq": 16,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+              "at": 1798463435
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798463444
+            },
+            {
+              "seq": 18,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798463444
+            },
+            {
+              "seq": 19,
+              "stage": "compare",
+              "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+              "at": 1798463444
+            },
+            {
+              "seq": 20,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 2 files, digest ba7a3c2d7cb4.",
+              "at": 1798463444
+            },
+            {
+              "seq": 21,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798463444
+            }
+          ],
+          "files": [
+            {
+              "status": "M",
+              "path": "src/line.cc"
+            },
+            {
+              "status": "M",
+              "path": "test/test_line.cc"
+            }
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 2630,
+          "cached_tokens": 649,
+          "output_tokens": 332,
+          "millis": 4004
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 43508,
+          "cached_tokens": 1450,
+          "output_tokens": 2491,
+          "millis": 18117
+        }
+      ],
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+        "expect": [
+          {
+            "check": "cmake-tests",
+            "before": "any"
+          }
+        ]
+      },
+      "table": [
+        {
+          "check": "cmake-tests",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 12566,
+          "after_millis": 16485,
+          "before_result": 1,
+          "after_result": 4
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Made 1 improvement",
+          "checkpoint": "e07f5e89211bc716fb1e9b031880d385c50c1e02",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "cmake-tests",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 12566,
+              "after_millis": 16485,
+              "before_result": 1,
+              "after_result": 4
+            }
+          ]
+        }
+      ],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798463350
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 9456ddc92ae0 with 29 files. The owner's runner grants 1 check.",
+          "at": 1798463350
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check cmake-tests passed.",
+          "at": 1798463363
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798463363
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798463363
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798463367
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798463367
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found 1 improvement worth making. The policy approved them in advance.",
+          "at": 1798463385
+        },
+        {
+          "seq": 9,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798463385
+        },
+        {
+          "seq": 10,
+          "stage": "preserve",
+          "summary": "Improvement 1 is verified and joined to the whole.",
+          "at": 1798463444
+        },
+        {
+          "seq": 11,
+          "stage": "preserve",
+          "summary": "Joined 1 improvement. Checking the whole change as one.",
+          "at": 1798463444
+        },
+        {
+          "seq": 12,
+          "stage": "test",
+          "summary": "After the change, check cmake-tests passed.",
+          "at": 1798463461
+        },
+        {
+          "seq": 13,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798463461
+        },
+        {
+          "seq": 14,
+          "stage": "evaluate",
+          "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+          "at": 1798463461
+        },
+        {
+          "seq": 15,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798463461
+        },
+        {
+          "seq": 16,
+          "stage": "compare",
+          "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798463461
+        },
+        {
+          "seq": 17,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest ba7a3c2d7cb4.",
+          "at": 1798463461
+        },
+        {
+          "seq": 18,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798463461
+        }
+      ],
+      "patch_sha256": "ba7a3c2d7cb40dad6bf5bd376d9386af460226671194707398583e05747b9235",
+      "files": [
+        {
+          "status": "M",
+          "path": "src/line.cc"
+        },
+        {
+          "status": "M",
+          "path": "test/test_line.cc"
+        }
+      ],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": true,
+        "check_scopes_left": 0
+      },
+      "patch": "diff --git a/src/line.cc b/src/line.cc\nindex 4310b581721760a847451a52ad03ad88d48db325..442f118f2451f40655d5340bc7f1a7168be4acfa 100644\n--- a/src/line.cc\n+++ b/src/line.cc\n@@ -58,7 +58,7 @@ void write_repeat(int offset, int count, int value, vector<uint8_t> *out) {\n   assert(offset >= 0);\n   assert(offset < 10000);\n   assert(count >= 2);\n-  assert(count < 10000);\n+  assert(count <= 10000);\n \n   const int offset_max = 3;\n   const int count_max = 31;\ndiff --git a/test/test_line.cc b/test/test_line.cc\nindex 9ab12c672707936754d7b41445c493e43b958b86..891257b27ffbaa30221f0aef69e52152a08b6ce1 100644\n--- a/test/test_line.cc\n+++ b/test/test_line.cc\n@@ -131,6 +131,16 @@ const lest::test specification[] = {\n     EXPECT(encode_line(line, ref) == expected);\n   },\n \n+  \"Repeat command spanning the widest accepted line\",\n+  [] {\n+    vec line(10000, 1);\n+    vec ref(line.size(), 0);\n+    vec expected{1,rep(0,31)};\n+    expected.insert(expected.end(), 39, 255);\n+    expected.insert(expected.end(), {22,1});\n+    EXPECT(encode_line(line, ref) == expected);\n+  },\n+\n   \"Substitute command with overflow bytes\",\n   [] {\n     vec expected{1,sub(15,7),255,0,255,237};\n"
+    }
+  ]
+}

@@ -226,6 +226,12 @@ pub(super) fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
             }
             match (fs::read_link(&at), at.parent()) {
                 (Ok(next), Some(parent)) => at = parent.join(next),
+                // The file is no link, but a folder above it can be one. A
+                // profile that holds one package links its whole bin folder.
+                (Err(_), Some(parent)) => match fs::canonicalize(parent) {
+                    Ok(real) if real != parent => at = real.join(name),
+                    _ => break,
+                },
                 _ => break,
             }
         }
@@ -1606,6 +1612,23 @@ mod tests {
             file_bytes: 1,
             argv: vec![],
         }
+    }
+
+    #[test]
+    fn a_program_is_found_through_a_linked_folder() {
+        let own = locate(&search(), "cargo").filter(|p| p.starts_with("/nix/store"));
+        let Some(own) = own else {
+            return; // Rust on this computer does not come from Nix.
+        };
+        let temp = std::env::temp_dir().join(format!("formation-locate-{}", std::process::id()));
+        fs::create_dir(&temp).unwrap();
+        let link = temp.join("bin");
+        std::os::unix::fs::symlink(own.parent().unwrap(), &link).unwrap();
+        let found = locate(std::slice::from_ref(&link), "cargo");
+        let absent = locate(&[link], "no-such-program");
+        fs::remove_dir_all(&temp).unwrap();
+        assert!(found.is_some_and(|p| p.starts_with("/nix/store") && p.ends_with("cargo")));
+        assert_eq!(absent, None);
     }
 
     #[test]
