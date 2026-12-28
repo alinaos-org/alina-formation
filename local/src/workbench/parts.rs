@@ -68,10 +68,16 @@ impl Piece {
     }
 }
 
-fn numbered<'a>(goals: impl Iterator<Item = (usize, &'a str)>) -> String {
+pub(super) fn numbered<'a>(goals: impl Iterator<Item = (usize, &'a str)>) -> String {
     goals
         .map(|(i, goal)| format!("\n{}. {goal}", i + 1))
         .collect()
+}
+
+/// What each part that is in the result was to do.
+pub(super) fn goals(memo: &Memo) -> impl Iterator<Item = String> {
+    let done = memo.portions.iter().filter(|p| p.done());
+    done.map(|p| p.goal.clone())
 }
 
 /// Everyone who wrote part of the change a run would have reviewed.
@@ -368,10 +374,12 @@ pub(super) fn tend(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Resul
         }
         RunState::Verified => {
             let kept = child.memo.kept.as_ref().ok_or("No change was kept.")?;
+            let origin = space::load(db, &child.space)?.origin;
             let head = space::join(
                 db,
                 &run.space,
                 &child.space,
+                &origin,
                 &kept.head,
                 &child.memo.summary,
                 kept.files.len(),
@@ -1049,7 +1057,7 @@ pub(super) fn put_back(
 }
 
 /// One checkpoint and commit message for each part that joined.
-pub(super) fn commits(run: &Run) -> Vec<(String, String)> {
+pub(super) fn commits(run: &Run) -> Vec<space::Commit> {
     let shift = run.policy.shift.is_some();
     let of = run.memo.portions.iter().filter(|p| p.done()).count();
     run.memo
@@ -1063,9 +1071,10 @@ pub(super) fn commits(run: &Run) -> Vec<(String, String)> {
             } else {
                 &p.reviewer
             };
-            (
-                p.head.clone(),
-                format!(
+            space::Commit {
+                head: p.head.clone(),
+                at: run.created,
+                message: format!(
                     "{}\n\n{} {} of {of}: {}{}\n\nProposed by {}. Reviewed by {reviewer}.{}\n\nFormation-Run: {}\n",
                     p.summary,
                     if shift { "Improvement" } else { "Part" },
@@ -1084,7 +1093,7 @@ pub(super) fn commits(run: &Run) -> Vec<(String, String)> {
                     },
                     p.run
                 ),
-            )
+            }
         })
         .collect()
 }

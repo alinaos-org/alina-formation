@@ -251,6 +251,17 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         script: Option<Box<Script>>,
     },
+    /// Ask for changes to a verified change. A new run starts from its files
+    /// and does what `note` asks. The earlier run stays as it is. Without a
+    /// policy it keeps the earlier one, as one change without parts.
+    Revise {
+        run: String,
+        note: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        policy: Option<Box<Policy>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        script: Option<Box<Script>>,
+    },
     Run {
         run: String,
     },
@@ -1635,6 +1646,21 @@ pub struct RunView {
     /// Another computer has this run now. Nothing here can change it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub away: Option<Away>,
+    /// The finished result this run was asked to change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revises: Option<Revises>,
+}
+
+/// What a run that changes a finished result started from.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Revises {
+    /// The run it started from. It may have been removed since.
+    pub run: String,
+    /// What was asked for up to then, oldest first.
+    pub goals: Vec<String>,
+    /// What that run did, in its author's words.
+    #[serde(default)]
+    pub summary: String,
 }
 
 /// One part of a larger goal.
@@ -1761,6 +1787,10 @@ pub struct Bundle {
     /// The parts of a split goal. Each has evidence of its own by its run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<Portion>,
+    /// The finished result this run was asked to change. The patch holds
+    /// both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revises: Option<Revises>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]

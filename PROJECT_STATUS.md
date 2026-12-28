@@ -4,6 +4,27 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Ask for changes to a finished result · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A verified result can be changed without starting over.** **Ask for changes…** (Ctrl K) on its page, `formation revise "WHAT"` in a terminal, or the `revise` request. [How it works](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result), [ADR 097](docs/adr/097-changes-to-a-finished-result.md).
+* **The new run starts from the finished files** and repeats what was asked before. Its patch and branch hold both, and the earlier run stays as it is.
+
+| Check | Result |
+|---|---|
+| Unit tests: worker, command, desktop | All passed. 117 for the desktop, two of them new, and 20 for the command |
+| Clippy with warnings denied on all three | Clean |
+| New [`check_revise.py`](scripts/check_revise.py) | Passed |
+| `runs_ui`, with this by keyboard | Passed. It first found that keys went nowhere after the new run opened, which is fixed |
+| `cycle`, `parts`, `shift`, `remote`, `parts_ui` on a debug build | Passed |
+| Live usage, Claude Code subscription | One run and one change to it on a made-up 28-line Python project. 8 requests, 33,759 input and 7,923 output tokens, 52 seconds. Both verified on the first attempt. [Record](docs/benchmarks/2026-12-28/live-revise.json) |
+| API spending | None |
+
+**Not done.** A change to a finished result cannot be queued, and a private voice or glasses session cannot ask for one. One small project does not show how often such a change succeeds.
+
+**Next.** Say it in a voice or glasses session.
+
 ## Formation's health on Home · 2026-12-28
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.

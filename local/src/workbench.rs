@@ -1232,6 +1232,16 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             let run = cycle::begin(&mut db, project, &goal, policy, script.map(|s| *s), emit)?;
             Ok(View::Run { run: Box::new(run) })
         }
+        Action::Revise {
+            run,
+            note,
+            policy,
+            script,
+        } => {
+            let policy = policy.map(|p| *p);
+            let run = cycle::revise(&mut db, &run, &note, policy, script.map(|s| *s), emit)?;
+            Ok(View::Run { run: Box::new(run) })
+        }
         Action::Run { run } => Ok(View::Run {
             run: Box::new(cycle::view(&db, &run)?),
         }),
@@ -1816,6 +1826,7 @@ mod tests {
             current: None,
             whole: None,
             away: None,
+            revises: None,
             created: 0,
             updated: 0,
         }

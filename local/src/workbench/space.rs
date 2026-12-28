@@ -10,6 +10,7 @@ use super::{
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, File},
     os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
@@ -343,6 +344,38 @@ pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> R
 /// The caller names the new copy first, so what a lost worker left half made
 /// under that name is cleared and made again.
 pub(super) fn beside(db: &mut Connection, id: &str, new: &str) -> Result<Space> {
+    let head = load(db, id)?.head;
+    beside_at(db, id, new, &head)
+}
+
+/// Open a private copy that starts where another did and follows it through
+/// these checkpoints, each with its summary. Its patch then holds what was
+/// done there too. Returns the same checkpoints as they are named here.
+pub(super) fn follow(
+    db: &mut Connection,
+    id: &str,
+    new: &str,
+    steps: &[(String, String)],
+) -> Result<Vec<String>> {
+    let from = load(db, id)?;
+    beside_at(db, id, new, &from.origin)?;
+    let made = (|| {
+        let (mut at, mut heads) = (from.origin.clone(), vec![]);
+        for (head, summary) in steps {
+            let files = changed(&dir(id)?, &at, head)?.len();
+            heads.push(join(db, new, id, &at, head, summary, files)?);
+            at = head.clone();
+        }
+        Ok(heads)
+    })();
+    if made.is_err() {
+        let _ = close(db, new, true);
+    }
+    made
+}
+
+/// `beside`, at a checkpoint of the other copy.
+fn beside_at(db: &mut Connection, id: &str, new: &str, at: &str) -> Result<Space> {
     db.execute("DELETE FROM spaces WHERE id=?", [new])?;
     let _ = wipe(&dir(new)?);
     let from = load(db, id)?;
@@ -354,7 +387,7 @@ pub(super) fn beside(db: &mut Connection, id: &str, new: &str) -> Result<Space> 
         new,
         from.project,
         Held::Copy(&near),
-        &from.head,
+        at,
         &from.base,
         None,
     )
@@ -772,6 +805,7 @@ pub(super) fn join(
     db: &mut Connection,
     id: &str,
     other: &str,
+    since: &str,
     head: &str,
     summary: &str,
     files: usize,
@@ -779,7 +813,7 @@ pub(super) fn join(
     let (dir, near) = (dir(id)?, dir(other)?);
     let _writer = lock(&dir)?;
     let _reader = lock(&near)?;
-    let (space, from) = (load(db, id)?, load(db, other)?);
+    let space = load(db, id)?;
     let tree = |dir: &Path, at: &str| {
         Call::new(&["rev-parse", "--verify", &format!("{at}^{{tree}}")])
             .space(dir)
@@ -791,7 +825,7 @@ pub(super) fn join(
         restore(&dir, &space.head)?;
         return Ok(space.head);
     }
-    if tree(&near, &from.origin)? != have {
+    if tree(&near, since)? != have {
         return Err("This part was not made on top of the parts before it.".into());
     }
     let borrow = [
@@ -1133,43 +1167,8 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
     let dir = dir(id)?;
     let _writer = lock(&dir)?;
     let space = load(db, id)?;
-    let range = [space.origin.as_str(), space.head.as_str()];
-    let names = Call::new(&[
-        "diff",
-        "--name-status",
-        "-z",
-        "--no-renames",
-        range[0],
-        range[1],
-    ])
-    .space(&dir)
-    .env(COPY)
-    .limit(1024 * 1024)
-    .run()?;
-    let mut parts = names.split(|c| *c == 0).filter(|i| !i.is_empty());
-    let mut files = vec![];
-    while let (Some(status), Some(path)) = (parts.next(), parts.next()) {
-        files.push(Touched {
-            status: std::str::from_utf8(status)?.into(),
-            path: std::str::from_utf8(path)?.into(),
-        });
-    }
-    let bytes = Call::new(&[
-        "diff",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-renames",
-        "--full-index",
-        "--binary",
-        range[0],
-        range[1],
-    ])
-    .space(&dir)
-    .env(COPY)
-    .limit(MAX_PATCH_BYTES)
-    .seconds(60)
-    .run()?;
+    let files = changed(&dir, &space.origin, &space.head)?;
+    let bytes = difference(&dir, &space.origin, &space.head)?;
     let sha256 = snapshot::hash(&bytes);
     let patch = diff_text(bytes)?;
     Ok(View::Patch {
@@ -1182,6 +1181,60 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
     })
 }
 
+/// The files that differ between two checkpoints of one copy.
+fn changed(dir: &Path, from: &str, to: &str) -> Result<Vec<Touched>> {
+    let names = Call::new(&["diff", "--name-status", "-z", "--no-renames", from, to])
+        .space(dir)
+        .env(COPY)
+        .limit(1024 * 1024)
+        .run()?;
+    let mut parts = names.split(|c| *c == 0).filter(|i| !i.is_empty());
+    let mut files = vec![];
+    while let (Some(status), Some(path)) = (parts.next(), parts.next()) {
+        files.push(Touched {
+            status: std::str::from_utf8(status)?.into(),
+            path: std::str::from_utf8(path)?.into(),
+        });
+    }
+    Ok(files)
+}
+
+/// The patch between two checkpoints of one copy.
+fn difference(dir: &Path, from: &str, to: &str) -> Result<Vec<u8>> {
+    Call::new(&[
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        "--full-index",
+        "--binary",
+        from,
+        to,
+    ])
+    .space(dir)
+    .env(COPY)
+    .limit(MAX_PATCH_BYTES)
+    .seconds(60)
+    .run()
+}
+
+/// What a copy holds now that it did not hold at one of its checkpoints.
+pub(super) fn since(db: &Connection, id: &str, checkpoint: &str) -> Result<String> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let head = load(db, id)?.head;
+    diff_text(difference(&dir, checkpoint, &head)?)
+}
+
+/// One commit of a delivered branch: a checkpoint, what it says and its date.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Commit {
+    pub head: String,
+    pub message: String,
+    pub at: i64,
+}
+
 /// Add one new branch to the linked repository, with one commit for each
 /// checkpoint and message, on top of the commit this copy started from.
 /// Nothing that exists there is changed. The dates come from the run, so
@@ -1189,9 +1242,8 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
 pub(super) fn deliver(
     db: &Connection,
     id: &str,
-    commits: &[(String, String)],
+    commits: &[Commit],
     branch: &str,
-    at: i64,
 ) -> Result<String> {
     const LARGE: &str = "The linked repository did not take this change. Export the patch instead.";
     let dir = dir(id)?;
@@ -1204,17 +1256,22 @@ pub(super) fn deliver(
     )?;
     let root = PathBuf::from(root);
     let wanted = format!("refs/heads/{branch}");
-    let date = format!("{at} +0000");
     // The copy borrows the source's objects for these two commands only.
     let borrow = [
         ("GIT_DIR", "/git"),
         ("GIT_WORK_TREE", "/tree"),
         ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/source/objects"),
-        ("GIT_AUTHOR_DATE", date.as_str()),
-        ("GIT_COMMITTER_DATE", date.as_str()),
     ];
     let mut made = space.base.clone();
-    for (head, message) in commits {
+    for Commit { head, message, at } in commits {
+        let date = format!("{at} +0000");
+        let dated = [
+            borrow[0],
+            borrow[1],
+            borrow[2],
+            ("GIT_AUTHOR_DATE", date.as_str()),
+            ("GIT_COMMITTER_DATE", date.as_str()),
+        ];
         let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
             .space(&dir)
             .env(COPY)
@@ -1223,7 +1280,7 @@ pub(super) fn deliver(
             &Call::new(&["commit-tree", &tree, "-p", &made, "-F", "-"])
                 .source(&root)
                 .space(&dir)
-                .env(&borrow)
+                .env(&dated)
                 .input(message.as_bytes())
                 .line()
                 .map_err(

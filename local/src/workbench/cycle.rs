@@ -129,6 +129,37 @@ pub(super) struct Memo {
     /// The finished shift as it was before its owner left something out. It
     /// comes back if the rest does not pass.
     pub undo: Option<Box<Undo>>,
+    /// The finished result this run was asked to change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revises: Option<Revision>,
+}
+
+/// A finished result that a run starts from, as it was then. The run it came
+/// from may be removed later.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Revision {
+    /// That run, after every run it was itself asked to change.
+    pub runs: Vec<String>,
+    /// What was asked for up to then, oldest first.
+    pub goals: Vec<String>,
+    pub summary: String,
+    /// What a branch would have held, at this copy's own checkpoints.
+    pub commits: Vec<space::Commit>,
+    /// Test files its criteria wrote.
+    pub tests: Vec<String>,
+    pub searching: Vec<String>,
+    /// Test files in place at the start that this run then took lines from.
+    pub rewrote: Vec<String>,
+}
+
+impl Revision {
+    fn shown(&self) -> Revises {
+        Revises {
+            run: self.runs.last().cloned().unwrap_or_default(),
+            goals: self.goals.clone(),
+            summary: self.summary.clone(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -165,6 +196,23 @@ impl Run {
             self.goal.clone()
         } else {
             format!("{}\n\n{}", self.goal, self.memo.context)
+        }
+    }
+
+    /// The checkpoint where this run's own work begins.
+    fn start<'a>(&'a self, copy: &'a Space) -> &'a str {
+        let earlier = self.memo.revises.as_ref();
+        earlier
+            .and_then(|r| r.commits.last())
+            .map_or(&copy.origin, |c| &c.head)
+    }
+
+    /// Where a check runs before this run changes anything.
+    fn ground(&self) -> &'static str {
+        if self.memo.revises.is_some() {
+            "On the finished result"
+        } else {
+            "On the untouched code"
         }
     }
 }
@@ -400,9 +448,23 @@ fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
         return Ok(vec![]);
     };
     let mut losing = losing(&kept.patch);
+    if let Some(earlier) = &run.memo.revises {
+        for path in &earlier.rewrote {
+            if !losing.contains(path) {
+                losing.push(path.clone());
+            }
+        }
+    }
     if losing.iter().all(|p| holds_tests(p)) {
         return Ok(losing);
     }
+    let tests = written(db, run)?;
+    losing.retain(|p| holds_tests(p) || tests.contains(p));
+    Ok(losing)
+}
+
+/// Test files that the criteria behind a run's result wrote.
+fn written(db: &Connection, run: &Run) -> Result<Vec<String>> {
     // The criteria's own edits are tests whatever their files are called.
     let edited = |memo: &Memo| -> Vec<String> {
         memo.criteria
@@ -412,6 +474,9 @@ fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
             .collect()
     };
     let mut tests = edited(&run.memo);
+    if let Some(earlier) = &run.memo.revises {
+        tests.extend(earlier.tests.iter().cloned());
+    }
     let parts: Vec<String> = db
         .prepare("SELECT id FROM runs WHERE whole=?")?
         .query_map([&run.id], |r| r.get(0))?
@@ -419,8 +484,7 @@ fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
     for part in parts {
         tests.extend(edited(&load(db, &part)?.memo));
     }
-    losing.retain(|p| holds_tests(p) || tests.contains(p));
-    Ok(losing)
+    Ok(tests)
 }
 
 /// Test files behind the kept change that search the code instead of running
@@ -430,6 +494,13 @@ fn searches(db: &Connection, run: &Run) -> Result<Vec<String>> {
         return Ok(vec![]);
     }
     let mut found = run.memo.searching.clone();
+    if let Some(earlier) = &run.memo.revises {
+        for path in &earlier.searching {
+            if !found.contains(path) {
+                found.push(path.clone());
+            }
+        }
+    }
     for part in parts::joined(&run.memo) {
         for path in load(db, part)?.memo.searching {
             if !found.contains(&path) {
@@ -501,6 +572,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         created: run.created,
         updated: run.updated,
         away: away.map(|(away, _)| away),
+        revises: run.memo.revises.as_ref().map(Revision::shown),
     })
 }
 
@@ -603,8 +675,24 @@ pub(super) fn open(
     if !valid_goal(goal) {
         return Err("Describe the goal in up to 4000 plain characters.".into());
     }
-    validate_policy(&policy)?;
-    if let Some(script) = &script
+    startable(db, project, &policy, script.as_ref())?;
+    let copy = space::open(db, project, None)?;
+    let id = nonce()?;
+    enter(
+        db, &id, project, &copy.id, goal, &policy, script, "{}", None,
+    )?;
+    Ok(id)
+}
+
+/// Whether a run may start with this policy and script.
+fn startable(
+    db: &Connection,
+    project: i64,
+    policy: &Policy,
+    script: Option<&Script>,
+) -> Result<()> {
+    validate_policy(policy)?;
+    if let Some(script) = script
         && (script.schema != SCRIPT_SCHEMA
             || script.replies.len() > 64
             || script.parts.len() > MAX_SPLIT
@@ -621,13 +709,123 @@ pub(super) fn open(
     let Some((_, checks)) = runner::grant(db, project)? else {
         return Err("Save a runner for this project before starting a run.".into());
     };
-    granting(&policy, &checks)?;
-    let copy = space::open(db, project, None)?;
-    let id = nonce()?;
-    enter(
-        db, &id, project, &copy.id, goal, &policy, script, "{}", None,
-    )?;
-    Ok(id)
+    granting(policy, &checks)
+}
+
+/// Ask for changes to a verified change. A new run follows the finished one
+/// in a copy of its own, so its patch and its branch hold both and the
+/// finished one stays as it is. That is also why nobody has to choose between
+/// them before the new one has passed.
+pub(super) fn revise(
+    db: &mut Connection,
+    id: &str,
+    note: &str,
+    policy: Option<Policy>,
+    script: Option<Script>,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    if !valid_goal(note) {
+        return Err("Say what to change in up to 4000 plain characters.".into());
+    }
+    let new = {
+        let Some(_driver) = take(&load(db, id)?.space)? else {
+            return Err(BUSY.into());
+        };
+        let run = load(db, id)?;
+        if run.whole.is_some() {
+            return Err("This is one part of a larger goal. Ask for changes to the whole.".into());
+        }
+        if remote::is_away(db, id)? {
+            return Err("Another computer has this run. Take it back first.".into());
+        }
+        let (RunState::Verified, Some(kept)) = (run.state, &run.memo.kept) else {
+            return Err("Only a verified change can be changed further. Start a new run.".into());
+        };
+        let policy = policy.unwrap_or_else(|| single(&run.policy));
+        if policy.parts > 0 || policy.shift.is_some() {
+            return Err("Changes to a finished result are made in one piece.".into());
+        }
+        startable(db, run.project, &policy, script.as_ref())?;
+        let earlier = run.memo.revises.as_ref();
+        let mut commits = commits(&run)?;
+        let steps: Vec<(String, String)> = commits
+            .iter()
+            .map(|c| {
+                let title = c.message.lines().next().unwrap_or_default();
+                (c.head.clone(), title.to_owned())
+            })
+            .collect();
+        let mut goals = earlier.map(|r| r.goals.clone()).unwrap_or_default();
+        if run.policy.shift.is_some() {
+            // What a shift was told to look for is not what it has to keep.
+            goals.extend(parts::goals(&run.memo));
+        } else {
+            goals.push(run.goal.clone());
+        }
+        let files: Vec<&str> = kept.files.iter().map(|f| f.path.as_str()).collect();
+        let context = format!(
+            "This asks for changes to a finished result. The files already hold that result. Do what is asked now, and keep what was asked before unless the two disagree.\nAsked before:{}\nWhat was done: {}\nFiles it changed: {}{}",
+            parts::numbered(goals.iter().map(String::as_str).enumerate()),
+            run.memo.summary,
+            files[..files.len().min(MAX_EVIDENCE_FILES)].join(", "),
+            match files.len().saturating_sub(MAX_EVIDENCE_FILES) {
+                0 => String::new(),
+                more => format!(" and {more} more"),
+            },
+        );
+        let mut runs = earlier.map(|r| r.runs.clone()).unwrap_or_default();
+        runs.push(run.id.clone());
+        let revision = Revision {
+            runs,
+            goals,
+            summary: run.memo.summary.clone(),
+            commits: vec![],
+            tests: written(db, &run)?,
+            searching: searches(db, &run)?,
+            rewrote: vec![],
+        };
+        let (new, copy) = (nonce()?, nonce()?);
+        for (commit, head) in commits
+            .iter_mut()
+            .zip(space::follow(db, &run.space, &copy, &steps)?)
+        {
+            commit.head = head;
+        }
+        let memo = Memo {
+            context,
+            revises: Some(Revision {
+                commits,
+                ..revision
+            }),
+            ..Memo::default()
+        };
+        let memo = serde_json::to_string(&memo)?;
+        enter(
+            db,
+            &new,
+            run.project,
+            &copy,
+            note,
+            &policy,
+            script,
+            &memo,
+            None,
+        )?;
+        new
+    };
+    drive(db, &new, emit)?;
+    view(db, &new)
+}
+
+/// The policy of a run, for one more change without parts.
+fn single(policy: &Policy) -> Policy {
+    let mut policy = policy.clone();
+    if policy.parts > 0 || policy.shift.is_some() {
+        // Its ceiling was meant for all the parts together.
+        policy.consults = policy.consults.min(Policy::default().consults);
+        (policy.parts, policy.shift, policy.preapproved) = (0, None, false);
+    }
+    policy
 }
 
 /// A check the owner requires has to be one the runner grants.
@@ -933,8 +1131,9 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             }
             // Tests from an earlier refused proposal must not be carried in.
             let copy = space::load(db, &run.space)?;
-            if copy.head != copy.origin {
-                space::rollback(db, &run.space, &copy.origin)?;
+            let start = run.start(&copy).to_owned();
+            if copy.head != start {
+                space::rollback(db, &run.space, &start)?;
             }
             let found = if criteria.tests.is_empty() {
                 vec![]
@@ -961,13 +1160,13 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 return save(db, run, Some((did, note)), emit);
             }
             let frozen = if criteria.tests.is_empty() {
-                copy.origin
+                start
             } else {
                 // `apply` takes the tests as asked, so it can tell what they
                 // write from what their files already held.
                 let tests = Change {
                     schema: CHANGE_SCHEMA.into(),
-                    parent: copy.origin,
+                    parent: start,
                     summary: "Acceptance tests".into(),
                     edits: criteria.tests.clone(),
                 };
@@ -1366,7 +1565,12 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 };
                 let (_, total) = space::inventory(db, &space)?;
                 let opened = format!(
-                    "Opened a private copy of commit {} with {}. The owner's runner grants {}.",
+                    "Opened a private copy of {}commit {} with {}. The owner's runner grants {}.",
+                    if run.memo.revises.is_some() {
+                        "the finished result on "
+                    } else {
+                        ""
+                    },
                     &copy.base[..12.min(copy.base.len())],
                     count(total, "file", "files"),
                     count(checks.len(), "check", "checks"),
@@ -1392,7 +1596,8 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                             Measured::Halt(why) => return park(db, &mut run, &why, emit),
                         };
                         let note = format!(
-                            "On the untouched code, check {} {}.",
+                            "{}, check {} {}.",
+                            run.ground(),
                             check.name,
                             record.outcome.said()
                         );
@@ -1415,8 +1620,9 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         return park(db, &mut run, NONE_PASS, emit);
                     }
                     note = format!(
-                        "{passed} of {} passed on the untouched code.",
-                        count(checks.len(), "granted check", "granted checks")
+                        "{passed} of {} passed {}.",
+                        count(checks.len(), "granted check", "granted checks"),
+                        run.ground().replacen('O', "o", 1)
                     );
                 }
                 look(db, &mut run)?;
@@ -1464,8 +1670,8 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                             row.check,
                             row.before.map_or("did not run", Outcome::said)
                         );
-                        let origin = space::load(db, &space)?.origin;
-                        space::rollback(db, &space, &origin)?;
+                        let copy = space::load(db, &space)?;
+                        space::rollback(db, &space, run.start(&copy))?;
                         let memo = &mut run.memo;
                         memo.criteria = None;
                         memo.criteria_digest.clear();
@@ -1794,6 +2000,20 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     table: run.memo.table.clone(),
                 });
                 run.memo.undo = None;
+                if run.memo.revises.is_some() {
+                    let copy = space::load(db, &space)?;
+                    // Text the whole patch no longer has can still be unfit.
+                    let own = match space::since(db, &space, run.start(&copy)) {
+                        Ok(own) => own,
+                        Err(e) => {
+                            e.downcast::<space::Unfit>()?;
+                            String::new()
+                        }
+                    };
+                    if let Some(earlier) = &mut run.memo.revises {
+                        earlier.rewrote = losing(&own);
+                    }
+                }
                 run.memo.kept = Some(Kept {
                     head,
                     files,
@@ -2215,6 +2435,49 @@ pub(super) fn wake(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()>
     Ok(())
 }
 
+/// The commits of a verified change, oldest first. What it was asked to
+/// change comes before it, exactly as that would have been delivered, so one
+/// branch can be moved forward to the other.
+fn commits(run: &Run) -> Result<Vec<space::Commit>> {
+    let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
+    let opinions = run.memo.opinions.iter().rev();
+    let opinion = opinions
+        .filter(|o| o.attempt == run.attempt)
+        .find(|o| o.verdict == Verdict::Accept)
+        .map_or("nobody", |o| &o.by);
+    let checks: Vec<&str> = run.memo.table.iter().map(|r| r.check.as_str()).collect();
+    let message = format!(
+        "{}\n\nGoal: {}\n\nProposed by {}. Reviewed by {opinion}.{}\nChecks passed by Formation: {}.\n\nFormation-Run: {}\nFormation-Patch: {}\n",
+        run.memo.summary,
+        run.goal,
+        run.memo.author,
+        if run.script.is_some() {
+            " Their replies are simulated."
+        } else {
+            ""
+        },
+        checks.join(", "),
+        run.id,
+        kept.sha256,
+    );
+    let earlier = run.memo.revises.as_ref();
+    let mut commits = earlier.map(|r| r.commits.clone()).unwrap_or_default();
+    let own = parts::commits(run);
+    // The last part's commit also carries what the whole came to, unless a
+    // correction after the parts has a commit of its own.
+    let joined = own.last().is_some_and(|c| c.head == kept.head);
+    commits.extend(own);
+    match commits.last_mut() {
+        Some(last) if joined => last.message.push_str(&format!("\n{message}")),
+        _ => commits.push(space::Commit {
+            head: kept.head.clone(),
+            message,
+            at: run.created,
+        }),
+    }
+    Ok(commits)
+}
+
 /// Put a verified change on a new branch of the linked repository. The commit
 /// is made in the private copy, on top of the commit the run started from,
 /// and carries exactly the files the checks measured. Asking twice for the
@@ -2238,9 +2501,9 @@ pub(super) fn deliver(
         if run.whole.is_some() {
             return Err("This is one part of a larger goal. Deliver the whole instead.".into());
         }
-        let (RunState::Verified, Some(kept)) = (run.state, run.memo.kept.clone()) else {
+        if run.state != RunState::Verified {
             return Err("Only a verified change can be put on a branch.".into());
-        };
+        }
         let suggested = branch_for(&run.goal, &run.id);
         let branch = if branch.is_empty() {
             &suggested
@@ -2255,38 +2518,7 @@ pub(super) fn deliver(
         {
             return Err("This change is already on a branch of the linked repository.".into());
         }
-        let opinion = run
-            .memo
-            .opinions
-            .iter()
-            .rev()
-            .find(|o| o.attempt == run.attempt && o.verdict == Verdict::Accept)
-            .map_or("nobody".to_owned(), |o| o.by.clone());
-        let checks: Vec<&str> = run.memo.table.iter().map(|r| r.check.as_str()).collect();
-        let message = format!(
-            "{}\n\nGoal: {}\n\nProposed by {}. Reviewed by {opinion}.{}\nChecks passed by Formation: {}.\n\nFormation-Run: {}\nFormation-Patch: {}\n",
-            run.memo.summary,
-            run.goal,
-            run.memo.author,
-            if run.script.is_some() {
-                " Their replies are simulated."
-            } else {
-                ""
-            },
-            checks.join(", "),
-            run.id,
-            kept.sha256,
-        );
-        let mut commits = parts::commits(&run);
-        match commits.last_mut() {
-            // The last part's commit also carries what the whole came to,
-            // unless a correction after the parts has a commit of its own.
-            Some((head, last)) if *head == kept.head => {
-                last.push_str(&format!("\n{message}"));
-            }
-            _ => commits.push((kept.head.clone(), message)),
-        }
-        let commit = space::deliver(db, &run.space, &commits, branch, run.created)?;
+        let commit = space::deliver(db, &run.space, &commits(&run)?, branch)?;
         if run.memo.delivered.is_none() {
             run.memo.delivered = Some(Delivered {
                 branch: branch.to_owned(),
@@ -2362,15 +2594,25 @@ pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<Run
     view(db, id)
 }
 
-/// Verified changes of a project that are not on a branch, newest first.
+/// Verified changes of a project that are not on a branch, newest first. One
+/// that a later verified run already holds is left out.
 pub(super) fn finished(db: &Connection, project: i64) -> Result<Vec<String>> {
-    Ok(db
+    let held: Vec<String> = db
+        .prepare(
+            "SELECT j.value FROM runs, json_each(runs.memo,'$.revises.runs') j
+             WHERE project=? AND state='verified'",
+        )?
+        .query_map([project], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut found: Vec<String> = db
         .prepare(
             "SELECT id FROM runs WHERE project=? AND whole IS NULL AND state='verified'
              AND json_extract(memo,'$.delivered') IS NULL ORDER BY updated DESC,rowid DESC",
         )?
         .query_map([project], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?)
+        .collect::<rusqlite::Result<_>>()?;
+    found.retain(|id| !held.contains(id));
+    Ok(found)
 }
 
 /// What a run's kept change is, for someone who cannot see it.
@@ -2425,6 +2667,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         journal: journal(db, &run.id)?,
         parts: portions,
         moved: moved(db, run.project, &copy.base),
+        revises: run.memo.revises.as_ref().map(Revision::shown),
         run: run.id,
         goal: run.goal,
         state: run.state,

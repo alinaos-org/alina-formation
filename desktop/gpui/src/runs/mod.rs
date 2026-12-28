@@ -258,6 +258,8 @@ struct Offer {
     deliver: bool,
     /// A branch Formation added, which can be taken back.
     undeliver: bool,
+    /// A verified change the owner can ask to have changed.
+    revise: bool,
     /// Finished improvements of which some can still be left out.
     leave: bool,
     /// Parts the owner can approve, or change after a run stopped.
@@ -280,6 +282,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             remove: false,
             deliver: false,
             undeliver: false,
+            revise: false,
             leave: false,
             parts: false,
             allow: None,
@@ -330,6 +333,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
         undeliver: !busy && run.delivered.is_some(),
+        revise: !busy && run.state == wb::RunState::Verified && run.whole.is_none(),
         leave: !busy
             && run.state == wb::RunState::Verified
             && run.delivered.is_none()
@@ -402,6 +406,9 @@ enum Tap {
     ConfirmConsult,
     Deliver,
     ConfirmDeliver,
+    /// Write what to change about a finished result, or close that again.
+    Revise,
+    ConfirmRevise,
     CopyMerge,
     Read,
     Linking,
@@ -485,6 +492,14 @@ pub(super) struct Panel {
     plan: plan::Plan,
     /// The owner is changing the parts of a stopped run.
     changing: bool,
+    /// What to change about a finished result.
+    note: Entity<Editor>,
+    /// The owner is writing that.
+    revising: bool,
+    /// The finished run a new one was just asked to start from.
+    revised: Option<String>,
+    /// The run the owner's note is about.
+    noted: Option<String>,
     setup: setup::Setup,
     choosing: choosing::Choosing,
     accounts: accounts::Accounts,
@@ -561,6 +576,12 @@ impl Panel {
             e.entry(8, "Parts, one on each line");
             e
         });
+        let note = cx.new(|cx| {
+            let mut e = Editor::new("Say what should be different…", 3, 2000, cx);
+            e.entry(3, "What to change");
+            e
+        });
+        cx.observe(&note, |_, _, cx| cx.notify()).detach();
         cx.observe(&goal, |_, _, cx| cx.notify()).detach();
         cx.observe(&parts, |_, _, cx| cx.notify()).detach();
         cx.observe(&file, |_, _, cx| cx.notify()).detach();
@@ -586,6 +607,10 @@ impl Panel {
             parts,
             plan: plan::Plan::default(),
             changing: false,
+            note,
+            revising: false,
+            revised: None,
+            noted: None,
             setup: setup::Setup::new(cx),
             choosing: choosing::Choosing::default(),
             accounts: accounts::Accounts::new(cx),
@@ -749,6 +774,7 @@ impl Panel {
                 self.doing.clear();
                 self.checking = None;
                 self.described = None;
+                self.revised = None;
                 self.driver = Some(job);
             }
             Err(_) => self.status = UNAVAILABLE.into(),
@@ -766,15 +792,16 @@ impl Panel {
     }
 
     /// What is open. A change can take the focused field off the screen.
-    fn screen(&self) -> (bool, bool, bool, bool, bool, bool) {
-        (
+    fn screen(&self) -> [bool; 7] {
+        [
             self.run.is_some(),
+            self.revising,
             self.setup.linking,
             self.setup.grant.is_some(),
             self.accounts.open,
             self.lines.open,
             self.machines.form(),
-        )
+        ]
     }
 
     /// Drain both workers. Returns the delay before the next look.
@@ -907,8 +934,13 @@ impl Panel {
                     self.driven = Some(run.clone());
                     self.unshown.made(&run);
                     self.unasked.made(&run);
-                    if self.goal.read(cx).value() == sent {
-                        self.goal.update(cx, |e, cx| e.set("", cx));
+                    let from = if self.revised.is_some() {
+                        &self.note
+                    } else {
+                        &self.goal
+                    };
+                    if from.read(cx).value() == sent {
+                        from.update(cx, |e, cx| e.set("", cx));
                     }
                 }
                 self.doing.push(say);
@@ -917,7 +949,12 @@ impl Panel {
                 match &mut self.run {
                     Some(open) if open.id == run => open.stage = stage,
                     // A run this window just began. Show it as soon as it exists.
-                    None if driving && self.opening.is_none() && self.unshown.wants(&run) => {
+                    // The finished run it changes gives way to it.
+                    open if driving
+                        && self.opening.is_none()
+                        && self.unshown.wants(&run)
+                        && open.as_ref().map(|r| &r.id) == self.revised.as_ref() =>
+                    {
                         self.opening = Some(run.clone());
                         self.ask(wb::Action::Run { run }, true);
                     }
@@ -978,6 +1015,7 @@ impl Panel {
                     self.delivering = false;
                     self.leaving.clear();
                     self.changing = false;
+                    self.revising = false;
                     self.scroll.set_offset(Default::default());
                 }
                 self.offered_parts(&run, cx);
@@ -1092,6 +1130,7 @@ impl Panel {
         self.delivering = false;
         self.leaving.clear();
         self.changing = false;
+        self.revising = false;
         self.unasked = Unasked::default();
         self.doing.clear();
         self.scroll.set_offset(Default::default());
@@ -1119,6 +1158,7 @@ impl Panel {
                 | Tap::Reply
                 | Tap::ConfirmConsult
                 | Tap::ConfirmLeave
+                | Tap::ConfirmRevise
                 | Tap::StartParts
                 | Tap::EndParts,
                 Some(_),
@@ -1306,6 +1346,42 @@ impl Panel {
                 });
             }
             (Tap::Leave(_) | Tap::ConfirmLeave, ..) => {}
+            (Tap::Revise, Some(run), Some(Offer { revise: true, .. })) => {
+                self.revising = !self.revising;
+                self.delivering = false;
+                self.removing = false;
+                self.leaving.clear();
+                if self.revising {
+                    if self.noted.as_ref() != Some(&run) {
+                        self.note.update(cx, |e, cx| e.set("", cx));
+                        self.noted = Some(run);
+                    }
+                    // The field appears with the next frame.
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.note.read(cx).focus.clone().focus(window, cx);
+                    });
+                } else {
+                    self.root.focus(window, cx);
+                }
+            }
+            (Tap::ConfirmRevise, Some(run), Some(Offer { revise: true, .. })) if self.revising => {
+                let note = self.note.read(cx).value().to_owned();
+                if !wb::valid_goal(note.trim()) {
+                    self.status = "Say what should be different in a sentence or two first.".into();
+                } else {
+                    self.status = "Formation is opening a private copy of this result…".into();
+                    self.drive(wb::Action::Revise {
+                        run: run.clone(),
+                        note: note.trim().to_owned(),
+                        policy: None,
+                        script: None,
+                    });
+                    if self.driver.is_some() {
+                        self.described = Some(note);
+                        self.revised = Some(run);
+                    }
+                }
+            }
             (Tap::CopyMerge, Some(_), _) => {
                 if let Some(there) = self.run.as_ref().and_then(|r| r.delivered.as_ref()) {
                     cx.write_to_clipboard(ClipboardItem::new_string(format!(
@@ -1523,6 +1599,7 @@ impl Panel {
                 "t" if self.run.as_ref().is_some_and(|r| r.away.is_some()) => Tap::Follow,
                 "t" => Tap::Send,
                 "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
+                "enter" if self.revising => Tap::ConfirmRevise,
                 "." if self.trying() => Tap::StopTrying,
                 "." if self.run.is_none() => Tap::StopQueue,
                 "." => Tap::Stop,
@@ -1573,6 +1650,7 @@ impl Panel {
                     cx.stop_propagation();
                     return;
                 }
+                "k" if !k.modifiers.shift => Tap::Revise,
                 "x" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmLeave,
                 digit @ ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
                     let at = digit.parse::<usize>().unwrap_or(1) - 1;
@@ -1634,6 +1712,7 @@ impl Panel {
                     return;
                 }
                 "escape" if self.changing => Tap::Parts,
+                "escape" if self.revising => Tap::Revise,
                 "escape" if self.run.is_some() => Tap::Back,
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
                 "escape" if self.setup.linking => Tap::Linking,
@@ -1689,6 +1768,7 @@ mod tests {
             current: None,
             whole: None,
             away: None,
+            revises: None,
             created: 0,
             updated: 0,
         }
@@ -1764,6 +1844,7 @@ mod tests {
             remove: false,
             deliver: false,
             undeliver: false,
+            revise: false,
             leave: false,
             parts: false,
             allow: None,
@@ -1801,6 +1882,7 @@ mod tests {
                 Offer {
                     remove: true,
                     deliver: done == wb::RunState::Verified,
+                    revise: done == wb::RunState::Verified,
                     ..none.clone()
                 }
             );
@@ -1813,7 +1895,7 @@ mod tests {
             at: 0,
         });
         let after = offer(&placed, false, setup::Team::default());
-        assert!(!after.deliver && after.undeliver);
+        assert!(!after.deliver && after.undeliver && after.revise);
         assert!(!offer(&placed, true, setup::Team::default()).undeliver);
         // A stop already asked for is not offered twice.
         let mut halting = run(wb::RunState::Working, true);
