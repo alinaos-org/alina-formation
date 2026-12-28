@@ -102,6 +102,7 @@ formation deliver
 |---|---|
 | **Finds the work** | Let it [look for improvements itself](docs/49-development-workbench.md#let-formation-find-the-work). It does the ones you approve, one at a time |
 | **Works through a queue** | Leave [several runs](docs/49-development-workbench.md#queue-runs-across-projects) for the night. `formation health` says whether you can leave it alone |
+| **Keeps results current** | [Ask for changes](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result) to a finished result, or [bring it to your newest commit](docs/49-development-workbench.md#bring-a-finished-result-up-to-date) after your project has moved on |
 | **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
 | **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |
 | **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Not yet tried between two real computers |
