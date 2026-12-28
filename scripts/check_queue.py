@@ -245,13 +245,16 @@ def test(home):
     with sqlite3.connect(profile / "workbench.sqlite3") as db:
         db.execute("UPDATE queue SET state='running' WHERE id=?", (slow,))
     drained(work())
-    assert item(slow)["state"] == "failed" and "Queue it again" in item(slow)["note"], item(slow)
+    # One that names no run asked nobody, so it simply starts again.
+    assert item(slow)["state"] == "done" and item(slow)["outcome"] == "verified" and sent() == before + 3, item(slow)
+    ask(env, action="dequeue", item=slow)
+    slow = max(i["id"] for i in add(two)["items"])
     opened = ask(env, action="begin", project=two, goal=GOAL, policy={"consults": 6})
     with sqlite3.connect(profile / "workbench.sqlite3") as db:
         db.execute("UPDATE queue SET state='running',run=? WHERE id=?", (opened["id"], slow))
     drained(work())
     assert item(slow)["state"] == "done" and item(slow)["outcome"] == "verified", item(slow)
-    assert item(slow)["run"] == opened["id"] and sent() == before + 3
+    assert item(slow)["run"] == opened["id"] and sent() == before + 6
 
     # ---- A start outlives its worker. Woken by the service manager, Formation
     # goes on with what the owner started and leaves what only waits.

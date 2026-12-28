@@ -12,7 +12,7 @@ use super::{
 use crate::{Result, Store, bench::*};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     os::unix::{ffi::OsStrExt, fs::OpenOptionsExt},
     path::{Path, PathBuf},
@@ -927,6 +927,8 @@ struct Desk {
     ended: Vec<(i64, Ended)>,
     /// Entries this worker already took once.
     tried: BTreeSet<i64>,
+    /// When something outside sent an entry back. It rests for a minute.
+    back: BTreeMap<i64, Instant>,
     tally: notice::Tally,
     woken: bool,
     repeated: Instant,
@@ -940,6 +942,7 @@ fn drive(db: &mut Connection, _worker: &File, woken: bool, emit: &mut cycle::Emi
         running: vec![],
         ended: vec![],
         tried: BTreeSet::new(),
+        back: BTreeMap::new(),
         tally: notice::Tally::default(),
         woken,
         repeated: Instant::now(),
@@ -1004,7 +1007,10 @@ impl Desk {
                     mark(db, id, QueueState::Done, &ended(view))?;
                     self.tally.add(Some(view.state));
                 }
-                Ended::Went(Went::Again(why)) => mark(db, id, QueueState::Queued, why)?,
+                Ended::Went(Went::Again(why)) => {
+                    mark(db, id, QueueState::Queued, why)?;
+                    self.back.insert(id, Instant::now());
+                }
                 Ended::Failed(why) => {
                     mark(db, id, QueueState::Failed, why)?;
                     self.tally.add(None);
@@ -1036,7 +1042,7 @@ impl Desk {
                 .collect();
             // What its owner starts by hand is tried at once.
             let fresh = |id| !self.woken && !self.tried.contains(&id);
-            let jobs = if policy.paused {
+            let mut jobs = if policy.paused {
                 vec![]
             } else {
                 next(db, &busy, &fresh)?
@@ -1051,6 +1057,14 @@ impl Desk {
                     )?;
                 }
                 return Ok(self.running.is_empty());
+            }
+            let rests = |id| {
+                let back = self.back.get(id);
+                back.is_some_and(|at| at.elapsed() < Duration::from_secs(60))
+            };
+            jobs.retain(|job| !rests(&job.id));
+            if jobs.is_empty() {
+                return Ok(self.woken && self.running.is_empty());
             }
             if self.running.len() >= policy.slots as usize {
                 return Ok(false);
