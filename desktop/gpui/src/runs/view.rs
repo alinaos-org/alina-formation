@@ -844,6 +844,17 @@ impl Panel {
                 said.clone(),
             ));
         }
+        if !run.searching.is_empty() {
+            let said = format!(
+                "These new tests search the code and do not run it: {}. They can pass while the change does not work. Try the change yourself before you keep it.",
+                run.searching.join(", ")
+            );
+            body = body.child(spoken(
+                card().p_3().child(label(&said, 14., WARN)),
+                "runs-searching",
+                said.clone(),
+            ));
+        }
         if !run.beside.is_empty() {
             body = body.child(
                 col()
