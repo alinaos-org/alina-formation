@@ -165,7 +165,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
 | Ctrl Shift Enter | Add the described improvement to the queue |
 | Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
-| Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it |
+| Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
 | Ctrl Shift K | Copy the outside packages the suggested checks need |
 | Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
