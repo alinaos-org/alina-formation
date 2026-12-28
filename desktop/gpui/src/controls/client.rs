@@ -38,6 +38,10 @@ pub(super) struct Client {
 
 impl Client {
     pub fn start() -> io::Result<Self> {
+        #[cfg(test)]
+        if cfg!(test) {
+            return super::window_tests::stand_in();
+        }
         let (host, owner) = pair()?;
         let (input, device) = pair()?;
         let started = wire::millis()?;
@@ -64,6 +68,24 @@ impl Client {
             waiting: Some((Channel::Host, 0, started + 5000)),
             started,
         })
+    }
+    /// A client without a process, and the worker's ends of its two sockets.
+    #[cfg(test)]
+    pub fn paired() -> io::Result<(Self, OwnedFd, OwnedFd)> {
+        let (host, owner) = pair()?;
+        let (input, device) = pair()?;
+        let started = wire::millis()?;
+        let client = Self {
+            host,
+            input,
+            child: None,
+            session: String::new(),
+            owner_seq: 0,
+            device_seq: 0,
+            waiting: Some((Channel::Host, 0, started + 5000)),
+            started,
+        };
+        Ok((client, owner, device))
     }
     pub fn busy(&self) -> bool {
         self.waiting.is_some()

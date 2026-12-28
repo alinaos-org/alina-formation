@@ -167,6 +167,8 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl L, then Ctrl Shift L | Link a repository |
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
+| Ctrl I | Let Formation choose both, or name them yourself again |
+| Ctrl Shift I | Read each allowed route's list of models |
 | Ctrl Shift Enter | Add the described improvement to the queue |
 | Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
@@ -448,6 +450,18 @@ Formation reserves the most a request could cost before it leaves, and refuses o
 
 ## Let Formation choose the model
 
+On the runs page, press Ctrl I. Formation then picks a model for each request, and a card shows whom it would ask now and why. Press Ctrl Shift I to read each route's list of models. Nothing is asked until you start and confirm.
+
+![The routes a choice may take, with one model fixed for the change](previews/native-runs-choosing.png)
+
+* **Routes.** "Signed-in subscriptions" allows any of them and no API account. Choose routes by name to allow only those. An API account appears only while it is on, and it says that it costs money.
+* **One model for one kind of request.** "Always this one" keeps the model shown, and "Next model" moves to another. Nothing stands in for it.
+* **Afterwards.** The run's details give the reason for every choice.
+
+The choice applies to new runs, queued and repeated work, and goals from a private session. A run keeps the bounds it began with.
+
+### From the command line
+
 `formation improve --answers auto "GOAL"` lets Formation pick a model for each request. Headless, give `auto` as the advisor, the reviewer or both. It works for single runs, split goals, shifts, queued and repeated work. [ADR 092](adr/092-automatic-model-choice.md) records the rules.
 
 ```json
@@ -660,6 +674,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, one improvement left out, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |

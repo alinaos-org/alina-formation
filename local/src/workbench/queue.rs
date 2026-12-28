@@ -316,13 +316,13 @@ pub(super) fn lock() -> Result<Option<File>> {
 
 /// The same lock for a worker. A reader holds it for an instant to see if
 /// anyone works, so a short wait tells that apart from a real worker.
-fn worker_lock() -> Result<Option<File>> {
+pub(super) fn worker_lock() -> Result<Option<File>> {
     let mut found = lock()?;
     for _ in 0..10 {
         if found.is_some() {
             break;
         }
-        thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(20));
         found = lock()?;
     }
     Ok(found)

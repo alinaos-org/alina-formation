@@ -471,7 +471,7 @@ pub(super) fn mend(confirmed: bool) -> Result<View> {
         return Err("Confirm going back to the last copy. Work since then is not in it.".into());
     }
     let root = Store::private_root()?;
-    let Some(_worker) = queue::lock()? else {
+    let Some(_worker) = queue::worker_lock()? else {
         return Err("The queue is working. Stop it first.".into());
     };
     match super::ledger().and_then(|db| sound(&db)) {
