@@ -1,0 +1,17 @@
+[package]
+name = "formation-cli"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[[bin]]
+name = "formation"
+path = "src/main.rs"
+
+[workspace]
+
+# Keep these within the worker's own locked versions, so the package ships no
+# crate whose notice was not collected. scripts/check_cli.py compares the two.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

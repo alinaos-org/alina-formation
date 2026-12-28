@@ -48,6 +48,13 @@ ENV CARGO_BUILD_JOBS=$JOBS
 WORKDIR /formation
 COPY local local
 RUN cargo build --release --locked --manifest-path local/Cargo.toml && strip local/target/release/formation-local
+COPY cli cli
+RUN cargo build --release --locked --manifest-path cli/Cargo.toml && strip cli/target/release/formation \
+  && mkdir -p /help/man/man1 /help/bash-completion/completions /help/zsh/site-functions /help/fish/vendor_completions.d \
+  && cli/target/release/formation man > /help/man/man1/formation.1 \
+  && cli/target/release/formation completion bash > /help/bash-completion/completions/formation \
+  && cli/target/release/formation completion zsh > /help/zsh/site-functions/_formation \
+  && cli/target/release/formation completion fish > /help/fish/vendor_completions.d/formation.fish
 COPY examples examples
 COPY engine engine
 COPY desktop/gpui/build.sh desktop/gpui/Cargo.toml desktop/gpui/Cargo.lock desktop/gpui/
@@ -58,7 +65,7 @@ COPY desktop/gpui/src desktop/gpui/src
 RUN touch desktop/gpui/src/main.rs && bash desktop/gpui/build.sh build --release --locked \
   && strip desktop/gpui/target/release/formation-gpui
 # Every locked crate, for the notices and the source archive.
-RUN cargo fetch --locked --manifest-path local/Cargo.toml \
+RUN cargo fetch --locked --manifest-path local/Cargo.toml && cargo fetch --locked --manifest-path cli/Cargo.toml \
   && bash desktop/gpui/build.sh fetch --locked
 
 FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS package
@@ -71,6 +78,8 @@ COPY --from=build /cargo/registry/src /crates/src
 COPY --from=build /cargo/registry/cache /crates/cache
 COPY --from=build /formation/desktop/gpui/target/compat /crates/compat
 COPY --from=build /formation/local/target/release/formation-local /built/
+COPY --from=build /formation/cli/target/release/formation /built/
+COPY --from=build /help /built/help
 COPY --from=build /formation/desktop/gpui/target/release/formation-gpui /built/formation-desktop
 COPY --from=tools /out /tools
 RUN packaging/linux/package.sh "$VERSION" "$REVISION" /dist

@@ -45,6 +45,8 @@ The offline example uses made-up answers. It needs no account, contacts nobody a
 4. Say in plain words what should be better, then **Start**.
 5. Read the verified change and put it on a branch. Nothing is pushed and your files stay as they are.
 
+The same steps work in a terminal, also over SSH: `formation setup`, `formation improve "GOAL"` and `formation deliver`. See [the terminal guide](docs/50-getting-started.md#in-a-terminal).
+
 [Getting started](docs/50-getting-started.md) explains each step. You can also let it [find the work itself](docs/49-development-workbench.md#let-formation-find-the-work) or work through a queue overnight.
 
 ## What else it does

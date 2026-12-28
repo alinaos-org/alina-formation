@@ -9,8 +9,9 @@ id=dev.alina.formation.gpui
 umask 022
 mkdir -p "$dist" "$src/vendor" /patched
 
-install -Dm755 -t "$app/bin" /built/formation-desktop /built/formation-local
+install -Dm755 -t "$app/bin" /built/formation-desktop /built/formation-local /built/formation
 install -Dm755 scripts/claude_profile.sh "$app/bin/formation-claude"
+install -Dm755 scripts/codex_profile.sh "$app/bin/formation-codex"
 install -Dm755 -t "$app/libexec/formation" /tools/libexec/bwrap /tools/libexec/unshare
 install -Dm755 -t "$app/libexec/formation/git" /tools/libexec/git/git
 install -Dm644 desktop/tauri/icons/icon.png "$app/share/icons/hicolor/128x128/apps/$id.png"
@@ -22,6 +23,8 @@ hosts=$app/share/formation/hosts/formation_controls
 install -Dm644 -t "$hosts" scripts/formation_controls/{__init__,control_host,wearable_host,dictation}.py
 install -Dm644 packaging/linux/apparmor "$app/share/formation/apparmor"
 install -m755 packaging/linux/install.sh "$app/install.sh"
+
+cp -R /built/help/. "$app/share/"
 
 doc=$app/share/doc/formation
 install -Dm644 LICENSE "$app/LICENSE"

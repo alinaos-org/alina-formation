@@ -341,4 +341,42 @@ mod tests {
         assert_eq!(text[r[0].clone()].trim(), "late words");
         assert!(split("").is_empty());
     }
+    #[test]
+    fn only_a_complete_answer_with_text_is_taken_for_the_next_handoff() {
+        use crate::protocol::develop::{Answer, AnswerLink};
+        let answer = |state: &str, text: &str| Answer {
+            link: AnswerLink {
+                turn: 1,
+                thread: 2,
+                title: "Title".into(),
+                state: state.into(),
+                model: "Model".into(),
+            },
+            task: None,
+            text: text.into(),
+            problem: None,
+            brief: None,
+            member: None,
+            team_revision: None,
+        };
+        for (state, text) in [
+            ("interrupted", "A partial reply"),
+            ("failed", "A partial reply"),
+            ("length", "A partial reply"),
+            ("complete", ""),
+            ("complete", " \n\t "),
+        ] {
+            let mut shown = Some(answer(state, text));
+            assert!(super::super::take_attachable(&mut shown).is_none());
+            let kept = shown
+                .as_ref()
+                .map(|a| (a.link.state.as_str(), a.text.as_str()));
+            assert_eq!(kept, Some((state, text)));
+        }
+        let mut shown = Some(answer("complete", "A whole reply"));
+        let taken = super::super::take_attachable(&mut shown);
+        assert_eq!(taken.map(|a| a.text).as_deref(), Some("A whole reply"));
+        assert!(shown.is_none());
+        assert!(super::super::take_attachable(&mut shown).is_none());
+    }
 }

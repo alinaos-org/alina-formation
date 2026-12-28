@@ -21,6 +21,8 @@ formation-desktop --demo
 
 The last command opens the offline example. If your shell does not find it, use `~/.local/bin/formation-desktop --demo`.
 
+You can also work [in a terminal](50-getting-started.md#in-a-terminal) with the `formation` command, which installs beside the window with its manual page and shell completions.
+
 `install.sh` puts the programs in `~/.local/lib/formation`, links them in `~/.local/bin` and adds a menu entry. It then names what is missing. A desktop system usually has everything. A minimal one needs these packages.
 
 ```sh

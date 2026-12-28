@@ -659,11 +659,7 @@ impl Desk {
         })
     }
     fn attach_answer(&mut self, cx: &mut Context<Desktop>) -> bool {
-        let Some(a) = self
-            .answer
-            .take()
-            .filter(|a| a.link.state == "complete" && !a.text.trim().is_empty())
-        else {
+        let Some(a) = take_attachable(&mut self.answer) else {
             return false;
         };
         self.tasks.link(a.task);
@@ -696,6 +692,11 @@ impl Desk {
         self.change(Step::Draft);
         end < a.text.len()
     }
+}
+
+/// Removes the shown answer only if it can be passed to the next handoff.
+fn take_attachable(shown: &mut Option<Answer>) -> Option<Answer> {
+    shown.take_if(|a| a.link.state == "complete" && !a.text.trim().is_empty())
 }
 
 fn development(request: Operation) -> Command {

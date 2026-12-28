@@ -26,7 +26,8 @@ id=dev.alina.formation.gpui
 lib=$prefix/lib/formation
 entry=$prefix/share/applications/$id.desktop
 icon=$prefix/share/icons/hicolor/128x128/apps/$id.png
-programs=(formation-desktop formation-local formation-claude)
+programs=(formation formation-desktop formation-local formation-claude formation-codex)
+help=(man/man1/formation.1 bash-completion/completions/formation zsh/site-functions/_formation fish/vendor_completions.d/formation.fish)
 
 check() {
   local root=$1 out missing known ok=0
@@ -69,6 +70,9 @@ remove() {
   for name in "${programs[@]}"; do
     if ours "$prefix/bin/$name"; then rm -- "$prefix/bin/$name"; fi
   done
+  for name in "${help[@]}"; do
+    if ours "$prefix/share/$name"; then rm -- "$prefix/share/$name"; fi
+  done
   rm -rf -- "$lib"
 }
 
@@ -98,6 +102,13 @@ cp -R -- "$here" "$lib/.new"
 rm -rf -- "$target"
 mv -- "$lib/.new" "$target"
 for name in "${programs[@]}"; do ln -sfn -- "$target/bin/$name" "$prefix/bin/$name"; done
+for name in "${help[@]}"; do
+  at=$prefix/share/$name
+  if [[ ! -e $at && ! -L $at ]] || ours "$at"; then
+    mkdir -p "${at%/*}"
+    ln -sfn -- "$target/share/$name" "$at"
+  fi
+done
 install -m644 "$target/share/icons/hicolor/128x128/apps/$id.png" "$icon"
 sed "s|@BIN@|$prefix/bin|" "$target/share/formation/formation.desktop.in" > "$entry"
 for old in "$lib"/*; do [[ $old == "$target" ]] || rm -rf -- "$old"; done

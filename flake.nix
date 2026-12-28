@@ -123,42 +123,51 @@
         cargoLock.lockFile = ./local/Cargo.lock;
         meta.mainProgram = "formation-local";
       };
+      # The command line. It holds no logic of its own and asks the worker that
+      # is installed beside it, so desktopPackage copies it next to that worker.
+      commandLine = pkgs.rustPlatform.buildRustPackage {
+        pname = "formation-cli";
+        inherit version;
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [ ./cli/Cargo.toml ./cli/Cargo.lock ./cli/src ./local/workbench.rs ];
+        };
+        cargoRoot = "cli";
+        buildAndTestSubdir = "cli";
+        cargoLock.lockFile = ./cli/Cargo.lock;
+        postInstall = ''
+          mkdir -p $out/share/{man/man1,bash-completion/completions,zsh/site-functions,fish/vendor_completions.d}
+          $out/bin/formation man > $out/share/man/man1/formation.1
+          $out/bin/formation completion bash > $out/share/bash-completion/completions/formation
+          $out/bin/formation completion zsh > $out/share/zsh/site-functions/_formation
+          $out/bin/formation completion fish > $out/share/fish/vendor_completions.d/formation.fish
+        '';
+        meta.mainProgram = "formation";
+      };
       # The owner's grant for developing Formation's own worker inside the
       # workbench: the pinned toolchain's whole closure, the vendored crates
       # and the checks Formation may run on a private copy of this repository.
       # It grants no network, no credentials and nothing from a home folder.
-      selfRunner = let
+      ownRunner = { name, vendor, extra ? [], env ? {}, patches ? "", checks }: let
         tools = with pkgs; [ cargo rustc clippy rustfmt stdenv.cc stdenv.cc.bintools python3 bash coreutils ];
-        cargoCheck = name: seconds: args: {
-          inherit name;
-          argv = [ "cargo" ] ++ args;
-          cache = "kept";
-          limits = { inherit seconds; memory_mib = 8192; tasks = 2048; cpus = 8; output_kib = 1024; disk_mib = 8192; };
-        };
-        manifest = [ "--manifest-path" "local/Cargo.toml" ];
-      in pkgs.runCommand "formation-self-runner.json" {
+      in pkgs.runCommand "formation-${name}.json" {
         __structuredAttrs = true;
-        exportReferencesGraph.closure = tools ++ [ localWorker.cargoDeps ];
+        exportReferencesGraph.closure = tools ++ extra ++ [ vendor ];
         runner = {
           schema = "formation.runner/1";
-          path = map (tool: "${pkgs.lib.getBin tool}/bin") tools;
+          path = map (tool: "${pkgs.lib.getBin tool}/bin") (tools ++ pkgs.lib.filter (e: e ? pname && e.pname == "pkg-config-wrapper") extra);
           env = {
             CARGO_TARGET_DIR = "/cache/target";
             CARGO_NET_OFFLINE = "true";
             CARGO_TERM_COLOR = "never";
-          };
+          } // env;
           files.".cargo/config.toml" = ''
             [source.crates-io]
             replace-with = "pinned"
             [source.pinned]
-            directory = "${localWorker.cargoDeps}"
-          '';
-          checks = [
-            (cargoCheck "worker-tests" 1800 ([ "test" "--locked" "--offline" ] ++ manifest))
-            (cargoCheck "worker-lint" 1800
-              ([ "clippy" "--locked" "--offline" "--all-targets" ] ++ manifest ++ [ "--" "-D" "warnings" ]))
-            (cargoCheck "worker-format" 120 ([ "fmt" "--check" ] ++ manifest))
-          ];
+            directory = "${vendor}"
+          '' + patches;
+          inherit checks;
         };
       } ''
         ${pkgs.python3}/bin/python3 - "$NIX_ATTRS_JSON_FILE" > "$out" <<'PYTHON'
@@ -170,6 +179,58 @@
         json.dump(runner, sys.stdout, indent=2, sort_keys=True)
         PYTHON
       '';
+      cargoCheck = name: seconds: args: {
+        inherit name;
+        argv = [ "cargo" ] ++ args;
+        cache = "kept";
+        limits = { inherit seconds; memory_mib = 8192; tasks = 2048; cpus = 8; output_kib = 1024; disk_mib = 8192; };
+      };
+      cargoChecks = part: folder: let
+        manifest = [ "--manifest-path" "${folder}/Cargo.toml" ];
+      in [
+        (cargoCheck "${part}-tests" 1800 ([ "test" "--locked" "--offline" ] ++ manifest))
+        (cargoCheck "${part}-lint" 1800
+          ([ "clippy" "--locked" "--offline" "--all-targets" ] ++ manifest ++ [ "--" "-D" "warnings" ]))
+        (cargoCheck "${part}-format" 120 ([ "fmt" "--check" ] ++ manifest))
+      ];
+      selfRunner = ownRunner {
+        name = "self-runner";
+        vendor = localWorker.cargoDeps;
+        checks = cargoChecks "worker" "local";
+      };
+      # The same for the desktop. Its three patched crates and the system
+      # libraries it links come from the store. No display, GPU or window:
+      # those need the checks in scripts/.
+      gpuiCompat = pkgs.runCommand "formation-gpui-compat" {} ''
+        cache="$PWD/crates/registry/cache/index.crates.io-1949cf8c6b5b557f"
+        mkdir -p "$cache" gpui
+        ${pkgs.lib.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (name: path:
+          ''ln -s ${path} "$cache/${name}-0.3.0.crate"'') gpuiCrates)}
+        cp ${./desktop/gpui/build.sh} gpui/build.sh
+        CARGO_HOME="$PWD/crates" bash gpui/build.sh prepare
+        mkdir $out
+        cp -R gpui/target/compat/{gpui,gpui-macros,gpui_platform_linux} $out/
+      '';
+      desktopRunner = let
+        libraries = pkgs.lib.closePropagation nativeLibraries;
+        found = pkgs.lib.makeLibraryPath nativeLibraries;
+      in ownRunner {
+        name = "desktop-runner";
+        vendor = nativeBase.cargoDeps;
+        extra = [ pkgs.pkg-config gpuiCompat ] ++ map pkgs.lib.getLib libraries ++ map pkgs.lib.getDev libraries;
+        env = {
+          PKG_CONFIG_PATH = pkgs.lib.makeSearchPathOutput "dev" "lib/pkgconfig" libraries;
+          LD_LIBRARY_PATH = found;
+          LIBRARY_PATH = found;
+        };
+        patches = ''
+          [patch.crates-io]
+          gpui.path = "${gpuiCompat}/gpui"
+          gpui-macros.path = "${gpuiCompat}/gpui-macros"
+          gpui_platform_linux.path = "${gpuiCompat}/gpui_platform_linux"
+        '';
+        checks = cargoChecks "desktop" "desktop/gpui";
+      };
       notices = pkgs.runCommand "formation-native-notices" {
         nativeBuildInputs = [ pkgs.python3 ];
       } ''
@@ -212,7 +273,11 @@
           ln -s ${notices} "$out/share/doc/formation/third-party"
           ln -s ${localWorker}/bin/formation-local "$out/bin/formation-local"
           install -Dm755 ${./scripts/claude_profile.sh} "$out/bin/formation-claude"
-          patchShebangs "$out/bin/formation-claude"
+          install -Dm755 ${./scripts/codex_profile.sh} "$out/bin/formation-codex"
+          patchShebangs "$out/bin/formation-claude" "$out/bin/formation-codex"
+          # A copy, because the command looks for the worker beside itself.
+          install -Dm755 ${commandLine}/bin/formation "$out/bin/formation"
+          cp -r --no-preserve=mode ${commandLine}/share/. "$out/share/"
           # Use the same ID as the Wayland app. Absolute commands keep the
           # desktop and worker together even when another build is on PATH.
           id=dev.alina.formation.gpui
@@ -354,7 +419,9 @@
         '';
         source-bundle = sourceBundle;
         local-worker = localWorker;
+        command-line = commandLine;
         self-runner = selfRunner;
+        desktop-runner = desktopRunner;
         # Linux only. No Apple SDK, credentials, network or remote execution.
         pocket-check = pkgs.runCommand "formation-pocket-check" {
           nativeBuildInputs = [ pkgs.swift pkgs.rubyPackages.xcodeproj pkgs.python3 ];
@@ -416,7 +483,7 @@
         place = package: { home.packages = [ package ]; };
       };
       checks.${system} = {
-        inherit engine renderer native localWorker;
+        inherit engine renderer native localWorker commandLine;
         # A clean NixOS machine with the module, a Wayland session and no network.
         installed = import ./packaging/nix/test.nix { inherit pkgs; formation = self; };
       };

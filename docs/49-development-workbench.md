@@ -139,6 +139,8 @@ nix build .#self-runner -o result-self-runner
 python3 -B scripts/demo_self_development.py result-self-worker
 ```
 
+That grant covers the headless worker. `nix build .#desktop-runner -o result-desktop-runner` builds the one for the desktop window: its tests, Clippy and rustfmt, offline, with no display or GPU. The first pass takes about four minutes.
+
 ## Use the run window
 
 Open it with `formation-desktop --runs`, with **Development runs** in Develop or with Ctrl Shift U there. A project needs a linked repository and a runner. Both can be set up in the window or [without a display](#use-it-without-a-display).
@@ -188,6 +190,8 @@ No model answers by itself. A run started with only a goal waits. Press Ctrl G t
 
 ## Use it without a display
 
+The `formation` command does every step in a terminal, also over SSH. [Getting started](50-getting-started.md#in-a-terminal) shows how, and [ADR 091](adr/091-command-line.md) records its design. It sends the requests below, which other programs can use directly.
+
 Every request is one JSON line to `formation-local --workbench` and every answer carries a `say` sentence with no paths or source text. Nothing needs a window or a keystroke. A run sends one `stage` line at each transition while it works.
 
 ```json
@@ -219,6 +223,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `allow` | Raise the most requests an open run may make. Needs `confirmed` |
 | `leave_out` | Take improvements out of a finished shift by number, and check the others again. Needs `confirmed` |
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
+| `undeliver` | Remove that branch while it is still as Formation made it and no worktree is on it. The change is kept. Needs `confirmed` |
 | `ready` | Say what is set up and what a run still needs |
 | `adopt` | Create a project named after a folder and link it |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
@@ -397,6 +402,23 @@ The last two were in code written the same day. ALINA changed one thing: the tes
 
 The batch also tried [leaving one out](#leave-one-improvement-out) on real work. The first build refused to separate two unrelated fixes, because each had added a name on neighbouring lines of one list. Formation now joins neighbouring lines itself. After that, six of the eight could each go alone. The other two were refused for a reason: one shares lines with a later fix, and another is needed by a later test.
 
+### Formation on its own window, live
+
+The same evening Formation was given a grant for its own desktop code and the same kind of goal. **It found and fixed eight more faults in 49 minutes with 35 requests.** ALINA judged all eight to be real and took them in. The [record](benchmarks/2026-12-27/live-self-desktop.json) has every request and the patch.
+
+| Fault in the window | What an owner would have seen |
+|---|---|
+| A refused start emptied the goal field | The words they typed were gone |
+| Any run was shown as the one this window was working on | Another run's progress, and a Stop button for the wrong run |
+| Each step of a run opened it again | Going back to the list did not last |
+| The offer to send was tied to no run | The next run they opened asked to send to a model |
+| An earlier look at the queue counted as the answer | "Added", before it was |
+| A refresh replaced the reason for a refusal | No reason why nothing happened |
+| Ctrl J on a partial reply | The reply was gone, and nothing was attached |
+| Marks outlived the run they were made in | Escape on the list did nothing |
+
+**Its tests were weaker than its changes.** The project had no way to test the window without a display, so seven of its tests searched the source for certain words. Such a test passes whatever the window does. Neither the checks nor the reviewer objected. ALINA replaced them with tests that [open the window](../desktop/gpui/src/runs/window_tests.rs), press its keys and answer in place of the worker. Each of the seven faults in the run window was then put back, one at a time, and a test failed for each. A model can only test what a project lets it test.
+
 Read this with care. A few small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 
 ## Use an API account
@@ -518,6 +540,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
+| [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
@@ -536,6 +559,7 @@ The replies are simulated. Everything Formation measured is live. The record sta
 ## Implementation references
 
 * Contract: [`local/workbench.rs`](../local/workbench.rs)
+* Command line: [`cli/src`](../cli/src/main.rs)
 * Ledger and dispatch: [`local/src/workbench.rs`](../local/src/workbench.rs)
 * Private copies: [`space.rs`](../local/src/workbench/space.rs) with sandboxed Git in [`gitbox.rs`](../local/src/workbench/gitbox.rs)
 * Checks: [`runner.rs`](../local/src/workbench/runner.rs)

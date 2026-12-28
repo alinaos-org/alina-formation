@@ -30,11 +30,14 @@ jobs:
           workspaces: |
             .
             local
-      - run: cargo fmt --check -p formation && cargo fmt --check --manifest-path local/Cargo.toml
+            cli
+      - run: cargo fmt --check -p formation && cargo fmt --check --manifest-path local/Cargo.toml && cargo fmt --check --manifest-path cli/Cargo.toml
       - run: cargo clippy --locked --all-targets -p formation -- -D warnings
       - run: cargo test --locked -p formation
       - run: cargo clippy --locked --all-targets --manifest-path local/Cargo.toml -- -D warnings
       - run: cargo test --locked --manifest-path local/Cargo.toml
+      - run: cargo clippy --locked --all-targets --manifest-path cli/Cargo.toml -- -D warnings
+      - run: cargo test --locked --manifest-path cli/Cargo.toml
   desktop:
     name: Desktop
     runs-on: ubuntu-24.04

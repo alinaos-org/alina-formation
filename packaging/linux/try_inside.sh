@@ -28,6 +28,9 @@ tar xf /download.tar.xz
 grep -q '^Installed' install.log
 if grep -E 'needs|does not let' install.log; then exit 1; fi
 formation-desktop --version
+formation --version
+formation --help | head -5
+[[ -s ~/.local/share/man/man1/formation.1 && -s ~/.local/share/bash-completion/completions/formation ]]
 echo '== headless'
 ask() { echo "{\"v\":1,\"action\":$1}" | formation-local --workbench; echo; }
 ask '{"action":"ready"}' | tee ready.json
@@ -53,7 +56,7 @@ echo '== upgrade over itself, then remove'
 ./formation-*-x86_64-linux/install.sh >/dev/null
 ~/.local/bin/formation-local --version
 ~/.local/lib/formation/*/install.sh --uninstall
-[[ ! -e ~/.local/lib/formation && ! -L ~/.local/bin/formation-desktop && ! -e ~/.local/share/applications/dev.alina.formation.gpui.desktop ]]
+[[ ! -e ~/.local/lib/formation && ! -L ~/.local/bin/formation && ! -L ~/.local/bin/formation-desktop && ! -L ~/.local/share/man/man1/formation.1 && ! -e ~/.local/share/applications/dev.alina.formation.gpui.desktop ]]
 PERSON
 result=0
 su someone -c 'bash /tmp/person.sh' || result=$?

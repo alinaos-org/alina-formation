@@ -321,6 +321,14 @@ pub enum Action {
         branch: String,
         confirmed: bool,
     },
+    /// Take a delivered branch back. It is removed only while it still points at
+    /// the commit Formation put there and no worktree is on it. The verified
+    /// change stays, so it can be delivered again. Only a trusted host sends
+    /// this, after the owner confirmed.
+    Undeliver {
+        run: String,
+        confirmed: bool,
+    },
     Discard {
         run: String,
         confirmed: bool,
