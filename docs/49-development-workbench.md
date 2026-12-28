@@ -139,6 +139,8 @@ nix build .#self-runner -o result-self-runner
 python3 -B scripts/demo_self_development.py result-self-worker
 ```
 
+That grant covers the headless worker. `nix build .#desktop-runner -o result-desktop-runner` builds the one for the desktop window: its tests, Clippy and rustfmt, offline, with no display or GPU. The first pass takes about four minutes.
+
 ## Use the run window
 
 Open it with `formation-desktop --runs`, with **Development runs** in Develop or with Ctrl Shift U there. A project needs a linked repository and a runner. Both can be set up in the window or [without a display](#use-it-without-a-display).
@@ -399,6 +401,23 @@ Later on 2026-12-27 the same models worked on Formation's own headless worker. T
 The last two were in code written the same day. ALINA changed one thing: the test for the second fault wrote to the data folder of whoever ran it. The sandbox hid that, and nobody running the tests by hand would have been told. Read the tests a model writes as well as its changes.
 
 The batch also tried [leaving one out](#leave-one-improvement-out) on real work. The first build refused to separate two unrelated fixes, because each had added a name on neighbouring lines of one list. Formation now joins neighbouring lines itself. After that, six of the eight could each go alone. The other two were refused for a reason: one shares lines with a later fix, and another is needed by a later test.
+
+### Formation on its own window, live
+
+The same evening Formation was given a grant for its own desktop code and the same kind of goal. **It found and fixed eight more faults in 49 minutes with 35 requests.** ALINA judged all eight to be real and took them in. The [record](benchmarks/2026-12-27/live-self-desktop.json) has every request and the patch.
+
+| Fault in the window | What an owner would have seen |
+|---|---|
+| A refused start emptied the goal field | The words they typed were gone |
+| Any run was shown as the one this window was working on | Another run's progress, and a Stop button for the wrong run |
+| Each step of a run opened it again | Going back to the list did not last |
+| The offer to send was tied to no run | The next run they opened asked to send to a model |
+| An earlier look at the queue counted as the answer | "Added", before it was |
+| A refresh replaced the reason for a refusal | No reason why nothing happened |
+| Ctrl J on a partial reply | The reply was gone, and nothing was attached |
+| Marks outlived the run they were made in | Escape on the list did nothing |
+
+**Its tests were weaker than its changes.** The project had no way to test the window without a display, so seven of its tests searched the source for certain words. Such a test passes whatever the window does. Neither the checks nor the reviewer objected. ALINA replaced them with tests that [open the window](../desktop/gpui/src/runs/window_tests.rs), press its keys and answer in place of the worker. Each of the seven faults in the run window was then put back, one at a time, and a test failed for each. A model can only test what a project lets it test.
 
 Read this with care. A few small projects cannot give a rate, the models may know the libraries from training, and nobody outside this project has judged the work. A shift says what it did. It cannot say what it missed.
 

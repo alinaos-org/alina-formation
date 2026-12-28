@@ -283,7 +283,7 @@ impl Panel {
                 }
             )),
             Some(run) => {
-                if run.state == wb::RunState::Working && !run.active && self.driver.is_none() {
+                if run.state == wb::RunState::Working && !run.active && !self.driving(run) {
                     said.push_str(" No worker is advancing this run. Resume continues it.");
                 }
                 if run.halting {
@@ -531,7 +531,7 @@ impl Panel {
     }
 
     fn opened(&self, run: &wb::RunView, window: &Window, cx: &Context<Self>) -> Div {
-        let driving = self.driver.is_some();
+        let driving = self.driving(run);
         let offer = offer(run, driving, self.setup.team);
         let (name, color) = standing(run);
         let at = run.stage.number();
@@ -602,12 +602,7 @@ impl Panel {
             ));
         }
         if driving || run.active {
-            let mut lines = self.doing.clone();
-            if let Some((check, seconds)) = &self.checking {
-                lines.push(format!("Check {check} has been running for {seconds} s."));
-            } else if lines.is_empty() {
-                lines.push(format!("Formation is {}.", run.stage.doing()));
-            }
+            let lines = progress(driving, &self.doing, self.checking.as_ref(), run.stage);
             let mut now = card().p_3().gap_1().child(hint("WHAT FORMATION IS DOING"));
             for line in &lines {
                 now = now.child(label(line, 14., INK));
