@@ -35,9 +35,10 @@ impl Queue {
         let mut all = Vec::<wb::Advisor>::new();
         for i in &self.items {
             if matches!(i.state, wb::QueueState::Queued | wb::QueueState::Running) {
-                for a in std::iter::once(&i.advisor).chain(&i.reviewer) {
-                    if !all.contains(a) {
-                        all.push(a.clone());
+                let who = std::iter::once(&i.advisor).chain(&i.reviewer);
+                for a in who.flat_map(|a| i.policy.reach(a)) {
+                    if !all.contains(&a) {
+                        all.push(a);
                     }
                 }
             }
@@ -59,8 +60,15 @@ fn entry(i: &wb::QueueItem) -> String {
         (_, None) => "Removed",
     };
     let who = match &i.reviewer {
-        Some(r) => format!("{} answers and {} reviews.", i.advisor.label(), r.label()),
-        None => format!("{} answers and you choose the review.", i.advisor.label()),
+        Some(r) => format!(
+            "{} answers and {} reviews.",
+            i.policy.asks(&i.advisor),
+            i.policy.asks(r)
+        ),
+        None => format!(
+            "{} answers and you choose the review.",
+            i.policy.asks(&i.advisor)
+        ),
     };
     let mut line = format!("{state}. {}: {} {who}", i.name, closed(&i.goal));
     if !i.note.is_empty() {
@@ -80,10 +88,11 @@ fn repeated(r: &wb::Repeated) -> String {
         r.every.say(),
         r.name,
         closed(&r.goal),
-        r.advisor.label(),
-        r.reviewer
-            .as_ref()
-            .map_or_else(String::new, |a| format!(" and {} reviews", a.label()))
+        r.policy.asks(&r.advisor),
+        r.reviewer.as_ref().map_or_else(String::new, |a| format!(
+            " and {} reviews",
+            r.policy.asks(a)
+        ))
     );
     if !r.note.is_empty() {
         line.push(' ');
@@ -123,9 +132,8 @@ impl Panel {
                     return;
                 }
                 self.lines.open = true;
-                self.adding = true;
                 if let Some(every) = self.plan.every() {
-                    self.ask(
+                    self.ask_for(
                         wb::Action::Repeat {
                             project,
                             goal,
@@ -134,11 +142,11 @@ impl Panel {
                             reviewer: self.setup.team.reviews(),
                             every,
                         },
-                        false,
+                        Then::Add,
                     );
                     return;
                 }
-                self.ask(
+                self.ask_for(
                     wb::Action::Enqueue {
                         project,
                         goal,
@@ -146,7 +154,7 @@ impl Panel {
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                     },
-                    false,
+                    Then::Add,
                 );
             }
             Tap::Lines => {
@@ -168,14 +176,13 @@ impl Panel {
                 }
                 if let Some(p) = paused {
                     // The owner is starting it, which ends the pause first.
-                    self.starting = !empty;
-                    self.ask(
+                    self.ask_for(
                         wb::Action::SetQueue {
                             previous: p.revision,
                             paused: false,
                             slots: p.slots,
                         },
-                        false,
+                        if empty { Then::Say } else { Then::Start },
                     );
                 } else {
                     self.start_queue();
@@ -286,7 +293,7 @@ impl Panel {
     fn launch(&mut self, action: wb::Action) {
         // Its events are for whoever follows a run. The queue itself is read
         // from the ledger, so this window can close at any time.
-        match request(action, true) {
+        match request(action, Then::Hush) {
             Ok(job) => {
                 self.launched = Some(job);
                 self.unfocused = true;
@@ -304,7 +311,7 @@ impl Panel {
         items: Vec<wb::QueueItem>,
         policy: wb::QueuePolicy,
         working: bool,
-        quiet: bool,
+        then: Then,
         cx: &mut Context<Self>,
     ) {
         let ended = self.lines.working && !working;
@@ -312,17 +319,18 @@ impl Panel {
         self.lines.policy = Some(policy);
         self.lines.working = working;
         self.lines.read = Some(Instant::now());
-        if std::mem::take(&mut self.adding) {
-            self.goal.update(cx, |e, cx| e.set("", cx));
-            self.status = if self.plan.every().is_some() {
-                format!("Saved. {say}")
-            } else {
-                format!("Added. Nothing starts until you start the queue. {say}")
-            };
-        } else if std::mem::take(&mut self.starting) {
-            self.start_queue();
-        } else if !quiet || ended {
-            self.status = say.clone();
+        match then {
+            Then::Add => {
+                self.goal.update(cx, |e, cx| e.set("", cx));
+                self.status = if self.plan.every().is_some() {
+                    format!("Saved. {say}")
+                } else {
+                    format!("Added. Nothing starts until you start the queue. {say}")
+                };
+            }
+            Then::Start => self.start_queue(),
+            Then::Hush | Then::Keep if !ended => {}
+            Then::Say | Then::Hush | Then::Keep => self.status = say.clone(),
         }
         if ended {
             self.ask(wb::Action::Projects, true);
@@ -393,7 +401,7 @@ impl Panel {
                                 )
                                 .aria_label(format!(
                                     "Do this once now, sending the project's text to {}: {}",
-                                    r.advisor.label(),
+                                    r.policy.asks(&r.advisor),
                                     closed(&r.goal)
                                 ))
                             }))
@@ -412,7 +420,7 @@ impl Panel {
         }
         let asked = self.lines.asked();
         if !asked.is_empty() && !self.lines.working {
-            let names: Vec<String> = asked.iter().map(wb::Advisor::label).collect();
+            let names: Vec<String> = asked.iter().map(wb::Advisor::place).collect();
             let warning = format!(
                 "Starting sends each project's text to {}, within each run's limit of requests.{} Runs start only while this computer has memory, processor and power to spare.",
                 names.join(", "),
@@ -438,24 +446,22 @@ impl Panel {
             );
         } else if !asked.is_empty() {
             controls = controls.child(
-                button(
+                primary(
                     cx,
                     "queue-start",
                     "Start the queue   Ctrl Shift J",
                     Tap::WorkQueue,
-                    true,
                 )
                 .aria_keyshortcuts("Control+Shift+J"),
             );
         }
         if !self.lines.working && asked.is_empty() && self.lines.policy.is_some_and(|p| p.paused) {
             controls = controls.child(
-                button(
+                primary(
                     cx,
                     "queue-lift",
                     "End the stop   Ctrl Shift J",
                     Tap::WorkQueue,
-                    true,
                 )
                 .aria_label("End the stop, so that what repeats can start again")
                 .aria_keyshortcuts("Control+Shift+J"),
@@ -513,14 +519,15 @@ impl Panel {
         };
         let mut who = Vec::<wb::Advisor>::new();
         for r in &self.lines.repeats {
-            for a in std::iter::once(&r.advisor).chain(&r.reviewer) {
-                if !who.contains(a) {
-                    who.push(a.clone());
+            let all = std::iter::once(&r.advisor).chain(&r.reviewer);
+            for a in all.flat_map(|a| r.policy.reach(a)) {
+                if !who.contains(&a) {
+                    who.push(a);
                 }
             }
         }
         if !who.is_empty() {
-            let names: Vec<String> = who.iter().map(wb::Advisor::label).collect();
+            let names: Vec<String> = who.iter().map(wb::Advisor::place).collect();
             why += &format!(
                 " What repeats {} each project's text to {}, within each run's limit of requests.{}",
                 if on { "sends" } else { "would send" },
@@ -542,10 +549,10 @@ impl Panel {
                 Some(a) => format!(
                     "In a private session you can say Start work on, then the goal. It starts after you heard it back and confirmed. In {}, {} answers and {} reviews, with at most {} requests for each goal.{}",
                     a.name,
-                    a.advisor.label(),
-                    a.reviewer.label(),
+                    a.policy.asks(&a.advisor),
+                    a.policy.asks(&a.reviewer),
                     a.policy.consults,
-                    self.accounts.price(&[a.advisor.clone(), a.reviewer.clone()])
+                    self.accounts.price(&[a.policy.reach(&a.advisor), a.policy.reach(&a.reviewer)].concat())
                 ),
                 None => "Turn this on to start new goals in this project from a private voice or glasses session, with the models chosen here.".to_owned(),
             };
@@ -606,6 +613,7 @@ mod tests {
             run: None,
             outcome: None,
             note: "Waiting for power.".into(),
+            place: String::new(),
         };
         assert_eq!(
             entry(&i),

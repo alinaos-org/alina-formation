@@ -10,7 +10,7 @@ Require a single nonempty status line and successful exit for each sign-in and q
 
 ## Evidence
 
-The packaged command for [selected native clients](../../README.md#ask-multiple-models-live) returned an ordinary Claude sign-in status and a Gemini allowance on the local installation without a question. This tested the signed-in status and quota reads. The final check during prompt delivery was exercised with [isolated clients](../../scripts/check_scheduler.py). Empty, conflicting and malformed login output, two quota responses, a changed account during lookup or launch and revocation during launch all blocked Gemini. The other selected client finished once. The synthetic identity was absent from the stored database dump.
+The packaged command for [selected native clients](../reference.md#ask-multiple-models-live) returned an ordinary Claude sign-in status and a Gemini allowance on the local installation without a question. This tested the signed-in status and quota reads. The final check during prompt delivery was exercised with [isolated clients](../../scripts/check_scheduler.py). Empty, conflicting and malformed login output, two quota responses, a changed account during lookup or launch and revocation during launch all blocked Gemini. The other selected client finished once. The synthetic identity was absent from the stored database dump.
 
 ## Alternatives and consequences
 

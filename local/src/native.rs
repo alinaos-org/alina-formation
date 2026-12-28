@@ -8,10 +8,12 @@ pub(crate) const TIMEOUT: &str = match option_env!("FORMATION_TIMEOUT") {
     Some(path) => path,
     None => "timeout",
 };
-pub(crate) const UNSHARE: &str = match option_env!("FORMATION_UNSHARE") {
-    Some(path) => path,
-    None => "unshare",
-};
+/// The download carries its own copy, because Ubuntu lets only programs with a
+/// security profile take a client off the network.
+pub(crate) fn unshare() -> &'static str {
+    option_env!("FORMATION_UNSHARE")
+        .unwrap_or_else(|| crate::tools::tools().map_or("unshare", |t| t.unshare.as_str()))
+}
 pub(crate) const SETPRIV: &str = match option_env!("FORMATION_SETPRIV") {
     Some(path) => path,
     None => "setpriv",
@@ -113,6 +115,18 @@ pub fn capacity(origin: Origin, count: u32) -> Result<u8> {
     let policy = read(&connection()?)?;
     check(&policy, origin, count)?;
     Ok(policy.settings.reserve_pct)
+}
+
+/// How many more requests the owner's own daily limit allows this client. None
+/// is no limit. An error says why the client may not be asked at all.
+pub(crate) fn left(origin: Origin) -> Result<Option<u32>> {
+    let policy = read(&connection()?)?;
+    check(&policy, origin, 1)?;
+    let i = NATIVE
+        .iter()
+        .position(|o| *o == origin)
+        .ok_or("Unknown subscription")?;
+    Ok(policy.settings.daily[i].map(|daily| daily.saturating_sub(policy.starts[i])))
 }
 
 // The counted transition must precede the write to the native client's stdin.

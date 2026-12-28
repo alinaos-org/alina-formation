@@ -156,6 +156,9 @@ enum Output<'a> {
     /// A review's rules with nothing written to the caller's output. A
     /// development run reports in its own words.
     Quiet,
+    /// The same admission, and then the client's own list of models in place
+    /// of an answer. No prompt is sent and nothing is counted.
+    List,
 }
 struct Session<'a> {
     turn: Option<i64>,
@@ -167,6 +170,8 @@ struct Session<'a> {
     timeout: Duration,
     tokens: (Option<i64>, Option<i64>),
     receipt: Receipt,
+    /// The highest share of the plan's allowance reported so far, in percent.
+    allowance: std::cell::Cell<Option<u8>>,
 }
 
 /// What a client reported about one request, kept whether or not the answer
@@ -181,6 +186,8 @@ pub(super) struct Receipt {
     pub input: Option<u64>,
     pub cached: Option<u64>,
     pub output: Option<u64>,
+    /// How much of the plan's allowance the client said is used, in percent.
+    pub allowance: Option<u8>,
 }
 impl Session<'_> {
     fn admit(&mut self, origin: Origin) -> Result<()> {
@@ -206,9 +213,20 @@ impl Session<'_> {
         Ok(())
     }
     fn plan(&self, origin: Origin, status: PlanStatus) -> Result<()> {
+        let used = match status {
+            PlanStatus::Codex {
+                primary, secondary, ..
+            } => primary.max(secondary).and_then(|p| u8::try_from(p).ok()),
+            PlanStatus::Claude { used, .. } => used,
+            PlanStatus::Gemini {
+                minimum_remaining, ..
+            } => Some(100u8.saturating_sub(minimum_remaining)),
+            PlanStatus::Unavailable | PlanStatus::GeminiCreditsBlocked => None,
+        };
+        self.allowance.set(self.allowance.get().max(used));
         match self.output {
             Output::Stream(tx) => tx.send(Update::Plan(self.lane, origin, status))?,
-            Output::Review | Output::Quiet => {
+            Output::Review | Output::Quiet | Output::List => {
                 let allowed = matches!(
                     status,
                     PlanStatus::Codex {
@@ -434,6 +452,7 @@ impl Route {
             timeout: Duration::from_secs(180),
             tokens: (None, None),
             receipt: Receipt::default(),
+            allowance: Default::default(),
             lane,
             output: Output::Stream(tx),
             stop,
@@ -528,6 +547,7 @@ fn settled(
         timeout,
         tokens: (None, None),
         receipt: Receipt::default(),
+        allowance: Default::default(),
         answer: String::new(),
     };
     let done = match origin {
@@ -537,7 +557,43 @@ fn settled(
         _ => Err("Choose a subscription reviewer".into()),
     }
     .and_then(|()| s.active());
+    s.receipt.allowance = s.allowance.get();
     (done.map(|()| s.answer), s.receipt)
+}
+
+/// The models a signed-in subscription client offers, as it names them. It
+/// passes the same admission as a request and sends no prompt.
+pub(super) fn models(origin: Origin) -> Result<Vec<String>> {
+    if origin == Origin::Gemini {
+        // Antigravity has no list that this version reads.
+        return Ok(crate::protocol::GEMINI_MODELS.map(str::to_owned).to_vec());
+    }
+    let text = turn(
+        origin,
+        "",
+        None,
+        &AtomicBool::new(false),
+        Duration::from_secs(20),
+        Output::List,
+    )?;
+    let mut models = Vec::<String>::new();
+    for model in text.lines() {
+        if !models.iter().any(|m| m == model) {
+            models.push(model.into());
+        }
+    }
+    Ok(models)
+}
+
+/// One line for each model in a client's list.
+fn listed<'a>(all: &'a Value, name: impl Fn(&'a Value) -> &'a Value) -> Result<String> {
+    let all = all.as_array().ok_or("The client gave no list of models.")?;
+    Ok(all
+        .iter()
+        .filter(|m| m["hidden"] != true)
+        .filter_map(|m| name(m).as_str())
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
 fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
@@ -626,6 +682,11 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
         && reserve > 0
     {
         return Err("Codex quota is at the configured reserve.".into());
+    }
+    if matches!(s.output, Output::List) {
+        let page = c.rpc(s, 4, "model/list", json!({"limit":100}))?;
+        s.answer = listed(&page["data"], |m| &m["model"])?;
+        return Ok(());
     }
     let Some(prompt) = prompt else { return Ok(()) };
     if credits_available == Some(true) {
@@ -735,11 +796,16 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
             limited: false,
         },
     )?;
-    let Some(prompt) = prompt else { return Ok(()) };
+    let listing = matches!(s.output, Output::List);
+    if prompt.is_none() && !listing {
+        return Ok(());
+    }
     let work = Workspace::new(&home)?;
     let mut cmd = launch(&home, &home.join("claude"))?;
     cmd.current_dir(&work.0);
-    if name != "Claude Code default" {
+    if listing {
+        cmd.args(["--input-format", "stream-json"]);
+    } else if name != "Claude Code default" {
         cmd.args(["--model", name]);
     }
     cmd.env("CLAUDE_CONFIG_DIR", home.join("config"))
@@ -765,6 +831,20 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
             "-p",
         ]);
     let mut c = Client::open(&mut cmd, s)?;
+    let Some(prompt) = prompt else {
+        c.send(
+            s,
+            json!({"type":"control_request","request_id":"models","request":{"subtype":"initialize"}}),
+        )?;
+        loop {
+            let msg = c.next(s)?;
+            if msg["type"] == "control_response" {
+                let models = &msg["response"]["response"]["models"];
+                s.answer = listed(models, |m| &m["resolvedModel"])?;
+                return Ok(());
+            }
+        }
+    };
     // Do not send to a different sign-in after starting the client.
     s.active()?;
     if crate::claude::check_account(true)? != account {
@@ -1250,6 +1330,7 @@ pub fn probe([codex_on, claude_on, google_on]: [bool; 3]) -> Result<[Option<Plan
                 timeout: Duration::from_secs(18),
                 tokens: (None, None),
                 receipt: Receipt::default(),
+                allowance: Default::default(),
                 answer: String::new(),
             };
             let result = match origin {

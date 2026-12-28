@@ -60,13 +60,14 @@ Prefer open-in-Neovim and Kitty via configured argument arrays before building a
 
 ## Visual and accessibility rules
 
-| Token or behavior | Dark | Light |
-|---|---|---|
-| Canvas / raised surface | #10151C / #18212C | #F5F7FA / #FFFFFF |
-| Primary / secondary text | #E8EEF5 / #ADBDCC | #142130 / #42566D |
-| Focus and active selection | #83C7FF | #005C99 |
-| Needs attention / failure | #FFD18A / #FF9C99 | #805000 / #A4252C |
+The rules and their reasons are in [decision 089](adr/089-a-designed-window.md).
 
-Use system sans at 15–16 logical pixels for text, monospace for paths, code and tabular metrics. Four-pixel spacing unit. High-contrast focus outlines and status icons plus words. Aim for [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) including keyboard access, contrast and non-drag alternatives. Calculated minimum contrast for the listed foregrounds on either solid background is 8.1 to 1 in dark mode and 6.38 to 1 in light mode. Verify actual composites. Announce state changes without reading each token. Respect reduced motion and 200% zoom.
+* **Name a role, never a colour.** Views use the roles in [`theme.rs`](../desktop/gpui/src/theme.rs) and the shared controls in [`ui.rs`](../desktop/gpui/src/ui.rs). A brand's own artwork is the only exception.
+* **One primary control for each page.** It takes the ink colour. The accent marks selection and focus. Green means success, amber needs attention and red is failure or removal, always with words.
+* **Lists before cards.** Separate rows with a thin line. Keep a frame for something that is edited or decided as one thing.
+* **Sentence case, no numbered tags, no decoration.** Show a shortcut as a key, and only where it helps.
+* **Contrast.** Themes are corrected toward [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). A unit test measures every built-in theme.
+* **Text from 90 to 175%.** Layouts wrap instead of cutting words off.
+* **Names.** Every control has an accessible name. The window checks press controls by that name.
 
 Use Ctrl/Cmd+K for commands, Ctrl/Cmd+Enter to send, F6 for regions and a remappable stop shortcut distinct from closing a dialog. Offer a persistent stop button and separate approval inbox. Do not bind ordinary Enter to permission grants. Respect terminal key capture, desktop shortcuts and IME composition. At narrow widths collapse sidebars and switch to paired tabs. Restore layout by available logical space, tolerate Wayland placement constraints and recover detached panes after monitor removal.

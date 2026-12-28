@@ -10,7 +10,7 @@
 
 ## Repeatable local checks
 
-Use the [packaged commands](../README.md#verify-the-preview). Use only a disposable personal profile and synthetic data for fault injection. No external account, inference API, paid allowance or network destination is needed. A private network namespace has only loopback. The optional real model run uses already cached weights.
+Use the [packaged commands](reference.md#verify-the-preview). Use only a disposable personal profile and synthetic data for fault injection. No external account, inference API, paid allowance or network destination is needed. A private network namespace has only loopback. The optional real model run uses already cached weights.
 
 | Ticket | Evidence | Boundary |
 |---|---|---|

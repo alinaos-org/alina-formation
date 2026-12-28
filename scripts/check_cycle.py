@@ -755,6 +755,32 @@ def test(home):
     assert "removes or rewrites lines in 1 test file you already had" in events[-1]["say"], events[-1]["say"]
     assert ask(env, action="evidence", run=view["id"])["bundle"]["altered"] == view["altered"]
 
+    # A test that searches the code passes whatever it does. Formation asks
+    # once for a better one.
+    hollow = criteria([("unit", "fails")], [{"edit": "write", "path": "tests/test_words.py", "text": (
+        "import unittest\n\n\nclass Words(unittest.TestCase):\n"
+        "    def test_words(self):\n"
+        "        with open(\"src/calc.py\") as f:\n"
+        "            self.assertIn(\"def triple\", f.read())\n"
+    )}])
+    planner = ("script: planner", {"answer": "criteria", "criteria": hollow})
+    view, said = scripted_run(
+        {"attempts": 1, "review": "off"},
+        ("script: scout", EVIDENCE), planner, ("script: planner", TRIPLE), ("script: builder", change(GOOD)),
+    )
+    assert view["state"] == "verified" and "searching" not in view, (view["state"], said)
+    assert "searches the code instead of running it. Asked once" in " ".join(said), said
+    # If the same test comes back it is kept, and the owner is told. Here it
+    # passes on a function that is wrong.
+    view, said = scripted_run(
+        {"attempts": 1, "review": "off"},
+        ("script: scout", EVIDENCE), planner, planner, ("script: builder", change(WRONG)),
+    )
+    assert view["state"] == "verified" and view["searching"] == ["tests/test_words.py"], (view["state"], said)
+    code, events = exchange(env, {"action": "run", "run": view["id"]})
+    assert "1 of its test files searches the code and does not run it" in events[-1]["say"], events[-1]["say"]
+    assert ask(env, action="evidence", run=view["id"])["bundle"]["searching"] == view["searching"]
+
     # An advisory opinion is recorded and changes nothing.
     view, said = scripted_run(
         {"attempts": 1, "review": "advisory"},
@@ -892,10 +918,10 @@ sys.exit(len(pathlib.Path("src/calc.py").read_text().splitlines()) > 8)
     unsettled = sum(r["state"] in ("working", "waiting", "stopped") for r in listed)
     checks = len(ask(env, action="runner", project=project)["runner"]["checks"])
     assert linked["projects"][0] == {"project": project, "name": "Calculator", "runs": len(listed), "open": unsettled, "checks": checks}
-    assert len(listed) == 8 and {r["id"] for r in listed} >= {done, live, pinned}, listed
-    assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 5, listed
-    assert sum(r["simulated"] for r in listed) == 7
-    assert rows("PRAGMA user_version") == [(9,)]
+    assert len(listed) == 10 and {r["id"] for r in listed} >= {done, live, pinned}, listed
+    assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 7, listed
+    assert sum(r["simulated"] for r in listed) == 9
+    assert rows("PRAGMA user_version") == [(11,)]
     assert rows("SELECT count(*) FROM checks WHERE settled=0") == [(0,)]
     refuse(env, "private copies", action="unlink", project=project, confirmed=True)
     refuse(env, "Confirm removal", action="discard", run=done, confirmed=False)

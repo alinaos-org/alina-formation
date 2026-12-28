@@ -1,11 +1,12 @@
 //! Development runs. Choose a linked project, describe an improvement, watch
 //! Formation work, stop it, resume it and review the result. Every request
-//! goes to the headless workbench, so this window adds no rule of its own.
+//! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
 mod plan;
 mod queue;
 mod setup;
 mod view;
+pub(super) use view::state_name;
 
 use super::{bench as wb, *};
 use std::{
@@ -18,35 +19,61 @@ use std::{
 };
 
 const UNAVAILABLE: &str = "The local worker is unavailable. Check the installation.";
+const BUSY: &str = "Formation is still working on the last request.";
 /// A recorded script or reply is a small document. Refuse anything larger.
 const MAX_FILE: u64 = 4 * 1024 * 1024;
 
-pub(super) fn open(project: Option<i64>, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(980.), px(820.)), cx);
-    cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Formation · Development runs".into()),
-                ..Default::default()
-            }),
-            app_id: Some("dev.alina.formation.gpui".into()),
-            window_min_size: Some(size(px(390.), px(520.))),
-            ..Default::default()
-        },
-        move |window, cx| cx.new(|cx| Panel::new(project, window, cx)),
-    )
-    .detach_and_log_err(cx);
+/// A place in this page that the rest of the window can lead to.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Visit {
+    /// The field that describes an improvement.
+    Describe,
+    Project(i64),
+    /// One of the listed runs of the open project.
+    Run(usize),
+}
+
+/// What the answer to one request does. It travels with the request, so no
+/// other answer can do it instead.
+#[derive(Clone, Copy, PartialEq)]
+enum Then {
+    /// Its sentence is shown.
+    Say,
+    /// It was only a read, and the status line stays.
+    Hush,
+    /// The described improvement was added.
+    Add,
+    /// A pause ended, so the queue can start.
+    Start,
+    /// A read after a refusal. The open run's sentence does not replace it.
+    Keep,
+}
+
+impl Then {
+    /// How the open run is read once a long request has ended.
+    fn after(refused: bool) -> Self {
+        if refused { Self::Keep } else { Self::Hush }
+    }
+
+    /// Whether a view of the open run puts its sentence in the status line.
+    fn shows_run(self) -> bool {
+        self != Self::Keep
+    }
 }
 
 /// One workbench request. The worker is never ended from here. A run keeps
 /// going when this window closes, and the next window finds it in the ledger.
 struct Job {
     events: mpsc::Receiver<wb::Event>,
-    quiet: bool,
+    then: Then,
 }
 
-fn request(action: wb::Action, quiet: bool) -> io::Result<Job> {
+fn request(action: wb::Action, then: Then) -> io::Result<Job> {
+    #[cfg(test)]
+    if cfg!(test) {
+        let events = window_tests::answered(&action);
+        return Ok(Job { events, then });
+    }
     let mut child = Command::new(std::env::current_exe()?.with_file_name("formation-local"))
         .arg("--workbench")
         .env_clear()
@@ -90,12 +117,12 @@ fn request(action: wb::Action, quiet: bool) -> io::Result<Job> {
         }
         let _ = child.wait();
     });
-    Ok(Job { events, quiet })
+    Ok(Job { events, then })
 }
 
 /// One request that is answered at once, for a page that only reads.
 pub(super) fn once(action: wb::Action) -> Result<(String, wb::View), String> {
-    let job = request(action, true).map_err(|_| UNAVAILABLE.to_owned())?;
+    let job = request(action, Then::Hush).map_err(|_| UNAVAILABLE.to_owned())?;
     for event in job.events {
         match event {
             wb::Event::View { say, view, .. } => return Ok((say, *view)),
@@ -112,6 +139,16 @@ fn document<T: serde::de::DeserializeOwned>(path: &str) -> Option<T> {
         return None;
     }
     serde_json::from_reader(io::BufReader::new(file)).ok()
+}
+
+impl wb::RunBrief {
+    /// Something is still to happen in it.
+    pub(super) fn open(&self) -> bool {
+        !matches!(
+            self.state,
+            wb::RunState::Verified | wb::RunState::Unverified
+        )
+    }
 }
 
 /// The run whose request is open: the part a split run is on, or the run.
@@ -131,6 +168,73 @@ fn lines(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The run a Begin made that has not been on screen yet. A stage of the
+/// driver opens no other run.
+#[derive(Default)]
+struct Unshown(Option<String>);
+
+impl Unshown {
+    fn made(&mut self, run: &str) {
+        self.0 = Some(run.to_owned());
+    }
+
+    fn wants(&self, run: &str) -> bool {
+        self.0.as_deref() == Some(run)
+    }
+
+    fn seen(&mut self, run: &str) {
+        if self.wants(run) {
+            self.0 = None;
+        }
+    }
+}
+
+/// The run this window began or started parts on and has not yet offered to
+/// ask a client for.
+#[derive(Default)]
+struct Unasked(Option<String>);
+
+impl Unasked {
+    fn made(&mut self, run: &str) {
+        self.0 = Some(run.to_owned());
+    }
+
+    /// True once, and only for that run.
+    fn take(&mut self, run: &str) -> bool {
+        let due = self.0.as_deref() == Some(run);
+        if due {
+            self.0 = None;
+        }
+        due
+    }
+}
+
+/// Whether the run a driver advances is this run or the part it is on.
+fn drives(driven: Option<&str>, run: &str, part: Option<&str>) -> bool {
+    driven.is_some_and(|d| d == run || part == Some(d))
+}
+
+/// What Formation is doing with a run. Only the run this window's worker is
+/// advancing has that worker's lines.
+fn progress(
+    driving: bool,
+    doing: &[String],
+    checking: Option<&(String, u64)>,
+    stage: wb::Stage,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    if driving {
+        lines.extend_from_slice(doing);
+        if let Some((check, seconds)) = checking {
+            lines.push(format!("Check {check} has been running for {seconds} s."));
+        }
+    }
+    if lines.is_empty() {
+        lines.push(format!("Formation is {}.", stage.doing()));
+    }
+    lines
+}
+
 /// Which controls a run offers. `driving` is true while this window's own
 /// worker is advancing it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -141,6 +245,8 @@ struct Offer {
     remove: bool,
     /// A verified change that is not on a branch yet.
     deliver: bool,
+    /// A branch Formation added, which can be taken back.
+    undeliver: bool,
     /// Finished improvements of which some can still be left out.
     leave: bool,
     /// Parts the owner can approve, or change after a run stopped.
@@ -197,6 +303,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             .then(|| (run.policy.consults + 12).min(most)),
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
+        undeliver: !busy && run.delivered.is_some(),
         leave: !busy
             && run.state == wb::RunState::Verified
             && run.delivered.is_none()
@@ -312,7 +419,7 @@ enum Tap {
     Notice,
 }
 
-struct Panel {
+pub(super) struct Panel {
     root: FocusHandle,
     result: FocusHandle,
     scroll: gpui::ScrollHandle,
@@ -327,10 +434,6 @@ struct Panel {
     setup: setup::Setup,
     accounts: accounts::Accounts,
     lines: queue::Queue,
-    /// The queue answer that is due adds the described improvement.
-    adding: bool,
-    /// The queue answer that is due ends a pause so the queue can start.
-    starting: bool,
     projects: Vec<wb::Linked>,
     project: Option<i64>,
     runs: Vec<wb::RunBrief>,
@@ -346,19 +449,28 @@ struct Panel {
     delivering: bool,
     /// Improvements marked to be left out of the finished work, by number.
     leaving: Vec<u32>,
-    /// This window began a run and has not offered to ask a client for it.
-    begun: bool,
+    unasked: Unasked,
+    /// What the goal field held when a run was asked for. It is emptied only
+    /// once that run exists, so a refusal loses nothing.
+    described: Option<String>,
     loaded: bool,
+    /// The owner asked to describe work and the page is not ready for it yet.
+    eager: bool,
     status: String,
     /// The last few things the driving worker said it did.
     doing: Vec<String>,
     checking: Option<(String, u64)>,
     quick: Option<Job>,
-    queue: VecDeque<(wb::Action, bool)>,
+    queue: VecDeque<(wb::Action, Then)>,
     driver: Option<Job>,
+    /// The run the driver advances. A new run is known from its first stage.
+    driven: Option<String>,
+    unshown: Unshown,
     /// How the last long request ended is still to be read. The refresh that
     /// follows it leaves that sentence in place.
     ended: bool,
+    /// The long request now ending was refused.
+    refused: bool,
     /// A queue worker this window started. Only a refusal is read from it.
     launched: Option<Job>,
     /// The button just pressed leaves the screen.
@@ -367,7 +479,7 @@ struct Panel {
 }
 
 impl Panel {
-    fn new(project: Option<i64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(project: Option<i64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let root = cx.focus_handle();
         root.focus(window, cx);
         let goal = cx.new(|cx| {
@@ -413,8 +525,6 @@ impl Panel {
             setup: setup::Setup::new(cx),
             accounts: accounts::Accounts::new(cx),
             lines: queue::Queue::default(),
-            adding: false,
-            starting: false,
             projects: Vec::new(),
             project,
             runs: Vec::new(),
@@ -427,15 +537,20 @@ impl Panel {
             consulting: false,
             delivering: false,
             leaving: Vec::new(),
-            begun: false,
+            unasked: Unasked::default(),
+            described: None,
             loaded: false,
+            eager: false,
             status: "Reading your linked projects…".into(),
             doing: Vec::new(),
             checking: None,
             quick: None,
             queue: VecDeque::new(),
             driver: None,
+            driven: None,
+            unshown: Unshown::default(),
             ended: false,
+            refused: false,
             launched: None,
             unfocused: false,
             refreshed: Instant::now(),
@@ -446,15 +561,95 @@ impl Panel {
         panel
     }
 
+    pub(super) fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.root.focus(window, cx);
+    }
+    pub(super) fn projects(&self) -> &[wb::Linked] {
+        &self.projects
+    }
+    pub(super) fn project(&self) -> Option<i64> {
+        self.project
+    }
+    pub(super) fn runs(&self) -> &[wb::RunBrief] {
+        &self.runs
+    }
+    /// The run on screen.
+    pub(super) fn showing(&self) -> Option<&str> {
+        self.open_run()
+    }
+    /// Read the projects and their runs again.
+    pub(super) fn refresh(&mut self) {
+        self.ask(wb::Action::Projects, true);
+    }
+    /// Lead to a part of this page from elsewhere in the window.
+    pub(super) fn visit(&mut self, to: Visit, window: &mut Window, cx: &mut Context<Self>) {
+        if self.run.is_some() {
+            self.close();
+        }
+        self.root.focus(window, cx);
+        match to {
+            Visit::Describe => {
+                self.eager = true;
+                self.settle(window, cx);
+            }
+            Visit::Project(id) => {
+                let place = self.projects.iter().position(|p| p.project == id);
+                if let Some(i) = place.filter(|_| self.project != Some(id)) {
+                    self.act(Tap::Project(i), window, cx);
+                }
+            }
+            Visit::Run(i) => self.act(Tap::Open(i), window, cx),
+        }
+        cx.notify();
+    }
+    /// Send the keys to the field that comes next, once it is known which one
+    /// is on the page. A project has to be linked before work is described.
+    fn settle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.loaded && std::mem::take(&mut self.eager) {
+            let next = if self.projects.is_empty() {
+                &self.setup.root
+            } else {
+                &self.goal
+            };
+            next.read(cx).focus.clone().focus(window, cx);
+        }
+    }
+    /// Put the owner's words in the field. Nothing starts.
+    pub(super) fn describe(&mut self, goal: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.visit(Visit::Describe, window, cx);
+        if !goal.is_empty() {
+            self.goal.update(cx, |e, cx| e.set(goal, cx));
+        }
+    }
+
     fn ask(&mut self, action: wb::Action, quiet: bool) {
-        self.queue.push_back((action, quiet));
+        self.ask_for(action, if quiet { Then::Hush } else { Then::Say });
+    }
+
+    fn ask_for(&mut self, action: wb::Action, then: Then) {
+        self.queue.push_back((action, then));
     }
 
     fn drive(&mut self, action: wb::Action) {
-        match request(action, false) {
+        if self.driver.is_some() {
+            self.status = BUSY.into();
+            return;
+        }
+        // These act on the open run. Begin names its run with its first stage.
+        let driven = match action {
+            wb::Action::Resume { .. }
+            | wb::Action::Reply { .. }
+            | wb::Action::Consult { .. }
+            | wb::Action::LeaveOut { .. }
+            | wb::Action::Approve { .. } => self.open_run().map(str::to_owned),
+            _ => None,
+        };
+        match request(action, Then::Say) {
             Ok(job) => {
+                self.driven = driven;
                 self.doing.clear();
                 self.checking = None;
+                self.described = None;
                 self.driver = Some(job);
             }
             Err(_) => self.status = UNAVAILABLE.into(),
@@ -463,6 +658,12 @@ impl Panel {
 
     fn open_run(&self) -> Option<&str> {
         self.run.as_ref().map(|r| r.id.as_str())
+    }
+
+    /// Whether this window's worker is advancing this run.
+    fn driving(&self, run: &wb::RunView) -> bool {
+        let part = run.current.as_deref().map(|p| p.id.as_str());
+        drives(self.driven.as_deref(), &run.id, part)
     }
 
     /// What is open. A change can take the focused field off the screen.
@@ -492,7 +693,7 @@ impl Panel {
             let ended = loop {
                 match job.events.try_recv() {
                     Ok(event) => {
-                        self.heard(event, driving, job.quiet, cx);
+                        self.heard(event, driving, job.then, cx);
                         changed = true;
                     }
                     Err(mpsc::TryRecvError::Empty) => break false,
@@ -508,11 +709,13 @@ impl Panel {
             } else if driving {
                 changed = true;
                 self.checking = None;
+                self.driven = None;
                 self.ended = self.run.is_none();
+                let then = Then::after(std::mem::take(&mut self.refused));
                 self.ask(wb::Action::Projects, true);
                 self.ask(wb::Action::Accounts, true);
                 if let Some(run) = self.open_run().map(str::to_owned) {
-                    self.ask(wb::Action::Run { run: run.clone() }, true);
+                    self.ask_for(wb::Action::Run { run: run.clone() }, then);
                     if self.details {
                         self.ask(wb::Action::Evidence { run }, true);
                     }
@@ -552,10 +755,10 @@ impl Panel {
             self.ask(wb::Action::Queue, true);
         }
         if self.quick.is_none()
-            && let Some((action, quiet)) = self.queue.pop_front()
+            && let Some((action, then)) = self.queue.pop_front()
         {
             self.refreshed = Instant::now();
-            match request(action, quiet) {
+            match request(action, then) {
                 Ok(job) => self.quick = Some(job),
                 Err(_) => {
                     self.status = UNAVAILABLE.into();
@@ -568,6 +771,7 @@ impl Panel {
             // The focused field left the screen. Keep the keys reachable.
             self.root.focus(window, cx);
         }
+        self.settle(window, cx);
         if changed {
             cx.notify();
         }
@@ -578,28 +782,41 @@ impl Panel {
         }
     }
 
-    fn heard(&mut self, event: wb::Event, driving: bool, quiet: bool, cx: &mut Context<Self>) {
+    fn heard(&mut self, event: wb::Event, driving: bool, then: Then, cx: &mut Context<Self>) {
         match event {
             wb::Event::Error { message } => {
-                self.status = message;
+                // Before the first project there is nothing more to read, and
+                // the page already says what to do.
+                let expected = then == Then::Hush && self.loaded && self.projects.is_empty();
+                if driving || !expected {
+                    self.status = message;
+                }
+                self.refused |= driving;
                 self.opening = None;
                 self.unprepared();
                 self.unaccounted();
-                self.adding = false;
-                self.starting = false;
             }
             wb::Event::Progress { check, seconds, .. } => self.checking = Some((check, seconds)),
             wb::Event::Stage {
                 run, stage, say, ..
             } => {
                 self.checking = None;
+                if driving && let Some(sent) = self.described.take() {
+                    // The first stage of a Begin names the run it made.
+                    self.driven = Some(run.clone());
+                    self.unshown.made(&run);
+                    self.unasked.made(&run);
+                    if self.goal.read(cx).value() == sent {
+                        self.goal.update(cx, |e, cx| e.set("", cx));
+                    }
+                }
                 self.doing.push(say);
                 let extra = self.doing.len().saturating_sub(4);
                 self.doing.drain(..extra);
                 match &mut self.run {
                     Some(open) if open.id == run => open.stage = stage,
                     // A run this window just began. Show it as soon as it exists.
-                    None if driving && self.opening.is_none() => {
+                    None if driving && self.opening.is_none() && self.unshown.wants(&run) => {
                         self.opening = Some(run.clone());
                         self.ask(wb::Action::Run { run }, true);
                     }
@@ -608,13 +825,13 @@ impl Panel {
             }
             wb::Event::View { say, view, .. } => {
                 if let Some(view) = self.prepared(&say, *view) {
-                    self.shown(say, view, quiet, cx);
+                    self.shown(say, view, then, cx);
                 }
             }
         }
     }
 
-    fn shown(&mut self, say: String, view: wb::View, quiet: bool, cx: &mut Context<Self>) {
+    fn shown(&mut self, say: String, view: wb::View, then: Then, cx: &mut Context<Self>) {
         match view {
             wb::View::Projects { projects, unlinked } => {
                 self.loaded = true;
@@ -645,7 +862,7 @@ impl Panel {
             }
             wb::View::Runs { project, runs } if Some(project) == self.project => {
                 self.runs = runs;
-                if !quiet {
+                if then != Then::Hush {
                     self.status = say;
                 }
             }
@@ -664,13 +881,18 @@ impl Panel {
                 }
                 self.offered_parts(&run, cx);
                 if opening || self.open_run() == Some(run.id.as_str()) {
-                    self.status = say;
-                    if run.state != wb::RunState::Working && self.driver.is_none() && self.begun {
+                    if then.shows_run() {
+                        self.status = say;
+                    }
+                    if run.state != wb::RunState::Working
+                        && self.driver.is_none()
+                        && self.unasked.take(&run.id)
+                    {
                         // The next step of a new run is to ask. Show what
                         // that sends, and wait for the owner to confirm.
-                        self.begun = false;
                         self.consulting = offer(&run, false, self.setup.team).consult.is_some();
                     }
+                    self.unshown.seen(&run.id);
                     self.run = Some(run);
                 }
             }
@@ -698,7 +920,7 @@ impl Panel {
                 self.lines.repeats = repeats;
                 self.lines.allowed = allowed;
                 self.lines.background = background;
-                self.queued(say, items, policy, working, quiet, cx)
+                self.queued(say, items, policy, working, then, cx)
             }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
@@ -723,17 +945,19 @@ impl Panel {
         self.removing = false;
         self.consulting = false;
         self.delivering = false;
-        self.begun = false;
+        self.leaving.clear();
+        self.changing = false;
+        self.unasked = Unasked::default();
         self.doing.clear();
         self.scroll.set_offset(Default::default());
     }
 
     fn act(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
-        let driving = self.driver.is_some();
+        let working = self.driver.is_some();
         let offer = self
             .run
             .as_ref()
-            .map(|r| offer(r, driving, self.setup.team));
+            .map(|r| offer(r, self.driving(r), self.setup.team));
         let run = self.open_run().map(str::to_owned);
         match (tap, run, offer) {
             (Tap::Refresh, run, _) => {
@@ -743,7 +967,18 @@ impl Panel {
                     self.ask(wb::Action::Run { run }, false);
                 }
             }
-            (Tap::Project(i), None, _) if !driving => {
+            // A working driver is never replaced. What the owner marked stays.
+            (
+                Tap::Resume
+                | Tap::Reply
+                | Tap::ConfirmConsult
+                | Tap::ConfirmLeave
+                | Tap::StartParts
+                | Tap::EndParts,
+                Some(_),
+                _,
+            ) if working => self.status = BUSY.into(),
+            (Tap::Project(i), None, _) if !working => {
                 if let Some(p) = self.projects.get(i) {
                     self.project = Some(p.project);
                     self.setup.grant = None;
@@ -851,7 +1086,7 @@ impl Panel {
                     false,
                 );
             }
-            (Tap::Deliver, Some(_), Some(Offer { deliver: true, .. })) => {
+            (Tap::Deliver, Some(_), Some(offer)) if offer.deliver || offer.undeliver => {
                 self.delivering = !self.delivering;
                 self.leaving.clear();
                 self.removing = false;
@@ -865,6 +1100,23 @@ impl Panel {
                     wb::Action::Deliver {
                         run,
                         branch: String::new(),
+                        confirmed: true,
+                    },
+                    false,
+                );
+            }
+            (
+                Tap::ConfirmDeliver,
+                Some(run),
+                Some(Offer {
+                    undeliver: true, ..
+                }),
+            ) if self.delivering => {
+                self.delivering = false;
+                self.status = "Taking the branch back…".into();
+                self.ask(
+                    wb::Action::Undeliver {
+                        run,
                         confirmed: true,
                     },
                     false,
@@ -952,7 +1204,7 @@ impl Panel {
                 }
                 let step = self.run.as_ref().map_or(0, |r| r.step);
                 self.changing = false;
-                self.begun = true;
+                self.unasked.made(&run);
                 self.root.focus(window, cx);
                 self.status = "Formation is opening a private copy for the next part…".into();
                 self.drive(wb::Action::Approve {
@@ -996,7 +1248,7 @@ impl Panel {
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
-            (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !driving => {
+            (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
             (
@@ -1042,7 +1294,7 @@ impl Panel {
             return;
         };
         if self.driver.is_some() {
-            self.status = "Formation is still working on the last request.".into();
+            self.status = BUSY.into();
             return;
         }
         if !wb::valid_goal(&goal) {
@@ -1071,9 +1323,8 @@ impl Panel {
             policy: self.plan.policy(),
             script,
         });
-        self.begun = self.driver.is_some();
-        if self.begun {
-            self.goal.update(cx, |e, cx| e.set("", cx));
+        if self.driver.is_some() {
+            self.described = Some(self.goal.read(cx).value().to_owned());
         }
     }
 
@@ -1134,6 +1385,8 @@ impl Panel {
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
+                    window.prevent_default();
+                    cx.stop_propagation();
                     return;
                 }
                 "x" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmLeave,
@@ -1182,6 +1435,9 @@ impl Panel {
                     self.leaving.clear();
                     self.status = "Every improvement stays.".into();
                     cx.notify();
+                    // The window around this page would leave it.
+                    window.prevent_default();
+                    cx.stop_propagation();
                     return;
                 }
                 "escape" if self.changing => Tap::Parts,
@@ -1202,10 +1458,13 @@ impl Panel {
 }
 
 #[cfg(test)]
+mod window_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    fn run(state: wb::RunState, active: bool) -> wb::RunView {
+    pub(super) fn run(state: wb::RunState, active: bool) -> wb::RunView {
         wb::RunView {
             id: "0123456789abcdef0123456789abcdef".into(),
             project: 1,
@@ -1228,12 +1487,14 @@ mod tests {
             table: Vec::new(),
             beside: Vec::new(),
             altered: Vec::new(),
+            searching: Vec::new(),
             branch: String::new(),
             delivered: None,
             journal: Vec::new(),
             parts: vec![],
             current: None,
             whole: None,
+            away: None,
             created: 0,
             updated: 0,
         }
@@ -1286,6 +1547,7 @@ mod tests {
             patch: String::new(),
             results: vec![],
             beside: vec![],
+            searching: vec![],
             author: author.into(),
         };
         // Nobody is asked for a review until the owner names a reviewer.
@@ -1307,6 +1569,7 @@ mod tests {
             reply: false,
             remove: false,
             deliver: false,
+            undeliver: false,
             leave: false,
             parts: false,
             allow: None,
@@ -1355,7 +1618,9 @@ mod tests {
             commit: String::new(),
             at: 0,
         });
-        assert!(!offer(&placed, false, setup::Team::default()).deliver);
+        let after = offer(&placed, false, setup::Team::default());
+        assert!(!after.deliver && after.undeliver);
+        assert!(!offer(&placed, true, setup::Team::default()).undeliver);
         // A stop already asked for is not offered twice.
         let mut halting = run(wb::RunState::Working, true);
         halting.halting = true;

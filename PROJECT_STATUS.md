@@ -4,6 +4,170 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Run on another computer · 2026-12-27
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A project's checks, or a whole run, can use another computer over SSH.** The owner names it and confirms its key. Formation there does the work under the same limits. [How](docs/49-development-workbench.md#run-on-another-computer), [rules](docs/adr/094-another-computer.md).
+* **A lost connection ends nothing and starts nothing twice.** Formation connects again and follows the same work. A run goes on while this computer is closed and is brought back afterwards.
+* **A stop is confirmed by the computer that ran the work, or the result says that it is not.**
+* **The workbench ledger is now version 11.** An older Formation cannot open it afterwards.
+
+| Check | Result |
+|---|---|
+| Tests in the package build | 191 for the worker, 19 for the command line and 91 for the window passed |
+| Clippy and rustfmt on the worker | Clean |
+| [SSH test](scripts/check_remote.py) with a throwaway server on this computer | Passed: key confirmation and a changed key, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a whole run that finishes alone and comes back, one taken back, and removal |
+| Existing checks this can affect, with the Nix package | Passed: `runner`, `cycle`, `queue`, `choose`, `consult`, `parts`, `shift`, `api`, `packages`, `cli`, `workbench`, `support`, `controls`, `native_notices`, and for the window `runs_ui`, `parts_ui`, `shift_ui`, `start_ui`, `controls_runs`. The rest of the suite was not run here |
+| Live usage | None. No model was asked |
+
+`queue` failed once on an earlier package, while a system update restarted the owner's service manager. That is the likely cause, not a proven one. It passed 12 repeats then and passes on this package.
+
+**Not done.** No second computer was used. The other side was a throwaway SSH server on this one, with a home of its own. Copying tools into another computer's Nix store was only checked where nothing was missing. No model answered from another computer. The window has no control for any of this, and the `formation` command does not cover it. Nothing here was tried by voice or with glasses.
+
+## Checks without Nix · 2026-12-27
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code.
+
+* **The download can improve a project on Ubuntu, Debian and Fedora.** A check may now use the system's own tools in `/usr`, or one version from rustup, nvm, uv or pyenv. All are read-only, and the home folder and network stay out of reach. [ADR 096](docs/adr/096-checks-with-the-systems-tools.md).
+* **Outside packages without Nix** are copied into Formation's own folder, where only the owner's account can read them.
+* **The grant card says what a check can read,** in the window and in the terminal.
+* **With Nix nothing changes.** A tool that leads into the store is still used from there.
+* **The owner's home folder path** is gone from the current [overnight report](docs/33-overnight-report.md). It is still in the Git history.
+
+| Check | Result |
+|---|---|
+| Debian 13, Fedora 43 and Ubuntu 24.04, clean, with systemd and no Nix | Passed on each: Python, pytest, Rust, Rust with an outside crate, Node.js and Go. A failing test was reported as failed |
+| What project code could see there | No private file, host settings, network, writable system folder or new user namespace |
+| GitHub's own Ubuntu 24.04, with Rustup | The same without Go, which it keeps in `/opt` |
+| Existing checks with the Nix package | Passed: `source_browser`, `patch`, `workbench`, `foundation`, `isolation`, `runner`, `packages`, `cli`, `cycle`, `start_ui`. The rest of the suite was not run here |
+| Live usage | None. No model was asked |
+
+The first containers could not hand out limits, and Formation refused to run anything in them, as it should. nvm, uv and pyenv folders are covered by unit tests only. A whole model-driven run on a computer without Nix has not been tried.
+
+## Automatic model choice · 2026-12-27
+
+Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation can choose who answers and who reviews.** Give `auto` instead of a model, for a run, a split goal, a shift or queued work. It picks again for every request and records why. [How](docs/49-development-workbench.md#let-formation-choose-the-model), [ADR 092](docs/adr/092-automatic-model-choice.md).
+* **The command line takes it too:** `formation improve --answers auto "GOAL"`.
+* **It never costs money by itself.** Without named routes it uses signed-in subscriptions only. A paid account takes part only when the owner names it in the run's policy.
+* **It asks each route which models it offers,** at most once a day and without sending a prompt. `choices` shows the lists and whom it would ask now.
+* **Another route is asked only when nothing had left this computer.** A request that left is never moved.
+* **The first live run showed a fault, now fixed.** The client offered Sonnet 5.5, whose price Formation does not know, so it took the heavier Fable 5.2. A model's family now counts before its price.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 174, command line 18, 0 failed, before the last merge with main. GitHub runs them again on the pull request |
+| [`check_choose.py`](scripts/check_choose.py), new | Passed. Synthetic clients and a synthetic provider |
+| `consult`, `api`, `queue`, `shift`, `parts`, `cycle`, `runner`, `controls_runs`, `cli`, `runs_ui`, `start_ui`, `shift_ui`, `workbench`, `live`, `subscriptions`, `support`, `monitorless`, `session` | Each passed on a packaged build. `shift` failed once on an earlier build with "no longer waiting for a reply". 24 repeats of that step and the whole check then passed, and the cause is not known. `runs_ui` failed once while its script was being replaced by a merge |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | Two runs of one small goal, both verified, 31 and 15 seconds. Haiku 5.5: 4 requests, 16,034 input, 5,804 cached and 1,861 output tokens. Fable 5.2: 2 requests, 10,313, 3,533 and 802. Sonnet 5.5: 2 requests, 7,389, 2,099 and 728. Included in the subscription. No API call was made. [Record](docs/benchmarks/2026-12-27/live-automatic-choice.json) |
+
+**Not done.** The window has no control for this yet, and the command line cannot set the bounds. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
+
+## A designed window, with a choice of appearance · 2026-12-27
+
+Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner said the window looked as if a model had made it. [ADR 089](docs/adr/089-a-designed-window.md) has the comparison with popular tools and the reasons.
+
+* **One window with one navigation column.** Development runs are a page of it, no longer a second window. **F1** lists every page and action by name.
+* **It opens on Home,** which asks what to improve, shows open runs and lists what is not set up yet.
+* **Appearance is yours.** 22 light and dark themes, your own themes, accent, contrast, density, corners, text from 90 to 175%, fonts and shortcut hints. It is also [a file](docs/50-getting-started.md#choose-how-it-looks), so it can be changed without a display. Every theme is corrected to set contrast ratios.
+* **Every page was restyled** and now names colour roles. Fonts and icons are packaged.
+* **A new owner can start at once.** The folder field has the keys, and words typed on Home are kept through the setup.
+* **A delivered branch can be taken back** on its run, after a second key.
+* **Window checks press controls by accessible name,** no longer by position. A control without a name now fails its check.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests, Clippy with warnings denied, rustfmt | 90 passed, 0 failed. Clean |
+| `desktop`, `accessibility` and `package` groups of `verify_phase_two.py` | All 49 passed on a packaged build. After the Escape fix, `look_ui`, `native`, `passages_ui` and `native_notices` passed again on the final package. `accessibility` failed once beside another screen reader check and passed alone |
+| New [`check_look_ui.py`](scripts/check_look_ui.py) | Passed. Choices, an own theme, the F1 list, keys, a restart and a file edited by hand |
+| 100 chat cycles | 171 MiB, flat, one process |
+| Start page data, 10 opens | 189 ms median to open, 0% CPU when idle |
+| `shift_ui`, `runs_ui`, `parts_ui`, `start_ui`, `controls_runs`, `cli` | Passed on the final package |
+| GitHub: engine, worker, desktop, web, Nix definitions, Linux download | Passed |
+| Live usage | None. No model was asked |
+
+**Faults these checks found, now fixed.** The mark on text that has the keys was too pale. Escape left a run when it should only have cleared a mark. The Linux download would not have built with the packaged fonts.
+
+**Not done.** `check_stream_load.py`, `benchmark_visibility.py` and `check_grok_launch.py` still look for the old layout and will fail. `check_focus.py`, `check_startup.py` and the voice and idle benchmarks were not run. The isolation check no longer proves that the window opens without a session bus. 25 pictures, mostly from dated tests, still show the old window. Whether the result is beautiful is for the owner to say.
+
+## Install it anywhere, and a first release ready to publish · 2026-12-27
+
+Branch `claude/project-thread-nupt9r`, [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14). ALINA did this work through Claude Code. **Nothing is published and the repository is still private.** Both are the owner's step.
+
+* **There is a download for ordinary Linux.** It runs on glibc 2.35 or newer, installs without root, and upgrades and removes itself. It brings its own Git, Bubblewrap and `unshare`. [Install](docs/51-install.md), [ADR 090](docs/adr/090-distribution.md).
+* **NixOS and Home Manager have a module,** `programs.formation.enable`.
+* **GitHub builds and tests every pull request,** and takes the download from archive to the offline example on clean Debian, Fedora and Ubuntu. A version tag prepares a draft release and stops there.
+* **One version for the whole product,** checked by `scripts/release.py`, with [release notes](CHANGELOG.md).
+* **The README is short.** The earlier one is now the [reference](docs/reference.md).
+* **The whole Git history was scanned.** No secret was found. Details below.
+
+| Check | Result |
+|---|---|
+| Clean Debian 13, Fedora 43 and Ubuntu 24.04 containers | Install, headless engine, offline example window, reinstall and removal passed |
+| Ubuntu 24.04.5 virtual machine with its own kernel | Home install explains the sandbox limit. System install loads the profile, starts the sandbox, lets the carried `unshare` run, opens the example and links a Git repository. Removal leaves nothing |
+| NixOS virtual machine with the new module | Offline example opened. The Home Manager module evaluated. Tried before the command line was merged in |
+| GitHub: engine, worker, command line, desktop, web, Nix definitions, Linux download | Passed on the merged version |
+| Existing checks this work can affect, with the merged Nix package | Passed: `source_browser`, `patch`, `workbench`, `subscriptions`, `patch_boundary`, `foundation`, `native_notices`, `isolation`, `demo_ui`, `runner`, `cli`, `start_ui`. The rest of the suite was not run here |
+
+**What the history holds** · 73 commits, 1,920 objects, every stored version of every file, with gitleaks 8.30.1 and a search for personal details.
+
+| Found | Where |
+|---|---|
+| Secrets, keys or tokens | None |
+| The owner's Gmail address | Author of 58 of the 73 commits scanned. No file contains it |
+| A path with the owner's user name | Two lines of the [overnight report](docs/33-overnight-report.md) |
+| The owner's first name | 22 files, as the person who decides |
+| Names of the owner's other systems | [AGENTS](AGENTS.md), [extensions](docs/16-plugin-architecture.md) and some research. Names only |
+| Network addresses | Private example addresses in one live record |
+| Pictures | 157, with no embedded metadata. Their content was not reviewed one by one |
+
+**Not done.** The download cannot run a project's own checks without Nix, because the sandbox accepts only Nix store paths. That is the next item for people on other distributions. Arch, a physical graphics card and a long upgrade path were not tried. Links to old README sections in this file still work and lead to the reference.
+
+## A command line for every step · 2026-12-27
+
+Branch `claude/project-thread-bisuwy`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **`formation` takes a project from setup to a branch in a terminal**, also over SSH. It covers setup, sign-in, improvements, shifts, the queue, following a run, reading a result, leaving one out, delivery and undo. [How](docs/50-getting-started.md#in-a-terminal), [ADR 091](docs/adr/091-command-line.md).
+* **It sends the worker's own requests and adds no rule.** `--json` passes on the worker's events. Help, the manual page and completions for bash, zsh and fish come from the table that drives the parser.
+* **A run outlives its terminal.** Ctrl+C or a lost connection does not end it.
+* **A delivered branch can be taken back.** The worker's new `undeliver` removes it only while it is exactly as Formation made it. The change is kept.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 166, command 17, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for the worker and the command |
+| [`check_cli.py`](scripts/check_cli.py) | Passed on the merged package. Stand-in clients, from setup to a merged branch over SSH, then an interrupt, a cut connection, stop, resume, every refusal of undo, parts, a shift, the queue and JSON |
+| Existing checks this can affect | `native_notices`, `isolation` and `start_ui` passed on the merged package. `workbench`, `cycle`, `shift`, `queue` and `parts` passed on the build before main was merged in, which has the same worker |
+| Completion in zsh and fish | Tried by hand in both on three words. bash is part of the check |
+| Live usage | None. No model was asked |
+
+**Not done.** The full suite did not run for this change. No real model has answered a run started with this command, and nobody has signed in through it with a real account. The SSH connection was real, but it went to the same computer and the check supplied the terminal. The run window has no button for undo yet. It would send `undeliver` with `confirmed`.
+
+## Formation improves its own window · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.com/alinaos-org/alina-formation/pull/13) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation can now build and test its desktop in its own sandbox**, offline. The grant is the `desktop-runner` output of [`flake.nix`](flake.nix).
+* **It found and fixed eight faults there** in 49 minutes with 35 requests. ALINA read all eight, judged them real and took them in. [What it found](docs/49-development-workbench.md#formation-on-its-own-window-live), [record](docs/benchmarks/2026-12-27/live-self-desktop.json).
+* **Seven of its tests were replaced.** They searched the source for words. The [new ones](desktop/gpui/src/runs/window_tests.rs) open the run window without a display, press its keys and answer in place of the worker.
+* **Formation now notices such tests.** It asks once for one that runs the code. If the test stays, the owner and the reviewer are told. [ADR 088](docs/adr/088-tests-that-search-the-code.md).
+* **The tests need 45 more open-source crates**, all under MIT or Apache 2.0. They are not part of the program. They are in the source bundle, so their notices were reviewed and added.
+
+| Check | Result |
+|---|---|
+| Rust tests | Desktop 78, worker 169, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for both |
+| The rule for tests that search the code, on the 59 sets of tests in the recorded live runs | The seven bad ones named, and nothing else |
+| Putting back each of the seven faults in the run window | At least one window test failed each time |
+| `verify_phase_two.py`, every group, on the window fixes. The rule for tests came after, with `check_cycle.py`, `check_parts.py`, `check_consult.py`, `check_shift.py` and `check_controls.py --runs` run again | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
+| `verify_phase_two.py`, every group but `replay`, on the rule for tests together with [the command line](https://github.com/alinaos-org/alina-formation/pull/16) | 119 passed, 0 failed. `evaluation`, the one check of the `replay` group, was not run. The installer from [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14) was not in that package |
+| Live usage | Sonnet 5.6: 27 requests, 2,412,077 input, 39,150 cached and 105,826 output tokens. Haiku 5.5: 8 requests, 111,296, 18,024 and 19,415. Included in the subscription, with usage credits off. No API call was made |
+
+**Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. The rule for tests that search the code knows the usual ways to do that and will miss others.
+
 ## Formation improves its own code · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.com/alinaos-org/alina-formation/pull/12) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -22,7 +186,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.co
 | Joining neighbouring lines, 3,000 random pairs of changes with a known answer | 1,978 separated, all correctly. The rest were refused |
 | Live usage | Sonnet 5.6: 30 requests, 2,849,844 input, 43,500 cached and 132,891 output tokens. Haiku 5.5: 8 requests, 257,127, 18,024 and 9,805. Included in the subscription, with usage credits off. No API call was made |
 
-**Not done.** The desktop's own code has not been through this. Formation's grant for itself covers only the worker.
+**Not done.** The desktop's own code had not been through this yet.
 
 ## Keep most of a batch, and a Node.js library · 2026-12-27
 
@@ -835,6 +999,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [085 New goals from a session](docs/adr/085-new-goals-from-a-session.md) | Implemented in Linux preview, off by default | A private session can start a new goal with the models, limits and daily count its owner chose on a trusted screen |
 | [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
 | [087 Tests that were already there](docs/adr/087-tests-that-were-already-there.md) | Implemented in Linux preview | A result says when a change rewrites earlier tests, and the owner can leave out tests that already fail |
+| [088 Tests that search the code](docs/adr/088-tests-that-search-the-code.md) | Implemented in Linux preview | A test that reads the code as text instead of running it is sent back once, and marked for the owner and the reviewer if it stays |
 
 ## Resume here
 

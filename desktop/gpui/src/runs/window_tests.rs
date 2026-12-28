@@ -1,0 +1,389 @@
+//! The window itself, opened without a display, with a stand-in for the
+//! worker. Each test plays one thing an owner can do and looks at what is left.
+use super::*;
+use gpui::{TestAppContext, VisualTestContext};
+use std::cell::RefCell;
+
+/// One request the window sent. Dropping `say` ends the stand-in worker.
+struct Sent {
+    action: wb::Action,
+    say: mpsc::Sender<wb::Event>,
+}
+
+thread_local! {
+    static SENT: RefCell<Vec<Sent>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Take the place of the worker. No test starts the real one.
+pub(super) fn answered(action: &wb::Action) -> mpsc::Receiver<wb::Event> {
+    let (say, events) = mpsc::channel();
+    let action = serde_json::to_value(action).unwrap();
+    let action = serde_json::from_value(action).unwrap();
+    SENT.with_borrow_mut(|sent| sent.push(Sent { action, say }));
+    events
+}
+
+const A: &str = "0123456789abcdef0123456789abcdef";
+const B: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+struct Desk<'a> {
+    panel: gpui::Entity<Panel>,
+    cx: &'a mut VisualTestContext,
+}
+
+impl<'a> Desk<'a> {
+    fn new(cx: &'a mut TestAppContext) -> Self {
+        SENT.with_borrow_mut(Vec::clear);
+        let (panel, cx) = cx.add_window_view(|window, cx| Panel::new(Some(1), window, cx));
+        let mut desk = Self { panel, cx };
+        desk.quiet();
+        desk
+    }
+
+    fn with<R>(&mut self, f: impl FnOnce(&mut Panel, &mut Window, &mut Context<Panel>) -> R) -> R {
+        self.panel
+            .update_in(self.cx, |panel, window, cx| f(panel, window, cx))
+    }
+
+    fn tick(&mut self) {
+        self.with(|panel, window, cx| panel.tick(window, cx));
+    }
+
+    /// Let every small request end without an answer.
+    fn quiet(&mut self) {
+        for _ in 0..12 {
+            self.tick();
+            SENT.with_borrow_mut(|sent| sent.retain(|s| long(&s.action)));
+        }
+    }
+
+    /// The oldest request of a kind that is still open.
+    fn take(&mut self, wanted: impl Fn(&wb::Action) -> bool) -> Sent {
+        for _ in 0..12 {
+            self.tick();
+            let found = SENT.with_borrow_mut(|sent| {
+                let found = sent
+                    .iter()
+                    .position(|s| wanted(&s.action))
+                    .map(|i| sent.remove(i));
+                sent.retain(|s| long(&s.action));
+                found
+            });
+            if let Some(found) = found {
+                return found;
+            }
+        }
+        panic!("the window never sent that request");
+    }
+
+    fn open(&mut self, run: wb::RunView) {
+        self.with(|panel, _, cx| {
+            panel.opening = Some(run.id.clone());
+            panel.shown(
+                "Opened.".into(),
+                wb::View::Run { run: run.into() },
+                Then::Hush,
+                cx,
+            );
+        });
+    }
+
+    fn describe(&mut self, goal: &str) {
+        self.with(|panel, _, cx| panel.goal.update(cx, |e, cx| e.set(goal, cx)));
+    }
+
+    fn goal(&mut self) -> String {
+        self.with(|panel, _, cx| panel.goal.read(cx).value().to_owned())
+    }
+
+    fn status(&mut self) -> String {
+        self.with(|panel, _, _| panel.status.clone())
+    }
+
+    fn shown(&mut self) -> Option<String> {
+        self.with(|panel, _, _| panel.open_run().map(str::to_owned))
+    }
+
+    fn keys(&mut self, keys: &str) {
+        self.cx.simulate_keystrokes(keys);
+    }
+}
+
+/// A request that lasts as long as its run.
+fn long(action: &wb::Action) -> bool {
+    matches!(
+        action,
+        wb::Action::Begin { .. } | wb::Action::Resume { .. } | wb::Action::Consult { .. }
+    )
+}
+
+fn begins(action: &wb::Action) -> bool {
+    matches!(action, wb::Action::Begin { .. })
+}
+
+fn reads(action: &wb::Action) -> bool {
+    matches!(action, wb::Action::Run { .. })
+}
+
+fn run(id: &str, state: wb::RunState) -> wb::RunView {
+    let mut run = super::tests::run(state, false);
+    run.id = id.into();
+    run.ask = Some(Box::new(wb::Ask::Evidence {
+        goal: String::new(),
+        files: vec![],
+        truncated: false,
+    }));
+    run
+}
+
+fn view(run: wb::RunView, say: &str) -> wb::Event {
+    wb::Event::View {
+        v: wb::VERSION,
+        say: say.into(),
+        view: Box::new(wb::View::Run { run: run.into() }),
+    }
+}
+
+fn stage(id: &str, say: &str) -> wb::Event {
+    wb::Event::Stage {
+        v: wb::VERSION,
+        run: id.into(),
+        stage: wb::Stage::Test,
+        say: say.into(),
+    }
+}
+
+fn refusal() -> wb::Event {
+    wb::Event::Error {
+        message: "The repository has moved.".into(),
+    }
+}
+
+#[gpui::test]
+fn a_refused_run_leaves_the_typed_goal(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.describe("Add a triple function.");
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    begin.say.send(refusal()).unwrap();
+    drop(begin);
+    desk.quiet();
+    assert_eq!(desk.goal(), "Add a triple function.");
+    assert_eq!(desk.status(), "The repository has moved.");
+    // One that starts empties the field, unless the owner went on typing.
+    for (typed, left) in [(None, ""), (Some("The next one."), "The next one.")] {
+        desk.describe("Add a triple function.");
+        desk.keys("ctrl-enter");
+        let begin = desk.take(begins);
+        if let Some(typed) = typed {
+            desk.describe(typed);
+        }
+        begin.say.send(stage(A, "Recorded the goal.")).unwrap();
+        desk.tick();
+        assert_eq!(desk.goal(), left);
+        drop(begin);
+        desk.quiet();
+    }
+}
+
+#[gpui::test]
+fn another_run_shows_none_of_a_workers_progress(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Stopped));
+    desk.keys("ctrl-r");
+    let resume = desk.take(long);
+    resume.say.send(stage(A, "Testing the first.")).unwrap();
+    desk.tick();
+    desk.keys("escape");
+    // Its own worker was lost, so nobody is advancing this one.
+    desk.open(run(B, wb::RunState::Working));
+    // Stop would halt this run, which nobody is working on.
+    desk.keys("ctrl-.");
+    desk.keys("ctrl-r");
+    desk.quiet();
+    let resumed = SENT.with_borrow(|sent| sent.iter().filter(|s| long(&s.action)).count());
+    assert_eq!(resumed, 0, "a second worker took the place of the first");
+    assert_eq!(desk.status(), BUSY);
+    desk.with(|panel, _, _| {
+        assert!(panel.driver.is_some());
+        let open = panel.run.as_ref().unwrap();
+        assert!(!offer(open, panel.driving(open), panel.setup.team).stop);
+    });
+    // The first run still has its worker and its Stop.
+    desk.keys("escape");
+    desk.open(run(A, wb::RunState::Working));
+    desk.keys("ctrl-.");
+    let halt = desk.take(|a| matches!(a, wb::Action::Halt { .. }));
+    assert!(matches!(halt.action, wb::Action::Halt { run } if run == A));
+    drop(resume);
+}
+
+#[gpui::test]
+fn going_back_to_the_list_stays_there(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.describe("Add a triple function.");
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    begin.say.send(stage(A, "Recorded the goal.")).unwrap();
+    // A new run opens by itself once.
+    let read = desk.take(reads);
+    read.say
+        .send(view(run(A, wb::RunState::Working), "Working."))
+        .unwrap();
+    drop(read);
+    desk.tick();
+    assert_eq!(desk.shown().as_deref(), Some(A));
+    desk.keys("escape");
+    begin.say.send(stage(A, "Testing the change.")).unwrap();
+    desk.quiet();
+    desk.with(|panel, _, _| assert!(panel.run.is_none() && panel.opening.is_none()));
+    drop(begin);
+}
+
+#[gpui::test]
+fn only_the_run_that_was_begun_offers_to_send_by_itself(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.describe("Add a triple function.");
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    begin.say.send(refusal()).unwrap();
+    drop(begin);
+    desk.quiet();
+    desk.open(run(B, wb::RunState::Waiting));
+    desk.with(|panel, _, _| assert!(!panel.consulting));
+    desk.keys("escape");
+    // The run that does begin asks once it waits.
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    begin.say.send(stage(A, "Recorded the goal.")).unwrap();
+    desk.tick();
+    drop(begin);
+    let read = desk.take(reads);
+    read.say
+        .send(view(run(A, wb::RunState::Waiting), "Waiting."))
+        .unwrap();
+    drop(read);
+    desk.quiet();
+    desk.with(|panel, _, _| assert!(panel.consulting));
+}
+
+#[gpui::test]
+fn an_earlier_look_at_the_queue_is_not_the_answer(cx: &mut TestAppContext) {
+    let queue = |paused| wb::Event::View {
+        v: wb::VERSION,
+        say: "The queue is empty.".into(),
+        view: Box::new(wb::View::Queue {
+            items: vec![],
+            policy: wb::QueuePolicy {
+                revision: 1,
+                paused,
+                slots: 1,
+                tell: false,
+            },
+            working: false,
+            repeats: vec![],
+            allowed: vec![],
+            background: Default::default(),
+        }),
+    };
+    let mut desk = Desk::new(cx);
+    desk.describe("Add a triple function.");
+    // A look that was already on its way when the owner adds the goal.
+    desk.with(|panel, _, _| panel.ask(wb::Action::Queue, true));
+    let look = desk.take(|a| matches!(a, wb::Action::Queue));
+    desk.keys("ctrl-shift-enter");
+    look.say.send(queue(false)).unwrap();
+    drop(look);
+    desk.tick();
+    assert_eq!(desk.goal(), "Add a triple function.");
+    assert!(!desk.status().starts_with("Added."), "{}", desk.status());
+    let add = desk.take(|a| matches!(a, wb::Action::Enqueue { .. }));
+    add.say.send(queue(false)).unwrap();
+    drop(add);
+    desk.tick();
+    assert_eq!(desk.goal(), "");
+    assert!(desk.status().starts_with("Added."), "{}", desk.status());
+}
+
+#[gpui::test]
+fn a_refusal_stays_on_screen_while_a_run_is_open(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Stopped));
+    desk.keys("ctrl-r");
+    let resume = desk.take(long);
+    resume.say.send(refusal()).unwrap();
+    drop(resume);
+    let read = desk.take(reads);
+    read.say
+        .send(view(run(A, wb::RunState::Stopped), "This run is stopped."))
+        .unwrap();
+    drop(read);
+    desk.quiet();
+    assert_eq!(desk.status(), "The repository has moved.");
+}
+
+#[gpui::test]
+fn closing_a_run_forgets_what_was_marked_in_it(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    desk.with(|panel, _, _| {
+        panel.leaving = vec![1];
+        panel.changing = true;
+    });
+    desk.with(|panel, window, cx| panel.act(Tap::Back, window, cx));
+    // Escape on the list closes the queue, as the queue says.
+    desk.with(|panel, _, _| panel.lines.open = true);
+    desk.keys("escape");
+    desk.with(|panel, _, _| {
+        assert!(panel.leaving.is_empty() && !panel.changing);
+        assert!(!panel.lines.open);
+    });
+}
+
+#[gpui::test]
+fn a_new_owner_can_type_the_folder_at_once(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, window, cx| panel.describe("Keep twenty results", window, cx));
+    // The projects are read only after the owner arrived.
+    desk.with(|panel, _, cx| {
+        let none = wb::View::Projects {
+            projects: vec![],
+            unlinked: vec![],
+        };
+        panel.shown("No project is linked yet.".into(), none, Then::Hush, cx);
+        let message = "Create a project first.".into();
+        panel.heard(wb::Event::Error { message }, false, Then::Hush, cx);
+    });
+    desk.tick();
+    assert_eq!(desk.status(), "No project is linked yet.");
+    assert_eq!(desk.goal(), "Keep twenty results");
+    desk.with(|panel, window, cx| {
+        assert!(panel.setup.root.read(cx).focus.is_focused(window));
+    });
+}
+
+#[gpui::test]
+fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppContext) {
+    let undoes = |action: &wb::Action| matches!(action, wb::Action::Undeliver { .. });
+    let mut desk = Desk::new(cx);
+    let mut placed = run(A, wb::RunState::Verified);
+    placed.delivered = Some(wb::Delivered {
+        branch: "formation/x".into(),
+        commit: String::new(),
+        at: 0,
+    });
+    desk.open(placed);
+    desk.keys("ctrl-shift-p");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| undoes(a))));
+    desk.keys("ctrl-p");
+    desk.keys("escape");
+    desk.keys("ctrl-shift-p");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| undoes(a))));
+    desk.keys("ctrl-p");
+    desk.keys("ctrl-shift-p");
+    let sent = desk.take(undoes);
+    assert!(matches!(
+        sent.action,
+        wb::Action::Undeliver { run, confirmed: true } if run == A
+    ));
+}

@@ -62,6 +62,17 @@ fn claude(root: &Path) -> Need {
     )
 }
 
+/// Whether a subscription client is installed and has a sign-in kept for
+/// Formation. The client checks that sign-in again before each request.
+pub(super) fn connected(root: &Path, client: Client) -> bool {
+    match client {
+        Client::Claude => claude(root).done,
+        Client::Codex => on_path("codex") && root.join("codex/auth.json").is_file(),
+        Client::Gemini => on_path("agy") && root.join("antigravity/.gemini").is_dir(),
+        Client::AnthropicApi | Client::OpenaiApi | Client::Auto => false,
+    }
+}
+
 pub(super) fn ready(db: &Connection) -> Result<View> {
     let root = Store::private_root()?;
     let sandbox = Call::new(&["version"]).run().is_ok();
@@ -75,7 +86,7 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
     // A profile with no library yet has no accounts either.
     let api = matches!(meter::accounts(), Ok(View::Accounts { accounts, .. })
         if accounts.iter().any(|a| a.enabled && a.blocked.is_empty()));
-    let codex = on_path("codex") && root.join("codex/auth.json").is_file();
+    let codex = connected(&root, Client::Codex);
     let claude = claude(&root);
     let answers = claude.done || codex || api;
     let mut needs = vec![

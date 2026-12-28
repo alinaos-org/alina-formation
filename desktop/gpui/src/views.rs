@@ -2,9 +2,7 @@ use super::*;
 use Action::*;
 
 fn section(title: &str) -> Div {
-    label(title, 11., MUTED)
-        .font_weight(FontWeight::SEMIBOLD)
-        .mt_2()
+    caption(title).mt_2()
 }
 pub(super) fn field(input: &Entity<Editor>, window: &Window, cx: &App) -> Div {
     let focus = input.read(cx).focus.clone();
@@ -13,11 +11,11 @@ pub(super) fn field(input: &Entity<Editor>, window: &Window, cx: &App) -> Div {
             window.prevent_default();
             focus.focus(window, cx)
         })
-        .bg(rgb(BG))
-        .rounded_md()
+        .bg(rgb(Tone::Field))
+        .rounded(theme::corner(1.2))
         .border_1()
         .border_color(rgb(if input.read(cx).focus.is_focused(window) {
-            MINT
+            Tone::Focus
         } else {
             EDGE
         }))
@@ -43,33 +41,29 @@ impl Desktop {
         active: bool,
         action: Action,
     ) -> Stateful<Div> {
-        self.button_base(cx, surface, name, active, action)
-            .hover(|b| b.bg(rgb(0x303c42)).text_color(rgb(INK)))
-            .focus_visible(|b| b.bg(rgb(0x365566)).text_color(rgb(INK)))
+        let name = name.into();
+        let look = Look::usual(&name, active);
+        self.control_on(cx, surface, name, look, action)
     }
-    fn button_base(
+    /// Words alone, for bars and lists that hold many controls.
+    pub(super) fn quiet(
+        &self,
+        cx: &Context<Self>,
+        id: impl Into<String>,
+        name: impl Into<String>,
+        action: Action,
+    ) -> Stateful<Div> {
+        self.control_on(cx, row().id(id.into()), name, Look::Quiet, action)
+    }
+    pub(super) fn control_on(
         &self,
         cx: &Context<Self>,
         surface: Stateful<Div>,
         name: impl Into<String>,
-        active: bool,
+        look: Look,
         action: Action,
     ) -> Stateful<Div> {
-        let name = name.into();
-        surface
-            .focusable()
-            .tab_stop(true)
-            .role(Role::Button)
-            .aria_label(name.clone())
-            .px_3()
-            .py_2()
-            .rounded_md()
-            .text_size(px(13.))
-            .text_color(rgb(if active { MINT } else { 0xc2cbd6 }))
-            .when(active, |b| b.bg(rgb(GREEN)))
-            .cursor_pointer()
-            // A tile without a name draws its own heading.
-            .when(!name.is_empty(), |b| b.child(name))
+        control(surface, name, look)
             .on_click(cx.listener(move |this, _, window, cx| this.act(action, window, cx)))
     }
     pub(super) fn primary(
@@ -88,200 +82,7 @@ impl Desktop {
         name: &str,
         action: Action,
     ) -> Stateful<Div> {
-        self.button_base(cx, surface, name, false, action)
-            .bg(rgb(MINT))
-            .hover(|b| b.bg(rgb(0xa7f2dc)))
-            .focus_visible(|b| b.bg(rgb(0xffffff)))
-            .text_color(rgb(0x102420))
-            .font_weight(FontWeight::SEMIBOLD)
-    }
-    fn sidebar(&self, cx: &Context<Self>) -> Div {
-        let logo = row()
-            .gap(px(3.))
-            .items_end()
-            .children([22., 16., 10.].map(|h| div().w(px(5.)).h(px(h)).bg(rgb(MINT)).rounded_sm()));
-        let mut nav = col()
-            .w(px(232.))
-            .h_full()
-            .flex_shrink_0()
-            .bg(rgb(0x15191e))
-            .border_r_1()
-            .border_color(rgb(EDGE))
-            .p_4()
-            .gap_1()
-            .child(
-                row()
-                    .px_2()
-                    .py_4()
-                    .child(logo)
-                    .child(heading("Formation", 19.))
-                    .child(label("by Alina", 11., MUTED)),
-            )
-            .child(
-                if self.page == Page::Local {
-                    self.button(
-                        cx,
-                        "new",
-                        "+   New local chat",
-                        false,
-                        Chat(LocalAction::List),
-                    )
-                } else if self.example {
-                    self.button(cx, "new", "+   New thread", false, New)
-                } else {
-                    self.button(cx, "new", "+   Improve a project", false, DevelopmentRuns)
-                }
-                .bg(rgb(0x242b33))
-                .mb_3(),
-            );
-        if !self.example {
-            // One row for each row of the example, in the same places.
-            let local = self.page == Page::Local;
-            for (name, key, shown, action) in [
-                ("Start", "1", true, Go(Page::Start)),
-                ("Development runs", "2", true, DevelopmentRuns),
-                (
-                    "Search",
-                    "K",
-                    local,
-                    Chat(LocalAction::Form(local::Form::Search)),
-                ),
-                ("Voice and glasses", "3", true, ProjectControls),
-                (
-                    "Decisions",
-                    "H",
-                    local,
-                    Chat(LocalAction::Review(local::ReviewAction::Index)),
-                ),
-                ("Local chats", "4", true, Go(Page::Local)),
-            ] {
-                let here = match name {
-                    "Start" => self.page == Page::Start,
-                    "Local chats" => local,
-                    _ => false,
-                };
-                nav = nav.when(shown, |nav| {
-                    nav.child(
-                        self.button(cx, name, name, here, action)
-                            .aria_keyshortcuts(format!("Control+{key}"))
-                            .child(spacer())
-                            .child(label(format!("Ctrl {key}"), 11., MUTED)),
-                    )
-                });
-            }
-        }
-        for (name, page) in [
-            ("Home", Page::Home),
-            ("Workspace", Page::Workspace),
-            ("Search", Page::Search),
-            ("Apps", Page::Apps),
-            ("Decisions", Page::Decisions),
-            ("Local chats", Page::Local),
-        ]
-        .into_iter()
-        .filter(|_| self.example)
-        {
-            let destination = if self.page == Page::Local && page == Page::Decisions {
-                Chat(LocalAction::Review(local::ReviewAction::Index))
-            } else if self.page == Page::Local && page == Page::Search {
-                Chat(LocalAction::Form(local::Form::Search))
-            } else {
-                Go(page)
-            };
-            nav = nav.child(
-                self.button(cx, name, name, self.page == page, destination)
-                    .child(spacer())
-                    .when(page == Page::Search, |b| {
-                        b.child(label("Ctrl K", 11., MUTED))
-                    })
-                    .when(page == Page::Local, |b| {
-                        b.child(label("Ctrl 4", 11., MUTED))
-                    })
-                    .when(
-                        page == Page::Decisions
-                            && self.page != Page::Local
-                            && !self.decisions.is_empty(),
-                        |b| b.child(tag(self.decisions.len().to_string(), MINT)),
-                    ),
-            );
-        }
-        if self.page == Page::Local {
-            nav = nav.child(self.local_navigation(cx));
-        }
-        nav = nav.child(
-            self.button(
-                cx,
-                "assistants",
-                "Assistants",
-                self.page == Page::Assistants,
-                Go(Page::Assistants),
-            )
-            .aria_keyshortcuts("Control+5")
-            .child(spacer())
-            .child(label("Ctrl 5", 11., MUTED)),
-        );
-        nav = nav.child(
-            self.button(
-                cx,
-                "nav-develop",
-                "Develop",
-                false,
-                Chat(LocalAction::Develop(local::DevAction::Open)),
-            )
-            .aria_label("Develop with a team")
-            .aria_keyshortcuts("Control+6")
-            .child(spacer())
-            .child(label("Ctrl 6", 11., MUTED)),
-        );
-        if self.example && self.page != Page::Local && self.page != Page::Assistants {
-            nav = nav
-                .child(section("PROJECTS").px_3().mt_5())
-                .child(self.button(
-                    cx,
-                    "project",
-                    if self.folded {
-                        "▸   Formation OS"
-                    } else {
-                        "▾   Formation OS"
-                    },
-                    false,
-                    Project,
-                ));
-            if !self.folded {
-                for (i, name) in NAMES.iter().enumerate() {
-                    nav = nav.child(
-                        self.button(
-                            cx,
-                            format!("thread-{i}"),
-                            *name,
-                            self.page == Page::Workspace && self.title() == *name,
-                            Open(i),
-                        )
-                        .ml_2(),
-                    );
-                }
-            }
-        }
-        nav.when(self.page != Page::Local, |nav| nav.child(spacer()))
-            .child(if self.example {
-                self.button(
-                    cx,
-                    "about",
-                    "Demo workspace   ›",
-                    self.page == Page::About,
-                    Go(Page::About),
-                )
-            } else {
-                self.button(cx, "about", "Offline example   ›", false, Example)
-            })
-            .child(separator())
-            .child(row().pt_3().child(tag("P", MINT)).child(
-                col().child(heading("Personal", 13.)).child(label(
-                    "Saved on this device",
-                    12.,
-                    MUTED,
-                )),
-            ))
+        self.control_on(cx, surface, name, Look::Primary, action)
     }
     fn library(&self, window: &Window, cx: &Context<Self>) -> Div {
         let mut list = col().w_full().max_w(px(800.)).gap_4().pt_6();
@@ -333,7 +134,7 @@ impl Desktop {
                                     "Choose"
                                 },
                                 12.,
-                                MINT,
+                                ACCENT,
                             )),
                     );
                 }
@@ -362,7 +163,7 @@ impl Desktop {
                         block = block.child(label(
                             format!("{}   ·   {}", c.model, c.quote),
                             13.,
-                            0xc0cdd8,
+                            Tone::Body,
                         ));
                     }
                     if !d.files.is_empty() {
@@ -381,7 +182,7 @@ impl Desktop {
                 list = list.child(heading("Formation by Alina", 26.)).child(label(
                     "Rust + GPUI   /   Offline preview",
                     14.,
-                    MINT,
+                    ACCENT,
                 ));
                 for (title, text) in [
                     (
@@ -409,22 +210,13 @@ impl Desktop {
             Page::Home | Page::Apps => {
                 let home = self.page == Page::Home;
                 list = list
-                    .child(label(
-                        if home {
-                            "PERSONAL WORKSPACE"
-                        } else {
-                            "LIBRARY  /  03 APPS"
-                        },
-                        12.,
-                        MINT,
-                    ))
                     .child(heading(
                         if home {
                             "Welcome back"
                         } else {
                             "Formation Apps"
                         },
-                        28.,
+                        26.,
                     ))
                     .child(label(
                         if home {
@@ -466,21 +258,19 @@ impl Desktop {
                     );
                 }
                 for (i, app) in self.work.catalog.apps.iter().enumerate() {
-                    list = list.child(
-                        card()
-                            .p_5()
-                            .gap_2()
+                    list = list.child(separator()).child(
+                        col()
+                            .gap_1()
                             .child(
                                 row()
                                     .flex_wrap()
-                                    .child(tag(format!("0{}", i + 1), MINT))
-                                    .child(heading(if home { NAMES[i] } else { &app.name }, 18.))
+                                    .child(heading(if home { NAMES[i] } else { &app.name }, 15.))
                                     .child(spacer())
                                     .child(self.button(
                                         cx,
                                         format!("open-{i}"),
                                         if home { "Open  →" } else { "Try app  →" },
-                                        true,
+                                        false,
                                         Open(i),
                                     )),
                             )
@@ -490,13 +280,14 @@ impl Desktop {
                                 MUTED,
                             ))
                             .when(!home && app.id == "budget", |d| {
-                                d.child(label("Includes an interactive A2UI checklist", 12., MINT))
+                                d.child(label("Includes an interactive A2UI checklist", 12., MUTED))
                             }),
                     );
                 }
             }
-            Page::Start => return self.start_page(cx),
-            Page::Workspace | Page::Local => unreachable!(),
+            Page::Start => return self.start_page(window, cx),
+            Page::Look => return self.look_page(cx),
+            Page::Workspace | Page::Local | Page::Runs => unreachable!(),
         }
         list
     }
@@ -521,7 +312,7 @@ impl Desktop {
             .child(separator());
         if panel == Panel::Draft {
             content = content.child(section(&format!(
-                "SELECTED EXCERPTS   ·   {}",
+                "Selected excerpts, {}",
                 self.work.draft.len()
             )));
             if self.work.draft.is_empty() {
@@ -548,11 +339,11 @@ impl Desktop {
                                     Remove(i),
                                 )),
                         )
-                        .child(label(&item.quote, 13., 0xc9d3df)),
+                        .child(label(&item.quote, 13., Tone::Body)),
                 );
             }
             content = content
-                .child(section("YOUR CONCLUSION"))
+                .child(section("Your conclusion"))
                 .child(field(&self.note, window, cx))
                 .child(label(
                     "Saved decisions last for this session. Export to Downloads to keep a copy.",
@@ -581,7 +372,7 @@ impl Desktop {
             }
         } else {
             let w = &self.work;
-            content = content.child(section("APP INSTRUCTIONS")).child(label(
+            content = content.child(section("App instructions")).child(label(
                 if w.direct {
                     "None. Only your prompt and selected context."
                 } else {
@@ -603,7 +394,7 @@ impl Desktop {
                     Direct,
                 ));
             }
-            content = content.child(section("PROJECT FILES"));
+            content = content.child(section("Project files"));
             for (i, file) in w.catalog.sources.iter().enumerate() {
                 let selected = w.sources.contains(&file.id);
                 content = content.child(
@@ -632,14 +423,14 @@ impl Desktop {
             if w.busy() {
                 content = content.child(label("Stop playback to change context.", 13., MUTED))
             }
-            content = content.child(section("SIMULATED DESTINATIONS"));
+            content = content.child(section("Simulated destinations"));
             for &model in &w.models[..w.count] {
                 let m = &w.catalog.models[model];
                 content = content.child(
                     row()
                         .child(heading(&m.name, 14.))
                         .child(spacer())
-                        .child(tag(&m.access, MINT)),
+                        .child(tag(&m.access, MUTED)),
                 );
             }
             if w.count == 3 {
@@ -666,11 +457,11 @@ impl Desktop {
                                 format!("{packet:#}")
                             },
                             13.,
-                            0xc9d3df,
+                            Tone::Body,
                         )
                         .p_3()
                         .bg(rgb(BG))
-                        .rounded_md(),
+                        .rounded(theme::corner(1.)),
                     );
                 }
             }
@@ -691,7 +482,7 @@ impl Desktop {
             text = text.with_highlights([(
                 a.min(b)..a.max(b),
                 HighlightStyle {
-                    background_color: Some(rgb(0x315a63).into()),
+                    background_color: Some(rgb(Tone::Selection).into()),
                     ..Default::default()
                 },
             )]);
@@ -700,9 +491,9 @@ impl Desktop {
         let moving = down.clone();
         div()
             .id(format!("answer-{i}"))
-            .text_size(px(15.))
+            .text_size(theme::text(15.))
             .line_height(px(22.5))
-            .text_color(rgb(0xc9d3df))
+            .text_color(rgb(Tone::Body))
             .cursor(CursorStyle::IBeam)
             .on_mouse_down(
                 MouseButton::Left,
@@ -738,7 +529,7 @@ impl Desktop {
         let lane = &w.lanes[i];
         let model = &w.catalog.models[w.models[i]];
         let answer = &w.skill().answers[i];
-        let color = u32::from_str_radix(model.color.trim_start_matches('#'), 16).unwrap_or(MINT);
+        let color = [ACCENT, Tone::Info, Tone::Warm, Tone::Violet][i % 4];
         let status = match lane.state {
             Status::Idle => "Ready",
             Status::Complete => "Complete",
@@ -765,7 +556,7 @@ impl Desktop {
                         status,
                         12.,
                         if lane.state == Status::Complete {
-                            MINT
+                            ACCENT
                         } else {
                             MUTED
                         },
@@ -789,7 +580,7 @@ impl Desktop {
         block.child(match lane.state {
             Status::Streaming => footer.child(
                 self.button(cx, format!("stop-{i}"), "Stop", false, Stop(i))
-                    .text_color(rgb(0xff9988)),
+                    .text_color(rgb(Tone::Bad)),
             ),
             Status::Complete => footer
                 .child(self.quote_button(cx, i))
@@ -824,12 +615,12 @@ impl Desktop {
                 MUTED,
             );
         };
-        let mut block = card().p_4().gap_1().bg(rgb(0x182326)).child(
+        let mut block = card().p_4().gap_1().bg(rgb(Tone::Panel)).child(
             row()
                 .flex_wrap()
                 .child(heading(&checks.title, 15.))
                 .child(spacer())
-                .child(tag("A2UI  /  Sample", MINT)),
+                .child(tag("A2UI  /  Sample", MUTED)),
         );
         for (i, (title, value)) in checks.items.iter().enumerate() {
             block = block.child(self.button(
@@ -900,7 +691,7 @@ impl Desktop {
                         false,
                         Show(Some(Panel::Context)),
                     )
-                    .bg(rgb(0x20262d)),
+                    .bg(rgb(Tone::Raised)),
                 )
             }
         }
@@ -912,7 +703,7 @@ impl Desktop {
             Show(Some(Panel::Context)),
         )));
         if let Some(error) = &w.error {
-            content = content.child(label(error, 14., 0xf48e7d))
+            content = content.child(label(error, 14., Tone::Bad))
         }
         if w.question.is_empty() {
             content = content.child(
@@ -946,11 +737,11 @@ impl Desktop {
                     card()
                         .gap_2()
                         .p_4()
-                        .when(active, |b| b.border_color(rgb(MINT)))
+                        .when(active, |b| b.border_color(rgb(ACCENT)))
                         .child(
                             row()
                                 .flex_wrap()
-                                .child(tag(format!("0{}", i + 1), MINT))
+                                .child(tag((i + 1).to_string(), MUTED))
                                 .child(heading(*role, 17.))
                                 .child(self.button(
                                     cx,
@@ -973,7 +764,7 @@ impl Desktop {
                                 "Waiting for handoff"
                             },
                             14.,
-                            if active { MINT } else { 0xc9d3df },
+                            if active { ACCENT } else { Tone::Body },
                         )),
                 );
             }
@@ -1012,7 +803,7 @@ impl Desktop {
                     false,
                     Go(Page::Models(i)),
                 )
-                .bg(rgb(0x242c35)),
+                .bg(rgb(Tone::Raised)),
             );
         }
         controls = controls.child(spacer());
@@ -1044,7 +835,7 @@ impl Desktop {
                     .w_full()
                     .max_w(px(1120.))
                     .when(input.focus.is_focused(window), |c| {
-                        c.border_color(rgb(0x638c87))
+                        c.border_color(rgb(Tone::AccentEdge))
                     })
                     .child(self.prompt.clone())
                     .child(controls),
@@ -1059,25 +850,31 @@ impl Desktop {
 impl Render for Desktop {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.page == Page::Local && self.local.developing() {
+            window.set_rem_size(theme::rem());
             return div()
                 // Keep the accessible application stable when an open
                 // comparison moves to Develop. Orca reads the new panel
                 // instead of announcing a second application.
                 .id("formation")
+                .relative()
                 .role(Role::Application)
                 .aria_label("Formation by Alina")
                 .flex()
                 .size_full()
                 .bg(rgb(BG))
-                .font_family("Noto Sans")
+                .font_family(theme::sans())
                 .text_color(rgb(INK))
                 .track_focus(&self.focus)
                 .on_key_down(cx.listener(Self::key))
-                .child(self.development_page(window, cx));
+                .when(self.side(window) > px(0.), |d| d.child(self.rail(cx)))
+                .child(self.development_page(window, cx).flex_1().min_w_0())
+                .when(self.jumping(), |d| d.child(self.palette_view(cx)));
         }
+        window.set_rem_size(theme::rem());
         let width = window.viewport_size().width;
         let sidebar = self.show_sidebar(window);
-        let remaining = width - if sidebar { px(232.) } else { px(0.) };
+        let remaining = width - self.side(window);
+        let rail = !sidebar && self.side(window) > px(0.);
         let workspace = self.page == Page::Workspace;
         let panel = self.panel.filter(|_| workspace);
         let split = self.can_split(window);
@@ -1101,28 +898,31 @@ impl Render for Desktop {
             };
         let mut top = row()
             .px_3()
-            .h(px(60.))
+            .h(px(BAR) * theme::scale().sqrt())
             .flex_shrink_0()
             .border_b_1()
             .border_color(rgb(EDGE))
-            .child(
-                self.button(cx, "toggle", "☰", false, Sidebar)
-                    .aria_label("Toggle sidebar"),
-            );
+            // The sidebar and the rail hold this themselves.
+            .when(!sidebar && !rail, |bar| {
+                bar.child(
+                    self.quiet(cx, "toggle", "☰", Sidebar)
+                        .aria_label("Toggle sidebar"),
+                )
+            });
         if self.page == Page::Local {
             top = top
                 .when(remaining >= px(466.), |bar| {
-                    bar.child(heading("Local chats", 15.))
+                    bar.child(heading("Chats", 14.))
                 })
                 .child(
-                    label(self.local.project_name(), 14., MINT)
+                    label(self.local.project_name(), 13., MUTED)
                         .truncate()
                         .min_w_0(),
                 )
                 .child(spacer())
                 .when(remaining >= px(374.), |r| {
                     r.child(
-                        self.button(
+                        self.quiet(
                             cx,
                             "scores",
                             if remaining >= px(890.) {
@@ -1130,7 +930,6 @@ impl Render for Desktop {
                             } else {
                                 "Scores"
                             },
-                            false,
                             Chat(LocalAction::Review(local::ReviewAction::Scores(
                                 None,
                                 protocol::ScorePeriod::All,
@@ -1140,23 +939,21 @@ impl Render for Desktop {
                         .aria_label("Model performance"),
                     )
                 })
-                .child(self.button(
+                .child(self.quiet(
                     cx,
                     "spending-limits",
                     "Limits",
-                    false,
                     Chat(LocalAction::Review(local::ReviewAction::Limits)),
                 ))
                 .when(remaining >= px(730.), |bar| {
-                    bar.child(self.button(
+                    bar.child(self.quiet(
                         cx,
                         "project-decisions",
                         "Decisions   Ctrl H",
-                        false,
                         Chat(LocalAction::Review(local::ReviewAction::Index)),
                     ))
                 })
-                .child(self.button(
+                .child(self.quiet(
                     cx,
                     "project-search",
                     if remaining < px(680.) {
@@ -1164,35 +961,40 @@ impl Render for Desktop {
                     } else {
                         "Search   Ctrl K"
                     },
-                    false,
                     Chat(LocalAction::Form(local::Form::Search)),
                 ));
         } else if self.page == Page::Assistants {
             // A transient status must not move Copy or Open under the pointer.
             top = if let Some(message) = &self.message {
                 top.when(remaining >= px(800.), |bar| {
-                    bar.child(heading("Assistants", 15.))
+                    bar.child(heading("Assistants", 14.))
                 })
-                .child(label(message, 13., MINT).min_w_0().flex_1())
+                .child(label(message, 13., ACCENT).min_w_0().flex_1())
             } else {
-                top.child(heading("Assistants", 15.))
-                    .when(remaining >= px(575.), |top| {
-                        top.child(label("Ctrl 5", 12., MUTED))
-                    })
-                    .child(spacer())
-                    .when(remaining >= px(390.), |top| {
+                top.child(heading("Assistants", 14.)).child(spacer()).when(
+                    remaining >= px(390.),
+                    |top| {
                         top.child(tag(
                             if self.assistants.in_lab() {
                                 "Attended only"
                             } else {
                                 "Manual only"
                             },
-                            MINT,
+                            ACCENT,
                         ))
-                    })
+                    },
+                )
             };
-        } else if self.page == Page::Start {
-            top = top.child(heading("Start", 15.)).child(spacer());
+        } else if let Some(name) = match self.page {
+            Page::Start => Some("Home"),
+            Page::Runs => Some("Runs"),
+            Page::Look => Some("Appearance"),
+            _ => None,
+        } {
+            top = top.child(heading(name, 14.)).child(spacer());
+            if let Some(panel) = self.runs.as_ref().filter(|_| self.page == Page::Runs) {
+                top = panel.update(cx, |panel, cx| panel.bar(top, cx));
+            }
         } else if remaining >= px(680.) {
             top = top
                 .child(label("Formation OS   /", 13., MUTED))
@@ -1204,7 +1006,7 @@ impl Render for Desktop {
             if self.work.busy() {
                 top = top.child(
                     self.button(cx, "halt", "Stop all", false, StopAll)
-                        .text_color(rgb(0xff9988)),
+                        .text_color(rgb(Tone::Bad)),
                 )
             }
             top = top
@@ -1227,15 +1029,9 @@ impl Render for Desktop {
                     Show(Some(Panel::Context)),
                 ));
         } else if self.page == Page::Assistants {
-            top = top.child(self.button(
-                cx,
-                "assistant-back",
-                "Back",
-                false,
-                Go(self.assistants.back),
-            ));
-        } else if self.page != Page::Start {
-            top = top.child(self.button(
+            top = top.child(self.quiet(cx, "assistant-back", "Back", Go(self.assistants.back)));
+        } else if !matches!(self.page, Page::Start | Page::Runs | Page::Look) {
+            top = top.child(self.quiet(
                 cx,
                 "back",
                 if remaining < px(560.) || (self.page == Page::Local && remaining < px(680.)) {
@@ -1243,15 +1039,16 @@ impl Render for Desktop {
                 } else if self.example {
                     "Back to workspace"
                 } else {
-                    "Back to start"
+                    "Back to home"
                 },
-                true,
                 Go(self.back_page()),
             ))
         }
         let mut body = row().items_start().gap_0().flex_1().min_h_0();
         if self.page == Page::Local {
             body = body.child(self.local_body(window, cx));
+        } else if let Some(panel) = self.runs.clone().filter(|_| self.page == Page::Runs) {
+            body = body.child(col().flex_1().min_w_0().h_full().child(panel));
         } else if panel.is_none() || split {
             let view = if workspace {
                 self.workspace(cx, available < px(790.))
@@ -1259,7 +1056,8 @@ impl Render for Desktop {
                 self.library(window, cx)
             };
             let id = match self.page {
-                Page::Local => unreachable!(),
+                Page::Local | Page::Runs => unreachable!(),
+                Page::Look => "look".into(),
                 Page::Workspace => format!("workspace-{}-{}", self.work.skill, self.work.count),
                 Page::Start => "start".into(),
                 Page::Home => "home".into(),
@@ -1305,7 +1103,7 @@ impl Render for Desktop {
                     .when(split, |b| b.w(px(352.)))
                     .when(!split, |b| b.flex_1().min_w_0().w_full())
                     .overflow_y_scroll()
-                    .bg(rgb(0x14191f))
+                    .bg(rgb(Tone::Rail))
                     .border_l_1()
                     .border_color(rgb(EDGE))
                     .child(detail.flex_shrink_0()),
@@ -1315,7 +1113,14 @@ impl Render for Desktop {
         if self.page != Page::Assistants
             && let Some(s) = &self.message
         {
-            main = main.child(label(s, 13., MINT).bg(rgb(GREEN)).px_4().py_2())
+            main = main.child(
+                label(s, 13., INK)
+                    .bg(rgb(Tone::Raised))
+                    .border_b_1()
+                    .border_color(rgb(EDGE))
+                    .px_4()
+                    .py_2(),
+            )
         }
         main = main.child(body);
         self.finish_answer_frame();
@@ -1336,28 +1141,22 @@ impl Render for Desktop {
 
         div()
             .id("formation")
+            .relative()
             .role(Role::Application)
             .aria_label("Formation by Alina")
             .flex()
             .size_full()
             .bg(rgb(BG))
-            .font_family("Noto Sans")
+            .font_family(theme::sans())
             .text_color(rgb(INK))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
-            .when(sidebar, |d| {
-                d.child(
-                    col()
-                        .id("navigation")
-                        .h_full()
-                        .flex_shrink_0()
-                        .overflow_y_scroll()
-                        .child(self.sidebar(cx).min_h(px(690.))),
-                )
-            })
+            .when(sidebar, |d| d.child(self.sidebar(window, cx)))
+            .when(rail, |d| d.child(self.rail(cx)))
             .when(!sidebar || !compact, |d| d.child(main))
             .when(sidebar && compact, |d| {
                 d.child(self.button(cx, "dismiss", "Close", false, Sidebar))
             })
+            .when(self.jumping(), |d| d.child(self.palette_view(cx)))
     }
 }

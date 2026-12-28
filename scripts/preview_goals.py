@@ -91,6 +91,10 @@ def demo(package, folder, measured, feedback=False, controls=False, microphone=F
         env["VK_DRIVER_FILES"] = str(driver)
     if os.environ.get("FONTCONFIG_FILE") == "/etc/fonts/fonts.conf":
         env["FONTCONFIG_FILE"] = "/etc/fonts/fonts.conf"
+    # A window check reads the demo over its own private session bus.
+    if os.environ.get("FORMATION_TEST_ATSPI") == "1":
+        for name in ("DBUS_SESSION_BUS_ADDRESS", "FORMATION_TEST_ATSPI"):
+            env[name] = os.environ[name]
 
     def offline(executable, *args, **kw):
         return subprocess.run(

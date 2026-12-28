@@ -6,10 +6,12 @@ from pathlib import Path
 from time import sleep
 
 import check_native
-from bench import ROOT, display, process
+from accessible import display
+from bench import ROOT, process
 from check_local_ui import OUT
 from check_native import Walkthrough
 from check_preferences_ui import preview
+from check_scores_ui import score_bar
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
@@ -24,7 +26,7 @@ if __name__ == "__main__":
         with process(launch, dict(env, HOME=tmp, TMPDIR=tmp), log) as proc:
             p = Walkthrough(env, "gpui", proc)
             p.until(
-                lambda: bytes.fromhex("80e0c7") in p.pixels("374,18 243x25"),
+                lambda: p.shows("Live compare") and p.shows("Demo ·"),
                 "active demo project",
                 20,
             )
@@ -32,12 +34,12 @@ if __name__ == "__main__":
             p.shortcut("p")
             sleep(0.7)
             p.capture("demo-performance")
-            assert bytes.fromhex("94bcff") in p.pixels("546,290 285x210")
+            assert score_bar(p, "Codex codex-example")
             p.press("Escape")
             sleep(0.45)
             preview(p, "Implement an iterator in Rust.")
             p.capture("demo-route")
-            assert bytes.fromhex("80e0c7") in p.pixels("250,460 540x170")
+            assert any(e.role == "panel" and e.name.startswith("Code task. ") for e in p.elements())
             p.call("swaymsg", "kill")
             assert proc.wait(timeout=7) == 0
         assert not list(Path(tmp).rglob("chats.sqlite3")), os.listdir(tmp)

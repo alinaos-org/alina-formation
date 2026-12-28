@@ -1,13 +1,14 @@
 //! Packages a project uses from outside its repository. A check has no
-//! network and sees only store paths, so they are copied from what this
-//! computer already has into its Nix store. Nothing is downloaded, and no
-//! project code runs while they are gathered. The owner asks for this step
+//! network and sees only named folders, so they are copied from what this
+//! computer already has into its Nix store, or into Formation's own folder
+//! when there is no Nix. Nothing is downloaded, and no project code runs while
+//! they are gathered. The owner asks for this step
 //! and reviews the grant it leads to.
 use super::{
     gitbox::{self, Call, SOURCE},
-    runner, shared, space,
+    runner, shared, space, system,
 };
-use crate::{Result, bench::*, protocol::nonce};
+use crate::{Result, bench::*, protocol::nonce, tools::tools};
 use std::{
     collections::BTreeMap,
     env, fs,
@@ -89,8 +90,12 @@ impl Stage {
     /// Add a gathered folder to the store and hold it there for this project.
     fn store(&mut self, name: &str) -> Result<String> {
         const FAILED: &str = "Nix could not add the outside packages to its store.";
-        let nix = runner::nix_store()?;
         let from = self.dir.join("out").join(name);
+        let Ok(nix) = runner::nix_store() else {
+            let path = system::keep(&from, &self.links, self.project, name)?;
+            self.kept.extend(path.rsplit('/').next().map(str::to_owned));
+            return Ok(path);
+        };
         let run = |args: &[&std::ffi::OsStr]| -> Result<String> {
             let child = Command::new(nix)
                 .env_clear()
@@ -121,12 +126,20 @@ impl Stage {
         Ok(path)
     }
 
-    /// Let go of packages an earlier grant used and this one does not.
-    pub(super) fn settle(&self) {
+    /// Let go of packages an earlier grant used and this one does not. Those
+    /// the saved grant names stay until its owner saves another.
+    pub(super) fn settle(&self, saved: &[String]) {
         let prefix = format!("{}-", self.project);
+        let own = format!("formation-{prefix}");
         for entry in fs::read_dir(&self.links).into_iter().flatten().flatten() {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
+            if name.starts_with(&own)
+                && !self.kept.iter().any(|k| k == name)
+                && !saved.iter().any(|r| r.ends_with(&format!("/{name}")))
+            {
+                let _ = runner::wipe(&entry.path());
+            }
             if name.starts_with(&prefix)
                 && !self.kept.iter().any(|k| k == name)
                 && entry.path().is_symlink()
@@ -200,7 +213,7 @@ impl Stage {
     /// downloaded crates and this stage's copy of the commit.
     fn cargo(&self, roots: &[String], path: &[String], write: bool) -> Result<Command> {
         let cache = under("CARGO_HOME", ".cargo")?;
-        let bwrap = option_env!("FORMATION_REPO_BWRAP").ok_or(gitbox::UNAVAILABLE)?;
+        let bwrap = &tools().ok_or(gitbox::UNAVAILABLE)?.bwrap;
         let out = self.dir.join("out/crates");
         let _ = runner::wipe(&out);
         private(&out)?;
@@ -225,8 +238,9 @@ impl Stage {
             "--dir",
             "/tmp/cargo/git/checkouts",
         ]);
-        for root in roots {
-            cmd.args(["--ro-bind", root, root]);
+        cmd.args(system::mounts(roots));
+        for (path, _) in system::settings(roots) {
+            cmd.args(["--ro-bind", path, path]);
         }
         for part in ["registry/cache", "registry/index", "git/db"] {
             let from = cache.join(part);
@@ -554,7 +568,7 @@ fn shell(document: &serde_json::Value) -> Option<Shell> {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Site {
     pub packages: PathBuf,
-    /// Its interpreter's folder, when that is in the store.
+    /// Its interpreter's folder, when a check can use it.
     pub home: Option<PathBuf>,
     /// Such as `python3.13`.
     pub version: String,
@@ -613,7 +627,12 @@ pub(super) fn site(root: &Path, folder: &Path) -> Option<Site> {
                         .trim(),
                 ))
             })
-            .filter(|p| p.starts_with("/nix/store") && p.join("python3").exists());
+            .and_then(|p| {
+                if p.starts_with("/nix/store") {
+                    return p.join("python3").exists().then_some(p);
+                }
+                Some(system::locate(&p, "python3")?.parent()?.to_path_buf())
+            });
         Some(Site {
             own: editable(&packages, root),
             packages,

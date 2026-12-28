@@ -8,7 +8,7 @@ use super::{
     runner::wipe,
     weave,
 };
-use crate::{Result, Store, bench::*, protocol::nonce, snapshot};
+use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::{
     fs::{self, File},
@@ -37,7 +37,7 @@ impl std::fmt::Display for Unfit {
 impl std::error::Error for Unfit {}
 
 pub(super) fn home() -> Result<PathBuf> {
-    let path = Store::private_root()?.join("workbench");
+    let path = super::base()?.join("workbench");
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -786,6 +786,83 @@ pub(super) fn join(
     Ok(next)
 }
 
+/// The most one copy may send to or take from another computer at a time.
+pub(super) const MAX_PACK: usize = 256 * 1024 * 1024;
+
+/// Which of these commits a copy holds. None when the copy cannot be read.
+pub(super) fn holds(dir: &Path, commits: &[String]) -> Vec<String> {
+    let mut asked = String::new();
+    for c in commits.iter().filter(|c| hex(c, &[40, 64])) {
+        asked.push_str(&format!("{c}^{{commit}}\n"));
+    }
+    if asked.is_empty() || !dir.join("git/HEAD").exists() {
+        return vec![];
+    }
+    let out = Call::new(&["cat-file", "--batch-check"])
+        .space(dir)
+        .env(COPY)
+        .input(asked.as_bytes())
+        .limit(4 * 1024 * 1024)
+        .run()
+        .unwrap_or_default();
+    String::from_utf8_lossy(&out)
+        .lines()
+        .filter_map(|l| l.split_once(" commit "))
+        .map(|(c, _)| c.to_owned())
+        .filter(|c| commits.contains(c))
+        .collect()
+}
+
+/// Everything these commits need beyond the ones the other side has.
+pub(super) fn bundle(dir: &Path, want: &[String], have: &[String]) -> Result<Vec<u8>> {
+    let mut list = String::new();
+    for c in want {
+        list.push_str(&format!("{}\n", commit(c)?));
+    }
+    for c in have {
+        list.push_str(&format!("^{}\n", commit(c)?));
+    }
+    Call::new(&["pack-objects", "--stdout", "--revs", "-q"])
+        .space(dir)
+        .env(COPY)
+        .input(list.as_bytes())
+        .limit(MAX_PACK)
+        .seconds(300)
+        .run()
+        .map_err(|_| "This copy is larger than 256 MiB, or could not be read.".into())
+}
+
+/// Take commits from another computer into a copy, which is made if it is not
+/// there. Git checks each object against its own name. The copy then stands
+/// at `head`. The caller holds the lock.
+pub(super) fn receive(dir: &Path, head: &str, pack: &[u8]) -> Result<()> {
+    for part in ["git", "tree", "cache"] {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir.join(part))?;
+    }
+    if !dir.join("git/HEAD").exists() {
+        Call::new(&["init", "-q", "--template="])
+            .space(dir)
+            .env(COPY)
+            .run()?;
+    }
+    if !pack.is_empty() {
+        Call::new(&["index-pack", "--stdin", "--strict"])
+            .space(dir)
+            .env(COPY)
+            .input(pack)
+            .seconds(300)
+            .run()
+            .map_err(|_| "What arrived is not a whole set of files.")?;
+    }
+    if holds(dir, &[head.to_owned()]).is_empty() {
+        return Err("The files of that checkpoint did not arrive.".into());
+    }
+    restore(dir, head)
+}
+
 /// One change in a row of them, between two checkpoints.
 pub(super) struct Step {
     pub number: u32,
@@ -1159,6 +1236,94 @@ pub(super) fn deliver(
     Ok(made)
 }
 
+/// Remove a delivered branch while it still points at `commit`. False when it
+/// is already gone.
+pub(super) fn undeliver(db: &Connection, id: &str, branch: &str, commit: &str) -> Result<bool> {
+    let space = load(db, id)?;
+    let root: String = db.query_row(
+        "SELECT root FROM links WHERE project=?",
+        [space.project],
+        |r| r.get(0),
+    )?;
+    let root = PathBuf::from(root);
+    let name = format!("refs/heads/{branch}");
+    let read = || -> Result<Option<String>> {
+        let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &name])
+            .source(&root)
+            .env(SOURCE)
+            .status()?;
+        Ok(there.then(|| String::from_utf8_lossy(&at).trim().to_owned()))
+    };
+    match read()? {
+        // An unreadable repository must not look like a missing branch.
+        None => {
+            Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
+                .source(&root)
+                .env(SOURCE)
+                .run()
+                .map_err(|_| "The linked repository could not be read.")?;
+            return Ok(false);
+        }
+        Some(at) if at != commit => {
+            return Err("That branch has moved since Formation made it, so it was left alone. Remove it yourself if you no longer want it.".into());
+        }
+        Some(_) => {}
+    }
+    if in_use(&root.join(".git"), &name)? {
+        return Err(
+            "A worktree is on that branch. Switch it to another branch first. Nothing was removed."
+                .into(),
+        );
+    }
+    // Git compares the old commit as it removes the branch, so one that moves
+    // in between is refused and never lost.
+    Call::new(&["update-ref", "--no-deref", "-d", &name, commit])
+        .source(&root)
+        .adding()
+        .env(SOURCE)
+        .run()
+        .map_err(|_| "Git did not remove that branch. It may have moved or been packed. Nothing was removed. You can use git branch -D.")?;
+    if read()?.is_some() {
+        return Err("The branch is still there. Look at it before you use it.".into());
+    }
+    Ok(true)
+}
+
+/// Whether the checkout or one of its worktrees is on a branch, or is in the
+/// middle of rebasing it.
+fn in_use(git: &Path, name: &str) -> Result<bool> {
+    let mut places = vec![git.to_path_buf()];
+    match std::fs::read_dir(git.join("worktrees")) {
+        Ok(all) => {
+            for entry in all {
+                places.push(entry?.path());
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
+    for place in places {
+        for file in ["HEAD", "rebase-merge/head-name", "rebase-apply/head-name"] {
+            match std::fs::read(place.join(file)) {
+                Ok(text) => {
+                    let text = String::from_utf8_lossy(&text);
+                    let text = text.trim();
+                    if text.strip_prefix("ref:").map_or(text, str::trim) == name {
+                        return Ok(true);
+                    }
+                }
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                    ) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+    }
+    Ok(false)
+}
+
 pub(super) fn files(db: &Connection, id: &str, folder: String, page: u32) -> Result<View> {
     valid_folder(&folder)?;
     let dir = dir(id)?;
@@ -1291,6 +1456,7 @@ pub(super) fn close(db: &mut Connection, id: &str, confirmed: bool) -> Result<()
     load(db, id)?;
     {
         let _writer = lock(&dir)?;
+        super::remote::outdated(db, id)?;
         db.execute("DELETE FROM spaces WHERE id=?", [id])?;
     }
     wipe(&dir)?;

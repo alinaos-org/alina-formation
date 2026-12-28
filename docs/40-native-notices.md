@@ -2,17 +2,21 @@
 
 **Linux preview · 2026-12-23 · Packaging evidence only**
 
-Keep the preview private. The [original inventory](../scripts/native_notices.py) covers both Cargo dependency trees, including test tools and other targets. It records 648 crate versions. A top-level filename matched for 596. For the remaining 52, the package now includes the following additional evidence.
+Keep the preview private. The [original inventory](../scripts/native_notices.py) covers both Cargo dependency trees, including test tools and other targets. It records 693 crate versions. A top-level filename matched for 638. For the remaining 55, the package now includes the following additional evidence.
 
 | Evidence | Versions | What the check establishes |
 |---|---:|---|
-| Upstream file | 47 | A file from the commit identified by the package, including upstream license guidance that may itself refer to other documents |
+| Upstream file | 50 | A file from the commit identified by the package, including upstream license guidance that may itself refer to other documents |
 | Source header | 4 | The corresponding release archive includes a license or copyright header |
 | Manifest declaration alone | 1 | The package declares a license. A standalone notice remains unresolved. |
 
 Build `nix build .#notices --offline -o result-notices` or inspect `result/share/doc/formation/third-party` after building the desktop. Keep `licenses.csv` unchanged so actual release-archive coverage is visible. `supplemental.csv` indexes each extra file under `notices/<crate>-<version>` and identifies the outstanding declaration. It is also included with the [source bundle](27-foundation.md#source-and-license-review).
 
 The [index](../desktop/gpui/notices/index.csv) maps exact versions to sources and SHA-256 digests. The [20 distinct texts](../desktop/gpui/notices/upstream.txt) preserve the upstream bytes. The build checks the review index, matches each upstream revision to the vendored package's version-control metadata, checks file digests, and rejects missing or extra coverage. The build uses the current location of the transferred gl-rs repository. The [packaged check](../scripts/check_native_notices.py) compares installed bytes and exercises alteration and truncation. No fetching occurs during this check.
+
+**2026-12-27.** Tests that open the window without a display added 45 crate versions. All declare MIT, Apache 2.0 or both. They are not linked into the program. They are in the source bundle, so they are counted here. Three had no notice in their release. Their files come from the commits their releases name, and both texts were already among the 20.
+
+**Fonts, 2026-12-27.** The desktop includes five font files. Formation Sans is a subset of [Inter](https://github.com/rsms/inter) made by [`build.py`](../desktop/gpui/fonts/build.py) and renamed. Code uses [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono). Both are under the SIL Open Font License 1.1. Their licences are in the [fonts folder](../desktop/gpui/fonts) and in `share/doc/formation/fonts` of the package. The interface icons were drawn for Formation and share its licence.
 
 ## Evidence still needed
 
@@ -28,6 +32,9 @@ Accessed 2026-12-23. Each link identifies the exact file and commit. The package
 |---|---|
 | accesskit 0.24.1 | [LICENSE-APACHE](https://github.com/AccessKit/accesskit/blob/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-APACHE) · [LICENSE-MIT](https://github.com/AccessKit/accesskit/blob/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE-MIT) |
 | accesskit\_atspi\_common 0.19.1, accesskit\_consumer 0.38.0, accesskit\_macos 0.26.3, accesskit\_unix 0.22.1, accesskit\_windows 0.34.0 | [LICENSE-APACHE](https://github.com/AccessKit/accesskit/blob/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE) · [LICENSE-MIT](https://github.com/AccessKit/accesskit/blob/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-MIT) |
+| anes 0.1.6 | [LICENSE-APACHE](https://github.com/zrzka/anes-rs/blob/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-APACHE) · [LICENSE-MIT](https://github.com/zrzka/anes-rs/blob/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-MIT), accessed 2026-12-27 |
+| perf-event-open-sys2 5.0.6 | [LICENSE-APACHE](https://github.com/Phantomical/perf-event/blob/6e5e01cfec051b6ed683376bbd27be2198c4fca0/LICENSE-APACHE) · [LICENSE-MIT](https://github.com/Phantomical/perf-event/blob/6e5e01cfec051b6ed683376bbd27be2198c4fca0/LICENSE-MIT), accessed 2026-12-27 |
+| perf-event2 0.7.4 | [LICENSE-APACHE](https://github.com/Phantomical/perf-event/blob/aa2a46d2929f6b063dfb6be71881977dd79dc83f/LICENSE-APACHE) · [LICENSE-MIT](https://github.com/Phantomical/perf-event/blob/aa2a46d2929f6b063dfb6be71881977dd79dc83f/LICENSE-MIT), accessed 2026-12-27 |
 | block2 0.5.1, objc-sys 0.3.5 | [LICENSE.txt](https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt) |
 | block2 0.6.2 | [LICENSE.md](https://github.com/madsmtm/objc2/blob/b4167b582b2f75f9a1be75495c41b765344fd03c/LICENSE.md) |
 | dispatch2 0.3.1 | [LICENSE.md](https://github.com/madsmtm/objc2/blob/8852b424193ca41602281b3d7540d7c8ed51e49a/LICENSE.md) |

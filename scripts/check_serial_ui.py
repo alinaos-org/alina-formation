@@ -23,10 +23,10 @@ def exercise(home, log, server):
             ]
 
     with desktop(home, log) as p:
-        p.click(590, 235)
+        p.tap("Compare two")
         sleep(0.55)
-        p.click(485, 322)
-        p.click(485, 378)
+        p.tap("example:latest")
+        p.tap("other:latest")
         p.shortcut("e")
         p.type_text("Draft a release checklist for a small desktop application.")
         p.capture("serial-selected")
@@ -59,7 +59,7 @@ def exercise(home, log, server):
             8,
         )
         sleep(0.4)
-        p.click(1252, 925)
+        p.tap("Cancel queued B")
         p.until(
             lambda: phases()[-2:] == ["started", "unsent"],
             "cancel only the queued lane",

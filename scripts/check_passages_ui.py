@@ -11,6 +11,7 @@ from threading import Event, Thread
 from time import sleep
 
 import check_native
+from accessible import ground
 from check_local import SECOND, Fixture
 from check_local_ui import OUT, desktop, states
 
@@ -70,30 +71,42 @@ class Chunks(Fixture):
             write("\n## Summary\n\n```rust\nlet ready = true;\n```\n", True)
 
 
+def highlighted(p, answer, near, far):
+    """Whether the first line of an answer has a selection that ends before `far`."""
+    x, y = p.under(p.find(answer))
+    marked, plain = (ground(p.pixels(f"{x + at - 40},{y - 6} 40x12")) for at in (near, far))
+    return max(abs(a - b) for a, b in zip(marked, plain, strict=True)) > 30
+
+
 def exercise(home, log, s):
     path = home / "profile/DATA/formation/chats.sqlite3"
     with desktop(home, log) as p:
 
-        def grip():
-            line = p.pixels("740,237 196x1")
-            return 740 + line.index(bytes.fromhex("596775")) // 3 + 1
+        first = "Resize columns 1 and 2"
 
-        p.click(590, 235)
-        p.click(485, 322)
-        p.click(485, 378)
+        def grip():
+            return p.point(p.find(first))[0]
+
+        p.tap("Compare two")
+        p.tap("example:latest")
+        p.tap("other:latest")
         p.type_text("Inspect the synthetic records in sequence.")
         p.press("Return")
         assert all(e.wait(6) for e in s.first)
         sleep(0.7)
         p.capture("passages-start")
         original = grip()
-        assert abs(original - 836) <= 1, original
+        a, b = p.find("Latest answer A"), p.find("Latest answer B")
+        assert abs(a.w - b.w) <= 2, "the columns must start with equal widths"
+        assert abs(2 * original - (a.x + b.x + b.w)) <= 2, original
+        assert p.ink(p.region(first), 40) > 60, "the grip must be visible"
         p.press("F6")
         p.press("Right")
         assert abs(grip() - original - 32) <= 1
         p.press("Home")
         assert grip() == original
-        p.call("formation-test-pointer", "local-resize")
+        x, y = p.point(p.find(first))
+        p.drag(x, y, x + 51, y)
         p.capture("passages-resize")
         assert abs(grip() - original - 51) <= 1
         p.press("Home")
@@ -116,7 +129,8 @@ def exercise(home, log, s):
         print(
             "F7, reverse traversal, exact copy and grapheme selection passed on two active streams."
         )
-        p.call("formation-test-pointer", "local-select")
+        x, y = p.under(p.find("Latest answer A"))
+        p.drag(x, y, x + 85, y)
         p.capture("passages-drag")
         sample = copied(p)
         assert START[0].startswith(sample) and 5 <= len(sample) <= 16, repr(sample)
@@ -125,7 +139,7 @@ def exercise(home, log, s):
         sleep(0.6)
         p.capture("passages-extended")
         assert copied(p) == sample
-        assert bytes.fromhex("315a63") in p.pixels("289,310 138x30")
+        assert highlighted(p, "Latest answer A", 70, 190)
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "580x940")
         sleep(0.6)
         p.capture("passages-narrow")
@@ -137,7 +151,7 @@ def exercise(home, log, s):
         p.shortcut("a")
         text = copied(p)
         assert text.startswith(START[1]) and "Row 36." in text and START[0] not in text
-        assert bytes.fromhex("315a63") in p.pixels("24,172 524x624")
+        assert highlighted(p, "Latest answer B", 100, 420)
         s.finish.set()
         p.until(lambda: states(path) == ["complete"] * 2, "two complete answers")
         sleep(0.6)
@@ -160,13 +174,13 @@ def read_while_streaming(home, log, s, pair=True):
     path = home / "profile/DATA/formation/chats.sqlite3"
     with desktop(home, log) as p:
         if pair:
-            p.click(590, 235)
-            p.click(485, 322)
-            p.click(485, 378)
+            p.tap("Compare two")
+            p.tap("example:latest")
+            p.tap("other:latest")
         else:
             p.shortcut("r")
             sleep(0.5)
-            p.click(510, 322)
+            p.tap("example:latest")
         p.type_text("Read a long reply using the keyboard.")
         p.press("Return")
         lane = int(pair)
@@ -176,19 +190,25 @@ def read_while_streaming(home, log, s, pair=True):
         sleep(0.4)
         p.shortcut("F7", "shift")
         sleep(0.6)
-        focused = bytes.fromhex("365566")
-        area = "14,128 544x684"
-        assert focused in p.pixels(area), "F7 must reveal the reader"
+        reader = "Latest answer " + "AB"[lane]
+
+        def reading():
+            """The focused answer is on the page, above the footer, and marked."""
+            e = p.find(reader)
+            foot = p.find("Stop all") or p.find("Write a local message")
+            return "focused" in e.states and e.y + e.h < foot.y and p.filled(e)
+
+        assert reading(), "F7 must reveal the reader"
         s.middle.set()
         assert all(e.wait(6) for e in s.reached[: lane + 1])
         sleep(0.6)
         p.capture("passages-anchor-" + str(lane))
-        assert focused in p.pixels(area), "new deltas pushed the reader away"
+        assert reading(), "new deltas pushed the reader away"
         s.finish.set()
         p.until(lambda: states(path) == ["complete"] * (lane + 1), "stream settlement")
         sleep(0.7)
         p.capture("passages-stop-" + str(lane))
-        assert focused in p.pixels(area), "ending the worker moved focus"
+        assert reading(), "ending the worker moved focus"
         p.shortcut("a")
         answer = copied(p)
         assert answer.startswith(START[lane]) and "Row 36." in answer

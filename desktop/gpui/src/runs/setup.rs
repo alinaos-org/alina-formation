@@ -568,6 +568,15 @@ impl Panel {
         }
         const READS: &str =
             "Formation reads the folder's last commit. It writes there only when you add a branch.";
+        let goal = self.goal.read(cx).value().trim();
+        if self.projects.is_empty() && !goal.is_empty() {
+            let kept = format!("Your words are kept for the next step: {goal}");
+            body = body.child(spoken(
+                div().child(label(&kept, 14., INK)),
+                "runs-link-kept",
+                kept.clone(),
+            ));
+        }
         body = body
             .child(picker)
             .child(spoken(
@@ -581,7 +590,7 @@ impl Panel {
                     .flex_wrap()
                     .gap_2()
                     .child(
-                        button(
+                        primary(
                             cx,
                             "link",
                             match target {
@@ -589,7 +598,6 @@ impl Panel {
                                 None => "Link this folder   Ctrl Shift L".into(),
                             },
                             Tap::Link,
-                            true,
                         )
                         .aria_keyshortcuts("Control+Shift+L"),
                     )
@@ -611,12 +619,11 @@ impl Panel {
         if grant.more {
             body = body.child(
                 row().child(
-                    button(
+                    primary(
                         cx,
                         "packages",
                         "Copy what it needs   Ctrl Shift K",
                         Tap::Packages,
-                        true,
                     )
                     .aria_keyshortcuts("Control+Shift+K"),
                 ),
@@ -696,7 +703,7 @@ impl Panel {
                 );
             }
             // What else the grant opens to those commands.
-            let mut also = format!("They can read {} store paths.", runner.roots.len());
+            let mut also = runner.reads();
             if !runner.files.is_empty() {
                 also.push_str(&format!(
                     " They can also read these files: {}.",
@@ -711,7 +718,7 @@ impl Panel {
             if grant.previous.is_some() && !grant.sent {
                 body = body.child(
                     row().child(
-                        button(
+                        primary(
                             cx,
                             "grant",
                             format!(
@@ -723,7 +730,6 @@ impl Panel {
                                 }
                             ),
                             Tap::Grant,
-                            true,
                         )
                         .aria_keyshortcuts("Control+Shift+U"),
                     ),
@@ -758,19 +764,20 @@ impl Panel {
         let team = self.setup.team;
         row()
             .flex_wrap()
-            .gap_2()
+            .gap_1()
+            // The words line up with the text above them.
+            .ml(gpui::rems(-0.625))
             .child(
-                button(
+                quiet(
                     cx,
                     "answers",
                     format!("Answers: {}   Ctrl M", team.answers().label()),
                     Tap::Answers,
-                    false,
                 )
                 .aria_keyshortcuts("Control+M"),
             )
             .child(
-                button(
+                quiet(
                     cx,
                     "reviews",
                     format!(
@@ -779,7 +786,6 @@ impl Panel {
                             .map_or_else(|| "wait for me".into(), |r| r.label())
                     ),
                     Tap::Reviews,
-                    false,
                 )
                 .aria_keyshortcuts("Control+Shift+M"),
             )

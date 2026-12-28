@@ -5,8 +5,10 @@ import tempfile
 from pathlib import Path
 from time import sleep
 
-from bench import HOSTS, ROOT, Probe, display, host_env, process, snapshot
-from check_startup import seed
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process, snapshot
+from check_native import Walkthrough
+from check_startup import TITLE, landmark, seed
 
 
 def cycle(home, env, log):
@@ -17,15 +19,10 @@ def cycle(home, env, log):
         process(["formation-test-pointer"], env, log),
         process([*HOSTS["gpui"], "--local"], app, log) as proc,
     ):
-        p = Probe(env, "gpui", proc)
-
-        def mint(region):
-            return p.pixels(region).count(bytes.fromhex("80e0c7")) > 600
-
-        def library():
-            return mint("1030,210 185x48")
-
-        p.until(library, "library")
+        p = Walkthrough(app, "gpui", proc)
+        library = landmark(p, "Rename")
+        x, y = p.point(p.find(TITLE))
+        chat = None
         for n in range(101):
             if n % 10 == 0:
                 sleep(0.15)
@@ -37,14 +34,15 @@ def cycle(home, env, log):
             subprocess.run(
                 [
                     "swaymsg",
-                    "seat seat0 cursor set 510 414; seat seat0 cursor press button1; seat seat0 cursor release button1",
+                    f"seat seat0 cursor set {x} {y}; seat seat0 cursor press button1; seat seat0 cursor release button1",
                 ],
                 env=env,
                 check=True,
                 stdout=log,
                 timeout=2,
             )
-            p.until(lambda: mint("1200,888 88x48"), "open chat")
+            chat = chat or landmark(p, "Send")
+            p.until(chat, "open chat")
             subprocess.run(
                 ["wtype", "-M", "ctrl", "-k", "n", "-m", "ctrl"],
                 env=env,

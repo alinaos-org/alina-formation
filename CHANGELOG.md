@@ -1,0 +1,32 @@
+# Release notes
+
+Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change a file format or an option, and its notes say so.
+
+## 0.1.0 · not yet published
+
+The first release. A developer preview for 64-bit x86 Linux with a Wayland session.
+
+**What it does**
+
+* **Improves your projects.** Give it a Git repository and one improvement in plain words. A model writes the change, another reviews it, and the checks you allowed run in a sandbox with no network. A verified change goes on a new branch. Nothing is pushed.
+* **Finds work itself** when you ask, one approved improvement at a time, and can go through a queue overnight.
+* **Compares models.** Ask Ollama, Claude Code, Codex and Gemini the same question side by side, and keep the decision with its evidence.
+* **Looks the way you like.** 22 light and dark themes, your own colours, text from 90 to 175%, fonts and spacing.
+* **Works in a terminal.** `formation` sets up a repository, improves it, delivers the change to a branch and undoes it.
+* **Works without a screen.** Every step has a headless form, and a private voice or glasses session can read, stop and resume runs.
+* **Can use another Linux computer of yours** over SSH, for a project's checks or a whole run. For now you set this up with [JSON requests](docs/49-development-workbench.md#run-on-another-computer).
+* **Keeps your library on your computer.** There is no Formation account and no telemetry.
+
+**How to get it**
+
+* A download for ordinary Linux with glibc 2.35 or newer.
+* A Nix package, with NixOS and Home Manager modules.
+
+**Known limits**
+
+* The window needs Wayland and a Vulkan driver. X11, macOS and Windows are not supported.
+* Checks need unprivileged user namespaces and a systemd user session. Ubuntu 24.04 and later need the system-wide install for this.
+* Checks use the tools in `/usr`, or from rustup, nvm, uv, pyenv or Nix. A system update can change them. Programs in `/opt` or from a snap are not found.
+* Offline dictation is only in the Nix `voice` package.
+* Running on another computer has no control in the window and no `formation` command yet. It was tested against an SSH server on the same computer, not between two.
+* Physical glasses have not been tested.

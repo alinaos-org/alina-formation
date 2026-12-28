@@ -1,10 +1,10 @@
 # 093 · What real projects need
 
-**Date:** 2026-12-27 · **Status:** implemented in Linux preview
+**Date:** 2026-12-28 · **Status:** implemented in Linux preview
 
 ## Context
 
-Formation had been tried on five unfamiliar libraries, all small or of one kind. More were taken from what this computer already had and tried without a model: Formation suggests the checks, brings in the outside packages and runs every check on the untouched code. [The table](../49-development-workbench.md#more-real-projects) says what worked and what did not. This record covers what had to change.
+Formation had been tried on a few unfamiliar libraries, most of them small. More were taken from what this computer already had and tried without a model: Formation suggests the checks, brings in the outside packages and runs every check on the untouched code. [The table](../49-development-workbench.md#more-real-projects) says what worked and what did not. This record covers what had to change.
 
 ## Decision
 
@@ -31,7 +31,8 @@ Formation had been tried on five unfamiliar libraries, all small or of one kind.
 
 ## Consequences
 
-* An owner has to enter a project's Nix shell once before Formation can use it. The message says so.
+* An owner has to enter a project's Nix shell once before Formation can use it. The message says so. A Nix cleanup can remove the shell again, and then the same message returns. It happened once in these trials.
+* A project whose build writes part of its source, or whose published copy lacks test data, still cannot be tested.
 * A check can run `git`, but the private copy has no `.git` folder. Tests that ask Git about the project itself still fail.
 * A test that reads the package's real version sees 0.0.0 when Formation wrote the file.
 * Only one CMake project fits in a grant, the one at the top.

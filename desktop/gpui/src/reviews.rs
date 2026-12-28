@@ -831,8 +831,8 @@ impl Desktop {
         let l = &self.local;
         let review = &l.review;
         let action = |a| Chat(LocalAction::Review(a));
-        let button = |id: &str, name: &str, a| self.button(cx, id, name, false, action(a));
-        let mut bar = row().flex_wrap().p_3().child(self.button(
+        let button = |id: &str, name: &str, a| self.quiet(cx, id, name, action(a));
+        let mut bar = row().flex_wrap().px_3().py_1().child(self.quiet(
             cx,
             "close-review",
             if matches!(&review.screen,Screen::Scores(s) if s.details_open()) {
@@ -852,7 +852,6 @@ impl Desktop {
             } else {
                 "‹   Saved chats"
             },
-            false,
             Chat(LocalAction::Cancel),
         ));
         let mut body = col()
@@ -874,17 +873,11 @@ impl Desktop {
         match &review.screen {
             Screen::Chat => unreachable!(),
             Screen::Report(export) => {
-                bar = bar
-                    .child(heading("Evidence report", 15.))
-                    .child(spacer())
-                    .child(tag(l.project_name(), MINT));
+                bar = bar.child(heading("Evidence report", 15.)).child(spacer());
                 body = body.child(self.report_body(export, window, cx));
             }
             Screen::Cleanup(cleanup) => {
-                bar = bar
-                    .child(heading("Manage history", 15.))
-                    .child(spacer())
-                    .child(tag(l.project_name(), MINT));
+                bar = bar.child(heading("Manage history", 15.)).child(spacer());
                 body = self.cleanup_body(cleanup, body, window, cx);
             }
             Screen::Scores(dashboard) => {
@@ -920,10 +913,7 @@ impl Desktop {
                         if dashboard.replaying() { A::ReplayHistory } else {
                             A::Scores(dashboard.report.task, dashboard.report.period)
                         },
-                    ))
-                    .when(window.viewport_size().width >= px(730.), |b| {
-                        b.child(tag(l.project_name(), MINT))
-                    });
+                    ));
                 body = self.score_body(dashboard, body, window, cx);
             }
             Screen::Synthesis(picker) => {
@@ -958,7 +948,7 @@ impl Desktop {
                         } else {
                             "Subscription only"
                         },
-                        MINT,
+                        ACCENT,
                     ));
                 body = self.synthesis_body(picker, body, window, cx);
             }
@@ -973,7 +963,7 @@ impl Desktop {
                             A::Synthesis(Step::Open),
                         ))
                     })
-                    .child(tag("Local only", MINT))
+                    .child(tag("Local only", MUTED))
                     .child(self.primary(
                         cx,
                         "save-notes",
@@ -994,15 +984,11 @@ impl Desktop {
                              "Auto route. Check selected candidates without sending the question."
                          })))
                     })
-                    .child(spacer())
-                    .child(tag(l.project_name(), MINT));
+                    .child(spacer());
                 body = self.ask_body(a, body, window, cx);
             }
             Screen::Choose(s) => {
-                bar = bar
-                    .child(heading("Compare three", 15.))
-                    .child(spacer())
-                    .child(tag(l.project_name(), MINT));
+                bar = bar.child(heading("Compare three", 15.)).child(spacer());
                 body = self.choose_three(s, body, window, cx);
             }
             Screen::Limits(d) => {
@@ -1113,7 +1099,7 @@ impl Desktop {
                                                 l.route(t.lane).unwrap().name
                                             ),
                                             14.,
-                                            MINT,
+                                            ACCENT,
                                         ))
                                         .child(spacer())
                                         .child(button(
@@ -1137,11 +1123,11 @@ impl Desktop {
             }
             Screen::Read => {
                 let d = review.saved.as_ref().unwrap();
-                bar = bar.child(tag("Saved decision", MINT)).child(spacer());
+                bar = bar.child(tag("Saved decision", MUTED)).child(spacer());
                 if review.confirm {
                     bar = bar.child(
                         button("delete-record", "Confirm deletion", A::Confirm)
-                            .text_color(rgb(0xff9988)),
+                            .text_color(rgb(Tone::Bad)),
                     );
                 } else {
                     bar = bar
@@ -1157,7 +1143,7 @@ impl Desktop {
                     body = body.child(label(
                         format!("Approved synthesis  ·  {}", model.name),
                         14.,
-                        MINT,
+                        ACCENT,
                     ));
                 }
                 body = body
@@ -1233,7 +1219,7 @@ impl Desktop {
                                 .child(
                                     row()
                                         .flex_wrap()
-                                        .child(label(source, 14., MINT))
+                                        .child(label(source, 14., ACCENT))
                                         .child(spacer())
                                         .child(button(
                                             &format!("read-source-{}", c.turn),

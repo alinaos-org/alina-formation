@@ -8,6 +8,7 @@
 //! typed. The owner names the route for every start. A request goes to that
 //! route or nowhere, and nothing in this file can make a run verified.
 use super::{
+    choose::{self, Chooser},
     cycle::{self, Spent},
     parts,
 };
@@ -94,6 +95,13 @@ fn route(advisor: &Advisor) -> Result<Route<'_>> {
 
 /// Whether an advisor names a route this worker could use.
 pub(super) fn check(advisor: &Advisor) -> Result<()> {
+    if advisor.client == Client::Auto {
+        return if advisor.model.is_empty() {
+            Ok(())
+        } else {
+            Err("An automatic choice takes no model name.".into())
+        };
+    }
     route(advisor).map(|_| ())
 }
 
@@ -107,7 +115,7 @@ SHAPE
         .into(),
         Ask::Criteria { .. } => format!(
             "TASK
-Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. The statement is one plain line of at most 2000 characters. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
+Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. A test must run the code and look at the result. Never read or search a source file from a test: that passes whatever the code does. The statement is one plain line of at most 2000 characters. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
 SHAPE
 {{\"answer\":\"criteria\",\"criteria\":{{\"schema\":\"{CRITERIA_SCHEMA}\",\"statement\":\"one plain sentence\",\"expect\":[{{\"check\":\"name\",\"before\":\"fails\"}}],\"tests\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}],\"protect\":[]}}}}
 {EDITS}"
@@ -133,7 +141,7 @@ SHAPE
         ),
         Ask::Approve { .. } | Ask::Part { .. } => String::new(),
         Ask::Review { .. } => "TASK
-Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. `beside`, when present, lists checks outside the criteria that may be worse than before the change. `added` holds lines they printed only after it, and numbers in them were ignored. Judge from the patch whether it caused them, and say so in a finding. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
+Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. `beside`, when present, lists checks outside the criteria that may be worse than before the change. `added` holds lines they printed only after it, and numbers in them were ignored. Judge from the patch whether it caused them, and say so in a finding. `searching`, when present, names test files that search the code instead of running it. Their passing shows nothing about what the change does, so judge that from the patch alone, and reject a change you cannot judge that way. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
 SHAPE
 {\"answer\":\"review\",\"verdict\":\"accept\",\"findings\":[\"one plain sentence\"]}
 "
@@ -230,10 +238,10 @@ fn put(
     ask: &Ask,
     last: &str,
     stop: &AtomicBool,
-) -> cycle::Outcomes {
+) -> (cycle::Asked, Exchange, Option<u8>) {
     let (route, (brief, unseen)) = match route(advisor).and_then(|r| Ok((r, fit(ask, last)?))) {
         Ok(ready) => ready,
-        Err(e) => return (Err(e.to_string()), Exchange::default()),
+        Err(e) => return (Err(e.to_string()), Exchange::default(), None),
     };
     let (origin, model) = match route {
         Route::Subscription(origin, model) => (origin, model),
@@ -250,7 +258,8 @@ fn put(
                 unseen,
                 ..Exchange::default()
             };
-            return whole(settle(text, stop), exchange);
+            let (asked, exchange) = whole(settle(text, stop), exchange);
+            return (asked, exchange, None);
         }
     };
     let (text, receipt) = live::consult(origin, model, &brief, stop);
@@ -263,7 +272,8 @@ fn put(
         unseen,
         ..Exchange::default()
     };
-    whole(settle(text, stop), exchange)
+    let (asked, exchange) = whole(settle(text, stop), exchange);
+    (asked, exchange, receipt.allowance)
 }
 
 /// Note whether a whole reply came back. If one did, its cost is known, and
@@ -307,11 +317,15 @@ pub(super) fn run(
     rounds: u32,
     emit: &mut cycle::Emit,
 ) -> Result<RunView> {
-    route(advisor)?;
+    check(advisor)?;
     if let Some(reviewer) = reviewer {
-        route(reviewer)?;
+        check(reviewer)?;
     }
     let whole = cycle::view(db, id)?;
+    for fixed in &whole.policy.choosing.fixed {
+        check(&fixed.advisor)?;
+    }
+    let mut chooser = None::<Chooser>;
     let shift = whole.policy.shift.is_some();
     let most = if shift {
         MAX_SHIFT_CONSULTS
@@ -376,20 +390,64 @@ pub(super) fn run(
             None if round == 0 => advisor,
             None => break,
         };
+        // An automatic choice is made for this one request. The owner's open
+        // decisions and older requests are refused below as for anyone else.
+        let auto = who.client == Client::Auto
+            && view.step == step
+            && view.state == RunState::Waiting
+            && !view.simulated
+            && view.consults < view.policy.consults
+            && !matches!(
+                view.ask.as_deref(),
+                None | Some(Ask::Approve { .. } | Ask::Part { .. })
+            );
+        let (who, chosen) = if auto {
+            if chooser.is_none() {
+                chooser = Some(Chooser::new(db, project)?);
+            }
+            let picked = match &chooser {
+                Some(c) => c.pick(db, &view, reviewer)?,
+                None => break,
+            };
+            match picked {
+                Ok(picked) => picked,
+                Err(why) => {
+                    cycle::remark(db, &view.id, &why, emit)?;
+                    break;
+                }
+            }
+        } else {
+            (who.clone(), String::new())
+        };
         let asked = view.id;
+        let mut used = None;
         cycle::consult(
             db,
             &asked,
             step,
-            who,
-            &mut |ask, last, stop| put(who, project, ask, last, stop),
+            &who,
+            &chosen,
+            &mut |ask, last, stop| {
+                let (answer, exchange, allowance) = put(&who, project, ask, last, stop);
+                used = allowance;
+                (answer, exchange)
+            },
             emit,
         )?;
+        choose::allowance(db, who.client, used)?;
         view = front(db, id)?.0;
         if view.state != RunState::Waiting {
             break;
         }
         if view.id == asked && view.step == step {
+            // Nothing left this computer, so asking someone else repeats
+            // nothing. A request that did leave is never moved.
+            if let Some(chooser) = chooser.as_mut().filter(|_| auto)
+                && cycle::kept_back(db, &asked, step)?
+            {
+                chooser.refused(&who);
+                continue;
+            }
             if !shift {
                 break;
             }
@@ -516,6 +574,7 @@ mod tests {
                 patch: String::new(),
                 results: vec![],
                 beside: vec![],
+                searching: vec![],
                 author: "Codex".into(),
             },
         ];

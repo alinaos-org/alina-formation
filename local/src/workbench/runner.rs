@@ -4,7 +4,7 @@
 //! memory, task and processor ceiling over every process it starts. Inside the
 //! scope a small supervisor from this same program confirms those ceilings
 //! before anything untrusted starts. The command then runs in a Linux
-//! namespace that holds only the runner's store paths, the copy's tree, a
+//! namespace that holds only the runner's read-only roots, the copy's tree, a
 //! cache and a scratch home. It has no network, no host home and no devices.
 //! When the ceilings or the namespace cannot be confirmed, nothing runs.
 //!
@@ -12,9 +12,9 @@
 //! the programs, the settings or the ceilings. Those belong to the owner.
 use super::{
     gitbox::{self, COPY, Call},
-    now, space,
+    now, remote, space, system,
 };
-use crate::{Result, bench::*, protocol::nonce, snapshot};
+use crate::{Result, bench::*, protocol::nonce, snapshot, tools::tools};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -43,7 +43,7 @@ use std::{
 
 /// The service manager's own client. It must match the running manager, so it
 /// comes from the computer and never from Formation's package.
-const SCOPE: &[&str] = &[
+pub(super) const SCOPE: &[&str] = &[
     "/run/current-system/sw/bin/systemd-run",
     "/usr/bin/systemd-run",
     "/bin/systemd-run",
@@ -164,12 +164,10 @@ pub(super) fn save(
     runner: &Runner,
 ) -> Result<View> {
     validate_runner(runner)?;
-    if runner
-        .roots
-        .iter()
-        .any(|root| fs::symlink_metadata(root).is_err())
-    {
-        return Err("A store path this runner lists is not on this computer.".into());
+    if !runner.roots.iter().all(|root| system::present(root)) {
+        return Err(
+            "A folder this runner lists is not on this computer, or a check cannot use it.".into(),
+        );
     }
     if let Some(check) = runner
         .checks
@@ -209,7 +207,8 @@ pub(super) fn save(
 }
 
 /// Follow a program name from a search folder into the Nix store, keeping the
-/// folder that still holds an entry of that name.
+/// folder that still holds an entry of that name. A folder that does not lead
+/// there may hold the system's own program.
 pub(super) fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
     for dir in search {
         let mut at = dir.join(name);
@@ -234,11 +233,14 @@ pub(super) fn locate(search: &[PathBuf], name: &str) -> Option<PathBuf> {
                 _ => break,
             }
         }
+        if let Some(at) = system::locate(dir, name) {
+            return Some(at);
+        }
     }
     None
 }
 
-/// Store paths and search folders for named programs. Asks the computer's own
+/// Store paths, system folders and search folders for named programs. Asks the computer's own
 /// Nix which paths each program needs. Nothing is saved and nothing runs in a
 /// project.
 pub(super) fn toolchain(programs: &[String], extra: &[String]) -> Result<View> {
@@ -286,8 +288,11 @@ pub(super) fn toolchain_in(
     for name in programs {
         let found = locate(search, name).and_then(|at| {
             let folder = at.parent()?.to_str()?.to_owned();
-            let entry = folder.strip_prefix("/nix/store/")?.split('/').next()?;
-            Some((format!("/nix/store/{entry}"), folder))
+            let root = match folder.strip_prefix("/nix/store/") {
+                Some(rest) => format!("/nix/store/{}", rest.split('/').next()?),
+                None => system::root_of(&at)?,
+            };
+            Some((root, folder))
         });
         match found {
             Some((root, folder)) => {
@@ -301,6 +306,7 @@ pub(super) fn toolchain_in(
     }
     wanted.sort_unstable();
     wanted.dedup();
+    let (wanted, mut own): (Vec<_>, Vec<_>) = wanted.into_iter().partition(|p| store_path(p));
     let mut roots = vec![];
     if !wanted.is_empty() {
         let child = Command::new(nix_store()?)
@@ -323,9 +329,10 @@ pub(super) fn toolchain_in(
         if !roots.iter().all(|r| store_path(r)) {
             return Err("Nix returned an unexpected store path.".into());
         }
-        roots.sort_unstable();
-        roots.dedup();
     }
+    roots.append(&mut own);
+    roots.sort_unstable();
+    roots.dedup();
     Ok(View::Toolchain {
         roots,
         path,
@@ -629,20 +636,15 @@ struct Stage {
 /// Everything the sandbox needs, prepared before any untrusted process
 /// exists. An error is the plain reason nothing ran.
 fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stage, &'static str> {
-    let bwrap = option_env!("FORMATION_REPO_BWRAP")
-        .ok_or("This build has no Linux sandbox, so nothing ran.")?;
+    let bwrap = &*tools()
+        .ok_or("This build has no Linux sandbox, so nothing ran.")?
+        .bwrap;
     let scope = SCOPE
         .iter()
         .find(|p| Path::new(p).is_file())
         .ok_or("This computer has no service manager to enforce limits, so nothing ran.")?;
-    if runner
-        .roots
-        .iter()
-        .any(|root| fs::symlink_metadata(root).is_err())
-    {
-        return Err(
-            "A store path this runner lists is no longer on this computer, so nothing ran.",
-        );
+    if !runner.roots.iter().all(|root| system::present(root)) {
+        return Err("A folder this runner lists is no longer on this computer, so nothing ran.");
     }
     let program = resolve(runner, &check.argv[0])
         .ok_or("The runner's search path no longer has this check's program, so nothing ran.")?;
@@ -663,6 +665,14 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
         wipe(&run)?;
         for part in ["home", "tmp", "etc"] {
             folder(&run.join(part))?;
+        }
+        for (path, whole) in system::settings(&runner.roots) {
+            let at = run.join(path.trim_start_matches('/'));
+            if whole {
+                folder(&at)?;
+            } else {
+                put(&at, "", 0o444)?;
+            }
         }
         folder(&cache)?;
         if let Some(kept) = &kept {
@@ -723,18 +733,21 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
         "/proc",
         "--dev",
         "/dev",
-        "--dir",
-        "/bin",
-        "--dir",
-        "/usr/bin",
     ]
     .map(String::from)
     .to_vec();
     let mut add = |items: &[&str]| argv.extend(items.iter().map(|i| (*i).to_owned()));
-    for root in &runner.roots {
-        add(&["--ro-bind", root, root]);
+    let whole = system::whole(&runner.roots);
+    if !whole {
+        add(&["--dir", "/bin", "--dir", "/usr/bin"]);
+    }
+    for item in system::mounts(&runner.roots) {
+        add(&[&item]);
     }
     add(&["--ro-bind", &text(&run.join("etc"))?, "/etc"]);
+    for (path, _) in system::settings(&runner.roots) {
+        add(&["--ro-bind", path, path]);
+    }
     add(&["--bind", &text(&run.join("tmp"))?, "/tmp"]);
     add(&["--bind", &text(&run.join("home"))?, "/home/check"]);
     add(&["--bind", &text(&cache)?, "/cache"]);
@@ -742,7 +755,7 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
     // Build tools expect these two names. They exist only when the owner's
     // search path provides them.
     for (name, to) in [("sh", "/bin/sh"), ("env", "/usr/bin/env")] {
-        if let Some(found) = resolve(runner, name) {
+        if let Some(found) = resolve(runner, name).filter(|_| !whole) {
             add(&["--symlink", &found, to]);
         }
     }
@@ -804,14 +817,17 @@ struct Ended {
     peak: Option<u64>,
 }
 
-struct Finish {
-    outcome: Outcome,
-    detail: Detail,
-    output: String,
-    cgroup: Option<String>,
+/// How a check ended, before the ledger has it.
+#[derive(Serialize, Deserialize)]
+pub(super) struct Finish {
+    pub outcome: Outcome,
+    pub detail: Detail,
+    pub output: String,
+    #[serde(skip)]
+    pub cgroup: Option<String>,
 }
 
-fn refused(reason: &str) -> Finish {
+pub(super) fn refused(reason: &str) -> Finish {
     Finish {
         outcome: Outcome::Refused,
         detail: Detail {
@@ -841,7 +857,7 @@ fn gone(cgroup: &Path, within: Duration) -> bool {
 }
 
 /// End every process in the scope at once, then confirm none is left.
-fn end(cgroup: &Path) -> bool {
+pub(super) fn end(cgroup: &Path) -> bool {
     if gone(cgroup, Duration::ZERO) {
         return true;
     }
@@ -850,7 +866,7 @@ fn end(cgroup: &Path) -> bool {
 }
 
 /// Where the service manager places a scope started for this user.
-fn usual(unit: &str) -> PathBuf {
+pub(super) fn usual(unit: &str) -> PathBuf {
     // SAFETY: getuid cannot fail.
     let uid = unsafe { libc::getuid() };
     PathBuf::from(format!(
@@ -868,7 +884,7 @@ fn span(millis: u64) -> String {
 
 /// The readable tail of a check's output. Control and direction characters
 /// are dropped so the text cannot steer a terminal or reorder a line.
-fn readable(bytes: &[u8]) -> String {
+pub(super) fn readable(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes)
         .chars()
         .filter(|c| matches!(c, '\n' | '\t') || !hidden(*c))
@@ -1254,11 +1270,13 @@ pub(super) fn known(db: &Connection, id: &str, name: &str) -> Result<Option<Reco
         return Ok(None);
     };
     let command = snapshot::hash(&serde_json::to_vec(&(&saved.digest, check, &space.head))?);
+    // A result says something only about the computer that measured it.
+    let place = remote::place(db, space.project)?.map_or_else(String::new, |p| p.name);
     let row: Option<i64> = db
         .query_row(
-            "SELECT id FROM checks WHERE space=? AND command=? AND settled=1
+            "SELECT id FROM checks WHERE space=? AND command=? AND settled=1 AND placed=?
              AND outcome IN ('passed','failed','timed_out','limit') ORDER BY id DESC LIMIT 1",
-            params![id, command],
+            params![id, command, place],
             |r| r.get(0),
         )
         .optional()?;
@@ -1274,7 +1292,7 @@ pub(super) fn record(db: &Connection, row: i64) -> Result<Record> {
 
 fn records(db: &Connection, filter: &str, value: String) -> Result<Vec<Record>> {
     let mut q = db.prepare(&format!(
-        "SELECT id,space,checkpoint,name,command,outcome,detail,output,started,finished
+        "SELECT id,space,checkpoint,name,command,outcome,detail,output,started,finished,placed
          FROM checks WHERE {filter} ORDER BY id DESC LIMIT 50"
     ))?;
     let rows = q
@@ -1291,6 +1309,7 @@ fn records(db: &Connection, filter: &str, value: String) -> Result<Vec<Record>> 
                     output: r.get(7)?,
                     started: r.get(8)?,
                     finished: r.get(9)?,
+                    place: r.get(10)?,
                 },
                 r.get::<_, String>(5)?,
                 r.get::<_, String>(6)?,
@@ -1344,30 +1363,88 @@ pub(super) fn check_with(
         .iter()
         .find(|c| c.name == name)
         .ok_or("This project's runner has no check with that name.")?;
-    space::restore(&dir, &space.head)?;
     let command = snapshot::hash(&serde_json::to_vec(&(&saved.digest, check, &space.head))?);
+    let place = remote::place(db, space.project)?;
+    // Another computer may hold the end of an earlier start of this check.
+    if let Some(place) = &place
+        && let Some(row) = remote::reclaim(db, place, &dir, id, &command, progress)?
+    {
+        return record(db, row);
+    }
     let unit = format!("formation-check-{}", nonce()?);
     // A stop request left from an earlier run must not end this one. It is
     // cleared before the result row exists, so a later request is never lost.
     let _ = fs::remove_file(dir.join("stop"));
+    if place.is_none() {
+        space::restore(&dir, &space.head)?;
+    }
     let waiting = serde_json::to_string(&Detail {
         reason: "Running.".into(),
         ..Default::default()
     })?;
     db.execute(
-        "INSERT INTO checks(space,checkpoint,name,command,outcome,detail,output,started,unit,settled)
-         VALUES(?,?,?,?,'running',?,'',?,?,0)",
-        params![id, space.head, name, command, waiting, now(), unit],
+        "INSERT INTO checks(space,checkpoint,name,command,outcome,detail,output,started,unit,settled,
+            place,placed)
+         VALUES(?,?,?,?,'running',?,'',?,?,0,?,?)",
+        params![
+            id,
+            space.head,
+            name,
+            command,
+            waiting,
+            now(),
+            unit,
+            place.as_ref().map(|p| p.id),
+            place.as_ref().map_or("", |p| &p.name)
+        ],
     )?;
     let row = db.last_insert_rowid();
-    let mut finish = run(&dir, &unit, &saved.runner, check, progress);
-    let ended = finish.detail.ended;
-    if ended {
+    let finish = match &place {
+        Some(place) => {
+            let job = remote::Job::new(&unit, &space, &saved.runner, check);
+            remote::check(db, place, &dir, &job, progress)?
+        }
+        None => execute(&dir, &unit, &saved.runner, check, &space.head, progress),
+    };
+    conclude(db, row, &unit, finish)?;
+    let _ = fs::remove_file(dir.join("stop"));
+    record(db, row)
+}
+
+/// Write down how a check ended.
+pub(super) fn conclude(db: &Connection, row: i64, unit: &str, finish: Finish) -> Result<()> {
+    db.execute(
+        "UPDATE checks SET outcome=?,detail=?,output=?,finished=?,unit=?,settled=? WHERE id=?",
+        params![
+            finish.outcome.code(),
+            serde_json::to_string(&finish.detail)?,
+            finish.output,
+            now(),
+            finish.cgroup.as_deref().unwrap_or(unit),
+            finish.detail.ended as i64,
+            row
+        ],
+    )?;
+    Ok(())
+}
+
+/// Run one check in a copy that stands at `head`, and leave it as it was.
+/// The caller holds the copy's lock.
+pub(super) fn execute(
+    dir: &Path,
+    unit: &str,
+    runner: &Runner,
+    check: &Check,
+    head: &str,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Finish {
+    let mut finish = run(dir, unit, runner, check, progress);
+    if finish.detail.ended {
         if finish.outcome != Outcome::Refused {
-            finish.detail.left_behind = leftovers(&dir);
+            finish.detail.left_behind = leftovers(dir);
         }
         // Best effort. Every later operation restores the tree again first.
-        let _ = space::restore(&dir, &space.head);
+        let _ = space::restore(dir, head);
         let _ = wipe(&dir.join("run"));
         // A check Formation had to end was killed in the middle of its
         // writing, so the cache it kept is not carried forward.
@@ -1380,20 +1457,7 @@ pub(super) fn check_with(
             let _ = wipe(&dir.join("cache/kept"));
         }
     }
-    db.execute(
-        "UPDATE checks SET outcome=?,detail=?,output=?,finished=?,unit=?,settled=? WHERE id=?",
-        params![
-            finish.outcome.code(),
-            serde_json::to_string(&finish.detail)?,
-            finish.output,
-            now(),
-            finish.cgroup.unwrap_or(unit),
-            ended as i64,
-            row
-        ],
-    )?;
-    let _ = fs::remove_file(dir.join("stop"));
-    record(db, row)
+    finish
 }
 
 /// Leave a stop request for the check running in this copy. True means the
@@ -1419,10 +1483,35 @@ pub(super) fn stop(db: &Connection, id: &str) -> Result<bool> {
 }
 
 /// Close out checks whose worker was lost and re-confirm any whose end was
-/// uncertain. False means processes may still be alive in this copy.
+/// uncertain. False means processes may still be alive in this copy. A check
+/// on another computer never touches this copy. The next check there asks for
+/// its result.
 pub(super) fn settle(db: &Connection, id: &str) -> Result<bool> {
+    let far = db
+        .prepare(
+            "SELECT 1 FROM checks WHERE space=? AND settled=0 AND place IS NOT NULL
+             AND outcome='running'",
+        )?
+        .exists([id])?;
+    if far
+        && let Ok(dir) = space::dir(id)
+        && let Ok(Some(_writer)) = space::try_lock(&dir)
+    {
+        let detail = Detail {
+            reason: "Formation stopped following this check. It may still be running on the other computer, within its time limit. The next check there asks for its result.".into(),
+            ..Detail::default()
+        };
+        db.execute(
+            "UPDATE checks SET outcome='interrupted',detail=?,finished=?
+             WHERE space=? AND settled=0 AND place IS NOT NULL AND outcome='running'",
+            params![serde_json::to_string(&detail)?, now(), id],
+        )?;
+    }
     let open: Vec<(i64, String, String, String)> = db
-        .prepare("SELECT id,unit,outcome,detail FROM checks WHERE space=? AND settled=0")?
+        .prepare(
+            "SELECT id,unit,outcome,detail FROM checks
+             WHERE space=? AND settled=0 AND place IS NULL",
+        )?
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<rusqlite::Result<_>>()?;
     if open.is_empty() {

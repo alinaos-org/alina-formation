@@ -263,7 +263,7 @@ fn lacking(names: &[String]) -> String {
     };
     let names: Vec<&str> = names.iter().take(SHOWN).map(String::as_str).collect();
     format!(
-        "Some Python packages ask for {}{more}, which this Python does not come with. Tests that use them may fail. If they do, add the library to the project's Nix development shell.",
+        "Some Python packages ask for {}{more}, which this Python does not come with. Tests that use them may fail. If they do, install the library, or add it to the project's Nix development shell.",
         names.join(", ")
     )
 }
@@ -611,7 +611,13 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
     };
     let (found, mut notes) = sites(&files, &read);
     let nothing = found.is_empty();
-    let shell = files.contains(&"flake.nix");
+    let nix = runner::nix_store().is_ok();
+    let shell = nix && files.contains(&"flake.nix");
+    let place = if nix {
+        "its Nix store, where every account on it can read them"
+    } else {
+        "Formation's own folder, where only your account can read them"
+    };
     let mut search = runner::search();
     let mut draft = Draft::default();
     let mut stage = if prepare && !nothing {
@@ -659,7 +665,11 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                     need = Need::Nothing;
                 } else {
                     more |= shell && !prepare;
-                    notes.push("The Python tests use pytest, and Formation found no environment that has it. Create one in the project's .venv folder with Python from Nix, or add pytest to its Nix development shell.".into());
+                    notes.push(if nix {
+                        "The Python tests use pytest, and Formation found no environment that has it. Create one in the project's .venv folder with Python from Nix, or add pytest to its Nix development shell."
+                    } else {
+                        "The Python tests use pytest, and Formation found no environment that has it. Create one in the project's .venv folder, or install pytest from your distribution."
+                    }.into());
                     continue;
                 }
             }
@@ -667,7 +677,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         // The project's own tools come first on the path.
         let common = COMMON
             .iter()
-            .filter(|p| runner::locate(&search, p).is_some());
+            .filter(|p| runner::locate(&search, p).is_some_and(|at| at.starts_with("/nix/store")));
         let programs: Vec<String> = site
             .kind
             .programs
@@ -686,11 +696,14 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         if !missing.is_empty() {
             more |= shell && !prepare;
             notes.push(format!(
-                "The {} checks need {}, which Formation did not find in the Nix store. {}",
+                "The {} checks need {}, which Formation did not find {}. {}",
                 site.kind.name,
                 missing.join(", "),
+                if nix { "in the Nix store" } else { "on this computer" },
                 if shell && !prepare {
                     "The project's own Nix development shell may have them."
+                } else if !nix {
+                    "Install them from your distribution, or with rustup, nvm or uv, and start Formation again."
                 } else {
                     "Start Formation where those programs are available, or choose a runner file."
                 }
@@ -704,7 +717,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                     .is_some_and(|p| p.join("lib").join(&own.version).is_dir())
             })
         {
-            notes.push(format!("The project's Python environment was made for {}, and no matching Python from Nix was found.", own.version));
+            notes.push(format!("The project's Python environment was made for {}, and Formation found no matching Python that a check can use.", own.version));
             continue;
         }
         let installed = root.join(&site.folder).join("node_modules");
@@ -717,11 +730,11 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
             let Some(stage) = &mut stage else {
                 more = true;
                 if need == Need::Unlocked {
-                    notes.push("The Rust project has no Cargo.lock in its last commit. Formation can choose versions from the crates on this computer and copy them into its Nix store, where every account on it can read them. Nothing is downloaded, and your repository does not change.".into());
+                    notes.push(format!("The Rust project has no Cargo.lock in its last commit. Formation can choose versions from the crates on this computer and copy them into {place}. Nothing is downloaded, and your repository does not change."));
                     continue;
                 }
                 notes.push(format!(
-                    "The {} checks{} use packages from outside the repository. Formation can copy them from this computer into its Nix store, where every account on it can read them. Nothing is downloaded.",
+                    "The {} checks{} use packages from outside the repository. Formation can copy them from this computer into {place}. Nothing is downloaded.",
                     site.kind.name,
                     if site.folder.is_empty() { String::new() } else { format!(" in {}", site.folder) },
                 ));
@@ -816,7 +829,8 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                 Err(e) => notes.push(e.to_string()),
             }
         }
-        stage.settle();
+        let saved = runner::saved(db, project)?.map_or_else(Vec::new, |s| s.runner.roots);
+        stage.settle(&saved);
     }
     if nothing && notes.is_empty() {
         notes

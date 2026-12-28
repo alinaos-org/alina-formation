@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, runner, space};
+use super::{beside, now, parts, remote, runner, searching, space};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -87,6 +87,10 @@ pub(super) struct Memo {
     pub table: Vec<Row>,
     /// Granted checks outside the criteria, after the change being judged.
     pub beside: Vec<Aside>,
+    /// Test files in the criteria that search the code instead of running it.
+    pub searching: Vec<String>,
+    /// Better tests were asked for once.
+    pub urged: bool,
     pub opinions: Vec<Opinion>,
     pub authors: Vec<Author>,
     pub attempts: Vec<Attempt>,
@@ -306,13 +310,21 @@ pub(super) fn drive_lock(space: &str) -> Result<Option<File>> {
 /// The same lock for a driver. A reader holds it for an instant to see if
 /// anyone drives, so a short wait tells that apart from a real driver.
 pub(super) fn take(space: &str) -> Result<Option<File>> {
+    let mut found = drive_lock(space)?;
     for _ in 0..20 {
-        if let Some(lock) = drive_lock(space)? {
-            return Ok(Some(lock));
+        if found.is_some() {
+            break;
         }
         std::thread::sleep(std::time::Duration::from_millis(15));
+        found = drive_lock(space)?;
     }
-    drive_lock(space)
+    // Asked while the lock is held, so a run cannot leave in between.
+    if found.is_some() && remote::elsewhere(space)? {
+        return Err(
+            "This run is on another computer. Follow it there, or take it back first.".into(),
+        );
+    }
+    Ok(found)
 }
 
 pub(super) fn halt_file(space: &str) -> Result<PathBuf> {
@@ -402,7 +414,28 @@ fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
     Ok(losing)
 }
 
+/// Test files behind the kept change that search the code instead of running
+/// it, in this run and in the parts that are still in it.
+fn searches(db: &Connection, run: &Run) -> Result<Vec<String>> {
+    if run.memo.kept.is_none() {
+        return Ok(vec![]);
+    }
+    let mut found = run.memo.searching.clone();
+    for part in parts::joined(&run.memo) {
+        for path in load(db, part)?.memo.searching {
+            if !found.contains(&path) {
+                found.push(path);
+            }
+        }
+    }
+    Ok(found)
+}
+
 fn view_of(db: &Connection, run: Run) -> Result<RunView> {
+    let away = remote::seen(db, &run)?;
+    if let Some((_, Some(there))) = away {
+        return Ok(there);
+    }
     let driven = (run.state == RunState::Working || !run.memo.consulting.is_empty())
         && drive_lock(&run.space)?.is_none();
     let current = parts::current(db, &run)?.map(Box::new);
@@ -422,6 +455,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
     };
     Ok(RunView {
         altered: altered(db, &run)?,
+        searching: searches(db, &run)?,
         journal: journal(db, &run.id)?,
         halting: halting(&run.space) || current.as_ref().is_some_and(|c| c.halting),
         consults: run.memo.consults + parts::spent(db, &run.id)?,
@@ -457,6 +491,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         beside: run.memo.beside,
         created: run.created,
         updated: run.updated,
+        away: away.map(|(away, _)| away),
     })
 }
 
@@ -543,6 +578,19 @@ pub(super) fn begin(
     script: Option<Script>,
     emit: &mut Emit,
 ) -> Result<RunView> {
+    let id = open(db, project, goal, policy, script)?;
+    drive(db, &id, emit)?;
+    view(db, &id)
+}
+
+/// Write down a new run in its private copy. Nothing works on it yet.
+pub(super) fn open(
+    db: &mut Connection,
+    project: i64,
+    goal: &str,
+    policy: Policy,
+    script: Option<Script>,
+) -> Result<String> {
     if !valid_goal(goal) {
         return Err("Describe the goal in up to 4000 plain characters.".into());
     }
@@ -570,8 +618,7 @@ pub(super) fn begin(
     enter(
         db, &id, project, &copy.id, goal, &policy, script, "{}", None,
     )?;
-    drive(db, &id, emit)?;
-    view(db, &id)
+    Ok(id)
 }
 
 /// A check the owner requires has to be one the runner grants.
@@ -880,6 +927,30 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             if copy.head != copy.origin {
                 space::rollback(db, &run.space, &copy.origin)?;
             }
+            let found = if criteria.tests.is_empty() {
+                vec![]
+            } else {
+                let (names, _) = space::inventory(db, &run.space)?;
+                searching::among(&criteria.tests, &names, |path| {
+                    match space::read(db, &run.space, path.to_owned()) {
+                        Ok(View::Source { text, .. }) => Some(text),
+                        _ => None,
+                    }
+                })
+            };
+            if !found.is_empty() && !std::mem::replace(&mut run.memo.urged, true) {
+                let note = "A test in the criteria searches the code instead of running it. Asked once for a test that runs it.";
+                let request = Ask::Criteria {
+                    goal: run.aim(),
+                    evidence: run.memo.evidence.clone(),
+                    checks: granted(db, run)?,
+                    feedback: vec![searching::lesson(&found)],
+                    bounds: bounds(&run.policy),
+                };
+                self::ask(run, Stage::Criteria, request);
+                run.memo.authors.push(author);
+                return save(db, run, Some((did, note)), emit);
+            }
             let frozen = if criteria.tests.is_empty() {
                 copy.origin
             } else {
@@ -895,6 +966,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 space::apply(db, &run.space, &tests)?.0.head
             };
             let memo = &mut run.memo;
+            memo.searching = found.into_iter().map(|(path, _)| path).collect();
             memo.protect = criteria.protect.clone();
             memo.protect
                 .extend(criteria.tests.iter().map(|e| e.path().to_owned()));
@@ -920,8 +992,13 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             memo.ask = None;
             run.state = RunState::Working;
             format!(
-                "Froze the acceptance criteria, digest {}.",
-                &memo.criteria_digest[..12]
+                "Froze the acceptance criteria, digest {}.{}",
+                &memo.criteria_digest[..12],
+                if memo.searching.is_empty() {
+                    ""
+                } else {
+                    " A test in them only searches the code."
+                }
             )
         }
         (Ask::Change { .. }, Answer::Change { summary, edits }) => {
@@ -1174,7 +1251,11 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
         Outcome::Stopped => Measured::Halt(format!(
             "Check {name} was stopped before it finished. Resume runs it again."
         )),
-        Outcome::Refused | Outcome::Interrupted | Outcome::Running => Measured::Halt(format!(
+        Outcome::Interrupted => Measured::Halt(format!(
+            "Check {name} has no result. {}",
+            record.detail.reason
+        )),
+        Outcome::Refused | Outcome::Running => Measured::Halt(format!(
             "Check {name} did not run. {}",
             record.detail.reason
         )),
@@ -1222,6 +1303,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             if run.state != RunState::Stopped {
                 // Build output is of no use to a finished run and can be large.
                 let _ = runner::wipe(&space::dir(&space)?.join("cache/kept"));
+                remote::outdated(db, &space)?;
             }
             return Ok(());
         }
@@ -1535,6 +1617,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                                 ..a.clone()
                             })
                             .collect(),
+                        searching: run.memo.searching.clone(),
                         author: run.memo.author.clone(),
                     };
                     ask(&mut run, Stage::Evaluate, request);
@@ -1771,6 +1854,8 @@ pub(super) fn consult(
     id: &str,
     step: i64,
     who: &Advisor,
+    // Why Formation picked them, or empty when the owner did.
+    chosen: &str,
     ask: &mut dyn FnMut(&Ask, &str, &AtomicBool) -> Outcomes,
     emit: &mut Emit,
 ) -> Result<RunView> {
@@ -1845,7 +1930,7 @@ pub(super) fn consult(
         let _ = fs::remove_file(halt_file(&run.space)?);
         run.memo.consults += 1;
         run.memo.consulting = by.to_owned();
-        let note = format!(
+        let mut note = format!(
             "Asked {by} for {}. Model request {} of {}.",
             match request {
                 Ask::Evidence { .. } => "the files that matter",
@@ -1859,6 +1944,9 @@ pub(super) fn consult(
             used + 1,
             run.policy.consults
         );
+        if !chosen.is_empty() {
+            note.push_str(&format!(" {chosen}"));
+        }
         save(db, &mut run, Some((did, &note)), emit)?;
 
         let (stop, done) = (AtomicBool::new(false), AtomicBool::new(false));
@@ -1884,6 +1972,7 @@ pub(super) fn consult(
             step,
             request: request.code().into(),
             by: by.to_owned(),
+            chosen: chosen.to_owned(),
             millis: started.elapsed().as_millis() as u64,
             used: false,
             ..exchange
@@ -1952,6 +2041,16 @@ pub(super) fn consult(
     view(db, id)
 }
 
+/// Say in the journal why a waiting run goes no further by itself.
+pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit) -> Result<()> {
+    let mut run = load(db, id)?;
+    let Some(_driver) = take(&run.space)? else {
+        return Err(BUSY.into());
+    };
+    let stage = run.stage;
+    save(db, &mut run, Some((stage, note)), emit)
+}
+
 /// What became of the last request a run made for its open step.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Spent {
@@ -1981,6 +2080,16 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
         Some(e) if e.sent => Spent::Lost,
         _ => Spent::Unsent,
     })
+}
+
+/// Whether the last request for this step was refused before anything left
+/// this computer, for a reason that belongs to its route.
+pub(super) fn kept_back(db: &Connection, id: &str, step: i64) -> Result<bool> {
+    let memo = load(db, id)?.memo;
+    let last = memo.exchanges.iter().rfind(|e| e.step == step);
+    Ok(last.is_some_and(|e| {
+        !e.sent && !e.used && !e.stopped && e.unusable != super::consult::TOO_LARGE
+    }))
 }
 
 pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
@@ -2112,10 +2221,45 @@ pub(super) fn deliver(
     view(db, id)
 }
 
+/// Take a delivered branch back and keep the change, so it can go on a branch
+/// again. A branch that moved, or that a worktree is on, is left alone.
+pub(super) fn undeliver(
+    db: &mut Connection,
+    id: &str,
+    confirmed: bool,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    if !confirmed {
+        return Err("Confirm removing the branch from the linked repository.".into());
+    }
+    let mut run = load(db, id)?;
+    {
+        let Some(_driver) = take(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        run = load(db, id)?;
+        let Some(there) = run.memo.delivered.clone() else {
+            return Err("This change is not on a branch.".into());
+        };
+        let note = if space::undeliver(db, &run.space, &there.branch, &there.commit)? {
+            "Removed the branch from the linked repository. The verified change is kept."
+        } else {
+            "The branch was already gone from the linked repository. The verified change is kept."
+        };
+        run.memo.delivered = None;
+        save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
+    }
+    view(db, id)
+}
+
 /// Ask a run to stop. A run with no worker stops at once. A working run sees
 /// the request at its next step, and a check in progress is ended.
 pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
     let mut run = load(db, id)?;
+    let whole = run.whole.clone().unwrap_or_else(|| id.to_owned());
+    if remote::is_away(db, &whole)? {
+        return remote::halt(db, &whole, emit);
+    }
     if matches!(run.state, RunState::Working | RunState::Waiting) {
         // The part first. The whole has stopped only once its part has.
         let settled = match parts::current(db, &run)? {
@@ -2193,9 +2337,11 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
     }
     let portions = parts::views(db, &run)?;
     let altered = altered(db, &run)?;
+    let searching = searches(db, &run)?;
     let kept = run.memo.kept;
     Ok(Bundle {
         altered,
+        searching,
         schema: EVIDENCE_SCHEMA.into(),
         journal: journal(db, &run.id)?,
         parts: portions,
