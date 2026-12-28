@@ -1623,7 +1623,7 @@ mod tests {
     fn an_automatic_choice_names_every_paid_route_it_may_take() {
         let auto = named("auto");
         let mut policy = wb::Policy::default();
-        assert_eq!(policy.reach(&auto), [auto.clone()]);
+        assert_eq!(policy.reach(&auto), std::slice::from_ref(&auto));
         policy.choosing.among = vec![Client::Claude, Client::OpenaiApi];
         let names = policy.reach(&auto);
         assert!(names.iter().any(|a| a.client.metered().is_some()));
