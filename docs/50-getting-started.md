@@ -34,6 +34,8 @@ One route is enough. Two different models are better, because the reviewer must 
 
 The column on the left leads to every page and folds down to icons. **F1** opens a list of places and actions that you can search by name. **Offline example** opens the scripted demonstration, which never touches your work.
 
+![The list of places and actions that F1 opens](previews/native-places.png)
+
 The same report is available without a screen. Type `formation`.
 
 ## Choose how it looks
