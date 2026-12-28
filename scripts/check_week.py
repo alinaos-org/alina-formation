@@ -536,6 +536,17 @@ def upgrade(home):
     assert states[0] == "done" and states[1] == "queued", lab.items()
     verified(lab.items()[0])
     lab.once()
+    # An upgrade of the system starts the service manager again, so two
+    # checks in a row get no sandbox. They wait and are tried once more.
+    lab.commit("System upgrade")
+    lab.do(action="enqueue", **lab.work())
+    lab.sql("UPDATE queue SET cleared=1")
+    scope = lab.home / "scope"
+    scope.write_text("..")
+    assert lab.attend(FAULT_SCOPE=scope) == 0 and scope.read_text() == ""
+    assert all(i["state"] == "done" for i in lab.items()), lab.items()
+    for item in lab.items():
+        verified(item)
     # The new version goes on, and says plainly that an old one cannot.
     assert lab.attend() == 0
     verified(lab.last())
@@ -546,7 +557,7 @@ def upgrade(home):
     lab.sql(f"PRAGMA user_version={version}")
     lab.once()
     lab.whole()
-    return "its program and its ledger replaced during a run"
+    return "its program and its ledger replaced during a run, and the service manager away for two checks"
 
 
 def damage(home):

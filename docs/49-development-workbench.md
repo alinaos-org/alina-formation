@@ -514,9 +514,10 @@ What happens when something fails while nobody looks:
 | The computer sleeps | Work that was due starts after it wakes. The sleep does not use up the time of a shift |
 | The clock is wrong for a while | Repeats go on at their time once it is right |
 | Formation is upgraded during a run | The run ends as it began, and the new version takes the rest |
+| The system is upgraded and its service manager starts again | A check that got no sandbox in that moment has not run. It waits up to 15 seconds in all and is tried again |
 | Formation's saved work is damaged | Nothing starts. After an hour you get one notice, if notices are on. The health report offers the last daily copy |
 
-To go back to that copy, send the request below. It keeps the damaged file for two weeks, pauses the queue and stops every open run. Work since the copy is not in it. Turning off going on by itself deletes the copy.
+To go back to that copy, use `formation health --repair` or send the request below. It keeps the damaged file for two weeks, pauses the queue and stops every open run. Work since the copy is not in it. Turning off going on by itself deletes the copy.
 
 ```json
 {"v": 1, "action": {"action": "mend", "confirmed": true}}

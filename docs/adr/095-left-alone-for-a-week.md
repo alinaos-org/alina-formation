@@ -17,6 +17,7 @@
 * **An old worker finishes and leaves the rest.** When a newer Formation has changed the ledger, the old one ends what it does and starts nothing. A running check goes on although its program's file was replaced.
 * **One copy of the ledger a day.** While going on by itself, Formation checks the ledger and keeps one copy beside it, readable only by its owner. A damaged ledger never replaces the copy. An empty or missing ledger is refused while a copy exists, instead of starting a new one unseen.
 * **A repair the owner confirms.** `mend` puts the copy in place, keeps the damaged file for two weeks, pauses the queue and stops every open run. Requests may have left since the copy was made, so nothing goes on without the owner.
+* **A check that got no sandbox is tried again.** An unattended system upgrade starts the user's service manager again, and for a moment it places nothing under limits. Nothing of the check has run then, so Formation waits 1, 4 and 10 seconds and tries again. A check that did start is never repeated this way.
 * **One plain health report.** `health` has one line for each of saved work, going on by itself, the queue, repeats, the last seven days, the disk and any account that is near its ceiling or paused. Its spoken sentence names the first thing to do. It works when the ledger does not, and it contacts nobody. After four looks in a row that failed, the owner gets one notice if they turned notices on.
 
 ## Alternatives

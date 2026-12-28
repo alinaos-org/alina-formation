@@ -5,6 +5,7 @@
  * FAULT_CLOCK  a file with seconds to add to the time of day
  * FAULT_SYNCS  a file that grows by one byte for each durable write
  * FAULT_KILL   end the worker, as a power cut would, after that many of them
+ * FAULT_SCOPE  while this file has bytes, starting a sandbox takes one and fails
  * FAULT_FULL   while this file exists, no regular file can be written
  */
 #define _GNU_SOURCE
@@ -12,6 +13,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -67,6 +69,19 @@ static int synced(int done) {
 
 int fsync(int file) { return synced(REAL(fsync)(file)); }
 int fdatasync(int file) { return synced(REAL(fdatasync)(file)); }
+
+/* The service manager does not answer while it starts itself again. */
+static const char *scope(const char *program) {
+    const char *path = getenv("FAULT_SCOPE"), *name = strrchr(program, '/');
+    struct stat left;
+    if (!path || !name || strcmp(name, "/systemd-run") || stat(path, &left) || !left.st_size) return program;
+    return truncate(path, left.st_size - 1) ? program : "/proc/self/exe";
+}
+
+int posix_spawnp(pid_t *restrict pid, const char *restrict program, const posix_spawn_file_actions_t *files,
+                 const posix_spawnattr_t *restrict how, char *const words[restrict], char *const env[restrict]) {
+    return REAL(posix_spawnp)(pid, scope(program), files, how, words, env);
+}
 
 static int full(int file) {
     const char *path = getenv("FAULT_FULL");

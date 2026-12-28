@@ -69,6 +69,12 @@ const SUPERVISORS: u64 = 3;
 const SETUP: &str = "Formation could not set up this check, so nothing ran.";
 const NO_LIMITS: &str =
     "This computer did not place the check under enforced limits, so nothing ran.";
+/// How long to wait before each new try of a check that got no scope.
+const UNPLACED: [Duration; 3] = [
+    Duration::from_secs(1),
+    Duration::from_secs(4),
+    Duration::from_secs(10),
+];
 const NO_SANDBOX: &str = "The Linux sandbox could not start, so nothing ran.";
 pub(super) const UNCONFIRMED: &str =
     "A check in this copy may still be running. Its processes could not be confirmed ended.";
@@ -804,6 +810,9 @@ struct Finish {
     detail: Detail,
     output: String,
     cgroup: Option<String>,
+    /// The service manager gave no scope, so nothing of the check started.
+    /// It does that for a moment while the system is being upgraded.
+    unplaced: bool,
 }
 
 fn refused(reason: &str) -> Finish {
@@ -816,6 +825,7 @@ fn refused(reason: &str) -> Finish {
         },
         output: String::new(),
         cgroup: None,
+        unplaced: false,
     }
 }
 
@@ -1129,6 +1139,8 @@ fn run(
         "A process was ended at the {} MiB memory ceiling.",
         limits.memory_mib
     );
+    let unplaced =
+        ended && name.is_none() && cause.is_none() && refusal.is_none() && done.is_none();
     let (outcome, mut reason) = match (cause, refusal, &done) {
         (Some(Cause::Time), ..) => (
             Outcome::TimedOut,
@@ -1216,6 +1228,7 @@ fn run(
         },
         output: readable(&bytes),
         cgroup: name,
+        unplaced,
     }
 }
 
@@ -1358,6 +1371,20 @@ pub(super) fn check_with(
     )?;
     let row = db.last_insert_rowid();
     let mut finish = run(&dir, &unit, &saved.runner, check, progress);
+    for wait in UNPLACED {
+        if !finish.unplaced {
+            break;
+        }
+        let since = Instant::now();
+        while since.elapsed() < wait && !dir.join("stop").exists() {
+            thread::sleep(Duration::from_millis(100));
+        }
+        if wipe(&dir.join("run")).is_err() {
+            break;
+        }
+        // A stop left meanwhile ends this one as it would end any other.
+        finish = run(&dir, &unit, &saved.runner, check, progress);
+    }
     let ended = finish.detail.ended;
     if ended {
         if finish.outcome != Outcome::Refused {
