@@ -44,6 +44,9 @@ fn recognize(text: String) -> Answer<Intent> {
         "resume the run" | "resume development" => ResumeRun,
         "put the run on a branch" | "deliver the run" => DeliverRun,
         "bring the run up to date" | "refresh the run" => RefreshRun,
+        "bring everything up to date" | "bring the results up to date" | "refresh the results" => {
+            RefreshAll
+        }
         "approve the parts" | "start the parts" => ApproveParts,
         "queue status" => QueueStatus,
         "results" | "list results" | "what is finished" => Results { page: 1 },
@@ -237,6 +240,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | DeliverResult { .. }
         | RefreshRun
         | RefreshResult { .. }
+        | RefreshAll
         | LeaveOut { .. }
         | ApproveParts
         | RepeatNow
@@ -352,6 +356,8 @@ mod tests {
                 "bring result two up to date",
                 Intent::RefreshResult { number: 2 },
             ),
+            ("Bring everything up to date.", Intent::RefreshAll),
+            ("refresh the results", Intent::RefreshAll),
             ("refresh result one", Intent::RefreshResult { number: 1 }),
             ("deliver the run", Intent::DeliverRun),
             ("Approve the parts.", Intent::ApproveParts),
@@ -461,6 +467,8 @@ mod tests {
             (Intent::ResumeRun, Projects, true),
             (Intent::DeliverRun, Goals, false),
             (Intent::DeliverRun, Projects, true),
+            (Intent::RefreshAll, Goals, false),
+            (Intent::RefreshAll, Projects, true),
             (Intent::RefreshRun, Goals, false),
             (Intent::RefreshRun, Projects, true),
             (Intent::RefreshResult { number: 1 }, Goals, false),

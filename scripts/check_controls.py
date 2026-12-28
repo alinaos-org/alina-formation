@@ -1285,6 +1285,41 @@ def runs(home):
             assert [text for _, text in h.review("results").fields] == ["Triple a number, version two."]
             reason(h.review("bring result one up to date"), "unchanged")
         fx.ask(env, action="discard", run=moved, confirmed=True)
+
+        # Two results fall behind. One phrase brings both along, and nothing
+        # that was not read out.
+        night.append(finished("Triple a number, version four."))
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            assert private(h.review("results"))["Your project moved on"] == "Bring 1 result up to date"
+        (source / "moved.md").write_text("Moved on twice.\n")
+        fx.git(source, "commit", "-q", "-a", "-m", "Move on again")
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            assert "Your project moved on" not in private(h.review("results"))
+            reason(h.review("bring everything up to date"), "denied")
+        both = {"Change 1": "Triple a number, version two.", "Change 2": "Triple a number, version four."}
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            item = h.review("bring everything up to date")
+            assert item.review and item.title == "Bring 2 finished changes up to date?" and dict(item.fields) == both, item
+            newest = fx.ask(env, action="refresh", run=night[-1])["id"]
+            reason(h.confirm(item), "stale", True)
+        fx.ask(env, action="discard", run=newest, confirmed=True)
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            read = h.review("results")
+            item = h.pick(read, len(read.fields) - 1)
+            assert item.review and dict(item.fields) == both, item
+            known = {r["id"] for r in runs()}
+            assert h.confirm(item) == {"kind": "refresh_requested"}
+            fx.wait_for(lambda: not workers() and len(runs()) == len(known) + 2, "both changes on the newest commit")
+            came = [r for r in runs() if r["id"] not in known]
+            assert [r["state"] for r in came] == ["verified", "verified"], came
+            assert "Your project moved on" not in private(h.review("results"))
+            reason(h.review("bring everything up to date"), "unchanged")
+        for one in [r["id"] for r in came] + night[3:]:
+            fx.ask(env, action="discard", run=one, confirmed=True)
         fx.git(source, "reset", "-q", "--hard", was)
         for one in night[:2]:
             fx.ask(env, action="discard", run=one, confirmed=True)

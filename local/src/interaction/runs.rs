@@ -59,7 +59,7 @@ pub(super) struct Listed {
 impl Listed {
     /// A page of the list. The first page looks again. The others keep the
     /// numbers its owner has heard.
-    pub fn show(&mut self, project: i64, page: u8) -> Answer<Card> {
+    pub fn show(&mut self, project: i64, page: u8, widest: bool) -> Answer<Card> {
         let (all, runs) = if page == 1 || self.project != project || self.runs.is_empty() {
             let (all, runs) = workbench::finished(project, NUMBERED).available()?;
             *self = Self { project, runs };
@@ -75,7 +75,10 @@ impl Listed {
         for id in runs.iter().skip(first).take(PAGE) {
             shown.push(workbench::glance(project, Some(id)).available()?);
         }
-        let card = prepare::results(page, first, &shown, runs.len(), all);
+        let mut card = prepare::results(page, first, &shown, runs.len(), all);
+        if widest {
+            prepare::behind(&mut card, workbench::late(project).available()?.len());
+        }
         for part in &card.fields {
             plain(&part.text, 420, false)?;
         }
@@ -445,6 +448,40 @@ pub(super) fn repeat(project: i64) -> Answer<Option<(Card, Option<String>)>> {
     }
     let binding = format!("{} {paused}", saved.id);
     Ok(Some((prepare::repeat(&saved, paused), Some(binding))))
+}
+
+/// Every finished result the project has moved on since, read out before a
+/// worker brings them along.
+pub(super) fn follow(project: i64) -> Answer<(Card, Vec<String>)> {
+    let late = workbench::late(project).available()?;
+    if late.is_empty() {
+        return Err(Reason::Unchanged);
+    }
+    let (runs, goals): (Vec<_>, Vec<_>) = late.into_iter().unzip();
+    let card = prepare::follow(&goals);
+    for part in &card.fields {
+        plain(&part.text, 420, false)?;
+    }
+    Ok((card, runs))
+}
+
+/// Bring exactly the results along that were read out.
+pub(super) fn follow_now(
+    project: i64,
+    seen: Vec<String>,
+    live: impl Fn() -> Answer<()>,
+) -> Answer<Reply> {
+    let now = workbench::late(project).available()?;
+    if seen.is_empty() || !now.iter().map(|(run, _)| run).eq(&seen) {
+        return Err(Reason::Stale);
+    }
+    let line = one(bench::Action::RefreshAll {
+        project,
+        runs: seen,
+    })?;
+    live()?;
+    send(&line)?;
+    Ok(Reply::RefreshRequested)
 }
 
 /// Start exactly the saved work that was read out.

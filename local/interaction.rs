@@ -163,6 +163,9 @@ pub enum Intent {
     RefreshResult {
         number: u8,
     },
+    /// Propose the same for every finished result that the project has moved
+    /// on since. Only the host can confirm it.
+    RefreshAll,
     /// Propose taking one improvement out of finished work that Formation found
     /// by itself: the project's latest run, or a result this session was
     /// shown. Only the host can confirm it.
@@ -266,8 +269,8 @@ pub enum Reply {
     /// A separate worker was started to add one branch. Read the run's status
     /// for the branch it added.
     DeliverRequested,
-    /// A separate worker was started to bring a finished change to a newer
-    /// commit. That is a new run. Read the run's status for how it ended.
+    /// A separate worker was started to bring one finished change, or several,
+    /// to a newer commit. Each is a new run. Read the run's status for how it ended.
     RefreshRequested,
     /// A separate worker was started to leave one improvement out and check the
     /// others again. Read the run's status for how it ended.

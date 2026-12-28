@@ -6,6 +6,21 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Bring all results up to date by voice or glasses · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **`Bring everything up to date` in a private session** reads out each finished change that the project has moved on since. A confirmation covers exactly those. The list of results offers the same. [Commands](docs/48-project-controls.md#development-runs)
+
+| Check | Result |
+|---|---|
+| Unit tests: worker, command, desktop | All passed |
+| Clippy with warnings denied on all three | Clean |
+| `controls --runs` with a new part, `refresh`, `runs_ui` | Passed |
+| Live usage and API spending | None |
+
+**Not done.** No physical glasses or microphone took part.
+
 ## Bring all finished results up to date · 2026-12-28
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -21,7 +36,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | Every check group but the replay evaluation, on the package | All 128 passed |
 | Live usage and API spending | None |
 
-**Not done.** A private session has no single phrase for all of them. A result that is on a branch is left out, even if that branch is not merged.
+**Not done.** A result that is on a branch is left out, even if that branch is not merged.
 
 ## Version 0.1.0 · 2026-12-28
 

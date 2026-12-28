@@ -798,7 +798,10 @@ fn refresh_all(ctx: &Ctx) -> Res<u8> {
     let project = project::choose(ctx.line.get("project"))?.project;
     let mut at = String::new();
     let work = Drive {
-        first: vec![Action::RefreshAll { project }],
+        first: vec![Action::RefreshAll {
+            project,
+            runs: vec![],
+        }],
         run: None,
         team: None,
         again: false,
