@@ -148,13 +148,14 @@ fn switch(ctx: &Ctx) -> Res<bool> {
 
 /// Everyone some work may ask, once each.
 fn asked<'a>(
-    all: impl Iterator<Item = (&'a wb::Advisor, &'a Option<wb::Advisor>)>,
+    all: impl Iterator<Item = (&'a wb::Policy, &'a wb::Advisor, &'a Option<wb::Advisor>)>,
 ) -> Vec<wb::Advisor> {
     let mut names = Vec::<wb::Advisor>::new();
-    for (advisor, reviewer) in all {
-        for a in std::iter::once(advisor).chain(reviewer) {
-            if !names.contains(a) {
-                names.push(a.clone());
+    for (policy, advisor, reviewer) in all {
+        let who = std::iter::once(advisor).chain(reviewer);
+        for a in who.flat_map(|a| policy.reach(a)) {
+            if !names.contains(&a) {
+                names.push(a);
             }
         }
     }
@@ -162,7 +163,7 @@ fn asked<'a>(
 }
 
 fn warning(names: &[wb::Advisor]) -> Res<String> {
-    let labels: Vec<_> = names.iter().map(wb::Advisor::label).collect();
+    let labels: Vec<_> = names.iter().map(wb::Advisor::place).collect();
     Ok(format!(
         "This sends each project's text to {}, within each run's limit of requests.{}",
         labels.join(", "),
@@ -190,7 +191,7 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
             term.confirm(&format!(
                 "Do this once now? {} {}",
                 brief(&r.goal, 80),
-                warning(&asked([(&r.advisor, &r.reviewer)].into_iter()))?
+                warning(&asked([(&r.policy, &r.advisor, &r.reviewer)].into_iter()))?
             ))?;
             return launch(
                 term,
@@ -223,8 +224,12 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
                     now.items()
                         .iter()
                         .filter(|i| matches!(i.state, QueueState::Queued | QueueState::Running))
-                        .map(|i| (&i.advisor, &i.reviewer))
-                        .chain(now.repeats().iter().map(|r| (&r.advisor, &r.reviewer))),
+                        .map(|i| (&i.policy, &i.advisor, &i.reviewer))
+                        .chain(
+                            now.repeats()
+                                .iter()
+                                .map(|r| (&r.policy, &r.advisor, &r.reviewer)),
+                        ),
                 );
                 let what = "Let this computer go on with work you started or repeat, also after a restart and with nobody here?";
                 let sends = if names.is_empty() {
@@ -262,7 +267,11 @@ fn start(term: &Term, now: Now, follow: bool) -> Res<u8> {
     }
     if waiting.is_empty() {
         // Ending a pause lets repeated work start when it is due.
-        let names = asked(now.repeats().iter().map(|r| (&r.advisor, &r.reviewer)));
+        let names = asked(
+            now.repeats()
+                .iter()
+                .map(|r| (&r.policy, &r.advisor, &r.reviewer)),
+        );
         if !names.is_empty() {
             term.confirm(&format!(
                 "End the pause, so repeated work starts when it is due? {}",
@@ -274,7 +283,7 @@ fn start(term: &Term, now: Now, follow: bool) -> Res<u8> {
             let (mark, text) = entry(i);
             term.mark(mark, &text);
         }
-        let names = asked(waiting.iter().map(|i| (&i.advisor, &i.reviewer)));
+        let names = asked(waiting.iter().map(|i| (&i.policy, &i.advisor, &i.reviewer)));
         term.confirm(&format!("Start the queue? {}", warning(&names)?))?;
     }
     if policy.paused {

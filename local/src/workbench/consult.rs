@@ -8,6 +8,7 @@
 //! typed. The owner names the route for every start. A request goes to that
 //! route or nowhere, and nothing in this file can make a run verified.
 use super::{
+    choose::{self, Chooser},
     cycle::{self, Spent},
     parts,
 };
@@ -94,6 +95,13 @@ fn route(advisor: &Advisor) -> Result<Route<'_>> {
 
 /// Whether an advisor names a route this worker could use.
 pub(super) fn check(advisor: &Advisor) -> Result<()> {
+    if advisor.client == Client::Auto {
+        return if advisor.model.is_empty() {
+            Ok(())
+        } else {
+            Err("An automatic choice takes no model name.".into())
+        };
+    }
     route(advisor).map(|_| ())
 }
 
@@ -230,10 +238,10 @@ fn put(
     ask: &Ask,
     last: &str,
     stop: &AtomicBool,
-) -> cycle::Outcomes {
+) -> (cycle::Asked, Exchange, Option<u8>) {
     let (route, (brief, unseen)) = match route(advisor).and_then(|r| Ok((r, fit(ask, last)?))) {
         Ok(ready) => ready,
-        Err(e) => return (Err(e.to_string()), Exchange::default()),
+        Err(e) => return (Err(e.to_string()), Exchange::default(), None),
     };
     let (origin, model) = match route {
         Route::Subscription(origin, model) => (origin, model),
@@ -250,7 +258,8 @@ fn put(
                 unseen,
                 ..Exchange::default()
             };
-            return whole(settle(text, stop), exchange);
+            let (asked, exchange) = whole(settle(text, stop), exchange);
+            return (asked, exchange, None);
         }
     };
     let (text, receipt) = live::consult(origin, model, &brief, stop);
@@ -263,7 +272,8 @@ fn put(
         unseen,
         ..Exchange::default()
     };
-    whole(settle(text, stop), exchange)
+    let (asked, exchange) = whole(settle(text, stop), exchange);
+    (asked, exchange, receipt.allowance)
 }
 
 /// Note whether a whole reply came back. If one did, its cost is known, and
@@ -310,11 +320,15 @@ pub(super) fn run(
     go: &mut dyn FnMut() -> bool,
     emit: &mut cycle::Emit,
 ) -> Result<RunView> {
-    route(advisor)?;
+    check(advisor)?;
     if let Some(reviewer) = reviewer {
-        route(reviewer)?;
+        check(reviewer)?;
     }
     let whole = cycle::view(db, id)?;
+    for fixed in &whole.policy.choosing.fixed {
+        check(&fixed.advisor)?;
+    }
+    let mut chooser = None::<Chooser>;
     let shift = whole.policy.shift.is_some();
     let most = if shift {
         MAX_SHIFT_CONSULTS
@@ -382,20 +396,64 @@ pub(super) fn run(
         if !go() {
             break;
         }
+        // An automatic choice is made for this one request. The owner's open
+        // decisions and older requests are refused below as for anyone else.
+        let auto = who.client == Client::Auto
+            && view.step == step
+            && view.state == RunState::Waiting
+            && !view.simulated
+            && view.consults < view.policy.consults
+            && !matches!(
+                view.ask.as_deref(),
+                None | Some(Ask::Approve { .. } | Ask::Part { .. })
+            );
+        let (who, chosen) = if auto {
+            if chooser.is_none() {
+                chooser = Some(Chooser::new(db, project)?);
+            }
+            let picked = match &chooser {
+                Some(c) => c.pick(db, &view, reviewer)?,
+                None => break,
+            };
+            match picked {
+                Ok(picked) => picked,
+                Err(why) => {
+                    cycle::remark(db, &view.id, &why, emit)?;
+                    break;
+                }
+            }
+        } else {
+            (who.clone(), String::new())
+        };
         let asked = view.id;
+        let mut used = None;
         cycle::consult(
             db,
             &asked,
             step,
-            who,
-            &mut |ask, last, stop| put(who, project, ask, last, stop),
+            &who,
+            &chosen,
+            &mut |ask, last, stop| {
+                let (answer, exchange, allowance) = put(&who, project, ask, last, stop);
+                used = allowance;
+                (answer, exchange)
+            },
             emit,
         )?;
+        choose::allowance(db, who.client, used)?;
         view = front(db, id)?.0;
         if view.state != RunState::Waiting {
             break;
         }
         if view.id == asked && view.step == step {
+            // Nothing left this computer, so asking someone else repeats
+            // nothing. A request that did leave is never moved.
+            if let Some(chooser) = chooser.as_mut().filter(|_| auto)
+                && cycle::kept_back(db, &asked, step)?
+            {
+                chooser.refused(&who);
+                continue;
+            }
             if !shift {
                 break;
             }
