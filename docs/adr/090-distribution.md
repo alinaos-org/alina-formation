@@ -1,6 +1,6 @@
 # 090 · A download for ordinary Linux, and how a release is made
 
-**Date:** 2026-12-27 · **Status:** implemented, nothing published
+**Date:** 2026-12-27 · **Status:** implemented. 0.1.0 is the first release
 
 ## Context
 
