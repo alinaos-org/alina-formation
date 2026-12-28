@@ -123,6 +123,27 @@
         cargoLock.lockFile = ./local/Cargo.lock;
         meta.mainProgram = "formation-local";
       };
+      # The command line. It holds no logic of its own and asks the worker that
+      # is installed beside it, so desktopPackage copies it next to that worker.
+      commandLine = pkgs.rustPlatform.buildRustPackage {
+        pname = "formation-cli";
+        inherit version;
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [ ./cli/Cargo.toml ./cli/Cargo.lock ./cli/src ./local/workbench.rs ];
+        };
+        cargoRoot = "cli";
+        buildAndTestSubdir = "cli";
+        cargoLock.lockFile = ./cli/Cargo.lock;
+        postInstall = ''
+          mkdir -p $out/share/{man/man1,bash-completion/completions,zsh/site-functions,fish/vendor_completions.d}
+          $out/bin/formation man > $out/share/man/man1/formation.1
+          $out/bin/formation completion bash > $out/share/bash-completion/completions/formation
+          $out/bin/formation completion zsh > $out/share/zsh/site-functions/_formation
+          $out/bin/formation completion fish > $out/share/fish/vendor_completions.d/formation.fish
+        '';
+        meta.mainProgram = "formation";
+      };
       # The owner's grant for developing Formation's own worker inside the
       # workbench: the pinned toolchain's whole closure, the vendored crates
       # and the checks Formation may run on a private copy of this repository.
@@ -212,7 +233,11 @@
           ln -s ${notices} "$out/share/doc/formation/third-party"
           ln -s ${localWorker}/bin/formation-local "$out/bin/formation-local"
           install -Dm755 ${./scripts/claude_profile.sh} "$out/bin/formation-claude"
-          patchShebangs "$out/bin/formation-claude"
+          install -Dm755 ${./scripts/codex_profile.sh} "$out/bin/formation-codex"
+          patchShebangs "$out/bin/formation-claude" "$out/bin/formation-codex"
+          # A copy, because the command looks for the worker beside itself.
+          install -Dm755 ${commandLine}/bin/formation "$out/bin/formation"
+          cp -r --no-preserve=mode ${commandLine}/share/. "$out/share/"
           # Use the same ID as the Wayland app. Absolute commands keep the
           # desktop and worker together even when another build is on PATH.
           id=dev.alina.formation.gpui
@@ -394,6 +419,7 @@
         '';
         source-bundle = sourceBundle;
         local-worker = localWorker;
+        command-line = commandLine;
         self-runner = selfRunner;
         # Linux only. No Apple SDK, credentials, network or remote execution.
         pocket-check = pkgs.runCommand "formation-pocket-check" {
@@ -447,7 +473,7 @@
           '';
         };
       };
-      checks.${system} = { inherit engine renderer native localWorker; };
+      checks.${system} = { inherit engine renderer native localWorker commandLine; };
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [
           rustc cargo rustfmt clippy pkg-config nodejs_22 electron chromium
