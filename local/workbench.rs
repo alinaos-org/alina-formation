@@ -722,6 +722,14 @@ impl Advisor {
         }
     }
 
+    /// Where a request to it goes, as a sentence names it.
+    pub fn place(&self) -> String {
+        match self.client {
+            Client::Auto => "your signed-in subscriptions".into(),
+            _ => self.label(),
+        }
+    }
+
     /// The advisor a recorded name stands for, if it is one.
     pub fn parse(label: &str) -> Option<Self> {
         [
@@ -948,31 +956,43 @@ pub struct Policy {
 }
 
 impl Policy {
+    /// Everyone this advisor could turn out to be, once each, to warn about
+    /// what is sent or billed. `Auto` stands for signed-in subscriptions.
+    pub fn reach(&self, advisor: &Advisor) -> Vec<Advisor> {
+        if advisor.client != Client::Auto {
+            return vec![advisor.clone()];
+        }
+        let whole = |client: &Client| Advisor {
+            client: *client,
+            model: String::new(),
+        };
+        let mut all: Vec<Advisor> = self.choosing.among.iter().map(whole).collect();
+        if all.is_empty() {
+            all.push(advisor.clone());
+        }
+        for f in &self.choosing.fixed {
+            if !all.contains(&f.advisor) {
+                all.push(f.advisor.clone());
+            }
+        }
+        all
+    }
+
     /// Who may be asked, for the owner to read before they agree. An
     /// automatic choice names every route it may take.
     pub fn asks(&self, advisor: &Advisor) -> String {
         if advisor.client != Client::Auto {
             return advisor.label();
         }
-        let mut text = if self.choosing.among.is_empty() {
-            "Automatic, from the subscriptions you are signed in to".to_owned()
-        } else {
-            let names: Vec<String> = self
-                .choosing
-                .among
-                .iter()
-                .map(|c| match c.metered() {
-                    Some(_) => format!("{} (costs money)", c.name()),
-                    None => c.name().into(),
-                })
-                .collect();
-            format!("Automatic, from {}", names.join(", "))
-        };
-        for f in &self.choosing.fixed {
-            let paid = f.advisor.client.metered().map_or("", |_| " (costs money)");
-            text.push_str(&format!(". {} for {}{paid}", f.advisor.label(), f.request));
-        }
-        text
+        let names: Vec<String> = self
+            .reach(advisor)
+            .iter()
+            .map(|a| match a.client.metered() {
+                Some(_) => format!("{} (costs money)", a.place()),
+                None => a.place(),
+            })
+            .collect();
+        format!("Automatic from {}", names.join(", "))
     }
 }
 

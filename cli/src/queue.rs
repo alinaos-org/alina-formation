@@ -153,7 +153,7 @@ fn asked<'a>(
     let mut names = Vec::<wb::Advisor>::new();
     for (policy, advisor, reviewer) in all {
         let who = std::iter::once(advisor).chain(reviewer);
-        for a in who.flat_map(|a| runs::reach(policy, a)) {
+        for a in who.flat_map(|a| policy.reach(a)) {
             if !names.contains(&a) {
                 names.push(a);
             }
@@ -163,13 +163,7 @@ fn asked<'a>(
 }
 
 fn warning(names: &[wb::Advisor]) -> Res<String> {
-    let labels: Vec<_> = names
-        .iter()
-        .map(|a| match a.client {
-            wb::Client::Auto => runs::SIGNED_IN.into(),
-            _ => a.label(),
-        })
-        .collect();
+    let labels: Vec<_> = names.iter().map(wb::Advisor::place).collect();
     Ok(format!(
         "This sends each project's text to {}, within each run's limit of requests.{}",
         labels.join(", "),

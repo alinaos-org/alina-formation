@@ -254,7 +254,7 @@ def test(home):
         assert part in shown, (part, shown)
     assert sent() == 0
     shown = shell.run(f"formation improve --answers auto '{TRIPLE}'", ("Start? [y/N]", "n"), code=1)
-    for part in ("Formation picks who answers", "picks another model to review", "subscriptions you are signed in to"):
+    for part in ("Formation picks who answers", "picks another model to review", "your signed-in subscriptions"):
         assert part in " ".join(shown.split()), (part, shown)
     assert sent() == 0
     shown = shell.run(f"formation improve '{TRIPLE}'", ("Start? [y/N]", "y"))

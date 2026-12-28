@@ -138,31 +138,6 @@ fn advisor(text: &str) -> Res<Advisor> {
     Ok(found)
 }
 
-/// Where an automatic choice may send text when no route is named.
-pub const SIGNED_IN: &str = "the subscriptions you are signed in to";
-
-/// Everyone an advisor could turn out to be under this policy, for a warning
-/// about what is sent or billed. `Auto` stands for signed-in subscriptions.
-pub fn reach(policy: &wb::Policy, advisor: &Advisor) -> Vec<Advisor> {
-    if advisor.client != Client::Auto {
-        return vec![advisor.clone()];
-    }
-    let bounds = &policy.choosing;
-    let mut all: Vec<Advisor> = bounds
-        .among
-        .iter()
-        .map(|client| Advisor {
-            client: *client,
-            model: String::new(),
-        })
-        .collect();
-    if all.is_empty() {
-        all.push(advisor.clone());
-    }
-    all.extend(bounds.fixed.iter().map(|f| f.advisor.clone()));
-    all
-}
-
 /// Who writes and who reviews. What the owner left open is filled with
 /// connected subscriptions. An API account is only used when it is named.
 #[derive(Clone)]
@@ -239,8 +214,8 @@ impl Team {
     }
 
     fn names(&self, policy: &wb::Policy) -> Vec<Advisor> {
-        let mut all = reach(policy, &self.answers);
-        all.extend(self.reviews.iter().flat_map(|r| reach(policy, r)));
+        let mut all = policy.reach(&self.answers);
+        all.extend(self.reviews.iter().flat_map(|r| policy.reach(r)));
         all
     }
 
@@ -249,7 +224,7 @@ impl Team {
         let names = self.names(policy);
         let clients: Vec<&str> = names.iter().fold(vec![], |mut all, a| {
             let name = match a.client {
-                Client::Auto => SIGNED_IN,
+                Client::Auto => "your signed-in subscriptions",
                 named => named.name(),
             };
             if !all.contains(&name) {
@@ -1639,11 +1614,11 @@ mod tests {
     fn an_automatic_choice_names_every_paid_route_it_may_take() {
         let auto = named("auto");
         let mut policy = wb::Policy::default();
-        assert_eq!(reach(&policy, &auto), [auto.clone()]);
+        assert_eq!(policy.reach(&auto), [auto.clone()]);
         policy.choosing.among = vec![Client::Claude, Client::OpenaiApi];
-        let names = reach(&policy, &auto);
+        let names = policy.reach(&auto);
         assert!(names.iter().any(|a| a.client.metered().is_some()));
-        assert_eq!(reach(&policy, &named("codex")), [named("codex")]);
+        assert_eq!(policy.reach(&named("codex")), [named("codex")]);
     }
 
     #[test]
