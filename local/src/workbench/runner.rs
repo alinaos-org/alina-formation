@@ -69,6 +69,8 @@ const SUPERVISORS: u64 = 3;
 const SETUP: &str = "Formation could not set up this check, so nothing ran.";
 const NO_LIMITS: &str =
     "This computer did not place the check under enforced limits, so nothing ran.";
+/// How long to wait before each further try when the limits were not set.
+const RETRY_LIMITS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
 const NO_SANDBOX: &str = "The Linux sandbox could not start, so nothing ran.";
 pub(super) const UNCONFIRMED: &str =
     "A check in this copy may still be running. Its processes could not be confirmed ended.";
@@ -1341,7 +1343,7 @@ pub(super) fn check_with(
         .ok_or("This project's runner has no check with that name.")?;
     space::restore(&dir, &space.head)?;
     let command = snapshot::hash(&serde_json::to_vec(&(&saved.digest, check, &space.head))?);
-    let unit = format!("formation-check-{}", nonce()?);
+    let mut unit = format!("formation-check-{}", nonce()?);
     // A stop request left from an earlier run must not end this one. It is
     // cleared before the result row exists, so a later request is never lost.
     let _ = fs::remove_file(dir.join("stop"));
@@ -1356,6 +1358,31 @@ pub(super) fn check_with(
     )?;
     let row = db.last_insert_rowid();
     let mut finish = run(&dir, &unit, &saved.runner, check, progress);
+    // A busy computer can be too slow to set the limits. The command had not
+    // begun, so another try repeats nothing.
+    for pause in RETRY_LIMITS {
+        if finish.outcome != Outcome::Refused
+            || finish.detail.reason != NO_LIMITS
+            || !finish.detail.ended
+        {
+            break;
+        }
+        let until = Instant::now() + pause;
+        while Instant::now() < until && fs::symlink_metadata(dir.join("stop")).is_err() {
+            thread::sleep(Duration::from_millis(50));
+        }
+        if fs::symlink_metadata(dir.join("stop")).is_ok() {
+            finish.outcome = Outcome::Stopped;
+            finish.detail.reason = "Stopped on request before it began.".into();
+            break;
+        }
+        space::restore(&dir, &space.head)?;
+        wipe(&dir.join("run"))?;
+        // A lost worker finds the new scope by this name.
+        unit = format!("formation-check-{}", nonce()?);
+        db.execute("UPDATE checks SET unit=? WHERE id=?", params![unit, row])?;
+        finish = run(&dir, &unit, &saved.runner, check, progress);
+    }
     let ended = finish.detail.ended;
     if ended {
         if finish.outcome != Outcome::Refused {
