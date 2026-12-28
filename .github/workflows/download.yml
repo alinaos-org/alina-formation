@@ -1,0 +1,38 @@
+# Builds the Linux download and takes it from archive to the offline example on
+# clean distributions. Used for each pull request and for a release.
+name: Linux download
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build and try
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: version
+        run: echo "version=$(python3 scripts/release.py version)" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packaging/linux/Dockerfile
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+          outputs: type=local,dest=dist
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+      # The runner is Ubuntu 24.04, whose rule against unprivileged sandboxes also
+      # reaches into containers. docs/51-install.md#the-sandbox
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: packaging/linux/try.sh "dist/formation-${{ steps.version.outputs.version }}-x86_64-linux.tar.xz"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: formation-linux
+          path: dist/
+          retention-days: 7

@@ -1,0 +1,39 @@
+[Desktop Entry]
+Type=Application
+Name=Formation by Alina
+Comment=Improve your projects with AI, tested before you see it
+Icon=dev.alina.formation.gpui
+Exec=@BIN@/formation-desktop
+Terminal=false
+Categories=Development;
+Keywords=AI;Models;Decisions;Review;
+StartupWMClass=dev.alina.formation.gpui
+Actions=Runs;Local;Develop;Controls;Subscriptions;Assistants;Demo;
+
+[Desktop Action Runs]
+Name=Improve a project
+Exec=@BIN@/formation-desktop --runs
+
+[Desktop Action Local]
+Name=Ask and compare models
+Exec=@BIN@/formation-desktop --local
+
+[Desktop Action Develop]
+Name=Develop with a team
+Exec=@BIN@/formation-desktop --develop
+
+[Desktop Action Controls]
+Name=Private project controls
+Exec=@BIN@/formation-desktop --controls
+
+[Desktop Action Subscriptions]
+Name=Compare subscriptions
+Exec=@BIN@/formation-desktop --subscriptions
+
+[Desktop Action Assistants]
+Name=Personal assistants
+Exec=@BIN@/formation-desktop --assistants
+
+[Desktop Action Demo]
+Name=Offline example
+Exec=@BIN@/formation-desktop --demo

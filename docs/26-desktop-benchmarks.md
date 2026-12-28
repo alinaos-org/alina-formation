@@ -10,7 +10,7 @@
 
 The new native build includes the multiline editor, selection, checklist, per-answer retry and decision history. The [measured builds](benchmarks/2026-12-17-parity/builds.sha256) remained fixed through the launch and idle series. Local chat persistence and Ollama were outside this workload. These are desktop replay measurements. They cannot estimate model latency.
 
-Run `python3 scripts/summarize.py docs/benchmarks/2026-12-17-parity` to validate and reproduce the tables from [reused](benchmarks/2026-12-17-parity/warm/trials.csv), [fresh](benchmarks/2026-12-17-parity/fresh/trials.csv) and [idle](benchmarks/2026-12-17-parity/idle/idle.csv) samples. See the [commands](../README.md#benchmark-the-desktop-hosts), [timing definitions](#timing-results) and [test method](#how-to-repeat-and-interpret-the-test) below. Timings are **median / p95 in milliseconds**. Lower is faster.
+Run `python3 scripts/summarize.py docs/benchmarks/2026-12-17-parity` to validate and reproduce the tables from [reused](benchmarks/2026-12-17-parity/warm/trials.csv), [fresh](benchmarks/2026-12-17-parity/fresh/trials.csv) and [idle](benchmarks/2026-12-17-parity/idle/idle.csv) samples. See the [commands](reference.md#benchmark-the-desktop-hosts), [timing definitions](#timing-results) and [test method](#how-to-repeat-and-interpret-the-test) below. Timings are **median / p95 in milliseconds**. Lower is faster.
 
 ### Reused profiles after parity
 
@@ -114,7 +114,7 @@ A separate [focus check](../scripts/check_focus.py) moved keyboard focus from th
 
 ## How to repeat and interpret the test
 
-Follow the [build and run commands](../README.md#benchmark-the-desktop-hosts). Recompute the tables with [summarize.py](../scripts/summarize.py) from the raw samples for [reused profiles](benchmarks/2026-12-17/warm/trials.csv), [fresh profiles](benchmarks/2026-12-17/fresh/trials.csv) and [idle](benchmarks/2026-12-17/idle/idle.csv).
+Follow the [build and run commands](reference.md#benchmark-the-desktop-hosts). Recompute the tables with [summarize.py](../scripts/summarize.py) from the raw samples for [reused profiles](benchmarks/2026-12-17/warm/trials.csv), [fresh profiles](benchmarks/2026-12-17/fresh/trials.csv) and [idle](benchmarks/2026-12-17/idle/idle.csv).
 
 * **Machine.** Nova, Core Ultra 7 155H, 22 logical CPUs, integrated Intel graphics, about 30 GiB RAM, AC power, performance governor, NixOS 27.05.20261201.c555305 and kernel 6.18.66. The physical Hyprland 0.57.2 session had one 1920 × 1200 panel at 60 Hz. Other desktop activity was possible.
 * **Builds.** The Nix package uses Electron 45.4.1 and a Rust child over stdio. Tauri 2.13.1 uses WebKitGTK 2.54.3 and GTK 3.24.52. Its UI files matched the packaged Electron renderer byte for byte. GPUI 0.3.0 uses the [local compatibility patches](../desktop/gpui/build.sh) and a simpler native view with fewer features. Tauri and GPUI run the Rust engine in process. GPUI prepares the initial answers through the engine while the web views start with fixture content. All use the engine for replay. The Rust binaries ran outside the development shell, with the native library path supplied for GPUI. Only Electron had a Nix application package.

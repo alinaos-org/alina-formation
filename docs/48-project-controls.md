@@ -28,7 +28,7 @@ The screenshots show a second synthetic Logbook created with **Manage projects**
 
 ## Use a personal project
 
-Back up with the **previous build** before opening the new library. Close earlier Formation windows. The new worker [upgrades the database](../README.md#back-up-and-restore-a-personal-database) to version 31. Keep the older backup for rollback. Opening a private session can initialize or migrate the library even with read-only project access.
+Back up with the **previous build** before opening the new library. Close earlier Formation windows. The new worker [upgrades the database](reference.md#back-up-and-restore-a-personal-database) to version 31. Keep the older backup for rollback. Opening a private session can initialize or migrate the library even with read-only project access.
 
 Launch `./result/bin/formation-desktop --controls`, choose **Private project controls** from the launcher menu or use **Ctrl+Shift+G** in Develop. Opening the controls window alone leaves the library closed. A successful save from this window invalidates an open handoff review in its parent. Preserve any draft before switching projects. Reload **Goals** with **F7** from the Develop draft for a change to the same project. Reopen Develop after a project switch. Existing independent windows can retain earlier views. The worker checks the active project and goal revision on a new handoff.
 
@@ -167,7 +167,7 @@ Both packages include the [Python reference hosts](../scripts/formation_controls
 
 ## Verification
 
-Run from complete sources with a native build and the [test outputs](../README.md#verify-the-preview). Use a temporary profile or the supplied fixture scripts.
+Run from complete sources with a native build and the [test outputs](reference.md#verify-the-preview). Use a temporary profile or the supplied fixture scripts.
 
 ```sh
 python3 -B scripts/verify_phase_two.py --text-only
@@ -183,7 +183,7 @@ The [contention test](../scripts/check_controls_contention.py) confirms two diff
 
 ### Local measurements
 
-Run with the packaged worker and [Wayland test tools](../README.md#verify-the-preview) on Linux. The [worker benchmark](../scripts/bench_controls.py) starts its own offline namespace. Use an isolated namespace for the [cycle test](../scripts/bench_controls_cycles.py) and the [five-minute observation](../scripts/bench_controls_idle.py). Both run on private headless displays with synthetic libraries.
+Run with the packaged worker and [Wayland test tools](reference.md#verify-the-preview) on Linux. The [worker benchmark](../scripts/bench_controls.py) starts its own offline namespace. Use an isolated namespace for the [cycle test](../scripts/bench_controls_cycles.py) and the [five-minute observation](../scripts/bench_controls_idle.py). Both run on private headless displays with synthetic libraries.
 
 ```sh
 python3 -IB scripts/bench_controls.py ./result-controls
