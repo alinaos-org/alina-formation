@@ -187,7 +187,6 @@ def run():
             assert by["change"] == f"Claude Code {OPUS}" and by["review"] == f"Claude Code {HAIKU}", by
             assert all(e["chosen"] for e in exchanges) and set(asked()) <= {HAIKU, SONNET, OPUS}, exchanges
             p.shortcut("d")
-            said("Models Formation chose")
             for e in exchanges:
                 said(f"{e['by']}. {e['chosen']}")
             shot("reasons")
