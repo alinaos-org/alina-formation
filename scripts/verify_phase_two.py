@@ -34,7 +34,7 @@ PARTS = {"controls_runs": ("controls", "--runs")}
 
 def run(name, group, text_only=False):
     # Window checks press and read controls through the accessibility bus.
-    window = name.endswith("_ui") or name in ("native", "isolation") or group == "accessibility"
+    window = name.endswith("_ui") or name in ("native", "isolation", "mac_lab") or group == "accessibility"
     python = ROOT / ("result-a11y" if window else "result-tools") / "bin/python3"
     script, *part = PARTS.get(name, (name,))
     test = ROOT / f"scripts/check_{script}.py"
