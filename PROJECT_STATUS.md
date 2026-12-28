@@ -4,6 +4,19 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Run on another computer · 2026-12-27
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A project's checks, or a whole run, can use another computer over SSH.** The owner names it and confirms its key. Formation there does the work under the same limits. [How](docs/49-development-workbench.md#run-on-another-computer), [rules](docs/adr/094-another-computer.md).
+* **A lost connection ends nothing and starts nothing twice.** Formation connects again and follows the same work. A run goes on while this computer is closed and is brought back afterwards.
+* **A stop is confirmed by the computer that ran the work, or the result says that it is not.**
+* **The workbench ledger is now version 10.** An older Formation cannot open it afterwards.
+
+RESULTS
+
+**Not done.** No second computer was used. The other side was a throwaway SSH server on this one, with a home of its own. Copying tools into another computer's Nix store was only checked where nothing was missing. No model answered from another computer. The window has no control for any of this. Nothing here was tried by voice or with glasses.
+
 ## Formation improves its own code · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.com/alinaos-org/alina-formation/pull/12) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.

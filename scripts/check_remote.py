@@ -279,7 +279,7 @@ def test(home, tower):
     wait_for(lambda: (cache / "starts").read_text() == "2", "the second gate check")
     follower.kill()
     follower.wait()
-    kept = ask(env, action="results", space=sid)["results"][0]
+    kept = ask(env, action="results", space=sid)["records"][0]
     assert kept["outcome"] == "interrupted" and "other computer" in kept["detail"]["reason"], kept
     assert len(scope()) == 1, "the check did not outlive the worker here"
     (cache / "go").touch()
@@ -305,7 +305,7 @@ def test(home, tower):
     assert "not confirmed" in lost["detail"]["reason"] and len(scope()) == 1, lost
     tower.up()
     assert check(sid, "unit")["outcome"] == "passed" and not scope(), scope()
-    [settled] = [r for r in ask(env, action="results", space=sid)["results"] if r["id"] == lost["id"]]
+    [settled] = [r for r in ask(env, action="results", space=sid)["records"] if r["id"] == lost["id"]]
     assert settled["outcome"] == "interrupted" and settled["detail"]["ended"], settled
 
     # ---- A different host key, a refused key and a missing program run nothing.
@@ -357,14 +357,16 @@ def test(home, tower):
     view = leave()
     run, copy = view["id"], view["space"]
     before = rows("SELECT id,unit,outcome FROM checks WHERE space=? ORDER BY id", copy)
-    metered = {"client": "openai_api", "model": "gpt-5.4-mini"}
+    metered = {"client": "openai_api", "model": "gpt-6-luna"}
     refuse(env, "only on this computer", action="send_run", run=run, machine=tower_id, confirmed=True, advisor=metered)
     refuse(env, "Confirm moving", action="send_run", run=run, machine=tower_id)
     follower = send(run)
     away = tower.cache(copy)
     wait_for((away / "starts").exists, "the run's check there", 60)
+    # The follower passes on a new state within a second.
+    wait_for(lambda: ask(env, action="run", run=run)["active"], "the view of the run there")
     shown = ask(env, action="run", run=run)
-    assert shown["away"]["name"] == NAME and shown["active"], shown
+    assert shown["away"]["name"] == NAME and shown["state"] == "working", shown
     for action in (
         {"action": "resume", "run": run},
         {"action": "discard", "run": run, "confirmed": True},
