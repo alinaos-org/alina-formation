@@ -3,11 +3,6 @@
 set -euo pipefail
 [[ -f /download.tar.xz && -f /.dockerenv ]] || exit 1
 if [[ $EUID == 0 ]]; then
-  for _ in $(seq 60); do
-    state=$(systemctl is-system-running 2>/dev/null || true)
-    [[ $state == running || $state == degraded ]] && break
-    sleep 1
-  done
   loginctl enable-linger someone
   user=$(id -u someone)
   for _ in $(seq 60); do [[ -S /run/user/$user/systemd/private ]] && break; sleep 1; done
