@@ -374,7 +374,27 @@ def test(home):
     }, moved["revises"]
     assert sent() == before and f"Brings run {newer['id'][:8]} up to date" in formation("show")
     assert "--script needs --redo" in formation("refresh", "--script", str(home / "replies.json"), code=2)
+    # All of them at once: this one stands, and the one it came from is in it.
+    # The other finished runs of this check come along.
+    names = lambda: set(formation("--words", "runs").split())
+    known = names()
+    said = formation("refresh", "--all")
+    others = len(names() - known)
+    assert others and f"{others} brought up to date, 1 already there, 0 left for you." in said, said
+    assert newer["id"][:8] not in said, said
+    assert f"0 brought up to date, {others + 1} already there, 0 left" in formation("refresh", "--all")
     last("remove", moved["id"], "--yes")
+    (source / "src/calc.py").write_text(CALC + "\n\ndef half(n):\n    return n / 2\n")
+    cyc.git(source, "commit", "-q", "-a", "-m", "Halve")
+    said = formation("refresh", "--all", code=3)
+    assert "the same place in src/calc.py" in said and "0 brought up to date, 0 already there" in said, said
+    assert newer["id"][:8] in said.splitlines()[-1], said
+    said = views("refresh", "--all", code=3)[-1]
+    assert said["view"]["kind"] == "runs" and "the same place in src/calc.py" in said["say"], said
+    cyc.git(source, "reset", "-q", "--hard", "HEAD~1")
+    assert f"1 brought up to date, {others} already there, 0 left" in formation("refresh", "--all")
+    for name in names() - known:
+        last("remove", name, "--yes")
     cyc.git(source, "reset", "-q", "--hard", was)
     last("remove", newer["id"], "--yes")
 

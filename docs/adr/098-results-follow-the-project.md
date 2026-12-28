@@ -28,10 +28,10 @@ A run works on the commit its project was at when it began. After a night there 
 
 * A change elsewhere in the project can alter what the change means without touching the lines around it. Only the checks can notice that.
 * A moved result counts as one run with a private copy of its own.
-* It must be asked for, one result at a time.
+* It must be asked for. `formation refresh --all` asks for every finished result, one after another.
 * A result whose delivered branch the project already contains is no longer called behind.
 * The record of who writes well is not changed by a moved result, because nobody wrote anything.
 
 **Reversal trigger.** Ask for a review every time if a moved result that passed its checks turns out to be wrong because of code its reviewer had not seen.
 
-**Evidence.** [`check_refresh.py`](../../scripts/check_refresh.py), with recorded replies. No live request was needed. [Project status](../../PROJECT_STATUS.md) lists the results.
+**Evidence.** [`check_refresh.py`](../../scripts/check_refresh.py), with recorded replies, and one [live run](../benchmarks/2026-12-28/live-redo.json) that was done again after a conflict. [Project status](../../PROJECT_STATUS.md) lists the results.

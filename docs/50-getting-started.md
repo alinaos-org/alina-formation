@@ -111,7 +111,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Split a larger goal, read the parts and start them | `formation improve --split 4 "GOAL"`, `formation parts`, `formation parts --start` |
 | Let Formation find the work | `formation shift`, then `formation parts --start` |
 | Ask for changes to a finished result | `formation revise "WHAT TO CHANGE"` |
-| Bring a finished result to your newest commit | `formation refresh` |
+| Bring a finished result to your newest commit | `formation refresh`, or `--all` for every one |
 | Leave improvement 2 out of finished work | `formation leave-out 2` |
 | Go on with a run that stopped or waits | `formation resume` |
 | Leave several runs going | `formation improve --queue "GOAL"`, then `formation queue start` |

@@ -325,6 +325,25 @@ def live(home, options):
         run = view["id"]
         view, ended = onward(run, view)
 
+    followed = None
+    if options.meanwhile and view["state"] == "verified":
+        # The owner's project moves on while the result waits.
+        git(clone, "apply", "--index", str(Path(options.meanwhile).resolve()))
+        git(clone, "commit", "-q", "-m", "Move on")
+        before = state(clone)
+        done = formation.ask(action="evidence", run=run)["bundle"]
+        kept = ("run", "goal", "state", "criteria", "table", "attempts", "opinions", "exchanges", "journal", "files", "patch")
+        followed = {"project_change": Path(options.meanwhile).read_text(), "earlier": {k: done[k] for k in kept}}
+        code, events = formation.send({"action": "refresh", "run": run}, check=False)
+        if code:
+            followed["refused"] = events[-1]["message"]
+            print(f"  {events[-1]['message']}", flush=True)
+            view = formation.ask(action="refresh", run=run, redo=True)
+        else:
+            view = events[-1]["view"]["run"]
+        run = view["id"]
+        view, ended = onward(run, view)
+
     chosen = None
     if options.choose and view["state"] == "verified" and sum(p["done"] for p in view["parts"]) > 1:
         chosen = choice(formation, run, options)
@@ -382,6 +401,7 @@ def live(home, options):
         **({"private_session": said} if said else {}),
         **({"owner_left_out": chosen} if chosen is not None else {}),
         **({"changed_results": earlier, "asked_for_then": options.then} if options.then else {}),
+        **({"brought_up_to_date": followed} if followed else {}),
         "parts": parts,
         "exchanges": bundle["exchanges"],
         "authors": bundle["authors"],
@@ -446,6 +466,7 @@ if __name__ == "__main__":
     parser.add_argument("--parts", type=int, default=0, help="let a model split the goal into at most this many parts")
     parser.add_argument("--shift", type=int, default=0, help="let Formation find the work itself, up to this many improvements")
     parser.add_argument("--then", action="append", default=[], help="once it is verified, ask for this change to the result")
+    parser.add_argument("--meanwhile", help="once it is verified, commit this patch to the clone and bring the result up to date")
     parser.add_argument("--choose", help="after a shift, wait up to an hour for this file to hold the improvements to leave out")
     parser.add_argument("--spoken", action="store_true", help="begin and deliver it from a private glasses session")
     parser.add_argument("--minutes", type=int, default=0, help="start nothing new in a shift after this long")

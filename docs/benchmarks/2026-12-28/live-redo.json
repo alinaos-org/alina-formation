@@ -1,0 +1,655 @@
+{
+  "schema": "formation.live-run/1",
+  "label": "live",
+  "date_local": "2026-12-28",
+  "worker": "a32l87sp5y2z7lpyfc1jjkdld21wshqb-formation-local-0.1.0",
+  "runner_digest": "0d19f0c1636c8b691b6429752271ecdfcfcb2b4a672eec10fc106e3b25844fd3",
+  "base_commit": "12a22d8961f4467f981ee7a92b67b467b2ee0af9",
+  "goal": "durations.parse also reads days, such as 2d or 1d12h, and durations.format writes them. durations.parse refuses a text that is not a duration from start to end, such as \"\", \"abc\" or \"5x\", with a ValueError.",
+  "state": "verified",
+  "stage": "prepare",
+  "simulated": false,
+  "ended": "The run finished.",
+  "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "claude-haiku-5-5"
+  },
+  "routes": [
+    "claude"
+  ],
+  "accounts": [
+    {
+      "provider": "anthropic",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    },
+    {
+      "provider": "openai",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    }
+  ],
+  "requests_admitted": {
+    "claude_code": 8
+  },
+  "clients_paused_by_a_warning": [],
+  "parts_approved_by_this_script": [],
+  "brought_up_to_date": {
+    "project_change": "diff --git a/durations/__init__.py b/durations/__init__.py\nindex eb54ad3..0cd2ac9 100644\n--- a/durations/__init__.py\n+++ b/durations/__init__.py\n@@ -5,9 +5,9 @@ UNITS = {\"h\": 3600, \"m\": 60, \"s\": 1}\n \n \n def parse(text):\n-    \"\"\"The number of seconds a text such as 1h30m stands for.\"\"\"\n+    \"\"\"The number of seconds a text such as 1h30m or 1H30M stands for.\"\"\"\n     total = 0\n-    for number, unit in re.findall(r\"(\\d+)([hms])\", text):\n+    for number, unit in re.findall(r\"(\\d+)([hms])\", text.lower()):\n         total += int(number) * UNITS[unit]\n     return total\n \ndiff --git a/tests/test_durations.py b/tests/test_durations.py\nindex abbbe32..2102c2b 100644\n--- a/tests/test_durations.py\n+++ b/tests/test_durations.py\n@@ -8,6 +8,9 @@ class Durations(unittest.TestCase):\n         self.assertEqual(durations.parse(\"1h30m\"), 5400)\n         self.assertEqual(durations.parse(\"45s\"), 45)\n \n+    def test_reads_capital_letters(self):\n+        self.assertEqual(durations.parse(\"1H30M\"), 5400)\n+\n     def test_writes_the_shortest_text(self):\n         self.assertEqual(durations.format(5400), \"1h30m\")\n         self.assertEqual(durations.format(0), \"0s\")\n",
+    "earlier": {
+      "run": "9475a6a76265ac552f90bf638366b24b",
+      "goal": "durations.parse also reads days, such as 2d or 1d12h, and durations.format writes them. durations.parse refuses a text that is not a duration from start to end, such as \"\", \"abc\" or \"5x\", with a ValueError.",
+      "state": "verified",
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "durations.parse and durations.format handle days, and durations.parse raises ValueError for any text that is not a duration from start to end, while the existing tests still pass.",
+        "expect": [
+          {
+            "check": "python-tests",
+            "before": "fails"
+          }
+        ],
+        "tests": [
+          {
+            "edit": "write",
+            "path": "tests/test_days_and_refusals.py",
+            "text": "import unittest\n\nimport durations\n\n\nclass Days(unittest.TestCase):\n    def test_reads_days(self):\n        self.assertEqual(durations.parse(\"2d\"), 172800)\n        self.assertEqual(durations.parse(\"1d12h\"), 129600)\n        self.assertEqual(durations.parse(\"1d2h3m4s\"), 93784)\n\n    def test_writes_days(self):\n        self.assertEqual(durations.format(172800), \"2d\")\n        self.assertEqual(durations.format(129600), \"1d12h\")\n        self.assertEqual(durations.format(93784), \"1d2h3m4s\")\n\n\nclass Refusals(unittest.TestCase):\n    def test_refuses_text_that_is_not_a_duration(self):\n        for text in (\"\", \"abc\", \"5x\", \"5\", \"d\"):\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError):\n                    durations.parse(text)\n\n    def test_refuses_a_duration_with_anything_around_it(self):\n        for text in (\"x1h\", \"1hx\", \"1h5x\", \"1h 30m\", \"1h30\", \"-1h\", \"1.5h\"):\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError):\n                    durations.parse(text)\n\n    def test_still_reads_zero(self):\n        self.assertEqual(durations.parse(\"0s\"), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+          }
+        ],
+        "protect": [
+          "tests/test_durations.py",
+          "tests/__init__.py"
+        ]
+      },
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 240,
+          "after_millis": 232,
+          "before_result": 2,
+          "after_result": 3
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Add the day unit to parse and format, and make parse raise ValueError unless the whole text is number and unit pairs.",
+          "checkpoint": "fd5d006f447f71771835efec178be55758e4eb38",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 240,
+              "after_millis": 232,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ]
+        }
+      ],
+      "opinions": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-haiku-5-5",
+          "verdict": "accept",
+          "findings": [
+            "The new fullmatch check in durations.parse rejects empty text, non-durations such as abc and 5x, and text with stray characters or a bare number around a duration, as the goal requires.",
+            "Adding d to UNITS and to the findall pattern makes parse read days, and 1d2h3m4s gives 93784 as the new test expects.",
+            "The patch does not change durations.format, so day output depends on format deriving its units from UNITS; the passing python-tests result suggests this but the patch alone does not show it.",
+            "The protected files tests/test_durations.py and tests/__init__.py are not touched by the patch.",
+            "Inputs that previously parsed with stray text, such as '1h x', now raise ValueError; this is the intended refusal behavior, not a regression.",
+            "\\d matches non-ASCII digits, which int() also accepts, so this does not crash, but it is looser than an ASCII-only match.",
+            "The python-tests check moved from failed to passed, consistent with the new day and refusal tests failing before the change and passing after."
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 2367,
+          "cached_tokens": 649,
+          "output_tokens": 50,
+          "millis": 1601
+        },
+        {
+          "step": 2,
+          "request": "criteria",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 3747,
+          "cached_tokens": 1450,
+          "output_tokens": 1255,
+          "millis": 8008
+        },
+        {
+          "step": 3,
+          "request": "change",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 4222,
+          "cached_tokens": 1450,
+          "output_tokens": 568,
+          "millis": 4504
+        },
+        {
+          "step": 4,
+          "request": "review",
+          "by": "Claude Code claude-haiku-5-5",
+          "served": "claude-haiku-5-5",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 5379,
+          "cached_tokens": 649,
+          "output_tokens": 1295,
+          "millis": 6807
+        }
+      ],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798490835
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 324c16a0b4c8 with 4 files. The owner's runner grants 1 check.",
+          "at": 1798490835
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check python-tests passed.",
+          "at": 1798490835
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798490835
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+          "at": 1798490835
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 4 files as evidence.",
+          "at": 1798490837
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+          "at": 1798490837
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Froze the acceptance criteria, digest 336328410f3c.",
+          "at": 1798490845
+        },
+        {
+          "seq": 9,
+          "stage": "criteria",
+          "summary": "Before the change, check python-tests failed.",
+          "at": 1798490845
+        },
+        {
+          "seq": 10,
+          "stage": "criteria",
+          "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+          "at": 1798490845
+        },
+        {
+          "seq": 11,
+          "stage": "criteria",
+          "summary": "Asked for a change, attempt 1 of 3.",
+          "at": 1798490845
+        },
+        {
+          "seq": 12,
+          "stage": "propose",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+          "at": 1798490845
+        },
+        {
+          "seq": 13,
+          "stage": "propose",
+          "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+          "at": 1798490850
+        },
+        {
+          "seq": 14,
+          "stage": "apply",
+          "summary": "Applied attempt 1 as checkpoint 2.",
+          "at": 1798490850
+        },
+        {
+          "seq": 15,
+          "stage": "test",
+          "summary": "After the change, check python-tests passed.",
+          "at": 1798490850
+        },
+        {
+          "seq": 16,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798490850
+        },
+        {
+          "seq": 17,
+          "stage": "evaluate",
+          "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+          "at": 1798490850
+        },
+        {
+          "seq": 18,
+          "stage": "evaluate",
+          "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+          "at": 1798490850
+        },
+        {
+          "seq": 19,
+          "stage": "evaluate",
+          "summary": "An independent reviewer accepted the change.",
+          "at": 1798490857
+        },
+        {
+          "seq": 20,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798490857
+        },
+        {
+          "seq": 21,
+          "stage": "compare",
+          "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798490857
+        },
+        {
+          "seq": 22,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest cc1d525f0d90.",
+          "at": 1798490857
+        },
+        {
+          "seq": 23,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798490857
+        }
+      ],
+      "files": [
+        {
+          "status": "M",
+          "path": "durations/__init__.py"
+        },
+        {
+          "status": "A",
+          "path": "tests/test_days_and_refusals.py"
+        }
+      ],
+      "patch": "diff --git a/durations/__init__.py b/durations/__init__.py\nindex eb54ad3ce7f91f3c57d923e5ecadcbec006aa1bc..1e0c6318caa2e68e7ce3588ee31b730277beb302 100644\n--- a/durations/__init__.py\n+++ b/durations/__init__.py\n@@ -1,13 +1,15 @@\n \"\"\"Read and write short lengths of time such as 1h30m.\"\"\"\n import re\n \n-UNITS = {\"h\": 3600, \"m\": 60, \"s\": 1}\n+UNITS = {\"d\": 86400, \"h\": 3600, \"m\": 60, \"s\": 1}\n \n \n def parse(text):\n     \"\"\"The number of seconds a text such as 1h30m stands for.\"\"\"\n+    if not re.fullmatch(r\"(?:\\d+[dhms])+\", text):\n+        raise ValueError(f\"not a duration: {text!r}\")\n     total = 0\n-    for number, unit in re.findall(r\"(\\d+)([hms])\", text):\n+    for number, unit in re.findall(r\"(\\d+)([dhms])\", text):\n         total += int(number) * UNITS[unit]\n     return total\n \ndiff --git a/tests/test_days_and_refusals.py b/tests/test_days_and_refusals.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..27f357ae02d4af995267b8ad13a37254e6e89006\n--- /dev/null\n+++ b/tests/test_days_and_refusals.py\n@@ -0,0 +1,36 @@\n+import unittest\n+\n+import durations\n+\n+\n+class Days(unittest.TestCase):\n+    def test_reads_days(self):\n+        self.assertEqual(durations.parse(\"2d\"), 172800)\n+        self.assertEqual(durations.parse(\"1d12h\"), 129600)\n+        self.assertEqual(durations.parse(\"1d2h3m4s\"), 93784)\n+\n+    def test_writes_days(self):\n+        self.assertEqual(durations.format(172800), \"2d\")\n+        self.assertEqual(durations.format(129600), \"1d12h\")\n+        self.assertEqual(durations.format(93784), \"1d2h3m4s\")\n+\n+\n+class Refusals(unittest.TestCase):\n+    def test_refuses_text_that_is_not_a_duration(self):\n+        for text in (\"\", \"abc\", \"5x\", \"5\", \"d\"):\n+            with self.subTest(text=text):\n+                with self.assertRaises(ValueError):\n+                    durations.parse(text)\n+\n+    def test_refuses_a_duration_with_anything_around_it(self):\n+        for text in (\"x1h\", \"1hx\", \"1h5x\", \"1h 30m\", \"1h30\", \"-1h\", \"1.5h\"):\n+            with self.subTest(text=text):\n+                with self.assertRaises(ValueError):\n+                    durations.parse(text)\n+\n+    def test_still_reads_zero(self):\n+        self.assertEqual(durations.parse(\"0s\"), 0)\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()\n"
+    },
+    "refused": "The project's newer code changes the same place in durations/__init__.py as this result. Have it done again on the newer code, or merge it yourself."
+  },
+  "parts": [],
+  "exchanges": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 3679,
+      "cached_tokens": 1450,
+      "output_tokens": 106,
+      "millis": 1401
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 5110,
+      "cached_tokens": 1450,
+      "output_tokens": 1162,
+      "millis": 7208
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 5681,
+      "cached_tokens": 1450,
+      "output_tokens": 556,
+      "millis": 4004
+    },
+    {
+      "step": 4,
+      "request": "review",
+      "by": "Claude Code claude-haiku-5-5",
+      "served": "claude-haiku-5-5",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 6920,
+      "cached_tokens": 2253,
+      "output_tokens": 1433,
+      "millis": 7508
+    }
+  ],
+  "authors": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 3,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 4,
+      "request": "review",
+      "by": "Claude Code claude-haiku-5-5",
+      "asked": true
+    }
+  ],
+  "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "durations.parse and durations.format handle days, parse still accepts capital letters, and parse raises ValueError for any text that is not wholly a duration, with the existing tests still passing.",
+    "expect": [
+      {
+        "check": "python-tests",
+        "before": "fails"
+      }
+    ],
+    "tests": [
+      {
+        "edit": "write",
+        "path": "tests/test_days_and_refusals.py",
+        "text": "import unittest\n\nimport durations\n\n\nclass Days(unittest.TestCase):\n    def test_reads_days(self):\n        self.assertEqual(durations.parse(\"2d\"), 172800)\n        self.assertEqual(durations.parse(\"1d12h\"), 129600)\n        self.assertEqual(durations.parse(\"1d2h3m4s\"), 93784)\n\n    def test_reads_days_in_capital_letters(self):\n        self.assertEqual(durations.parse(\"2D\"), 172800)\n        self.assertEqual(durations.parse(\"1D12H\"), 129600)\n\n    def test_writes_days(self):\n        self.assertEqual(durations.format(172800), \"2d\")\n        self.assertEqual(durations.format(129600), \"1d12h\")\n        self.assertEqual(durations.format(93784), \"1d2h3m4s\")\n\n\nclass Refusals(unittest.TestCase):\n    def test_refuses_text_that_is_not_a_duration(self):\n        for text in (\"\", \"abc\", \"5x\", \"5\", \"d\"):\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError):\n                    durations.parse(text)\n\n    def test_refuses_a_duration_with_anything_around_it(self):\n        texts = (\"x1h\", \"1hx\", \"1h5x\", \"1h 30m\", \"1h30\", \"-1h\", \"1.5h\", \"1h\\n\")\n        for text in texts:\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError):\n                    durations.parse(text)\n\n    def test_still_reads_zero(self):\n        self.assertEqual(durations.parse(\"0s\"), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      }
+    ],
+    "protect": [
+      "tests/test_durations.py"
+    ]
+  },
+  "criteria_digest": "6f5830eb8bfb870db8f1d5bc98ffd4d9ec2ec293fe0e1a31c525478a112bdec2",
+  "table": [
+    {
+      "check": "python-tests",
+      "expected_before": "fails",
+      "before": "failed",
+      "after": "passed",
+      "before_millis": 228,
+      "after_millis": 256,
+      "before_result": 5,
+      "after_result": 6
+    }
+  ],
+  "beside": [],
+  "altered": [],
+  "searching": [],
+  "attempts": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-sonnet-5-6",
+      "summary": "Add the day unit to parse and format, and make parse raise ValueError unless the whole text is number and unit pairs, still accepting capitals.",
+      "checkpoint": "bb083f36621cfc3e45759b00346d3b74582139a0",
+      "standing": "verified",
+      "reason": "Every frozen check passes.",
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 228,
+          "after_millis": 256,
+          "before_result": 5,
+          "after_result": 6
+        }
+      ]
+    }
+  ],
+  "opinions": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-haiku-5-5",
+      "verdict": "accept",
+      "findings": [
+        "The patch adds the day unit to UNITS and widens the parse regex to include d, so durations.parse reads days such as 2d and 1d12h.",
+        "Validation uses re.fullmatch on the lowercased text, so \"\", \"abc\", \"5x\", \"5\" and \"d\" raise ValueError, and so do texts with anything around the duration, including a trailing newline.",
+        "Capital letters still parse because the text is lowercased before validation, which keeps the existing capital-letter behaviour.",
+        "parse(\"\") and other inputs that previously returned 0 now raise ValueError, which is the requested behaviour change.",
+        "format is not part of this diff, so day output depends on format iterating UNITS; the passing python-tests result supports this, but the patch alone does not show it.",
+        "tests/test_durations.py is protected and unchanged, and the recorded after-result shows python-tests passing, so the existing tests appear to still pass."
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "seq": 1,
+      "stage": "understand",
+      "summary": "Recorded the goal.",
+      "at": 1798490858
+    },
+    {
+      "seq": 2,
+      "stage": "inspect",
+      "summary": "Opened a private copy of commit 12a22d8961f4 with 4 files. The owner's runner grants 1 check.",
+      "at": 1798490858
+    },
+    {
+      "seq": 3,
+      "stage": "inspect",
+      "summary": "On the untouched code, check python-tests passed.",
+      "at": 1798490858
+    },
+    {
+      "seq": 4,
+      "stage": "inspect",
+      "summary": "1 of 1 granted check passed on the untouched code.",
+      "at": 1798490858
+    },
+    {
+      "seq": 5,
+      "stage": "evidence",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 8.",
+      "at": 1798490858
+    },
+    {
+      "seq": 6,
+      "stage": "evidence",
+      "summary": "Read 4 files as evidence.",
+      "at": 1798490859
+    },
+    {
+      "seq": 7,
+      "stage": "criteria",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 8.",
+      "at": 1798490859
+    },
+    {
+      "seq": 8,
+      "stage": "criteria",
+      "summary": "Froze the acceptance criteria, digest 6f5830eb8bfb.",
+      "at": 1798490867
+    },
+    {
+      "seq": 9,
+      "stage": "criteria",
+      "summary": "Before the change, check python-tests failed.",
+      "at": 1798490867
+    },
+    {
+      "seq": 10,
+      "stage": "criteria",
+      "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "at": 1798490867
+    },
+    {
+      "seq": 11,
+      "stage": "criteria",
+      "summary": "Asked for a change, attempt 1 of 3.",
+      "at": 1798490867
+    },
+    {
+      "seq": 12,
+      "stage": "propose",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 8.",
+      "at": 1798490867
+    },
+    {
+      "seq": 13,
+      "stage": "propose",
+      "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+      "at": 1798490871
+    },
+    {
+      "seq": 14,
+      "stage": "apply",
+      "summary": "Applied attempt 1 as checkpoint 2.",
+      "at": 1798490871
+    },
+    {
+      "seq": 15,
+      "stage": "test",
+      "summary": "After the change, check python-tests passed.",
+      "at": 1798490872
+    },
+    {
+      "seq": 16,
+      "stage": "test",
+      "summary": "After the change, 1 of 1 checks passed.",
+      "at": 1798490872
+    },
+    {
+      "seq": 17,
+      "stage": "evaluate",
+      "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+      "at": 1798490872
+    },
+    {
+      "seq": 18,
+      "stage": "evaluate",
+      "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8.",
+      "at": 1798490872
+    },
+    {
+      "seq": 19,
+      "stage": "evaluate",
+      "summary": "An independent reviewer accepted the change.",
+      "at": 1798490879
+    },
+    {
+      "seq": 20,
+      "stage": "defects",
+      "summary": "Found no regressions or defects.",
+      "at": 1798490879
+    },
+    {
+      "seq": 21,
+      "stage": "compare",
+      "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+      "at": 1798490879
+    },
+    {
+      "seq": 22,
+      "stage": "preserve",
+      "summary": "Preserved a patch of 2 files, digest 6fa605edd331.",
+      "at": 1798490879
+    },
+    {
+      "seq": 23,
+      "stage": "prepare",
+      "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+      "at": 1798490879
+    }
+  ],
+  "results": [
+    {
+      "check": "python-tests",
+      "checkpoint": "abf46cffda97",
+      "outcome": "failed",
+      "reason": "Failed with exit code 1 after under a second.",
+      "output_tail": "call last):\n  File \"/work/tests/test_days_and_refusals.py\", line 33, in test_refuses_a_duration_with_anything_around_it\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_refuses_text_that_is_not_a_duration (test_days_and_refusals.Refusals.test_refuses_text_that_is_not_a_duration) (text='')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_days_and_refusals.py\", line 26, in test_refuses_text_that_is_not_a_duration\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_refuses_text_that_is_not_a_duration (test_days_and_refusals.Refusals.test_refuses_text_that_is_not_a_duration) (text='abc')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_days_and_refusals.py\", line 26, in test_refuses_text_that_is_not_a_duration\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_refuses_text_that_is_not_a_duration (test_days_and_refusals.Refusals.test_refuses_text_that_is_not_a_duration) (text='5x')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_days_and_refusals.py\", line 26, in test_refuses_text_that_is_not_a_duration\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_refuses_text_that_is_not_a_duration (test_days_and_refusals.Refusals.test_refuses_text_that_is_not_a_duration) (text='5')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_days_and_refusals.py\", line 26, in test_refuses_text_that_is_not_a_duration\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_refuses_text_that_is_not_a_duration (test_days_and_refusals.Refusals.test_refuses_text_that_is_not_a_duration) (text='d')\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_days_and_refusals.py\", line 26, in test_refuses_text_that_is_not_a_duration\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n----------------------------------------------------------------------\nRan 9 tests in 0.003s\n\nFAILED (failures=16)\n"
+    },
+    {
+      "check": "python-tests",
+      "checkpoint": "bb083f36621c",
+      "outcome": "passed",
+      "reason": "Passed in under a second.",
+      "output_tail": ""
+    }
+  ],
+  "patch_sha256": "6fa605edd3312bd9eb498a14afa9f4f820588be8b8f98eb1ccaf214f53da6986",
+  "branch": "formation/durations-parse-also-reads-days-such-as-a3fd3d9c",
+  "files": [
+    {
+      "status": "M",
+      "path": "durations/__init__.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/test_days_and_refusals.py"
+    }
+  ],
+  "wall_seconds": 45,
+  "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+  },
+  "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread."
+}

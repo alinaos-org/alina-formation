@@ -371,11 +371,18 @@ pub const COMMANDS: &[Cmd] = &[
         detail: "When your project has moved on since a result was finished, Formation makes the same change again on the commit your checkout is at now, in a private copy, and runs its checks there. No model is asked, unless the change comes out different and its limits want a review. If both changed the same place, nothing is made, and --redo has a model do the goal again there. The earlier run stays as it is. Without RUN it takes the latest verified change that is not on a branch.",
         options: &[
             PROJECT,
-            &[flag(
-                "redo",
-                None,
-                "Have a model do it again on the newest commit instead",
-            )],
+            &[
+                flag(
+                    "all",
+                    Some('a'),
+                    "Bring every finished result that is not on a branch, one after another",
+                ),
+                flag(
+                    "redo",
+                    None,
+                    "Have a model do it again on the newest commit instead",
+                ),
+            ],
             TEAM,
             &[value(
                 "script",
@@ -385,7 +392,11 @@ pub const COMMANDS: &[Cmd] = &[
                 "With --redo, take every reply from a recorded script and ask no model",
             )],
         ],
-        examples: &["formation refresh", "formation refresh 3f2a --redo"],
+        examples: &[
+            "formation refresh",
+            "formation refresh --all",
+            "formation refresh 3f2a --redo",
+        ],
     },
     Cmd {
         name: "shift",

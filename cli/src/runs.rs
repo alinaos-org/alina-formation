@@ -725,6 +725,12 @@ pub fn refresh(ctx: &Ctx) -> Res<u8> {
     if script.is_some() && !redo {
         return Err(Fail::usage("--script needs --redo."));
     }
+    if line.has("all") {
+        if redo || line.word().is_some() {
+            return Err(Fail::usage("--all takes no RUN and no --redo."));
+        }
+        return refresh_all(ctx);
+    }
     let run = pick(
         ctx,
         line.word(),
@@ -779,6 +785,81 @@ pub fn refresh(ctx: &Ctx) -> Res<u8> {
         );
     }
     done
+}
+
+/// Bring every finished result along, oldest first. One that cannot come does
+/// not hold up the others.
+fn refresh_all(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let p = project::choose(ctx.line.get("project"))?;
+    let mut done = vec![];
+    for one in runs_of(p.project)?.1 {
+        if one.state == RunState::Verified {
+            done.push(view(&one.id)?.1);
+        }
+    }
+    // One that a later result came from is already in that one.
+    let within: Vec<String> = done
+        .iter()
+        .filter_map(|r| r.revises.as_ref().map(|e| e.run.clone()))
+        .collect();
+    done.retain(|r| r.delivered.is_none() && !within.contains(&r.id));
+    if done.is_empty() {
+        return Err(Fail::new(format!(
+            "{} has no verified change that is not on a branch.",
+            p.name
+        )));
+    }
+    let (mut brought, mut current, mut open) = (0, 0, vec![]);
+    let mut why = String::new();
+    for run in done.iter().rev() {
+        term.heading(&format!(
+            "Run {}: {}",
+            short(&run.id),
+            brief(&run.goal, 100)
+        ));
+        let work = Drive {
+            first: vec![Action::Refresh {
+                run: run.id.clone(),
+                redo: false,
+                policy: None,
+                script: None,
+            }],
+            run: None,
+            team: None,
+            again: false,
+        };
+        match drive(term, work) {
+            Ok(0) => brought += 1,
+            Ok(_) => open.push(short(&run.id).to_owned()),
+            Err(e) if e.message == wb::STANDS => {
+                term.line("Already on your newest commit.");
+                current += 1;
+            }
+            Err(e) => {
+                term.line(&e.message);
+                why.push_str(&format!(" Run {}: {}", short(&run.id), e.message));
+                open.push(short(&run.id).to_owned());
+            }
+        }
+    }
+    let sum = format!(
+        "{brought} brought up to date, {current} already there, {} left for you{}",
+        open.len(),
+        if open.is_empty() {
+            ".".to_owned()
+        } else {
+            format!(": {}.", open.join(", "))
+        }
+    );
+    if term.json {
+        let runs = worker::ask(Action::Runs { project: p.project })?.1;
+        term.view(&(sum + &why), runs);
+    } else {
+        term.line("");
+        term.line(&sum);
+    }
+    Ok(if open.is_empty() { 0 } else { 3 })
 }
 
 fn every(ctx: &Ctx) -> Res<Option<wb::Every>> {
