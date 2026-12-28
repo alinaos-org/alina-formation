@@ -382,4 +382,64 @@ mod tests {
         plan.tap(Tap::Find);
         assert_eq!(plan.every(), None);
     }
+
+    #[test]
+    fn the_read_after_a_refusal_leaves_the_status_line_alone() {
+        assert!(Then::after(true) == Then::Keep);
+        assert!(Then::after(false) == Then::Hush);
+        assert!(!Then::Keep.shows_run());
+        assert!(Then::Say.shows_run() && Then::Hush.shows_run());
+    }
+
+    #[test]
+    fn a_driver_advances_only_its_own_run_or_the_part_at_work() {
+        assert!(drives(Some("a"), "a", None));
+        assert!(drives(Some("a"), "a", Some("b")));
+        assert!(drives(Some("b"), "a", Some("b")));
+        assert!(!drives(Some("c"), "a", Some("b")));
+        assert!(!drives(Some("c"), "a", None));
+        assert!(!drives(None, "a", None));
+        assert!(!drives(None, "a", Some("b")));
+    }
+
+    #[test]
+    fn another_run_shows_none_of_the_drivers_progress() {
+        let doing = ["Testing the change.".to_owned()];
+        let checking = ("unit".to_owned(), 7);
+        let plain = [format!("Formation is {}.", wb::Stage::Test.doing())];
+        let other = progress(false, &doing, Some(&checking), wb::Stage::Test);
+        assert_eq!(other, plain);
+        let own = progress(true, &doing, Some(&checking), wb::Stage::Test);
+        let check = "Check unit has been running for 7 s.";
+        assert_eq!(own, ["Testing the change.", check]);
+        assert_eq!(progress(true, &[], None, wb::Stage::Test), plain);
+        assert_eq!(progress(false, &doing, None, wb::Stage::Test), plain);
+    }
+
+    #[test]
+    fn a_begun_run_is_opened_by_its_stages_only_until_it_has_been_shown() {
+        let mut unshown = Unshown::default();
+        // Resume, Consult and Approve begin nothing, so their stages open nothing.
+        assert!(!unshown.wants("a"));
+        unshown.made("a");
+        assert!(unshown.wants("a") && !unshown.wants("b"));
+        // Another run on screen does not count. A read that failed is asked again.
+        unshown.seen("b");
+        assert!(unshown.wants("a"));
+        // Once shown, going back to the list stays there.
+        unshown.seen("a");
+        assert!(!unshown.wants("a"));
+    }
+
+    #[test]
+    fn only_the_run_this_window_started_is_offered_a_client_and_only_once() {
+        let mut unasked = Unasked::default();
+        // A refused Begin names no run, so no run is offered anything.
+        assert!(!unasked.take("a"));
+        unasked.made("a");
+        // Another run opened meanwhile neither gets the offer nor uses it up.
+        assert!(!unasked.take("b"));
+        assert!(unasked.take("a"));
+        assert!(!unasked.take("a"));
+    }
 }
