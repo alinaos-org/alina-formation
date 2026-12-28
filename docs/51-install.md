@@ -4,7 +4,7 @@ Formation runs on 64-bit x86 Linux with a Wayland session. The window needs a Vu
 
 | Way | For | Checks for your own projects |
 |---|---|---|
-| [The download](#the-download) | Ubuntu, Debian, Fedora, Arch and others with glibc 2.35 or newer | [Need Nix for now](#what-the-download-cannot-do-yet) |
+| [The download](#the-download) | Ubuntu, Debian, Fedora, Arch and others with glibc 2.35 or newer | [With your own tools](#checks-for-your-own-projects) |
 | [NixOS or Home Manager](#nixos-and-home-manager) | A declared system or home | Yes |
 | `nix profile add .` | Any Linux with Nix | Yes |
 
@@ -57,9 +57,22 @@ sudo ./formation-0.1.0-x86_64-linux/install.sh --system
 
 This puts Formation in `/usr/local` and adds a profile at `/etc/apparmor.d/formation-sandbox`. The profile lets two helper files that Formation brings create user namespaces. One sets up the sandbox. The other reads whether Claude Code or Codex is signed in, with the network cut off. Only root can replace these files, which is why there is no profile for an install in your home folder. Remove both with `sudo /usr/local/lib/formation/*/install.sh --system --uninstall`.
 
+### Checks for your own projects
+
+Formation uses the compilers and test tools that are already on your computer. Install them from your distribution, or with rustup, nvm, uv or pyenv. For example, this covers Rust, Python, Node.js and Go projects on Ubuntu or Debian.
+
+```sh
+sudo apt install git cargo rustfmt rust-clippy golang-go nodejs npm python3-venv gcc libc6-dev
+```
+
+```sh
+sudo dnf install git cargo rustfmt clippy golang nodejs npm python3 gcc
+```
+
+A check sees your copy of the project, the software in `/usr` and the one tool version it needs, all read-only except the copy. It does not see your home folder or the network. A system update can change the tools, and so a result. [ADR 096](adr/096-checks-with-the-systems-tools.md) has the rules. Programs in `/opt` or from a snap are not found.
+
 ### What the download cannot do yet
 
-* **Run a project's own checks without Nix.** Formation gives each check a sandbox that holds only named Nix store paths. On another distribution, [install Nix](https://nixos.org/download/) and have the project's tools on your `PATH` from Nix. Comparing models, browsing projects and the offline example work without it.
 * **Dictate offline.** That is in the Nix `voice` package.
 * **Show other companies' assistant icons.** They are not ours to give away.
 

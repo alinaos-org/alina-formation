@@ -335,7 +335,9 @@ def test(home):
     for spoil, needle in [
         (lambda r: r.update(schema="formation.runner/9"), "Unknown runner format"),
         (lambda r: r["roots"].append("/nix/store/" + "0" * 32 + "-absent"), "not on this computer"),
-        (lambda r: r.update(path=["/usr/bin"]), "inside a listed store path"),
+        (lambda r: r.update(path=["/usr/bin"]), "inside a listed root"),
+        (lambda r: r["roots"].append("/home"), "one version of a language tool"),
+        (lambda r: r["roots"].append("/home/formation-absent/.rustup/toolchains/stable"), "not on this computer"),
         (lambda r: r["env"].update(PATH="/bin"), "HOME, PATH and TMPDIR are fixed"),
         (lambda r: r["checks"][0]["argv"].__setitem__(0, "/bin/sh"), "program name"),
         (lambda r: r["checks"][0]["argv"].__setitem__(0, "formation-absent"), "no program for the check named unit"),
