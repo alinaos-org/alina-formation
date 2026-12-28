@@ -30,7 +30,8 @@ The owner had to name who answers and who reviews for every start. The [scorecar
 ## Evidence
 
 * [`check_choose.py`](../../scripts/check_choose.py) covers the rules with synthetic clients and a synthetic provider.
-LIVE_EVIDENCE
+* [Two live runs](../benchmarks/2026-12-27/live-automatic-choice.json) of one small goal on the Claude subscription were verified with four requests each. In the first, Formation passed over a Sonnet version without a known price and took Fable. After the fix it used Haiku to find files and review, and Sonnet for the criteria and the change. Two runs show that the choice works, not that it is good.
+* The list of the real Claude Code client was read in both runs.
 * The Codex request follows OpenAI's documentation, read on 2026-12-28. The real Codex client and both live lists of models were not tried. Neither list's page says whether the request is billed.
 
 ## Consequences

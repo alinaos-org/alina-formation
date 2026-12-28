@@ -13,12 +13,15 @@ Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code o
 * **It never costs money by itself.** Without named routes it uses signed-in subscriptions only. A paid account takes part only when the owner names it in the run's policy.
 * **It asks each route which models it offers,** at most once a day and without sending a prompt. `choices` shows the lists and whom it would ask now.
 * **Another route is asked only when nothing had left this computer.** A request that left is never moved.
+* **The first live run showed a fault, now fixed.** The client offered Sonnet 5.5, whose price Formation does not know, so it took the heavier Fable 5.2. A model's family now counts before its price.
 
 | Check | Result |
 |---|---|
-| Rust tests | Worker 172, 0 failed |
-| Clippy with warnings denied, rustfmt | Clean for the worker |
-CHECKS
+| Rust tests | Worker 174, command line 18, 0 failed, before the last merge with main. GitHub runs them again on the pull request |
+| [`check_choose.py`](scripts/check_choose.py), new | Passed. Synthetic clients and a synthetic provider |
+| `consult`, `api`, `queue`, `shift`, `parts`, `cycle`, `runner`, `controls_runs`, `cli`, `runs_ui`, `start_ui`, `shift_ui`, `workbench`, `live`, `subscriptions`, `support`, `monitorless`, `session` | Each passed on a packaged build. `shift` failed once on an earlier build with "no longer waiting for a reply". 24 repeats of that step and the whole check then passed, and the cause is not known. `runs_ui` failed once while its script was being replaced by a merge |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | Two runs of one small goal, both verified, 31 and 15 seconds. Haiku 5.5: 4 requests, 16,034 input, 5,804 cached and 1,861 output tokens. Fable 5.2: 2 requests, 10,313, 3,533 and 802. Sonnet 5.5: 2 requests, 7,389, 2,099 and 728. Included in the subscription. No API call was made. [Record](docs/benchmarks/2026-12-27/live-automatic-choice.json) |
 
 **Not done.** The window has no control for this yet, and the command line cannot set the bounds. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
 
