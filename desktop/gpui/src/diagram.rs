@@ -4,7 +4,7 @@ use gpui::{Bounds, PathBuilder, Role, TextAlign, canvas, div, fill, point, prelu
 
 pub fn diagram(branches: bool) -> impl IntoElement {
     div()
-        .id("diagram")
+        .id(if branches { "diagram-0" } else { "diagram-1" })
         .role(Role::Image)
         .aria_label(if branches {
             "One main branch with two separate worktrees"

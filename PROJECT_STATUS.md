@@ -14,6 +14,7 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 * **A request that could not leave is tried again at night**, after 15 minutes and then up to every 6 hours. That includes an automatic choice that finds no account to ask.
 * **A start is no longer lost while the window looks at the queue.** Looking holds the queue's lock for an instant, and a worker that began in that instant gave up.
 * **A queued run for another computer waits while that computer is away** and goes there later.
+* **The newest run comes first** when two were changed in the same second. Before, chance decided, and a command that names no run could take the finished one.
 * **A check that the service manager could not place is tried again.** A system upgrade had most likely stopped a run this way.
 
 | Check | Result |
@@ -31,6 +32,24 @@ Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code o
 **Not done.** No real week has passed. The simulated one uses synthetic clients and moves the worker's clock. It was not run to an end on the earlier worker, so there is no comparison. The full suite did not run for this change. The window has no page for the health report and no button for the repair. They would send `health`, and `mend` with `confirmed`.
 
 **Next.** Leave the installed version on for real nights and read `formation health` each morning.
+
+## A new owner's first minutes · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
+
+* **The first page's next step has its button.** It links a folder or opens the checks that Formation suggests for the project that has none. Before, the page only said what was missing.
+* **Each way to a model shows how to connect it,** with the command to copy. Codex had none.
+* **The button that moves a waiting run forward looks like it,** and the text above it is one plain sentence.
+* **A screen reader gets both diagrams of the offline example.** They shared one name, so it lost the second. Each window test now runs with a screen reader connected and stops on such a pair. [New tests](desktop/gpui/src/window_tests.rs) open every page of the main window that way, wide and narrow.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests | 114 passed, 0 failed |
+| `start_ui`, `runs_ui` | Passed on a debug build |
+| `verify_phase_two.py` on main with pull requests 14 to 23, without the replay group | All 124 passed |
+| Live usage | None |
+
+**Not done.** The tests for the main window's pages show Chats, Develop and Assistants without content.
 
 ## Another computer from the terminal · 2026-12-28
 

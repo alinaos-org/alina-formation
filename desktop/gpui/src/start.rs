@@ -6,7 +6,7 @@ use runs::Visit;
 
 #[derive(Default)]
 pub(super) struct Start {
-    needs: Vec<wb::Need>,
+    pub(super) needs: Vec<wb::Need>,
     /// The worker's own sentence about what is missing, or that nothing is.
     said: String,
     queue: String,
@@ -307,7 +307,6 @@ impl Desktop {
         if !full {
             return ready;
         }
-        let command = self.setup_command();
         let mut list = col();
         for (i, need) in s.needs.iter().enumerate() {
             // The routes to a model are shown until one of them works.
@@ -352,7 +351,7 @@ impl Desktop {
                             .min_w_0()
                             .child(label(&need.detail, 13., MUTED))
                             // The routes to a model say how to connect each one.
-                            .when(i >= 4 && command.as_ref() == Some(&need.command), |d| {
+                            .when(i >= 4 && !need.command.is_empty(), |d| {
                                 d.child(
                                     row()
                                         .flex_wrap()
@@ -361,35 +360,49 @@ impl Desktop {
                                             tag(need.command.clone(), INK)
                                                 .font_family(theme::mono()),
                                         )
-                                        .child(self.quiet(
-                                            cx,
-                                            "copy-setup",
-                                            "Copy",
-                                            Action::CopySetup,
-                                        )),
+                                        .child(
+                                            self.quiet(
+                                                cx,
+                                                format!("copy-{}", need.key),
+                                                "Copy",
+                                                Action::CopySetup(i),
+                                            )
+                                            .aria_label(format!("Copy {}", need.command)),
+                                        ),
                                 )
+                            })
+                            .when(need.key == "api" && !need.done, |d| {
+                                d.child(row().ml(px(-11.)).child(self.quiet(
+                                    cx,
+                                    "start-accounts",
+                                    "API accounts…",
+                                    Action::Visit(runs::Visit::Accounts),
+                                )))
                             }),
                     ),
             );
         }
-        if s.needs.iter().any(|n| n.key == "repository" && !n.done) {
+        // The step that comes next has the control that settles it.
+        let next = s.needs.iter().take(4).find(|n| !n.done);
+        let settle = match next.map(|n| n.key.as_str()) {
+            Some("repository") => Some(("Link a folder…", runs::Visit::Describe)),
+            Some("checks") => Some(("Choose the checks…", runs::Visit::Checks)),
+            _ => None,
+        };
+        if let Some((words, to)) = settle {
             ready = ready.child(row().child(self.button(
                 cx,
-                "start-link",
-                "Link a folder…",
+                "start-next",
+                words,
                 false,
-                Action::Visit(runs::Visit::Describe),
+                Action::Visit(to),
             )));
         }
         ready.child(list)
     }
 
-    pub(super) fn setup_command(&self) -> Option<String> {
-        self.start
-            .needs
-            .iter()
-            .map(|n| &n.command)
-            .find(|c| !c.is_empty())
-            .cloned()
+    pub(super) fn setup_command(&self, i: usize) -> Option<String> {
+        let need = self.start.needs.get(i)?;
+        (!need.command.is_empty()).then(|| need.command.clone())
     }
 }

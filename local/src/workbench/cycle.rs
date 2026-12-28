@@ -511,7 +511,7 @@ pub(super) fn view(db: &Connection, id: &str) -> Result<RunView> {
 pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<RunBrief>> {
     let mut q = db.prepare(
         "SELECT id,goal,state,stage,script IS NOT NULL,updated FROM runs
-         WHERE project=? AND whole IS NULL ORDER BY updated DESC,id LIMIT 100",
+         WHERE project=? AND whole IS NULL ORDER BY updated DESC,rowid DESC LIMIT 100",
     )?;
     let rows = q
         .query_map([project], |r| {
@@ -552,7 +552,7 @@ pub(super) fn histories(db: &Connection, project: i64, days: i64) -> Result<Vec<
         .prepare(
             "SELECT id FROM runs WHERE project=? AND script IS NULL
                 AND updated>=unixepoch()-?*86400
-             ORDER BY updated DESC,id LIMIT 1000",
+             ORDER BY updated DESC,rowid DESC LIMIT 1000",
         )?
         .query_map([project, days], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -2367,7 +2367,7 @@ pub(super) fn finished(db: &Connection, project: i64) -> Result<Vec<String>> {
     Ok(db
         .prepare(
             "SELECT id FROM runs WHERE project=? AND whole IS NULL AND state='verified'
-             AND json_extract(memo,'$.delivered') IS NULL ORDER BY updated DESC,id",
+             AND json_extract(memo,'$.delivered') IS NULL ORDER BY updated DESC,rowid DESC",
         )?
         .query_map([project], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)

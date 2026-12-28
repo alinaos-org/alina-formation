@@ -1552,7 +1552,7 @@ pub(crate) fn glance(project: i64, run: Option<&str>) -> Result<Option<Glance>> 
         None => db
             .query_row(
                 "SELECT id FROM runs WHERE project=? AND whole IS NULL
-                 ORDER BY state IN ('working','waiting','stopped') DESC,updated DESC,id LIMIT 1",
+                 ORDER BY state IN ('working','waiting','stopped') DESC,updated DESC,rowid DESC LIMIT 1",
                 [project],
                 |r| r.get(0),
             )

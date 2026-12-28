@@ -26,6 +26,8 @@ mod theme;
 mod ui;
 use local::LocalAction;
 mod views;
+#[cfg(test)]
+mod window_tests;
 use decision::Decision;
 use editor::Editor;
 use gpui::{Entity, Role};
@@ -88,7 +90,8 @@ enum Action {
     ReloadLook,
     ReadStart,
     ShowNeeds,
-    CopySetup,
+    /// The terminal command of one need on the first page.
+    CopySetup(usize),
     Example,
     Assistant(assistants::Command),
     Go(Page),
@@ -423,8 +426,8 @@ impl Desktop {
                 self.read_start(window, cx);
                 return;
             }
-            CopySetup => {
-                if let Some(command) = self.setup_command() {
+            CopySetup(i) => {
+                if let Some(command) = self.setup_command(i) {
                     cx.write_to_clipboard(ClipboardItem::new_string(command));
                     self.message =
                         Some("Copied. Paste it into a terminal, then check again.".into());

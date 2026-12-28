@@ -31,6 +31,7 @@ def run():
         (OUT / "session.log").open("w") as log,
         display(log) as seat,
         process([TOOLS / "libexec/at-spi2-registryd"], dict(seat, AT_SPI_BUS_ADDRESS=addr), log),
+        process(["formation-test-pointer"], seat, log),
     ):
         env = host_env(seat, "gpui", home / "profile")
 
@@ -100,6 +101,16 @@ def run():
             said("Next step. Allow the build and test commands that prove a change works.")
             said("A linked repository. Ready.")
             shot("linked")
+
+            # The next step has the button that settles it, and leads to the
+            # commands Formation found in that project.
+            p.tap("Choose the checks…")
+            said("Formation development runs")
+            said("Grant this check   Ctrl Shift U")
+            shot("allow")
+            p.tap("Not now   Ctrl U")
+            p.tap("Home")
+            said("Next step. Allow the build and test commands that prove a change works.")
 
             p.call("swaymsg", "output", "HEADLESS-1", "mode", "480x800")
             sleep(0.5)
