@@ -19,16 +19,17 @@ Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code o
 | Check | Result |
 |---|---|
 | Desktop unit tests, Clippy with warnings denied, rustfmt | 90 passed, 0 failed. Clean |
-| `desktop`, `accessibility` and `package` groups of `verify_phase_two.py` | All 49 passed on a packaged build. `accessibility` failed once beside another screen reader check and passed alone |
+| `desktop`, `accessibility` and `package` groups of `verify_phase_two.py` | All 49 passed on a packaged build. After the Escape fix, `look_ui`, `native`, `passages_ui` and `native_notices` passed again on the final package. `accessibility` failed once beside another screen reader check and passed alone |
 | New [`check_look_ui.py`](scripts/check_look_ui.py) | Passed. Choices, an own theme, the F1 list, keys, a restart and a file edited by hand |
 | 100 chat cycles | 171 MiB, flat, one process |
 | Start page data, 10 opens | 189 ms median to open, 0% CPU when idle |
-| Run page: `runs_ui`, `parts_ui`, `start_ui` | Passed on an earlier build of this branch. `shift_ui` found the Escape fault below and has not been repeated yet |
+| `shift_ui`, `runs_ui`, `parts_ui`, `start_ui`, `controls_runs`, `cli` | Passed on the final package |
+| GitHub: engine, worker, desktop, web, Nix definitions, Linux download | Passed |
 | Live usage | None. No model was asked |
 
 **Faults these checks found, now fixed.** The mark on text that has the keys was too pale. Escape left a run when it should only have cleared a mark. The Linux download would not have built with the packaged fonts.
 
-**Not done.** `check_stream_load.py`, `benchmark_visibility.py` and `check_grok_launch.py` still look for the old layout and will fail. `check_focus.py`, `check_startup.py` and the voice and idle benchmarks were not run. The isolation check no longer proves that the window opens without a session bus. About 25 pictures from dated tests still show the old window. Whether the result is beautiful is for the owner to say.
+**Not done.** `check_stream_load.py`, `benchmark_visibility.py` and `check_grok_launch.py` still look for the old layout and will fail. `check_focus.py`, `check_startup.py` and the voice and idle benchmarks were not run. The isolation check no longer proves that the window opens without a session bus. 25 pictures, mostly from dated tests, still show the old window. Whether the result is beautiful is for the owner to say.
 
 ## Install it anywhere, and a first release ready to publish · 2026-12-27
 
