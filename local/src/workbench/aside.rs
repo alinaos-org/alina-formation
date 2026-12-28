@@ -18,6 +18,7 @@ pub(super) enum Tool {
     Pytest,
     Cargo,
     Go,
+    CTest,
 }
 
 fn tool(argv: &[String]) -> Option<Tool> {
@@ -25,6 +26,7 @@ fn tool(argv: &[String]) -> Option<Tool> {
     match words[..] {
         ["cargo", "test", ..] => Some(Tool::Cargo),
         ["go", "test", ..] => Some(Tool::Go),
+        ["ctest", ..] => Some(Tool::CTest),
         ["pytest", ..] => Some(Tool::Pytest),
         _ if words.windows(2).any(|w| w == ["-m", "pytest"]) => Some(Tool::Pytest),
         _ => None,
@@ -50,6 +52,44 @@ fn pytest_name(line: &str) -> &str {
     line.split(" - ").next().unwrap_or(line)
 }
 
+/// The name in a line of CTest's closing list, such as `  3 - name (Failed)`.
+/// A label can follow the reason. Nothing else in its output has this shape
+/// with two or more spaces or a tab before the number.
+fn ctest_name(line: &str) -> Option<&str> {
+    let rest = line
+        .strip_prefix('\t')
+        .or_else(|| line.strip_prefix("  "))?;
+    let (number, rest) = rest.trim_start().split_once(" - ")?;
+    let known = [
+        "(Failed)",
+        "(Timeout)",
+        "(SEGFAULT)",
+        "(ILLEGAL)",
+        "(NUMERICAL)",
+        "(OTHER_FAULT)",
+        "(Subprocess ",
+        "(Exit code ",
+        "(Not Run)",
+    ];
+    let end = known
+        .iter()
+        .filter_map(|r| rest.rfind(&format!(" {r}")))
+        .max()?;
+    (number.bytes().all(|b| b.is_ascii_digit()) && !number.is_empty()).then(|| rest[..end].trim())
+}
+
+/// A name as a pattern that matches only itself.
+fn literal(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if "\\^$.[]|()*+?".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// The tests a tool reports as failed, in its own names for them.
 pub(super) fn failed(tool: Tool, output: &str) -> Vec<String> {
     let mut names: Vec<String> = vec![];
@@ -73,6 +113,7 @@ pub(super) fn failed(tool: Tool, output: &str) -> Vec<String> {
             Tool::Go => line
                 .strip_prefix("--- FAIL: ")
                 .and_then(|l| l.split(' ').next()),
+            Tool::CTest => ctest_name(line),
         };
         let Some(name) = name.map(str::trim) else {
             continue;
@@ -104,7 +145,26 @@ fn without(tool: Tool, argv: &[String], names: &[String]) -> Vec<String> {
             }
             argv.extend(names.iter().map(|n| format!("--skip={n}")));
         }
+        // The words after `--test-command` belong to the inner ctest.
+        Tool::CTest => {
+            let names: Vec<String> = names.iter().map(|n| literal(n)).collect();
+            argv.extend(["-E".into(), format!("^({})$", names.join("|"))]);
+        }
         Tool::Go => argv.insert(2, format!("-skip=^({})$", names.join("|"))),
+    }
+    argv
+}
+
+/// The command that finds the failing tests. pytest leaves its long reports out,
+/// because many of them end a check at its output limit before the list of names.
+fn trying(tool: Tool, argv: &[String], names: &[String]) -> Vec<String> {
+    let mut argv = if names.is_empty() {
+        argv.to_vec()
+    } else {
+        without(tool, argv, names)
+    };
+    if tool == Tool::Pytest {
+        argv.push("--tb=no".into());
     }
     argv
 }
@@ -140,7 +200,7 @@ pub(super) fn set_aside(
         notes.push(if known {
             "The granted tests pass, so there is nothing to leave out.".into()
         } else {
-            "Formation can leave out single tests only from pytest, cargo test and go test. No granted check runs one of those.".into()
+            "Formation can leave out single tests only from pytest, cargo test, go test and ctest. No granted check runs one of those.".into()
         });
     }
     if changed {
@@ -190,6 +250,7 @@ fn attempt(
         let name = saved.runner.checks[at].name.clone();
         let Some(tool) = tool(&granted) else { continue };
         let mut out: Vec<String> = vec![];
+        saved.runner.checks[at].argv = trying(tool, &granted, &out);
         let why = 'tries: {
             for _ in 0..ROUNDS {
                 let record = runner::check_with(db, copy, saved, &name, &mut |s, b| {
@@ -218,15 +279,16 @@ fn attempt(
                         "More than {MOST} of its tests fail, so its setup may be wrong."
                     ));
                 }
-                saved.runner.checks[at].argv = without(tool, &granted, &out);
+                saved.runner.checks[at].argv = trying(tool, &granted, &out);
             }
             Some("New tests failed each time.".into())
         };
+        saved.runner.checks[at].argv = granted.clone();
         if let Some(why) = why {
-            saved.runner.checks[at].argv = granted;
             notes.push(format!("The check {name} still fails. {why}"));
         } else if !out.is_empty() {
             changed = true;
+            saved.runner.checks[at].argv = without(tool, &granted, &out);
             let (count, verb, them) = match out.len() {
                 1 => (
                     "1 test".to_owned(),
@@ -272,6 +334,11 @@ mod tests {
                 "--ignore=tests/b.py"
             ]
         );
+        // Only the tries leave the reports out, not the command offered.
+        assert_eq!(
+            trying(tool_, &argv, &[]),
+            words("python3 -B -m pytest -q --tb=no")
+        );
         let argv = words("cargo test --locked");
         let names = failed(
             tool(&argv).unwrap(),
@@ -289,6 +356,16 @@ mod tests {
         assert_eq!(
             without(Tool::Go, &argv, &names),
             words("go test -skip=^(TestA|TestB)$ ./...")
+        );
+        let argv = words("ctest --build-and-test . /cache/cmake --test-command ctest");
+        let names = failed(
+            tool(&argv).unwrap(),
+            "3/4 Test #3: a+b ...***Failed\nThe following tests FAILED:\n\t  3 - a+b (Failed)          slow\n\t  4 - two words (x) (SEGFAULT)\n  a - b (Failed)\nErrors while running CTest\n",
+        );
+        assert_eq!(names, ["a+b", "two words (x)"]);
+        assert_eq!(
+            without(Tool::CTest, &argv, &names)[6..],
+            ["-E", "^(a\\+b|two words \\(x\\))$"]
         );
         assert_eq!(tool(&words("npm test")), None);
         assert_eq!(tool(&words("cargo clippy")), None);

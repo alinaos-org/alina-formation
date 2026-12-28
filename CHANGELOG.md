@@ -8,7 +8,7 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 
 **What it does**
 
-* **Improves your projects.** Give it a Git repository and one improvement in plain words. A model writes the change, another reviews it, and the checks you allowed run in a sandbox with no network. A verified change goes on a new branch. Nothing is pushed.
+* **Improves your projects.** Give it a Git repository and one improvement in plain words. A model writes the change, another reviews it, and the checks you allowed run in a sandbox with no network. A verified change goes on a new branch. Nothing is pushed. It suggests checks for Rust, Go, Python, Node.js, and C and C++ with CMake.
 * **Finds work itself** when you ask, one approved improvement at a time, and can go through a queue overnight.
 * **Compares models.** Ask Ollama, Claude Code, Codex and Gemini the same question side by side, and keep the decision with its evidence.
 * **Chooses the model for you** when you ask, within the routes you allow. It never uses a paid account unless you name it.

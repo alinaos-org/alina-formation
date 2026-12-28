@@ -1,0 +1,715 @@
+{
+  "schema": "formation.project-trials/1",
+  "label": "no model",
+  "date_local": "2026-12-28",
+  "script": "scripts/try_projects.py",
+  "trials": [
+    {
+      "project": "direnv",
+      "commit": "ea90d6dc92016e2d1ae7d6d0ea2186d1a5d2e257",
+      "files": 533,
+      "kinds": [
+        "Go"
+      ],
+      "notes": [
+        "The project's Nix development shell could not be read without the network. Run nix develop in it once, then read the build files again."
+      ],
+      "suggest_seconds": 0.7,
+      "checks": [
+        {
+          "name": "go-tests",
+          "outcome": "passed",
+          "seconds": 32.1,
+          "argv": [
+            "go",
+            "test",
+            "-mod=vendor",
+            "./..."
+          ],
+          "folder": ""
+        },
+        {
+          "name": "go-vet",
+          "outcome": "passed",
+          "seconds": 5.0,
+          "argv": [
+            "go",
+            "vet",
+            "-mod=vendor",
+            "./..."
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "vte",
+      "commit": "5db2b32798a268d51fd01411736cda38d743f185",
+      "files": 25,
+      "kinds": [
+        "Rust"
+      ],
+      "notes": [
+        "The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer."
+      ],
+      "suggest_seconds": 0.4,
+      "checks": [
+        {
+          "name": "rust-tests",
+          "outcome": "passed",
+          "seconds": 3.7,
+          "argv": [
+            "cargo",
+            "test",
+            "--offline"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-lint",
+          "outcome": "failed",
+          "seconds": 1.6,
+          "reason": "Failed with exit code 101 after 1 second.",
+          "output_tail": "::enum_glob_use)]\n    |         ^^^^^^^^^^^\n    = note: `#[deny(clippy::byte_char_slices)]` implied by `#[deny(clippy::all)]`\n\nerror: can be more succinctly written as a byte str\n   --> src/lib.rs:836:35\n    |\n836 |         static INPUT_END: &[u8] = &[b'\\x07'];\n    |                                   ^^^^^^^^^^ help: try: `b\"\\x07\"`\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#byte_char_slices\n\nerror: usage of a legacy numeric constant\n   --> src/lib.rs:968:64\n    |\n968 |             Sequence::Csi(params, ..) => assert_eq!(params, &[[std::u16::MAX]]),\n    |                                                                ^^^^^^^^^^^^^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#legacy_numeric_constants\n    = note: `#[deny(clippy::legacy_numeric_constants)]` implied by `#[deny(clippy::all)]`\nhelp: use the associated constant instead\n    |\n968 -             Sequence::Csi(params, ..) => assert_eq!(params, &[[std::u16::MAX]]),\n968 +             Sequence::Csi(params, ..) => assert_eq!(params, &[[u16::MAX]]),\n    |\n\nerror: can be more succinctly written as a byte str\n   --> src/lib.rs:986:43\n    |\n986 |                 assert_eq!(intermediates, &[b'?']);\n    |                                           ^^^^^^^ help: try: `b\"?\"`\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#byte_char_slices\n\nerror: can be more succinctly written as a byte str\n    --> src/lib.rs:1050:43\n     |\n1050 |                 assert_eq!(intermediates, &[b'$']);\n     |                                           ^^^^^^^ help: try: `b\"$\"`\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#byte_char_slices\n\nerror: can be more succinctly written as a byte str\n    --> src/lib.rs:1096:75\n     |\n1096 |             Sequence::Esc(intermediates, ..) => assert_eq!(intermediates, &[b'+']),\n     |                                                                           ^^^^^^^ help: try: `b\"+\"`\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#byte_char_slices\n\nerror: can be more succinctly written as a byte str\n    --> src/lib.rs:1114:43\n     |\n1114 |                 assert_eq!(intermediates, &[b'(']);\n     |                                           ^^^^^^^ help: try: `b\"(\"`\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#byte_char_slices\n\nerror: can be more succinctly written as a byte str\n    --> src/lib.rs:1158:43\n     |\n1158 |                 assert_eq!(intermediates, &[b'?']);\n     |                                           ^^^^^^^ help: try: `b\"?\"`\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#byte_char_slices\n\nerror: could not compile `vte` (lib test) due to 9 previous errors\n",
+          "argv": [
+            "cargo",
+            "clippy",
+            "--offline",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-format",
+          "outcome": "failed",
+          "seconds": 0.4,
+          "reason": "Failed with exit code 1 after under a second.",
+          "output_tail": " in nightly channel.\nWarning: can't set `wrap_comments = true`, unstable features are only available in nightly channel.\nWarning: can't set `format_code_in_doc_comments = true`, unstable features are only available in nightly channel.\nWarning: can't set `comment_width = 100`, unstable features are only available in nightly channel.\nWarning: can't set `normalize_comments = true`, unstable features are only available in nightly channel.\nWarning: can't set `format_strings = true`, unstable features are only available in nightly channel.\nWarning: can't set `reorder_impl_items = true`, unstable features are only available in nightly channel.\nWarning: can't set `overflow_delimited_expr = true`, unstable features are only available in nightly channel.\nWarning: can't set `condense_wildcard_suffixes = true`, unstable features are only available in nightly channel.\nDiff in /work/src/lib.rs:776:\n             parser.advance(&mut dispatcher, *byte);\n         }\n         assert_eq!(dispatcher.dispatched.len(), 6);\n-        assert_eq!(dispatcher.dispatched[0..5], vec![\n-            Sequence::SosStart,\n-            Sequence::SosPut(b'a'),\n-            Sequence::SosPut(b'b'),\n-            Sequence::SosPut(b'c'),\n-            Sequence::SosEnd,\n-        ])\n+        assert_eq!(\n+            dispatcher.dispatched[0..5],\n+            vec![\n+                Sequence::SosStart,\n+                Sequence::SosPut(b'a'),\n+                Sequence::SosPut(b'b'),\n+                Sequence::SosPut(b'c'),\n+                Sequence::SosEnd,\n+            ]\n+        )\n     }\n \n     #[test]\nDiff in /work/src/lib.rs:798:\n             parser.advance(&mut dispatcher, *byte);\n         }\n         assert_eq!(dispatcher.dispatched.len(), 6);\n-        assert_eq!(dispatcher.dispatched[0..5], vec![\n-            Sequence::PmStart,\n-            Sequence::PmPut(b'a'),\n-            Sequence::PmPut(b'b'),\n-            Sequence::PmPut(b'c'),\n-            Sequence::PmEnd,\n-        ])\n+        assert_eq!(\n+            dispatcher.dispatched[0..5],\n+            vec![\n+                Sequence::PmStart,\n+                Sequence::PmPut(b'a'),\n+                Sequence::PmPut(b'b'),\n+                Sequence::PmPut(b'c'),\n+                Sequence::PmEnd,\n+            ]\n+        )\n     }\n \n     #[test]\nDiff in /work/src/lib.rs:820:\n             parser.advance(&mut dispatcher, *byte);\n         }\n         assert_eq!(dispatcher.dispatched.len(), 6);\n-        assert_eq!(dispatcher.dispatched[0..5], vec![\n-            Sequence::ApcStart,\n-            Sequence::ApcPut(b'a'),\n-            Sequence::ApcPut(b'b'),\n-            Sequence::ApcPut(b'c'),\n-            Sequence::ApcEnd,\n-        ])\n+        assert_eq!(\n+            dispatcher.dispatched[0..5],\n+            vec![\n+                Sequence::ApcStart,\n+                Sequence::ApcPut(b'a'),\n+                Sequence::ApcPut(b'b'),\n+                Sequence::ApcPut(b'c'),\n+                Sequence::ApcEnd,\n+            ]\n+        )\n     }\n \n     #[test]\n",
+          "argv": [
+            "cargo",
+            "fmt",
+            "--check"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "crossbeam-channel",
+      "commit": "52ecffba11f75cf42c3707d9d4554b68613216e9",
+      "files": 40,
+      "kinds": [
+        "Rust"
+      ],
+      "notes": [
+        "The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer."
+      ],
+      "suggest_seconds": 1.9,
+      "checks": [
+        {
+          "name": "rust-tests",
+          "outcome": "passed",
+          "seconds": 118.0,
+          "argv": [
+            "cargo",
+            "test",
+            "--offline"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-lint",
+          "outcome": "failed",
+          "seconds": 25.3,
+          "reason": "Failed with exit code 101 after 24 seconds.",
+          "output_tail": "urther information visit https://rust-lang.github.io/rust-clippy/master/index.html#match_like_matches_macro\nhelp: use `matches!` directly\n    |\n312 -         match self {\n313 -             TryRecvError::Empty => true,\n314 -             _ => false,\n315 -         }\n312 +         matches!(self, TryRecvError::Empty)\n    |\n\nerror: match expression looks like `matches!` macro\n   --> src/err.rs:320:9\n    |\n320 | /         match self {\n321 | |             TryRecvError::Disconnected => true,\n322 | |             _ => false,\n323 | |         }\n    | |_________^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#match_like_matches_macro\nhelp: use `matches!` directly\n    |\n320 -         match self {\n321 -             TryRecvError::Disconnected => true,\n322 -             _ => false,\n323 -         }\n320 +         matches!(self, TryRecvError::Disconnected)\n    |\n\nerror: match expression looks like `matches!` macro\n   --> src/err.rs:349:9\n    |\n349 | /         match self {\n350 | |             RecvTimeoutError::Timeout => true,\n351 | |             _ => false,\n352 | |         }\n    | |_________^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#match_like_matches_macro\nhelp: use `matches!` directly\n    |\n349 -         match self {\n350 -             RecvTimeoutError::Timeout => true,\n351 -             _ => false,\n352 -         }\n349 +         matches!(self, RecvTimeoutError::Timeout)\n    |\n\nerror: match expression looks like `matches!` macro\n   --> src/err.rs:357:9\n    |\n357 | /         match self {\n358 | |             RecvTimeoutError::Disconnected => true,\n359 | |             _ => false,\n360 | |         }\n    | |_________^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#match_like_matches_macro\nhelp: use `matches!` directly\n    |\n357 -         match self {\n358 -             RecvTimeoutError::Disconnected => true,\n359 -             _ => false,\n360 -         }\n357 +         matches!(self, RecvTimeoutError::Disconnected)\n    |\n\nerror: an implementation of `From` is preferred since it gives you `Into<_>` for free where the reverse isn't true\n  --> src/select.rs:83:1\n   |\n83 | impl Into<usize> for Selected {\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = help: `impl From<Local> for Foreign` is allowed by the orphan rules, for more information see\n           https://doc.rust-lang.org/reference/items/implementations.html#trait-implementation-coherence\n   = help: replace the `Into` implementation with `From<select::Selected>`\n   = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#from_over_into\n   = note: `-D clippy::from-over-into` implied by `-D warnings`\n   = help: to override `-D warnings` add `#[allow(clippy::from_over_into)]`\n\nerror: could not compile `crossbeam-channel` (lib) due to 9 previous errors\nwarning: build failed, waiting for other jobs to finish...\n",
+          "argv": [
+            "cargo",
+            "clippy",
+            "--offline",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-format",
+          "outcome": "passed",
+          "seconds": 1.5,
+          "argv": [
+            "cargo",
+            "fmt",
+            "--check"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "harfrust",
+      "commit": "8dd4c3b614e8fe0fa6a69173a0229069ca8aa055",
+      "files": 78,
+      "kinds": [
+        "Rust"
+      ],
+      "notes": [
+        "The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer."
+      ],
+      "suggest_seconds": 56.0,
+      "checks": [
+        {
+          "name": "rust-tests",
+          "outcome": "passed",
+          "seconds": 72.7,
+          "argv": [
+            "cargo",
+            "test",
+            "--offline"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-lint",
+          "outcome": "failed",
+          "seconds": 27.4,
+          "reason": "Failed with exit code 101 after 27 seconds.",
+          "output_tail": "put_dotted_circle(buffer);\n74 | |                         }\n   | |_________________________^\n   |\n   = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#collapsible_match\n   = note: `-D clippy::collapsible-match` implied by `-D warnings`\n   = help: to override `-D warnings` add `#[allow(clippy::collapsible_match)]`\nhelp: collapse nested if block\n   |\n66 ~                     0x0930\n67 |                         if 0x094D == buffer.cur(1).glyph_id\n68 |                             && buffer.idx + 2 < buffer.len\n69 |                             && 0x0907 == buffer.cur(2).glyph_id\n70 ~                         => {\n71 |                             buffer.next_glyph();\n72 |                             buffer.next_glyph();\n73 |                             output_dotted_circle(buffer);\n74 ~                         }\n   |\n\nerror: called `map(<f>).unwrap_or(<a>)` on a `Result` value\n  --> src/hb/tables.rs:89:41\n   |\n89 |           let (units_per_em, loca_long) = font\n   |  _________________________________________^\n90 | |             .head()\n91 | |             .map(|head| (head.units_per_em(), head.index_to_loc_format() == 1))\n92 | |             .unwrap_or((1000, false));\n   | |_____________________________________^\n   |\n   = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#map_unwrap_or\nhelp: use `map_or(<a>, <f>)` instead\n   |\n91 -             .map(|head| (head.units_per_em(), head.index_to_loc_format() == 1))\n92 -             .unwrap_or((1000, false));\n91 +             .map_or((1000, false), |head| (head.units_per_em(), head.index_to_loc_format() == 1));\n   |\n\nerror: this block may be rewritten with the `?` operator\n   --> src/hb/unicode.rs:614:9\n    |\n614 | /         if let Some(value) = v {\n615 | |             u = HB_CODEPOINT_DECODE3_11_7_14_3(value);\n616 | |         } else {\n617 | |             return None;\n618 | |         }\n    | |_________^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#question_mark\nhelp: replace it with\n    |\n614 ~         {\n615 +             let value = v?;\n616 +             u = HB_CODEPOINT_DECODE3_11_7_14_3(value);\n617 +         }\n    |\n\nerror: this block may be rewritten with the `?` operator\n   --> src/hb/unicode.rs:631:9\n    |\n631 | /         if let Some(value) = v {\n632 | |             u = HB_CODEPOINT_DECODE3_3(value);\n633 | |         } else {\n634 | |             return None;\n635 | |         }\n    | |_________^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#question_mark\nhelp: replace it with\n    |\n631 ~         {\n632 +             let value = v?;\n633 +             u = HB_CODEPOINT_DECODE3_3(value);\n634 +         }\n    |\n\nerror: could not compile `harfrust` (lib) due to 13 previous errors\nwarning: build failed, waiting for other jobs to finish...\nerror: could not compile `harfrust` (lib test) due to 13 previous errors\n",
+          "argv": [
+            "cargo",
+            "clippy",
+            "--offline",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-format",
+          "outcome": "passed",
+          "seconds": 0.7,
+          "argv": [
+            "cargo",
+            "fmt",
+            "--check"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "lyon_geom",
+      "commit": "5589003553a8e691fa623993f0d13b7757b816f8",
+      "files": 11,
+      "kinds": [
+        "Rust"
+      ],
+      "notes": [
+        "The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer."
+      ],
+      "suggest_seconds": 1.3,
+      "checks": [
+        {
+          "name": "rust-tests",
+          "outcome": "passed",
+          "seconds": 9.8,
+          "argv": [
+            "cargo",
+            "test",
+            "--offline"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-lint",
+          "outcome": "failed",
+          "seconds": 5.1,
+          "reason": "Failed with exit code 101 after 4 seconds.",
+          "output_tail": "y` trait\n   --> src/arc.rs:900:15\n    |\n900 |             ..svg_arc.clone()\n    |               ^^^^^^^^^^^^^^^ help: try dereferencing it: `*svg_arc`\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#clone_on_copy\n\nerror: using `clone` on type `SvgArc<f64>` which implements the `Copy` trait\n   --> src/arc.rs:908:15\n    |\n908 |             ..svg_arc.clone()\n    |               ^^^^^^^^^^^^^^^ help: try dereferencing it: `*svg_arc`\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#clone_on_copy\n\nerror: using `clone` on type `SvgArc<f64>` which implements the `Copy` trait\n   --> src/arc.rs:916:15\n    |\n916 |             ..svg_arc.clone()\n    |               ^^^^^^^^^^^^^^^ help: try dereferencing it: `*svg_arc`\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#clone_on_copy\n\nerror: this assertion is always `false`\n   --> src/cubic_bezier_intersections.rs:793:9\n    |\n793 |         assert!(false, \"Intersection points too far apart.\");\n    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    |\n    = help: replace this with `panic!()` or `unreachable!()`\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#assertions_on_constants\n    = note: `-D clippy::assertions-on-constants` implied by `-D warnings`\n    = help: to override `-D warnings` add `#[allow(clippy::assertions_on_constants)]`\n\nerror: using `clone` on type `QuadraticBezierSegment<f64>` which implements the `Copy` trait\n    --> src/quadratic_bezier.rs:1344:21\n     |\n1344 |         let mut c = curve.clone();\n     |                     ^^^^^^^^^^^^^ help: try dereferencing it: `*curve`\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#clone_on_copy\n\nerror: this loop could be written as a `for` loop\n    --> src/quadratic_bezier.rs:1441:5\n     |\n1441 |     while let Some(t) = iter.next() {\n     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `for t in iter`\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#while_let_on_iterator\n     = note: `-D clippy::while-let-on-iterator` implied by `-D warnings`\n     = help: to override `-D warnings` add `#[allow(clippy::while_let_on_iterator)]`\n\nerror: manual `RangeInclusive::contains` implementation\n    --> src/quadratic_bezier.rs:1587:13\n     |\n1587 |             t >= 0.0 && t <= 1.0,\n     |             ^^^^^^^^^^^^^^^^^^^^ help: use: `(0.0..=1.0).contains(&t)`\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#manual_range_contains\n     = note: `-D clippy::manual-range-contains` implied by `-D warnings`\n     = help: to override `-D warnings` add `#[allow(clippy::manual_range_contains)]`\n\nerror: could not compile `lyon_geom` (lib test) due to 10 previous errors\n",
+          "argv": [
+            "cargo",
+            "clippy",
+            "--offline",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-format",
+          "outcome": "failed",
+          "seconds": 0.6,
+          "reason": "Failed with exit code 1 after under a second.",
+          "output_tail": "    if self.segments == 0 {\n-            return Some(S::ONE)\n+            return Some(S::ONE);\n         }\n \n         let t = self.t;\nDiff in /work/src/quadratic_bezier.rs:1431:\n \n     let iter = FlattenedT::new(&curve, 0.01);\n     let count = iter.segments;\n-    assert!(count >= 3, \"need at least 3 segments for this test, got {}\", count);\n+    assert!(\n+        count >= 3,\n+        \"need at least 3 segments for this test, got {}\",\n+        count\n+    );\n \n     let step = 1.0 / count as f32;\n     let mut iter = FlattenedT::new(&curve, 0.01);\nDiff in /work/src/quadratic_bezier.rs:1440:\n \n     while let Some(t) = iter.next() {\n         // Values must be strictly monotonically increasing.\n-        assert!(t > prev, \"t values must be strictly increasing: {} <= {}\", t, prev);\n+        assert!(\n+            t > prev,\n+            \"t values must be strictly increasing: {} <= {}\",\n+            t,\n+            prev\n+        );\n         prev = t;\n         n += 1;\n     }\nDiff in /work/src/quadratic_bezier.rs:1453:\n     assert!(\n         (first - step).abs() < 1e-3,\n         \"first t value should be ~{}, got {}\",\n-        step, first,\n+        step,\n+        first,\n     );\n \n     // Last value must be exactly 1.0.\nDiff in /work/src/quadratic_bezier.rs:1579:\n \n     // The curve lies entirely on the line, so no returned t should be NaN or Inf.\n     for &t in intersections.iter() {\n-        assert!(\n-            t.is_finite(),\n-            \"Expected finite t value, got {:?}\", t\n-        );\n-        assert!(\n-            t >= 0.0 && t <= 1.0,\n-            \"Expected t in [0, 1], got {:?}\", t\n-        );\n+        assert!(t.is_finite(), \"Expected finite t value, got {:?}\", t);\n+        assert!(t >= 0.0 && t <= 1.0, \"Expected t in [0, 1], got {:?}\", t);\n     }\n \n     // This is contentious: the curve lies entirely on the line so we could\nDiff in /work/src/utils.rs:89:\n             // q / b and d / q are the two roots, without subtracting values\n             // that are close to each other.\n             let sqrt_delta = S::sqrt(delta);\n-            let q = if c >= S::ZERO { -(c + sqrt_delta) } else { sqrt_delta - c } * S::HALF;\n+            let q = if c >= S::ZERO {\n+                -(c + sqrt_delta)\n+            } else {\n+                sqrt_delta - c\n+            } * S::HALF;\n             let (r0, r1) = (q / b, d / q);\n             if c >= S::ZERO {\n                 result.push(r0);\nDiff in /work/src/utils.rs:164:\n         roots.sort_by(|a, b| a.total_cmp(b));\n         assert_eq!(roots.len(), expected.len(), \"{coefficients:?}: {roots:?}\");\n         for (root, expected) in roots.iter().zip(expected.iter()) {\n-            assert!((root - expected).abs() <= epsilon, \"{:?}: {:?}\", coefficients, roots);\n+            assert!(\n+                (root - expected).abs() <= epsilon,\n+                \"{:?}: {:?}\",\n+                coefficients,\n+                roots\n+            );\n         }\n \n         // Scaling by powers of two is exact, so the roots are exactly the same.\n",
+          "argv": [
+            "cargo",
+            "fmt",
+            "--check"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "bitstream-io",
+      "commit": "50f76fc008dd79adee6e3de60714d8ab9ab92601",
+      "files": 23,
+      "kinds": [
+        "Rust"
+      ],
+      "notes": [
+        "The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer."
+      ],
+      "suggest_seconds": 0.5,
+      "checks": [
+        {
+          "name": "rust-tests",
+          "outcome": "passed",
+          "seconds": 17.8,
+          "argv": [
+            "cargo",
+            "test",
+            "--offline"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-lint",
+          "outcome": "failed",
+          "seconds": 2.7,
+          "reason": "Failed with exit code 101 after 2 seconds.",
+          "output_tail": "to_le_bytes());\n    |\n\nerror: usage of a legacy numeric constant\n   --> tests/write.rs:677:35\n    |\n677 |             .write_signed_var(64, core::i64::MIN)\n    |                                   ^^^^^^^^^^^^^^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#legacy_numeric_constants\nhelp: use the associated constant instead\n    |\n677 -             .write_signed_var(64, core::i64::MIN)\n677 +             .write_signed_var(64, i64::MIN)\n    |\n\nerror: usage of a legacy numeric constant\n   --> tests/write.rs:680:23\n    |\n680 |     assert_eq!(bytes, core::i64::MIN.to_le_bytes());\n    |                       ^^^^^^^^^^^^^^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#legacy_numeric_constants\nhelp: use the associated constant instead\n    |\n680 -     assert_eq!(bytes, core::i64::MIN.to_le_bytes());\n680 +     assert_eq!(bytes, i64::MIN.to_le_bytes());\n    |\n\nerror: usage of a legacy numeric constant\n   --> tests/write.rs:685:36\n    |\n685 |             .write_signed_var(128, core::i128::MAX)\n    |                                    ^^^^^^^^^^^^^^^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#legacy_numeric_constants\nhelp: use the associated constant instead\n    |\n685 -             .write_signed_var(128, core::i128::MAX)\n685 +             .write_signed_var(128, i128::MAX)\n    |\n\nerror: usage of a legacy numeric constant\n   --> tests/write.rs:688:23\n    |\n688 |     assert_eq!(bytes, core::i128::MAX.to_le_bytes());\n    |                       ^^^^^^^^^^^^^^^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#legacy_numeric_constants\nhelp: use the associated constant instead\n    |\n688 -     assert_eq!(bytes, core::i128::MAX.to_le_bytes());\n688 +     assert_eq!(bytes, i128::MAX.to_le_bytes());\n    |\n\nerror: usage of a legacy numeric constant\n   --> tests/write.rs:693:36\n    |\n693 |             .write_signed_var(128, core::i128::MIN)\n    |                                    ^^^^^^^^^^^^^^^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#legacy_numeric_constants\nhelp: use the associated constant instead\n    |\n693 -             .write_signed_var(128, core::i128::MIN)\n693 +             .write_signed_var(128, i128::MIN)\n    |\n\nerror: usage of a legacy numeric constant\n   --> tests/write.rs:696:23\n    |\n696 |     assert_eq!(bytes, core::i128::MIN.to_le_bytes());\n    |                       ^^^^^^^^^^^^^^^\n    |\n    = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#legacy_numeric_constants\nhelp: use the associated constant instead\n    |\n696 -     assert_eq!(bytes, core::i128::MIN.to_le_bytes());\n696 +     assert_eq!(bytes, i128::MIN.to_le_bytes());\n    |\n\nerror: could not compile `bitstream-io` (test \"write\") due to 111 previous errors\n",
+          "argv": [
+            "cargo",
+            "clippy",
+            "--offline",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-format",
+          "outcome": "passed",
+          "seconds": 0.5,
+          "argv": [
+            "cargo",
+            "fmt",
+            "--check"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "brlaser",
+      "commit": "9456ddc92ae06d786c33056dcd1591e1c6d726c1",
+      "files": 29,
+      "kinds": [
+        "CMake"
+      ],
+      "notes": [],
+      "suggest_seconds": 14.9,
+      "checks": [
+        {
+          "name": "cmake-tests",
+          "outcome": "passed",
+          "seconds": 22.0,
+          "argv": [
+            "ctest",
+            "--build-and-test",
+            ".",
+            "/cache/cmake",
+            "--build-generator",
+            "Unix Makefiles",
+            "--build-options",
+            "-DBUILD_TESTING=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "--test-command",
+            "ctest",
+            "--output-on-failure",
+            "--no-tests=error"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "zlib",
+      "commit": "30636717df3b147152cd61fa00456029d2ed7aec",
+      "files": 253,
+      "kinds": [
+        "CMake"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.3,
+      "checks": [
+        {
+          "name": "cmake-tests",
+          "outcome": "passed",
+          "seconds": 6.2,
+          "argv": [
+            "ctest",
+            "--build-and-test",
+            ".",
+            "/cache/cmake",
+            "--build-generator",
+            "Unix Makefiles",
+            "--build-options",
+            "-DBUILD_TESTING=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "--test-command",
+            "ctest",
+            "--output-on-failure",
+            "--no-tests=error"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "pdfplumber",
+      "commit": "e92ce9f77a73fd6d235bfc2016b7e0c2fb956bbb",
+      "files": 151,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.7,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 30.7,
+          "reason": "Failed with exit code 1 after 30 seconds.",
+          "output_tail": "le = (\n            gs_path\n            or shutil.which(\"gs\")\n            or shutil.which(\"gswin32c\")\n            or shutil.which(\"gswin64c\")\n        )\n        if executable is None:  # pragma: nocover\n>           raise Exception(\n                \"Cannot find Ghostscript, which is required for repairs.\\n\"\n                \"Visit https://www.ghostscript.com/ for installation instructions.\"\n            )\nE           Exception: Cannot find Ghostscript, which is required for repairs.\nE           Visit https://www.ghostscript.com/ for installation instructions.\n\npdfplumber/repair.py:24: Exception\n___________________________ Test.test_repair_to_file ___________________________\n\nself = <test_repair.Test testMethod=test_repair_to_file>\n\n    def test_repair_to_file(self):\n        path = os.path.join(HERE, \"pdfs/malformed-from-issue-932.pdf\")\n        with tempfile.NamedTemporaryFile(\"wb\") as out:\n>           pdfplumber.repair(path, outfile=out.name)\n\ntests/test_repair.py:50: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \npdfplumber/repair.py:70: in repair\n    repaired = _repair(path_or_fp, password, gs_path=gs_path, setting=setting)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\npath_or_fp = '/work/tests/pdfs/malformed-from-issue-932.pdf', password = None\ngs_path = None, setting = 'default'\n\n    def _repair(\n        path_or_fp: Union[str, pathlib.Path, BufferedReader, BytesIO],\n        password: Optional[str] = None,\n        gs_path: Optional[Union[str, pathlib.Path]] = None,\n        setting: T_repair_setting = \"default\",\n    ) -> BytesIO:\n    \n        executable = (\n            gs_path\n            or shutil.which(\"gs\")\n            or shutil.which(\"gswin32c\")\n            or shutil.which(\"gswin64c\")\n        )\n        if executable is None:  # pragma: nocover\n>           raise Exception(\n                \"Cannot find Ghostscript, which is required for repairs.\\n\"\n                \"Visit https://www.ghostscript.com/ for installation instructions.\"\n            )\nE           Exception: Cannot find Ghostscript, which is required for repairs.\nE           Visit https://www.ghostscript.com/ for installation instructions.\n\npdfplumber/repair.py:24: Exception\n=========================== short test summary info ============================\nFAILED tests/test_oss_fuzz.py::Test::test_load - OverflowError: cannot fit 'i...\nFAILED tests/test_repair.py::Test::test_from_issue_932 - Exception: Cannot fi...\nFAILED tests/test_repair.py::Test::test_other_repair_inputs - Exception: Cann...\nFAILED tests/test_repair.py::Test::test_repair_custom_path - Exception: Canno...\nFAILED tests/test_repair.py::Test::test_repair_password - Exception: Cannot f...\nFAILED tests/test_repair.py::Test::test_repair_setting - Exception: Cannot fi...\nFAILED tests/test_repair.py::Test::test_repair_to_file - Exception: Cannot fi...\n7 failed, 166 passed in 29.03s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 7 tests that already fail, the check python-tests passes: tests/test_oss_fuzz.py::Test::test_load, tests/test_repair.py::Test::test_from_issue_932, tests/test_repair.py::Test::test_other_repair_inputs, tests/test_repair.py::Test::test_repair_custom_path, tests/test_repair.py::Test::test_repair_password, tests/test_repair.py::Test::test_repair_setting and 1 more. Formation will not see what a change does to them, or to tests whose names contain theirs."
+        ],
+        "seconds": 50.2,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 35.6
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "geopandas",
+      "commit": "0ca780302e46e7b5e2f7812f269373311e21dd2c",
+      "files": 398,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [
+        "The project's build writes geopandas/_version.py, which its commit lacks. The Python check writes one with the version 0.0.0 into its private copy."
+      ],
+      "suggest_seconds": 0.7,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 75.2,
+          "reason": "Failed with exit code 1 after 75 seconds.",
+          "output_tail": "en(http.client.HTTPSConnection, req,\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <urllib.request.HTTPSHandler object at 0x7eadc8069a90>\nhttp_class = <class 'http.client.HTTPSConnection'>\nreq = <urllib.request.Request object at 0x7eaddcd61310>\nhttp_conn_args = {'context': <ssl.SSLContext object at 0x7eadc37a17f0>}\n\n    def do_open(self, http_class, req, **http_conn_args):\n        \"\"\"Return an HTTPResponse object for the request, using http_class.\n    \n        http_class must implement the HTTPConnection API from http.client.\n        \"\"\"\n        host = req.host\n        if not host:\n            raise URLError('no host given')\n    \n        # will parse host:port\n        h = http_class(host, timeout=req.timeout, **http_conn_args)\n        h.set_debuglevel(self._debuglevel)\n    \n        headers = dict(req.unredirected_hdrs)\n        headers.update(req.headers)\n    \n        # TODO(jhylton): Should this be redesigned to handle\n        # persistent connections?\n    \n        # We want to make an HTTP/1.1 request, but the addinfourl\n        # class isn't prepared to deal with a persistent connection.\n        # It will try to read all remaining data from the socket,\n        # which will block while the server waits for the next request.\n        # So make sure the connection gets closed after the (only)\n        # request.\n        headers[\"Connection\"] = \"close\"\n        headers = {name.title(): val for name, val in headers.items()}\n    \n        if req._tunnel_host:\n            tunnel_headers = {}\n            proxy_auth_hdr = \"Proxy-Authorization\"\n            if proxy_auth_hdr in headers:\n                tunnel_headers[proxy_auth_hdr] = headers[proxy_auth_hdr]\n                # Proxy-Authorization should not be sent to origin\n                # server.\n                del headers[proxy_auth_hdr]\n            h.set_tunnel(req._tunnel_host, headers=tunnel_headers)\n    \n        try:\n            try:\n                h.request(req.get_method(), req.selector, req.data, headers,\n                          encode_chunked=req.has_header('Transfer-encoding'))\n            except OSError as err: # timeout error\n>               raise URLError(err)\nE               urllib.error.URLError: <urlopen error [Errno -2] Name or service not known>\n\n/nix/store/x2sa04943gwwlydp77w8laykky220wkx-python3-3.14.11-env/lib/python3.14/urllib/request.py:1414: URLError\n=========================== short test summary info ============================\nFAILED geopandas/io/tests/test_file.py::test_read_file_url[pyogrio-https://raw.githubusercontent.com/geopandas/geopandas/main/geopandas/tests/data/null_geom.geojson]\nFAILED geopandas/io/tests/test_file.py::test_read_file_url[pyogrio-https://raw.githubusercontent.com/geopandas/geopandas/main/geopandas/tests/data/nybb_16a.zip]\nFAILED geopandas/io/tests/test_file.py::test_read_file_url[pyogrio-https://demo.pygeoapi.io/stable/collections/obs/items]\n3 failed, 2096 passed, 401 skipped, 16 xfailed in 73.41s (0:01:13)\n",
+          "argv": [
+            "sh",
+            "-c",
+            "printf '%s\\n' '__version__ = version = \"0.0.0\"' '__version_tuple__ = version_tuple = (0, 0, 0)' > geopandas/_version.py && exec \"$@\"",
+            "sh",
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 3 tests that already fail, the check python-tests passes: geopandas/io/tests/test_file.py::test_read_file_url[pyogrio-https://raw.githubusercontent.com/geopandas/geopandas/main/geopandas/tests/data/null_geom.geojson], geopandas/io/tests/test_file.py::test_read_file_url[pyogrio-https://raw.githubusercontent.com/geopandas/geopandas/main/geopandas/tests/data/nybb_16a.zip], geopandas/io/tests/test_file.py::test_read_file_url[pyogrio-https://demo.pygeoapi.io/stable/collections/obs/items]. Formation will not see what a change does to them, or to tests whose names contain theirs."
+        ],
+        "seconds": 130.6,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 86.3
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "brotli",
+      "commit": "7e70702c708c4c3f85254c35c8a4cf4dd9a45498",
+      "files": 80,
+      "kinds": [
+        "Rust"
+      ],
+      "notes": [
+        "The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer."
+      ],
+      "suggest_seconds": 1.2,
+      "checks": [
+        {
+          "name": "rust-tests",
+          "outcome": "failed",
+          "seconds": 17.8,
+          "reason": "Failed with exit code 101 after 17 seconds.",
+          "output_tail": "file or directory (os error 2)\n  --> src/bin/test_broccoli.rs:23:27\n   |\n23 | static RANDOM10K: &[u8] = include_bytes!(\"../../testdata/random_org_10k.bin\");\n   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/random_then_unicode`: No such file or directory (os error 2)\n  --> src/bin/test_broccoli.rs:24:35\n   |\n24 | static RANDOMTHENUNICODE: &[u8] = include_bytes!(\"../../testdata/random_then_unicode\");\n   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/quickfox_repeated`: No such file or directory (os error 2)\n  --> src/bin/test_broccoli.rs:25:26\n   |\n25 | static QUICKFOX: &[u8] = include_bytes!(\"../../testdata/quickfox_repeated\");\n   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/random_then_unicode`: No such file or directory (os error 2)\n  --> src/bin/test_custom_dict.rs:15:37\n   |\n15 | static RANDOM_THEN_UNICODE: &[u8] = include_bytes!(\"../../testdata/random_then_unicode\");\n   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/alice29.txt`: No such file or directory (os error 2)\n  --> src/bin/test_custom_dict.rs:16:23\n   |\n16 | static ALICE: &[u8] = include_bytes!(\"../../testdata/alice29.txt\");\n   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/random_then_unicode`: No such file or directory (os error 2)\n  --> src/bin/test_threading.rs:18:37\n   |\n18 | static RANDOM_THEN_UNICODE: &[u8] = include_bytes!(\"../../testdata/random_then_unicode\");\n   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/alice29.txt`: No such file or directory (os error 2)\n  --> src/bin/test_threading.rs:19:23\n   |\n19 | static ALICE: &[u8] = include_bytes!(\"../../testdata/alice29.txt\");\n   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/alice29.txt.compressed`: No such file or directory (os error 2)\n   --> src/bin/tests.rs:100:18\n    |\n100 |     let in_buf = include_bytes!(\"../../testdata/alice29.txt.compressed\");\n    |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: couldn't read `src/bin/../../testdata/alice29.txt`: No such file or directory (os error 2)\n   --> src/bin/tests.rs:109:17\n    |\n109 |     let truth = include_bytes!(\"../../testdata/alice29.txt\");\n    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nwarning: `brotli` (lib test) generated 34 warnings\nerror: could not compile `brotli` (lib test) due to 20 previous errors; 34 warnings emitted\nwarning: build failed, waiting for other jobs to finish...\nerror: could not compile `brotli` (bin \"brotli\" test) due to 88 previous errors\n",
+          "argv": [
+            "cargo",
+            "test",
+            "--offline"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-lint",
+          "outcome": "limit",
+          "seconds": 6.0,
+          "reason": "Wrote more than 1024 KiB of output and was ended.",
+          "output_tail": "ion\n    --> src/enc/log_table_16.rs:2379:5\n     |\n2379 |     11.2137117981,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2379 -     11.2137117981,\n2379 +     11.213_712,\n     |\n\nerror: float has excessive precision\n    --> src/enc/log_table_16.rs:2380:5\n     |\n2380 |     11.2143191208,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2380 -     11.2143191208,\n2380 +     11.214_319,\n     |\n\nerror: float has excessive precision\n    --> src/enc/log_table_16.rs:2381:5\n     |\n2381 |     11.2149261879,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2381 -     11.2149261879,\n2381 +     11.214_926,\n     |\n\nerror: float has excessive precision\n    --> src/enc/log_table_16.rs:2382:5\n     |\n2382 |     11.2155329997,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2382 -     11.2155329997,\n2382 +     11.215_533,\n     |\n\nerror: float has excessive precision\n    --> src/enc/log_table_16.rs:2383:5\n     |\n2383 |     11.2161395564,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2383 -     11.2161395564,\n2383 +     11.216_14,\n     |\n\nerror: float has excessive precision\n    --> src/enc/log_table_16.rs:2384:5\n     |\n2384 |     11.2167458582,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2384 -     11.2167458582,\n2384 +     11.216_746,\n     |\n\nerror: float has excessive precision\n    --> src/enc/log_table_16.rs:2385:5\n     |\n2385 |     11.2173519053,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2385 -     11.2173519053,\n2385 +     11.217_352,\n     |\n\nerror: float has excessive precision\n    --> src/enc/log_table_16.rs:2386:5\n     |\n2386 |     11.2179576979,\n     |     ^^^^^^^^^^^^^\n     |\n     = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#excessive_precision\nhelp: consider changing the type or truncating it to\n     |\n2386 -     11.2179576979,\n2386 +     11.217_957_5,\n     |\n\n",
+          "argv": [
+            "cargo",
+            "clippy",
+            "--offline",
+            "--all-targets",
+            "--",
+            "-D",
+            "warnings"
+          ],
+          "folder": ""
+        },
+        {
+          "name": "rust-format",
+          "outcome": "passed",
+          "seconds": 1.7,
+          "argv": [
+            "cargo",
+            "fmt",
+            "--check"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check rust-tests still fails. Its output names no test that could be left out."
+        ],
+        "seconds": 16.6,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "avoid-ai-writing",
+      "commit": "fd09461c43c09407cde618e645d1db80154d046d",
+      "files": 746,
+      "kinds": [
+        "Node.js"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.9,
+      "checks": [
+        {
+          "name": "node-tests",
+          "outcome": "failed",
+          "seconds": 128.5,
+          "reason": "Failed with exit code 1 after 128 seconds.",
+          "output_tail": " an extra .claude-plugin file\nok - rule checker rejects an extensionless file\nok - rule checker rejects a manifest field the directory refuses\nok - rule checker rejects a symlink in place of a shipped file\nok - parity check rejects an edited, missing, or extra file\n\ndirectory-plugin: all checks passed\nfatal: not a git repository (or any parent up to mount point /)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\nnot ok - all bundled CATEGORIES.md copies are registered and present\n  Command failed: git ls-files -z -- :(glob)**/CATEGORIES.md\n  fatal: not a git repository (or any parent up to mount point /)\n  Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n  \nok - bundled copy skills/avoid-ai-writing/detector/CATEGORIES.md has no broken relative Markdown links\nok - bundled copy plugins/avoid-ai-writing/skills/avoid-ai-writing/detector/CATEGORIES.md has no broken relative Markdown links\nok - bundled copy plugins/avoid-ai-writing-directory/skills/avoid-ai-writing/detector/CATEGORIES.md has no broken relative Markdown links\nok - link checker accepts absolute URLs, anchors, existing relative paths, and code-quoted links\nok - link checker rejects a broken relative link like [README](./README.md)\nok - link checker rejects a broken reference-style relative link\nok - link checker rejects a relative link that escapes its bundle root\nok - reference-definition parsing stays linear on long backslash runs\n\n1 bundled-categories-links check(s) failed\n\nTest summary: 30 passed, 7 failed\n  ok  scripts/flatten-skill.test.js\n  ok  scripts/patterns-contents.test.js\n  FAIL  scripts/editorial-cards.test.js (exit 1)\n  FAIL  scripts/reference-loading.test.js (exit 1)\n  ok  detector/patterns.test.js\n  ok  detector/categories.test.js\n  ok  detector/validate.test.js\n  ok  scripts/corpus.test.js\n  ok  scripts/corpus-intake-example.test.js\n  ok  scripts/check-style.test.js\n  ok  scripts/build-vale.test.js\n  ok  scripts/vale-cases.test.js\n  ok  scripts/normalize-quotes.test.js\n  ok  scripts/diff-spans.test.js\n  ok  scripts/edit-receipt.test.js\n  ok  scripts/repetition.test.js\n  ok  playground/audit.test.js\n  ok  scripts/verify-release-versions.test.js\n  ok  scripts/fp-measure.test.js\n  ok  scripts/fp-preprocess.test.js\n  ok  scripts/fp-compare.test.js\n  ok  scripts/self-scan.test.js\n  ok  scripts/self-scan-diagnostics.test.js\n  ok  scripts/self-scan-cli.test.js\n  ok  scripts/test-canonical-skill-package.js\n  ok  bin/avoid-ai-writing.test.js\n  ok  bin/avoid-ai-writing-gate.test.js\n  ok  scripts/detect-parity.test.js\n  ok  scripts/rewrite-demo.test.js\n  FAIL  scripts/rewrite-eval.test.js (exit 1)\n  FAIL  scripts/rewrite-eval-opencode.test.js (exit 1)\n  ok  scripts/fp-measure-cli.test.js\n  ok  scripts/check-detect-audit.test.js\n  FAIL  scripts/cursor-description-parity.test.js (exit 1)\n  FAIL  scripts/carve-out-recall.test.js (exit 1)\n  ok  scripts/directory-plugin.test.js\n  FAIL  scripts/bundled-categories-links.test.js (exit 1)\n",
+          "argv": [
+            "npm",
+            "test"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Formation can leave out single tests only from pytest, cargo test, go test and ctest. No granted check runs one of those."
+        ],
+        "seconds": 1.0,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "pyiceberg",
+      "commit": "65adb28769a2ed278370f6ed32e275e238719790",
+      "files": 283,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.5,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 15.7,
+          "reason": "Failed with exit code 2 after 15 seconds.",
+          "output_tail": "^^^^^^^^^^^^^^^^^^\ntests/test_serializers.py:24: in <module>\n    from pytest_mock import MockFixture\nE   ModuleNotFoundError: No module named 'pytest_mock'\n__________________ ERROR collecting tests/test_transforms.py ___________________\nImportError while importing test module '/work/tests/test_transforms.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/gc6g15qzxbljssfxhdl4kz7sfvc7pqb3-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_transforms.py:34: in <module>\n    from pytest_mock import MockFixture\nE   ModuleNotFoundError: No module named 'pytest_mock'\n________________ ERROR collecting tests/utils/test_manifest.py _________________\nImportError while importing test module '/work/tests/utils/test_manifest.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/gc6g15qzxbljssfxhdl4kz7sfvc7pqb3-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/utils/test_manifest.py:23: in <module>\n    import fastavro\nE   ModuleNotFoundError: No module named 'fastavro'\n=========================== short test summary info ============================\nERROR tests/avro/test_decoder.py\nERROR tests/avro/test_file.py\nERROR tests/avro/test_reader.py\nERROR tests/benchmark/test_add_files_dup_check_benchmark.py\nERROR tests/benchmark/test_memory_benchmark.py\nERROR tests/catalog/test_base.py\nERROR tests/catalog/test_bigquery_metastore.py\nERROR tests/catalog/test_catalog_behaviors.py\nERROR tests/catalog/test_hive.py\nERROR tests/catalog/test_sql.py\nERROR tests/cli/test_console.py\nERROR tests/integration/test_add_files.py\nERROR tests/integration/test_catalog.py\nERROR tests/integration/test_delete_count.py\nERROR tests/integration/test_deletes.py\nERROR tests/integration/test_hive_migration.py\nERROR tests/integration/test_inspect_table.py\nERROR tests/integration/test_partitioning_key.py\nERROR tests/integration/test_reads.py\nERROR tests/integration/test_rest_manifest.py\nERROR tests/integration/test_rest_scan_planning_integration.py\nERROR tests/integration/test_writes/test_optimistic_concurrency.py\nERROR tests/integration/test_writes/test_partitioned_writes.py\nERROR tests/integration/test_writes/test_writes.py\nERROR tests/io/test_pyarrow.py\nERROR tests/notebooks/test_pyiceberg_example.py\nERROR tests/notebooks/test_spark_integration_example.py\nERROR tests/table/test_datafusion.py\nERROR tests/table/test_inspect.py\nERROR tests/table/test_upsert.py\nERROR tests/test_avro_sanitization.py\nERROR tests/test_serializers.py\nERROR tests/test_transforms.py\nERROR tests/utils/test_manifest.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 34 errors during collection !!!!!!!!!!!!!!!!!!!\n34 errors in 10.99s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check python-tests still fails. More than 40 of its tests fail, so its setup may be wrong."
+        ],
+        "seconds": 76.0,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "fastmcp",
+      "commit": "80f7b7c141928b467374cace93bb9e923fdc9970",
+      "files": 1281,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 4.4,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 27.6,
+          "reason": "Failed with exit code 2 after 27 seconds.",
+          "output_tail": "______ ERROR collecting tests/test_fastmcp_app.py __________________\nImportError while importing test module '/work/tests/test_fastmcp_app.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/d9813i38ci56mx35701n6yhq5v19q2gz-python3-3.13.18/lib/python3.13/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_fastmcp_app.py:17: in <module>\n    from prefab_ui.app import ResolvedTool\nE   ModuleNotFoundError: No module named 'prefab_ui'\n__________________ ERROR collecting tests/test_mcp_config.py ___________________\nImportError while importing test module '/work/tests/test_mcp_config.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/d9813i38ci56mx35701n6yhq5v19q2gz-python3-3.13.18/lib/python3.13/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_mcp_config.py:16: in <module>\n    import psutil\nE   ModuleNotFoundError: No module named 'psutil'\n=============================== warnings summary ===============================\n../nix/store/shc0fj0ngwhmnwr02j4s4mhcpkzhhhqb-python/_pytest/config/__init__.py:1636\n  /nix/store/shc0fj0ngwhmnwr02j4s4mhcpkzhhhqb-python/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: env\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\ntests/cli/test_run.py:12\n  /work/tests/cli/test_run.py:12: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient\n\n../nix/store/shc0fj0ngwhmnwr02j4s4mhcpkzhhhqb-python/authlib/integrations/httpx_client/assertion_client.py:13\n  /nix/store/shc0fj0ngwhmnwr02j4s4mhcpkzhhhqb-python/authlib/integrations/httpx_client/assertion_client.py:13: AuthlibDeprecationWarning: The httpx module is deprecated; please use httpx2 instead.\n    from ._compat import httpx2\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/apps/test_approval.py\nERROR tests/apps/test_choice.py\nERROR tests/apps/test_file_upload.py\nERROR tests/apps/test_form.py\nERROR tests/client/sampling/handlers/test_anthropic_handler.py\nERROR tests/client/sampling/handlers/test_openai_handler.py\nERROR tests/client/test_openapi.py\nERROR tests/client/test_stdio.py\nERROR tests/docs/test_doc_examples.py\nERROR tests/server/tasks/test_task_mount.py\nERROR tests/server/test_fastapi_testclient_compat.py\nERROR tests/server/test_server_docket.py\nERROR tests/test_apps_prefab.py\nERROR tests/test_fastmcp_app.py\nERROR tests/test_mcp_config.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 15 errors during collection !!!!!!!!!!!!!!!!!!!\n3 skipped, 3 warnings, 15 errors in 20.09s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check python-tests still fails. More than 40 of its tests fail, so its setup may be wrong."
+        ],
+        "seconds": 209.0,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "kitty",
+      "commit": "d5a8eaf00c585aee78c6ef3745d9e0a756212b77",
+      "files": 3171,
+      "kinds": [
+        "Go"
+      ],
+      "notes": [],
+      "suggest_seconds": 3.0,
+      "checks": [
+        {
+          "name": "go-tests",
+          "outcome": "failed",
+          "seconds": 54.4,
+          "reason": "Failed with exit code 1 after 54 seconds.",
+          "output_tail": "tty/bypy\t0.005s\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/clipboard [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/desktop_ui [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/dnd [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/hyperlinked_grep [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/notify [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/pager [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/panel [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/query_terminal [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/quick_access_terminal [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/show_key [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/kittens/themes [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/cli [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/cli/markup [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/cmd/atexit [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/cmd/completion [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/cmd/mouse_demo [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/config [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/crypto [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/disk_cache [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/fzf [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/highlight [build failed]\n?   \tgithub.com/kovidgoyal/kitty/tools/icons\t[no test files]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/ignorefiles [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/rsync [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/simdstring [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/themes [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/tty [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/tui/loop [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/tui/readline [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/tui/sgr [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/tui/shortcuts [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/tui/subseq [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils/base85 [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils/humanize [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils/images [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils/machine_id [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils/paths [build failed]\n?   \tgithub.com/kovidgoyal/kitty/tools/utils/random\t[no test files]\n?   \tgithub.com/kovidgoyal/kitty/tools/utils/secrets\t[no test files]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils/shlex [build failed]\nok  \tgithub.com/kovidgoyal/kitty/tools/utils/streaming_base64\t0.005s\nFAIL\tgithub.com/kovidgoyal/kitty/tools/utils/style [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/vt [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/watch [build failed]\nFAIL\tgithub.com/kovidgoyal/kitty/tools/wcswidth [build failed]\nFAIL\n",
+          "argv": [
+            "go",
+            "test",
+            "-mod=vendor",
+            "./..."
+          ],
+          "folder": ""
+        },
+        {
+          "name": "go-vet",
+          "outcome": "failed",
+          "seconds": 0.6,
+          "reason": "Failed with exit code 1 after under a second.",
+          "output_tail": "tools/tui/shell_integration/data.go:19:12: pattern data_generated.bin: no matching files found\ntools/unicode_names/query.go:20:12: pattern data_generated.bin: no matching files found\n",
+          "argv": [
+            "go",
+            "vet",
+            "-mod=vendor",
+            "./..."
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check go-tests still fails. Its output names no test that could be left out."
+        ],
+        "seconds": 66.1,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    }
+  ]
+}
