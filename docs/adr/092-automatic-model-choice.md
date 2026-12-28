@@ -40,7 +40,7 @@ The owner had to name who answers and who reviews for every start. The [scorecar
 * Reading a client's list can take up to 20 seconds before the first request of a day.
 * The first change of a run counts for whoever wrote it. Later ones no longer count for a second model, because they follow a failure it did not cause.
 * A client says how full its plan is only while it answers, so the figure is up to five hours old.
-* The window shows neither this choice nor its bounds yet. The command line offers `auto` and not the bounds.
+* The window first showed neither this choice nor its bounds. Since later on 2026-12-27 its runs page has both, and the reasons in a run's details. The command line offers `auto` and not the bounds.
 
 ## Reversal trigger
 

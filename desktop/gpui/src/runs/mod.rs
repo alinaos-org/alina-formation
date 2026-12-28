@@ -2,6 +2,7 @@
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
+mod choosing;
 mod plan;
 mod queue;
 mod setup;
@@ -389,6 +390,14 @@ enum Tap {
     Answers,
     Reviews,
     Suggested,
+    /// Leave who answers and who reviews to Formation, or take it back.
+    Itself,
+    AnyRoute,
+    Route(usize),
+    /// Give one kind of request to one model, by its place in `REQUESTS`.
+    Fix(usize),
+    Unfix(usize),
+    Offers,
     Split,
     Find,
     Most,
@@ -432,6 +441,7 @@ pub(super) struct Panel {
     /// The owner is changing the parts of a stopped run.
     changing: bool,
     setup: setup::Setup,
+    choosing: choosing::Choosing,
     accounts: accounts::Accounts,
     lines: queue::Queue,
     projects: Vec<wb::Linked>,
@@ -523,6 +533,7 @@ impl Panel {
             plan: plan::Plan::default(),
             changing: false,
             setup: setup::Setup::new(cx),
+            choosing: choosing::Choosing::default(),
             accounts: accounts::Accounts::new(cx),
             lines: queue::Queue::default(),
             projects: Vec::new(),
@@ -922,6 +933,16 @@ impl Panel {
                 self.lines.background = background;
                 self.queued(say, items, policy, working, then, cx)
             }
+            wb::View::Choices {
+                project,
+                offers,
+                choices,
+            } => {
+                if then == Then::Say {
+                    self.status = say;
+                }
+                self.chose(project, offers, choices);
+            }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 self.bundle = Some(bundle);
@@ -1251,6 +1272,12 @@ impl Panel {
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
+            (Tap::Itself, ..) if !working => self.choose(tap),
+            (
+                Tap::AnyRoute | Tap::Route(_) | Tap::Fix(_) | Tap::Unfix(_) | Tap::Offers,
+                None,
+                _,
+            ) => self.choose(tap),
             (
                 Tap::Linking
                 | Tap::Target(_)
@@ -1267,6 +1294,7 @@ impl Panel {
             ) => self.prepare(tap, window, cx),
             _ => {}
         }
+        self.rechoose();
         cx.notify();
     }
 
@@ -1320,7 +1348,7 @@ impl Panel {
         self.drive(wb::Action::Begin {
             project,
             goal,
-            policy: self.plan.policy(),
+            policy: self.policy(),
             script,
         });
         if self.driver.is_some() {
@@ -1381,6 +1409,8 @@ impl Panel {
                 "s" => Tap::Parts,
                 "m" if k.modifiers.shift => Tap::Reviews,
                 "m" => Tap::Answers,
+                "i" if self.run.is_none() && k.modifiers.shift => Tap::Offers,
+                "i" if !k.modifiers.shift => Tap::Itself,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
                 "k" if self.run.is_none() => {

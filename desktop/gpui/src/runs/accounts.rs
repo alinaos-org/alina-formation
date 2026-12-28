@@ -163,9 +163,13 @@ impl Panel {
     }
 
     pub(super) fn accounted(&mut self, accounts: Vec<wb::Account>, priced: String) {
+        let before = self.accounts.on();
         self.accounts.list = accounts;
         self.accounts.priced = priced;
         self.setup.team.allow(self.accounts.on());
+        if before != self.accounts.on() {
+            self.unchosen();
+        }
         if let Some((provider, enabled)) = self.accounts.sent.take() {
             self.accounts.open = !enabled;
             self.status = if enabled {
