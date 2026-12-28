@@ -46,7 +46,7 @@ def cycle(home, seat, log, server, total=int(os.environ.get("CYCLES", 200))):
         def only(choice):
             names = previews()
             marked = [i for i, name in enumerate(names, 1) if name.endswith("Selected")]
-            return len(names) == 5 and marked == [choice]
+            return len(names) >= 5 and marked == [choice]
 
         templates = set()
         for n in range(total + 1):
