@@ -1293,10 +1293,10 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Run { run } => Ok(View::Run {
             run: Box::new(cycle::view(&db, &run)?),
         }),
-        Action::RefreshAll { project } => {
+        Action::RefreshAll { project, runs } => {
             project_name(project)?;
             Ok(View::Followed {
-                results: cycle::refresh_all(&mut db, project, emit)?,
+                results: cycle::refresh_all(&mut db, project, &runs, emit)?,
                 project,
             })
         }
@@ -1666,6 +1666,25 @@ pub(crate) fn finished(project: i64, most: usize) -> Result<(usize, Vec<String>)
     let count = all.len();
     all.truncate(most);
     Ok((count, all))
+}
+
+/// Finished results the project has moved on since, oldest first, each with
+/// its goal. One already tried on this commit is left out.
+pub(crate) fn late(project: i64) -> Result<Vec<(String, String)>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(vec![]);
+    };
+    if cycle::list(&db, project)?.is_empty() {
+        return Ok(vec![]);
+    }
+    cycle::late(&db, project)?
+        .into_iter()
+        .filter(|(_, tried)| tried.is_none())
+        .map(|(run, _)| {
+            let goal = db.query_row("SELECT goal FROM runs WHERE id=?", [&run], |r| r.get(0))?;
+            Ok((run, goal))
+        })
+        .collect()
 }
 
 /// The queue as a private session may see it: counts, and no other

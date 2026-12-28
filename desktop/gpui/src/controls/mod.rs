@@ -488,6 +488,7 @@ impl Panel {
                     Intent::RefreshResult { number } => {
                         format!("Bring result {number} up to date")
                     }
+                    Intent::RefreshAll => "Bring the results up to date".into(),
                     Intent::LeaveOut {
                         improvement,
                         result: Some(number),

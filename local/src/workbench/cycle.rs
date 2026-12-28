@@ -1848,11 +1848,15 @@ pub(super) fn late(db: &Connection, project: i64) -> Result<Vec<(String, Option<
 pub(super) fn refresh_all(
     db: &mut Connection,
     project: i64,
+    only: &[String],
     emit: &mut Emit,
 ) -> Result<Vec<Followed>> {
     let mut results = vec![];
     let mut stopped = false;
     for (run, there) in late(db, project)? {
+        if !only.is_empty() && !only.contains(&run) {
+            continue;
+        }
         let goal = load(db, &run)?.goal;
         let (became, new, why) = if let Some(there) = there {
             let why = format!(

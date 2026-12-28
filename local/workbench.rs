@@ -282,6 +282,9 @@ pub enum Action {
     /// cannot come does not hold up the others, and a stopped one ends it.
     RefreshAll {
         project: i64,
+        /// Only these, when any are named.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        runs: Vec<String>,
     },
     Run {
         run: String,

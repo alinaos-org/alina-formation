@@ -765,7 +765,7 @@ fn a_result_follows_its_project_only_once_that_moved(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn all_finished_results_follow_their_project_together(cx: &mut TestAppContext) {
-    let all = |action: &wb::Action| matches!(action, wb::Action::RefreshAll { project: 1 });
+    let all = |action: &wb::Action| matches!(action, wb::Action::RefreshAll { project: 1, .. });
     let mut desk = Desk::new(cx);
     let list = |desk: &mut Desk, late: Vec<String>| {
         desk.with(|panel, _, cx| {

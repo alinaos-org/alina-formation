@@ -24,6 +24,7 @@ enum Item {
     Queue { stop: bool },
     Results { page: u8 },
     Repeat,
+    Refresh(Vec<String>),
     Work(runs::Work),
 }
 struct Pending {
@@ -150,6 +151,7 @@ impl Session {
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
+            Intent::RefreshAll => Item::Refresh(vec![]),
             Intent::StartWork { goal } => Item::Work(runs::Work::new(goal)),
             Intent::AskChanges { note, result } => Item::Work(runs::Work::changing(note, result)),
             _ => Item::Text(intent),
@@ -216,7 +218,9 @@ impl Session {
                         shown
                     }
                     Item::Results { page } => {
-                        (self.results.show(self.library.target()?, *page)?, None)
+                        let widest = self.access == Access::Projects;
+                        let target = self.library.target()?;
+                        (self.results.show(target, *page, widest)?, None)
                     }
                     Item::Queue { stop } => {
                         let Some(shown) = runs::queue(self.library.target()?, *stop)? else {
@@ -229,6 +233,12 @@ impl Session {
                             return Ok(Reply::NoRun);
                         };
                         shown
+                    }
+                    Item::Refresh(seen) => {
+                        let (card, runs) = runs::follow(self.library.target()?)?;
+                        let binding = runs.join(" ");
+                        *seen = runs;
+                        (card, Some(binding))
                     }
                     Item::Work(work) => {
                         let Some(shown) =
@@ -284,6 +294,7 @@ impl Session {
                     Item::Repeat => {
                         runs::repeat_now(self.library.target()?, &reviewed.binding, guard)
                     }
+                    Item::Refresh(seen) => runs::follow_now(self.library.target()?, seen, guard),
                     Item::Work(work) => {
                         work.confirm(self.library.target()?, &reviewed.binding, guard)
                     }

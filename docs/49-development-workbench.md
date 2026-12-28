@@ -152,7 +152,7 @@ Merge one result and the others belong to an older commit. The page of such a ru
 
 Each commit of the result stays a commit. A commit that is already in your project is left out.
 
-**All of them at once.** Press Ctrl P in the list of runs, or type `formation refresh --all`. Formation goes through the project's finished results that are not on a branch, oldest first, and says what became of each. One that cannot come along does not hold up the others. One that was tried on this commit and did not come out verified is not tried again. Stop ends the rest too. In a private session, bring them up to date one by one.
+**All of them at once.** Press Ctrl P in the list of runs, or type `formation refresh --all`. Formation goes through the project's finished results that are not on a branch, oldest first, and says what became of each. One that cannot come along does not hold up the others. One that was tried on this commit and did not come out verified is not tried again. Stop ends the rest too. In a private session, say `Bring everything up to date`. It reads out the results first.
 
 **Tried once with real models.** On 2026-12-28 a made-up project learned to read `1H30M` while a finished result had taught `1h30m` about days. Both changed the same line, so Formation refused to join them. Claude Sonnet 5.6 then did the goal again on the newer code, and the new result kept the capital letters. The two runs took 8 requests, 37,105 input and 6,425 output tokens and 45 seconds on the subscription. [Record](benchmarks/2026-12-28/live-redo.json).
 

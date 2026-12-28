@@ -798,6 +798,46 @@ pub(super) fn results(
     }
 }
 
+/// Say that the project has moved on since some of them, with the way on.
+pub(super) fn behind(card: &mut Card, late: usize) {
+    if late > 0 {
+        let text = match late {
+            1 => "Bring 1 result up to date".to_owned(),
+            n => format!("Bring {n} results up to date"),
+        };
+        card.fields.push(Part {
+            pick: Some(Intent::RefreshAll),
+            ..part("Your project moved on", &text)
+        });
+    }
+}
+
+/// The results that would follow the project, oldest first as they are done.
+pub(super) fn follow(goals: &[String]) -> Card {
+    const SHOWN: usize = 6;
+    let mut fields: Vec<Part> = goals
+        .iter()
+        .take(SHOWN)
+        .enumerate()
+        .map(|(i, goal)| part(&format!("Change {}", i + 1), &cut(goal, 240)))
+        .collect();
+    if goals.len() > SHOWN {
+        let more = goals.len() - SHOWN;
+        fields.push(part(
+            "Also",
+            &format!("{more} more, listed on your computer"),
+        ));
+    }
+    Card {
+        title: match goals.len() {
+            1 => "Bring 1 finished change up to date?".into(),
+            n => format!("Bring {n} finished changes up to date?"),
+        },
+        fields,
+        note: "Makes the same changes on the commit your project is at now, each in a new private copy, and runs your granted checks there. It asks no model. One that cannot come along is left for you. These results stay as they are.".into(),
+    }
+}
+
 /// Saved work, with everyone it asks and every limit it has.
 pub(super) fn repeat(saved: &crate::bench::Repeated, paused: bool) -> Card {
     let safe = plain(&saved.goal, 400, false).is_ok();

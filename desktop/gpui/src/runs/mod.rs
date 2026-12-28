@@ -1244,7 +1244,10 @@ impl Panel {
                         "Making the same changes on your newest commit. No model is asked for this."
                             .into();
                     self.followed.clear();
-                    self.drive(wb::Action::RefreshAll { project });
+                    self.drive(wb::Action::RefreshAll {
+                        project,
+                        runs: vec![],
+                    });
                     self.following = self.driver.is_some();
                 }
             }
