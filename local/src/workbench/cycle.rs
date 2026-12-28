@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, remote, runner, searching, space};
+use super::{beside, now, parts, remote, runner, searching, space, steady};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -102,6 +102,12 @@ pub(super) struct Memo {
     /// Who is being asked. Still set after a restart means the worker was
     /// lost with that request in flight.
     pub consulting: String,
+    /// The step for which no route could be asked, and how often in a row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unasked: Option<(i64, usize)>,
+    /// The step whose unsent requests were given back, and how many were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub returned: Option<(i64, usize)>,
     /// What a part should know about the goal it belongs to, or a whole
     /// about its finished parts. It follows the goal in every request.
     pub context: String,
@@ -230,6 +236,9 @@ pub(super) fn save(
     emit: &mut Emit,
 ) -> Result<()> {
     run.updated = now();
+    if run.memo.began > 0 {
+        run.memo.began += steady::settle(&run.id);
+    }
     let tx = db.transaction()?;
     tx.execute(
         "UPDATE runs SET cursor=?,state=?,stage=?,attempt=?,memo=?,updated=? WHERE id=?",
@@ -502,7 +511,7 @@ pub(super) fn view(db: &Connection, id: &str) -> Result<RunView> {
 pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<RunBrief>> {
     let mut q = db.prepare(
         "SELECT id,goal,state,stage,script IS NOT NULL,updated FROM runs
-         WHERE project=? AND whole IS NULL ORDER BY updated DESC,id LIMIT 100",
+         WHERE project=? AND whole IS NULL ORDER BY updated DESC,rowid DESC LIMIT 100",
     )?;
     let rows = q
         .query_map([project], |r| {
@@ -543,7 +552,7 @@ pub(super) fn histories(db: &Connection, project: i64, days: i64) -> Result<Vec<
         .prepare(
             "SELECT id FROM runs WHERE project=? AND script IS NULL
                 AND updated>=unixepoch()-?*86400
-             ORDER BY updated DESC,id LIMIT 1000",
+             ORDER BY updated DESC,rowid DESC LIMIT 1000",
         )?
         .query_map([project, days], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -1141,6 +1150,7 @@ pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
         run.memo.context = parts::outlook(run);
         if run.memo.began == 0 {
             run.memo.began = now();
+            steady::forget(&run.id);
         }
     }
     let mut goal = run.aim();
@@ -2048,6 +2058,9 @@ pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit)
         return Err(BUSY.into());
     };
     let stage = run.stage;
+    let step = run.memo.step;
+    let before = run.memo.unasked.filter(|(at, _)| *at == step);
+    run.memo.unasked = Some((step, before.map_or(0, |(_, times)| times) + 1));
     save(db, &mut run, Some((stage, note)), emit)
 }
 
@@ -2081,6 +2094,73 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
         _ => Spent::Unsent,
     })
 }
+
+/// How many requests in a row could not leave, and when the last one tried.
+/// `None` when the last one left, or when its owner has to change something
+/// in the run itself.
+pub(super) fn unsent(db: &Connection, id: &str) -> Result<Option<(usize, i64)>> {
+    let run = front(db, id)?;
+    // An automatic choice can try several routes at once, so its turns count.
+    let times = match run.memo.unasked {
+        Some((at, turns)) if at == run.memo.step => turns,
+        _ => idle(&run),
+    };
+    Ok((times > 0 && run.state == RunState::Waiting).then_some((times, run.updated)))
+}
+
+/// How many requests in a row for the open step never left this computer.
+fn idle(run: &Run) -> usize {
+    let tries = run.memo.exchanges.iter().rev();
+    tries
+        .take_while(|e| {
+            e.step == run.memo.step
+                && !(e.sent || e.used || e.stopped)
+                && e.unusable != super::consult::TOO_LARGE
+        })
+        .count()
+}
+
+/// The run that holds the open request: this one, or the part it is on.
+fn front(db: &Connection, id: &str) -> Result<Run> {
+    let run = load(db, id)?;
+    Ok(match parts::current(db, &run)? {
+        Some(part) => load(db, &part.id)?,
+        None => run,
+    })
+}
+
+/// Every request counts, also one that could not leave. When Formation itself
+/// tries again for days, those would use up the run, so they are given back.
+pub(super) fn give_back(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
+    let id = front(db, id)?.id;
+    let run = load(db, &id)?;
+    let Some(_driver) = take(&run.space)? else {
+        return Err(BUSY.into());
+    };
+    let mut run = load(db, &id)?;
+    let step = run.memo.step;
+    let all = idle(&run);
+    let done = run.memo.returned.filter(|(at, _)| *at == step);
+    let due = all.saturating_sub(done.map_or(0, |(_, n)| n));
+    if due == 0 {
+        return Ok(());
+    }
+    run.memo.consults = run.memo.consults.saturating_sub(due as u32);
+    run.memo.returned = Some((step, all));
+    save(db, &mut run, None, emit)
+}
+
+/// Whether this run waits only because its last request did not get through.
+pub(super) fn cut(db: &Connection, id: &str) -> Result<bool> {
+    let run = front(db, id)?;
+    let last = run.memo.exchanges.last();
+    Ok(run.state == RunState::Waiting
+        && (!run.memo.consulting.is_empty()
+            || last
+                .is_some_and(|e| e.step == run.memo.step && !(e.answered || e.used || e.stopped))))
+}
+
+pub(super) const RESUMED: &str = "Resumed after the worker was lost.";
 
 /// Whether the last request for this step was refused before anything left
 /// this computer, for a reason that belongs to its route.
@@ -2128,8 +2208,7 @@ pub(super) fn wake(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()>
         }
         RunState::Working => {
             parts::waited(&mut run);
-            let note = "Resumed after the worker was lost.";
-            save(db, &mut run, Some((did, note)), emit)?;
+            save(db, &mut run, Some((did, RESUMED)), emit)?;
         }
         _ => {}
     }
@@ -2288,7 +2367,7 @@ pub(super) fn finished(db: &Connection, project: i64) -> Result<Vec<String>> {
     Ok(db
         .prepare(
             "SELECT id FROM runs WHERE project=? AND whole IS NULL AND state='verified'
-             AND json_extract(memo,'$.delivered') IS NULL ORDER BY updated DESC,id",
+             AND json_extract(memo,'$.delivered') IS NULL ORDER BY updated DESC,rowid DESC",
         )?
         .query_map([project], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?)

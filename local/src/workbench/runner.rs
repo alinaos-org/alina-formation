@@ -69,8 +69,12 @@ const SUPERVISORS: u64 = 3;
 const SETUP: &str = "Formation could not set up this check, so nothing ran.";
 const NO_LIMITS: &str =
     "This computer did not place the check under enforced limits, so nothing ran.";
-/// How long to wait before each further try when the limits were not set.
-const RETRY_LIMITS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(4)];
+/// How long to wait before each new try of a check that got no scope.
+const UNPLACED: [Duration; 3] = [
+    Duration::from_secs(1),
+    Duration::from_secs(4),
+    Duration::from_secs(10),
+];
 const NO_SANDBOX: &str = "The Linux sandbox could not start, so nothing ran.";
 pub(super) const UNCONFIRMED: &str =
     "A check in this copy may still be running. Its processes could not be confirmed ended.";
@@ -827,6 +831,10 @@ pub(super) struct Finish {
     pub output: String,
     #[serde(skip)]
     pub cgroup: Option<String>,
+    /// The service manager gave no scope, so nothing of the check started.
+    /// It does that for a moment while the system is being upgraded.
+    #[serde(skip)]
+    pub unplaced: bool,
 }
 
 pub(super) fn refused(reason: &str) -> Finish {
@@ -839,6 +847,7 @@ pub(super) fn refused(reason: &str) -> Finish {
         },
         output: String::new(),
         cgroup: None,
+        unplaced: false,
     }
 }
 
@@ -953,7 +962,9 @@ fn run(
             .args(["-p", &format!("TasksMax={}", spec.tasks)])
             .args(["-p", &format!("CPUQuota={}%", spec.cpus * 100)])
             .args(["-p", "OOMPolicy=continue", "--"])
-            .arg(std::env::current_exe()?)
+            // An upgrade can replace this program's file while it works. This
+            // name stays the program that is running.
+            .arg(format!("/proc/{}/exe", std::process::id()))
             .arg("--workbench-guard")
             .arg(dir)
             .stdin(Stdio::null())
@@ -1150,6 +1161,8 @@ fn run(
         "A process was ended at the {} MiB memory ceiling.",
         limits.memory_mib
     );
+    let unplaced =
+        ended && name.is_none() && cause.is_none() && refusal.is_none() && done.is_none();
     let (outcome, mut reason) = match (cause, refusal, &done) {
         (Some(Cause::Time), ..) => (
             Outcome::TimedOut,
@@ -1237,6 +1250,7 @@ fn run(
         },
         output: readable(&bytes),
         cgroup: name,
+        unplaced,
     }
 }
 
@@ -1373,7 +1387,7 @@ pub(super) fn check_with(
     {
         return record(db, row);
     }
-    let mut unit = format!("formation-check-{}", nonce()?);
+    let unit = format!("formation-check-{}", nonce()?);
     // A stop request left from an earlier run must not end this one. It is
     // cleared before the result row exists, so a later request is never lost.
     let _ = fs::remove_file(dir.join("stop"));
@@ -1406,35 +1420,7 @@ pub(super) fn check_with(
             let job = remote::Job::new(&unit, &space, &saved.runner, check);
             remote::check(db, place, &dir, &job, progress)?
         }
-        None => {
-            let mut finish = execute(&dir, &unit, &saved.runner, check, &space.head, progress);
-            // A busy computer can be too slow to set the limits. The command
-            // had not begun, so another try repeats nothing.
-            for pause in RETRY_LIMITS {
-                if finish.outcome != Outcome::Refused
-                    || finish.detail.reason != NO_LIMITS
-                    || !finish.detail.ended
-                {
-                    break;
-                }
-                let until = Instant::now() + pause;
-                while Instant::now() < until && fs::symlink_metadata(dir.join("stop")).is_err() {
-                    thread::sleep(Duration::from_millis(50));
-                }
-                if fs::symlink_metadata(dir.join("stop")).is_ok() {
-                    finish.outcome = Outcome::Stopped;
-                    finish.detail.reason = "Stopped on request before it began.".into();
-                    break;
-                }
-                space::restore(&dir, &space.head)?;
-                wipe(&dir.join("run"))?;
-                // A lost worker finds the new scope by this name.
-                unit = format!("formation-check-{}", nonce()?);
-                db.execute("UPDATE checks SET unit=? WHERE id=?", params![unit, row])?;
-                finish = execute(&dir, &unit, &saved.runner, check, &space.head, progress);
-            }
-            finish
-        }
+        None => execute(&dir, &unit, &saved.runner, check, &space.head, progress),
     };
     conclude(db, row, &unit, finish)?;
     let _ = fs::remove_file(dir.join("stop"));
@@ -1469,6 +1455,20 @@ pub(super) fn execute(
     progress: &mut dyn FnMut(u64, u64),
 ) -> Finish {
     let mut finish = run(dir, unit, runner, check, progress);
+    for wait in UNPLACED {
+        if !finish.unplaced {
+            break;
+        }
+        let since = Instant::now();
+        while since.elapsed() < wait && !dir.join("stop").exists() {
+            thread::sleep(Duration::from_millis(100));
+        }
+        if wipe(&dir.join("run")).is_err() {
+            break;
+        }
+        // A stop left meanwhile ends this one as it would end any other.
+        finish = run(dir, unit, runner, check, progress);
+    }
     if finish.detail.ended {
         if finish.outcome != Outcome::Refused {
             finish.detail.left_behind = leftovers(dir);

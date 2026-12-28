@@ -113,6 +113,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Go on with a run that stopped or waits | `formation resume` |
 | Leave several runs going | `formation improve --queue "GOAL"`, then `formation queue start` |
 | Repeat a shift every night | `formation shift --alone --every day`, then `formation queue background on` |
+| See whether it can be left alone | `formation health` |
 | Choose who answers and reviews | `--answers claude:MODEL --reviews codex` |
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
@@ -131,6 +132,7 @@ If your computer ends every process when you log out, a run ends with it. Use th
 | Checks fail before any change | Formation tries them first and asks no model until the setup works. Run the same command in the project to see the cause |
 | The runner changed | The project's dependencies or tools moved since you allowed the checks. Suggest and allow them again |
 | A request is reported as uncertain | Formation cannot tell whether the provider received it, and it does not send it again. Check the provider's usage page before you continue |
+| "Formation's saved development work is damaged" | `formation health --repair` goes back to the last daily copy and pauses the queue. The damaged file is kept for two weeks, and your projects are not touched |
 | Checks need a systemd user session | Sign in to a normal desktop or `loginctl enable-linger` for a headless account |
 
 ## Upgrades and going back

@@ -886,6 +886,9 @@ pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) ->
     if q.own_repeats > 0 {
         fields.push(part("Repeats here", &q.own_repeats.to_string()));
     }
+    if q.wants > 0 && !stop {
+        fields.push(part("Health", &format!("{} to look at", q.wants)));
+    }
     fields.extend(finished);
     let (title, note) = if stop {
         (

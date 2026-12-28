@@ -233,6 +233,12 @@ pub(super) fn restore(dir: &Path, head: &str) -> Result<()> {
 
 /// Whether a project may have one more private copy.
 fn room(db: &Connection, project: i64) -> Result<()> {
+    rooms(db, project, 1, 1)
+}
+
+/// Whether a project may have this many more unfinished copies at a time, and
+/// this many more in all.
+pub(super) fn rooms(db: &Connection, project: i64, at_once: usize, more: usize) -> Result<()> {
     // A finished run keeps its copy as evidence and does no more work in it.
     let (open, kept): (i64, i64) = db.query_row(
         "SELECT count(*) FILTER (WHERE r.id IS NULL OR r.state NOT IN ('verified','unverified')),
@@ -240,11 +246,52 @@ fn room(db: &Connection, project: i64) -> Result<()> {
         [project],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
-    if open as usize >= MAX_SPACES {
+    if open as usize + at_once > MAX_SPACES {
         return Err("This project already has eight unfinished runs or private copies. Finish or remove one first.".into());
     }
     if kept as usize >= MAX_KEPT_SPACES {
         return Err("This project keeps 100 private copies. Remove a finished run first.".into());
+    }
+    if kept as usize + more > MAX_KEPT_SPACES {
+        return Err(format!("This project keeps {kept} of 100 private copies, and this work may need {more}. Put its results on branches or remove some.").into());
+    }
+    Ok(())
+}
+
+/// Clear what a worker lost while it was making a copy left behind: copies
+/// opened since then that hold nothing, and folders no record names.
+pub(super) fn sweep(db: &mut Connection, project: i64, since: i64) -> Result<()> {
+    let empty = db
+        .prepare(
+            "SELECT id FROM spaces s WHERE project=? AND created>=? AND head=origin
+                AND NOT EXISTS(SELECT 1 FROM runs WHERE space=s.id)
+                AND NOT EXISTS(SELECT 1 FROM marks WHERE space=s.id)
+                AND NOT EXISTS(SELECT 1 FROM checks WHERE space=s.id)",
+        )?
+        .query_map(params![project, since], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for id in empty {
+        close(db, &id, true)?;
+    }
+    // Someone else may be making a copy now. They hold its lock, and write
+    // its record right after, so a folder is judged twice, a second apart.
+    let lost = |db: &Connection, dir: &Path| {
+        let id = dir.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        hex(id, &[32])
+            && matches!(try_lock(dir), Ok(Some(_)))
+            && load(db, id).is_err_and(|e| e.to_string() == MISSING)
+    };
+    let mut left: Vec<PathBuf> = fs::read_dir(home()?)?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|dir| lost(db, dir))
+        .collect();
+    if !left.is_empty() {
+        thread::sleep(Duration::from_secs(1));
+        left.retain(|dir| lost(db, dir));
+    }
+    for dir in left {
+        let _ = wipe(&dir);
     }
     Ok(())
 }

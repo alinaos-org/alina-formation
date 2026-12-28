@@ -4,6 +4,36 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Left alone for a week · 2026-12-28
+
+Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation is built to go on for a week when nobody looks.** A full disk, no network, sleep, a wrong clock, an upgrade during a run or a lost worker makes work wait or go on. None of them sends a request twice. [What happens when](docs/49-development-workbench.md#leave-it-alone-for-a-week), [ADR 095](docs/adr/095-left-alone-for-a-week.md).
+* **`formation health` says in plain lines whether it can be left alone**, also when the saved work is damaged. A headless request gives the same report.
+* **One verified copy of the saved work a day**, while Formation goes on by itself. `formation health --repair` goes back to it after a yes, keeps the damaged file and pauses the queue.
+* **A request that could not leave is tried again at night**, after 15 minutes and then up to every 6 hours. That includes an automatic choice that finds no account to ask.
+* **A start is no longer lost while the window looks at the queue.** Looking holds the queue's lock for an instant, and a worker that began in that instant gave up.
+* **A queued run for another computer waits while that computer is away** and goes there later.
+* **The newest run comes first** when two were changed in the same second. Before, chance decided, and a command that names no run could take the finished one.
+* **A check that the service manager could not place is tried again.** A system upgrade had most likely stopped a run this way.
+
+| Check | Result |
+|---|---|
+| Worker unit tests, Clippy with warnings denied, rustfmt | 199 passed, 0 failed. Clean |
+| New [`check_week.py`](scripts/check_week.py) | Passed. Eight simulated days, a full disk at 7 places, wrong clocks, nine hours asleep, no network, an upgrade during a run and four kinds of damage |
+| `check_week.py every crash shift`: the worker killed after every durable write | Passed. Of 62 and 156 writes, 29 and 13 left the run to its owner because a request may have been out. No client was asked the same thing twice |
+| `remote`, `runner`, `queue`, `cycle`, `consult`, `choose`, `shift`, `parts`, `api`, `workbench`, `cli`, `packages` | Passed on a packaged build of this worker |
+| `runs_ui`, `start_ui`, `shift_ui`, `parts_ui`, `choose_ui`, `machines_ui`, `controls_runs` | Passed on the package before the merge with pull request 25 |
+| `cli_remote`, `cli`, `remote`, `week`, `queue`, `cycle`, `parts`, `shift`, `start_ui`, `runs_ui`, `machines_ui` | Passed on the package with pull requests 25 and 28. `cli_remote` failed once before the order of runs was fixed, and then passed four times |
+| `runner`, `packages`, `week`, `cycle`, `consult` | Passed on the package with pull request 27 as well |
+| `queue`, before the fix above | Failed once in four runs: the started queue did not begin. The lock explains it, but the failure was not reproduced on purpose |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** No real week has passed. The simulated one uses synthetic clients and moves the worker's clock. It was not run to an end on the earlier worker, so there is no comparison. The full suite did not run for this change. The window has no page for the health report and no button for the repair. They would send `health`, and `mend` with `confirmed`.
+
+**Next.** Leave the installed version on for real nights and read `formation health` each morning.
+
 ## Real projects · 2026-12-28
 
 Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription.

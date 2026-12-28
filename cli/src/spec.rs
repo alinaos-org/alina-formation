@@ -560,6 +560,20 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &["formation queue start --follow", "formation queue remove 3"],
     },
     Cmd {
+        name: "health",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Say whether Formation can be left alone",
+        detail: "It looks at the saved work, the disk, the connection and the work that goes on by itself, and contacts nobody. The exit code is 3 when something needs you.",
+        options: &[&[flag(
+            "repair",
+            None,
+            "Put the last daily copy in place of damaged saved work. The damaged file is kept for two weeks",
+        )]],
+        examples: &["formation health", "formation health --repair"],
+    },
+    Cmd {
         name: "computer",
         args: "[ACTION [COMPUTER]]",
         words: Words::These(&["add", "look", "prepare", "use", "remove"]),
