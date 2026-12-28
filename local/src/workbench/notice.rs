@@ -51,6 +51,14 @@ impl Tally {
     }
 }
 
+/// Formation could not go on for an hour. Nothing else would say so.
+pub(super) fn trouble() {
+    let _ = show(
+        "Formation needs you",
+        "It could not go on by itself. Read its health to learn why.",
+    );
+}
+
 /// Show one notice, so that whoever turns this on sees that it works.
 pub(super) fn sample() -> Result<()> {
     show(

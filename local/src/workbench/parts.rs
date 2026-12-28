@@ -14,7 +14,7 @@
 //! again, until nothing is left to do or a limit the owner set is reached.
 use super::{
     cycle::{self, BUSY, Emit, Memo, NOT_WAITING, Rehearsed, Run},
-    now, runner, space,
+    now, runner, space, steady,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension};
@@ -441,6 +441,7 @@ pub(super) fn survey(run: &mut Run, mut ideas: Vec<Idea>) -> String {
 pub(super) fn waited(run: &mut Run) {
     if run.memo.began > 0 {
         run.memo.began += (now() - run.updated).max(0);
+        steady::forget(&run.id);
     }
 }
 
@@ -451,7 +452,8 @@ fn over(db: &Connection, run: &Run, needs: u32) -> Result<Option<&'static str>> 
         return Ok(None);
     };
     let seconds = i64::from(shift.minutes) * 60;
-    if seconds > 0 && run.memo.began > 0 && now() - run.memo.began >= seconds {
+    let worked = now() - run.memo.began - steady::unsettled(&run.id);
+    if seconds > 0 && run.memo.began > 0 && worked >= seconds {
         return Ok(Some("The time you set is over."));
     }
     // With no model requests at all, a person or a script answers.

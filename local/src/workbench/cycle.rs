@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, runner, space};
+use super::{beside, now, parts, runner, space, steady};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -226,6 +226,9 @@ pub(super) fn save(
     emit: &mut Emit,
 ) -> Result<()> {
     run.updated = now();
+    if run.memo.began > 0 {
+        run.memo.began += steady::settle(&run.id);
+    }
     let tx = db.transaction()?;
     tx.execute(
         "UPDATE runs SET cursor=?,state=?,stage=?,attempt=?,memo=?,updated=? WHERE id=?",
@@ -1064,6 +1067,7 @@ pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
         run.memo.context = parts::outlook(run);
         if run.memo.began == 0 {
             run.memo.began = now();
+            steady::forget(&run.id);
         }
     }
     let mut goal = run.aim();
@@ -1937,6 +1941,10 @@ pub(super) fn consult(
             // Nothing of an unused reply is kept. The request stays open.
             run = load(db, id)?;
             run.memo.consulting.clear();
+            // Nothing left, so nothing is counted.
+            if !exchange.sent {
+                run.memo.consults = run.memo.consults.saturating_sub(1);
+            }
             exchange.stopped = halted;
             run.memo.exchanges.push(exchange);
             save(db, &mut run, Some((did, &note)), emit)?;
@@ -1983,6 +1991,41 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
     })
 }
 
+/// How many requests in a row could not leave, and when the last one tried.
+/// `None` when the last one left, or when its owner has to change something
+/// in the run itself.
+pub(super) fn unsent(db: &Connection, id: &str) -> Result<Option<(usize, i64)>> {
+    let mut run = load(db, id)?;
+    if let Some(part) = parts::current(db, &run)? {
+        run = load(db, &part.id)?;
+    }
+    let step = run.memo.step;
+    let tries = run.memo.exchanges.iter().rev();
+    let times = tries
+        .take_while(|e| {
+            e.step == step
+                && !(e.sent || e.used || e.stopped)
+                && e.unusable != super::consult::TOO_LARGE
+        })
+        .count();
+    Ok((times > 0 && run.state == RunState::Waiting).then_some((times, run.updated)))
+}
+
+/// Whether this run waits only because its last request did not get through.
+pub(super) fn cut(db: &Connection, id: &str) -> Result<bool> {
+    let mut run = load(db, id)?;
+    if let Some(part) = parts::current(db, &run)? {
+        run = load(db, &part.id)?;
+    }
+    let last = run.memo.exchanges.last();
+    Ok(run.state == RunState::Waiting
+        && (!run.memo.consulting.is_empty()
+            || last
+                .is_some_and(|e| e.step == run.memo.step && !(e.answered || e.used || e.stopped))))
+}
+
+pub(super) const RESUMED: &str = "Resumed after the worker was lost.";
+
 pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
     wake(db, id, emit)?;
     if let Some(part) = parts::current(db, &load(db, id)?)?
@@ -2019,8 +2062,7 @@ pub(super) fn wake(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()>
         }
         RunState::Working => {
             parts::waited(&mut run);
-            let note = "Resumed after the worker was lost.";
-            save(db, &mut run, Some((did, note)), emit)?;
+            save(db, &mut run, Some((did, RESUMED)), emit)?;
         }
         _ => {}
     }

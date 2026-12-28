@@ -460,6 +460,44 @@ Add several improvements, in one project or many, then start the queue once. [AD
 
 `at` counts minutes after midnight. End a repeat with `end_repeat` and its number. [ADR 084](adr/084-going-on-alone.md) records the rules.
 
+### Leave it alone for a week
+
+Ask for its health at any time. Every line says how one thing is, and one that is not done says what to do.
+
+```json
+{"v": 1, "action": {"action": "health"}}
+```
+
+| Line | What it looks at |
+|---|---|
+| Saved work | Whether the ledger is sound, and how old its copy is |
+| Going on by itself | Whether the timer is on, when it last looked and why it failed |
+| Queue | What waits, what holds it up and how many entries need you |
+| Repeated work | Whether each repeat could start on time |
+| Last seven days | How many runs ended with a verified change, and how many without |
+| Disk space | How much is free |
+| An API account | Only when it is paused or near its ceiling |
+
+What happens when something fails while nobody looks:
+
+| What happens | What Formation does |
+|---|---|
+| Its worker is lost, for example in a restart | It goes on within 15 minutes. Only a request that was on its way is left to you, because it may have been counted. A shift leaves that improvement out and goes on |
+| The disk has too little room, or the network is gone | The run waits where it is and says so. No request is sent |
+| A request cannot leave, for example because a client is being updated | It is not counted. Formation tries again after 15 minutes, then less and less often, up to every 6 hours |
+| The computer sleeps | Work that was due starts after it wakes. The sleep does not use up the time of a shift |
+| The clock is wrong for a while | Repeats go on at their time once it is right |
+| Formation is upgraded during a run | The run ends as it began, and the new version takes the rest |
+| Formation's saved work is damaged | Nothing starts. After an hour you get one notice, if notices are on. The health report offers the last daily copy |
+
+To go back to that copy, send the request below. It keeps the damaged file for two weeks, pauses the queue and stops every open run. Work since the copy is not in it. Turning off going on by itself deletes the copy.
+
+```json
+{"v": 1, "action": {"action": "mend", "confirmed": true}}
+```
+
+[ADR 095](adr/095-left-alone-for-a-week.md) records the rules.
+
 ### Start a new goal from a private session
 
 ![The queue with new goals from voice and glasses turned on](previews/native-runs-spoken.png)
@@ -500,6 +538,7 @@ Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) r
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
 | Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation suggests a client or model and never chooses one. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
+| Weeks alone | Simulated only. The health report and the repair have no page in the window yet |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
 | Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
 
@@ -516,6 +555,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
+| [`check_week.py`](../scripts/check_week.py) | A simulated week with a clock it moves: eight nights, a worker ended after its durable writes, a full disk, sleep, a wrong clock, a lost network, an upgrade during a run, damaged files and the health report |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
@@ -541,6 +581,8 @@ The replies are simulated. Everything Formation measured is live. The record sta
 * Checks: [`runner.rs`](../local/src/workbench/runner.rs)
 * Runs: [`cycle.rs`](../local/src/workbench/cycle.rs)
 * Parts of a larger goal: [`parts.rs`](../local/src/workbench/parts.rs)
+* Queue, repeats and timer: [`queue.rs`](../local/src/workbench/queue.rs), [`repeat.rs`](../local/src/workbench/repeat.rs) and [`background.rs`](../local/src/workbench/background.rs)
+* Health report, daily copy and repair: [`health.rs`](../local/src/workbench/health.rs)
 * Model replies: [`consult.rs`](../local/src/workbench/consult.rs)
 * Session controls: [`runs.rs`](../local/src/interaction/runs.rs)
 * Run window: [`runs/mod.rs`](../desktop/gpui/src/runs/mod.rs) and [`runs/view.rs`](../desktop/gpui/src/runs/view.rs)

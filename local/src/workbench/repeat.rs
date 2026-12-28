@@ -5,7 +5,7 @@
 use super::{
     cycle,
     gitbox::{Call, SOURCE},
-    now, project_name, queue,
+    now, queue, space,
 };
 use crate::{Result, bench::*};
 use rusqlite::{Connection, params};
@@ -15,6 +15,16 @@ const MAX_REPEATS: i64 = 32;
 const CROWDED: i64 = MAX_KEPT_SPACES as i64 / 2;
 /// Results of each repeat that always stay.
 const KEEP: usize = 3;
+/// Runs of one repeat that may wait for their owner before it starts no more
+/// on the same commit.
+const UNFINISHED: usize = 3;
+const BUSY: &str = "The last one is not finished yet.";
+const SAME: &str = "It waits for a new commit. The project is as it was the last time.";
+
+/// Whether a repeat with this note waits as it should.
+pub(super) fn patient(note: &str) -> bool {
+    [BUSY, SAME].contains(&note)
+}
 
 /// The next moment after `from` with this time of day, `days` later at least.
 /// The clock may change in between. This follows the time the owner reads.
@@ -53,39 +63,75 @@ fn next(due: i64, now: i64, every: Every) -> i64 {
     time
 }
 
-pub(super) fn list(db: &Connection) -> Result<Vec<Repeated>> {
-    let ids = db
-        .prepare("SELECT id FROM repeats ORDER BY id")?
-        .query_map([], |r| r.get::<_, i64>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    let text = |id: i64, column: &str| -> Result<Option<String>> {
+/// The first time, or the next one when the saved time can no longer be true.
+/// A clock that was years ahead for a moment must not end the repeat.
+fn settled(due: i64, now: i64, every: Every) -> i64 {
+    if due > now + (i64::from(every.days) + 2) * 86_400 {
+        after(now, 0, every.at)
+    } else {
+        due
+    }
+}
+
+fn read(db: &Connection, id: i64) -> Result<Repeated> {
+    let text = |column: &str| -> Result<Option<String>> {
         Ok(db.query_row(
             &format!("SELECT {column} FROM repeats WHERE id=?"),
             [id],
             |r| r.get(0),
         )?)
     };
+    let own = |column| Result::Ok(text(column)?.unwrap_or_default());
+    let (project, days, at, due) = db.query_row(
+        "SELECT project,days,at,due FROM repeats WHERE id=?",
+        [id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?;
+    Ok(Repeated {
+        id,
+        project,
+        name: queue::named(project),
+        goal: own("goal")?,
+        policy: serde_json::from_str(&own("policy")?)?,
+        advisor: serde_json::from_str(&own("advisor")?)?,
+        reviewer: text("reviewer")?
+            .map(|r| serde_json::from_str(&r))
+            .transpose()?,
+        every: Every { days, at },
+        due,
+        note: own("note")?,
+    })
+}
+
+/// One whose saved work cannot be read says so, and the others go on.
+pub(super) fn list(db: &Connection) -> Result<Vec<Repeated>> {
+    let ids = db
+        .prepare("SELECT id FROM repeats ORDER BY id")?
+        .query_map([], |r| r.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
     ids.into_iter()
         .map(|id| {
-            let (project, days, at, due) = db.query_row(
-                "SELECT project,days,at,due FROM repeats WHERE id=?",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )?;
-            let own = |column| Result::Ok(text(id, column)?.unwrap_or_default());
-            Ok(Repeated {
-                id,
-                project,
-                name: project_name(project)?,
-                goal: own("goal")?,
-                policy: serde_json::from_str(&own("policy")?)?,
-                advisor: serde_json::from_str(&own("advisor")?)?,
-                reviewer: text(id, "reviewer")?
-                    .map(|r| serde_json::from_str(&r))
-                    .transpose()?,
-                every: Every { days, at },
-                due,
-                note: own("note")?,
+            read(db, id).or_else(|_| {
+                let (project, days, at, due) = db.query_row(
+                    "SELECT project,days,at,due FROM repeats WHERE id=?",
+                    [id],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )?;
+                Ok(Repeated {
+                    id,
+                    project,
+                    name: queue::named(project),
+                    goal: "This entry cannot be read.".into(),
+                    policy: Policy::default(),
+                    advisor: Advisor {
+                        client: Client::Claude,
+                        model: String::new(),
+                    },
+                    reviewer: None,
+                    every: Every { days, at },
+                    due,
+                    note: queue::GONE.into(),
+                })
             })
         })
         .collect()
@@ -193,7 +239,7 @@ pub(super) fn once(db: &mut Connection, repeat: i64, confirmed: bool) -> Result<
     tidy(db, r.id, r.project)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     if open(&tx, r.id)? {
-        return Err("The last one is not finished yet.".into());
+        return Err(BUSY.into());
     }
     if queue::full(&tx)? {
         return Err("The queue is full.".into());
@@ -224,7 +270,7 @@ fn tidy(db: &mut Connection, repeat: i64, project: i64) -> Result<()> {
             [project],
             |r| r.get(0),
         )?;
-        if copies <= CROWDED {
+        if copies <= CROWDED && !queue::disk().1 {
             break;
         }
         let view = cycle::view(db, &run)?;
@@ -243,37 +289,81 @@ fn tidy(db: &mut Connection, repeat: i64, project: i64) -> Result<()> {
     Ok(())
 }
 
+/// The commit a repeat last worked on. One whose work did not get through for
+/// a reason outside it has not worked on it, so it may try again.
+fn base(db: &Connection, repeat: i64) -> Result<Option<String>> {
+    let entries = db
+        .prepare("SELECT state,run FROM queue WHERE repeat=? ORDER BY id DESC LIMIT 100")?
+        .query_map([repeat], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let cut = |run: &Option<String>| {
+        run.as_deref()
+            .is_some_and(|run| cycle::cut(db, run).unwrap_or(false))
+    };
+    if let Some((state, run)) = entries.first()
+        && (state == "failed" || cut(run))
+        && entries.iter().filter(|(_, run)| cut(run)).count() < UNFINISHED
+    {
+        return Ok(None);
+    }
+    Ok(
+        db.query_row("SELECT base FROM repeats WHERE id=?", [repeat], |b| {
+            b.get(0)
+        })?,
+    )
+}
+
+/// Why a repeat that is due cannot start, or the commit it starts from.
+fn ready(db: &mut Connection, r: &Repeated) -> Result<std::result::Result<String, String>> {
+    if open(db, r.id)? {
+        return Ok(Err(BUSY.into()));
+    }
+    queue::fit(
+        db,
+        r.project,
+        &r.goal,
+        &r.policy,
+        &r.advisor,
+        r.reviewer.as_ref(),
+    )?;
+    let at = head(db, r.project)?;
+    if base(db, r.id)?.as_deref() == Some(&at) {
+        return Ok(Err(SAME.into()));
+    }
+    if queue::full(db)? {
+        return Ok(Err("The queue is full.".into()));
+    }
+    tidy(db, r.id, r.project)?;
+    // A shift needs a copy for itself and one for each improvement.
+    let (at_once, more) = r.policy.shift.map_or((1, 1), |s| (2, 1 + s.most as usize));
+    space::rooms(db, r.project, at_once, more)?;
+    Ok(Ok(at))
+}
+
 /// Queue what is due. Something that cannot start says why and stays due, so
 /// it starts soon after its owner has dealt with it.
 pub(super) fn due(db: &mut Connection) -> Result<()> {
     let now = now();
-    for r in list(db)?.into_iter().filter(|r| r.due <= now) {
-        let ready = || -> Result<std::result::Result<String, String>> {
-            if open(db, r.id)? {
-                return Ok(Err("The last one is not finished yet.".into()));
-            }
-            queue::fit(
-                db,
-                r.project,
-                &r.goal,
-                &r.policy,
-                &r.advisor,
-                r.reviewer.as_ref(),
+    for mut r in list(db)? {
+        let due = settled(r.due, now, r.every);
+        if due != r.due {
+            db.execute(
+                "UPDATE repeats SET due=?1 WHERE id=?2 AND due=?3",
+                params![due, r.id, r.due],
             )?;
-            let at = head(db, r.project)?;
-            let base: Option<String> =
-                db.query_row("SELECT base FROM repeats WHERE id=?", [r.id], |b| b.get(0))?;
-            if base.as_deref() == Some(&at) {
-                return Ok(Err(
-                    "It waits for a new commit. The project is as it was the last time.".into(),
-                ));
-            }
-            if queue::full(db)? {
-                return Ok(Err("The queue is full.".into()));
-            }
-            Ok(Ok(at))
+            r.due = due;
+        }
+        if r.due > now {
+            continue;
+        }
+        let found = if r.note == queue::GONE {
+            Err(r.note.clone())
+        } else {
+            ready(db, &r).unwrap_or_else(|e| Err(e.to_string()))
         };
-        match ready().unwrap_or_else(|e| Err(e.to_string())) {
+        match found {
             Err(why) => {
                 db.execute(
                     "UPDATE repeats SET note=?1 WHERE id=?2 AND note<>?1",
@@ -281,7 +371,6 @@ pub(super) fn due(db: &mut Connection) -> Result<()> {
                 )?;
             }
             Ok(at) => {
-                tidy(db, r.id, r.project)?;
                 let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
                 // Another worker may have taken it since it was read.
                 if tx.execute(
@@ -317,6 +406,12 @@ mod tests {
                 assert!((week - first - weeks * 7 * 86_400).abs() <= 3600, "{at}");
             }
         }
+        // A clock that was years ahead, and is right again.
+        let daily = Every { days: 1, at: 120 };
+        let due = after(now, 0, 120);
+        assert_eq!(settled(due, now, daily), due);
+        assert_eq!(settled(due + 5 * 365 * 86_400, now, daily), due);
+        assert_eq!(settled(due - 86_400, now, daily), due - 86_400);
         assert_eq!(Every { days: 1, at: 125 }.say(), "every day at 02:05");
         assert_eq!(Every { days: 7, at: 0 }.say(), "every week at 00:00");
         assert!(!Every { days: 0, at: 0 }.valid() && !Every { days: 1, at: 1440 }.valid());

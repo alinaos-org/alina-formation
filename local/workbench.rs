@@ -417,6 +417,16 @@ pub enum Action {
     /// What the service manager asks for. It queues repeated work that is due
     /// and goes on with what the owner started. Usually it finds nothing.
     Attend,
+    /// Whether Formation can be left alone, in plain lines. It works when the
+    /// saved work itself is damaged, and it contacts nobody.
+    Health,
+    /// Put the last daily copy in place of damaged saved work. The damaged
+    /// file is kept for two weeks, and the queue is paused. Only a trusted
+    /// host sends this.
+    Mend {
+        #[serde(default)]
+        confirmed: bool,
+    },
     /// What each advisor's requests came to in this project, and which one
     /// the results favour, if any. A proposal only.
     Scorecard {
@@ -1882,6 +1892,12 @@ pub enum View {
         /// The first thing still missing. Absent when a run can start.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         next: Option<String>,
+    },
+    Health {
+        /// One line for each thing looked at. One that is not done needs the
+        /// owner.
+        needs: Vec<Need>,
+        well: bool,
     },
     Accounts {
         accounts: Vec<Account>,

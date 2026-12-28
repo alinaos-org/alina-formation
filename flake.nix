@@ -349,6 +349,13 @@
         wayland-scanner private-code "$xml" sample.c
         $CC -Wall -Werror -I. ${./scripts/test-paint.c} sample.c $(pkg-config --cflags --libs wayland-client) -o "$out/bin/formation-test-paint"
       '';
+      # Loaded into the worker by check_week.py and by nothing else.
+      testFault = pkgs.runCommand "formation-test-fault" {
+        nativeBuildInputs = [ pkgs.stdenv.cc ];
+      } ''
+        mkdir -p "$out"
+        $CC -Wall -Werror -O1 -shared -fPIC ${./scripts/test-fault.c} -o "$out/fault.so"
+      '';
       preview = pkgs.runCommand "formation-desktop-${version}" {
         nativeBuildInputs = [ pkgs.makeWrapper ];
         meta.mainProgram = "formation-desktop";
@@ -443,6 +450,7 @@
           postBuild = ''
             # The frozen router replay runs Cargo with an empty home, offline.
             ln -s ${localWorker.cargoDeps} "$out/worker-crates"
+            ln -s ${testFault}/fault.so "$out/fault.so"
             echo '${pkgs.lib.makeLibraryPath nativeLibraries}:/run/opengl-driver/lib' > "$out/gpui-library-path"
           '';
         };

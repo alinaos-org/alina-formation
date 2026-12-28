@@ -929,7 +929,9 @@ fn run(
             .args(["-p", &format!("TasksMax={}", spec.tasks)])
             .args(["-p", &format!("CPUQuota={}%", spec.cpus * 100)])
             .args(["-p", "OOMPolicy=continue", "--"])
-            .arg(std::env::current_exe()?)
+            // An upgrade can replace this program's file while it works. This
+            // name stays the program that is running.
+            .arg(format!("/proc/{}/exe", std::process::id()))
             .arg("--workbench-guard")
             .arg(dir)
             .stdin(Stdio::null())

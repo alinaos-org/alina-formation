@@ -298,6 +298,7 @@ fn settle(text: Result<String>, stop: &AtomicBool) -> cycle::Asked {
 /// never sent again from here, except in a shift. Nobody is there to help one,
 /// so it asks once more when a whole reply was of no use, and then goes on
 /// without that improvement. An uncertain request is not repeated even there.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn run(
     db: &mut Connection,
     id: &str,
@@ -305,6 +306,8 @@ pub(super) fn run(
     advisor: &Advisor,
     reviewer: Option<&Advisor>,
     rounds: u32,
+    // Asked before each request. False leaves the run waiting where it is.
+    go: &mut dyn FnMut() -> bool,
     emit: &mut cycle::Emit,
 ) -> Result<RunView> {
     route(advisor)?;
@@ -376,6 +379,9 @@ pub(super) fn run(
             None if round == 0 => advisor,
             None => break,
         };
+        if !go() {
+            break;
+        }
         let asked = view.id;
         cycle::consult(
             db,

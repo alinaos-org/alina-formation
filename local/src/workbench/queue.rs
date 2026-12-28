@@ -6,14 +6,16 @@
 //! keeps its own limits, so nothing here widens what a run may do. A lost
 //! worker is recovered on the next start, and a request whose outcome is not
 //! known is left for the owner instead of being sent again.
-use super::{consult, cycle, notice, now, project_name, runner};
+use super::{
+    background, consult, cycle, health, notice, now, parts, project_name, repeat, runner, space,
+};
 use crate::{Result, Store, bench::*};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     collections::BTreeSet,
     fs::{self, File},
-    os::unix::fs::OpenOptionsExt,
-    path::PathBuf,
+    os::unix::{ffi::OsStrExt, fs::OpenOptionsExt},
+    path::{Path, PathBuf},
     sync::mpsc,
     time::{Duration, Instant},
 };
@@ -25,6 +27,18 @@ const SPARE_MIB: u64 = 2048;
 /// A laptop below this and not charging starts nothing new.
 const LOW_BATTERY: u8 = 30;
 const LOOK: Duration = Duration::from_secs(2);
+/// Disk space left for everything else on the computer.
+const SPARE_DISK: u64 = 1024;
+/// With less than this, not even a reply could be kept safely.
+const LEAST_DISK: u64 = 256;
+/// How long after a request that could not leave it is tried again. Each time
+/// in a row doubles it, up to the longest.
+const AGAIN: i64 = 15 * 60;
+const LONGEST: i64 = 6 * 3600;
+/// A run that loses its worker this often in a row, at one step, is left.
+const LOSSES: usize = 5;
+pub(super) const UPGRADED: &str = "Formation was upgraded. The new version goes on with this.";
+pub(super) const GONE: &str = "Its saved entry can no longer be read. Remove it and add it again.";
 
 /// What the computer has to give now. Unknown values stop nothing.
 #[derive(Clone, Debug, Default)]
@@ -37,6 +51,37 @@ struct Room {
     pressure: Option<f64>,
     battery: Option<u8>,
     charging: bool,
+    /// Space left where Formation keeps its copies.
+    disk_mib: Option<u64>,
+    /// Whether this computer has a way to any other.
+    online: Option<bool>,
+}
+
+/// Whether the kernel's own lists name a way out of this computer. This asks
+/// nobody, so a connection that leads nowhere still counts as one.
+fn online(old: Option<String>, new: Option<String>) -> Option<bool> {
+    let hex = |text: &str| u32::from_str_radix(text, 16).unwrap_or(0);
+    let known = old.is_some() || new.is_some();
+    let four = old.unwrap_or_default().lines().skip(1).any(|line| {
+        let f: Vec<_> = line.split_whitespace().collect();
+        f.len() > 2 && f[0] != "lo" && f[1] == "00000000"
+    });
+    let six = new.unwrap_or_default().lines().any(|line| {
+        let f: Vec<_> = line.split_whitespace().collect();
+        // A route that only refuses is listed too.
+        f.len() > 9 && f[9] != "lo" && f[1] == "00" && hex(f[8]) & 0x200 == 0
+    });
+    known.then_some(four || six)
+}
+
+fn free_disk(path: &Path) -> Option<u64> {
+    let path = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    // SAFETY: the call reads one path and fills one value it is given.
+    unsafe {
+        let mut found: libc::statvfs = std::mem::zeroed();
+        (libc::statvfs(path.as_ptr(), &mut found) == 0)
+            .then(|| (found.f_bavail as u64).saturating_mul(found.f_frsize as u64) >> 20)
+    }
 }
 
 fn number(text: &str) -> Option<f64> {
@@ -47,9 +92,10 @@ impl Room {
     /// A check may name a folder that stands in for this computer's own
     /// reports. That can only change when a queued run starts.
     fn read() -> Self {
-        let root = std::env::var_os("FORMATION_SYNTHETIC_ROOM")
-            .map_or_else(|| PathBuf::from("/"), PathBuf::from);
+        let synthetic = std::env::var_os("FORMATION_SYNTHETIC_ROOM").map(PathBuf::from);
+        let root = synthetic.clone().unwrap_or_else(|| PathBuf::from("/"));
         let text = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_default();
+        let routes = |path: &str| fs::read_to_string(root.join(path)).ok();
         let mut room = Self {
             free_mib: text("proc/meminfo")
                 .lines()
@@ -67,6 +113,13 @@ impl Room {
                 .and_then(|l| number(l.split_whitespace().next()?)),
             battery: None,
             charging: true,
+            disk_mib: match synthetic {
+                Some(root) => fs::read_to_string(root.join("disk"))
+                    .ok()
+                    .and_then(|t| t.trim().parse().ok()),
+                None => Store::private_root().ok().and_then(|p| free_disk(&p)),
+            },
+            online: online(routes("proc/net/route"), routes("proc/net/ipv6_route")),
         };
         for supply in fs::read_dir(root.join("sys/class/power_supply"))
             .into_iter()
@@ -90,8 +143,29 @@ impl Room {
         room
     }
 
+    /// Why not even one more request can be made now.
+    fn hinders(&self) -> Option<String> {
+        if self.online == Some(false) {
+            return Some("Waiting for a network. This computer has none now.".into());
+        }
+        let free = self.disk_mib.filter(|free| *free < LEAST_DISK)?;
+        Some(format!("Waiting for disk space. Only {free} MiB is free."))
+    }
+
     /// Why a run whose checks may need this much cannot start now.
     fn refuses(&self, need: Need, running: &[Need]) -> Option<String> {
+        if let Some(why) = self.hinders() {
+            return Some(why);
+        }
+        let written: u64 = running.iter().map(|n| n.disk).sum();
+        if let Some(free) = self.disk_mib
+            && free < need.disk + written + SPARE_DISK
+        {
+            return Some(format!(
+                "Waiting for disk space. Its checks may use {} MiB and {free} MiB is free.",
+                need.disk
+            ));
+        }
         if let Some(battery) = self.battery
             && !self.charging
             && battery < LOW_BATTERY
@@ -129,6 +203,18 @@ impl Room {
 struct Need {
     mib: u64,
     cpus: u32,
+    disk: u64,
+}
+
+/// Why nothing can go on now for want of a network or disk space.
+pub(super) fn hindered() -> Option<String> {
+    Room::read().hinders()
+}
+
+/// How much disk space is left, in MiB, and whether that is too little.
+pub(super) fn disk() -> (Option<u64>, bool) {
+    let free = Room::read().disk_mib;
+    (free, free.is_some_and(|f| f < 2 * SPARE_DISK))
 }
 
 fn need(db: &Connection, project: i64) -> Result<Need> {
@@ -139,6 +225,7 @@ fn need(db: &Connection, project: i64) -> Result<Need> {
     Ok(limits.iter().fold(Need::default(), |n, c| Need {
         mib: n.mib.max(c.memory_mib.into()),
         cpus: n.cpus.max(c.cpus),
+        disk: n.disk.max(c.disk_mib.into()),
     }))
 }
 
@@ -206,7 +293,7 @@ fn settings(db: &Connection) -> Result<(QueuePolicy, bool)> {
 }
 
 /// One worker at a time. The lock ends with its process.
-fn lock() -> Result<Option<File>> {
+pub(super) fn lock() -> Result<Option<File>> {
     let file = File::options()
         .read(true)
         .write(true)
@@ -220,6 +307,33 @@ fn lock() -> Result<Option<File>> {
         Err(fs::TryLockError::WouldBlock) => Ok(None),
         Err(fs::TryLockError::Error(e)) => Err(e.into()),
     }
+}
+
+/// A project's name, or that it cannot be read. A list still shows the rest.
+pub(super) fn named(project: i64) -> String {
+    project_name(project).unwrap_or_else(|_| "A project that cannot be read".into())
+}
+
+/// An entry whose saved work cannot be read. It is listed so that its owner
+/// can remove it.
+fn faded(db: &Connection, id: i64) -> Result<QueueItem> {
+    let project = db.query_row("SELECT project FROM queue WHERE id=?", [id], |r| r.get(0))?;
+    Ok(QueueItem {
+        id,
+        project,
+        name: named(project),
+        goal: "This entry cannot be read.".into(),
+        policy: Policy::default(),
+        advisor: Advisor {
+            client: Client::Claude,
+            model: String::new(),
+        },
+        reviewer: None,
+        state: QueueState::Failed,
+        run: None,
+        outcome: None,
+        note: GONE.into(),
+    })
 }
 
 pub(super) fn list(db: &Connection) -> Result<View> {
@@ -244,11 +358,13 @@ pub(super) fn list(db: &Connection) -> Result<View> {
     let items = rows
         .into_iter()
         .map(|(id, state, note, run_state)| {
-            let job = job(db, id)?;
+            let Ok(job) = job(db, id) else {
+                return faded(db, id);
+            };
             Ok(QueueItem {
                 id,
                 project: job.project,
-                name: project_name(job.project)?,
+                name: named(job.project),
                 goal: job.goal,
                 policy: job.policy,
                 advisor: job.advisor,
@@ -264,9 +380,9 @@ pub(super) fn list(db: &Connection) -> Result<View> {
         items,
         policy,
         working: lock()?.is_none(),
-        repeats: super::repeat::list(db)?,
+        repeats: repeat::list(db)?,
         allowed: super::spoken::list(db)?,
-        background: super::background::state(),
+        background: background::state(),
     })
 }
 
@@ -286,7 +402,7 @@ pub(super) fn glance(db: &Connection, project: i64) -> Result<super::QueueGlance
         own_running: count("running", true)?,
         working,
         stopping: working && settings(db)?.1,
-        own_repeats: if super::background::state().on {
+        own_repeats: if background::state().on {
             db.query_row(
                 "SELECT count(*) FROM repeats WHERE project=?",
                 [project],
@@ -296,6 +412,7 @@ pub(super) fn glance(db: &Connection, project: i64) -> Result<super::QueueGlance
             0
         },
         own_finished: super::cycle::finished(db, project)?.len(),
+        wants: health::wants(db),
     })
 }
 
@@ -452,20 +569,48 @@ fn ended(view: &RunView) -> String {
     }
 }
 
+/// How far one job got.
+enum Went {
+    /// It can do no more by itself.
+    Done(Box<RunView>),
+    /// Something outside it is in the way. It stays in the queue.
+    Again(String),
+}
+
 /// Take one job from where it is to where it cannot go on alone.
-fn advance(job: &Job, emit: &mut cycle::Emit) -> Result<RunView> {
+fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
     let mut db = super::ledger()?;
+    let done = |view: RunView| Ok(Went::Done(Box::new(view)));
     let view = match &job.run {
-        None => cycle::begin(
-            &mut db,
-            job.project,
-            &job.goal,
-            job.policy.clone(),
-            None,
-            emit,
-        )?,
+        None => {
+            let view = cycle::begin(
+                &mut db,
+                job.project,
+                &job.goal,
+                job.policy.clone(),
+                None,
+                emit,
+            )?;
+            // Written before anything is asked, so an entry that names no run
+            // has sent nothing.
+            db.execute(
+                "UPDATE queue SET run=?1 WHERE id=?2 AND run IS NULL",
+                params![view.id, job.id],
+            )?;
+            view
+        }
         Some(run) => {
-            let view = cycle::view(&db, run)?;
+            let mut view = cycle::view(&db, run)?;
+            // A shift goes on without the improvement whose request is in
+            // doubt. `recover` left every other such run to its owner.
+            if let Some(part) = view.current.as_deref()
+                && !view.active
+                && !part.unconfirmed.is_empty()
+            {
+                let part = part.id.clone();
+                parts::give_up(&mut db, &part, parts::LOST, emit)?;
+                view = cycle::view(&db, run)?;
+            }
             // A split run waits on its part, which may have lost its worker.
             let on_part = matches!(view.ask.as_deref(), Some(Ask::Part { .. }));
             if view.state == RunState::Working || on_part {
@@ -476,25 +621,83 @@ fn advance(job: &Job, emit: &mut cycle::Emit) -> Result<RunView> {
         }
     };
     if view.state != RunState::Waiting {
-        return Ok(view);
+        return done(view);
     }
     // A stop that came while the run was opening had no run to name yet.
     if settings(&db)?.1 {
-        return cycle::halt(&mut db, &view.id, emit);
+        return done(cycle::halt(&mut db, &view.id, emit)?);
     }
     let left = view.policy.consults.saturating_sub(view.consults);
     if left == 0 {
-        return Ok(view);
+        return done(view);
     }
-    consult::run(
+    let mut hindrance = None;
+    let view = consult::run(
         &mut db,
         &view.id,
         view.step,
         &job.advisor,
         job.reviewer.as_ref(),
         left.min(MAX_SHIFT_CONSULTS),
+        &mut || {
+            hindrance = hindered();
+            hindrance.is_none()
+        },
         emit,
-    )
+    )?;
+    if view.state == RunState::Waiting {
+        if let Some(why) = hindrance {
+            return Ok(Went::Again(why));
+        }
+        if patient
+            && !settings(&db)?.1
+            && let Some((times, _)) = cycle::unsent(&db, &view.id)?
+        {
+            return Ok(Went::Again(format!(
+                "Its request could not be sent, and nothing was counted. Formation tries again in about {}.",
+                span(pause(times))
+            )));
+        }
+    }
+    done(view)
+}
+
+/// How long to wait after this many requests in a row that could not leave.
+fn pause(times: usize) -> i64 {
+    (AGAIN << times.saturating_sub(1).min(10)).min(LONGEST)
+}
+
+fn span(seconds: i64) -> String {
+    match seconds / 60 {
+        m if m < 60 => format!("{m} minutes"),
+        60 => "an hour".into(),
+        m => format!("{} hours", m / 60),
+    }
+}
+
+/// Whether a fault passes by itself. The work that met it then stays in the
+/// queue instead of ending over it.
+fn passing(error: &(dyn std::error::Error + 'static)) -> Option<String> {
+    use rusqlite::ErrorCode::{DatabaseBusy, DatabaseLocked, DiskFull};
+    let code = error
+        .downcast_ref::<rusqlite::Error>()
+        .and_then(rusqlite::Error::sqlite_error_code);
+    let full = code == Some(DiskFull)
+        || error
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|e| e.kind() == std::io::ErrorKind::StorageFull);
+    if full {
+        return Some("Waiting for disk space. The disk was full.".into());
+    }
+    if matches!(code, Some(DatabaseBusy | DatabaseLocked)) {
+        return Some("Waiting for another program to finish with Formation's files.".into());
+    }
+    match error.to_string().as_str() {
+        super::NEWER => Some(UPGRADED.into()),
+        cycle::BUSY => Some("Waiting for someone else to finish with this run.".into()),
+        // Git and the checks report a full disk in many ways.
+        _ => hindered(),
+    }
 }
 
 /// Put a run back in the queue it came through, once its owner approved the
@@ -510,66 +713,177 @@ pub(super) fn carry_on(db: &Connection, run: &str) -> Result<()> {
 }
 
 /// Sort out entries a lost worker left as running. Returns nothing it sent.
-fn recover(db: &Connection) -> Result<()> {
+/// One entry that cannot be read does not keep the others from going on.
+fn recover(db: &mut Connection) -> Result<()> {
     let left = db
         .prepare("SELECT id FROM queue WHERE state='running'")?
         .query_map([], |r| r.get::<_, i64>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for id in left {
-        let Some(run) = job(db, id)?.run else {
-            mark(
+        match settle(db, id) {
+            Ok((state, note)) => mark(db, id, state, &note)?,
+            Err(e) if passing(e.as_ref()).is_some() => return Err(e),
+            Err(_) => mark(
                 db,
                 id,
                 QueueState::Failed,
-                "Its worker was lost while the run was opening. Queue it again.",
-            )?;
-            continue;
-        };
-        let view = cycle::view(db, &run)?;
-        if view.active {
-            // Someone else is advancing it by hand.
-            mark(db, id, QueueState::Done, "You continued this run yourself.")?;
-        } else if !view.unconfirmed.is_empty() {
-            let note = format!(
-                "Its worker was lost with a request to {} in flight. Whether that was counted is not known. Continue the run yourself.",
-                view.unconfirmed
-            );
-            mark(db, id, QueueState::Done, &note)?;
-        } else if matches!(view.state, RunState::Working | RunState::Waiting) {
-            mark(
-                db,
-                id,
-                QueueState::Queued,
-                "Continues after its worker was lost.",
-            )?;
-        } else {
-            mark(db, id, QueueState::Done, &ended(&view))?;
+                "Its worker was lost and what it saved cannot be read. Queue it again.",
+            )?,
         }
     }
     Ok(())
 }
 
-enum Heard {
-    Event(i64, Event),
-    Ended(i64, std::result::Result<Box<RunView>, String>),
+/// What a lost worker's entry is now, and why.
+fn settle(db: &mut Connection, id: i64) -> Result<(QueueState, String)> {
+    let entry = job(db, id)?;
+    let Some(run) = entry
+        .run
+        .clone()
+        .map_or_else(|| orphan(db, &entry), |r| Ok(Some(r)))?
+    else {
+        let started: Option<i64> =
+            db.query_row("SELECT started FROM queue WHERE id=?", [id], |r| r.get(0))?;
+        // Nothing was asked yet. What was left half made goes.
+        if !health::damaged() {
+            space::sweep(db, entry.project, started.unwrap_or_else(now))?;
+        }
+        return Ok((
+            QueueState::Queued,
+            "Starts again after its worker was lost.".into(),
+        ));
+    };
+    let view = cycle::view(db, &run)?;
+    let doubt = !view.unconfirmed.is_empty();
+    // A shift leaves out the improvement a lost request was for. Two in a row
+    // say that something else is wrong.
+    let shift = view.policy.shift.is_some()
+        && view
+            .current
+            .as_ref()
+            .is_some_and(|p| !p.unconfirmed.is_empty())
+        && !parts::lost_last(db, &run)?;
+    let losses = |v: &RunView| {
+        v.journal
+            .iter()
+            .rev()
+            .take_while(|l| l.summary == cycle::RESUMED)
+            .count()
+    };
+    let stuck = losses(view.current.as_deref().unwrap_or(&view)) >= LOSSES;
+    Ok(if view.active {
+        // Someone else is advancing it by hand.
+        (QueueState::Done, "You continued this run yourself.".into())
+    } else if doubt && !shift {
+        (
+            QueueState::Done,
+            format!(
+                "Its worker was lost with a request to {} in flight. Whether that was counted is not known. Continue the run yourself.",
+                view.unconfirmed
+            ),
+        )
+    } else if !matches!(view.state, RunState::Working | RunState::Waiting) {
+        (QueueState::Done, ended(&view))
+    } else if stuck {
+        (
+            QueueState::Done,
+            format!(
+                "Its worker was lost {LOSSES} times at the same step. Resume the run to try once more."
+            ),
+        )
+    } else {
+        (
+            QueueState::Queued,
+            "Continues after its worker was lost.".into(),
+        )
+    })
 }
 
-/// The next entry whose project is idle. Projects take turns: the one whose
-/// last start is oldest goes first, and entries keep their order within it.
-fn next(db: &Connection, busy: &BTreeSet<i64>) -> Result<Option<Job>> {
-    let ids = db
+/// The run an entry opened just before its worker was lost, which it had no
+/// time to write down. It asked nobody yet.
+fn orphan(db: &Connection, entry: &Job) -> Result<Option<String>> {
+    let found: Option<String> = db
+        .query_row(
+            "SELECT r.id FROM runs r,queue q WHERE q.id=?1 AND r.project=q.project
+                AND r.goal=q.goal AND r.policy=q.policy AND r.created>=q.started
+                AND r.whole IS NULL AND r.script IS NULL
+                AND NOT EXISTS(SELECT 1 FROM queue o WHERE o.run=r.id)
+             ORDER BY r.created LIMIT 1",
+            [entry.id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(run) = found else { return Ok(None) };
+    let view = cycle::view(db, &run)?;
+    if view.active || view.consults > 0 {
+        return Ok(None);
+    }
+    db.execute(
+        "UPDATE queue SET run=?1 WHERE id=?2",
+        params![run, entry.id],
+    )?;
+    Ok(Some(run))
+}
+
+enum Heard {
+    Event(i64, Event),
+    Ended(i64, Ended),
+}
+
+enum Ended {
+    Went(Went),
+    Failed(String),
+}
+
+/// When an entry whose last requests could not leave may ask again.
+fn ready_at(db: &Connection, run: Option<&str>) -> Result<i64> {
+    let Some(run) = run else { return Ok(0) };
+    Ok(cycle::unsent(db, run)?.map_or(0, |(times, at)| {
+        // A clock that was set back would make this wait for years.
+        if at > now() + 60 {
+            0
+        } else {
+            // The timer comes a little early or late.
+            at + pause(times) - 120
+        }
+    }))
+}
+
+/// Entries whose project is idle and that may start now, in order. Projects
+/// take turns: the one whose last start is oldest goes first, and entries
+/// keep their order within it.
+fn next(db: &Connection, busy: &BTreeSet<i64>, fresh: &dyn Fn(i64) -> bool) -> Result<Vec<Job>> {
+    let rows = db
         .prepare(
-            "SELECT q.id,q.project FROM queue q WHERE q.state='queued'
+            "SELECT q.id,q.project,q.run FROM queue q WHERE q.state='queued'
                 AND (q.cleared OR (SELECT open FROM queue_policy))
              ORDER BY coalesce((SELECT max(p.started) FROM queue p
                 WHERE p.project=q.project),0),q.id",
         )?
-        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
+        })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    ids.into_iter()
-        .find(|(_, project)| !busy.contains(project))
-        .map(|(id, _)| job(db, id))
-        .transpose()
+    let mut found = Vec::new();
+    for (id, project, run) in rows {
+        if busy.contains(&project) {
+            continue;
+        }
+        // A run that cannot be read says so once it starts.
+        if !fresh(id) && ready_at(db, run.as_deref()).unwrap_or(0) > now() {
+            continue;
+        }
+        match job(db, id) {
+            Ok(job) => found.push(job),
+            Err(e) if passing(e.as_ref()).is_some() => return Err(e),
+            Err(_) => mark(db, id, QueueState::Failed, GONE)?,
+        }
+    }
+    Ok(found)
 }
 
 /// Work through the queue until it is empty or paused and nothing is left
@@ -578,21 +892,22 @@ pub(super) fn work(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> 
     // The start is written down first, so a worker lost later is replaced.
     let fresh = db.execute("UPDATE queue_policy SET open=1 WHERE NOT open", [])? == 1;
     match lock()? {
-        Some(worker) => drive(db, &worker, emit),
+        Some(worker) => drive(db, &worker, false, emit),
         // Whoever is working takes the rest as well.
         None if fresh => list(db),
         None => Err("The queue is already being worked through.".into()),
     }
 }
 
-/// Woken by the service manager. Queue what repeats and is due, then go on
-/// with what its owner started or approved ahead of time. Anything merely
-/// waiting in the queue still waits for its owner.
-pub(super) fn attend(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> {
+/// Go on with what its owner started or approved ahead of time, and queue
+/// what repeats and is due. Anything merely waiting in the queue still waits
+/// for its owner. `woken` by the service manager, it ends when nothing can
+/// start now, because it is woken again soon.
+pub(super) fn attend(db: &mut Connection, woken: bool, emit: &mut cycle::Emit) -> Result<View> {
     if settings(db)?.0.paused {
         return list(db);
     }
-    super::repeat::due(db)?;
+    repeat::due(db)?;
     let some: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM queue WHERE state IN ('queued','running')
             AND (cleared OR (SELECT open FROM queue_policy)))",
@@ -600,42 +915,52 @@ pub(super) fn attend(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View
         |r| r.get(0),
     )?;
     match lock()? {
-        Some(worker) if some => drive(db, &worker, emit),
+        Some(worker) if some => drive(db, &worker, woken, emit),
         _ => list(db),
     }
 }
 
-fn drive(db: &mut Connection, _worker: &File, emit: &mut cycle::Emit) -> Result<View> {
+/// What one worker has under way.
+struct Desk {
+    running: Vec<(i64, i64, Need)>,
+    /// What came back and is not written down yet.
+    ended: Vec<(i64, Ended)>,
+    /// Entries this worker already took once.
+    tried: BTreeSet<i64>,
+    tally: notice::Tally,
+    woken: bool,
+    repeated: Instant,
+    tx: mpsc::Sender<Heard>,
+}
+
+fn drive(db: &mut Connection, _worker: &File, woken: bool, emit: &mut cycle::Emit) -> Result<View> {
     recover(db)?;
     let (tx, rx) = mpsc::channel::<Heard>();
-    let mut running = Vec::<(i64, i64, Need)>::new();
+    let mut desk = Desk {
+        running: vec![],
+        ended: vec![],
+        tried: BTreeSet::new(),
+        tally: notice::Tally::default(),
+        woken,
+        repeated: Instant::now(),
+        tx,
+    };
     let mut looked = None::<Instant>;
-    let mut tally = notice::Tally::default();
     loop {
         match rx.recv_timeout(Duration::from_millis(200)) {
             Ok(Heard::Event(id, event)) => {
                 if let Event::Stage { run, .. } = &event {
-                    db.execute(
+                    // The run writes this itself before it asks anybody.
+                    let _ = db.execute(
                         "UPDATE queue SET run=? WHERE id=? AND run IS NULL",
                         params![run, id],
-                    )?;
+                    );
                 }
                 emit(event);
                 continue;
             }
-            Ok(Heard::Ended(id, result)) => {
-                running.retain(|(job, ..)| *job != id);
-                tally.add(result.as_ref().ok().map(|view| view.state));
-                match result {
-                    Ok(view) => {
-                        db.execute(
-                            "UPDATE queue SET run=? WHERE id=? AND run IS NULL",
-                            params![view.id, id],
-                        )?;
-                        mark(db, id, QueueState::Done, &ended(&view))?;
-                    }
-                    Err(why) => mark(db, id, QueueState::Failed, &why)?,
-                }
+            Ok(Heard::Ended(id, how)) => {
+                desk.ended.push((id, how));
                 looked = None;
             }
             Err(_) => {}
@@ -644,70 +969,160 @@ fn drive(db: &mut Connection, _worker: &File, emit: &mut cycle::Emit) -> Result<
             continue;
         }
         looked = Some(Instant::now());
-        let (policy, _) = settings(db)?;
-        let busy: BTreeSet<i64> = running.iter().map(|(_, project, _)| *project).collect();
-        let job = if policy.paused {
-            None
-        } else {
-            next(db, &busy)?
-        };
-        let Some(job) = job else {
-            if running.is_empty() {
-                // Nothing is left of the owner's start, unless more came now.
-                db.execute(
-                    "UPDATE queue_policy SET open=0 WHERE paused
-                        OR NOT EXISTS(SELECT 1 FROM queue WHERE state='queued')",
-                    [],
-                )?;
-                if policy.paused || next(db, &busy)?.is_none() {
-                    // Whoever stopped it knows.
-                    if policy.tell && !policy.paused {
-                        tally.tell();
-                    }
-                    return list(db);
+        match desk.look(db) {
+            Ok(false) => {}
+            Ok(true) => {
+                desk.tell(db);
+                return list(db);
+            }
+            // Ending now would cut off the runs that still work.
+            Err(_) if !desk.running.is_empty() => {}
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+impl Desk {
+    fn tell(&self, db: &Connection) {
+        // Whoever stopped it knows.
+        if settings(db).is_ok_and(|(p, _)| p.tell && !p.paused) {
+            self.tally.tell();
+        }
+    }
+
+    /// Write down what ended and start what can start. True when nothing is
+    /// left to do now.
+    fn look(&mut self, db: &mut Connection) -> Result<bool> {
+        while let Some((id, how)) = self.ended.last() {
+            let id = *id;
+            match how {
+                Ended::Went(Went::Done(view)) => {
+                    db.execute(
+                        "UPDATE queue SET run=? WHERE id=? AND run IS NULL",
+                        params![view.id, id],
+                    )?;
+                    mark(db, id, QueueState::Done, &ended(view))?;
+                    self.tally.add(Some(view.state));
+                }
+                Ended::Went(Went::Again(why)) => mark(db, id, QueueState::Queued, why)?,
+                Ended::Failed(why) => {
+                    mark(db, id, QueueState::Failed, why)?;
+                    self.tally.add(None);
                 }
             }
-            continue;
-        };
-        if running.len() >= policy.slots as usize {
-            continue;
+            self.ended.pop();
+            self.running.retain(|(job, ..)| *job != id);
         }
-        let wants = match need(db, job.project) {
-            Ok(wants) => wants,
-            Err(e) => {
-                mark(db, job.id, QueueState::Failed, &e.to_string())?;
-                looked = None;
-                continue;
+        // Another program may have changed what this one can read. It ends
+        // what it does and leaves the rest to the new one.
+        let version: usize =
+            db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? as usize;
+        if version > super::MIGRATIONS.len() {
+            return Ok(self.running.is_empty());
+        }
+        // The timer starts nothing while this works, however long that is.
+        if self.repeated.elapsed() > Duration::from_secs(60) {
+            self.repeated = Instant::now();
+            if !settings(db)?.0.paused && (self.woken || background::state().on) {
+                repeat::due(db)?;
             }
-        };
-        let held: Vec<Need> = running.iter().map(|(.., n)| *n).collect();
-        if let Some(why) = Room::read().refuses(wants, &held) {
-            mark(db, job.id, QueueState::Queued, &why)?;
-            continue;
         }
+        loop {
+            let (policy, _) = settings(db)?;
+            let busy: BTreeSet<i64> = self
+                .running
+                .iter()
+                .map(|(_, project, _)| *project)
+                .collect();
+            // What its owner starts by hand is tried at once.
+            let fresh = |id| !self.woken && !self.tried.contains(&id);
+            let jobs = if policy.paused {
+                vec![]
+            } else {
+                next(db, &busy, &fresh)?
+            };
+            if jobs.is_empty() {
+                if self.running.is_empty() {
+                    // Nothing is left of the owner's start.
+                    db.execute(
+                        "UPDATE queue_policy SET open=0 WHERE paused
+                            OR NOT EXISTS(SELECT 1 FROM queue WHERE state='queued')",
+                        [],
+                    )?;
+                }
+                return Ok(self.running.is_empty());
+            }
+            if self.running.len() >= policy.slots as usize {
+                return Ok(false);
+            }
+            let held: Vec<Need> = self.running.iter().map(|(.., n)| *n).collect();
+            let room = Room::read();
+            let mut chosen = None;
+            for job in jobs {
+                let wants = match need(db, job.project) {
+                    Ok(wants) => wants,
+                    Err(e) if passing(e.as_ref()).is_some() => return Err(e),
+                    Err(e) => {
+                        mark(db, job.id, QueueState::Failed, &e.to_string())?;
+                        continue;
+                    }
+                };
+                match room.refuses(wants, &held) {
+                    None => {
+                        chosen = Some((job, wants));
+                        break;
+                    }
+                    Some(why) => mark(db, job.id, QueueState::Queued, &why)?,
+                }
+                // With others at work, room comes free and the order holds.
+                // Otherwise one that never fits must not hold up the rest.
+                if !held.is_empty() {
+                    return Ok(false);
+                }
+            }
+            let Some((job, wants)) = chosen else {
+                // The service manager wakes Formation again soon.
+                return Ok(self.woken && self.running.is_empty());
+            };
+            self.start(db, job, wants)?;
+        }
+    }
+
+    fn start(&mut self, db: &Connection, job: Job, wants: Need) -> Result<()> {
         db.execute(
             "UPDATE queue SET state='running',note='',started=?1,changed=?1 WHERE id=?2",
             params![now(), job.id],
         )?;
-        running.push((job.id, job.project, wants));
-        looked = None;
-        let tx = tx.clone();
+        self.running.push((job.id, job.project, wants));
+        self.tried.insert(job.id);
+        let patient = self.woken || background::state().on;
+        let tx = self.tx.clone();
         std::thread::spawn(move || {
             let events = tx.clone();
             let id = job.id;
-            let done = advance(&job, &mut |event| {
-                let _ = events.send(Heard::Event(id, event));
-            });
-            let done = done.map(Box::new).map_err(|e| {
-                let e = e.to_string();
-                if cycle::plain(&e, 300) {
-                    e
-                } else {
-                    "The run could not be started.".into()
-                }
-            });
-            let _ = tx.send(Heard::Ended(id, done));
+            let went = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                advance(&job, patient, &mut |event| {
+                    let _ = events.send(Heard::Event(id, event));
+                })
+                .map_err(|e| {
+                    let said = e.to_string();
+                    match passing(e.as_ref()) {
+                        Some(why) => (true, why),
+                        None if cycle::plain(&said, 300) => (false, said),
+                        None => (false, "The run could not be started.".into()),
+                    }
+                })
+            }));
+            let how = match went {
+                Ok(Ok(went)) => Ended::Went(went),
+                Ok(Err((true, why))) => Ended::Went(Went::Again(why)),
+                Ok(Err((false, why))) => Ended::Failed(why),
+                // Without this the worker would wait for it for good.
+                Err(_) => Ended::Failed("Formation itself failed in this run.".into()),
+            };
+            let _ = tx.send(Heard::Ended(id, how));
         });
+        Ok(())
     }
 }
 
@@ -729,7 +1144,11 @@ mod tests {
 
     #[test]
     fn a_run_starts_only_while_the_computer_has_room() {
-        let need = Need { mib: 4096, cpus: 4 };
+        let need = Need {
+            mib: 4096,
+            cpus: 4,
+            disk: 2048,
+        };
         let calm = Room {
             free_mib: Some(16_000),
             load: Some(1.),
@@ -737,6 +1156,8 @@ mod tests {
             pressure: Some(0.),
             battery: None,
             charging: false,
+            disk_mib: Some(8_000),
+            online: Some(true),
         };
         assert_eq!(calm.refuses(need, &[]), None);
         assert_eq!(calm.refuses(need, &[need]), None);
@@ -756,6 +1177,16 @@ mod tests {
         assert_eq!(room(|r| r.load = Some(6.)).refuses(need, &[]), None);
         says(&room(|r| r.load = Some(20.)), &[], "processor");
         says(&room(|r| r.battery = Some(12)), &[], "12 percent");
+        // Two that each fit alone may not fit together.
+        says(&room(|r| r.disk_mib = Some(3_000)), &[], "disk space");
+        says(&room(|r| r.disk_mib = Some(4_000)), &[need], "disk space");
+        says(&room(|r| r.online = Some(false)), &[], "network");
+        assert_eq!(
+            room(|r| r.disk_mib = Some(600)).hinders(),
+            None,
+            "a reply still fits"
+        );
+        assert!(room(|r| r.disk_mib = Some(200)).hinders().is_some());
         let charging = room(|r| {
             r.battery = Some(12);
             r.charging = true;
@@ -770,5 +1201,35 @@ mod tests {
             .refuses(need, &[]),
             None
         );
+    }
+
+    #[test]
+    fn a_way_out_is_read_from_the_kernels_own_lists() {
+        let four = |to: &str| Some(format!("Iface\tDestination\tGateway\n{to}"));
+        let six = |to: &str, flags: &str, by: &str| {
+            Some(format!(
+                "{to} 00 {to} 00 fe80 00000400 00000001 00000000 {flags} {by}\n"
+            ))
+        };
+        assert_eq!(online(None, None), None);
+        assert_eq!(online(four(""), None), Some(false));
+        assert_eq!(online(four("eth0\t0000A8C0\t0\n"), None), Some(false));
+        assert_eq!(online(four("eth0\t00000000\t0100A8C0\n"), None), Some(true));
+        let zero = "00000000000000000000000000000000";
+        assert_eq!(online(four(""), six(zero, "00000003", "eth0")), Some(true));
+        // The kernel refuses these two.
+        assert_eq!(online(four(""), six(zero, "00200200", "lo")), Some(false));
+        assert_eq!(online(None, six(zero, "00000200", "eth0")), Some(false));
+    }
+
+    #[test]
+    fn a_request_that_cannot_leave_waits_longer_each_time() {
+        let waits: Vec<i64> = [1, 2, 3, 4, 5, 6, 90].map(|n| pause(n) / 60).into();
+        assert_eq!(waits, [15, 30, 60, 120, 240, 360, 360]);
+        assert_eq!(span(pause(1)), "15 minutes");
+        assert_eq!(span(pause(3)), "an hour");
+        assert_eq!(span(pause(90)), "6 hours");
+        let full = std::io::Error::from_raw_os_error(libc::ENOSPC);
+        assert!(passing(&full).unwrap().contains("disk space"));
     }
 }

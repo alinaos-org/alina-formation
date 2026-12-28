@@ -12,9 +12,10 @@ pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
     let row = db
         .query_row(
             "SELECT policy,advisor,reviewer,daily,
-                (SELECT count(*) FROM spoken s WHERE s.project=a.project AND s.at>?2)
+                (SELECT count(*) FROM spoken s WHERE s.project=a.project AND s.at>?2 AND s.at<=?3)
              FROM allowed a WHERE a.project=?1",
-            params![project, now() - DAY],
+            // One from later than now was counted while the clock was wrong.
+            params![project, now() - DAY, now()],
             |r| {
                 Ok((
                     r.get::<_, String>(0)?,
@@ -126,7 +127,7 @@ pub(super) fn start(
     queue::fit(db, project, goal, &a.policy, &a.advisor, Some(&a.reviewer))?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let now = now();
-    tx.execute("DELETE FROM spoken WHERE at<=?", [now - DAY])?;
+    tx.execute("DELETE FROM spoken WHERE at<=? OR at>?", [now - DAY, now])?;
     let used: u32 = tx.query_row(
         "SELECT count(*) FROM spoken WHERE project=?",
         [project],
