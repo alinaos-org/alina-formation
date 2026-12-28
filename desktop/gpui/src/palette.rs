@@ -89,6 +89,7 @@ impl Desktop {
                 Action::ProjectControls,
             ),
             entry(Icon::Look, "Appearance", "", Action::Go(Page::Look)),
+            entry(Icon::Check, "Health", "", Action::ShowHealth),
             entry(Icon::Panel, "Show or hide the sidebar", "", Action::Sidebar),
             entry(Icon::Sample, "Offline example", "", Action::Example),
         ];

@@ -564,7 +564,7 @@ Add several improvements, in one project or many, then start the queue once. [AD
 
 ### Leave it alone for a week
 
-Ask for its health at any time with `formation health`, or with the request below. Every line says how one thing is, and one that is not done says what to do. The command ends with exit code 3 when something needs you.
+In the window, **Home** shows what needs you and **Show setup** adds every line. **F1** also finds it as **Health**. Elsewhere, use `formation health` or the request below. Every line says how one thing is, and one that is not done says what to do. The command ends with exit code 3 when something needs you.
 
 ```json
 {"v": 1, "action": {"action": "health"}}
@@ -593,7 +593,7 @@ What happens when something fails while nobody looks:
 | The system is upgraded and its service manager starts again | A check that got no sandbox in that moment has not run. It waits up to 15 seconds in all and is tried again |
 | Formation's saved work is damaged | Nothing starts. After an hour you get one notice, if notices are on. The health report offers the last daily copy |
 
-To go back to that copy, use `formation health --repair` or send the request below. It keeps the damaged file for two weeks, pauses the queue and stops every open run. Work since the copy is not in it. Turning off going on by itself deletes the copy.
+To go back to that copy, press **Go back to the last copy…** on **Home** and confirm, use `formation health --repair` or send the request below. It keeps the damaged file for two weeks, pauses the queue and stops every open run. Work since the copy is not in it. Turning off going on by itself deletes the copy.
 
 ```json
 {"v": 1, "action": {"action": "mend", "confirmed": true}}
@@ -704,7 +704,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
 | Models | [Twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
-| Weeks alone | Simulated only. The health report and the repair have no page in the window yet |
+| Weeks alone | Simulated only |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
 | Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They cannot start a run, answer one or ask a model. No device has been qualified |
 

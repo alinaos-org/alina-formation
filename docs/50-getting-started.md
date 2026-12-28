@@ -132,7 +132,7 @@ If your computer ends every process when you log out, a run ends with it. Use th
 | Checks fail before any change | Formation tries them first and asks no model until the setup works. Run the same command in the project to see the cause |
 | The runner changed | The project's dependencies or tools moved since you allowed the checks. Suggest and allow them again |
 | A request is reported as uncertain | Formation cannot tell whether the provider received it, and it does not send it again. Check the provider's usage page before you continue |
-| "Formation's saved development work is damaged" | `formation health --repair` goes back to the last daily copy and pauses the queue. The damaged file is kept for two weeks, and your projects are not touched |
+| "Formation's saved development work is damaged" | **Home** offers **Go back to the last copy…**, or use `formation health --repair`. It goes back to the last daily copy and pauses the queue. The damaged file is kept for two weeks, and your projects are not touched |
 | Checks need a systemd user session | Sign in to a normal desktop or `loginctl enable-linger` for a headless account |
 
 ## Upgrades and going back

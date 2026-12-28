@@ -4,6 +4,19 @@
 use super::*;
 use gpui::TestAppContext;
 
+/// Every line of the health report that can need the owner.
+fn ailing() -> Vec<bench::Need> {
+    ["ledger", "background", "queue", "repeats"]
+        .map(|key| bench::Need {
+            key: key.into(),
+            title: key.into(),
+            detail: "It needs you.".into(),
+            command: if key == "ledger" { "repair" } else { "" }.into(),
+            done: false,
+        })
+        .to_vec()
+}
+
 fn visit(pages: &[(bool, Page, Option<Panel>)], cx: &mut TestAppContext) {
     // The first page would ask the worker what is ready. It is told instead.
     let (desktop, cx) =
@@ -26,6 +39,8 @@ fn visit(pages: &[(bool, Page, Option<Panel>)], cx: &mut TestAppContext) {
             done: false,
         })
         .to_vec();
+        desktop.start.health = ailing();
+        desktop.start.mending = true;
     });
     cx.simulate_accessibility_activation();
     for wide in [1440., 480.] {
@@ -88,4 +103,25 @@ fn a_screen_reader_gets_every_control_of_each_example_task(cx: &mut TestAppConte
         desktop.act(Action::New, window, cx)
     });
     cx.run_until_parked();
+}
+
+#[gpui::test]
+fn going_back_to_a_copy_takes_a_second_press(cx: &mut TestAppContext) {
+    let (desktop, cx) =
+        cx.add_window_view(|window, cx| Desktop::new(Page::Look, false, false, None, window, cx));
+    desktop.update_in(cx, |desktop, window, cx| {
+        desktop.page = Page::Start;
+        desktop.start.health = ailing();
+        // Nothing was offered, so nothing is confirmed.
+        desktop.act(Action::Mend, window, cx);
+        assert!(desktop.message.is_none());
+        desktop.act(Action::OfferMend(true), window, cx);
+        assert!(desktop.start.mending);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    desktop.update(cx, |desktop, _| {
+        assert!(!desktop.start.mending);
+        assert!(desktop.page == Page::Start && desktop.message.is_none());
+    });
 }

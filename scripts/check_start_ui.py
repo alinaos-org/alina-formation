@@ -6,6 +6,7 @@ Pass a package root to check a build other than ./result.
 """
 
 import os
+import sqlite3
 import sys
 from pathlib import Path
 from time import monotonic, sleep
@@ -122,6 +123,40 @@ def run():
             p.shortcut("2")
             said("Formation development runs")
             shot("runs")
+
+        # The saved work is damaged. Home says so, and the last daily copy comes
+        # back after the owner read what that loses and pressed twice.
+        [ledger] = data.rglob("workbench.sqlite3")
+        with sqlite3.connect(ledger) as db, sqlite3.connect(ledger.with_name("workbench-copy.sqlite3")) as copy:
+            db.backup(copy)
+        copy.close()
+        db.close()
+        ledger.with_name("workbench-copy.sqlite3").chmod(0o600)
+        for end in ("-wal", "-shm"):
+            ledger.with_name(ledger.name + end).unlink(missing_ok=True)
+        ledger.write_bytes(b"not a ledger " * 500)
+        with process([PACKAGE / "bin/formation-desktop"], env, log) as proc:
+            p = Walkthrough(env, "gpui", proc)
+            said("Saved work needs you before anything can start.")
+            said("Saved work. Needs you. Formation's saved development work is damaged.")
+            shot("damaged")
+            p.tap("Go back to the last copy…")
+            said("Work since that copy is not in it.")
+            assert ledger.read_bytes().startswith(b"not a ledger"), "one press was enough"
+            shot("mend")
+            p.press("Escape")
+            sleep(0.5)
+            unsaid("Go back to it")
+            p.tap("Go back to the last copy…")
+            # The next Tab reaches the answer.
+            p.press("Tab")
+            p.press("Return")
+            said("A linked repository. Ready.")
+            unsaid("Needs you")
+            assert ledger.read_bytes().startswith(b"SQLite format 3")
+            shot("mended")
+            p.shortcut("2")
+            said("Project calculator, selected.")
 
         with process([PACKAGE / "bin/formation-desktop", "--demo"], env, log) as proc:
             p = Walkthrough(env, "gpui", proc)

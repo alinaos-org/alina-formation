@@ -36,6 +36,8 @@ pub(super) enum Visit {
     /// has nothing allowed yet.
     Checks,
     Accounts,
+    /// What waits, what repeats and whether Formation goes on by itself.
+    Queue,
     /// One of the listed runs of the open project.
     Run(usize),
 }
@@ -668,6 +670,11 @@ impl Panel {
             Visit::Accounts => {
                 if !self.accounts.open {
                     self.act(Tap::Accounts, window, cx);
+                }
+            }
+            Visit::Queue => {
+                if !self.lines.open {
+                    self.act(Tap::Lines, window, cx);
                 }
             }
             Visit::Project(id) => {
