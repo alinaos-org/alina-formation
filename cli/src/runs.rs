@@ -1121,6 +1121,15 @@ fn table(term: &Term, run: &RunView) {
             ),
         );
     }
+    if !run.searching.is_empty() {
+        term.mark(
+            "!",
+            &format!(
+                "These tests search the code and do not run it: {}",
+                run.searching.join(", ")
+            ),
+        );
+    }
 }
 
 /// What the owner can do with a run now.
