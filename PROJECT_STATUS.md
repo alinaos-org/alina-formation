@@ -17,6 +17,8 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | Unit tests: worker, command, desktop | All passed |
 | Clippy with warnings denied on all three | Clean |
 | `controls --runs` with a new part, `refresh`, `runs_ui` | Passed |
+| Every check group but the replay evaluation, on the package that main `3e2e323` holds | All 128 passed |
+| Owner's installed version | Updated to that package |
 | Live usage and API spending | None |
 
 **Not done.** No physical glasses or microphone took part.
