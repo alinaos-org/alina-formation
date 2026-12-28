@@ -8,10 +8,12 @@ pub(crate) const TIMEOUT: &str = match option_env!("FORMATION_TIMEOUT") {
     Some(path) => path,
     None => "timeout",
 };
-pub(crate) const UNSHARE: &str = match option_env!("FORMATION_UNSHARE") {
-    Some(path) => path,
-    None => "unshare",
-};
+/// The download carries its own copy, because Ubuntu lets only programs with a
+/// security profile take a client off the network.
+pub(crate) fn unshare() -> &'static str {
+    option_env!("FORMATION_UNSHARE")
+        .unwrap_or_else(|| crate::tools::tools().map_or("unshare", |t| t.unshare.as_str()))
+}
 pub(crate) const SETPRIV: &str = match option_env!("FORMATION_SETPRIV") {
     Some(path) => path,
     None => "setpriv",

@@ -221,7 +221,7 @@ fn codex_session<T>(online: bool, read: impl FnOnce(&mut Rpc<'_>) -> Result<T>) 
         command.args(["-k", "2", "15"]);
         if !online {
             command.args([
-                crate::native::UNSHARE,
+                crate::native::unshare(),
                 "-Un",
                 "--map-current-user",
                 "--keep-caps",

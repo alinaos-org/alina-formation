@@ -1,9 +1,9 @@
 //! Git for the workbench, always inside a short-lived Linux namespace holding
-//! only the pinned Git closure. A source checkout contributes its objects and
+//! only the Git that Formation brings. A source checkout contributes its objects and
 //! refs read-only. Its configuration, hooks, index and worktree stay outside.
 //! A private copy keeps its Git directory apart from the tree that checks may
 //! later write, so nothing a build leaves behind can steer these commands.
-use crate::{Result, develop::source};
+use crate::{Result, develop::source, tools::tools};
 use std::{
     fs::File,
     io::{Read, Seek, Write},
@@ -105,9 +105,7 @@ pub(super) const SOURCE: &[(&str, &str)] = &[("GIT_DIR", "/source")];
 pub(super) const COPY: &[(&str, &str)] = &[("GIT_DIR", "/git"), ("GIT_WORK_TREE", "/tree")];
 
 pub(super) fn available() -> bool {
-    option_env!("FORMATION_REPO_BWRAP").is_some()
-        && option_env!("FORMATION_REPO_GIT").is_some()
-        && option_env!("FORMATION_REPO_ROOTS").is_some()
+    tools().is_some()
 }
 
 fn memory(bytes: &[u8]) -> Result<File> {
@@ -123,14 +121,8 @@ fn memory(bytes: &[u8]) -> Result<File> {
 }
 
 fn git(call: Call<'_>) -> Result<(bool, Vec<u8>)> {
-    let (Some(bwrap), Some(git), Some(roots)) = (
-        option_env!("FORMATION_REPO_BWRAP"),
-        option_env!("FORMATION_REPO_GIT"),
-        option_env!("FORMATION_REPO_ROOTS"),
-    ) else {
-        return Err(UNAVAILABLE.into());
-    };
-    let mut cmd = Command::new(bwrap);
+    let tools = tools().ok_or(UNAVAILABLE)?;
+    let mut cmd = Command::new(&tools.bwrap);
     cmd.env_clear()
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -149,14 +141,8 @@ fn git(call: Call<'_>) -> Result<(bool, Vec<u8>)> {
         "--tmpfs",
         "/tmp",
     ]);
-    for path in std::fs::read_to_string(roots)
-        .map_err(|_| UNAVAILABLE)?
-        .lines()
-    {
-        if !path.starts_with("/nix/store/") || path[11..].contains('/') {
-            return Err(UNAVAILABLE.into());
-        }
-        cmd.args(["--ro-bind", path, path]);
+    for (here, there) in &tools.mounts {
+        cmd.args(["--ro-bind", here, there]);
     }
     let mut handles = vec![];
     if let Some(root) = call.source {
@@ -222,7 +208,7 @@ fn git(call: Call<'_>) -> Result<(bool, Vec<u8>)> {
         "--chdir",
         if call.space.is_some() { "/tree" } else { "/" },
         "--",
-        git,
+        &tools.git,
         "--no-pager",
     ]);
     for setting in [

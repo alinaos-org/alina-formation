@@ -6,7 +6,7 @@ Formation by Alina is an open-source, local-first desktop workstation under AGPL
 
 1. Read [current status](PROJECT_STATUS.md), [decision brief](docs/00-executive-summary.md) and [backlog](docs/20-implementation-backlog.md). Inspect Git status and relevant files before editing. Preserve other work.
 2. Read the applicable proposed or accepted record in [the decision list](PROJECT_STATUS.md#decisions-under-review), requirement and test plan. Treat proposals as revisable. Follow Matt's current scope and applicable personal instructions.
-3. Phase 1 has started. Take the next unblocked vertical slice. Use the verified [build and test commands](README.md#verify-the-preview) and keep them current.
+3. Phase 1 has started. Take the next unblocked vertical slice. Use the verified [build and test commands](docs/reference.md#verify-the-preview) and keep them current.
 
 ## Engineering invariants
 

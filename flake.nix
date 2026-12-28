@@ -283,47 +283,7 @@
           id=dev.alina.formation.gpui
           install -Dm644 ${./desktop/tauri/icons/icon.png} "$out/share/icons/hicolor/128x128/apps/$id.png"
           mkdir -p "$out/share/applications"
-          cat > "$out/share/applications/$id.desktop" <<EOF
-          [Desktop Entry]
-          Type=Application
-          Name=Formation by Alina
-          Comment=Improve your projects with AI, tested before you see it
-          Icon=$id
-          Exec=$out/bin/formation-desktop
-          Terminal=false
-          Categories=Development;
-          Keywords=AI;Models;Decisions;Review;
-          StartupWMClass=$id
-          Actions=Runs;Local;Develop;Controls;Subscriptions;Assistants;Demo;
-
-          [Desktop Action Runs]
-          Name=Improve a project
-          Exec=$out/bin/formation-desktop --runs
-
-          [Desktop Action Local]
-          Name=Ask and compare models
-          Exec=$out/bin/formation-desktop --local
-
-          [Desktop Action Develop]
-          Name=Develop with a team
-          Exec=$out/bin/formation-desktop --develop
-
-          [Desktop Action Controls]
-          Name=Private project controls
-          Exec=$out/bin/formation-desktop --controls
-
-          [Desktop Action Subscriptions]
-          Name=Compare subscriptions
-          Exec=$out/bin/formation-desktop --subscriptions
-
-          [Desktop Action Assistants]
-          Name=Personal assistants
-          Exec=$out/bin/formation-desktop --assistants
-
-          [Desktop Action Demo]
-          Name=Offline example
-          Exec=$out/bin/formation-desktop --demo
-          EOF
+          substitute ${./packaging/formation.desktop.in} "$out/share/applications/$id.desktop" --replace-fail @BIN@ "$out/bin"
           ${pkgs.desktop-file-utils}/bin/desktop-file-validate "$out/share/applications/$id.desktop"
           mkdir -p "$out/share/formation"
           cp -R ${./local/iphone} "$out/share/formation/PocketCheck"
@@ -514,7 +474,19 @@
           '';
         };
       };
-      checks.${system} = { inherit engine renderer native localWorker commandLine; };
+      nixosModules.default = import ./packaging/nix/module.nix {
+        packages = self.packages;
+        place = package: { environment.systemPackages = [ package ]; };
+      };
+      homeModules.default = import ./packaging/nix/module.nix {
+        packages = self.packages;
+        place = package: { home.packages = [ package ]; };
+      };
+      checks.${system} = {
+        inherit engine renderer native localWorker commandLine;
+        # A clean NixOS machine with the module, a Wayland session and no network.
+        installed = import ./packaging/nix/test.nix { inherit pkgs; formation = self; };
+      };
       devShells.${system}.default = pkgs.mkShell {
         packages = with pkgs; [
           rustc cargo rustfmt clippy pkg-config nodejs_22 electron chromium
