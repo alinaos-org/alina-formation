@@ -549,6 +549,10 @@ To go back to that copy, use `formation health --repair` or send the request bel
 
 [ADR 095](adr/095-left-alone-for-a-week.md) records the rules.
 
+**What was tried.** [`check_week.py`](../scripts/check_week.py) moves the worker's clock through eight days in minutes, with synthetic clients. It ends the worker after each durable write of a run and of a shift, and after each it checks that the work was finished or left to its owner and that no request was sent twice. It also fills the disk, puts the computer to sleep, sets the clock wrong, cuts the network, replaces the program and damages the files.
+
+**What it found.** The weak places were found by reading the code while writing it, so it did not show them failing in the earlier version. Running it found one fault in the new code: with a full disk, a worker did not stop after its last run ended. One more case came from a real system upgrade on the owner's computer, which most likely took the service manager away for a moment and stopped a queued run in another check. No real week has passed yet.
+
 ### Start a new goal from a private session
 
 ![The queue with new goals from voice and glasses turned on](previews/native-runs-spoken.png)

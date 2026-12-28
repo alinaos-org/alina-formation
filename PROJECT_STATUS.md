@@ -4,6 +4,22 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Left alone for a week · 2026-12-28
+
+Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation is built to go on for a week when nobody looks.** A full disk, no network, sleep, a wrong clock, an upgrade during a run or a lost worker makes work wait or go on. None of them sends a request twice. [What happens when](docs/49-development-workbench.md#leave-it-alone-for-a-week), [ADR 095](docs/adr/095-left-alone-for-a-week.md).
+* **`formation health` says in plain lines whether it can be left alone**, also when the saved work is damaged. A headless request gives the same report.
+* **One verified copy of the saved work a day**, while Formation goes on by itself. `formation health --repair` goes back to it after a yes, keeps the damaged file and pauses the queue.
+* **A request that could not leave is tried again at night**, after 15 minutes and then up to every 6 hours. That includes an automatic choice that finds no account to ask.
+* **A check that the service manager could not place is tried again.** A system upgrade had most likely stopped a run this way.
+
+@@CHECKS@@
+
+**Not done.** No real week has passed. The simulated one uses synthetic clients and moves the worker's clock. It was not run to an end on the earlier worker, so there is no comparison. The full suite did not run for this change. The window has no page for the health report and no button for the repair. They would send `health`, and `mend` with `confirmed`.
+
+**Next.** Leave the installed version on for real nights and read `formation health` each morning.
+
 ## Automatic model choice · 2026-12-27
 
 Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription.

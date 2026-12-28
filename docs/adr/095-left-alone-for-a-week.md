@@ -33,7 +33,7 @@
 * While Formation goes on by itself, something the owner deletes stays in the copy for up to a day. Turning it off deletes the copy.
 * A repair does not move the private copies of the projects back. A run that is older in the copy than on the disk may refuse to go on.
 * A computer that is off or asleep still does nothing. The work starts after it wakes.
-* The window has no view of the report and no button for the repair yet. The headless request and the spoken queue status are the way to them.
+* The window has no view of the report and no button for the repair yet. `formation health`, the headless request and the spoken queue status are the way to them.
 
 ## Evidence
 

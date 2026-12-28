@@ -406,7 +406,7 @@ def test(home, port):
         with sqlite3.connect(profile / "workbench.sqlite3", timeout=20) as db:
             db.execute("UPDATE queue SET cleared=1 WHERE state='queued'")
             db.execute("UPDATE runs SET updated=updated-? WHERE id=(SELECT run FROM queue ORDER BY id DESC LIMIT 1)", [minutes * 60])
-        return ask(env, action="attend")["items"][-1]
+        return max(ask(env, action="attend")["items"], key=lambda i: i["id"])
 
     ask(env, action="enqueue", project=project, goal=GOAL, policy={"consults": 6}, advisor=AUTO, reviewer=AUTO)
     for sign in signs.values():
