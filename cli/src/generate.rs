@@ -111,7 +111,7 @@ pub fn manual() -> String {
     out
 }
 
-/// Projects and runs for a completion. Reads only, and only what exists.
+/// Projects, runs and computers for a completion. Reads only, and only what exists.
 pub fn words(kind: &str) -> String {
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(std::path::PathBuf::from)
@@ -122,21 +122,28 @@ pub fn words(kind: &str) -> String {
     if !base.is_some_and(|b| b.join("formation/workbench.sqlite3").exists()) {
         return String::new();
     }
-    let Ok((_, projects, _)) = project::linked() else {
-        return String::new();
-    };
     let mut out = String::new();
+    // A name with a space would be two words, so its number stands in.
+    let word = |name: &str, number: i64| {
+        let one = |c: char| c.is_alphanumeric() || "._-".contains(c);
+        if name.chars().all(one) {
+            name.to_owned()
+        } else {
+            number.to_string()
+        }
+    };
+    if kind == "computers" {
+        for m in crate::computers::all().unwrap_or_default() {
+            let _ = writeln!(out, "{}", word(&m.reach.name, m.id));
+        }
+        return out;
+    }
+    let Ok((_, projects, _)) = project::linked() else {
+        return out;
+    };
     for p in projects {
         if kind == "projects" {
-            // A name with a space would be two words, so its number stands in.
-            if p.name
-                .chars()
-                .all(|c| c.is_alphanumeric() || "._-".contains(c))
-            {
-                let _ = writeln!(out, "{}", p.name);
-            } else {
-                let _ = writeln!(out, "{}", p.project);
-            }
+            let _ = writeln!(out, "{}", word(&p.name, p.project));
         } else if let Ok((_, View::Runs { runs, .. })) =
             worker::ask(Action::Runs { project: p.project })
         {
@@ -180,6 +187,9 @@ fn bash() -> String {
         }
         Words::Projects => "_formation_offer \"$(formation --words projects 2>/dev/null)\"".into(),
         Words::Runs => "_formation_offer \"$(formation --words runs 2>/dev/null)\"".into(),
+        Words::Computers => {
+            "_formation_offer \"$(formation --words computers 2>/dev/null)\"".into()
+        }
         Words::These(all) => format!("_formation_offer \"{}\"", all.join(" ")),
     };
     let mut values = String::new();
@@ -254,6 +264,7 @@ fn zsh() -> String {
         Words::Folders => "_files -/".into(),
         Words::Projects => "_formation_words projects".into(),
         Words::Runs => "_formation_words runs".into(),
+        Words::Computers => "_formation_words computers".into(),
         Words::These(all) => format!("({})", all.join(" ")),
     };
     // Brackets and colons end a description inside _arguments.
@@ -337,6 +348,7 @@ fn fish() -> String {
         Words::Folders => " -a '(__fish_complete_directories)'".into(),
         Words::Projects => " -a '(formation --words projects 2>/dev/null)'".into(),
         Words::Runs => " -a '(formation --words runs 2>/dev/null)'".into(),
+        Words::Computers => " -a '(formation --words computers 2>/dev/null)'".into(),
         Words::These(all) => format!(" -a '{}'", all.join(" ")),
     };
     for c in COMMANDS {

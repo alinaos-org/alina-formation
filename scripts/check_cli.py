@@ -139,9 +139,8 @@ def locks_agree():
     assert not extra, extra
 
 
-def test(home):
-    locks_agree()
-    profile = home / "data/formation"
+def synthetic():
+    """A client that signs in and answers by what it is asked."""
     fake = CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}")
     name = """    import re
     ask=json.loads(asked[-1].split("REQUEST\\n")[1])
@@ -166,6 +165,13 @@ def test(home):
     ]:
         assert fake.count(old) == 1, old
         fake = fake.replace(old, new)
+    return fake
+
+
+def test(home):
+    locks_agree()
+    profile = home / "data/formation"
+    fake = synthetic()
     tools = home / "bin"
     tools.mkdir()
     (tools / "claude").write_text(fake)
