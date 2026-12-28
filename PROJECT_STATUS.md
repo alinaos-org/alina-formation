@@ -18,8 +18,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | Clippy with warnings denied on all three | Clean |
 | `queue`, with a change that waits, one whose worker is lost and one whose result was removed | Passed on a debug build |
 | `controls --runs`, with changes asked for in a private session | Passed on a debug build |
-| `revise`, `runs_ui` | Passed on a debug build |
-| `cycle` | Not run yet. It still expects ledger version 11 |
+| `revise`, `runs_ui`, `cycle`, `shift` | Passed on a debug build |
 | Live usage and API spending | None. Every reply is synthetic |
 
 **Not done.** No physical glasses or microphone took part. The words were typed into the same private session.

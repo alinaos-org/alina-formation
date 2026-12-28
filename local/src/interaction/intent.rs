@@ -341,6 +341,20 @@ mod tests {
             ("results page two", Intent::Results { page: 2 }),
             ("Read result three.", Intent::ReadResult { number: 3 }),
             (
+                "Ask for changes: Name the value, please.",
+                Intent::AskChanges {
+                    note: "Name the value, please.".into(),
+                    result: None,
+                },
+            ),
+            (
+                "ask for changes to Result Two, keep 3 lines",
+                Intent::AskChanges {
+                    note: "keep 3 lines".into(),
+                    result: Some(2),
+                },
+            ),
+            (
                 "Put result 2 on a branch.",
                 Intent::DeliverResult { number: 2 },
             ),
@@ -399,6 +413,13 @@ mod tests {
             "start work",
             "start work on",
             "start work on   ",
+            "ask for changes",
+            "ask for changes: ",
+            "ask for changesname it",
+            "ask for changes to result 2",
+            "ask for changes to result none: name it",
+            "ask for changes to result 0: name it",
+            "please ask for changes: name it",
             "add to the queue",
             "queue",
             "merge the run",
@@ -443,6 +464,14 @@ mod tests {
             (Intent::RepeatNow, Projects, true),
             (Intent::StartWork { goal: "x".into() }, Goals, false),
             (Intent::StartWork { goal: "x".into() }, Projects, true),
+            (
+                Intent::AskChanges {
+                    note: "x".into(),
+                    result: None,
+                },
+                Goals,
+                false,
+            ),
         ] {
             let answer = validate(intent, access);
             assert_eq!(answer.is_ok(), allowed);
