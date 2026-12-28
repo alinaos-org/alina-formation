@@ -17,7 +17,8 @@ by --key and holds each request against --ceiling. This script never opens it.
 It never runs without --live, and it
 is not part of any test suite.
 
-A model is NAME for Claude Code or ROUTE:NAME for an API account.
+A model is NAME for Claude Code, ROUTE:NAME for an API account, or `auto` to let
+Formation pick one for each request. Without --among that never costs money.
 
 Usage:
     nix build .#local-worker -o result-live-worker
@@ -69,8 +70,14 @@ def enter(home):
 
 
 def advisor(name):
+    if name == "auto":
+        return {"client": "auto"}
     client, _, model = name.rpartition(":")
     return {"client": client or "claude", "model": model}
+
+
+def choosing(options):
+    return {"choosing": {"among": options.among}} if options.among else {}
 
 
 def spoken(worker, env, formation, project, goal, options):
@@ -80,7 +87,7 @@ def spoken(worker, env, formation, project, goal, options):
         action="allow_spoken",
         project=project,
         daily=1,
-        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow},
+        policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow} | choosing(options),
         advisor=advisor(options.proposer),
         reviewer=advisor(options.reviewer),
     )
@@ -218,6 +225,12 @@ def live(home, options):
         runner = offer["runner"]
     grant = formation.ask(action="save_runner", project=project, previous=0, runner=runner)
     scopes_before = scopes()
+    offers = []
+    if "auto" in (options.proposer, options.reviewer):
+        # What each route offers and whom it would ask. This asks no model.
+        shown = formation.ask(action="choices", project=project, policy=choosing(options), refresh=True)
+        offers = shown["offers"]
+        print(f"  choices {json.dumps(shown['choices'])}", flush=True)
     goal = Path(options.goal_file).read_text().strip()
     said = []
     if options.spoken:
@@ -229,6 +242,7 @@ def live(home, options):
             project=project,
             goal=goal,
             policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow, "parts": options.parts}
+            | choosing(options)
             | ({"shift": {"most": options.shift, "minutes": options.minutes}, "preapproved": True} if options.shift else {}),
         )
     run = view["id"]
@@ -335,6 +349,7 @@ def live(home, options):
         "ended": ended or "The run finished.",
         "models": {"proposer": options.proposer, "reviewer": options.reviewer},
         "routes": sorted({advisor(options.proposer)["client"], advisor(options.reviewer)["client"]}),
+        **({"offers": offers} if offers else {}),
         "accounts": [
             {k: a[k] for k in ("provider", "monthly", "spent", "held", "requests") if k in a}
             for a in formation.ask(action="accounts")["accounts"]
@@ -399,6 +414,7 @@ if __name__ == "__main__":
     parser.add_argument("--goal-file", required=True)
     parser.add_argument("--proposer", required=True)
     parser.add_argument("--reviewer", required=True)
+    parser.add_argument("--among", action="append", default=[], help="a route an automatic choice may take, paid ones included")
     parser.add_argument("--key", action="append", default=[], help="PROVIDER=/full/path or PROVIDER=/full/path#NAME")
     parser.add_argument("--ceiling", default="2", help="US dollars for each API account and for the day")
     parser.add_argument("--consults", type=int, required=True)
@@ -416,7 +432,7 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if options.spoken and (options.shift or options.parts):
         parser.error("A spoken goal is one run.")
-    if options.proposer == options.reviewer:
+    if options.proposer == options.reviewer != "auto":
         parser.error("The reviewer must be another model.")
     if INSIDE in os.environ:
         live(Path(os.environ[INSIDE]), options)
