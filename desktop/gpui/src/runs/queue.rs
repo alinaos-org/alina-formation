@@ -137,7 +137,7 @@ impl Panel {
                         wb::Action::Repeat {
                             project,
                             goal,
-                            policy: self.plan.policy(),
+                            policy: self.policy(),
                             advisor: self.setup.team.answers(),
                             reviewer: self.setup.team.reviews(),
                             every,
@@ -150,7 +150,7 @@ impl Panel {
                     wb::Action::Enqueue {
                         project,
                         goal,
-                        policy: self.plan.policy(),
+                        policy: self.policy(),
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                     },
@@ -234,7 +234,7 @@ impl Panel {
                 self.ask(
                     wb::Action::AllowSpoken {
                         project,
-                        policy: self.plan.spoken(),
+                        policy: self.spoken_policy(),
                         advisor: self.setup.team.answers(),
                         reviewer,
                         daily: DAILY[1],

@@ -315,7 +315,8 @@ def run():
                 said("OpenAI API bills for each request. It has used $0.00 of its $0.50 ceiling this month.")
                 p.press("Escape")
                 assert not asked() and account()["requests"] == 0
-                for _ in range(3):
+                # The account's other two models, then Automatic.
+                for _ in range(4):
                     shifted("m")
                     sleep(0.2)
                 said("Reviews: wait for me   Ctrl Shift M")
@@ -416,9 +417,12 @@ def run():
                 said("1 check outside the criteria may be worse than before.")
                 said("Stage 13 of 13")
                 unsaid("Resume   Ctrl R")
+                # The change is there without asking, by file and in words.
+                said("The change. 2 files, 15 lines added and 0 lines removed.")
+                said("src/calc.py. 4 lines added, 0 lines removed.")
+                said("tests/test_triple.py. New file. 11 lines added, 0 lines removed.")
                 shot("verified")
                 p.shortcut("d")
-                said("Proposed change as a patch")
                 said("Attempt 1 by recorded: builder: failed its checks")
                 said("Attempt 2 by recorded: builder: verified")
                 said("recorded: reviewer on attempt 2: accepted. Small and tested.")
