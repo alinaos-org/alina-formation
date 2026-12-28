@@ -45,6 +45,14 @@ pub(super) struct Piece {
     left: String,
 }
 
+/// The runs of the parts that are in the whole.
+pub(super) fn joined(memo: &cycle::Memo) -> impl Iterator<Item = &str> {
+    memo.portions
+        .iter()
+        .filter(|p| p.done() && p.left.is_empty())
+        .map(|p| p.run.as_str())
+}
+
 impl Piece {
     fn new(goal: String) -> Self {
         Self {

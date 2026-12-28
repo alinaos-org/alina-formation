@@ -491,6 +491,9 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         if !run.altered.is_empty() {
             fields.push(part("Earlier tests", &rewritten(run.altered.len())));
         }
+        if !run.searching.is_empty() {
+            fields.push(part("New tests", &searching(run.searching.len())));
+        }
         if run.simulated {
             fields.push(part("Replies", "Simulated from a recorded script"));
         }
@@ -574,6 +577,19 @@ fn rewritten(count: usize) -> String {
         "It removes or rewrites lines in {count} test {} you already had. Read {} before you keep it.",
         if count == 1 { "file" } else { "files" },
         if count == 1 { "that" } else { "those" }
+    )
+}
+
+/// By number only, for the same reason.
+fn searching(count: usize) -> String {
+    format!(
+        "{count} test {} the code and {} not run it. It passes whatever the code does.",
+        if count == 1 {
+            "file searches"
+        } else {
+            "files search"
+        },
+        if count == 1 { "does" } else { "do" }
     )
 }
 
@@ -661,6 +677,9 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
     }
     if !run.altered.is_empty() {
         fields.push(part("Earlier tests", &rewritten(run.altered.len())));
+    }
+    if !run.searching.is_empty() {
+        fields.push(part("New tests", &searching(run.searching.len())));
     }
     if run.simulated {
         fields.push(part("Replies", "Simulated from a recorded script"));
@@ -934,6 +953,7 @@ mod tests {
             patch: "diff --git a/src/secret.rs b/src/secret.rs\n+SECRET line\n".into(),
             results: vec![],
             beside: vec![],
+            searching: vec![],
             author: "model: SECRET builder".into(),
         }));
         stopped.journal = vec![Step {
@@ -1028,6 +1048,7 @@ mod tests {
             patch: "+SECRET line".into(),
             results: vec![],
             beside: vec![],
+            searching: vec![],
             author: "SECRET builder".into(),
         }));
         let mut seen = glance(done);

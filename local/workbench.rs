@@ -1130,6 +1130,9 @@ pub enum Ask {
         /// Checks outside the criteria that the change may have made worse.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         beside: Vec<Aside>,
+        /// Test files that search the project's code instead of running it.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        searching: Vec<String>,
         /// Who proposed the change. The reviewer must be someone else.
         author: String,
     },
@@ -1322,6 +1325,10 @@ pub struct RunView {
     /// expected before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub altered: Vec<String>,
+    /// Test files this run added or changed that search the project's code as
+    /// text. They pass whatever that code does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub searching: Vec<String>,
     /// The branch name Formation suggests for a verified change.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub branch: String,
@@ -1441,6 +1448,10 @@ pub struct Bundle {
     /// Earlier test files in which the change removes or rewrites lines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub altered: Vec<String>,
+    /// Test files this run added or changed that search the project's code as
+    /// text. They pass whatever that code does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub searching: Vec<String>,
     pub results: Vec<Record>,
     /// Opinions from reviewers. Recorded apart from the results.
     pub opinions: Vec<Opinion>,
