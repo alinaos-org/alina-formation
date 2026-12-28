@@ -241,6 +241,61 @@ fn refusal(provider: Provider, status: u16, body: &Value) -> Failure {
     }
 }
 
+fn agent(url: &str, limit: Duration) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .proxy(None)
+        .https_only(url.starts_with("https://"))
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_global(Some(limit + Duration::from_secs(5)))
+        .timeout_per_read(Some(QUIET))
+        .build()
+        .into()
+}
+
+fn signed(provider: Provider, key: &str) -> Vec<(&'static str, String)> {
+    match provider {
+        Provider::Anthropic => vec![
+            ("x-api-key", key.into()),
+            ("anthropic-version", "2023-06-01".into()),
+        ],
+        Provider::Openai => vec![("authorization", format!("Bearer {key}"))],
+    }
+}
+
+/// The models an account's key may use, as the provider lists them. It
+/// carries no text and asks no model, so nothing is held for it.
+pub fn models(provider: Provider, key_file: &str) -> Result<Vec<String>> {
+    const FAILED: &str = "The provider's list of models could not be read.";
+    let key = meter::key(key_file)?;
+    let (origin, limit) = origin(provider, &key)?;
+    let url = match provider {
+        Provider::Anthropic => format!("{origin}/v1/models?limit=1000"),
+        Provider::Openai => format!("{origin}/v1/models"),
+    };
+    let mut request = agent(&url, limit.min(Duration::from_secs(15))).get(url);
+    for (name, value) in signed(provider, &key) {
+        request = request.header(name, value);
+    }
+    let response = request.call().map_err(|_| FAILED)?;
+    if matches!(response.status().as_u16(), 401 | 403) {
+        return Err("The provider refused the key.".into());
+    }
+    if response.status().as_u16() != 200 {
+        return Err(FAILED.into());
+    }
+    let body = response.into_body().into_reader().take(MAX_LINE);
+    let list: Value = serde_json::from_reader(body).map_err(|_| FAILED)?;
+    Ok(list["data"]
+        .as_array()
+        .ok_or(FAILED)?
+        .iter()
+        .filter_map(|m| m["id"].as_str())
+        .map(str::to_owned)
+        .collect())
+}
+
 enum Heard {
     Refused(u16, Value),
     Event(Value),
@@ -257,24 +312,12 @@ fn send(
 ) -> mpsc::Receiver<Heard> {
     let (tx, rx) = mpsc::sync_channel(64);
     std::thread::spawn(move || {
-        let secure = url.starts_with("https://");
-        let agent: ureq::Agent = ureq::Agent::config_builder()
-            .proxy(None)
-            .https_only(secure)
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_global(Some(limit + Duration::from_secs(5)))
-            .timeout_per_read(Some(QUIET))
-            .build()
-            .into();
-        let request = agent.post(url).header("content-type", "application/json");
-        let request = match provider {
-            Provider::Anthropic => request
-                .header("x-api-key", key)
-                .header("anthropic-version", "2023-06-01"),
-            Provider::Openai => request.header("authorization", format!("Bearer {key}")),
-        };
+        let mut request = agent(&url, limit)
+            .post(url)
+            .header("content-type", "application/json");
+        for (name, value) in signed(provider, &key) {
+            request = request.header(name, value);
+        }
         let Ok(response) = request.send(&body[..]) else {
             let _ = tx.send(Heard::Lost);
             return;

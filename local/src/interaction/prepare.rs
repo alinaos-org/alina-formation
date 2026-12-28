@@ -774,12 +774,12 @@ pub(super) fn repeat(saved: &crate::bench::Repeated, paused: bool) -> Card {
     }
     let mut fields = vec![
         part("Goal", goal),
-        part("Answers", &saved.advisor.label()),
+        part("Answers", &saved.policy.asks(&saved.advisor)),
         part("Limits", &limits),
         part("Repeats", &saved.every.say()),
     ];
     if let Some(reviewer) = &saved.reviewer {
-        fields.insert(2, part("Reviews", &reviewer.label()));
+        fields.insert(2, part("Reviews", &saved.policy.asks(reviewer)));
     }
     Card {
         title: "Do this repeated work once now?".into(),
@@ -816,8 +816,8 @@ pub(super) fn work(goal: &str, known: Option<(&crate::bench::Allowed, bool)>) ->
         title: "Start this new work?".into(),
         fields: vec![
             part("Goal", goal),
-            part("Answers", &a.advisor.label()),
-            part("Reviews", &a.reviewer.label()),
+            part("Answers", &a.policy.asks(&a.advisor)),
+            part("Reviews", &a.policy.asks(&a.reviewer)),
             part(
                 "Limits",
                 &format!("At most {} model requests.", a.policy.consults),
