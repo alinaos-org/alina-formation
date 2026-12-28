@@ -2142,6 +2142,37 @@ pub(super) fn deliver(
     view(db, id)
 }
 
+/// Take a delivered branch back and keep the change, so it can go on a branch
+/// again. A branch that moved, or that a worktree is on, is left alone.
+pub(super) fn undeliver(
+    db: &mut Connection,
+    id: &str,
+    confirmed: bool,
+    emit: &mut Emit,
+) -> Result<RunView> {
+    if !confirmed {
+        return Err("Confirm removing the branch from the linked repository.".into());
+    }
+    let mut run = load(db, id)?;
+    {
+        let Some(_driver) = take(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        run = load(db, id)?;
+        let Some(there) = run.memo.delivered.clone() else {
+            return Err("This change is not on a branch.".into());
+        };
+        let note = if space::undeliver(db, &run.space, &there.branch, &there.commit)? {
+            "Removed the branch from the linked repository. The verified change is kept."
+        } else {
+            "The branch was already gone from the linked repository. The verified change is kept."
+        };
+        run.memo.delivered = None;
+        save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
+    }
+    view(db, id)
+}
+
 /// Ask a run to stop. A run with no worker stops at once. A working run sees
 /// the request at its next step, and a check in progress is ended.
 pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
