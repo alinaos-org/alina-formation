@@ -20,6 +20,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -58,6 +59,7 @@ class Lab:
         self.full = self.home / "full"
         self.home.mkdir()
         self.seen = 0
+        self.most = 0
         self.services.mkdir()
         fake = CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}")
         pick = """    import re
@@ -161,7 +163,18 @@ class Lab:
         """What the service manager does. Returns the exit code."""
         env = {**self.env, **{k: str(v) for k, v in faults.items()}}
         worker = start(env, action="attend")
-        return worker.wait(timeout=120)
+        # Read it, because a shift writes more than a pipe holds.
+        out = []
+        reader = threading.Thread(target=lambda: out.append(len(worker.stdout.read())), daemon=True)
+        reader.start()
+        try:
+            code = worker.wait(timeout=120)
+        except subprocess.TimeoutExpired:
+            waits = [p.read_text() for p in Path(f"/proc/{worker.pid}/task").glob("*/wchan")]
+            raise AssertionError((waits, self.sql("SELECT id,state,note FROM queue"))) from None
+        reader.join(10)
+        self.most = max(self.most, *out, 0)
+        return code
 
     def work(self, **policy):
         policy = {"consults": 30, "rehearse": False, **policy}
@@ -322,6 +335,7 @@ def week(home):
             well, lines = lab.health()
             assert well, (hour, lines)
             assert (lab.profile / "workbench-copy.sqlite3").exists()
+    print("Most one worker wrote:", lab.most, "bytes")
     items = lab.items()
     assert len(items) == days - 1, starts
     for item in items:
