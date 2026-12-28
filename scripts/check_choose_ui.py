@@ -97,6 +97,7 @@ def run():
         (OUT / "session.log").open("w") as log,
         display(log) as seat,
         process([TOOLS / "libexec/at-spi2-registryd"], dict(seat, AT_SPI_BUS_ADDRESS=addr), log),
+        process(["formation-test-pointer"], seat, log),
     ):
         env = dict(host_env(seat, "gpui", home / "profile"), PATH=os.pathsep.join([str(home), path, seat["PATH"]]))
 

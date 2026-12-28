@@ -451,7 +451,7 @@ fn formation_chooses_only_within_what_the_owner_allows(cx: &mut TestAppContext) 
         let policy = panel.policy();
         assert_eq!(
             policy.choosing.among,
-            [wb::Client::AnthropicApi, wb::Client::Claude]
+            [wb::Client::Claude, wb::Client::AnthropicApi]
         );
         assert_eq!(policy.choosing.fixed.len(), 1);
         assert_eq!(policy.choosing.fixed[0].request, "change");
@@ -488,6 +488,17 @@ fn an_automatic_choice_names_its_routes_before_anything_is_sent(cx: &mut TestApp
     assert_eq!(
         choosing::who(&policy, &auto),
         "whoever Formation chooses from your signed-in subscriptions"
+    );
+    // A fixed model of a route that is not allowed otherwise is named, and
+    // one of a named route adds nothing.
+    let paid = wb::Advisor::parse("OpenAI API gpt-6.2-sol").unwrap();
+    policy.choosing.fixed = vec![wb::Fixed {
+        request: "change".into(),
+        advisor: paid,
+    }];
+    assert_eq!(
+        choosing::who(&policy, &auto),
+        "whoever Formation chooses from your signed-in subscriptions, OpenAI API gpt-6.2-sol (costs money)"
     );
     policy.choosing.among = vec![wb::Client::Claude, wb::Client::OpenaiApi];
     assert_eq!(

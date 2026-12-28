@@ -33,10 +33,15 @@ fn doing(request: &str) -> &str {
     }
 }
 
-/// The advisor who may answer, named so that it reads after "from" and shows
-/// what costs money.
+/// Who may answer, named so that it reads after "from" and shows what costs
+/// money. A route covers each of its own models.
 fn places(all: &[wb::Advisor]) -> String {
+    let whole = |a: &wb::Advisor| {
+        all.iter()
+            .any(|b| b.client == a.client && b.model.is_empty())
+    };
     all.iter()
+        .filter(|a| a.model.is_empty() || !whole(a))
         .map(|a| match a.client.metered() {
             Some(_) => format!("{} (costs money)", a.label()),
             None => a.place(),
@@ -146,6 +151,8 @@ impl Choosing {
             self.bounds.among.retain(|c| *c != client);
         } else {
             self.bounds.among.push(client);
+            let place = |c: &wb::Client| ROUTES.iter().position(|r| r == c);
+            self.bounds.among.sort_by_key(place);
         }
         self.may()
     }
