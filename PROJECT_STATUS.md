@@ -18,8 +18,8 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 |---|---|
 | Unit tests: worker, command, desktop | All passed, 119 for the desktop with one new |
 | Clippy with warnings denied on all three | Clean |
-| New [`check_refresh.py`](scripts/check_refresh.py) | Passed on a debug build |
-| `runs_ui`, `controls --runs`, `revise`, `cycle`, `shift` | Passed on a debug build |
+| New [`check_refresh.py`](scripts/check_refresh.py) | Passed |
+| `refresh`, `revise`, `runs_ui`, `controls_runs`, `cli`, `queue`, `cycle`, `parts`, `shift`, `remote`, `week` and seven window and accessibility checks, on the package | All 18 passed |
 | Live usage and API spending | None. Every reply is synthetic |
 
 **Not done.** Doing it again with a model was tried with recorded replies only. No physical glasses or microphone took part. Each result has to be brought up to date by hand, one at a time.
