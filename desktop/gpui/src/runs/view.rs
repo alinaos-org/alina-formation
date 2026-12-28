@@ -514,6 +514,7 @@ impl Panel {
                     .child(views::field(&self.file, window, cx)),
             );
         }
+        body = body.children(self.late_card(cx));
         let mut list = col().child(
             row()
                 .pb_2()
@@ -526,6 +527,7 @@ impl Panel {
         }
         for (i, r) in self.runs.iter().enumerate().take(9) {
             let (name, color) = state_name(r.state);
+            let late = self.late.contains(&r.id);
             let at = format!(
                 "Stage {} of {}, {}",
                 r.stage.number(),
@@ -540,11 +542,16 @@ impl Panel {
                     Tap::Open(i),
                 )
                 .aria_label(format!(
-                    "Open run {}. {}. {name}. {at}.{}",
+                    "Open run {}. {}. {name}. {at}.{}{}",
                     i + 1,
                     r.goal.trim_end_matches('.'),
                     if r.simulated {
                         " Its replies are simulated."
+                    } else {
+                        ""
+                    },
+                    if late {
+                        " Your project has moved on since."
                     } else {
                         ""
                     }
@@ -562,6 +569,7 @@ impl Panel {
                         .child(heading(&r.goal, 14.).truncate())
                         .child(hint(at).truncate()),
                 )
+                .when(late, |b| b.child(tag("Older commit", MUTED)))
                 .when(r.simulated, |b| b.child(tag("Simulated", MUTED)))
                 .child(label(name, 13., MUTED)),
             );
@@ -1080,6 +1088,88 @@ impl Panel {
             body = body.child(self.detail(run));
         }
         body
+    }
+
+    /// The finished results the project has moved on since: how many, how far
+    /// the work is, or what became of each.
+    fn late_card(&self, cx: &Context<Self>) -> Option<Div> {
+        let mut body = card().p_4().gap_3();
+        if self.following {
+            let done = self.doing.join(" ");
+            return Some(
+                body.child(heading("Bringing finished results up to date", 17.))
+                    .child(spoken(
+                        col()
+                            .gap_1()
+                            .children(self.doing.iter().map(|line| label(line, 13., MUTED))),
+                        "runs-following",
+                        format!("What Formation is doing. {done}"),
+                    ))
+                    .child(
+                        row().child(
+                            button(cx, "stop-all", "Stop   Ctrl .", Tap::Stop, false)
+                                .aria_keyshortcuts("Control+."),
+                        ),
+                    ),
+            );
+        }
+        if !self.followed.is_empty() {
+            let mut lines = col().gap_2();
+            for (i, r) in self.followed.iter().enumerate() {
+                let (what, tone) = match r.became {
+                    wb::Became::Moved => ("Up to date", GOOD),
+                    wb::Became::Held => ("Already in your project", MUTED),
+                    wb::Became::Left => (r.why.as_str(), WARN),
+                };
+                let said = format!("{}. {what}", r.goal.trim_end_matches('.'));
+                lines = lines.child(spoken(
+                    row()
+                        .items_start()
+                        .gap_3()
+                        .child(dot(tone).mt(px(6.)))
+                        .child(
+                            col()
+                                .min_w_0()
+                                .flex_1()
+                                .child(heading(&r.goal, 14.).truncate())
+                                .child(label(what, 13., MUTED)),
+                        ),
+                    gpui::SharedString::from(format!("followed-{i}")),
+                    said,
+                ));
+            }
+            body = body
+                .child(heading("Your finished results", 17.))
+                .child(lines);
+        }
+        let said = match self.late.len() {
+            0 => return (!self.followed.is_empty()).then_some(body),
+            1 => "Your project has moved on since 1 finished result.".to_owned(),
+            n => format!("Your project has moved on since {n} finished results."),
+        } + " Formation can make the same changes on your newest commit in private copies and run the checks again. No model is asked.";
+        Some(
+            body.child(spoken(
+                div().child(label(&said, 14., INK)),
+                "runs-late",
+                said.clone(),
+            ))
+            .child(
+                row().child(
+                    button(
+                        cx,
+                        "refresh-all",
+                        if self.late.len() == 1 {
+                            "Bring it up to date   Ctrl P"
+                        } else {
+                            "Bring them up to date   Ctrl P"
+                        },
+                        Tap::UpdateAll,
+                        false,
+                    )
+                    .aria_keyshortcuts("Control+P"),
+                ),
+            ),
+        )
     }
 
     /// The project has moved on since this result.

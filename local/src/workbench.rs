@@ -881,6 +881,33 @@ fn say(view: &View) -> String {
                 latest.stage.doing()
             ),
         },
+        View::Followed { results, .. } if results.is_empty() => {
+            "No finished result has to be brought up to date.".into()
+        }
+        View::Followed { results, .. } => {
+            let of = |b: Became| results.iter().filter(|r| r.became == b).count();
+            let mut said = format!(
+                "Brought {} of {} finished {} up to date.",
+                of(Became::Moved),
+                results.len(),
+                if results.len() == 1 {
+                    "result"
+                } else {
+                    "results"
+                }
+            );
+            match of(Became::Held) {
+                0 => {}
+                1 => said.push_str(" Your project already has 1."),
+                n => said.push_str(&format!(" Your project already has {n}.")),
+            }
+            match of(Became::Left) {
+                0 => {}
+                1 => said.push_str(" 1 needs you."),
+                n => said.push_str(&format!(" {n} need you.")),
+            }
+            said
+        }
         View::Evidence { bundle } => format!(
             "The evidence holds {} {}, {} {} and a patch of {} {}.{}",
             bundle.results.len(),
@@ -1266,8 +1293,20 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Run { run } => Ok(View::Run {
             run: Box::new(cycle::view(&db, &run)?),
         }),
+        Action::RefreshAll { project } => {
+            project_name(project)?;
+            Ok(View::Followed {
+                results: cycle::refresh_all(&mut db, project, emit)?,
+                project,
+            })
+        }
         Action::Runs { project } => Ok(View::Runs {
             runs: cycle::list(&db, project)?,
+            late: cycle::late(&db, project)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(run, tried)| tried.is_none().then_some(run))
+                .collect(),
             project,
         }),
         Action::Enqueue {

@@ -277,6 +277,12 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         script: Option<Box<Script>>,
     },
+    /// Bring every finished result along that the project has moved on since
+    /// and that is not on a branch, oldest first. Nobody is asked. One that
+    /// cannot come does not hold up the others, and a stopped one ends it.
+    RefreshAll {
+        project: i64,
+    },
     Run {
         run: String,
     },
@@ -1693,6 +1699,35 @@ pub const CLASHES: &str = "Have it done again on the newer code, or merge it you
 /// The refusal when a result already is on the project's current commit.
 pub const STANDS: &str = "The project is still at the commit this result started from.";
 
+/// The refusal when the project's current commit has all of a result.
+pub const HOLDS: &str = "The project already holds this change.";
+
+/// What became of one finished result that was to follow its project.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Followed {
+    /// The finished run. It stays as it is.
+    pub run: String,
+    pub goal: String,
+    pub became: Became,
+    /// The run on the newer commit, once there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new: Option<String>,
+    /// Why it was left for the owner.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Became {
+    /// Its change is verified on the newer commit.
+    Moved,
+    /// The project already has it.
+    Held,
+    /// It needs its owner.
+    Left,
+}
+
 /// What a run does with the finished result it came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -2243,6 +2278,14 @@ pub enum View {
     Runs {
         project: i64,
         runs: Vec<RunBrief>,
+        /// Finished results the project has moved on since, oldest first.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        late: Vec<String>,
+    },
+    /// What became of each result that was to follow the project.
+    Followed {
+        project: i64,
+        results: Vec<Followed>,
     },
     Evidence {
         bundle: Box<Bundle>,

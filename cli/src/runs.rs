@@ -418,10 +418,9 @@ pub fn drive(term: &Term, work: Drive) -> Res<u8> {
     Ok(report(term, &say, run))
 }
 
-/// The same, up to how the run stands.
-fn carry(term: &Term, work: Drive) -> Res<(String, RunView)> {
+/// Start that copy and read what it says until it ends.
+fn hand_over(work: &Drive, on: &mut dyn FnMut(&Event)) -> Res<(String, View)> {
     let own = std::env::current_exe().map_err(|_| Fail::new("This program cannot find itself."))?;
-    let known = work.run.clone();
     let mut child = Command::new(own)
         .arg("--drive")
         .process_group(0)
@@ -431,15 +430,22 @@ fn carry(term: &Term, work: Drive) -> Res<(String, RunView)> {
         .spawn()
         .map_err(|_| Fail::new("The work could not be started."))?;
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(&serde_json::to_vec(&work).unwrap_or_default());
+        let _ = stdin.write_all(&serde_json::to_vec(work).unwrap_or_default());
     }
     let out = child
         .stdout
         .take()
         .ok_or(Fail::new("The work could not be started."))?;
-    let mut run = known;
+    let answer = worker::read(std::io::BufReader::new(out), on);
+    let _ = child.wait();
+    answer
+}
+
+/// The same, up to how the run stands.
+fn carry(term: &Term, work: Drive) -> Res<(String, RunView)> {
+    let mut run = work.run.clone();
     let mut told = run.is_some();
-    let answer = worker::read(std::io::BufReader::new(out), &mut |event| {
+    let answer = hand_over(&work, &mut |event| {
         if let Event::Stage { run: id, .. } = event {
             run.get_or_insert_with(|| id.clone());
             if !std::mem::replace(&mut told, true) {
@@ -451,7 +457,6 @@ fn carry(term: &Term, work: Drive) -> Res<(String, RunView)> {
         }
         project::progress(term, event);
     });
-    let _ = child.wait();
     let Some(run) = run else {
         return Err(answer.err().unwrap_or(Fail::new("No run was started.")));
     };
@@ -787,79 +792,51 @@ pub fn refresh(ctx: &Ctx) -> Res<u8> {
     done
 }
 
-/// Bring every finished result along, oldest first. One that cannot come does
-/// not hold up the others.
+/// Bring every finished result along. The worker goes from one to the next.
 fn refresh_all(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
-    let p = project::choose(ctx.line.get("project"))?;
-    let mut done = vec![];
-    for one in runs_of(p.project)?.1 {
-        if one.state == RunState::Verified {
-            done.push(view(&one.id)?.1);
+    let project = project::choose(ctx.line.get("project"))?.project;
+    let mut at = String::new();
+    let work = Drive {
+        first: vec![Action::RefreshAll { project }],
+        run: None,
+        team: None,
+        again: false,
+    };
+    let (say, view) = hand_over(&work, &mut |event| {
+        if let Event::Stage { run, .. } = event
+            && at != *run
+        {
+            at.clone_from(run);
+            term.line(&format!(
+                "Run {0}. It goes on if you leave. Stop it with 'formation stop {0}'.",
+                short(run)
+            ));
         }
-    }
-    // One that a later result came from is already in that one.
-    let within: Vec<String> = done
-        .iter()
-        .filter_map(|r| r.revises.as_ref().map(|e| e.run.clone()))
-        .collect();
-    done.retain(|r| r.delivered.is_none() && !within.contains(&r.id));
-    if done.is_empty() {
-        return Err(Fail::new(format!(
-            "{} has no verified change that is not on a branch.",
-            p.name
-        )));
-    }
-    let (mut brought, mut current, mut open) = (0, 0, vec![]);
-    let mut why = String::new();
-    for run in done.iter().rev() {
-        term.heading(&format!(
-            "Run {}: {}",
-            short(&run.id),
-            brief(&run.goal, 100)
-        ));
-        let work = Drive {
-            first: vec![Action::Refresh {
-                run: run.id.clone(),
-                redo: false,
-                policy: None,
-                script: None,
-            }],
-            run: None,
-            team: None,
-            again: false,
-        };
-        match drive(term, work) {
-            Ok(0) => brought += 1,
-            Ok(_) => open.push(short(&run.id).to_owned()),
-            Err(e) if e.message == wb::STANDS => {
-                term.line("Already on your newest commit.");
-                current += 1;
-            }
-            Err(e) => {
-                term.line(&e.message);
-                why.push_str(&format!(" Run {}: {}", short(&run.id), e.message));
-                open.push(short(&run.id).to_owned());
+        project::progress(term, event);
+    })?;
+    let View::Followed { results, .. } = &view else {
+        return project::unexpected();
+    };
+    term.line("");
+    for r in results {
+        let goal = brief(&r.goal, 60);
+        let to = r.new.as_deref().map(short).unwrap_or_default();
+        match r.became {
+            wb::Became::Moved => term.mark("✓", &format!("{} is now {to}  {goal}", short(&r.run))),
+            wb::Became::Held => term.mark(
+                "✓",
+                &format!("{} is in your project already  {goal}", short(&r.run)),
+            ),
+            wb::Became::Left => {
+                term.mark("!", &format!("{}  {goal}\n{}", short(&r.run), r.why));
             }
         }
     }
-    let sum = format!(
-        "{brought} brought up to date, {current} already there, {} left for you{}",
-        open.len(),
-        if open.is_empty() {
-            ".".to_owned()
-        } else {
-            format!(": {}.", open.join(", "))
-        }
-    );
-    if term.json {
-        let runs = worker::ask(Action::Runs { project: p.project })?.1;
-        term.view(&(sum + &why), runs);
-    } else {
-        term.line("");
-        term.line(&sum);
-    }
-    Ok(if open.is_empty() { 0 } else { 3 })
+    let left = results.iter().any(|r| r.became == wb::Became::Left);
+    term.line(&say);
+    term.view(&say, view);
+    Ok(if left { 3 } else { 0 })
 }
 
 fn every(ctx: &Ctx) -> Res<Option<wb::Every>> {
@@ -1282,6 +1259,7 @@ pub fn overview(term: &Term, only: Option<i64>) -> Res<u8> {
             View::Runs {
                 project: p.project,
                 runs,
+                late: vec![],
             },
         );
     }
