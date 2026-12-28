@@ -351,7 +351,8 @@ impl Desktop {
                             .flex_1()
                             .min_w_0()
                             .child(label(&need.detail, 13., MUTED))
-                            .when(command.as_ref() == Some(&need.command), |d| {
+                            // The routes to a model say how to connect each one.
+                            .when(i >= 4 && command.as_ref() == Some(&need.command), |d| {
                                 d.child(
                                     row()
                                         .flex_wrap()
