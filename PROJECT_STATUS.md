@@ -19,7 +19,6 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. 
 | Ten faults put into the private session's window, one at a time | Eight were noticed. A second guard makes the other two harmless |
 | `check_runner.py`, with a service manager that answers late | Passed. The check ran once |
 | `verify_phase_two.py` on main with pull requests 14 to 17 and 19 | All 121 passed. `patch_boundary` and `evaluation` could not start at first and passed after the fix here. `followup_ui`, `passages_ui` and `native` did so with the current test tools, because the old ones lack a mouse gesture |
-||||||| 5ef8476
 ## Checks without Nix · 2026-12-27
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code.
