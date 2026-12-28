@@ -11,7 +11,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_develop_ui import ready, submit
 from check_local_ui import states
 from check_native import Walkthrough
@@ -57,10 +58,7 @@ def test(home, seat, log):
             p.capture("patch-" + name)
             print("Captured", name, flush=True)
             if name in ("preview", "narrow"):
-                area = "800x720" if name == "narrow" else "1440x960"
-                pixels = p.pixels(f"0,0 {area}")
-                for color in ("16342e", "3d2429"):
-                    assert pixels.count(bytes.fromhex(color)) > 1000, (name, color)
+                assert p.diff_lines(), ("missing added or removed line", name)
 
         def approve(expected):
             p.shortcut("u")

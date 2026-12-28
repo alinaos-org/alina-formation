@@ -11,74 +11,48 @@ from pathlib import Path
 from time import sleep
 
 import check_native
-from bench import HOSTS, ROOT, display, process
+from accessible import display, sandbox
+from bench import HOSTS, ROOT, process
 from check_assistants_ui import clipboard
 from check_isolation import isolated_root, store_path
 from check_local_ui import OUT
 from check_mac_lab import AGENT, receipt, setup, write
 from check_native import Walkthrough
 
-MINT = bytes.fromhex("80e0c7")
+CONSENT = (
+    "This personal subscription matches",
+    "Additional usage credit is zero",
+    "Auto Top-up and all paid fallback are off",
+    "Grok 4.7 · 256k · medium",
+    "One empty macOS beta machine is included",
+)
 
 
 @contextmanager
-def portal(folder, log):
-    def wait_for(path, proc):
-        for _ in range(200):
-            if path.exists():
-                return
-            assert proc.poll() is None, "private portal exited"
-            sleep(0.03)
-        raise TimeoutError("private portal startup")
-
+def portal(folder, seat, log):
+    """Serve the file chooser on the private session bus of this display."""
+    (folder / "bus").symlink_to(Path(seat["XDG_RUNTIME_DIR"]) / "session-bus")
     env = {"HOME": str(folder), "LANG": "C.UTF-8", "PATH": os.environ["PATH"]}
-    bus = folder / "bus"
-    config = folder / "dbus.conf"
-    config.write_text(
-        f"<busconfig><type>session</type><listen>unix:path={bus}</listen>"
-        '<auth>EXTERNAL</auth><policy context="default">'
-        '<allow own="org.freedesktop.portal.Desktop"/>'
-        '<allow send_destination="*"/><allow receive_sender="*"/>'
-        "</policy></busconfig>"
+    script = ROOT / "scripts/mac_lab_portal.py"
+    with process([ROOT / "result-a11y/bin/python3", "-Bu", script, folder], env, log) as helper:
+        for _ in range(200):
+            if (folder / "ready").exists():
+                break
+            assert helper.poll() is None, "private portal exited"
+            sleep(0.03)
+        else:
+            raise TimeoutError("private portal startup")
+        yield
+
+
+def primary(p, name):
+    """Press the one filled action, which must stand out from its card."""
+    p.until(
+        lambda: p.filled(p.find(name, role="button")),
+        "reviewed primary action " + name,
+        7,
     )
-    with process(
-        ["dbus-daemon", "--nofork", "--nosyslog", f"--config-file={config}"], env, log
-    ) as daemon:
-        wait_for(bus, daemon)
-        assert bus.is_socket()
-        with process(
-            [
-                ROOT / "result-a11y/bin/python3",
-                "-Bu",
-                ROOT / "scripts/mac_lab_portal.py",
-                folder,
-            ],
-            env,
-            log,
-        ) as helper:
-            wait_for(folder / "ready", helper)
-            yield
-
-
-def primary(p, right=False):
-    # Restrict the hit to a large mint surface on the private compositor.
-    p.cursor("set", "245", "172")
-    x = 958 if right else 331
-
-    def pixels():
-        raw = p.pixels(f"{x},240 41x670")
-        return [
-            y
-            for y in range(670)
-            if raw[y * 123 : y * 123 + 123]
-            .replace(bytes.fromhex("a7f2dc"), MINT)
-            .count(MINT)
-            >= 23
-        ]
-
-    p.until(lambda: len(pixels()) >= 13, "reviewed primary action", 7)
-    ys = pixels()
-    p.click(x + 12, 240 + ys[-1] - 14)
+    p.tap(name, role="button")
 
 
 def exercise(root, env, log):
@@ -96,12 +70,7 @@ def exercise(root, env, log):
             "--setenv",
             "WAYLAND_DISPLAY",
             "wayland-0",
-            "--ro-bind",
-            root / "bus",
-            "/run/seat/bus",
-            "--setenv",
-            "DBUS_SESSION_BUS_ADDRESS",
-            "unix:path=/run/seat/bus",
+            *sandbox(env),
             package / "bin/formation-desktop",
             "--mac-lab",
         ]
@@ -140,18 +109,18 @@ def exercise(root, env, log):
         sleep(0.7)
         assert not (home / ".grok/commands").exists()
         p.until(
-            lambda: MINT * 30 in p.pixels("321,285 105x80"), "first Mac lab paint", 15
+            lambda: p.filled(p.find("Prepare trial")), "first Mac lab paint", 15
         )
         p.capture("mac-lab-start")
-        primary(p)
+        primary(p, "Prepare trial")
         expect("prepared")
         assert not (home / ".grok/commands").exists()
-        primary(p)
+        primary(p, "Check subscription")
         expect("prepared", "signed_out")
         p.capture("mac-lab-blocked")
         write(home, "who", who)
         write(home, "usage", dict(usage, prepaidBalanceCents=1))
-        primary(p)
+        primary(p, "Recheck subscription")
         expect("prepared", "credits")
         p.capture("mac-lab-credit-veto")
         write(
@@ -163,7 +132,7 @@ def exercise(root, env, log):
                 payAsYouGo={"mode": "unlimited", "usedCents": 0},
             ),
         )
-        primary(p)
+        primary(p, "Recheck subscription")
         expect("prepared", "unlimited")
         assert read()["check"]["remaining_basis_points"] == 8766
         assert read()["check"]["extras"]["auto_top_up"] is None
@@ -171,34 +140,36 @@ def exercise(root, env, log):
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "390x844")
         sleep(0.45)
         p.capture("mac-lab-block-compact")
-        assert p.pixels("376,95 8x700") == bytes.fromhex("101317") * (8 * 700)
+        margin = p.pixels("376,95 8x700")
+        assert margin == margin[:3] * (8 * 700), "nothing may run past the narrow page"
         assert read()["phase"] == "prepared" and read()["agent"] is None
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
         p.press("Home")
         sleep(0.35)
         write(home, "usage", usage)
-        primary(p)
+        primary(p, "Recheck subscription")
         expect("prepared", "needs_owner")
         p.capture("mac-lab-allowance")
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "390x844")
         sleep(0.45)
         p.capture("mac-lab-compact")
-        assert p.pixels("376,95 8x700") == bytes.fromhex("101317") * (8 * 700)
+        margin = p.pixels("376,95 8x700")
+        assert margin == margin[:3] * (8 * 700), "nothing may run past the narrow page"
         p.press("Page_Down")
         p.capture("mac-lab-compact-end")
         p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
         p.press("Home")
         sleep(0.35)
-        for y in (469, 510, 551, 592, 633):
-            p.click(333, y)
+        for name in CONSENT:
+            p.tap(name)
         p.capture("mac-lab-consent")
-        primary(p)
+        primary(p, "Review setup brief")
         p.capture("mac-lab-setup-review")
         assert read()["phase"] == "prepared"
         p.press("Escape")
         assert read()["phase"] == "prepared"
-        primary(p)
-        primary(p, right=True)
+        primary(p, "Review setup brief")
+        primary(p, "Recheck & copy brief")
         expect("issued")
         assert clipboard(env).startswith(
             "Formation · Pocket Check · trial " + read()["key"]["id"]
@@ -209,27 +180,27 @@ def exercise(root, env, log):
     before = (home / ".grok/commands").read_bytes()
     with process(cmd, env, log) as proc:
         p = Walkthrough(env, "gpui", proc)
-        p.until(lambda: MINT * 23 in p.pixels("320,405 180x85"), "resume issued", 18)
+        p.until(lambda: p.filled(p.find("Read & link agent")), "resume issued", 18)
         assert (home / ".grok/commands").read_bytes() == before
-        p.click(400, 393)
+        p.tap("Grok agent ID", role="entry")
         paste(AGENT)
-        primary(p)
+        primary(p, "Read & link agent")
         expect("linked")
         p.capture("mac-lab-linked")
-        primary(p)
+        primary(p, "Check subscription")
         expect("linked", "needs_owner")
-        for y in (549, 590, 631, 672, 713):
-            p.click(333, y)
+        for name in CONSENT:
+            p.tap(name)
         p.capture("mac-lab-test-consent")
-        primary(p)
+        primary(p, "Review test transfer")
         p.capture("mac-lab-transfer-review")
-        primary(p, right=True)
+        primary(p, "Recheck & copy test")
         expect("transferred")
         assert clipboard(env).startswith("python3 -I -B - <<'FORMATION_POCKET'")
         p.capture("mac-lab-transferred")
         # A CLI result is synthetic. The test neither executes the clipboard
         # nor launches an app or browser.
-        p.click(470, 449)
+        p.tap("Paste the simulator receipt JSON", role="entry")
         returned = receipt(read())
         folder = home / "artifacts"
         folder.mkdir()
@@ -253,35 +224,35 @@ def exercise(root, env, log):
         write(folder, "receipt.json", returned)
         paste(json.dumps(returned))
         p.capture("mac-lab-paste")
-        primary(p)
+        primary(p, "Record receipt")
         p.until(lambda: read()["receipt"] is not None, "saved receipt", 7)
         sleep(0.35)
         p.capture("mac-lab-reported")
         after_record = read()
-        p.click(1137, 665)
+        p.tap("Check local evidence files")
         p.until((root / "selection-1").exists, "cancel evidence picker", 6)
         sleep(0.35)
         assert read() == after_record
-        p.click(1137, 665)
+        p.tap("Check local evidence files")
         p.until(lambda: read()["files_match"] is True, "matching evidence", 6)
         sleep(0.35)
         p.capture("mac-lab-files")
         (folder / "screen.png").write_bytes(b"changed")
-        p.click(1137, 665)
+        p.tap("Check local evidence files")
         p.until(lambda: read()["files_match"] is False, "altered evidence", 6)
         sleep(0.35)
         p.capture("mac-lab-mismatch")
-        p.click(370, 535)
+        p.tap("Stop requested")
         p.capture("mac-lab-stop-note")
-        primary(p, right=True)
+        primary(p, "I requested a stop")
         expect("stop_requested")
         p.capture("mac-lab-stop-pending")
-        p.click(373, 504)
-        primary(p, right=True)
+        p.tap("Confirm shutdown")
+        primary(p, "I verified shutdown")
         expect("stopped")
         p.capture("mac-lab-usage-review")
-        primary(p)
-        primary(p, right=True)
+        primary(p, "Review final billing")
+        primary(p, "I verified included use")
         expect("reconciled")
         p.capture("mac-lab-closed")
         p.call("wl-copy", "--clear")
@@ -298,8 +269,8 @@ if __name__ == "__main__":
     with (
         tempfile.TemporaryDirectory() as tmp,
         (OUT / "check-mac-lab.log").open("w") as log,
-        portal(Path(tmp), log),
         display(log) as env,
+        portal(Path(tmp), env, log),
         process(["formation-test-pointer"], env, log),
     ):
         exercise(Path(tmp), env, log)

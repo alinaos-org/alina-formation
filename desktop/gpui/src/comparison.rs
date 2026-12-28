@@ -211,14 +211,14 @@ impl Comparison {
         })
     }
 
-    pub(super) fn allowance(&self, i: usize) -> (String, u32) {
+    pub(super) fn allowance(&self, i: usize) -> (String, Tone) {
         let Some(p) = &self.policy else {
             return ("Subscription · Limits unknown".into(), MUTED);
         };
         let reserve = p.settings.reserve_pct;
         let cap = p.settings.daily[i];
         let used = p.starts[i];
-        let warning = 0xffb78c;
+        let warning = Tone::Warm;
         if p.blocked[i] {
             return ("Paused · Check billing".into(), warning);
         }
@@ -264,8 +264,7 @@ impl Desktop {
     }
 
     fn grid(&self, window: &Window, n: usize) -> Grid {
-        let width = f32::from(window.viewport_size().width)
-            - if self.show_sidebar(window) { 232. } else { 0. };
+        let width = f32::from(window.viewport_size().width) - f32::from(self.side(window));
         if self.local.second.is_some() && !self.local.unified() {
             Grid::local(width - 40.)
         } else {
@@ -405,7 +404,7 @@ impl Desktop {
                 .role(Role::Group)
                 .aria_label(spoken)
                 .aria_keyshortcuts("F7")
-                .focus_visible(|d| d.bg(rgb(0x365566))),
+                .focus_visible(crate::ui::reading),
         )
     }
 
@@ -482,15 +481,17 @@ impl Desktop {
             .justify_center()
             .pt(px(48.))
             .cursor(gpui::CursorStyle::ResizeColumn)
-            .rounded_md()
-            .hover(|d| d.bg(rgb(0x303c42)))
-            .focus_visible(|d| d.bg(rgb(0x365566)))
-            .when(dragging, |d| d.bg(rgb(GREEN)))
-            .child(div().w(px(3.)).h(px(46.)).rounded_md().bg(rgb(if dragging {
-                MINT
-            } else {
-                0x596775
-            })))
+            .rounded(theme::corner(1.))
+            .hover(|d| d.bg(rgb(Tone::Hover)))
+            .focus_visible(crate::ui::reading)
+            .when(dragging, |d| d.bg(rgb(ACCENT_SOFT)))
+            .child(
+                div()
+                    .w(px(3.))
+                    .h(px(46.))
+                    .rounded(theme::corner(1.))
+                    .bg(rgb(if dragging { ACCENT } else { Tone::Faint })),
+            )
             .on_mouse_down(
                 left,
                 cx.listener(move |this, e: &MouseDownEvent, window, cx| {

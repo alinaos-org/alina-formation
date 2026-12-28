@@ -5,7 +5,8 @@ from pathlib import Path
 from time import sleep
 
 import check_local
-from bench import HOSTS, display, host_env, process
+from accessible import display
+from bench import HOSTS, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_goals import BOOK, save
 from check_native import Walkthrough
@@ -66,7 +67,7 @@ def run():
             # Wait for Wayland activation and the completed first paint as
             # well as the accessibility tree before sending the first key.
             p.until(
-                lambda: p.pixels("0,0 1440x960").count(bytes.fromhex("80e0c7")) > 4000,
+                lambda: p.filled(p.find("Start private session", role="button")),
                 "first controls frame",
             )
             sleep(0.4)

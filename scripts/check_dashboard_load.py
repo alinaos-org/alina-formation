@@ -18,6 +18,7 @@ from bench import TICKS, snapshot
 from check_local import fixture
 from check_local_ui import OUT, desktop
 from check_score_load import seed
+from check_startup import landmark
 
 
 def summary(samples):
@@ -56,13 +57,10 @@ def run(home, log, cycles, idle):
             # In this measurement, start polling as soon as wtype exits.
             subprocess.run(["wtype", *args], env=p.env, check=True, timeout=3)
 
-        def library():
-            return p.pixels("1030,210 185x48").count(bytes.fromhex("80e0c7")) > 600
-
-        def scores():
-            return p.pixels("270,374 518x126").count(bytes.fromhex("80e0c7")) > 600
-
-        p.until(library, "library in large project")
+        p.shortcut("p")
+        scores = landmark(p, "Period 30 days")
+        p.press("Escape")
+        library = landmark(p, "Rename")
         assert not scores()
         entered, exited, usage = [], [], []
         for n in range(cycles + 1):

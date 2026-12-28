@@ -453,12 +453,12 @@ impl Desktop {
                     .child(heading("Update recommendation",23.))
                     .child(label(&l.turns[0].prompt,15.,MUTED))
                     .child(card().p_4().gap_3()
-                        .child(label(check_label(Some(report)),14.,MINT))
+                        .child(label(check_label(Some(report)),14.,ACCENT))
                         .child(heading(&report.proposal.verify,18.))
                         .child(views::field(input,window,cx))
                         .child(label("Use [A]–[D] for the original answers. Include the source and date of any new evidence. Leave out credentials.",13.,MUTED)))
                     .child(card().p_4().gap_2()
-                        .child(row().flex_wrap().child(heading(&src.model.name,17.)).child(tag("Subscription only",MINT)).child(l.plan_label(index)))
+                        .child(row().flex_wrap().child(heading(&src.model.name,17.)).child(tag("Subscription only",MUTED)).child(l.plan_label(index)))
                         .child(label("One fresh session receives the question, four answers, latest combined review, prior successful replies and this reply. The decision and other reviewers stay unchanged.",14.,INK))
                         .child(label("Check the native plan and disable paid extras. For Claude, check /usage. No API fallback or automatic retry.",14.,COLORS[2]))
                         .child(controls))
@@ -538,14 +538,14 @@ impl Desktop {
                 return body;
             };
             body=body.child(label(&l.turns[0].prompt,15.,INK))
-                .child(card().p_4().gap_2().child(label("RECOMMENDATION",12.,MINT)).child(heading(&p.recommendation,18.))
+                .child(card().p_4().gap_2().child(label("Recommendation",12.,ACCENT)).child(heading(&p.recommendation,18.))
                     .child(separator()).child(label(check_label(combined),13.,COLORS[1])).child(label(&p.verify,15.,INK))
                     .when(combined.is_some() && !picker.discard, |c| c.child(row().child(self.primary(cx,"respond",match combined.and_then(Assessment::guidance){
                         Some(Guidance::Clarify)=>"Answer question",
                         Some(Guidance::Withhold)=>"Add evidence",
                         _=>"Add clarification",
                     },act(Respond))))))
-                .child(self.columns(window,vec![card().p_4().gap_2().child(label("Common ground",16.,MINT)).child(label(&p.consensus,15.,INK)),
+                .child(self.columns(window,vec![card().p_4().gap_2().child(label("Common ground",16.,ACCENT)).child(label(&p.consensus,15.,INK)),
                     card().p_4().gap_2().child(label("Disagreement & uncertainty",16.,COLORS[2])).child(label(&p.disagreement,15.,INK))]))
                 .child(heading("Evidence from all four answers",17.))
                 .child(label("Formation matched each excerpt to its answer. Check the interpretation before approving. Reviewers also contributed answers.",14.,MUTED));
@@ -594,7 +594,7 @@ impl Desktop {
                 card()
                     .p_4()
                     .gap_2()
-                    .when(selected, |c| c.border_color(rgb(MINT)))
+                    .when(selected, |c| c.border_color(rgb(ACCENT)))
                     .child(heading(src.origin.label(), 17.))
                     .child(label(&src.model.name, 15., COLORS[i]))
                     .child(spacer())
@@ -682,7 +682,7 @@ pub(super) fn flags(r: &Assessment) -> Div {
     let mut badges = row().flex_wrap();
     if let Some(action) = r.guidance() {
         let color = match action {
-            Guidance::Proceed => MINT,
+            Guidance::Proceed => GOOD,
             Guidance::Clarify => COLORS[1],
             Guidance::Withhold => COLORS[2],
         };
@@ -766,7 +766,7 @@ impl Desktop {
                     .p_4()
                     .gap_2()
                     .when(on, |c| {
-                        c.border_color(rgb(if lead { MINT } else { COLORS[i] }))
+                        c.border_color(rgb(if lead { ACCENT } else { COLORS[i] }))
                     })
                     .child(heading(src.origin.label(), 17.))
                     .child(label(&src.model.name, 15., COLORS[i]))
@@ -871,14 +871,14 @@ impl Desktop {
                 c = c
                     .child(flags(r))
                     .child(heading(&p.recommendation, 16.))
-                    .child(label("Common ground", 13., MINT))
+                    .child(label("Common ground", 13., ACCENT))
                     .child(label(&p.consensus, 14., INK))
                     .child(label("Disagreement", 13., COLORS[2]))
                     .child(label(&p.disagreement, 14., INK))
                     .child(label(check_label(Some(r)), 13., COLORS[1]))
                     .child(label(&p.verify, 14., INK))
                     .child(separator())
-                    .child(label("4 matched excerpts", 13., MINT));
+                    .child(label("4 matched excerpts", 13., GOOD));
                 for (i, q) in p.quotes.iter().enumerate() {
                     c = c.child(label(
                         format!("[{}]  {q}", ["A", "B", "C", "D"][i]),

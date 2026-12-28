@@ -13,7 +13,8 @@ from time import monotonic, sleep
 import check_cycle as fx
 import check_native
 import dbus
-from bench import ROOT, display, host_env, process
+from accessible import display
+from bench import ROOT, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_native import Walkthrough
 
@@ -106,7 +107,7 @@ def run():
             p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
             sleep(0.5)
 
-            # Runs open in their own window.
+            # Runs are a page of the same window.
             p.shortcut("2")
             said("Formation development runs")
             shot("runs")

@@ -12,8 +12,8 @@ fn size_label(size: u64) -> String {
 }
 fn state_tag(status: &str) -> Div {
     let (name, color) = match status {
-        "??" => ("New", MINT),
-        " A" | "A " => ("Added", MINT),
+        "??" => ("New", GOOD),
+        " A" | "A " => ("Added", GOOD),
         "M " => ("Staged", BLUE),
         " M" => ("Modified", WARM),
         "MM" => ("Staged + modified", VIOLET),
@@ -65,7 +65,7 @@ impl Desktop {
                     } else {
                         "Selected lines"
                     }))
-                    .child(tag(value(&b.lines, cx), MINT))
+                    .child(tag(value(&b.lines, cx), MUTED))
                 })
                 .child(
                     self.primary(
@@ -115,7 +115,7 @@ impl Desktop {
                 row()
                     .flex_wrap()
                     .child(heading("Project files", 23.))
-                    .child(tag("Local · Read only", MINT))
+                    .child(tag("Local · Read only", MUTED))
                     .child(spacer())
                     .child(self.dev_btn(cx, "folder-picker", "Choose folder…", go(B::Pick))),
             )
@@ -251,8 +251,8 @@ impl Desktop {
         let range = browser::range(&value(&f.lines, cx)).ok();
         let diff = p.query.changes;
         let mut code = col()
-            .rounded_lg()
-            .bg(rgb(0x10151b))
+            .rounded(theme::corner(1.3))
+            .bg(rgb(Tone::Field))
             .border_1()
             .border_color(rgb(EDGE))
             .py_2()
@@ -265,13 +265,13 @@ impl Desktop {
                 selected += 1;
             }
             let (fg, bg) = if !diff {
-                (INK, 0x10151b)
+                (INK, Tone::Field)
             } else {
                 match line.chars().next() {
-                    Some('+') => (MINT, 0x16342e),
-                    Some('-') => (0xf6aaa2, 0x3d2429),
-                    Some('@') => (BLUE, 0x192a3d),
-                    _ => (INK, 0x10151b),
+                    Some('+') => (GOOD, Tone::GoodSoft),
+                    Some('-') => (Tone::Bad, Tone::BadSoft),
+                    Some('@') => (BLUE, Tone::InfoSoft),
+                    _ => (INK, Tone::Field),
                 }
             };
             code = code.child(
@@ -280,7 +280,11 @@ impl Desktop {
                     .min_w_0()
                     .gap_3()
                     .pr_2()
-                    .bg(rgb(if chosen && !diff { 0x1f3038 } else { bg }))
+                    .bg(rgb(if chosen && !diff {
+                        Tone::AccentSoft
+                    } else {
+                        bg
+                    }))
                     .child(
                         self.button(
                             cx,
@@ -289,8 +293,8 @@ impl Desktop {
                             chosen,
                             action(go(B::Line(i))),
                         )
-                        .font_family("DejaVu Sans Mono")
-                        .text_size(px(12.))
+                        .font_family(theme::mono())
+                        .text_size(theme::text(12.))
                         .w(px(72.))
                         .justify_end()
                         .py_0()
@@ -303,7 +307,7 @@ impl Desktop {
                     )
                     .child(
                         label(line.replace('\t', "    "), 13., fg)
-                            .font_family("DejaVu Sans Mono")
+                            .font_family(theme::mono())
                             .line_height(px(23.))
                             .flex_1()
                             .min_w_0(),
@@ -345,9 +349,9 @@ impl Desktop {
             });
         col().gap_3().child(row().flex_wrap().child(heading(&p.query.relative,20.).min_w_0().flex_1().truncate())
             .child(self.dev_btn(cx,"source-diff",if diff{"View file"}else{"Git diff"},go(B::Diff)).aria_keyshortcuts("Control+I")))
-            .child(row().flex_wrap().child(tag(if diff{"Diff against HEAD"}else{"Working file"},if diff{BLUE}else{MINT}))
+            .child(row().flex_wrap().child(tag(if diff{"Diff against HEAD"}else{"Working file"},if diff{BLUE}else{ACCENT}))
                 .child(hint(format!("{}–{} of {} lines",p.query.first,p.last,p.total)))
-                .child(spacer()).child(small(format!("File · {}",p.proof.sha256.chars().take(10).collect::<String>())).font_family("DejaVu Sans Mono")))
+                .child(spacer()).child(small(format!("File · {}",p.proof.sha256.chars().take(10).collect::<String>())).font_family(theme::mono())))
             .child(controls)
             .child(small(if selected==0{"Enter a valid range. Only selected lines can enter the task."}else{"Select the first and last line numbers or type a range. You can check the exact text before sharing."}))
             .child(code)

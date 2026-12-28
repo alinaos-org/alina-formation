@@ -31,7 +31,7 @@ struct Product {
     summary: &'static str,
     example: &'static str,
     link: Option<(&'static str, &'static str)>,
-    color: u32,
+    color: Tone,
 }
 
 impl Destination {
@@ -50,7 +50,7 @@ impl Destination {
             Muse => Product {
                 name: "Meta Muse",
                 provider: "Meta",
-                color: 0x94bcff,
+                color: Tone::Info,
                 summary: "Plan personal tasks and reminders. Check which accounts Muse can access before sharing a request.",
                 example: "Suggest a weekend itinerary with three options within walking distance. Leave reservations to me.",
                 link: Some(("Visit Muse", "https://muse.ai/")),
@@ -58,7 +58,7 @@ impl Destination {
             Duet => Product {
                 name: "Claude Duet",
                 provider: "Anthropic",
-                color: 0xf1b493,
+                color: Tone::Warm,
                 summary: "Prepare a daily brief or draft a follow-up. Duet can use connected apps and your Claude memory.",
                 example: "Turn my meeting notes into a follow-up draft. Flag decisions that still need my input.",
                 link: Some(("Duet overview", "https://claude.com/product/claude-duet")),
@@ -66,7 +66,7 @@ impl Destination {
             Dots => Product {
                 name: "ChatGPT Dots",
                 provider: "OpenAI",
-                color: MINT,
+                color: ACCENT,
                 summary: "Work toward an ongoing goal. Confirm the workspace and the dot’s permissions before sharing details.",
                 example: "Outline a weekly progress report with milestones, open risks and questions for my review.",
                 link: Some(("Open Dots", "https://chatgpt.com/dots")),
@@ -74,7 +74,7 @@ impl Destination {
             Bot => Product {
                 name: "Grok Bot",
                 provider: "Grok",
-                color: 0xd6dce6,
+                color: Tone::Body,
                 summary: "Organize recurring work. Bots can share a cloud computer. Check its files, logins and connected accounts.",
                 example: "Draft a checklist for our next launch review. Call out items that require human approval.",
                 link: Some(("Grok Bot overview", "https://grok.com/product/bot")),
@@ -82,7 +82,7 @@ impl Destination {
             Gemini => Product {
                 name: "Gemini agent",
                 provider: "Google",
-                color: 0xbba8fe,
+                color: Tone::Violet,
                 summary: "Plan across Google apps. The ongoing agent chat can retain earlier context. Check the account and connected apps.",
                 example: "List the points I should cover in my weekly planning session. Leave my calendar unchanged.",
                 link: Some(("Open Gemini", "https://gemini.google.com/")),
@@ -90,7 +90,7 @@ impl Destination {
             Other => Product {
                 name: "Other assistant",
                 provider: "Manual",
-                color: 0xc3cad3,
+                color: Tone::Body,
                 summary: "Prepare a brief for another assistant. Check its account, permissions and billing independently.",
                 example: "Compare the two options I supply and list missing information before recommending one.",
                 link: None,
@@ -98,7 +98,7 @@ impl Destination {
             Code => Product {
                 name: "Grok Build",
                 provider: "Coding tool",
-                color: MINT,
+                color: ACCENT,
                 summary: "Review a code sample with Grok Build. Verify the model and included usage before moving any text into the editor.",
                 example: "Review this queue for duplicate dispatch after a crash. Suggest the smallest useful regression test.",
                 link: Some(("Grok Build overview", "https://grok.com/product/build")),
@@ -106,7 +106,7 @@ impl Destination {
             Build => Product {
                 name: "Grok Build",
                 provider: "Coding tool",
-                color: MINT,
+                color: ACCENT,
                 summary: "Prepare an iPhone build for a macOS Cloud Agent. Verify plan coverage, selected model and credit fallback in Grok before starting.",
                 example: "Prototype an offline SwiftUI checklist. Add, complete and delete tasks. Verify changes survive relaunch.",
                 link: Some(("macOS guide", MAC_GUIDE)),
@@ -437,12 +437,7 @@ impl Desktop {
         }
         let selected = a.selected;
         let data = selected.product();
-        let available = window.viewport_size().width
-            - if self.show_sidebar(window) {
-                px(232.)
-            } else {
-                px(0.)
-            };
+        let available = window.viewport_size().width - self.side(window);
         let wide = available >= px(850.);
         let action = Action::Assistant;
         let button = |id: &str, title: &str, active: bool, cmd: Command| {
@@ -452,7 +447,7 @@ impl Desktop {
             .gap_2()
             .when(wide, |d| d.w(px(232.)).flex_shrink_0())
             .child(
-                label("PERSONAL ASSISTANTS", 11., MUTED)
+                label("Personal assistants", 11., MUTED)
                     .font_weight(FontWeight::SEMIBOLD)
                     .px_1(),
             );
@@ -488,7 +483,7 @@ impl Desktop {
                 .when(wide, |b| b.w_full())
                 .when(!current, |b| b.bg(rgb(PANEL)))
                 .child(spacer())
-                .when(has_draft, |b| b.child(label("Draft", 11., MINT)))
+                .when(has_draft, |b| b.child(label("Draft", 11., ACCENT)))
                 .when(wide && !has_draft, |b| {
                     b.child(label(if current { "●" } else { "○" }, 13., p.color))
                 });
@@ -496,7 +491,7 @@ impl Desktop {
                 list = list
                     .child(people)
                     .child(
-                        label("CODING TOOL", 11., MUTED)
+                        label("Coding tool", 11., MUTED)
                             .font_weight(FontWeight::SEMIBOLD)
                             .px_1()
                             .mt_3(),
@@ -550,7 +545,7 @@ impl Desktop {
                             .role(Role::Group)
                             .aria_label(spoken)
                             .aria_keyshortcuts("F6")
-                            .focus_visible(|d| d.bg(rgb(GREEN))),
+                            .focus_visible(crate::ui::reading),
                     )
                     .child(tag(data.provider, data.color))
                     .child(spacer())
@@ -574,7 +569,7 @@ impl Desktop {
                         col()
                             .p_4()
                             .bg(rgb(BG))
-                            .rounded_md()
+                            .rounded(theme::corner(1.))
                             .child(label(text, 14., INK).min_w_0().w_full()),
                     )
                     .child(
@@ -584,13 +579,13 @@ impl Desktop {
                             .child(spacer())
                             .child(self.primary(cx, "brief-copy", "Copy brief", action(Copy))),
                     )
-                    .child(label(limits, 13., 0xffc488));
+                    .child(label(limits, 13., Tone::Warn));
             }
             Step::Launch => {
                 detail = detail
                     .child(heading(format!("Open {}?", data.name), 18.))
                     .child(label(scope, 14., INK))
-                    .child(label(launch_warning, 13., 0xffc488))
+                    .child(label(launch_warning, 13., Tone::Warn))
                     .child(
                         row()
                             .flex_wrap()
@@ -645,8 +640,8 @@ impl Desktop {
                         row()
                             .flex_wrap()
                             .child(tag(availability, MUTED))
-                            .child(tag("Plan unverified", 0xffc488))
-                            .child(tag("Cloud launch blocked", 0xffc488)),
+                            .child(tag("Plan unverified", Tone::Warn))
+                            .child(tag("Cloud launch blocked", Tone::Warn)),
                     );
                 }
                 if selected == Build {
@@ -774,7 +769,7 @@ impl Desktop {
                 .track_focus(&a.directory).role(Role::Group)
                 .aria_keyshortcuts("F6")
                 .aria_label("Assistants. Prepare a handoff. Drafts stay in this window. Tab to choose a destination. F6 moves to the current task.")
-                .focus_visible(|d| d.bg(rgb(GREEN))))
+                .focus_visible(crate::ui::reading))
             .child(label("Drafts stay in this window. Nothing from your chats or projects is added. Check access and paid extras in each app.",14.,MUTED))
             .child(section.child(list).child(detail))
     }

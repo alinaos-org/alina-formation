@@ -134,7 +134,7 @@ fn count(n: u32, noun: &str) -> String {
 }
 // A tag can refer to different installed weights over a project's lifetime.
 // Keep the version visible even if the name must be shortened to fit.
-fn model_label(model: &Model, size: f32, ink: u32) -> Div {
+fn model_label(model: &Model, size: f32, ink: Tone) -> Div {
     row()
         .min_w_0()
         .child(label(&model.name, size, ink).min_w_0().truncate())
@@ -189,28 +189,28 @@ fn percent(hits: u32, total: u32) -> String {
         format!("{:.0}%", 100. * hits as f64 / total as f64)
     }
 }
-pub(super) fn bar(hits: u32, total: u32, color: u32) -> Div {
+pub(super) fn bar(hits: u32, total: u32, color: Tone) -> Div {
     div()
         .w_full()
         .h(px(5.))
         .bg(rgb(EDGE))
-        .rounded_sm()
+        .rounded(theme::corner(0.6))
         .when(total > 0, |d| {
             d.child(
                 div()
                     .h_full()
-                    .rounded_sm()
+                    .rounded(theme::corner(0.6))
                     .bg(rgb(color))
                     .w(gpui::relative(hits as f32 / total as f32)),
             )
         })
 }
-pub(super) fn color(origin: Origin) -> u32 {
+pub(super) fn color(origin: Origin) -> Tone {
     match origin {
-        Origin::Ollama => MINT,
-        Origin::Codex => 0x94bcff,
-        Origin::ClaudeCode => 0xffbd92,
-        _ => 0xc6acff,
+        Origin::Ollama => ACCENT,
+        Origin::Codex => Tone::Info,
+        Origin::ClaudeCode => Tone::Warm,
+        _ => Tone::Violet,
     }
 }
 fn metric(name: &str, value: String) -> Div {
@@ -228,7 +228,7 @@ fn spoken_rate(title: &str, rate: &RateEstimate) -> String {
     format!("{title}. {}. {range}", fraction(rate))
 }
 
-fn interval(title: &str, r: &RateEstimate, accent: u32) -> Div {
+fn interval(title: &str, r: &RateEstimate, accent: Tone) -> Div {
     card()
         .p_4()
         .gap_2()
@@ -371,12 +371,12 @@ impl Desktop {
             .child(heading(&title,24.).min_w_0().max_w_full().id(&d.focus).role(Role::Group)
                 .track_focus(&d.focus)
                 .aria_label(format!("{title}. {caption}. Active project only. Ratings reflect preferences.{spoken_time}"))
-                .focus_visible(|d| d.bg(rgb(GREEN))))
+                .focus_visible(crate::ui::reading))
             .child(spacer())
             .when(!d.details_open() && report.routes.is_some(), |bar| bar.child(self.review_button(
                 cx,"show-route-log","Confirmed routes",false,action(A::RouteLog(0))
             ).aria_label("Confirmed routes. Inspect the priority and outcome of earlier Auto route selections.")))
-            .child(tag(caption,MINT)))
+            .child(tag(caption,MUTED)))
             .child(label(if d.route_page.is_some() {
                 "Auto route selections you confirmed in this project. Only the selected answer counts. Manual comparisons and unsent previews are excluded."
             } else {
@@ -401,7 +401,7 @@ impl Desktop {
                 );
             }
         } else {
-            filters = filters.child(label("TASK", 11., MUTED));
+            filters = filters.child(label("Task", 11., MUTED));
             for task in std::iter::once(None).chain(TaskKind::ALL.into_iter().map(Some)) {
                 let name = task.map_or("All tasks", TaskKind::name);
                 let active = report.task == task;
@@ -461,8 +461,7 @@ impl Desktop {
                 .child(label("Try another filter or run a chat. Choose Useful or Missed under a completed answer to record a preference.",15.,INK))
                 .child(label("Imports, snapshots and private follow-ups are excluded. No client is contacted by this view.",14.,MUTED)));
         }
-        let width =
-            window.viewport_size().width - px(if self.show_sidebar(window) { 232. } else { 0. });
+        let width = window.viewport_size().width - self.side(window);
         let limit = if width >= px(1000.) {
             4
         } else if width > px(830.) {
@@ -528,7 +527,7 @@ impl Desktop {
                         false,
                         action(A::ScoreDetail(Some(index))),
                     )
-                    .bg(rgb(0x242b33))
+                    .bg(rgb(Tone::Raised))
                     .aria_label(description),
                 );
                 cards.push(panel);
@@ -582,7 +581,7 @@ impl Desktop {
                     .focusable()
                     .tab_stop(true)
                     .aria_label(spoken_rate(title, rate))
-                    .focus_visible(|v| v.bg(rgb(GREEN))),
+                    .focus_visible(crate::ui::reading),
             );
         }
         body=body.child(summary).child(measures)
@@ -631,7 +630,7 @@ impl Desktop {
                             time(b.median_ms),
                             b.timings
                         ))
-                        .focus_visible(|v| v.bg(rgb(GREEN))),
+                        .focus_visible(crate::ui::reading),
                 ),
             );
         }
@@ -686,7 +685,7 @@ impl Desktop {
     }
 }
 
-fn task_value(metric: Measure, stats: Option<&protocol::TaskScore>, accent: u32) -> (Div, String) {
+fn task_value(metric: Measure, stats: Option<&protocol::TaskScore>, accent: Tone) -> (Div, String) {
     let no_data = |text: &str| (label(text, 13., MUTED), text.to_owned());
     let Some(s) = stats else {
         return no_data("No attempts");
@@ -760,8 +759,7 @@ impl Desktop {
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
-        let width =
-            window.viewport_size().width - px(if self.show_sidebar(window) { 232. } else { 0. });
+        let width = window.viewport_size().width - self.side(window);
         let count = if width >= px(945.) {
             4
         } else if width >= px(765.) {
@@ -819,7 +817,7 @@ impl Desktop {
                 let mut line = row()
                     .w_full()
                     .gap_3()
-                    .child(label(format!("{}  ›", task.name()), 14., MINT).w(px(112.)));
+                    .child(label(format!("{}  ›", task.name()), 14., ACCENT).w(px(112.)));
                 let mut spoken = format!("{} by task. {}.", metric.label(), task.name());
                 for m in models {
                     let stats = m.by_task.iter().find(|s| s.task == task);
