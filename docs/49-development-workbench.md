@@ -250,7 +250,7 @@ A waiting run shows one request. `consult` sends that request to Codex, Claude C
 | What leaves the computer | The request and the project text it carries: file names, the excerpts you or a model chose, check output, or the patch. Nothing else |
 | Your limits come first | Each request passes the same subscription settings, daily limits and included-usage check as a blind review. A paused or limited client is not asked |
 | A cap for each run | The run's `consults` policy sets how many requests it may send in total. The default is 12 and 0 keeps models out |
-| Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one |
+| Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one. Only when the queue tries again by itself is a request that never left given back |
 | One answer or nothing | The reply must be one JSON answer. Text around it, a second answer or an unknown field refuses the whole reply |
 | Never repeated | A request that did not move the run is not sent again. `rounds` only continues after progress |
 | Says why the last reply was lost | When a reply was cut off at the output limit, or was not one JSON answer, the next request for the same thing says so |
@@ -534,7 +534,7 @@ What happens when something fails while nobody looks:
 |---|---|
 | Its worker is lost, for example in a restart | It goes on within 15 minutes. Only a request that was on its way is left to you, because it may have been counted. A shift leaves that improvement out and goes on |
 | The disk has too little room, or the network is gone | The run waits where it is and says so. No request is sent |
-| A request cannot leave, for example because a client is being updated | It is not counted. Formation tries again after 15 minutes, then less and less often, up to every 6 hours |
+| A request cannot leave, for example because a client is being updated | Formation gives it back to the run's limit and tries again after 15 minutes, then less and less often, up to every 6 hours |
 | The computer sleeps | Work that was due starts after it wakes. The sleep does not use up the time of a shift |
 | The clock is wrong for a while | Repeats go on at their time once it is right |
 | Formation is upgraded during a run | The run ends as it began, and the new version takes the rest |

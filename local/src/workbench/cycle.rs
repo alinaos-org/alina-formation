@@ -105,6 +105,9 @@ pub(super) struct Memo {
     /// The step for which no route could be asked, and how often in a row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unasked: Option<(i64, usize)>,
+    /// The step whose unsent requests were given back, and how many were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub returned: Option<(i64, usize)>,
     /// What a part should know about the goal it belongs to, or a whole
     /// about its finished parts. It follows the goal in every request.
     pub context: String,
@@ -2003,10 +2006,6 @@ pub(super) fn consult(
             // Nothing of an unused reply is kept. The request stays open.
             run = load(db, id)?;
             run.memo.consulting.clear();
-            // Nothing left, so nothing is counted.
-            if !exchange.sent {
-                run.memo.consults = run.memo.consults.saturating_sub(1);
-            }
             exchange.stopped = halted;
             run.memo.exchanges.push(exchange);
             save(db, &mut run, Some((did, &note)), emit)?;
@@ -2070,33 +2069,60 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
 /// `None` when the last one left, or when its owner has to change something
 /// in the run itself.
 pub(super) fn unsent(db: &Connection, id: &str) -> Result<Option<(usize, i64)>> {
-    let mut run = load(db, id)?;
-    if let Some(part) = parts::current(db, &run)? {
-        run = load(db, &part.id)?;
-    }
-    let step = run.memo.step;
-    let tries = run.memo.exchanges.iter().rev();
-    let times = tries
-        .take_while(|e| {
-            e.step == step
-                && !(e.sent || e.used || e.stopped)
-                && e.unusable != super::consult::TOO_LARGE
-        })
-        .count();
+    let run = front(db, id)?;
     // An automatic choice can try several routes at once, so its turns count.
     let times = match run.memo.unasked {
-        Some((at, turns)) if at == step => turns,
-        _ => times,
+        Some((at, turns)) if at == run.memo.step => turns,
+        _ => idle(&run),
     };
     Ok((times > 0 && run.state == RunState::Waiting).then_some((times, run.updated)))
 }
 
+/// How many requests in a row for the open step never left this computer.
+fn idle(run: &Run) -> usize {
+    let tries = run.memo.exchanges.iter().rev();
+    tries
+        .take_while(|e| {
+            e.step == run.memo.step
+                && !(e.sent || e.used || e.stopped)
+                && e.unusable != super::consult::TOO_LARGE
+        })
+        .count()
+}
+
+/// The run that holds the open request: this one, or the part it is on.
+fn front(db: &Connection, id: &str) -> Result<Run> {
+    let run = load(db, id)?;
+    Ok(match parts::current(db, &run)? {
+        Some(part) => load(db, &part.id)?,
+        None => run,
+    })
+}
+
+/// Every request counts, also one that could not leave. When Formation itself
+/// tries again for days, those would use up the run, so they are given back.
+pub(super) fn give_back(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
+    let id = front(db, id)?.id;
+    let run = load(db, &id)?;
+    let Some(_driver) = take(&run.space)? else {
+        return Err(BUSY.into());
+    };
+    let mut run = load(db, &id)?;
+    let step = run.memo.step;
+    let all = idle(&run);
+    let done = run.memo.returned.filter(|(at, _)| *at == step);
+    let due = all.saturating_sub(done.map_or(0, |(_, n)| n));
+    if due == 0 {
+        return Ok(());
+    }
+    run.memo.consults = run.memo.consults.saturating_sub(due as u32);
+    run.memo.returned = Some((step, all));
+    save(db, &mut run, None, emit)
+}
+
 /// Whether this run waits only because its last request did not get through.
 pub(super) fn cut(db: &Connection, id: &str) -> Result<bool> {
-    let mut run = load(db, id)?;
-    if let Some(part) = parts::current(db, &run)? {
-        run = load(db, &part.id)?;
-    }
+    let run = front(db, id)?;
     let last = run.memo.exchanges.last();
     Ok(run.state == RunState::Waiting
         && (!run.memo.consulting.is_empty()

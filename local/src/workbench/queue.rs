@@ -656,6 +656,7 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
             && !settings(&db)?.1
             && let Some((times, _)) = cycle::unsent(&db, &view.id)?
         {
+            cycle::give_back(&mut db, &view.id, emit)?;
             return Ok(Went::Again(format!(
                 "Its request could not be sent, and nothing was counted. Formation tries again in about {}.",
                 span(pause(times))
