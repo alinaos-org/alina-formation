@@ -1616,7 +1616,8 @@ mod tests {
 
     #[test]
     fn a_program_is_found_through_a_linked_folder() {
-        let Some(own) = locate(&search(), "cargo") else {
+        let own = locate(&search(), "cargo").filter(|p| p.starts_with("/nix/store"));
+        let Some(own) = own else {
             return; // Rust on this computer does not come from Nix.
         };
         let temp = std::env::temp_dir().join(format!("formation-locate-{}", std::process::id()));
