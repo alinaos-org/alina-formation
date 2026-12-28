@@ -274,8 +274,8 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
-| `refresh_all` | Do that for every verified run of a `project` that is not on a branch and that the project has moved on since. Answers with what became of each |
 | `refresh` | Make a verified change again on the project's newest commit, as a new run. With `redo`, have it done again there. Only that takes a `policy` |
+| `refresh_all` | Do that for every verified run of a `project` that is not on a branch and that the project has moved on since. Answers with what became of each |
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
 | `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |

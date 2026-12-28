@@ -18,6 +18,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | Unit tests: worker, command, desktop | All passed, 120 for the desktop with one new |
 | Clippy with warnings denied on all three | Clean |
 | `refresh`, `runs_ui`, `cli` with new parts | Passed |
+| Every check group but the replay evaluation, on the package | All 128 passed |
 | Live usage and API spending | None |
 
 **Not done.** A private session has no single phrase for all of them. A result that is on a branch is left out, even if that branch is not merged.
