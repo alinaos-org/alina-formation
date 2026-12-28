@@ -4,6 +4,21 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Formation's health on Home · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
+
+* **Home shows what keeps Formation from being left alone,** each with its control. **Show setup** or **Health** in the **F1** list shows every line.
+* **Damaged saved work can be repaired there.** Home says what the last copy loses, and a second press brings it back. Before, Home showed "file is not a database".
+* **The weekly NixOS check on GitHub makes room first.** Its first run ended after 24 minutes with a full disk. This change has not run yet. The next run is on Monday.
+
+| Check | Result |
+|---|---|
+| Unit tests | 162 and the smaller worker tests, and 115 for the desktop passed, 0 failed |
+| Clippy with warnings denied on both | Clean |
+| `start_ui`, with a damaged ledger, Escape, and a repair by keyboard | Passed on a debug build |
+| Live usage | None |
+
 ## Left alone for a week · 2026-12-28
 
 Branch `claude/project-thread-wm1ynh`. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -71,7 +86,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. 
 | `verify_phase_two.py` on main with pull requests 14 to 23, without the replay group | All 124 passed |
 | Live usage | None |
 
-**Not done.** The tests for the main window's pages show Chats, Develop and Assistants without content.
+**With content too.** The 44 `desktop` and `accessibility` checks ran once on main with a debug build, which stops when two controls share a name path. None did. 40 passed. `subscription_pair_ui`, `develop_ui`, `source_browser_ui` and `patch_ui` stopped early, because a debug build is not an installed package and has no sandbox for Git. They still need that look.
 
 ## Another computer from the terminal · 2026-12-28
 

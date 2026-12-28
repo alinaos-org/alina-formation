@@ -26,6 +26,8 @@ const HOUR: i64 = 3600;
 /// Four looks in a row that failed are an hour of nothing.
 const FAILING: u32 = 4;
 pub(super) const EMPTY: &str = "Formation's saved development work is missing or empty. Read its health to bring back the last copy.";
+/// What brings the copy back. Only a report that has one names it.
+const MEND: &str = "formation health --repair";
 const DAMAGED: &str = "Formation's saved development work is damaged.";
 
 /// What each look by the timer leaves for the next report. It lives beside
@@ -242,7 +244,15 @@ fn ago(seconds: i64) -> String {
 
 pub(super) fn report() -> Result<View> {
     let root = Store::private_root()?;
-    let kept = read(&root);
+    let mut kept = read(&root);
+    if kept.copied == 0 {
+        // The note beside the ledger is gone. The copy itself has a date.
+        kept.copied = fs::metadata(root.join(COPY))
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |at| at.as_secs() as i64);
+    }
     let opened = super::ledger().and_then(|db| {
         if sound(&db)? {
             Ok(db)
@@ -266,18 +276,23 @@ pub(super) fn report() -> Result<View> {
             ));
             needs.extend(lines(&db, &kept)?);
         }
+        Err(e) if broken(e.as_ref()) && there => needs.push(Need {
+            command: MEND.into(),
+            ..line(
+                "ledger",
+                "Saved work",
+                false,
+                format!(
+                    "{DAMAGED} A repair brings back the copy made {}. Work since then is not in it.",
+                    ago(now() - kept.copied)
+                ),
+            )
+        }),
         Err(e) if broken(e.as_ref()) => needs.push(line(
             "ledger",
             "Saved work",
             false,
-            if there {
-                format!(
-                    "{DAMAGED} A repair brings back the copy made {}. Work since then is not in it.",
-                    ago(now() - kept.copied)
-                )
-            } else {
-                format!("{DAMAGED} There is no copy of it. Your projects are not touched.")
-            },
+            format!("{DAMAGED} There is no copy of it. Your projects are not touched."),
         )),
         Err(e) => needs.push(line("ledger", "Saved work", false, explain(e.as_ref()))),
     }

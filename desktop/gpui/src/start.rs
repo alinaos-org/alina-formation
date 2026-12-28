@@ -13,8 +13,16 @@ pub(super) struct Start {
     failed: bool,
     reading: bool,
     /// The owner asked to see what is set up although nothing is missing.
-    all: bool,
+    pub(super) all: bool,
+    /// How Formation itself is doing. A line that is not done needs the owner.
+    pub(super) health: Vec<wb::Need>,
+    /// The owner is reading what a repair loses.
+    pub(super) mending: bool,
+    /// Where the keys go meanwhile, so the next Tab reaches the answer.
+    reads: Option<gpui::FocusHandle>,
 }
+
+const MENDS: &str = "Work since that copy is not in it. The queue is paused and open runs stop. The damaged file is kept for two weeks, and your projects are not touched.";
 
 const CHOICES: [(&str, Icon, &str, &str, &str, Action); 3] = [
     (
@@ -49,15 +57,64 @@ impl Desktop {
         if self.start.reading {
             return;
         }
+        self.ask_start(
+            vec![wb::Action::Ready, wb::Action::Queue, wb::Action::Health],
+            window,
+            cx,
+        );
+    }
+
+    /// Say what a repair loses, or take the offer back.
+    pub(super) fn offer_mend(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.start.mending = on;
+        if on {
+            let reads = self
+                .start
+                .reads
+                .get_or_insert_with(|| cx.focus_handle().tab_stop(true));
+            reads.focus(window, cx);
+        } else {
+            self.focus.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Bring back the last copy of the saved work, then read the page again.
+    pub(super) fn mend(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.start.reading || !std::mem::take(&mut self.start.mending) {
+            return;
+        }
+        self.focus.focus(window, cx);
+        self.message = Some("Bringing back the last copy…".into());
+        self.ask_start(
+            vec![
+                wb::Action::Mend { confirmed: true },
+                wb::Action::Ready,
+                wb::Action::Queue,
+                wb::Action::Health,
+            ],
+            window,
+            cx,
+        );
+    }
+
+    fn ask_start(&mut self, asked: Vec<wb::Action>, window: &mut Window, cx: &mut Context<Self>) {
+        let mending = matches!(asked[0], wb::Action::Mend { .. });
         self.start.reading = true;
         cx.spawn_in(window, async move |view, cx| {
-            let answers = cx
+            let mut answers = cx
                 .background_executor()
-                .spawn(async { [wb::Action::Ready, wb::Action::Queue].map(runs::once) })
+                .spawn(async { asked.into_iter().map(runs::once).collect::<Vec<_>>() })
                 .await;
             let _ = view.update_in(cx, |this, window, cx| {
                 this.start.reading = false;
                 this.start.failed = false;
+                if mending {
+                    this.message = Some(match answers.remove(0) {
+                        Ok(_) => "The last copy is back. The queue is paused, and open runs are stopped. The damaged file is kept for two weeks.".into(),
+                        Err(said) => said,
+                    });
+                }
                 for answer in answers {
                     match answer {
                         Ok((said, wb::View::Ready { needs, .. })) => {
@@ -71,12 +128,21 @@ impl Desktop {
                                 said
                             }
                         }
+                        Ok((_, wb::View::Health { needs, .. })) => {
+                            this.start.mending &= needs.iter().any(|n| !n.command.is_empty());
+                            this.start.health = needs;
+                        }
                         Ok(_) => {}
                         Err(said) => {
                             this.start.said = said;
                             this.start.failed = true;
                         }
                     }
+                }
+                if this.start.failed
+                    && let Some(why) = this.start.health.iter().find(|n| n.key == "ledger" && !n.done)
+                {
+                    this.start.said = format!("{} needs you before anything can start.", why.title);
                 }
                 // The first read may create the ledger, so projects wait for it.
                 match &this.runs {
@@ -113,6 +179,10 @@ impl Desktop {
         if missing || self.start.needs.is_empty() {
             page = page.child(self.setup_list(cx));
         }
+        let unwell = self.start.health.iter().any(|n| !n.done);
+        if unwell {
+            page = page.child(self.health_list(cx));
+        }
         if let Some(open) = self.under_way(cx) {
             page = page.child(open);
         }
@@ -139,7 +209,61 @@ impl Desktop {
         if !missing && !self.start.needs.is_empty() {
             page = page.child(self.setup_list(cx));
         }
+        if self.start.all && !unwell && !self.start.health.is_empty() {
+            page = page.child(self.health_list(cx));
+        }
         page
+    }
+
+    /// Whether Formation can be left alone. What needs the owner has the
+    /// control that settles it. The rest shows when it is asked for.
+    fn health_list(&self, cx: &Context<Self>) -> Div {
+        let s = &self.start;
+        let mut list = col().child(caption("Health").pb_2());
+        for need in s.health.iter().filter(|n| s.all || !n.done) {
+            let mut said = col()
+                .flex_1()
+                .min_w_0()
+                .gap_2()
+                .child(label(&need.detail, 13., MUTED));
+            if !need.command.is_empty() && !s.mending {
+                said = said.child(row().child(self.button(
+                    cx,
+                    "mend",
+                    "Go back to the last copy…",
+                    false,
+                    Action::OfferMend(true),
+                )));
+            } else if !need.command.is_empty() {
+                said = said
+                    .child(
+                        label(MENDS, 13., Tone::Warn)
+                            .id("mend-about")
+                            .when_some(s.reads.as_ref(), |d, reads| d.track_focus(reads))
+                            .role(Role::Status)
+                            .aria_label(MENDS),
+                    )
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .child(self.primary(cx, "mend-now", "Go back to it", Action::Mend))
+                            .child(self.quiet(cx, "mend-not", "Not now", Action::OfferMend(false))),
+                    );
+            } else if !need.done && ["background", "queue", "repeats"].contains(&need.key.as_str())
+            {
+                said = said.child(row().ml(px(-11.)).child(self.quiet(
+                    cx,
+                    format!("health-{}-queue", need.key),
+                    "Open the queue",
+                    Action::Visit(Visit::Queue),
+                )));
+            }
+            let standing = if need.done { "Well" } else { "Needs you" };
+            list = list
+                .child(separator())
+                .child(need_row("health", need, standing).child(said));
+        }
+        list
     }
 
     fn ask_card(&self, window: &Window, cx: &Context<Self>) -> Div {
@@ -314,37 +438,9 @@ impl Desktop {
                 continue;
             }
             let standing = if need.done { "Ready" } else { "Not set up" };
-            let mark = if need.done {
-                icon(Icon::Check, GOOD).into_any_element()
-            } else {
-                div()
-                    .size(px(15.) * theme::scale())
-                    .flex_shrink_0()
-                    .p(px(2.))
-                    .child(
-                        div()
-                            .size_full()
-                            .rounded_full()
-                            .border_1()
-                            .border_color(rgb(Tone::Faint)),
-                    )
-                    .into_any_element()
-            };
             list = list.child(separator()).child(
-                row()
-                    .id(format!("need-{}", need.key))
-                    .role(Role::ListItem)
-                    .aria_label(format!("{}. {standing}. {}", need.title, need.detail))
-                    .items_start()
-                    .gap_3()
-                    .py_2()
+                need_row("need", need, standing)
                     .when(i >= 4, |d| d.pl_5())
-                    .child(div().pt(px(2.)).child(mark))
-                    .child(
-                        label(&need.title, 13., if need.done { MUTED } else { INK })
-                            .w(px(150.) * theme::scale())
-                            .flex_shrink_0(),
-                    )
                     .child(
                         col()
                             .flex_1()
@@ -405,4 +501,41 @@ impl Desktop {
         let need = self.start.needs.get(i)?;
         (!need.command.is_empty()).then(|| need.command.clone())
     }
+}
+
+/// The mark and the name of one thing that was looked at.
+fn need_row(list: &str, need: &wb::Need, standing: &str) -> gpui::Stateful<Div> {
+    let mark = if need.done {
+        icon(Icon::Check, GOOD).into_any_element()
+    } else {
+        div()
+            .size(px(15.) * theme::scale())
+            .flex_shrink_0()
+            .p(px(2.))
+            .child(
+                div()
+                    .size_full()
+                    .rounded_full()
+                    .border_1()
+                    .border_color(rgb(if list == "health" {
+                        Tone::Warn
+                    } else {
+                        Tone::Faint
+                    })),
+            )
+            .into_any_element()
+    };
+    row()
+        .id(format!("{list}-{}", need.key))
+        .role(Role::ListItem)
+        .aria_label(format!("{}. {standing}. {}", need.title, need.detail))
+        .items_start()
+        .gap_3()
+        .py_2()
+        .child(div().pt(px(2.)).child(mark))
+        .child(
+            label(&need.title, 13., if need.done { MUTED } else { INK })
+                .w(px(150.) * theme::scale())
+                .flex_shrink_0(),
+        )
 }

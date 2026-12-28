@@ -90,6 +90,12 @@ enum Action {
     ReloadLook,
     ReadStart,
     ShowNeeds,
+    /// Home, with how Formation itself is doing.
+    ShowHealth,
+    /// Offer to go back to the last copy of the saved work, or not.
+    OfferMend(bool),
+    /// The owner read what is lost and still wants the copy.
+    Mend,
     /// The terminal command of one need on the first page.
     CopySetup(usize),
     Example,
@@ -401,6 +407,23 @@ impl Desktop {
             ShowNeeds => {
                 self.show_needs();
                 cx.notify();
+                return;
+            }
+            ShowHealth => {
+                self.page = Page::Start;
+                self.example = false;
+                self.panel = None;
+                self.start.all = true;
+                self.read_start(window, cx);
+                cx.notify();
+                return;
+            }
+            OfferMend(on) => {
+                self.offer_mend(on, window, cx);
+                return;
+            }
+            Mend => {
+                self.mend(window, cx);
                 return;
             }
             Visit(_) | Idea => {
@@ -893,6 +916,7 @@ impl Desktop {
                 }
                 "escape" if self.page == Page::Assistants => self.assistants.escape(),
                 "f5" if self.page == Page::Start => ReadStart,
+                "escape" if self.page == Page::Start && self.start.mending => OfferMend(false),
                 "escape" if self.page == Page::Start => return,
                 "enter"
                     if self.page == Page::Start && self.idea.read(cx).focus.is_focused(window) =>
