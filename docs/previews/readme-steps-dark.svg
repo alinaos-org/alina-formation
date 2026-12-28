@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1190 196" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" role="img" aria-label="You describe one improvement. A model writes tests that say when it is done. A model changes a private copy. Your checks run with no network. Another model reviews the change. If a check fails or the reviewer objects, the change is made again. You put it on a branch.">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#8b949e"/></marker></defs>
+<rect x="8" y="18" width="172" height="96" rx="10" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="24" y="46" font-size="14" fill="#9da7b3">You</text><text x="24" y="72" font-size="17" font-weight="600" fill="#e6edf3">Describe one</text><text x="24" y="95" font-size="17" font-weight="600" fill="#e6edf3">improvement</text>
+<rect x="208" y="18" width="172" height="96" rx="10" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="224" y="46" font-size="14" fill="#9da7b3">A model</text><text x="224" y="72" font-size="17" font-weight="600" fill="#e6edf3">Writes the</text><text x="224" y="95" font-size="17" font-weight="600" fill="#e6edf3">tests first</text>
+<path d="M183 66.0H205" stroke="#8b949e" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="408" y="18" width="172" height="96" rx="10" fill="#161b22" stroke="#3d444d" stroke-width="1.5"/>
+<text x="424" y="46" font-size="14" fill="#9da7b3">A model</text><text x="424" y="72" font-size="17" font-weight="600" fill="#e6edf3">Changes a</text><text x="424" y="95" font-size="17" font-weight="600" fill="#e6edf3">private copy</text>
+<path d="M383 66.0H405" stroke="#8b949e" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="608" y="18" width="172" height="96" rx="10" fill="#171f38" stroke="#8aa4ff" stroke-width="1.5"/>
+<text x="624" y="46" font-size="14" fill="#8aa4ff">Your checks</text><text x="624" y="72" font-size="17" font-weight="600" fill="#e6edf3">Run with</text><text x="624" y="95" font-size="17" font-weight="600" fill="#e6edf3">no network</text>
+<path d="M583 66.0H605" stroke="#8b949e" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="808" y="18" width="172" height="96" rx="10" fill="#171f38" stroke="#8aa4ff" stroke-width="1.5"/>
+<text x="824" y="46" font-size="14" fill="#8aa4ff">Another model</text><text x="824" y="72" font-size="17" font-weight="600" fill="#e6edf3">Reviews</text><text x="824" y="95" font-size="17" font-weight="600" fill="#e6edf3">the change</text>
+<path d="M783 66.0H805" stroke="#8b949e" stroke-width="1.8" marker-end="url(#a)"/>
+<rect x="1008" y="18" width="172" height="96" rx="10" fill="#14281e" stroke="#56c48a" stroke-width="1.5"/>
+<text x="1024" y="46" font-size="14" fill="#56c48a">You</text><text x="1024" y="72" font-size="17" font-weight="600" fill="#e6edf3">Put it on</text><text x="1024" y="95" font-size="17" font-weight="600" fill="#e6edf3">a branch</text>
+<path d="M983 66.0H1005" stroke="#8b949e" stroke-width="1.8" marker-end="url(#a)"/>
+<path d="M894.0 116V144Q894.0 152 886.0 152H502.0Q494.0 152 494.0 144V119" fill="none" stroke="#8b949e" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#a)"/><path d="M694.0 116V152" stroke="#8b949e" stroke-width="1.8" stroke-dasharray="5 4"/>
+<text x="694.0" y="176" text-anchor="middle" font-size="15" fill="#9da7b3">A check fails, or the reviewer objects: try again</text></svg>

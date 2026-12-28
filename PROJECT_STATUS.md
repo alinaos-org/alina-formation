@@ -21,6 +21,10 @@ Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code. 
 | `start_ui`, `runs_ui`, `shift_ui` on the package built from `9ae2cce` | Passed |
 | `runner` with a correction to the check itself, which still expected ledger 11 | Passed |
 | Other checks | Not run here |
+| GitHub's five checks on the new repository | Passed, with the clean Debian, Fedora and Ubuntu trials |
+| Public on 2026-12-28, read without an account | The page, its pictures and a full copy were there. No commit had the author's own address, and Nix could read the package from the public address |
+
+No release is published. Installing from the public address was not tried on a clean computer.
 
 ## Ask for changes by voice, by glasses or later · 2026-12-28
 
