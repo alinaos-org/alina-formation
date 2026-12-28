@@ -4,6 +4,22 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## A page for the public repository · 2026-12-28
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code. No model was asked.
+
+* **The [README](README.md) is new,** with a diagram of a run and pictures in light and dark. Nix now comes before the download, because no release is published.
+* **[`take_pictures.py`](scripts/take_pictures.py) takes those pictures again** from the packaged window, with made-up projects and scripted replies.
+* **The [limits](docs/49-development-workbench.md#limits) no longer say that checks need a Nix store.**
+
+| Check | Result |
+|---|---|
+| Gitleaks over the whole history | No secrets found |
+| Search of the current files for home folder paths, personal email addresses and private network addresses | None found |
+| `start_ui`, `runs_ui`, `shift_ui` on the package built from `2814bd4` | Passed |
+| `runner` with a correction to the check itself, which still expected ledger 11 | Passed |
+| Other checks | Not run here |
+
 ## Ask for changes by voice, by glasses or later · 2026-12-28
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.

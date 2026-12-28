@@ -6,7 +6,7 @@ Formation runs on 64-bit x86 Linux with a Wayland session. The window needs a Vu
 |---|---|---|
 | [The download](#the-download) | Ubuntu, Debian, Fedora, Arch and others with glibc 2.35 or newer | [With your own tools](#checks-for-your-own-projects) |
 | [NixOS or Home Manager](#nixos-and-home-manager) | A declared system or home | Yes |
-| `nix profile add .` | Any Linux with Nix | Yes |
+| `nix profile add github:alinaos-org/alina-formation` | Any Linux with Nix | Yes |
 
 ## The download
 
@@ -78,10 +78,10 @@ A check sees your copy of the project, the software in `/usr` and the one tool v
 
 ## NixOS and Home Manager
 
-Add the flake to your inputs. Until the repository is public, Nix needs your own access to it.
+Add the flake to your inputs.
 
 ```nix
-inputs.formation.url = "git+ssh://git@github.com/alinaos-org/alina-formation";
+inputs.formation.url = "github:alinaos-org/alina-formation";
 ```
 
 On NixOS, import the module and turn it on.

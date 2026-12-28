@@ -9,7 +9,7 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 **What it does**
 
 * **Improves your projects.** Give it a Git repository and one improvement in plain words. A model writes the change, another reviews it, and the checks you allowed run in a sandbox with no network. A verified change goes on a new branch. Nothing is pushed. It suggests checks for Rust, Go, Python, Node.js, and C and C++ with CMake.
-* **Changes a result you have read.** Say what should be different, and a new run starts from the finished one and keeps both requests.
+* **Changes a result you have read.** Say what should be different, and a new run starts from the finished one and keeps both requests. This works in the window, a terminal, the queue and a private voice or glasses session.
 * **Finds work itself** when you ask, one approved improvement at a time, and can go through a queue overnight.
 * **Compares models.** Ask Ollama, Claude Code, Codex and Gemini the same question side by side, and keep the decision with its evidence.
 * **Chooses the model for you** when you ask, within the routes you allow. It never uses a paid account unless you name it.
@@ -32,4 +32,4 @@ The first release. A developer preview for 64-bit x86 Linux with a Wayland sessi
 * Checks use the tools in `/usr`, or from rustup, nvm, uv, pyenv or Nix. A system update can change them. Programs in `/opt` or from a snap are not found.
 * Offline dictation is only in the Nix `voice` package.
 * Running on another computer was tested against an SSH server on the same computer, not between two.
-* Physical glasses have not been tested.
+* No physical glasses or microphone has been tested.

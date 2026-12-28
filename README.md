@@ -1,65 +1,122 @@
-# Formation by Alina
+<h1 align="center">Formation by Alina</h1>
 
-**Tell it what should be better in your project. Get back a tested change on a branch.**
+<p align="center"><b>Tell it what should be better in your project. Get back a tested change on a branch.</b></p>
 
-Formation is a desktop app for Linux that improves software with AI models you already have. One model writes the change, another reviews it, and your own tests run in a sandbox with no network. You read the result and decide. It is free software, it keeps your data on your computer, and there is no Formation account.
+<p align="center">
+  <a href="docs/50-getting-started.md">Getting started</a> ·
+  <a href="docs/51-install.md">Install</a> ·
+  <a href="docs/reference.md">Reference</a> ·
+  <a href="CHANGELOG.md">Release notes</a>
+</p>
 
-![Home, with a field for the next improvement and the open runs](docs/previews/native-home.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/previews/readme-run-dark.png">
+  <img alt="A finished run in Formation: its goal, the tests before and after the change, and the change itself file by file" src="docs/previews/readme-run-light.png">
+</picture>
 
-> **Developer preview.** Formats and options still change between versions. No release has been published yet. Until one is, [build the download yourself](docs/51-install.md#build-the-download) or use Nix.
+Formation is a desktop app and a command line for Linux. It improves software with AI models you already have. One model writes the change, another reviews it, and your own tests run in a sandbox with no network. You read the result and decide.
+
+It is free software. Your library stays on your computer, and there is no Formation account and no telemetry. The models you choose receive the parts of your project that a request needs, and Formation shows you who will get them before you start.
+
+> **Developer preview.** Formats and options still change between versions. There is no published release yet, so today you build it with Nix or Docker, as described [below](#install).
+
+## How it works
+
+```mermaid
+flowchart LR
+    goal["You describe<br>one improvement"] --> plan["A model writes tests<br>that say when it is done"]
+    plan --> change["It changes a<br>private copy"]
+    change --> checks{"Your checks,<br>no network"}
+    checks -- "fail" --> change
+    checks -- "pass" --> review{"Another model<br>reviews it"}
+    review -- "objects" --> change
+    review -- "accepts" --> branch["You put it<br>on a branch"]
+```
+
+* **The tests come first.** They are fixed before any change is written, and must fail on the old code where that makes sense.
+* **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so, and nothing is ever pushed.
+* **Verified means** that the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. Read it before you merge it.
+
+In [14 live trials](docs/49-development-workbench.md#live-trials), mostly on small projects with precise goals, 13 were verified and one stopped for a good reason. That page also has harder projects, and what went wrong.
 
 ## Install
 
-You need 64-bit x86 Linux and a Wayland session, which GNOME, KDE Plasma, Sway and Hyprland offer.
+You need 64-bit x86 Linux and a Wayland session, which GNOME, KDE Plasma, Sway and Hyprland offer. X11, macOS and Windows are not supported yet.
 
-**Ordinary Linux**, such as Ubuntu 22.04, Debian 12, Fedora 36 or newer:
+**With Nix:**
 
 ```sh
-tar xf formation-0.1.0-x86_64-linux.tar.xz
+nix profile add github:alinaos-org/alina-formation
+```
+
+There are also [modules for NixOS and Home Manager](docs/51-install.md#nixos-and-home-manager).
+
+**On Ubuntu, Debian, Fedora and others,** [build the download](docs/51-install.md#build-the-download) from a checkout. This needs Docker, Git and Python 3.
+
+```sh
+git clone https://github.com/alinaos-org/alina-formation
+cd alina-formation
+packaging/linux/build.sh dist
+tar xf dist/formation-0.1.0-x86_64-linux.tar.xz
 ./formation-0.1.0-x86_64-linux/install.sh
 ```
 
 This installs for you alone in `~/.local` and names any library that is missing. Ubuntu 24.04 and later need [the system-wide install](docs/51-install.md#the-sandbox) to work on your own projects and to connect Claude Code or Codex.
 
-**Nix**, from a checkout:
-
-```sh
-nix profile add .
-```
-
-There are also [modules for NixOS and Home Manager](docs/51-install.md#nixos-and-home-manager).
-
-## Try it in a minute
+**Look around first.** The offline example uses made-up answers. It needs no account, contacts nobody and leaves your work alone.
 
 ```sh
 formation-desktop --demo
 ```
 
-The offline example uses made-up answers. It needs no account, contacts nobody and leaves your work alone.
-
 ## Use it on your project
 
-1. Connect a model. `formation-claude connect` signs in Claude Code with your Claude subscription. Codex, and API accounts under a ceiling you set, work too.
-2. Open **Formation by Alina** from your menu, or run `formation-desktop`.
-3. Choose **+ Improve a project**, pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects).
-4. Say in plain words what should be better, then **Start**.
-5. Read the verified change. Ask for something different, or put it on a branch. Nothing is pushed and your files stay as they are.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/previews/readme-home-dark.png">
+  <img alt="Home, with a field for the next improvement, the open runs and what is ready" src="docs/previews/readme-home-light.png">
+</picture>
 
-The same steps work in a terminal, also over SSH: `formation setup`, `formation improve "GOAL"` and `formation deliver`. See [the terminal guide](docs/50-getting-started.md#in-a-terminal).
+1. **Connect a model.** `formation-claude connect` signs in Claude Code with your Claude subscription. Codex works too, and so do Anthropic and OpenAI API accounts under a monthly ceiling you set.
+2. **Open Formation** from your menu, or run `formation-desktop`.
+3. **Choose Improve a project,** pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects), for Rust, Go, Python, Node.js, and C and C++ with CMake.
+4. **Say in plain words what should be better,** then **Start**.
+5. **Read the change.** [Ask for something different](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result), or put it on a branch and merge it yourself.
 
-[Getting started](docs/50-getting-started.md) explains each step. You can also let it [find the work itself](docs/49-development-workbench.md#let-formation-find-the-work) or work through a queue overnight.
+### Or in a terminal
+
+Every step also works without a window, for example over SSH.
+
+```sh
+cd ~/projects/invoices
+formation setup
+formation improve "Refuse a negative quantity or price, and name the line that has it."
+formation show --patch
+formation deliver
+```
+
+[Getting started](docs/50-getting-started.md) explains each step.
 
 ## What else it does
 
-* **Compare models.** Ask Claude Code, Codex, Gemini and local Ollama models the same question and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live).
-* **Work without a screen.** Every step runs headless, and a private voice or glasses session can [read, stop and resume runs](docs/48-project-controls.md). Working [without a monitor](docs/47-monitorless-computing.md) is where Formation is heading. Physical glasses have not been tested yet.
-* **Use a stronger computer.** Checks and whole runs can use [another Linux computer of yours over SSH](docs/49-development-workbench.md#run-on-another-computer). It has not been tried between two real computers yet.
-* **Make it yours.** Choose from 22 light and dark themes or set your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks).
-* **Stay in control of cost.** Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits).
+| | |
+|---|---|
+| **Finds the work** | Let it [look for improvements itself](docs/49-development-workbench.md#let-formation-find-the-work). It does the ones you approve, one at a time |
+| **Works through a queue** | Leave [several runs](docs/49-development-workbench.md#queue-runs-across-projects) for the night. `formation health` says whether you can leave it alone |
+| **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
+| **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |
+| **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Not yet tried between two real computers |
+| **Works without a screen** | A private voice or glasses session can [start, change, read and stop runs](docs/48-project-controls.md#development-runs). No physical glasses or microphone has been tested |
+| **Looks the way you like** | 22 light and dark themes or your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks) |
 
-## Learn more
+![The Appearance page, with a sample of work and the dark and light themes](docs/previews/readme-look.png)
 
-[Install, upgrade and remove](docs/51-install.md) · [Getting started](docs/50-getting-started.md) · [Reference](docs/reference.md) · [Release notes](CHANGELOG.md) · [Project status](PROJECT_STATUS.md) · [Working on Formation](AGENTS.md)
+The pictures on this page show the real window with a made-up project and scripted replies. [`take_pictures.py`](scripts/take_pictures.py) takes them again.
+
+## Contribute
+
+Start with [Working on Formation](AGENTS.md) and [the project status](PROJECT_STATUS.md), which records what was tested and what was not. The [verification commands](docs/reference.md#verify-the-preview) run without an account or a model.
+
+Most of Formation was written by AI agents, working for its owner and under the rules in that guide.
 
 <a id="answer-a-review-question"></a><a id="arrange-a-live-comparison"></a><a id="ask-multiple-models-live"></a><a id="back-up-and-restore-a-personal-database"></a><a id="benchmark-the-desktop-hosts"></a><a id="compare-a-claude-code-session"></a><a id="compare-a-subscription-answer"></a><a id="compare-three-saved-answers"></a><a id="explore-model-performance-offline"></a><a id="follow-up-with-one-model"></a><a id="generate-a-proposal-from-four-answers"></a><a id="native-gpui-development"></a><a id="review-consensus-and-disagreement"></a><a id="route-a-comparison-automatically"></a><a id="run-a-blind-review"></a><a id="run-the-offline-preview"></a><a id="set-subscription-limits"></a><a id="start-a-local-conversation"></a><a id="start-in-the-desktop"></a><a id="try-project-goals-offline"></a><a id="verify-a-saved-comparison-from-the-terminal"></a><a id="verify-the-preview"></a>Looking for a section that used to be on this page? It is in the [reference](docs/reference.md).
 
