@@ -710,13 +710,14 @@ fn say(view: &View) -> String {
             revision,
             ..
         } => format!(
-            "Runner revision {revision} grants {} {}.",
+            "Runner revision {revision} grants {} {}. {}",
             runner.checks.len(),
             if runner.checks.len() == 1 {
                 "check"
             } else {
                 "checks"
             },
+            runner.reads(),
         ),
         View::Toolchain { roots, missing, .. } if missing.is_empty() => {
             format!(
