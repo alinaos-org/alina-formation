@@ -547,7 +547,7 @@ Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) r
 
 ## Run on another computer
 
-A stronger or always-on computer of yours can run a project's checks, or take over a whole run while this one is closed. You name the computer and compare its key, and Formation there does the work under the same limits. [ADR 094](adr/094-another-computer.md) records the rules. Use the runs page or JSON requests. The `formation` command does not have it yet.
+A stronger or always-on computer of yours can run a project's checks, or take over a whole run while this one is closed. You name the computer and compare its key, and Formation there does the work under the same limits. [ADR 094](adr/094-another-computer.md) records the rules. Use the runs page, the [`formation` command](50-getting-started.md#in-a-terminal) or JSON requests.
 
 **On the other computer.** It needs Linux with a systemd user manager, Nix, an SSH server and the same version of Formation. The project's checks must use tools from Nix, because this computer's own software is not the same there. Allow your key to start that one program and nothing else, in `~/.ssh/authorized_keys`:
 
@@ -567,34 +567,41 @@ An open run that is waiting or stopped has "Go on with it on …" on Ctrl T. Whi
 
 ![A stopped run, about to move to another computer](previews/native-runs-machines.png)
 
-**On this computer, headless.** Each line below is one request to `formation-local --workbench`.
+**On this computer, in a terminal.** In the project's folder:
+
+```sh
+formation computer add Tower --at me@tower.lan --key ~/.ssh/formation --program /path/to/formation-local
+formation computer prepare Tower
+formation computer use Tower
+```
+
+1. `add` shows the fingerprint that the computer presents. There, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints its own. Say yes only if they match. A script gives what you read there with `--fingerprint`, because `--yes` alone never confirms a key. Without `--key`, your running SSH agent is used. Work that goes on after a restart needs a key file.
+2. `prepare` brings the tools your checks use into its Nix store. `formation computer look Tower` says what is still missing.
+3. `use` runs that project's checks there from now on. `formation computer use here` runs them on this computer again.
+
+To move a whole run, or a queued entry:
+
+```sh
+formation send Tower                 # the latest unfinished run
+formation status --follow            # look after it again, and bring it back
+formation queue place 3 Tower        # entry 3 of the queue
+```
+
+* The client signed in for Formation on the other computer answers. Formation there picks one for each request, or you name it with `--answers` and `--reviews`. No sign-in or key is sent. API accounts answer only on the computer that holds them, so an automatic choice that may use one is refused.
+* You can close this computer. The run comes back when you follow it and it has ended, stopped or needs you. `formation stop` stops it there and brings it back.
+* If the connection is lost, the work goes on and Formation connects again. If a stop cannot be confirmed, the result says so and the exit code is not 0.
+* `formation take-back` goes on here with the run as it was when it left, for a computer that will not answer again.
+* Every result and every spoken status names the computer it came from.
+* `formation computer remove Tower` forgets a computer that nothing uses any more, and has it remove what it kept.
+
+The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `prepare_machine`, `use_machine`, `remove_machine`, `send_run`, `follow_run`, `halt`, `reclaim_run` and `place_entry`:
 
 ```json
 {"v": 1, "action": {"action": "add_machine", "machine": {"name": "Tower", "host": "tower.lan", "user": "me",
   "key_file": "/home/me/.ssh/formation", "program": "/path/to/formation-local"}}}
 {"v": 1, "action": {"action": "trust_machine", "machine": 1, "fingerprint": "SHA256:...", "confirmed": true}}
-{"v": 1, "action": {"action": "prepare_machine", "machine": 1, "project": 1, "confirmed": true}}
-{"v": 1, "action": {"action": "use_machine", "project": 1, "machine": 1, "confirmed": true}}
+{"v": 1, "action": {"action": "send_run", "run": "...", "machine": 1, "confirmed": true, "advisor": {"client": "auto"}}}
 ```
-
-1. `add_machine` shows the fingerprint the computer presents. On the other computer, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints its own. Confirm only if they match. Leave out `key_file` to use your running SSH agent.
-2. `prepare_machine` brings the tools your checks use into its Nix store. `probe_machine` says what is still missing.
-3. `use_machine` runs that project's checks there from now on. Without `machine`, they run here again.
-
-To move a whole run, or a queued entry:
-
-```json
-{"v": 1, "action": {"action": "send_run", "run": "...", "machine": 1, "confirmed": true,
-  "advisor": {"client": "claude", "model": "claude-sonnet-5-6"}}}
-{"v": 1, "action": {"action": "place_entry", "item": 3, "machine": 1, "confirmed": true}}
-```
-
-* The advisor is the client signed in for Formation on the other computer. No sign-in or key is sent. API accounts answer only on the computer that holds them, so an automatic choice that may use one is refused.
-* You can close this computer. `follow_run` picks the run up again and brings it back once it has ended, stopped or needs you. `halt` stops it there and brings it back.
-* If the connection is lost, the work goes on and Formation connects again. If a stop cannot be confirmed, the result says so.
-* `reclaim_run` goes on here with the run as it was when it left, for a computer that will not answer again.
-* Every result and every spoken status names the computer it came from.
-* `remove_machine` forgets a computer that nothing uses any more, and has it remove what it kept.
 
 ## Limits
 
@@ -642,6 +649,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, and a Rust library without a lock file, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
+| [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |
 | [`check_machines_ui.py`](../scripts/check_machines_ui.py) | The same from the packaged window: the key compared first, checks there and back, a queued entry, a run stopped there and one that ended there |
 | [`check_start_ui.py`](../scripts/check_start_ui.py) | The first page of a new and a used library, by keyboard, against the headless report |
 | [`check_controls.py --runs`](../scripts/check_controls.py) | Run status, stop, resume, approval of parts, one improvement left out, branch and queue from a private session: grants, host confirmation, a stale resume and no effect from transcript text alone |

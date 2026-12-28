@@ -203,7 +203,7 @@ fn request(kind: Kind, run: &str, step: i64) -> Answer<Vec<u8>> {
 }
 
 /// Start this same program as a workbench worker for one request. It gets one
-/// request line, three variables and no descriptor of this session. It has
+/// request line, four variables and no descriptor of this session. It has
 /// its own process group, so it outlives the session and the session never
 /// waits for it. Its results are in the run's journal.
 fn start(kind: Kind, run: &str, step: i64) -> Answer<()> {
@@ -216,7 +216,8 @@ fn send(line: &[u8]) -> Answer<()> {
         .arg("--workbench")
         .env_clear()
         .envs(
-            ["HOME", "XDG_DATA_HOME", "PATH"]
+            // The last reaches another computer whose key only the agent holds.
+            ["HOME", "XDG_DATA_HOME", "PATH", "SSH_AUTH_SOCK"]
                 .into_iter()
                 .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )

@@ -1,6 +1,6 @@
 //! Getting ready: who answers, which repository and which checks.
 use crate::{
-    Ctx, runs,
+    Ctx, computers, runs,
     term::{Term, clean, count},
     wb::{self, Action, View},
     worker::{self, Fail, Res},
@@ -388,7 +388,7 @@ fn standing(term: &Term, a: &wb::Account) {
 }
 
 /// A path the worker can use, which runs in another folder.
-fn absolute(path: &str) -> Res<String> {
+pub fn absolute(path: &str) -> Res<String> {
     let full = std::path::absolute(path).map_err(|_| Fail::usage("Give the path of a file."))?;
     full.into_os_string()
         .into_string()
@@ -594,6 +594,9 @@ pub fn checks(ctx: &Ctx) -> Res<u8> {
             term.heading(&format!("{} allows", p.name));
             for check in &runner.checks {
                 term.mark("✓", &spelled(check));
+            }
+            if let Some(there) = computers::of(p.project)? {
+                term.line(&format!("They run on {}.", clean(&there.reach.name)));
             }
             term.next("Read the project again with", "formation checks --suggest");
         }
