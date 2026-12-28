@@ -545,7 +545,7 @@ impl Desktop {
                             .role(Role::Group)
                             .aria_label(spoken)
                             .aria_keyshortcuts("F6")
-                            .focus_visible(|d| d.bg(rgb(ACCENT_SOFT))),
+                            .focus_visible(crate::ui::reading),
                     )
                     .child(tag(data.provider, data.color))
                     .child(spacer())
@@ -769,7 +769,7 @@ impl Desktop {
                 .track_focus(&a.directory).role(Role::Group)
                 .aria_keyshortcuts("F6")
                 .aria_label("Assistants. Prepare a handoff. Drafts stay in this window. Tab to choose a destination. F6 moves to the current task.")
-                .focus_visible(|d| d.bg(rgb(ACCENT_SOFT))))
+                .focus_visible(crate::ui::reading))
             .child(label("Drafts stay in this window. Nothing from your chats or projects is added. Check access and paid extras in each app.",14.,MUTED))
             .child(section.child(list).child(detail))
     }

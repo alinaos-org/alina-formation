@@ -371,7 +371,7 @@ impl Desktop {
             .child(heading(&title,24.).min_w_0().max_w_full().id(&d.focus).role(Role::Group)
                 .track_focus(&d.focus)
                 .aria_label(format!("{title}. {caption}. Active project only. Ratings reflect preferences.{spoken_time}"))
-                .focus_visible(|d| d.bg(rgb(ACCENT_SOFT))))
+                .focus_visible(crate::ui::reading))
             .child(spacer())
             .when(!d.details_open() && report.routes.is_some(), |bar| bar.child(self.review_button(
                 cx,"show-route-log","Confirmed routes",false,action(A::RouteLog(0))
@@ -581,7 +581,7 @@ impl Desktop {
                     .focusable()
                     .tab_stop(true)
                     .aria_label(spoken_rate(title, rate))
-                    .focus_visible(|v| v.bg(rgb(ACCENT_SOFT))),
+                    .focus_visible(crate::ui::reading),
             );
         }
         body=body.child(summary).child(measures)
@@ -630,7 +630,7 @@ impl Desktop {
                             time(b.median_ms),
                             b.timings
                         ))
-                        .focus_visible(|v| v.bg(rgb(ACCENT_SOFT))),
+                        .focus_visible(crate::ui::reading),
                 ),
             );
         }

@@ -196,8 +196,7 @@ def read_while_streaming(home, log, s, pair=True):
             """The focused answer is on the page, above the footer, and marked."""
             e = p.find(reader)
             foot = p.find("Stop all") or p.find("Write a local message")
-            # The mark is a pale fill. An answer without focus has no fill at all.
-            return "focused" in e.states and e.y + e.h < foot.y and p.filled(e, 10)
+            return "focused" in e.states and e.y + e.h < foot.y and p.filled(e)
 
         assert reading(), "F7 must reveal the reader"
         s.middle.set()

@@ -5,6 +5,18 @@ use gpui::{
 };
 use std::borrow::Cow;
 
+/// Mark text that has the keys for reading. The ring is drawn inside, so it is
+/// never cut off and nothing moves.
+pub(crate) fn reading(text: gpui::StyleRefinement) -> gpui::StyleRefinement {
+    text.bg(rgb(Tone::AccentSoft)).shadow(vec![gpui::BoxShadow {
+        color: rgb(Tone::Focus).into(),
+        offset: gpui::point(px(0.), px(0.)),
+        blur_radius: px(0.),
+        spread_radius: px(2.),
+        inset: true,
+    }])
+}
+
 pub(crate) fn row() -> Div {
     div().flex().flex_row().items_center().gap_2()
 }

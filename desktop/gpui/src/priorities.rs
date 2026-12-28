@@ -188,7 +188,7 @@ impl Desktop {
         body = body
             .child(row().flex_wrap()
                 .child(heading("Task priorities",24.).id("priority-heading").role(Role::Group)
-                    .track_focus(&a.route_focus).focus_visible(|b|b.bg(rgb(ACCENT_SOFT)))
+                    .track_focus(&a.route_focus).focus_visible(crate::ui::reading)
                     .aria_label(format!("Task priorities. Profile default {profile}. Choose a task, then a priority. Changes save immediately.")))
                 .child(spacer()).child(tag(format!("Profile default   ·   {profile}"),MUTED)))
             .child(label("Choose a task, then a priority. Changes save immediately for all personal projects. No models are contacted.",14.,MUTED))

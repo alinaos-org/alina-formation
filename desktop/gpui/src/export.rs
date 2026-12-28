@@ -180,7 +180,7 @@ impl Desktop {
         let description = format!("Detailed decision export. {warning} {question} {detail}");
         col().gap_3()
             .child(heading("Review detailed export",24.).id("report-title").role(Role::Group)
-                .track_focus(&export.title).aria_label(description).focus_visible(|v|v.bg(rgb(ACCENT_SOFT))))
+                .track_focus(&export.title).aria_label(description).focus_visible(crate::ui::reading))
             .child(label(warning,14.,MUTED))
             .child(controls)
             .child(label(question,13.,MUTED))
@@ -189,7 +189,7 @@ impl Desktop {
                 .child(path))
             .child(label(format!("{} bytes   ·   SHA-256   {}",p.text.len(),p.sha256),12.,MUTED))
             .child(card().p_4().id("report-text").role(Role::Group).focusable().tab_stop(true)
-                .aria_label(format!("Full report. {}",p.text)).focus_visible(|v|v.bg(rgb(ACCENT_SOFT)))
+                .aria_label(format!("Full report. {}",p.text)).focus_visible(crate::ui::reading)
                 .child(label(&p.text,14.,INK).font_family(theme::mono())))
     }
 }

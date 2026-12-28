@@ -592,7 +592,7 @@ impl Desktop {
                             .focusable()
                             .tab_stop(true)
                             .aria_label(format!("{info}. {path}. {sha}"))
-                            .focus_visible(|v| v.bg(rgb(ACCENT_SOFT))),
+                            .focus_visible(crate::ui::reading),
                     ),
                 );
             }
@@ -628,7 +628,7 @@ impl Desktop {
                             .focusable()
                             .tab_stop(true)
                             .aria_label(format!("{name}. {digest}. Request JSON. {data}"))
-                            .focus_visible(|v| v.bg(rgb(ACCENT_SOFT)))
+                            .focus_visible(crate::ui::reading)
                             .child(heading(name, 16.))
                             .child(label(digest, 12., MUTED))
                             .child(separator())

@@ -1157,7 +1157,7 @@ impl Desktop {
                     .role(Role::Group)
                     .track_focus(&a.route_focus)
                     .aria_label(format!("{} task. {title}. {explain}", r.task.name()))
-                    .focus_visible(|d| d.bg(rgb(ACCENT_SOFT))),
+                    .focus_visible(crate::ui::reading),
             )
             .child(label(explain, 13., MUTED));
         if let Some(p) = preview.filter(|_| a.mode != RouteMode::LocalOnly) {
@@ -1190,7 +1190,7 @@ impl Desktop {
                         .focusable()
                         .tab_stop(true)
                         .aria_label(aria)
-                        .focus_visible(|d| d.bg(rgb(Tone::AccentSoft))),
+                        .focus_visible(crate::ui::reading),
                 );
             }
         }
@@ -1312,7 +1312,7 @@ impl Desktop {
                 panel = panel.child(self.review_surface(row(),format!("local-hint-{i}-{j}"),cx).flex_wrap().gap_2()
                     .role(Role::Group).focusable().tab_stop(true)
                     .aria_label(format!("Local comparison of {} and {}. {} paired questions over 90 days. {name}. {lead}. {}. Advice only.", selected.name,other.name,pair.paired,hint.reason))
-                    .focus_visible(|v|v.bg(rgb(Tone::AccentSoft)))
+                    .focus_visible(crate::ui::reading)
                     .child(label(name,14.,MUTED).w(px(66.)))
                     .child(heading(lead,14.))
                     .child(label(&hint.reason,13.,INK)));
@@ -1410,7 +1410,7 @@ impl Desktop {
                     .focusable()
                     .tab_stop(true)
                     .aria_label(summary)
-                    .focus_visible(|v| v.bg(rgb(Tone::AccentSoft))),
+                    .focus_visible(crate::ui::reading),
             );
         }
         view.child(label("Ratings are personal. Codex uses its recent model as a guide and its default can change. Speed may trade off usefulness.",13.,MUTED))

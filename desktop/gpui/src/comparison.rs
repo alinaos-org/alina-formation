@@ -404,7 +404,7 @@ impl Desktop {
                 .role(Role::Group)
                 .aria_label(spoken)
                 .aria_keyshortcuts("F7")
-                .focus_visible(|d| d.bg(rgb(Tone::AccentSoft))),
+                .focus_visible(crate::ui::reading),
         )
     }
 
@@ -483,7 +483,7 @@ impl Desktop {
             .cursor(gpui::CursorStyle::ResizeColumn)
             .rounded(theme::corner(1.))
             .hover(|d| d.bg(rgb(Tone::Hover)))
-            .focus_visible(|d| d.bg(rgb(Tone::AccentSoft)))
+            .focus_visible(crate::ui::reading)
             .when(dragging, |d| d.bg(rgb(ACCENT_SOFT)))
             .child(
                 div()

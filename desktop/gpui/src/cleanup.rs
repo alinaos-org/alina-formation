@@ -172,14 +172,14 @@ impl Desktop {
                         .role(Role::Group)
                         .track_focus(&c.title)
                         .aria_label(message.clone())
-                        .focus_visible(|v| v.bg(rgb(ACCENT_SOFT))),
+                        .focus_visible(crate::ui::reading),
                 )
                 .child(label(message, 14., Tone::Warm))
                 .child(options);
         }
         body=body.child(heading("Review local history",24.).id("cleanup-heading").role(Role::Group)
                 .track_focus(&c.title).aria_label(format!("History cleanup preview for {project}. {name}. {why} {total}. No change yet."))
-                .focus_visible(|v|v.bg(rgb(ACCENT_SOFT))))
+                .focus_visible(crate::ui::reading))
             .child(label(format!("Project   /   {project}    ·    Preview only. Select a scope to see what would change."),14.,MUTED))
             .child(options);
         let mut preview = card()

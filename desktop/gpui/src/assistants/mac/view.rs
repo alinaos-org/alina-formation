@@ -219,7 +219,7 @@ impl Desktop {
                     .role(Role::Group)
                     .aria_keyshortcuts("F6")
                     .aria_label(speech)
-                    .focus_visible(|d| d.bg(rgb(ACCENT_SOFT))),
+                    .focus_visible(crate::ui::reading),
             );
         if let Some((_, body, confirm)) = modal {
             work = work
@@ -448,7 +448,7 @@ impl Desktop {
             .child(row().flex_wrap().child(heading("Mac lab",26.).id(&a.directory).track_focus(&a.directory)
                 .role(Role::Group).aria_keyshortcuts("F6")
                 .aria_label("Mac lab. Grok Build, attended macOS development. F6 moves to the current step.")
-                .focus_visible(|d|d.bg(rgb(ACCENT_SOFT))))
+                .focus_visible(crate::ui::reading))
                 .child(tag("Grok Build",MUTED)).child(tag("macOS beta",MUTED))
                 .child(spacer()).child(button("mac-exit","Back to assistants",Exit)))
             .child(progress)

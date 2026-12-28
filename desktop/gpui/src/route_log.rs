@@ -68,7 +68,7 @@ fn summary(d: &Desktop, r: &RouteSummary, cx: &Context<Desktop>) -> Div {
                         .role(Role::Group)
                         .focusable()
                         .tab_stop(true)
-                        .focus_visible(|v| v.bg(rgb(ACCENT_SOFT)))
+                        .focus_visible(crate::ui::reading)
                         .aria_label(spoken),
                 )
                 .child(spacer())

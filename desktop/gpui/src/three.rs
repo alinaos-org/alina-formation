@@ -423,7 +423,7 @@ impl Desktop {
                         .role(Role::Group)
                         .aria_label(info)
                         .aria_keyshortcuts("F7")
-                        .focus_visible(|v| v.bg(rgb(Tone::AccentSoft))),
+                        .focus_visible(crate::ui::reading),
                 )
             } else {
                 top
