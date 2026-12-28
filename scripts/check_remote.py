@@ -437,6 +437,30 @@ def test(home, tower):
     tower.up()
     ask(env, action="discard", run=run, confirmed=True)
 
+    # ---- Queued for it at night while it cannot be reached, the same run waits
+    # and goes there once it answers. No client is connected there.
+    items = ask(env, action="enqueue", project=project, goal=GOAL, policy={"rehearse": False, "consults": 4}, advisor={"client": "claude"}, reviewer={"client": "codex"})["items"]
+    item = max(i["id"] for i in items)
+    ask(env, action="place_entry", item=item, machine=tower_id, confirmed=True)
+    with sqlite3.connect(data / "formation/workbench.sqlite3") as db:
+        db.execute("UPDATE queue SET cleared=1")
+    tower.down()
+    room = home / "room"
+    (room / "proc/pressure").mkdir(parents=True)
+    (room / "proc/meminfo").write_text("MemTotal: 64000000 kB\nMemAvailable: 32000000 kB\n")
+    (room / "proc/loadavg").write_text("0.10 0.10 0.10 1/100 1\n")
+    (room / "proc/pressure/memory").write_text("some avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+    calm = {**env, "FORMATION_SYNTHETIC_ROOM": str(room)}
+    entry = lambda view: next(i for i in view["items"] if i["id"] == item)  # noqa: E731
+    night = entry(ask(calm, action="attend"))
+    assert night["state"] == "queued" and "tries again" in night["note"], night
+    tower.up()
+    day = entry(ask(calm, action="attend"))
+    assert day["state"] == "done" and day["outcome"] == "waiting" and day["run"] == night["run"], day
+    home_again = ask(env, action="run", run=day["run"])
+    assert "away" not in home_again and any("Sent to Tower" in s["summary"] for s in home_again["journal"]), home_again
+    ask(env, action="discard", run=day["run"], confirmed=True)
+
     left = ask(env, action="remove_machine", machine=tower_id, confirmed=True)
     assert left["machines"] == [] and "forgotten" in left["note"], left
     assert sorted(p.name for p in (tower.house() / "workbench").iterdir() if p.is_dir()) == []

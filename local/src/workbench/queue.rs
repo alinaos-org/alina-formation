@@ -7,7 +7,8 @@
 //! worker is recovered on the next start, and a request whose outcome is not
 //! known is left for the owner instead of being sent again.
 use super::{
-    background, consult, cycle, health, notice, now, parts, project_name, remote, repeat, runner, space,
+    background, consult, cycle, health, notice, now, parts, project_name, remote, repeat, runner,
+    space,
 };
 use crate::{Result, Store, bench::*};
 use rusqlite::{Connection, OptionalExtension, params};
