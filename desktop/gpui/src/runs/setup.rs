@@ -626,7 +626,10 @@ impl Panel {
 
     pub(super) fn grant_card(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
         let grant = self.setup.grant.as_ref()?;
-        let mut body = card().p_4().gap_3().child(heading("Grant checks", 17.));
+        let mut body = card()
+            .p_4()
+            .gap_3()
+            .child(heading("Checks Formation may run", 17.));
         for (i, note) in grant.notes.iter().enumerate() {
             body = body.child(spoken(
                 div().child(label(note, 14., WARN)),

@@ -25,6 +25,24 @@ Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code o
 The rest of the suite, the window and the Nix package were not checked here.
 
 **Not done.** Java was not tried. Formation cannot leave out single Node.js tests, run a project's own build before its checks, or give a check the project's Git history. Projects whose packages are not on this computer still need the owner to fetch them. CMake without Nix, with the system's own tools, was not tried.
+## A new owner's first minutes · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
+
+* **The first page's next step has its button.** It links a folder or opens the checks that Formation suggests for the project that has none. Before, the page only said what was missing.
+* **Each way to a model shows how to connect it,** with the command to copy. Codex had none.
+* **The button that moves a waiting run forward looks like it,** and the text above it is one plain sentence.
+* **A screen reader gets both diagrams of the offline example.** They shared one name, so it lost the second. Each window test now runs with a screen reader connected and stops on such a pair. [New tests](desktop/gpui/src/window_tests.rs) open every page of the main window that way, wide and narrow.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests | 114 passed, 0 failed |
+| `start_ui`, `runs_ui` | Passed on a debug build |
+| `verify_phase_two.py` on main with pull requests 14 to 23, without the replay group | All 124 passed |
+| Live usage | None |
+
+**Not done.** The tests for the main window's pages show Chats, Develop and Assistants without content.
+
 ## Another computer from the terminal · 2026-12-28
 
 Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
