@@ -31,6 +31,8 @@ try() {
     exec su - someone -c "
       set -e
       export XDG_RUNTIME_DIR=/run/user/$id PATH=\$HOME/.local/bin:/usr/bin:/bin
+      systemctl --version | head -1; systemctl show user@$id -p Delegate -p DelegateControllers
+      systemd-run --user --scope --quiet -p MemoryMax=1G -p MemorySwapMax=0 -p TasksMax=99 -p CPUQuota=200% sh -c 'cat /proc/self/cgroup; cd /sys/fs/cgroup\$(cut -d: -f3 /proc/self/cgroup); grep . cpu.max memory.max memory.swap.max pids.max' || true
       tar xf /download.tar.xz && ./formation-*-x86_64-linux/install.sh | sed -n 1p
       python3 /check.py --need \"Python,Python failure,Rust,Rust crates,Node.js,Go,pytest\""' || result=$?
   docker rm -f "$name" >/dev/null

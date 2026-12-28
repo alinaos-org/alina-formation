@@ -30,6 +30,16 @@ jobs:
       # reaches into containers. docs/51-install.md#the-sandbox
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: packaging/linux/try.sh "dist/formation-${{ steps.version.outputs.version }}-x86_64-linux.tar.xz"
+      # The runner itself is an ordinary Ubuntu without Nix, with Rustup.
+      - name: Checks on this computer
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          for _ in $(seq 30); do [[ -S $XDG_RUNTIME_DIR/systemd/private ]] && break; sleep 1; done
+          systemctl show "user@$(id -u)" -p Delegate -p DelegateControllers
+          tar xf dist/formation-*-x86_64-linux.tar.xz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP"/formation-*-linux/install.sh
+          python3 scripts/check_system_tools.py ~/.local/bin/formation-local --need "Python,Rust,Rust crates,Node.js,pytest"
       # Checks with the distribution's own compilers. The containers run systemd,
       # which sets the limits of a check, and have no Nix.
       - run: packaging/linux/try_checks.sh "dist/formation-${{ steps.version.outputs.version }}-x86_64-linux.tar.xz"
