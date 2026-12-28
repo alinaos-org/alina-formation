@@ -3,6 +3,8 @@ mod client;
 mod messages;
 mod view;
 pub(crate) mod voice;
+#[cfg(test)]
+mod window_tests;
 use super::{control::*, control_socket as wire, *};
 use client::Client;
 use std::io;

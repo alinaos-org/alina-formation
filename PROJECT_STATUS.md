@@ -4,6 +4,22 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Steadier on a busy computer, and a tested private session · 2026-12-27
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
+
+* **A busy computer no longer ends a run.** When the system was too slow to set a check's limits, nothing had run, yet the whole run stopped. Formation now tries again after 1 and 4 seconds. The command had not begun, so nothing is repeated. This was seen in `check_cycle.py` at a load of 30.
+* **A finished run shows its change at once,** file by file, with line numbers, counts and what the model said it did. It was behind a button, below digests, as raw Git text cut off at 400 lines. A screen reader now reads the changed lines too. [`change.rs`](desktop/gpui/src/runs/change.rs).
+* **The private session's window has tests.** [Ten tests](desktop/gpui/src/controls/window_tests.rs) open it without a display and hold the worker's ends of its sockets. A change is confirmed once, never late, and only after its review. Switching windows clears everything.
+* **Two checks start again.** After the window checks moved to accessible names, `patch_boundary` and `evaluation` ran with a Python that lacks the library for it.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests | 106 passed, 0 failed |
+| Ten faults put into the private session's window, one at a time | Eight were noticed. A second guard makes the other two harmless |
+| `check_runner.py`, with a service manager that answers late | Passed. The check ran once |
+| `verify_phase_two.py` on main with pull requests 14 to 17 and 19 | All 121 passed. `patch_boundary` and `evaluation` could not start at first and passed after the fix here. `followup_ui`, `passages_ui` and `native` did so with the current test tools, because the old ones lack a mouse gesture |
+
 ## Automatic model choice in the window · 2026-12-28
 
 Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription.
