@@ -165,7 +165,7 @@ impl Desktop {
             text = text.with_highlights([(
                 range,
                 HighlightStyle {
-                    background_color: Some(rgb(0x315a63).into()),
+                    background_color: Some(rgb(Tone::Selection).into()),
                     ..Default::default()
                 },
             )]);
@@ -174,7 +174,7 @@ impl Desktop {
         let moving = down.clone();
         let end = block.end;
         div()
-            .text_size(px(size))
+            .text_size(theme::text(size))
             .line_height(px(size * 1.5))
             .text_color(rgb(INK))
             .min_w_0()
@@ -247,9 +247,9 @@ impl Desktop {
             if fenced {
                 v.child(
                     self.selectable_answer(t, range, 14., cx)
-                        .font_family("monospace")
-                        .bg(rgb(0x10151c))
-                        .rounded_md()
+                        .font_family(theme::mono())
+                        .bg(rgb(Tone::Field))
+                        .rounded(theme::corner(1.))
                         .p_3(),
                 )
             } else {

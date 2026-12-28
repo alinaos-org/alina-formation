@@ -20,7 +20,7 @@ def exercise(home, log, server):
     dest = downloads / "recovery-plan.json"
 
     def preview(p):
-        p.click(499, 435)
+        p.tap("Preview detailed export")
         sleep(0.65)
         p.capture("report-default")
         assert not list(downloads.glob("*.json"))
@@ -28,7 +28,7 @@ def exercise(home, log, server):
     with desktop(home, log) as p:
         p.shortcut("h")
         sleep(0.7)
-        p.click(490, 211)
+        p.tap("On restart, chat 1")
         sleep(0.6)
         p.capture("report-open")
         preview(p)

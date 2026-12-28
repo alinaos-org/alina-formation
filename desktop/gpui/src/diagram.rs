@@ -1,8 +1,6 @@
 //! Native counterparts of the worktree and sandbox illustrations in the shared fixture.
-use super::{BG, MINT, MUTED};
-use gpui::{
-    Bounds, PathBuilder, Role, TextAlign, canvas, div, fill, point, prelude::*, px, rgb, size,
-};
+use super::{ACCENT, BG, MUTED, Tone, rgb, theme};
+use gpui::{Bounds, PathBuilder, Role, TextAlign, canvas, div, fill, point, prelude::*, px, size};
 
 pub fn diagram(branches: bool) -> impl IntoElement {
     div()
@@ -14,7 +12,7 @@ pub fn diagram(branches: bool) -> impl IntoElement {
             "Two independent sandboxes on a shared read-only base"
         })
         .bg(rgb(BG))
-        .rounded_lg()
+        .rounded(theme::corner(1.3))
         .w_full()
         .h(px(142.))
         .child(
@@ -24,7 +22,7 @@ pub fn diagram(branches: bool) -> impl IntoElement {
                     let width = bounds.size.width.min(px(450.));
                     let origin = bounds.center() - point(width * 0.5, px(71.));
                     let at = |x: f32, y: f32| origin + point(width * (x / 390.), px(y));
-                    let mut draw = |vertices: &[(f32, f32)], color: u32, solid: bool| {
+                    let mut draw = |vertices: &[(f32, f32)], color: Tone, solid: bool| {
                         let mut path = if solid {
                             PathBuilder::fill()
                         } else {
@@ -36,25 +34,29 @@ pub fn diagram(branches: bool) -> impl IntoElement {
                             win.paint_path(path, rgb(color));
                         }
                     };
-                    let violet = 0xada6ff;
+                    let violet = Tone::Violet;
                     let mut captions = Vec::new();
                     if branches {
-                        draw(&[(32., 71.), (356., 71.)], 0x738198, false);
-                        for (x, y, tint) in [(75., 30., MINT), (130., 112., violet)] {
+                        draw(&[(32., 71.), (356., 71.)], Tone::EdgeStrong, false);
+                        for (x, y, tint) in [(75., 30., ACCENT), (130., 112., violet)] {
                             draw(
                                 &[(x, 71.), (x + 14., 71.), (x + 52., y), (290., y)],
                                 tint,
                                 false,
                             );
-                            draw(&[(290., y), (303., y), (339., 71.)], 0x596779, false);
+                            draw(
+                                &[(290., y), (303., y), (339., 71.)],
+                                Tone::EdgeStrong,
+                                false,
+                            );
                         }
                         for (y, color, xs) in [
                             (71., MUTED, &[38., 75., 130., 230., 339.][..]),
-                            (30., MINT, &[135., 211., 286.]),
+                            (30., ACCENT, &[135., 211., 286.]),
                             (112., violet, &[192., 246., 286.]),
                         ] {
                             for x in xs {
-                                for (r, c) in [(5., color), (3., 0x1a222d)] {
+                                for (r, c) in [(5., color), (3., Tone::Panel)] {
                                     win.paint_quad(
                                         fill(
                                             Bounds::new(
@@ -71,13 +73,13 @@ pub fn diagram(branches: bool) -> impl IntoElement {
                         captions.extend([
                             (43., 53., "main", MUTED),
                             (338., 53., "test", MUTED),
-                            (64., 30., "Agent A", MINT),
+                            (64., 30., "Agent A", ACCENT),
                             (106., 112., "Agent B", violet),
                         ]);
                     } else {
                         for (x, tint, face, top, name) in [
-                            (97., MINT, 0x172f30, 0x224640, "Agent A"),
-                            (293., violet, 0x27263b, 0x343351, "Agent B"),
+                            (97., ACCENT, Tone::Panel, Tone::AccentSoft, "Agent A"),
+                            (293., violet, Tone::Panel, Tone::Raised, "Agent B"),
                         ] {
                             let shell = [
                                 (x - 57., 37.),
@@ -103,11 +105,11 @@ pub fn diagram(branches: bool) -> impl IntoElement {
                         win.paint_quad(
                             fill(
                                 Bounds::from_corners(at(40., 105.), at(350., 131.)),
-                                rgb(0x202b38),
+                                rgb(Tone::InfoSoft),
                             )
                             .corner_radii(px(5.)),
                         );
-                        captions.push((195., 118., "Read-only base image", 0xcad5e3));
+                        captions.push((195., 118., "Read-only base image", Tone::Body));
                     }
                     for (x, y, name, color) in captions {
                         let mut run = win.text_style().to_run(name.len());

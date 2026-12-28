@@ -10,17 +10,24 @@ from pathlib import Path
 from time import sleep
 
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_native import Walkthrough
 
 OUT = ROOT / "target/controls-check"
-MINT = bytes.fromhex("80e0c7")
-LENS = bytes.fromhex("102825")
 
 
 def locked(p):
-    p.until(lambda: p.pixels("0,0 1440x960").count(MINT) > 4000, "private controls", 18)
+    p.until(
+        lambda: p.filled(p.find("Start private session", role="button")), "private controls", 18
+    )
     sleep(0.4)
+
+
+def result(p, lens):
+    """Whether a result is drawn, as a narrow glasses card or as a desktop panel."""
+    card = next((e for e in p.elements() if e.role == "panel" and e.name), None)
+    return bool(card and p.seen(card) and p.filled(card) and (card.w <= 560) == lens)
 
 
 def workflow(root, seat, log):
@@ -46,9 +53,11 @@ def workflow(root, seat, log):
             p.capture("controls-" + name)
 
         def command_bar():
-            # A locked screen also has a mint Start button, above this region.
             p.until(
-                lambda: p.pixels("0,740 1440x220").count(MINT) > 1900,
+                lambda: (
+                    p.shows("Project command", role="entry")
+                    and p.filled(p.find("Review", role="button"))
+                ),
                 "open session with command bar",
             )
 
@@ -57,7 +66,7 @@ def workflow(root, seat, log):
             p.type_text(text)
             p.shortcut("Return")
             p.until(
-                lambda: p.pixels("0,0 1440x960").count(LENS) > 10000, "AR result", 7
+                lambda: result(p, lens=True), "AR result", 7
             )
             sleep(0.25)
 
@@ -95,7 +104,7 @@ def workflow(root, seat, log):
             p.type_text("Set feedback Keep peak memory below 96 MiB.")
             p.shortcut("Return")
             p.until(
-                lambda: p.pixels("0,0 1440x960").count(LENS) > 10000,
+                lambda: result(p, lens=True) and "96 MiB" in p.find("Replace the feedback").name,
                 "corrected AR review",
             )
             shot("review")
@@ -125,15 +134,14 @@ def workflow(root, seat, log):
             p.shortcut("y")
             shot("locked")
             assert len(state()[0]) == 4
-            assert p.pixels("0,0 1440x960").count(LENS) == 0
+            assert p.shows("Start private session") and not result(p, lens=True)
+            assert not any("Unconfirmed text" in e.name for e in p.elements())
             p.press("F4")
             p.shortcut("Return")
             command_bar()
             p.press("F7")
             p.until(
-                lambda: (
-                    p.pixels("380,275 600x110").count(bytes.fromhex("191e25")) > 38000
-                ),
+                lambda: result(p, lens=False),
                 "silent readback",
             )
             shot("audio")
@@ -147,9 +155,9 @@ def workflow(root, seat, log):
             p.shortcut("Return")
             p.until(
                 lambda: (
-                    p.pixels("0,740 1440x220").count(MINT) < 500
-                    and p.pixels("380,275 600x110").count(bytes.fromhex("191e25"))
-                    > 38000
+                    not p.shows("Project command", role="entry")
+                    and p.shows("Replace the feedback")
+                    and result(p, lens=False)
                 ),
                 "voice change pending",
             )
@@ -217,7 +225,7 @@ def entry(root, seat, log):
         sleep(0.55)
         p.press("F8")
         p.until(
-            lambda: p.pixels("0,0 1440x960").count(LENS) > 10000, "demo private result"
+            lambda: result(p, lens=True), "demo private result"
         )
         p.call("swaymsg", "kill")
         assert proc.wait(timeout=6) == 0

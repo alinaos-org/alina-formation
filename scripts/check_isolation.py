@@ -7,7 +7,6 @@ No account, real seat, user profile, installed client or network is needed.
 
 import configparser
 import json
-import re
 import sqlite3
 import subprocess
 import tempfile
@@ -15,10 +14,12 @@ from contextlib import closing
 from pathlib import Path
 from time import sleep
 
-from bench import ROOT, display, process
+from accessible import display, ground, sandbox
+from bench import ROOT, process
 from check_local_ui import project_ready
 from check_native import Walkthrough
 from check_score_load import seed
+from check_scores_ui import score_bar
 
 TOOLS = ROOT / "result-isolation"
 OUT = ROOT / "target/isolated-package"
@@ -40,28 +41,36 @@ def closure(*packages):
 
 
 def check_cards(p):
-    # Sample inside the blank strip between the provider and model label.
-    # Only the last cell should be vacant. Compare both edges of each card.
-    def edges(y):
-        strip = p.pixels(f"240,{y} 1199x1")
-        return [
-            (240 + m.start() // 3, 240 + m.end() // 3)
-            for m in re.finditer(b"(?:\x19\x1e\x25){100,}", strip)
-        ]
+    # Every card ends in its own details button. Only the last cell is vacant.
+    cards = [e for e in p.elements() if e.role == "button" and e.name.endswith("Open details.")]
+    top, bottom = ([e for e in cards if e.y == y] for y in sorted({e.y for e in cards}))
+    edges = [[(e.x, e.x + e.w) for e in row] for row in (top, bottom)]
+    assert len(top) == 3 and edges[0][:2] == edges[1], edges
 
-    top, bottom = edges(333), edges(755)
-    assert len(top) == 3 and top[:2] == bottom, (top, bottom)
+    # The two local versions share a name and the first hex digit of their tag.
+    # The upper part of a card holds its labels, above anything measured.
+    period = p.find("Period 30 days")
+    above = p.place(period)[1] + p.place(period)[3]
 
-    # The two labels share the name and the first hex digit. Read the
-    # version area relative to the right edge of each aligned card.
-    def version(right):
-        pixels = p.pixels(f"{right - 90},333 77x25")
-        ink = {(i % 77, i // 77) for i, r in enumerate(pixels[::3]) if r > 95}
-        assert len(ink) > 75
-        left = min(x for x, _ in ink)
-        return {(x - left, y) for x, y in ink}
+    def labels(card):
+        x, y, w, _ = p.place(card)
+        w, h = round(w), round((y - above) * 0.3)
+        raw = p.pixels(f"{round(x)},{round(above)} {w}x{h}")
+        base = ground(raw)
+        inked = {
+            divmod(i // 3, w)
+            for i in range(0, len(raw), 3)
+            if max(abs(a - b) for a, b in zip(raw[i : i + 3], base, strict=True)) > 60
+        }
+        assert len(inked) > 150, len(inked)
+        left = min(x for _, x in inked)
+        return {(y, x - left) for y, x in inked}
 
-    assert len(version(top[0][1]) ^ version(top[1][1])) > 40
+    assert top[0].name.split("·")[0] == top[1].name.split("·")[0]
+    first, second = labels(top[0]), labels(top[1])
+    # Cards of an uneven width can place the same text one pixel apart.
+    differ = min(len(first ^ {(y, x + by) for y, x in second}) for by in (-1, 0, 1))
+    assert differ > 40, differ
     print(
         "Both rows aligned. The two installed versions have different visible labels."
     )
@@ -195,17 +204,16 @@ def trial(root, log):
             "--setenv",
             "WAYLAND_DISPLAY",
             "wayland-0",
+            *sandbox(env),
             *commands["Action Local"],
         ]
         with process(launch, env, log) as proc, closing(sqlite3.connect(path)) as db:
             p = Walkthrough(env, "gpui", proc)
-            p.until(lambda: project_ready(p), "isolated project", timeout=25)
+            p.until(lambda: project_ready(p, path), "isolated project", timeout=25)
             sleep(0.35)
             p.shortcut("p")
             p.until(
-                lambda: (
-                    p.pixels("270,374 518x126").count(bytes.fromhex("80e0c7")) > 600
-                ),
+                lambda: p.shows("Model performance", role="panel") and score_bar(p, "Ollama"),
                 "isolated performance card",
                 timeout=12,
             )
@@ -213,7 +221,7 @@ def trial(root, log):
             check_cards(p)
             p.press("Escape")
             sleep(0.45)
-            p.click(1190, 95)
+            p.tap("New project")
             p.type_text("Disposable")
             p.press("Return")
             p.until(

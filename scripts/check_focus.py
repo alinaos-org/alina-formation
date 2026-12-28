@@ -7,7 +7,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from time import monotonic, sleep
 
-from bench import HOSTS, ROOT, TICKS, Probe, display, host_env, process, snapshot
+from accessible import measure
+from bench import HOSTS, ROOT, TICKS, Probe, display, example, host_env, process, snapshot
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -30,12 +31,13 @@ if __name__ == "__main__":
                 "one_core_pct",
             ]
         )
+        places = {"gpui": measure(example(), log)}
         probes = {}
         for name in HOSTS:
             env = stack.enter_context(display(log))
             env = host_env(env, name, Path(env["XDG_RUNTIME_DIR"]) / name)
-            proc = stack.enter_context(process(HOSTS[name], env, log))
-            probes[name] = Probe(env, name, proc)
+            proc = stack.enter_context(process(example(name), env, log))
+            probes[name] = Probe(env, name, proc, places.get(name))
             probes[name].ready()
         for phase, keys in [
             ("prompt", []),

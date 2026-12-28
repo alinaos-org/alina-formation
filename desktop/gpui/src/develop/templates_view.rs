@@ -58,11 +58,11 @@ impl Desktop {
                 ))
                 .aria_keyshortcuts(format!("Control+{n}"))
                 .border_1()
-                .border_color(rgb(if chosen { 0x497a6c } else { EDGE })),
+                .border_color(rgb(if chosen { Tone::AccentEdge } else { EDGE })),
             );
         }
         let mut page = col().gap_4()
-            .child(row().flex_wrap().child(heading("Team templates",24.)).child(spacer()).child(tag("Local preview",MINT)))
+            .child(row().flex_wrap().child(heading("Team templates",24.)).child(spacer()).child(tag("Local preview",MUTED)))
             .child(hint(format!("Preview with Ctrl 1–{}. Loading a copy changes the roles in this window. It keeps the brief and attachments, clears extra recipients and starts no tools.",view.templates.len())))
             .child(choices)
             .child(row().flex_wrap().child(heading(item.team.name.clone(),19.)).child(spacer()).child(small(format!("{} roles",item.team.members.len()))))
@@ -98,7 +98,7 @@ impl Desktop {
             };
             let mut title = row()
                 .flex_wrap()
-                .child(small(format!("{:02}", i + 1)))
+                .child(small((i + 1).to_string()))
                 .child(heading(m.role.clone(), 16.))
                 .child(spacer())
                 .child(tag(m.provider.label(), color));

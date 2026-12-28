@@ -10,7 +10,8 @@ from time import sleep
 import check_live
 import check_local
 import check_native
-from bench import HOSTS, ROOT, display, host_env, process
+from accessible import display
+from bench import HOSTS, ROOT, host_env, process
 from check_isolation import menu_commands, store_path
 from check_local_ui import states
 from check_native import Walkthrough
@@ -19,11 +20,11 @@ from check_scheduler import counts
 OUT = ROOT / "target/develop-check"
 
 
-def ready(p):
+def ready(p, action="Review handoff"):
     # The footer becomes actionable only after the active project arrives.
     # A cold compositor or shader compile can easily outlast a fixed delay.
     p.until(
-        lambda: p.pixels("1140,896 300x64").count(bytes.fromhex("80e0c7")) > 1200,
+        lambda: p.filled(p.find(action, role="button")),
         "active Develop project",
         18,
     )

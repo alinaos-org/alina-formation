@@ -56,9 +56,16 @@ pub(super) fn icon(dest: Destination, side: f32) -> Div {
         Bot => ("••", 0xf4f5f5, 0x14151a),
         Gemini => ("✦", 0x242549, 0xb3c1ff),
         Other => ("+", 0x303742, 0xc2cad5),
-        Build | Code => ("›_", 0x253b3b, MINT),
+        Build | Code => ("›_", 0x30343a, 0xe6e8ea),
     };
     frame
-        .bg(rgb(bg))
-        .child(label(glyph, side * 0.54, fg).font_weight(FontWeight::BOLD))
+        // These are the products' own colors, so they stay as they are.
+        .bg(gpui::rgb(bg))
+        .child(
+            div()
+                .text_size(px(side * 0.54))
+                .text_color(gpui::rgb(fg))
+                .font_weight(FontWeight::BOLD)
+                .child(glyph),
+        )
 }

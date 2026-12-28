@@ -2,7 +2,7 @@
 
 Link a project to a repository, describe an improvement and let Formation carry it from a goal to a verified patch inside its own environment. Formation inspects the code, freezes what success means, applies each proposed change to a private copy, builds and tests it under enforced limits, rolls back what fails and preserves the patch with its evidence. A verified change goes on a new local branch once you confirm. Your files and other branches are never touched. New here? Begin with [Getting started](50-getting-started.md). [ADR 077](adr/077-development-workbench.md), [ADR 080](adr/080-delivery-and-setup.md) and [ADR 081](adr/081-split-goals.md) record the design.
 
-**Available in this preview.** The Linux worker, a native run window, larger goals [split into several runs](#split-a-larger-goal), a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. Seventeen of nineteen [live runs](#live-trials) reached a verified change, among them two [larger goals](#split-goals-live). Most were small tasks, so this is not a rate to rely on. Both API routes have answered live. macOS and Windows have no check runner.
+**Available in this preview.** The Linux worker, a native runs page, larger goals [split into several runs](#split-a-larger-goal), a queue across projects, run controls for voice and glasses sessions, packaged checks and a demonstration in which Formation runs the whole workflow on a disposable clone of its own repository. A run can ask one of your subscription clients for its replies, or an API account you turn on. Seventeen of nineteen [live runs](#live-trials) reached a verified change, among them two [larger goals](#split-goals-live). Most were small tasks, so this is not a rate to rely on. Both API routes have answered live. macOS and Windows have no check runner.
 
 ## How a run works
 
@@ -74,7 +74,7 @@ Without a display, set `parts` in the policy to the most parts you allow. Approv
 
 A shift needs no goal. Formation looks at the project, names what is most worth improving and does one improvement after another. [ADR 083](adr/083-shifts.md) records the design.
 
-1. In the run window, press **Ctrl+F**. Choose how many improvements it may try, how long it may start new ones and whether it may start without asking you. Say what to look for, or leave the field empty.
+1. On the runs page, press **Ctrl+F**. Choose how many improvements it may try, how long it may start new ones and whether it may start without asking you. Say what to look for, or leave the field empty.
 2. Press **Ctrl+Enter** to start, or **Ctrl+Shift+Enter** to queue it. Confirm who is asked, as for any run.
 3. Unless you let it start by itself, it waits with its list and the reason for each. Change or remove lines, then press **Ctrl+Shift+S**. A private voice or glasses session can start the list as it stands.
 4. Each improvement gets its own frozen test, change and independent review. One that does not stand is left out with the reason. Every check that worked before must go on working.
@@ -92,7 +92,7 @@ Without a display, send `begin` or `enqueue` with a policy such as this one. `pr
 
 ### Leave one improvement out
 
-You may like three improvements and not the fourth. Before the work is on a branch, open it in the run window and press **Ctrl** with the improvement's number. Mark more if you like, then press **Ctrl+Shift+X**. Formation puts the others together again in the private copy and runs every check on them. It asks no model.
+You may like three improvements and not the fourth. Before the work is on a branch, open it on the runs page and press **Ctrl** with the improvement's number. Mark more if you like, then press **Ctrl+Shift+X**. Formation puts the others together again in the private copy and runs every check on them. It asks no model.
 
 ![A finished shift with one improvement marked to be left out](previews/native-runs-leave-out.png)
 
@@ -141,9 +141,9 @@ python3 -B scripts/demo_self_development.py result-self-worker
 
 That grant covers the headless worker. `nix build .#desktop-runner -o result-desktop-runner` builds the one for the desktop window: its tests, Clippy and rustfmt, offline, with no display or GPU. The first pass takes about four minutes.
 
-## Use the run window
+## Use the runs page
 
-Open it with `formation-desktop --runs`, with **Development runs** in Develop or with Ctrl Shift U there. A project needs a linked repository and a runner. Both can be set up in the window or [without a display](#use-it-without-a-display).
+Open it with **Runs** in the left column, with `formation-desktop --runs` or with Ctrl Shift U in Team. A project needs a linked repository and a runner. Both can be set up in the window or [without a display](#use-it-without-a-display).
 
 ![A verified run with its checks, frozen criteria, attempts, opinion and patch](previews/native-runs-details.png)
 
@@ -165,7 +165,7 @@ Open it with `formation-desktop --runs`, with **Development runs** in Develop or
 | Ctrl M, Ctrl Shift M | Change who answers and who reviews |
 | Ctrl Shift Enter | Add the described improvement to the queue |
 | Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
-| Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it |
+| Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
 | Ctrl Shift K | Copy the outside packages the suggested checks need |
 | Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
@@ -427,7 +427,7 @@ Read this with care. A few small projects cannot give a rate, the models may kno
 An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
 
 1. Put the key in a file that only you can read, by itself on one line. Formation asks for the path and never for the key. If the key is already one entry of a private settings file, give `/full/path#NAME` instead of making a copy.
-2. Press Ctrl B in the run window. Choose the provider, enter the path and set a monthly ceiling.
+2. Press Ctrl B on the runs page. Choose the provider, enter the path and set a monthly ceiling.
 3. Press Ctrl Shift B to turn it on. The account's models then appear among the choices for who answers and who reviews.
 
 ![An API account with its key file and monthly ceiling, before it is turned on](previews/native-runs-accounts.png)

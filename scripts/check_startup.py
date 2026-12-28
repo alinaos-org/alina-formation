@@ -6,10 +6,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 from statistics import median
-from time import monotonic
+from time import monotonic, sleep
 
 import check_local as local
-from bench import HOSTS, ROOT, Probe, display, host_env, process
+from accessible import display, ink
+from bench import HOSTS, ROOT, host_env, process
+from check_native import Walkthrough
+
+
+TITLE = "Test conversation"
 
 
 def seed(home):
@@ -33,20 +38,41 @@ def seed(home):
     return db
 
 
-def trial(home, env, log):
+def landmark(p, name):
+    """Find a control by name once, then tell by its pixels alone if it is there."""
+    p.until(lambda: p.shows(name) and p.focused(), name)
+    sleep(0.4)
+    region = p.region(name)
+    sample = p.pixels(region)
+    assert ink(sample) > 20, name
+    return lambda: p.pixels(region) == sample
+
+
+def locate(home, env, log):
+    """Where the first saved title is drawn and the button that adds a project."""
+    app = dict(host_env(env, "gpui", home), HOME=str(home))
+    with process([*HOSTS["gpui"], "--local"], app, log) as proc:
+        p = Walkthrough(app, "gpui", proc)
+        p.until(lambda: p.shows(TITLE), "saved conversation")
+        sleep(0.4)
+        return p.region(TITLE), p.point(p.find("New project"))
+
+
+def trial(home, env, log, places):
+    title, new = places
     app = host_env(env, "gpui", home)
     app["HOME"] = str(home)
     with process(["formation-test-pointer"], env, log):
         start = monotonic()
         with process([*HOSTS["gpui"], "--local"], app, log) as proc:
-            p = Probe(env, "gpui", proc)
+            p = Walkthrough(app, "gpui", proc)
 
             def saved():
-                return sum(v > 140 for v in p.pixels("426,406 130x25")[::3]) > 80
+                return ink(p.pixels(title)) > 80
 
             ready = p.until(saved, "saved conversation title")
             for action in (
-                ["set", "1190", "95"],
+                ["set", *map(str, new)],
                 ["press", "button1"],
                 ["release", "button1"],
             ):
@@ -80,6 +106,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder, (out / "launch.log").open("w") as log:
         root = Path(folder)
         source = seed(root / "seed")
+        with display(log) as env:
+            places = locate(root / "seed", env, log)
         for fresh in (False, True):
             times = []
             for i in range(31):
@@ -92,7 +120,7 @@ if __name__ == "__main__":
                 db.parent.mkdir(parents=True, mode=0o700)
                 shutil.copy(source, db)
                 with display(log) as env:
-                    sample = trial(home, env, log)
+                    sample = trial(home, env, log, places)
                 print("fresh" if fresh else "reuse", i, *sample, flush=True)
                 if i > 0:
                     times.append(sample)

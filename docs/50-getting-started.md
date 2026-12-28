@@ -24,15 +24,42 @@ Formation does not include a model. It asks one you already have, and only after
 |---|---|---|
 | Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](reference.md#set-subscription-limits) |
 | Codex | Run `formation-codex login` and sign in | The same |
-| Anthropic or OpenAI API | Open **API accounts** in the run window, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
+| Anthropic or OpenAI API | Open **API accounts** on the **Runs** page, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
 
 One route is enough. Two different models are better, because the reviewer must not be the model that wrote the change.
 
 ## The first page
 
-**Formation by Alina** opens on **Start**. It lists what is ready, what a run still needs and the runs you already have. **F5** reads it again. **Offline example** opens the scripted demonstration, which never touches your work.
+**Formation by Alina** opens on **Home**. Type what it should work on and choose **Continue** to see the settings of that run. Nothing starts yet. Below it are open runs and what a run still needs. **F5** reads the page again.
+
+The column on the left leads to every page and folds down to icons. **F1** opens a list of places and actions that you can search by name. **Offline example** opens the scripted demonstration, which never touches your work.
+
+![The list of places and actions that F1 opens](previews/native-places.png)
 
 The same report is available without a screen. Type `formation`.
+
+## Choose how it looks
+
+Open **Appearance** at the bottom of the left column, or start with `formation-desktop --appearance`. Follow the system or stay light or dark, then choose a theme, an accent, contrast, density, corners, text size and fonts. Each choice shows at once.
+
+![The Appearance page, with a sample of work and the dark and light themes](previews/native-appearance.png)
+
+Everything is kept in `~/.config/formation/appearance.json`. Without a display, edit that file. Formation reads it when it starts and when its window becomes active.
+
+```json
+{"mode": "dark", "dark": "Catppuccin Mocha", "text": 125}
+```
+
+Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours. Formation derives the others and corrects any pair that would be hard to read. A file that cannot be read is left out.
+
+```json
+{
+  "name": "Harbour night", "dark": true,
+  "bg": "#101418", "rail": "#0b0e11", "ink": "#e6ebf0", "accent": "#6cb6ff",
+  "good": "#7bd88f", "warn": "#e5c07b", "bad": "#f07178", "info": "#82aaff",
+  "violet": "#c792ea", "warm": "#f78c6c"
+}
+```
 
 ## Improve a project
 
@@ -41,7 +68,7 @@ The same report is available without a screen. Type `formation`.
 3. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
 4. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
 5. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
-6. When the run is verified, read the change under **Review details**. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed.
+6. When the run is verified, read the change under **Review details**. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
 7. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
 
 **Verified** means the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. The [live trials](49-development-workbench.md#live-trials) show how often it was.
