@@ -1435,6 +1435,9 @@ impl Panel {
                     self.leaving.clear();
                     self.status = "Every improvement stays.".into();
                     cx.notify();
+                    // The window around this page would leave it.
+                    window.prevent_default();
+                    cx.stop_propagation();
                     return;
                 }
                 "escape" if self.changing => Tap::Parts,
