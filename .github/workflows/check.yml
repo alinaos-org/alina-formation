@@ -47,6 +47,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: desktop/gpui
+      # The cache keeps only part of these patched sources. Make them again.
+      - run: rm -rf desktop/gpui/target/compat
       - run: cargo fmt --check --manifest-path desktop/gpui/Cargo.toml
       - run: bash desktop/gpui/build.sh clippy --locked --all-targets -- -D warnings
       - run: bash desktop/gpui/build.sh test --locked
