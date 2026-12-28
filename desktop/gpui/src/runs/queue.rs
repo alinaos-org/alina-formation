@@ -606,6 +606,7 @@ mod tests {
             run: None,
             outcome: None,
             note: "Waiting for power.".into(),
+            place: String::new(),
         };
         assert_eq!(
             entry(&i),

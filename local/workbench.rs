@@ -435,6 +435,152 @@ pub enum Action {
         /// The most this account may spend in a calendar month (UTC), in USD.
         monthly: String,
     },
+    /// The owner's other computers, reached over SSH. Contacts nobody.
+    Machines,
+    /// Name another computer. This reads the key it presents and shows the
+    /// fingerprint. Nothing is sent there until the owner confirms it.
+    AddMachine {
+        machine: Box<Reach>,
+    },
+    /// The owner compared the fingerprint with the other computer's own.
+    TrustMachine {
+        machine: i64,
+        fingerprint: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Ask a confirmed computer whether it can hold a check. With a project,
+    /// also whether it has the store paths that project's grant names.
+    ProbeMachine {
+        machine: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<i64>,
+    },
+    /// Let that computer's own Nix fetch the store paths a grant names from
+    /// the caches it already trusts, and copy the rest from here.
+    PrepareMachine {
+        machine: i64,
+        project: i64,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Run this project's checks on that computer from now on, or here again
+    /// without one. It receives the project's files at each checkpoint.
+    UseMachine {
+        project: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        machine: Option<i64>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Forget a computer that nothing uses any more.
+    RemoveMachine {
+        machine: i64,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Move an unfinished run to that computer, where it goes on without this
+    /// one, and follow it until it is back. With an advisor, the client
+    /// signed in there answers. No sign-in or key is sent.
+    SendRun {
+        run: String,
+        machine: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        advisor: Option<Advisor>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reviewer: Option<Advisor>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Look after a run on another computer again, and bring it back once it
+    /// has ended or needs the owner.
+    FollowRun {
+        run: String,
+    },
+    /// Go on here with a run as it was when it left, without what the other
+    /// computer did. For a computer that will not answer again.
+    ReclaimRun {
+        run: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Do a queued entry on that computer, or here without one.
+    PlaceEntry {
+        item: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        machine: Option<i64>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+}
+
+/// How to reach another computer. Formation uses only what is named here and
+/// never the owner's SSH settings.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Reach {
+    /// What the owner calls it. Read aloud.
+    pub name: String,
+    pub host: String,
+    pub user: String,
+    #[serde(default = "ssh_port")]
+    pub port: u16,
+    /// Full path of a private key file. SSH reads it and Formation does not.
+    /// Empty asks the owner's running SSH agent.
+    #[serde(default)]
+    pub key_file: String,
+    /// Full path of `formation-local` there.
+    pub program: String,
+}
+
+fn ssh_port() -> u16 {
+    22
+}
+
+/// Another computer and what it last said about itself.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Machine {
+    pub id: i64,
+    pub reach: Reach,
+    /// SHA-256 of the key it presented, as `ssh-keygen -l` prints it.
+    pub fingerprint: String,
+    pub trusted: bool,
+    /// Projects whose checks run there.
+    pub projects: Vec<i64>,
+    /// Unfinished runs that are there now.
+    pub runs: Vec<String>,
+    /// When it last answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<Facts>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Facts {
+    pub version: String,
+    pub cpus: u32,
+    pub memory_mib: u64,
+    /// Work there goes on after the connection is lost.
+    pub stays: bool,
+    /// What it still needs before it can hold a check, in plain sentences.
+    pub needs: Vec<String>,
+    /// Store paths of the project asked about that are not there.
+    #[serde(default)]
+    pub missing: usize,
+}
+
+/// Where a run is while another computer has it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Away {
+    pub machine: i64,
+    pub name: String,
+    pub since: i64,
+    /// When this computer last heard of the run. What is shown is from then.
+    pub seen: i64,
+    /// Why it is not known how the run stands now, in one plain sentence.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 fn one() -> u32 {
@@ -535,6 +681,9 @@ pub struct QueueItem {
     /// Why it is waiting, or what it left, in plain words.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// The other computer it is to run on.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub place: String,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1322,6 +1471,9 @@ pub struct RunView {
     /// The run this one is a part of.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whole: Option<String>,
+    /// Another computer has this run now. Nothing here can change it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away: Option<Away>,
 }
 
 /// One part of a larger goal.
@@ -1682,6 +1834,9 @@ pub struct Record {
     pub started: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished: Option<i64>,
+    /// The other computer that measured this. Empty means this one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub place: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1888,6 +2043,15 @@ pub enum View {
         /// The day the built-in price list was read from the providers.
         priced: String,
     },
+    Machines {
+        machines: Vec<Machine>,
+        /// The one the request was about.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        about: Option<i64>,
+        /// What came of the request, in plain sentences.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
+    },
 }
 
 /// Newline-delimited output. `say` is one short sentence suitable for speech
@@ -2077,6 +2241,47 @@ pub fn store_path(path: &str) -> bool {
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || b"+-._?=".contains(&c))
     })
+}
+
+/// A computer Formation can name in one argument without a shell or an SSH
+/// option reading anything else into it.
+pub fn validate_reach(reach: &Reach) -> Result<(), &'static str> {
+    let word = |text: &str, limit: usize, more: &[u8]| {
+        (1..=limit).contains(&text.len())
+            && text.as_bytes()[0].is_ascii_alphanumeric()
+            && text
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || more.contains(&c))
+    };
+    if !word(&reach.name, 40, b" -_") || reach.name.ends_with(' ') {
+        return Err("Name the computer in up to 40 letters, digits, spaces and dashes.");
+    }
+    if !(word(&reach.host, 253, b".-") || reach.host.parse::<std::net::Ipv6Addr>().is_ok()) {
+        return Err("Give the computer's plain host name or address.");
+    }
+    let user = reach.user.strip_prefix('_').unwrap_or(&reach.user);
+    if !word(user, 32, b"._-") || reach.port == 0 {
+        return Err("Give the plain name of a user there, and its SSH port.");
+    }
+    if !reach.key_file.is_empty()
+        && (!reach.key_file.starts_with('/')
+            || !plain(&reach.key_file, 1024)
+            // SSH expands these in a file name.
+            || reach.key_file.contains(['%', '$', '"']))
+    {
+        return Err("Give the full path of the private key file.");
+    }
+    if !reach.program.starts_with('/')
+        || reach.program.len() > 1024
+        || reach.program.split('/').any(|part| part == "..")
+        || !reach
+            .program
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"/._+-".contains(&c))
+    {
+        return Err("Give the full path of formation-local on that computer.");
+    }
+    Ok(())
 }
 
 pub fn valid_check_name(name: &str) -> bool {
@@ -2467,6 +2672,51 @@ mod tests {
             let mut r = runner();
             spoil(&mut r);
             assert!(validate_runner(&r).is_err(), "case {i}");
+        }
+    }
+
+    #[test]
+    fn a_computer_is_named_without_options_or_shell_text() {
+        let good = Reach {
+            name: "Tower 2".into(),
+            host: "tower.lan".into(),
+            user: "_build".into(),
+            port: 22,
+            key_file: "/home/me/.ssh/id formation".into(),
+            program: "/nix/store/abc-formation-local-0.1.0/bin/formation-local".into(),
+        };
+        assert_eq!(validate_reach(&good), Ok(()));
+        for host in ["192.0.2.7", "::1", "fe80::1"] {
+            let host = host.into();
+            assert_eq!(
+                validate_reach(&Reach {
+                    host,
+                    ..good.clone()
+                }),
+                Ok(())
+            );
+        }
+        type Spoil = fn(&mut Reach);
+        let cases: [Spoil; 14] = [
+            |r| r.name = String::new(),
+            |r| r.name = "../x".into(),
+            |r| r.host = "-oProxyCommand=sh".into(),
+            |r| r.host = "me@tower".into(),
+            |r| r.host = "tower;sh".into(),
+            |r| r.host = String::new(),
+            |r| r.user = "-l".into(),
+            |r| r.user = "a b".into(),
+            |r| r.port = 0,
+            |r| r.key_file = "~/.ssh/id".into(),
+            |r| r.key_file = "/keys/%h".into(),
+            |r| r.program = "formation-local".into(),
+            |r| r.program = "/bin/sh -c true".into(),
+            |r| r.program = "/opt/../bin/$(id)".into(),
+        ];
+        for (i, spoil) in cases.iter().enumerate() {
+            let mut r = good.clone();
+            spoil(&mut r);
+            assert!(validate_reach(&r).is_err(), "case {i}");
         }
     }
 

@@ -97,6 +97,12 @@ fn run() -> Result<()> {
     if args == ["--workbench"] {
         return workbench::run();
     }
+    if args.first().is_some_and(|arg| {
+        arg.to_str()
+            .is_some_and(|a| matches!(a, "--remote-host" | "--remote-keep" | "--remote-drive"))
+    }) {
+        return workbench::remote(&args);
+    }
     if let [flag, dir] = &args[..]
         && flag == "--workbench-guard"
     {
