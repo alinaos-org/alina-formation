@@ -16,7 +16,9 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. 
 |---|---|
 | Unit tests | 162 and the smaller worker tests, and 115 for the desktop passed, 0 failed |
 | Clippy with warnings denied on both | Clean |
-| `start_ui`, with a damaged ledger, Escape, and a repair by keyboard | Passed on a debug build |
+| `start_ui`, with a damaged ledger, Escape, and a repair by keyboard | Passed on debug and packaged builds |
+| `verify_phase_two.py` on main with pull requests 25 to 28, all groups | All 127 passed |
+| 12 of those again with this change, on the packaged build | All passed |
 | Live usage | None |
 
 ## Left alone for a week · 2026-12-28
