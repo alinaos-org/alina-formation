@@ -4,6 +4,23 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Automatic model choice · 2026-12-27
+
+Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation can choose who answers and who reviews.** Give `auto` instead of a model, for a run, a split goal, a shift or queued work. It picks again for every request and records why. [How](docs/49-development-workbench.md#let-formation-choose-the-model), [ADR 092](docs/adr/092-automatic-model-choice.md).
+* **It never costs money by itself.** Without named routes it uses signed-in subscriptions only. A paid account takes part only when the owner names it in the run's policy.
+* **It asks each route which models it offers,** at most once a day and without sending a prompt. `choices` shows the lists and whom it would ask now.
+* **Another route is asked only when nothing had left this computer.** A request that left is never moved.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 172, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for the worker |
+CHECKS
+
+**Not done.** The window has no control for this yet. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
+
 ## Formation improves its own code · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 12](https://github.com/alinaos-org/alina-formation/pull/12) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.

@@ -111,8 +111,8 @@ fn named(request: &str) -> &str {
 struct Candidate {
     advisor: Advisor,
     level: Level,
-    /// List price for a request of about this size. For a subscription it
-    /// only says how heavy the model is.
+    /// List price for a request of about this size, where it is known. For a
+    /// subscription it only helps to say how heavy the model is.
     likely: Option<i64>,
     /// Micro-dollars the request could cost at most. None when included.
     most: Option<i64>,
@@ -121,6 +121,13 @@ struct Candidate {
 }
 
 impl Candidate {
+    /// How heavy it is: its family first, then its price. A client can offer a
+    /// version whose price this program does not know, and that says nothing
+    /// about how heavy it is.
+    fn weight(&self) -> (Level, i64) {
+        (self.level, self.likely.unwrap_or(i64::MAX))
+    }
+
     /// The level this project's own results support.
     fn earned(&self, request: &str) -> Level {
         let Some(s) = &self.score else {
@@ -206,7 +213,7 @@ fn best(
                     tight(c),
                     c.most.is_some(),
                     near(c),
-                    c.likely.unwrap_or(i64::MAX),
+                    c.weight(),
                     c.used.unwrap_or(0),
                 )
             })
@@ -227,7 +234,7 @@ fn best(
                 need.name()
             ),
             n => {
-                let lighter = |c: &&Candidate| fits(c) && c.likely < picked.likely;
+                let lighter = |c: &&Candidate| fits(c) && c.weight() < picked.weight();
                 if all.iter().any(|c| lighter(&c) && tight(c)) {
                     format!(
                         "Chosen from {n} that fit {}, to spare a plan that is nearly used.",
@@ -777,6 +784,30 @@ mod tests {
         let (who, why) = pick(&again, claude());
         assert!(
             who == "claude-opus-5-6" && why.contains("earlier try"),
+            "{why}"
+        );
+        // A version without a known price is still lighter than a larger family.
+        let older = [
+            "claude-opus-5-5",
+            "claude-fable-5-2",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5",
+        ]
+        .map(|m| may(Client::Claude, m))
+        .to_vec();
+        assert_eq!(meter::likely("claude-sonnet-5-5", 60_000), None);
+        let (who, why) = pick(&need("change"), older.clone());
+        assert!(
+            who == "claude-sonnet-5-5" && why.contains("lightest"),
+            "{why}"
+        );
+        let review = Need {
+            authors: vec!["Claude Code claude-sonnet-5-5".into()],
+            ..need("review")
+        };
+        let (who, why) = pick(&review, older);
+        assert!(
+            who == "claude-haiku-5-5" && why.contains("lightest"),
             "{why}"
         );
         // With nothing rated for it, the strongest there is.
