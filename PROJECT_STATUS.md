@@ -39,6 +39,9 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | `controls --runs`, with changes asked for in a private session | Passed on a debug build |
 | `revise`, `runs_ui`, `cycle`, `shift` | Passed on a debug build |
 | Live usage and API spending | None. Every reply is synthetic |
+| Merged into main as `9ae2cce` | All five GitHub checks passed |
+| Every check group but the replay evaluation, on the package built from it | 126 of 127 passed. `runner` itself still expected ledger 11. Corrected, it passes |
+| Owner's installed version | Updated to that package. Their old window from 23 December was closed at their request |
 
 **Not done.** No physical glasses or microphone took part. The words were typed into the same private session.
 
