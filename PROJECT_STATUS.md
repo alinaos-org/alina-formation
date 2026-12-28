@@ -18,8 +18,10 @@ Branch `claude/project-thread-nupt9r`, [pull request 14](https://github.com/alin
 | Check | Result |
 |---|---|
 | Clean Debian 13, Fedora 43 and Ubuntu 24.04 containers | Install, headless engine, offline example window, reinstall and removal passed |
-| Ubuntu 24.04.5 virtual machine with its own kernel | Home install explains the sandbox limit. System install loads the profile, starts the sandbox and links a Git repository in it. Removal leaves nothing |
-| NixOS virtual machine with the new module | Offline example opened. The Home Manager module evaluated |
+| Ubuntu 24.04.5 virtual machine with its own kernel | Home install explains the sandbox limit. System install loads the profile, starts the sandbox, lets the carried `unshare` run, opens the example and links a Git repository. Removal leaves nothing |
+| NixOS virtual machine with the new module | Offline example opened. The Home Manager module evaluated. Tried before the command line was merged in |
+| GitHub: engine, worker, command line, desktop, web, Nix definitions, Linux download | Passed on the merged version |
+| Existing checks this work can affect, with the merged Nix package | Passed: `source_browser`, `patch`, `workbench`, `subscriptions`, `patch_boundary`, `foundation`, `native_notices`, `isolation`, `demo_ui`, `runner`, `cli`, `start_ui`. The rest of the suite was not run here |
 
 **What the history holds** · 73 commits, 1,920 objects, every stored version of every file, with gitleaks 8.30.1 and a search for personal details.
 

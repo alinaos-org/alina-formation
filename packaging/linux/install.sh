@@ -59,7 +59,12 @@ check() {
   if ! "$root/libexec/formation/bwrap" --unshare-all --unshare-user --disable-userns --dev /dev \
     --ro-bind "$root/libexec/formation/git" /formation/git /formation/git/git version >/dev/null 2>&1; then
     echo 'This computer does not let Formation set up its sandbox. The offline example works.'
-    echo 'Working on your own projects and connecting Claude Code or Codex do not, until you allow it. See docs/51-install.md#the-sandbox.'
+    echo 'Working on your own projects and connecting Claude Code or Codex do not.'
+    if [[ $root != /usr/local/* && -e /etc/apparmor.d/abi/4.0 ]]; then
+      echo 'To allow it, remove this copy with --uninstall and install for everyone: sudo ./install.sh --system'
+    else
+      echo 'Formation needs unprivileged user namespaces. Ask whoever manages this computer to allow them.'
+    fi
   fi
   return "$ok"
 }
