@@ -24,7 +24,6 @@ Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code.
 
 The first containers could not hand out limits, and Formation refused to run anything in them, as it should. nvm, uv and pyenv folders are covered by unit tests only. A whole model-driven run on a computer without Nix has not been tried.
 
-**For the window.** The grant card in `desktop/gpui/src/runs/setup.rs` says "They can read N store paths". With `/usr` in the list it should say what the roots are. The interface work owns that file, so it was not changed here.
 ## Automatic model choice · 2026-12-27
 
 Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription.
