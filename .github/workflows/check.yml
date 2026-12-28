@@ -63,6 +63,7 @@ jobs:
         working-directory: ui
       - run: npm test
         working-directory: ui
+        env: { CHROMIUM: /usr/bin/google-chrome }
   nix:
     name: Nix package definitions
     runs-on: ubuntu-24.04
