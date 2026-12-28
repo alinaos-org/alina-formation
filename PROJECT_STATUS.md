@@ -14,7 +14,14 @@ Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code o
 * **Reading a computer's key takes one connection, not four.** SSH servers refuse whoever connects often without signing in. A few tries at `add` were enough to be shut out for 15 seconds.
 * **A model can answer on a computer that never had a Formation project.** Its library is created when a run first needs the limits kept there. Before, every request there failed before it was sent.
 
-RESULTS
+| Check | Result |
+|---|---|
+| Unit tests in the package builds | 191 for the worker, 20 for the command line and 110 for the window passed, 0 failed |
+| Clippy with warnings denied on the worker and command line, rustfmt | Clean |
+| New [`check_cli_remote.py`](scripts/check_cli_remote.py) | Passed on a packaged build, against a throwaway SSH server on the same computer. It found the two faults above |
+| `remote`, `machines_ui`, `cli`, `queue`, `choose`, `consult`, `choose_ui`, `runs_ui`, `start_ui`, `controls_runs`, `controls`, `controls_ui` | Passed on the same build, with the window's controls merged |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
 
 **Not done.** No second computer was used, and the client that answered on the other side was synthetic. The agent fix was run from the command only. The window and voice have the same line and were not tried with it.
 
