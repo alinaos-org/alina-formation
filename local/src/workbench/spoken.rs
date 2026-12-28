@@ -112,6 +112,7 @@ pub(super) fn start(
     db: &mut Connection,
     project: i64,
     goal: &str,
+    revises: Option<&str>,
     seen: &str,
     confirmed: bool,
 ) -> Result<()> {
@@ -124,7 +125,12 @@ pub(super) fn start(
             "What sessions may start here changed since it was read. Hear it again.".into(),
         );
     }
-    queue::fit(db, project, goal, &a.policy, &a.advisor, Some(&a.reviewer))?;
+    let policy = match revises {
+        Some(_) => a.policy.single(),
+        None => a.policy,
+    };
+    queue::fit(db, project, goal, &policy, &a.advisor, Some(&a.reviewer))?;
+    queue::changes(db, project, revises, &policy)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let now = now();
     tx.execute("DELETE FROM spoken WHERE at<=? OR at>?", [now - DAY, now])?;
@@ -141,15 +147,16 @@ pub(super) fn start(
     }
     tx.execute("INSERT INTO spoken VALUES(?1,?2)", params![project, now])?;
     tx.execute(
-        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,cleared)
-         VALUES(?1,?2,?3,?4,?5,?6,?6,1)",
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,cleared,revises)
+         VALUES(?1,?2,?3,?4,?5,?6,?6,1,?7)",
         params![
             project,
             goal,
-            serde_json::to_string(&a.policy)?,
+            serde_json::to_string(&policy)?,
             serde_json::to_string(&a.advisor)?,
             serde_json::to_string(&a.reviewer)?,
             now,
+            revises,
         ],
     )?;
     queue::lift(&tx)?;

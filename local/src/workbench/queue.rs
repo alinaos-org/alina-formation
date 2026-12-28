@@ -240,11 +240,13 @@ struct Job {
     run: Option<String>,
     /// The other computer that does it.
     machine: Option<i64>,
+    /// The finished run it changes.
+    revises: Option<String>,
 }
 
 fn job(db: &Connection, id: i64) -> Result<Job> {
-    let (project, goal, policy, advisor, reviewer, run, machine) = db.query_row(
-        "SELECT project,goal,policy,advisor,reviewer,run,machine FROM queue WHERE id=?",
+    let (project, goal, policy, advisor, reviewer, run, machine, revises) = db.query_row(
+        "SELECT project,goal,policy,advisor,reviewer,run,machine,revises FROM queue WHERE id=?",
         [id],
         |r| {
             Ok((
@@ -255,11 +257,13 @@ fn job(db: &Connection, id: i64) -> Result<Job> {
                 r.get::<_, Option<String>>(4)?,
                 r.get(5)?,
                 r.get(6)?,
+                r.get(7)?,
             ))
         },
     )?;
     Ok(Job {
         machine,
+        revises,
         id,
         project,
         goal,
@@ -349,6 +353,7 @@ fn faded(db: &Connection, id: i64) -> Result<QueueItem> {
             model: String::new(),
         },
         reviewer: None,
+        revises: None,
         state: QueueState::Failed,
         run: None,
         outcome: None,
@@ -393,6 +398,7 @@ pub(super) fn list(db: &Connection) -> Result<View> {
                 policy: job.policy,
                 advisor: job.advisor,
                 reviewer: job.reviewer,
+                revises: job.revises,
                 state: QueueState::parse(&state).ok_or("Unknown queue state.")?,
                 run: job.run,
                 outcome: run_state.as_deref().and_then(RunState::parse),
@@ -473,6 +479,39 @@ pub(super) fn fit(
     cycle::granting(policy, &checks)
 }
 
+/// Whether the finished run this would change is there to be changed.
+pub(super) fn changes(
+    db: &Connection,
+    project: i64,
+    revises: Option<&str>,
+    policy: &Policy,
+) -> Result<()> {
+    let Some(run) = revises else { return Ok(()) };
+    if cycle::revisable(db, run, Some(policy))? != project {
+        return Err("That finished result belongs to another project.".into());
+    }
+    Ok(())
+}
+
+/// Make the private run an entry stands for. Nobody is asked yet.
+fn open(db: &mut Connection, job: &Job) -> Result<String> {
+    let policy = job.policy.clone();
+    match &job.revises {
+        Some(earlier) => {
+            let known: bool = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM runs WHERE id=?)",
+                [earlier],
+                |r| r.get(0),
+            )?;
+            if !known {
+                return Err("The finished result this changes was removed.".into());
+            }
+            cycle::reopen(db, earlier, &job.goal, Some(policy), None)
+        }
+        None => cycle::open(db, job.project, &job.goal, policy, None),
+    }
+}
+
 pub(super) fn full(db: &Connection) -> Result<bool> {
     let queued: i64 = db.query_row(
         "SELECT count(*) FROM queue WHERE state IN ('queued','running')",
@@ -486,25 +525,28 @@ pub(super) fn add(
     db: &mut Connection,
     project: i64,
     goal: &str,
+    revises: Option<&str>,
     policy: &Policy,
     advisor: &Advisor,
     reviewer: Option<&Advisor>,
 ) -> Result<View> {
     fit(db, project, goal, policy, advisor, reviewer)?;
+    changes(db, project, revises, policy)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     if full(&tx)? {
         return Err(format!("The queue holds {MAX_QUEUED} runs. Remove one first.").into());
     }
     tx.execute(
-        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed)
-         VALUES(?1,?2,?3,?4,?5,?6,?6)",
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,revises)
+         VALUES(?1,?2,?3,?4,?5,?6,?6,?7)",
         params![
             project,
             goal,
             serde_json::to_string(policy)?,
             serde_json::to_string(advisor)?,
             reviewer.map(serde_json::to_string).transpose()?,
-            now()
+            now(),
+            revises,
         ],
     )?;
     tx.commit()?;
@@ -671,7 +713,7 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
             Some(run) => run.clone(),
             None => {
                 remote::known(&db, machine)?;
-                let run = cycle::open(&mut db, job.project, &job.goal, job.policy.clone(), None)?;
+                let run = open(&mut db, job)?;
                 // Written down at once, so a lost worker cannot open another.
                 db.execute("UPDATE queue SET run=? WHERE id=?", params![run, job.id])?;
                 run
@@ -693,19 +735,13 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
     }
     let view = match &job.run {
         None => {
-            let view = cycle::begin(
-                &mut db,
-                job.project,
-                &job.goal,
-                job.policy.clone(),
-                None,
-                emit,
-            )?;
+            let run = open(&mut db, job)?;
+            let view = cycle::start(&mut db, &run, emit)?;
             // Written before anything is asked, so an entry that names no run
             // has sent nothing.
             db.execute(
                 "UPDATE queue SET run=?1 WHERE id=?2 AND run IS NULL",
-                params![view.id, job.id],
+                params![run, job.id],
             )?;
             view
         }

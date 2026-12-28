@@ -104,6 +104,9 @@ fn recognize(text: String) -> Answer<Intent> {
                     page: s.parse().or_else(|_| number(s).map(u16::from))?,
                 });
             }
+            if lower.starts_with(CHANGES) {
+                return changes(&line[CHANGES.len()..]);
+            }
             // ASCII prefix lengths are unchanged by to_ascii_lowercase. Preserve
             // capitalization, numbers and punctuation in the owner's exact value.
             for prefix in [
@@ -149,6 +152,34 @@ fn recognize(text: String) -> Answer<Intent> {
         }
     };
     Ok(question)
+}
+
+const CHANGES: &str = "ask for changes";
+
+/// "ask for changes to result 2: WHAT", or without a number for the latest
+/// run. Whoever writes the words down may put a comma or a colon in them.
+fn changes(said: &str) -> Answer<Intent> {
+    let pause = |s: &str| s.starts_with([' ', ',', ':']);
+    let bare = |s: &str| s.trim_start_matches([' ', ',', ':']).trim_end().to_owned();
+    if !pause(said) {
+        return Err(Reason::Ambiguous);
+    }
+    let rest = bare(said);
+    const RESULT: &str = "to result ";
+    let (note, result) = if rest.to_ascii_lowercase().starts_with(RESULT) {
+        let rest = &rest[RESULT.len()..];
+        let end = rest.find([' ', ',', ':']).ok_or(Reason::Incomplete)?;
+        (
+            bare(&rest[end..]),
+            Some(number(&rest[..end].to_ascii_lowercase())?),
+        )
+    } else {
+        (rest, None)
+    };
+    if note.is_empty() {
+        return Err(Reason::Incomplete);
+    }
+    Ok(Intent::AskChanges { note, result })
 }
 
 pub(super) fn safe(value: &str, limit: usize) -> Answer<()> {
@@ -199,6 +230,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | ApproveParts
         | RepeatNow
         | StartWork { .. }
+        | AskChanges { .. }
             if access != Access::Projects =>
         {
             return Err(Reason::Denied);
@@ -209,6 +241,10 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
     match &action {
         Create { name } | Open { name } | Rename { name } => safe(name, 80)?,
         GoalNamed { name } | ChooseNamed { name } | StartWork { goal: name } => safe(name, 420)?,
+        AskChanges {
+            result: Some(0), ..
+        } => return Err(Reason::Missing),
+        AskChanges { note, .. } => safe(note, 420)?,
         Projects { page: 0 }
         | Goals { page: 0 }
         | Results { page: 0 }

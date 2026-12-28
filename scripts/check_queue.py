@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 import check_cycle as cyc
+import check_revise as revise
 from check_cycle import GOAL, GOOD, ROOT, TRIPLE, ask, change, exchange, git, refuse, start, wait_for
 from check_live import CLIENT
 
@@ -294,6 +295,55 @@ def test(home):
     for entry in queue()["items"]:
         ask(env, action="dequeue", item=entry["id"])
     ask(env, action="set_queue", previous=queue()["policy"]["revision"], paused=False, slots=1)
+
+    # ---- Changes to a finished result wait their turn like a new goal does.
+    done = next(r["id"] for r in ask(env, action="runs", project=one)["runs"] if r["state"] == "verified")
+    ask_for = dict(goal=revise.NOTE, revises=done)
+    add(one, "one piece", **ask_for, policy={"consults": 6, "parts": 2})
+    add(two, "another project", **ask_for)
+    add(one, "no longer exists", goal=revise.NOTE, revises="0" * 32)
+    before = sent()
+    answers = {
+        "criteria": revise.needs(cyc.write("tests/test_strict.py", revise.STRICT_TEST)),
+        "change": change(revise.STRICT, "Refuse fractions"),
+    }
+
+    def answering(kinds):
+        for name in ("codex", "claude"):
+            for kind, answer in kinds.items():
+                (profile / name / f"answer-{kind}").write_text(json.dumps(answer))
+
+    answering(answers)
+    later = max(i["id"] for i in add(one, **ask_for)["items"])
+    assert item(later)["revises"] == done and "run" not in item(later) and sent() == before, item(later)
+    drained(work())
+    entry = item(later)
+    assert entry["outcome"] == "verified" and sent() == before + 3, entry
+    view = ask(env, action="run", run=entry["run"])
+    assert view["revises"]["run"] == done and view["goal"] == revise.NOTE, view
+    assert ask(env, action="run", run=done)["state"] == "verified"
+    # One whose worker is lost goes on in the run it opened.
+    hold.touch()
+    lost = max(i["id"] for i in add(one, **ask_for)["items"])
+    before = sent()
+    worker = work()
+    wait_for(lambda: sent() == before + 1 and "run" in item(lost), "the change to be asked for")
+    opened = item(lost)["run"]
+    worker.send_signal(signal.SIGKILL)
+    worker.wait()
+    ask(env, action="queue")
+    attend()
+    assert item(lost)["run"] == opened and sent() == before + 1, (item(lost), sent() - before)
+    hold.unlink()
+    # One whose finished result was removed says so and asks nobody.
+    gone = max(i["id"] for i in add(one, goal=revise.NOTE, revises=entry["run"])["items"])
+    ask(env, action="discard", run=entry["run"], confirmed=True)
+    drained(work())
+    assert item(gone)["state"] == "failed" and "was removed" in item(gone)["note"], item(gone)
+    assert "run" not in item(gone) and sent() == before + 1
+    answering(ANSWERS)
+    for entry in queue()["items"]:
+        ask(env, action="dequeue", item=entry["id"])
 
     # ---- Work that repeats joins the queue when it is due, and only then.
     def repeat(ok=None, **more):

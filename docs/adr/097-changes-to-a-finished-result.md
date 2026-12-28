@@ -29,7 +29,8 @@ A finished run could be accepted or removed. Someone who read the change and tho
 * The two runs each keep a private copy, so both count toward the limit of open copies for a project.
 * The first checks run again on the finished result, which takes as long as they did.
 * If the project has moved on, the new run still starts at the older commit, and says so when it ends.
-* A change to a finished result cannot be queued, and a private voice or glasses session cannot ask for one yet. The headless request and `formation revise` work without a display.
+* A queued change names the finished run, and the new run is made when its turn comes. That is one nullable column, so the workbench ledger is version 12 and an older Formation refuses to open it. Making the run at once needed no column, but it would hold a private copy for as long as it waits.
+* A private voice or glasses session asks for a change through the queue, with the models, limits and daily count its owner set for new goals. The card names the finished result, and the confirmation is void if that result is no longer there.
 
 **Reversal trigger.** Reconsider the fresh run if owners often chain more than a few changes and the repeated requests become too large to send.
 

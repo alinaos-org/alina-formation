@@ -733,3 +733,36 @@ fn a_refused_change_keeps_the_words_and_the_finished_run(cx: &mut TestAppContext
     desk.keys("ctrl-k");
     desk.with(|panel, _, cx| assert_eq!(panel.note.read(cx).value(), ""));
 }
+
+#[gpui::test]
+fn changes_to_a_finished_result_can_wait_in_the_queue(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let mut done = run(A, wb::RunState::Verified);
+    done.policy.parts = 3;
+    done.policy.consults = 60;
+    desk.open(done);
+    desk.keys("ctrl-k");
+    desk.with(|panel, _, cx| {
+        panel
+            .note
+            .update(cx, |e, cx| e.set("Name the function", cx))
+    });
+    desk.keys("ctrl-shift-enter");
+    let sent = desk.take(|a| matches!(a, wb::Action::Enqueue { .. }));
+    let wb::Action::Enqueue {
+        goal,
+        policy,
+        revises,
+        ..
+    } = &sent.action
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        (goal.as_str(), revises.as_deref()),
+        ("Name the function", Some(A))
+    );
+    // It is one piece, with no more requests than one piece gets.
+    assert_eq!(policy.parts, 0);
+    assert_eq!(policy.consults, wb::Policy::default().consults);
+}

@@ -122,11 +122,19 @@ When a result is good but not quite what you want, press **Ctrl+K** on its page,
 
 ![Asking for changes on the page of a verified run](previews/native-runs-revise.png)
 
-You can do this again to the new result. It works on goals in parts and on shifts, as one piece. It cannot be queued yet, and a voice or glasses session cannot start it yet. [ADR 097](adr/097-changes-to-a-finished-result.md) has the reasons.
+You can do this again to the new result. It works on goals in parts and on shifts, as one piece.
+
+**Later.** Press **Ctrl+Shift+Enter** in place of **Ctrl+Enter**, or use `--queue`, and it waits in the [queue](#queue-runs-across-projects) with the models chosen now. If the finished result is removed before its turn, the entry says so and asks nobody.
+
+**By voice or glasses.** In a private session say `Ask for changes`, then what should be different. That is for the latest run. For another one, say `Results` first and then `Ask for changes to result two`, and the change. You hear the change, the result it starts from, the models and the limits, and it starts only after you confirm. It needs the same permission as [a new goal](#start-a-new-goal-from-a-private-session) and counts as one of the day's goals.
+
+[ADR 097](adr/097-changes-to-a-finished-result.md) has the reasons.
 
 ```json
 {"v": 1, "action": {"action": "revise", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "note": "Name the wrong value in the error"}}
 ```
+
+In `enqueue`, name the finished run in `revises` and put the change in `goal`.
 
 ### Checks that must always pass
 

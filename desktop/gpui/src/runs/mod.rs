@@ -52,6 +52,8 @@ enum Then {
     Hush,
     /// The described improvement was added.
     Add,
+    /// Changes to the open run were added.
+    Change,
     /// A pause ended, so the queue can start.
     Start,
     /// A read after a refusal. The open run's sentence does not replace it.
@@ -409,6 +411,8 @@ enum Tap {
     /// Write what to change about a finished result, or close that again.
     Revise,
     ConfirmRevise,
+    /// Let the changes wait in the queue.
+    QueueRevise,
     CopyMerge,
     Read,
     Linking,
@@ -1159,6 +1163,7 @@ impl Panel {
                 | Tap::ConfirmConsult
                 | Tap::ConfirmLeave
                 | Tap::ConfirmRevise
+                | Tap::QueueRevise
                 | Tap::StartParts
                 | Tap::EndParts,
                 Some(_),
@@ -1382,6 +1387,27 @@ impl Panel {
                     }
                 }
             }
+            (Tap::QueueRevise, Some(run), Some(Offer { revise: true, .. })) if self.revising => {
+                let goal = self.note.read(cx).value().trim().to_owned();
+                let Some(open) = self.run.as_ref() else {
+                    return;
+                };
+                if !wb::valid_goal(&goal) {
+                    self.status = "Say what should be different in a sentence or two first.".into();
+                    return;
+                }
+                self.ask_for(
+                    wb::Action::Enqueue {
+                        project: open.project,
+                        goal,
+                        policy: open.policy.single(),
+                        advisor: self.setup.team.answers(),
+                        reviewer: self.setup.team.reviews(),
+                        revises: Some(run),
+                    },
+                    Then::Change,
+                );
+            }
             (Tap::CopyMerge, Some(_), _) => {
                 if let Some(there) = self.run.as_ref().and_then(|r| r.delivered.as_ref()) {
                     cx.write_to_clipboard(ClipboardItem::new_string(format!(
@@ -1599,6 +1625,7 @@ impl Panel {
                 "t" if self.run.as_ref().is_some_and(|r| r.away.is_some()) => Tap::Follow,
                 "t" => Tap::Send,
                 "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
+                "enter" if self.revising && k.modifiers.shift => Tap::QueueRevise,
                 "enter" if self.revising => Tap::ConfirmRevise,
                 "." if self.trying() => Tap::StopTrying,
                 "." if self.run.is_none() => Tap::StopQueue,

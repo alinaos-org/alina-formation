@@ -443,38 +443,112 @@ fn one(action: bench::Action) -> Answer<Vec<u8>> {
     Ok(line)
 }
 
-/// A new goal with everything its owner allowed for it ahead of time. Without
-/// that, the card says what is missing and nothing can be confirmed.
-pub(super) fn work(project: i64, goal: &str) -> Answer<(Card, Option<String>)> {
-    let found = workbench::allowed(project).available()?;
-    let ready = found.as_ref().filter(|(a, ..)| a.used < a.daily);
-    let binding = ready.map(|(_, name, paused)| format!("{name} {paused}"));
-    let known = found.as_ref().map(|(a, _, paused)| (a, *paused));
-    Ok((prepare::work(goal, known), binding))
+/// A new goal, or changes to a finished result, as its owner said it.
+pub(super) struct Work {
+    goal: String,
+    changes: Option<Changes>,
 }
 
-/// Start exactly the goal that was read out, as it was allowed then.
-pub(super) fn work_now(
-    project: i64,
-    goal: String,
-    seen: &str,
-    live: impl Fn() -> Answer<()>,
-) -> Answer<Reply> {
-    let (allowed, name, paused) = workbench::allowed(project)
-        .available()?
-        .ok_or(Reason::Stale)?;
-    if allowed.used >= allowed.daily || format!("{name} {paused}") != seen {
-        return Err(Reason::Stale);
+struct Changes {
+    /// Which finished change, when the words named one.
+    number: Option<u8>,
+    /// The one its owner was shown.
+    run: Option<String>,
+}
+
+/// A verified change that further changes can start from.
+fn changeable(run: &RunView) -> bool {
+    run.state == RunState::Verified && run.away.is_none()
+}
+
+/// What a confirmation of new work is bound to.
+fn arranged(name: &str, paused: bool, run: Option<&str>) -> String {
+    format!("{name} {paused} {}", run.unwrap_or_default())
+}
+
+impl Work {
+    pub fn new(goal: String) -> Self {
+        Self {
+            goal,
+            changes: None,
+        }
     }
-    let line = one(bench::Action::Spoken {
-        project,
-        goal,
-        seen: name,
-        confirmed: true,
-    })?;
-    live()?;
-    send(&line)?;
-    Ok(Reply::WorkRequested)
+
+    pub fn changing(note: String, number: Option<u8>) -> Self {
+        Self {
+            goal: note,
+            changes: Some(Changes { number, run: None }),
+        }
+    }
+
+    /// The work and everything it may use, read out before it starts. A
+    /// project whose owner did not allow this gets a card that says so.
+    /// `None` when there is no run to change.
+    pub fn present(
+        &mut self,
+        project: i64,
+        listed: &mut Listed,
+    ) -> Answer<Option<(Card, Option<String>)>> {
+        let mut earlier = None;
+        if let Some(changes) = &mut self.changes {
+            let id = match changes.number {
+                Some(n) => Some(listed.at(project, n)?.0),
+                None => None,
+            };
+            let Some(found) = workbench::glance(project, id).available()? else {
+                // One from the list was discarded after it was read.
+                return if id.is_some() {
+                    Err(Reason::Missing)
+                } else {
+                    Ok(None)
+                };
+            };
+            if !changeable(&found.run) {
+                return Err(Reason::Unchanged);
+            }
+            changes.run = Some(found.run.id.clone());
+            earlier = Some(found.run);
+        }
+        let found = workbench::allowed(project).available()?;
+        let ready = found.as_ref().filter(|(a, ..)| a.used < a.daily);
+        let run = earlier.as_ref().map(|r| r.id.as_str());
+        let binding = ready.map(|(_, name, paused)| arranged(name, *paused, run));
+        let known = found.as_ref().map(|(a, _, paused)| (a, *paused));
+        let card = prepare::work(&self.goal, earlier.as_ref(), known);
+        for part in &card.fields {
+            plain(&part.text, 420, false)?;
+        }
+        Ok(Some((card, binding)))
+    }
+
+    /// Start exactly the work that was read out, as it was allowed then.
+    pub fn confirm(self, project: i64, seen: &str, live: impl Fn() -> Answer<()>) -> Answer<Reply> {
+        let (allowed, name, paused) = workbench::allowed(project)
+            .available()?
+            .ok_or(Reason::Stale)?;
+        let revises = match self.changes {
+            Some(changes) => {
+                let run = changes.run.ok_or(Reason::Stale)?;
+                let now = workbench::glance(project, Some(&run)).available()?;
+                now.filter(|g| changeable(&g.run)).ok_or(Reason::Stale)?;
+                Some(run)
+            }
+            None => None,
+        };
+        if allowed.used >= allowed.daily || arranged(&name, paused, revises.as_deref()) != seen {
+            return Err(Reason::Stale);
+        }
+        let line = one(bench::Action::Spoken {
+            project,
+            goal: self.goal,
+            seen: name,
+            confirmed: true,
+            revises,
+        })?;
+        live()?;
+        send(&line)?;
+        Ok(Reply::WorkRequested)
+    }
 }
 
 #[cfg(test)]

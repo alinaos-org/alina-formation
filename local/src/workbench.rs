@@ -211,6 +211,11 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE checks ADD COLUMN placed TEXT NOT NULL DEFAULT '';
     ALTER TABLE queue ADD COLUMN machine INTEGER REFERENCES machines(id);
     PRAGMA user_version=11;",
+    // The finished run a queued entry asks to change. It may be removed
+    // before the entry starts, and the entry then says so.
+    "
+    ALTER TABLE queue ADD COLUMN revises TEXT;
+    PRAGMA user_version=12;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -1255,12 +1260,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             policy,
             advisor,
             reviewer,
+            revises,
         } => {
             project_name(project)?;
             queue::add(
                 &mut db,
                 project,
                 &goal,
+                revises.as_deref(),
                 &policy,
                 &advisor,
                 reviewer.as_ref(),
@@ -1307,8 +1314,10 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             goal,
             seen,
             confirmed,
+            revises,
         } => {
-            spoken::start(&mut db, project, goal.trim(), &seen, confirmed)?;
+            let revises = revises.as_deref();
+            spoken::start(&mut db, project, goal.trim(), revises, &seen, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
         Action::RepeatNow { repeat, confirmed } => {

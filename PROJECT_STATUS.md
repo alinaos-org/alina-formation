@@ -4,6 +4,26 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Ask for changes by voice, by glasses or later · 2026-12-28
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A private session can ask for changes to a finished result.** Say `Ask for changes`, or `Ask for changes to result two`, and what should be different. The session reads back the change, the result, the models and the limits, and starts only after a confirmation. It uses the permission and the daily count of [new goals](docs/49-development-workbench.md#start-a-new-goal-from-a-private-session).
+* **Such a change can wait in the queue.** Ctrl Shift Enter in the window, `formation revise --queue`, or `revises` in `enqueue`.
+* **The workbench ledger is now version 12.** An older Formation refuses to open it.
+
+| Check | Result |
+|---|---|
+| Unit tests: worker, command, desktop | All passed, 118 for the desktop with one new |
+| Clippy with warnings denied on all three | Clean |
+| `queue`, with a change that waits, one whose worker is lost and one whose result was removed | Passed on a debug build |
+| `controls --runs`, with changes asked for in a private session | Passed on a debug build |
+| `revise`, `runs_ui` | Passed on a debug build |
+| `cycle` | Not run yet. It still expects ledger version 11 |
+| Live usage and API spending | None. Every reply is synthetic |
+
+**Not done.** No physical glasses or microphone took part. The words were typed into the same private session.
+
 ## Ask for changes to a finished result · 2026-12-28
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -24,9 +44,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | Every check group but the replay evaluation, on the package built from `c519687` | 127 of 127 passed |
 | Owner's installed version | Updated to that package |
 
-**Not done.** A change to a finished result cannot be queued, and a private voice or glasses session cannot ask for one. One small project does not show how often such a change succeeds.
-
-**Next.** Say it in a voice or glasses session.
+**Not done.** One small project does not show how often such a change succeeds.
 
 ## Formation's health on Home · 2026-12-28
 
