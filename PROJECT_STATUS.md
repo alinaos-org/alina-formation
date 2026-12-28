@@ -18,7 +18,7 @@ Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.co
 | Rust tests | Desktop 78, 0 failed. The worker did not change |
 | Clippy with warnings denied, rustfmt | Clean for the desktop |
 | Putting back each of the seven faults in the run window | At least one window test failed each time |
-| `verify_phase_two.py`, every group, on the final package | @@FULL@@ |
+| `verify_phase_two.py`, every group, on the final package | 119 passed. Six of them failed at first. One counts licences and needed its count corrected. Five ran while other work had this computer at up to six times its load, and passed unchanged once it was quiet |
 | Live usage | Sonnet 5.6: 27 requests, 2,412,077 input, 39,150 cached and 105,826 output tokens. Haiku 5.5: 8 requests, 111,296, 18,024 and 19,415. Included in the subscription, with usage credits off. No API call was made |
 
 **Not done.** Only the run window has tests of this kind. Develop, Controls and the other pages do not. A model may still write a test that proves little, and nothing flags it.
