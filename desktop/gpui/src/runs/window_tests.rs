@@ -419,6 +419,7 @@ fn a_finished_run_shows_its_change_unasked(cx: &mut TestAppContext) {
     desk.open(run(B, wb::RunState::Working));
     assert_eq!(files(&mut desk), (0, false));
     assert!(desk.with(|panel, _, _| panel.turned.is_empty() && panel.bundle.is_none()));
+}
 
 fn chooses(action: &wb::Action) -> bool {
     matches!(action, wb::Action::Choices { .. })
