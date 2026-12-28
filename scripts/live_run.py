@@ -110,6 +110,42 @@ def session(worker, env, words, answer):
         return {"title": card.title, "fields": dict(card.fields), "note": card.note, "answer": answer}
 
 
+def choice(formation, run, options):
+    """Show whoever judges the finished shift its whole patch, and wait for the
+    numbers to leave out, one JSON list for each try. An empty one ends it."""
+    out, answer = Path(options.out).resolve(), Path(options.choose).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    tries = []
+    end = time.monotonic() + 3600
+    while time.monotonic() < end:
+        view = formation.ask(action="run", run=run)
+        (out / "finished.json").write_text(json.dumps(view, indent=2) + "\n")
+        (out / "finished.patch").write_text(formation.ask(action="evidence", run=run)["bundle"]["patch"])
+        for part in view["parts"]:
+            if part["done"]:
+                patch = formation.ask(action="evidence", run=part["run"])["bundle"]["patch"]
+                (out / f"finished-{part['run'][:8]}.patch").write_text(patch)
+        print(f"  waiting for the numbers to leave out in {answer}", flush=True)
+        while not answer.exists() and time.monotonic() < end:
+            time.sleep(1)
+        if not answer.exists():
+            break
+        numbers = json.loads(answer.read_text())
+        answer.unlink()
+        if not numbers:
+            break
+        before = time.monotonic()
+        code, events = formation.send({"action": "leave_out", "run": run, "numbers": numbers, "confirmed": True}, check=False)
+        now = formation.ask(action="run", run=run)
+        said = events[-1].get("message") if code else events[-1].get("say", "")
+        done = [i for i, p in enumerate(now["parts"], 1) if p["done"]]
+        tries.append(
+            {"numbers": numbers, "left_out": not code, "said": said, "stand": done, "state": now["state"], "seconds": round(time.monotonic() - before)}
+        )
+        print(f"  {json.dumps(tries[-1])}", flush=True)
+    return tries
+
+
 def live(home, options):
     started = time.monotonic()
     env = {
@@ -255,6 +291,9 @@ def live(home, options):
             ended = "The client gave no usable reply."
             break
 
+    chosen = None
+    if options.choose and view["state"] == "verified" and sum(p["done"] for p in view["parts"]) > 1:
+        chosen = choice(formation, run, options)
     bundle = formation.ask(action="evidence", run=run)["bundle"]
     view = formation.ask(action="run", run=run)
     unchanged = state(clone) == before
@@ -304,6 +343,7 @@ def live(home, options):
         "clients_paused_by_a_warning": blocked,
         "parts_approved_by_this_script": approved,
         **({"private_session": said} if said else {}),
+        **({"owner_left_out": chosen} if chosen is not None else {}),
         "parts": parts,
         "exchanges": bundle["exchanges"],
         "authors": bundle["authors"],
@@ -365,6 +405,7 @@ if __name__ == "__main__":
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--parts", type=int, default=0, help="let a model split the goal into at most this many parts")
     parser.add_argument("--shift", type=int, default=0, help="let Formation find the work itself, up to this many improvements")
+    parser.add_argument("--choose", help="after a shift, wait up to an hour for this file to hold the improvements to leave out")
     parser.add_argument("--spoken", action="store_true", help="begin and deliver it from a private glasses session")
     parser.add_argument("--minutes", type=int, default=0, help="start nothing new in a shift after this long")
     parser.add_argument("--allow", action="append", default=[])

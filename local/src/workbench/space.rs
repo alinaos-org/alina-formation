@@ -6,6 +6,7 @@ use super::{
     gitbox::{COPY, Call, SOURCE},
     now,
     runner::wipe,
+    weave,
 };
 use crate::{Result, Store, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
@@ -180,7 +181,7 @@ pub(super) fn unlock(root: &Path) {
 /// later change. The caller holds this copy's own lock, and Git here ends with
 /// the worker that started it, so nothing else can be using one of these.
 fn unstick(dir: &Path) {
-    for folder in ["git", "git/refs", "git/refs/heads"] {
+    for folder in ["git", "git/refs", "git/refs/formation", "git/refs/heads"] {
         for entry in fs::read_dir(dir.join(folder))
             .into_iter()
             .flatten()
@@ -553,18 +554,54 @@ pub(super) fn resolve(db: &Connection, id: &str, edits: &[Edit]) -> Result<Vec<E
         .collect()
 }
 
-pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(Space, Mark)> {
-    validate_change(change)?;
-    let whole = Change {
-        edits: if change.parent == load(db, id)?.head {
-            resolve(db, id, &change.edits)?
-        } else {
-            return Err(STALE.into());
-        },
+/// A form feed or a mark that turns text direction, which real files hold.
+fn held(c: char) -> bool {
+    matches!(c, '\u{c}' | '\u{61c}' | '\u{200e}' | '\u{200f}')
+        || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// The change with what `resolve` makes of its edits. What it asks to write is
+/// checked first. The size limits then hold for what it comes to, but what a
+/// file already held is not refused as the change's own.
+pub(super) fn whole(
+    change: &Change,
+    resolve: impl FnOnce(&[Edit]) -> Result<Vec<Edit>>,
+) -> Result<Change> {
+    validate_change(change).map_err(|e| Unfit(e.to_string()))?;
+    let made = Change {
+        edits: resolve(&change.edits)?,
         ..change.clone()
     };
-    let change = &whole;
-    validate_change(change)?;
+    // Replacements can grow a file or the change past its limit.
+    let mut measured = made.clone();
+    for edit in &mut measured.edits {
+        if let Edit::Write { text, .. } = edit {
+            // As many bytes as before, so the limits still count them all.
+            let mut plain = String::with_capacity(text.len());
+            for c in text.chars() {
+                if held(c) {
+                    plain.extend(std::iter::repeat_n('?', c.len_utf8()));
+                } else {
+                    plain.push(c);
+                }
+            }
+            *text = plain;
+        }
+    }
+    validate_change(&measured).map_err(|e| Unfit(e.to_string()))?;
+    Ok(made)
+}
+
+pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(Space, Mark)> {
+    // The record names the change as it was asked for.
+    let asked = change;
+    let made = whole(asked, |edits| {
+        if asked.parent != load(db, id)?.head {
+            return Err(STALE.into());
+        }
+        resolve(db, id, edits)
+    })?;
+    let change = &made;
     let dir = dir(id)?;
     let _writer = lock(&dir)?;
     let space = load(db, id)?;
@@ -616,7 +653,7 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
     }
     // The ledger moves first. A crash before the tree is updated is repaired
     // by the restore that begins the next operation.
-    let digest = snapshot::hash(&serde_json::to_vec(change)?);
+    let digest = snapshot::hash(&serde_json::to_vec(asked)?);
     let mark = advance(
         db,
         &space,
@@ -758,9 +795,122 @@ pub(super) struct Step {
     pub keep: bool,
 }
 
+/// Make one step again on top of another checkpoint. `None` when both change
+/// the same lines.
+fn again(dir: &Path, step: &Step, on: &str) -> Result<Option<String>> {
+    let base = format!("--merge-base={}", step.from);
+    let args = [
+        "merge-tree",
+        "--write-tree",
+        "--no-messages",
+        "-z",
+        &base,
+        on,
+        &step.to,
+    ];
+    let (clean, out) = Call::new(&args)
+        .space(dir)
+        .env(COPY)
+        .limit(1024 * 1024)
+        .status()?;
+    let mut fields = out.split(|c| *c == 0).filter(|f| !f.is_empty());
+    let tree = commit(std::str::from_utf8(fields.next().unwrap_or_default())?.trim())?;
+    let mut import = format!(
+        "commit refs/formation/next\ncommitter Formation <formation@localhost> {} +0000\ndata {}\n{}\nfrom {on}\nM 040000 {tree} \"\"\n",
+        now(),
+        step.summary.len(),
+        step.summary
+    )
+    .into_bytes();
+    if !clean {
+        // Git names the old, our and their side of each file it could not join.
+        let mut files: Vec<(&str, Vec<[&str; 3]>)> = vec![];
+        for field in fields {
+            let text = std::str::from_utf8(field)?;
+            let (meta, path) = text.split_once('\t').ok_or("Unsupported Git listing.")?;
+            let side: Vec<_> = meta.split(' ').collect();
+            let [mode, blob, stage] = side[..] else {
+                return Err("Unsupported Git listing.".into());
+            };
+            match files.last_mut().filter(|(p, _)| *p == path) {
+                Some((_, sides)) => sides.push([mode, blob, stage]),
+                None => files.push((path, vec![[mode, blob, stage]])),
+            }
+        }
+        if files.is_empty() {
+            return Ok(None);
+        }
+        for (path, sides) in files {
+            let [
+                [mode, old, "1"],
+                [ours_mode, ours, "2"],
+                [theirs_mode, theirs, "3"],
+            ] = sides[..]
+            else {
+                return Ok(None);
+            };
+            if mode != ours_mode || mode != theirs_mode || !matches!(mode, "100644" | "100755") {
+                return Ok(None);
+            }
+            let Some(text) = woven(dir, old, ours, theirs)? else {
+                return Ok(None);
+            };
+            import.extend(format!("M {mode} inline {path}\ndata {}\n{text}\n", text.len()).bytes());
+        }
+    }
+    import.extend(b"done\n");
+    Call::new(&["fast-import", "--quiet", "--force", "--done"])
+        .space(dir)
+        .env(COPY)
+        .input(&import)
+        .seconds(120)
+        .run()?;
+    let next = Call::new(&["rev-parse", "refs/formation/next^{commit}"])
+        .space(dir)
+        .env(COPY)
+        .line()?;
+    Ok(Some(commit(&next)?))
+}
+
+/// One file with both changes, line by line.
+fn woven(dir: &Path, old: &str, ours: &str, theirs: &str) -> Result<Option<String>> {
+    let text = |blob: &str| -> Result<Option<Vec<String>>> {
+        let bytes = Call::new(&["cat-file", "blob", blob])
+            .space(dir)
+            .env(COPY)
+            .limit(2 * 1024 * 1024)
+            .run()?;
+        Ok(String::from_utf8(bytes).ok().map(|t| weave::lines(&t)))
+    };
+    let (Some(base), Some(mine), Some(other)) = (text(old)?, text(ours)?, text(theirs)?) else {
+        return Ok(None);
+    };
+    let change = |blob: &str, new: &[String]| -> Result<Option<Vec<weave::Hunk>>> {
+        let args = [
+            "diff",
+            "-U0",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-textconv",
+            old,
+            blob,
+        ];
+        let out = Call::new(&args)
+            .space(dir)
+            .env(COPY)
+            .limit(8 * 1024 * 1024)
+            .run()?;
+        Ok(weave::hunks(&String::from_utf8_lossy(&out), new))
+    };
+    let (Some(mine), Some(other)) = (change(ours, &mine)?, change(theirs, &other)?) else {
+        return Ok(None);
+    };
+    Ok(weave::weave(&base, &mine, &other))
+}
+
 /// Make the kept steps again without the others, each on top of the last, and
-/// move the copy there. Git merges them the usual way. If two of them cannot
-/// be separated, nothing moves. Returns the new checkpoint of each kept step.
+/// move the copy there. If two of them change the same lines, nothing moves.
+/// Returns the new checkpoint of each kept step.
 pub(super) fn without(db: &mut Connection, id: &str, steps: &[Step]) -> Result<Vec<String>> {
     let dir = dir(id)?;
     let _writer = lock(&dir)?;
@@ -781,34 +931,17 @@ pub(super) fn without(db: &mut Connection, id: &str, steps: &[Step]) -> Result<V
             made.push((at.clone(), step.summary.clone()));
             continue;
         }
-        let base = format!("--merge-base={}", step.from);
-        let (clean, out) = Call::new(&[
-            "merge-tree",
-            "--write-tree",
-            "--no-messages",
-            &base,
-            &at,
-            &step.to,
-        ])
-        .space(&dir)
-        .env(COPY)
-        .status()?;
-        if !clean {
-            return Err(format!(
-                "Improvement {} changes the same lines as improvement {}, which came before it. Leave out both or neither. The finished work is as it was.",
-                step.number,
-                dropped.join(" or ")
-            )
-            .into());
-        }
-        let tree = commit(String::from_utf8(out)?.trim())?;
-        at = commit(
-            &Call::new(&["commit-tree", &tree, "-p", &at, "-F", "-"])
-                .space(&dir)
-                .env(COPY)
-                .input(step.summary.as_bytes())
-                .line()?,
-        )?;
+        at = match again(&dir, step, &at)? {
+            Some(next) => next,
+            None => {
+                return Err(format!(
+                    "Improvement {} changes the same lines as improvement {}, which came before it. Leave out both or neither. The finished work is as it was.",
+                    step.number,
+                    dropped.join(" or ")
+                )
+                .into());
+            }
+        };
         made.push((at.clone(), step.summary.clone()));
     }
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -866,6 +999,12 @@ pub(super) fn rollback(db: &mut Connection, id: &str, checkpoint: &str) -> Resul
     load(db, id)
 }
 
+/// A diff as text. One that is not UTF-8 is the change's own fault.
+pub(super) fn diff_text(bytes: Vec<u8>) -> Result<String> {
+    const BINARY: &str = "This copy changes text that is not UTF-8. Its patch cannot be shown.";
+    String::from_utf8(bytes).map_err(|_| Unfit(BINARY.into()).into())
+}
+
 pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
     let dir = dir(id)?;
     let _writer = lock(&dir)?;
@@ -908,8 +1047,7 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
     .seconds(60)
     .run()?;
     let sha256 = snapshot::hash(&bytes);
-    let patch = String::from_utf8(bytes)
-        .map_err(|_| "This copy changes text that is not UTF-8. Its patch cannot be shown.")?;
+    let patch = diff_text(bytes)?;
     Ok(View::Patch {
         space: space.id,
         base: space.base,

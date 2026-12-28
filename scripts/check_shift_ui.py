@@ -20,7 +20,7 @@ import dbus
 from bench import ROOT, display, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_native import Walkthrough
-from check_parts import ACCEPT
+from check_parts import ACCEPT, BOTH
 from check_shift import ANSWERS, IDEAS, needs, survey
 
 PACKAGE = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "result").resolve()
@@ -79,7 +79,9 @@ def run():
         ("recorded: planner", survey()),
     ]
     made = [("recorded: builder", ANSWERS["change-triple"]), ("recorded: reviewer", ACCEPT)]
-    more = [("recorded: builder", ANSWERS["change-quadruple"]), ("recorded: reviewer", ACCEPT)]
+    # The second also rewrites a line of the first.
+    twist = fx.change(BOTH.replace("return 3 * n", "return n * 3"), "Add quadruple")
+    more = [("recorded: builder", twist), ("recorded: reviewer", ACCEPT)]
     two = [
         ("recorded: scout", fx.EVIDENCE),
         ("recorded: planner", survey("triple", "quadruple")),

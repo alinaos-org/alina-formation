@@ -3,23 +3,40 @@
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
 mod aside;
+#[cfg(test)]
+mod aside_mode_tests;
+#[cfg(test)]
+mod aside_pytest_tests;
 mod background;
+#[cfg(test)]
+mod battery_tests;
 mod beside;
 mod consult;
 mod cycle;
 mod gitbox;
 mod notice;
 mod outside;
+#[cfg(test)]
+mod oversize_tests;
 mod parts;
 mod queue;
 mod ready;
 mod repeat;
+#[cfg(test)]
+mod repeated_tests;
+#[cfg(test)]
+mod resolved_tests;
 mod runner;
 mod scorecard;
 mod shared;
 mod space;
+#[cfg(test)]
+mod space_tests;
 mod spoken;
 mod suggest;
+#[cfg(test)]
+mod unshown_tests;
+mod weave;
 
 use crate::{Result, Store, bench::*, budget, develop, meter};
 use gitbox::{Call, SOURCE};

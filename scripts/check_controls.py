@@ -1282,7 +1282,7 @@ def runs(home):
                 ("script: reviewer", {"answer": "review", "verdict": "accept", "findings": ["It meets the criteria."]}),
             )["replies"]
 
-        code = {"triple": fx.GOOD, "quadruple": fx.GOOD + "\n\ndef quadruple(n):\n    return 4 * n\n"}
+        code = {"triple": fx.GOOD, "quadruple": fx.GOOD.replace("3 * n", "n * 3") + "\n\ndef quadruple(n):\n    return 4 * n\n"}
         found = fx.scripted(
             ("script: scout", fx.EVIDENCE),
             ("script: planner", {"answer": "survey", "ideas": shift}),
@@ -1311,7 +1311,7 @@ def runs(home):
             labels = [name for name, _ in read.fields]
             assert dict(read.fields)["Improvement 2"] == "Adds quadruple.", read
             reason(h.review("leave out improvement three"), "missing")
-            # The second was written over the first, so the first cannot go.
+            # The second also rewrites a line of the first, so the first cannot go.
             # The run's status says so.
             read = h.review("read result one")
             item = h.pick(read, labels.index("Improvement 1"))

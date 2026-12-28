@@ -66,7 +66,7 @@ impl Room {
                 .find_map(|l| l.strip_prefix("some avg10="))
                 .and_then(|l| number(l.split_whitespace().next()?)),
             battery: None,
-            charging: false,
+            charging: true,
         };
         for supply in fs::read_dir(root.join("sys/class/power_supply"))
             .into_iter()
@@ -81,7 +81,7 @@ impl Room {
             };
             // A mouse or a headset has a battery too. Only the computer's counts.
             if get("type") == "Battery" && get("scope") != "Device" {
-                room.charging |= get("status") != "Discharging";
+                room.charging &= get("status") != "Discharging";
                 if let Ok(percent) = get("capacity").parse::<u8>() {
                     room.battery = Some(room.battery.unwrap_or(0).max(percent));
                 }
