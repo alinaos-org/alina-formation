@@ -1,0 +1,857 @@
+{
+ "schema": "formation.live-trials/1",
+ "label": "live",
+ "date_local": "2026-12-27",
+ "route": "Claude Code subscription",
+ "models": "automatic",
+ "notes": [
+  "A small project ALINA wrote for this trial, with one test and one fault.",
+  "Only Claude Code was signed in. No API call was made."
+ ],
+ "usage": {
+  "claude-haiku-5-5": {
+   "requests": 4,
+   "input_tokens": 16034,
+   "cached_tokens": 5804,
+   "output_tokens": 1861
+  },
+  "claude-fable-5-2": {
+   "requests": 2,
+   "input_tokens": 10313,
+   "cached_tokens": 3533,
+   "output_tokens": 802
+  },
+  "claude-sonnet-5-5": {
+   "requests": 2,
+   "input_tokens": 7389,
+   "cached_tokens": 2099,
+   "output_tokens": 728
+  }
+ },
+ "runs": [
+  {
+   "schema": "formation.live-run/1",
+   "label": "live",
+   "date_local": "2026-12-27",
+   "worker": "vimiylf4ih4gasm46l5a31m0f97p4n5p-formation-local-0.1.0",
+   "runner_digest": "f94fc7954a10af85d5590c468a93cb166269155de2382773da96a4d363937ebb",
+   "base_commit": "14a6c3d8158981b18c2948b9baf8b8b14f51271b",
+   "goal": "Zero seconds is shown as an empty text. show(0) must return '0s', and a negative length must raise ValueError instead of returning a wrong text.",
+   "state": "verified",
+   "stage": "prepare",
+   "simulated": false,
+   "ended": "The run finished.",
+   "models": {
+    "proposer": "auto",
+    "reviewer": "auto"
+   },
+   "routes": [
+    "auto"
+   ],
+   "offers": [
+    {
+     "client": "claude",
+     "ready": true,
+     "models": [
+      "claude-opus-5-5",
+      "claude-fable-5-2",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5"
+     ],
+     "read": 1798430160,
+     "left": 8
+    },
+    {
+     "client": "codex",
+     "ready": false,
+     "note": "It is not signed in for Formation.",
+     "models": []
+    },
+    {
+     "client": "gemini",
+     "ready": false,
+     "note": "It is not signed in for Formation.",
+     "models": []
+    },
+    {
+     "client": "anthropic_api",
+     "ready": false,
+     "note": "The account is off.",
+     "models": []
+    },
+    {
+     "client": "openai_api",
+     "ready": false,
+     "note": "The account is off.",
+     "models": []
+    }
+   ],
+   "accounts": [
+    {
+     "provider": "anthropic",
+     "monthly": "0.00",
+     "spent": "0.00",
+     "held": "0.00",
+     "requests": 0
+    },
+    {
+     "provider": "openai",
+     "monthly": "0.00",
+     "spent": "0.00",
+     "held": "0.00",
+     "requests": 0
+    }
+   ],
+   "requests_admitted": {
+    "claude_code": 4
+   },
+   "clients_paused_by_a_warning": [],
+   "parts_approved_by_this_script": [],
+   "parts": [],
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-haiku-5-5",
+     "chosen": "Chosen as the lightest of 4 that fit finding the files.",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 3182,
+     "cached_tokens": 649,
+     "output_tokens": 35,
+     "millis": 9711
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-fable-5-2",
+     "chosen": "Chosen as the lightest of 3 that fit acceptance criteria.",
+     "served": "claude-fable-5-2",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 4961,
+     "cached_tokens": 649,
+     "output_tokens": 620,
+     "millis": 6208
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-fable-5-2",
+     "chosen": "Chosen as the lightest of 3 that fit a change.",
+     "served": "claude-fable-5-2",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 5352,
+     "cached_tokens": 2884,
+     "output_tokens": 182,
+     "millis": 6208
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "chosen": "Chosen from 3 that fit a review, because another company's model wrote the change.",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 4903,
+     "cached_tokens": 2253,
+     "output_tokens": 882,
+     "millis": 5108
+    }
+   ],
+   "authors": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-haiku-5-5",
+     "asked": true
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-fable-5-2",
+     "asked": true
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-fable-5-2",
+     "asked": true
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "asked": true
+    }
+   ],
+   "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "durations.show(0) returns '0s' instead of an empty text, durations.show of any negative length raises ValueError, and existing behaviour for positive lengths (including the show/read round trip) is unchanged.",
+    "expect": [
+     {
+      "check": "python-tests",
+      "before": "fails"
+     }
+    ],
+    "tests": [
+     {
+      "edit": "write",
+      "path": "tests/test_show_zero_and_negative.py",
+      "text": "import sys\nimport unittest\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))\nimport durations\n\n\nclass ShowZeroAndNegative(unittest.TestCase):\n    def test_zero_is_shown_as_zero_seconds(self):\n        self.assertEqual(durations.show(0), \"0s\")\n\n    def test_zero_goes_there_and_back(self):\n        self.assertEqual(durations.read(durations.show(0)), 0)\n\n    def test_negative_raises_value_error(self):\n        for seconds in (-1, -60, -3725):\n            with self.subTest(seconds=seconds):\n                with self.assertRaises(ValueError):\n                    durations.show(seconds)\n\n    def test_positive_lengths_are_unchanged(self):\n        self.assertEqual(durations.show(1), \"1s\")\n        self.assertEqual(durations.show(60), \"1m\")\n        self.assertEqual(durations.show(3600), \"1h\")\n        self.assertEqual(durations.show(3725), \"1h 2m 5s\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+     }
+    ],
+    "protect": [
+     "tests/test_durations.py"
+    ]
+   },
+   "criteria_digest": "7e0bd94c9012ce7e374ba276072f09304992b4030203aae4a9529c138342d810",
+   "table": [
+    {
+     "check": "python-tests",
+     "expected_before": "fails",
+     "before": "failed",
+     "after": "passed",
+     "before_millis": 309,
+     "after_millis": 323,
+     "before_result": 2,
+     "after_result": 3
+    }
+   ],
+   "beside": [],
+   "altered": [],
+   "attempts": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-fable-5-2",
+     "summary": "show(0) now returns '0s' and negative lengths raise ValueError; positive lengths are unchanged.",
+     "checkpoint": "33d01876c5cbefa7174d8189c506b158a061e668",
+     "standing": "verified",
+     "reason": "Every frozen check passes.",
+     "table": [
+      {
+       "check": "python-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 309,
+       "after_millis": 323,
+       "before_result": 2,
+       "after_result": 3
+      }
+     ]
+    }
+   ],
+   "opinions": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-haiku-5-5",
+     "verdict": "accept",
+     "findings": [
+      "The patch adds a ValueError for negative lengths and returns '0s' for zero, which matches the goal and criteria.",
+      "The positive-length path is unchanged; the only new behaviour sits in two guards before the existing loop.",
+      "The python-tests check went from failed to passed, and no regressions were reported beside it.",
+      "The read side of the zero round trip is not in the patch, so the passing test_zero_goes_there_and_back relies on existing read('0s') returning 0, which I could not inspect.",
+      "tests/test_durations.py, the protected file, is not modified by the patch."
+     ]
+    }
+   ],
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798430160
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 14a6c3d81589 with 2 files. The owner's runner grants 1 check.",
+     "at": 1798430160
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798430161
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798430161
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-haiku-5-5 for the files that matter. Model request 1 of 8. Chosen as the lightest of 4 that fit finding the files.",
+     "at": 1798430161
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798430170
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-fable-5-2 for acceptance criteria. Model request 2 of 8. Chosen as the lightest of 3 that fit acceptance criteria.",
+     "at": 1798430170
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 7e0bd94c9012.",
+     "at": 1798430177
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check python-tests failed.",
+     "at": 1798430177
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798430177
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798430177
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-fable-5-2 for a change. Model request 3 of 8. Chosen as the lightest of 3 that fit a change.",
+     "at": 1798430177
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798430183
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798430184
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798430184
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798430184
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798430184
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8. Chosen from 3 that fit a review, because another company's model wrote the change.",
+     "at": 1798430184
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798430189
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798430189
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798430189
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest e0047a5da059.",
+     "at": 1798430189
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798430189
+    }
+   ],
+   "results": [
+    {
+     "check": "python-tests",
+     "checkpoint": "6895f343f601",
+     "outcome": "failed",
+     "reason": "Failed with exit code 1 after under a second.",
+     "output_tail": ".FFF..F\n======================================================================\nFAIL: test_negative_raises_value_error (test_show_zero_and_negative.ShowZeroAndNegative.test_negative_raises_value_error) (seconds=-1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_show_zero_and_negative.py\", line 19, in test_negative_raises_value_error\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_negative_raises_value_error (test_show_zero_and_negative.ShowZeroAndNegative.test_negative_raises_value_error) (seconds=-60)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_show_zero_and_negative.py\", line 19, in test_negative_raises_value_error\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_negative_raises_value_error (test_show_zero_and_negative.ShowZeroAndNegative.test_negative_raises_value_error) (seconds=-3725)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_show_zero_and_negative.py\", line 19, in test_negative_raises_value_error\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_zero_is_shown_as_zero_seconds (test_show_zero_and_negative.ShowZeroAndNegative.test_zero_is_shown_as_zero_seconds)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_show_zero_and_negative.py\", line 11, in test_zero_is_shown_as_zero_seconds\n    self.assertEqual(durations.show(0), \"0s\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '' != '0s'\n+ 0s\n\n\n----------------------------------------------------------------------\nRan 5 tests in 0.002s\n\nFAILED (failures=4)\n"
+    },
+    {
+     "check": "python-tests",
+     "checkpoint": "33d01876c5cb",
+     "outcome": "passed",
+     "reason": "Passed in under a second.",
+     "output_tail": ""
+    }
+   ],
+   "patch_sha256": "e0047a5da059934564cd1a80c33a7498bd04eb9a5d68d52045e377faf666f92e",
+   "branch": "formation/zero-seconds-is-shown-as-an-empty-text-033aa83e",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/durations.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_show_zero_and_negative.py"
+    }
+   ],
+   "wall_seconds": 31,
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread.",
+   "note": "Before the ranking fix. This client offered Sonnet 5.5, whose price Formation does not know, so Fable 5.2 was taken as lighter.",
+   "patch": "diff --git a/src/durations.py b/src/durations.py\nindex 0f76cb17e41e5af47f8c24cb4aef29ddcc33835a..99596339a6a870d5dd50e77ff2e9c1d1b5d3531a 100644\n--- a/src/durations.py\n+++ b/src/durations.py\n@@ -5,6 +5,10 @@ UNITS = ((\"h\", 3600), (\"m\", 60), (\"s\", 1))\n \n def show(seconds):\n     \"\"\"3725 becomes '1h 2m 5s'. Units that are zero are left out.\"\"\"\n+    if seconds < 0:\n+        raise ValueError(\"seconds must not be negative\")\n+    if seconds == 0:\n+        return \"0s\"\n     parts = []\n     for name, size in UNITS:\n         count, seconds = divmod(seconds, size)\ndiff --git a/tests/test_show_zero_and_negative.py b/tests/test_show_zero_and_negative.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..acdafdadf12f4e92c57986ff249bcb63c7e1633a\n--- /dev/null\n+++ b/tests/test_show_zero_and_negative.py\n@@ -0,0 +1,30 @@\n+import sys\n+import unittest\n+from pathlib import Path\n+\n+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))\n+import durations\n+\n+\n+class ShowZeroAndNegative(unittest.TestCase):\n+    def test_zero_is_shown_as_zero_seconds(self):\n+        self.assertEqual(durations.show(0), \"0s\")\n+\n+    def test_zero_goes_there_and_back(self):\n+        self.assertEqual(durations.read(durations.show(0)), 0)\n+\n+    def test_negative_raises_value_error(self):\n+        for seconds in (-1, -60, -3725):\n+            with self.subTest(seconds=seconds):\n+                with self.assertRaises(ValueError):\n+                    durations.show(seconds)\n+\n+    def test_positive_lengths_are_unchanged(self):\n+        self.assertEqual(durations.show(1), \"1s\")\n+        self.assertEqual(durations.show(60), \"1m\")\n+        self.assertEqual(durations.show(3600), \"1h\")\n+        self.assertEqual(durations.show(3725), \"1h 2m 5s\")\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()\n"
+  },
+  {
+   "schema": "formation.live-run/1",
+   "label": "live",
+   "date_local": "2026-12-27",
+   "worker": "kgr3a26r69lzhwi16di8yz4x0gl168sl-formation-local-0.1.0",
+   "runner_digest": "f94fc7954a10af85d5590c468a93cb166269155de2382773da96a4d363937ebb",
+   "base_commit": "14a6c3d8158981b18c2948b9baf8b8b14f51271b",
+   "goal": "Zero seconds is shown as an empty text. show(0) must return '0s', and a negative length must raise ValueError instead of returning a wrong text.",
+   "state": "verified",
+   "stage": "prepare",
+   "simulated": false,
+   "ended": "The run finished.",
+   "models": {
+    "proposer": "auto",
+    "reviewer": "auto"
+   },
+   "routes": [
+    "auto"
+   ],
+   "offers": [
+    {
+     "client": "claude",
+     "ready": true,
+     "models": [
+      "claude-opus-5-5",
+      "claude-fable-5-2",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5"
+     ],
+     "read": 1798435894,
+     "left": 8
+    },
+    {
+     "client": "codex",
+     "ready": false,
+     "note": "It is not signed in for Formation.",
+     "models": []
+    },
+    {
+     "client": "gemini",
+     "ready": false,
+     "note": "It is not signed in for Formation.",
+     "models": []
+    },
+    {
+     "client": "anthropic_api",
+     "ready": false,
+     "note": "The account is off.",
+     "models": []
+    },
+    {
+     "client": "openai_api",
+     "ready": false,
+     "note": "The account is off.",
+     "models": []
+    }
+   ],
+   "accounts": [
+    {
+     "provider": "anthropic",
+     "monthly": "0.00",
+     "spent": "0.00",
+     "held": "0.00",
+     "requests": 0
+    },
+    {
+     "provider": "openai",
+     "monthly": "0.00",
+     "spent": "0.00",
+     "held": "0.00",
+     "requests": 0
+    }
+   ],
+   "requests_admitted": {
+    "claude_code": 4
+   },
+   "clients_paused_by_a_warning": [],
+   "parts_approved_by_this_script": [],
+   "parts": [],
+   "exchanges": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-haiku-5-5",
+     "chosen": "Chosen as the lightest of 4 that fit finding the files.",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 3182,
+     "cached_tokens": 649,
+     "output_tokens": 124,
+     "millis": 1502
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-5",
+     "chosen": "Chosen as the lightest of 3 that fit acceptance criteria.",
+     "served": "claude-sonnet-5-5",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 3531,
+     "cached_tokens": 649,
+     "output_tokens": 556,
+     "millis": 3605
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-5",
+     "chosen": "Chosen as the lightest of 3 that fit a change.",
+     "served": "claude-sonnet-5-5",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 3858,
+     "cached_tokens": 1450,
+     "output_tokens": 172,
+     "millis": 1803
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "chosen": "Chosen as the lightest of 3 that fit a review.",
+     "served": "claude-haiku-5-5",
+     "sent": true,
+     "used": true,
+     "answered": true,
+     "input_tokens": 4767,
+     "cached_tokens": 2253,
+     "output_tokens": 820,
+     "millis": 4907
+    }
+   ],
+   "authors": [
+    {
+     "step": 1,
+     "request": "evidence",
+     "by": "Claude Code claude-haiku-5-5",
+     "asked": true
+    },
+    {
+     "step": 2,
+     "request": "criteria",
+     "by": "Claude Code claude-sonnet-5-5",
+     "asked": true
+    },
+    {
+     "step": 3,
+     "request": "change",
+     "by": "Claude Code claude-sonnet-5-5",
+     "asked": true
+    },
+    {
+     "step": 4,
+     "request": "review",
+     "by": "Claude Code claude-haiku-5-5",
+     "asked": true
+    }
+   ],
+   "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "show(0) returns '0s' and show of a negative number raises ValueError, while existing behavior such as show(3725) == '1h 2m 5s' and the show/read round trip is unchanged.",
+    "expect": [
+     {
+      "check": "python-tests",
+      "before": "fails"
+     }
+    ],
+    "tests": [
+     {
+      "edit": "write",
+      "path": "tests/test_durations_edges.py",
+      "text": "import sys\nimport unittest\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))\nimport durations\n\n\nclass DurationEdges(unittest.TestCase):\n    def test_zero_is_shown_as_zero_seconds(self):\n        self.assertEqual(durations.show(0), \"0s\")\n\n    def test_zero_reads_back(self):\n        self.assertEqual(durations.read(durations.show(0)), 0)\n\n    def test_negative_raises_value_error(self):\n        for seconds in (-1, -60, -3725):\n            with self.assertRaises(ValueError):\n                durations.show(seconds)\n\n    def test_regular_values_unchanged(self):\n        self.assertEqual(durations.show(3725), \"1h 2m 5s\")\n        self.assertEqual(durations.show(60), \"1m\")\n        self.assertEqual(durations.show(3600), \"1h\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+     }
+    ],
+    "protect": [
+     "tests/test_durations.py"
+    ]
+   },
+   "criteria_digest": "511008d05e5980e161854c24c5adcaf050a9b41cc677c76fb5d82d36ce4d8c7e",
+   "table": [
+    {
+     "check": "python-tests",
+     "expected_before": "fails",
+     "before": "failed",
+     "after": "passed",
+     "before_millis": 349,
+     "after_millis": 308,
+     "before_result": 2,
+     "after_result": 3
+    }
+   ],
+   "beside": [],
+   "altered": [],
+   "attempts": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-sonnet-5-5",
+     "summary": "Make show(0) return '0s' and raise ValueError for negative seconds.",
+     "checkpoint": "d59ae57375273c07db4d4642a386763e54f9b810",
+     "standing": "verified",
+     "reason": "Every frozen check passes.",
+     "table": [
+      {
+       "check": "python-tests",
+       "expected_before": "fails",
+       "before": "failed",
+       "after": "passed",
+       "before_millis": 349,
+       "after_millis": 308,
+       "before_result": 2,
+       "after_result": 3
+      }
+     ]
+    }
+   ],
+   "opinions": [
+    {
+     "attempt": 1,
+     "by": "Claude Code claude-haiku-5-5",
+     "verdict": "accept",
+     "findings": [
+      "The patch adds a negative-input guard that raises ValueError before any formatting, which matches the goal for negative lengths.",
+      "The zero case returns '0s' before the existing loop, so show(0) no longer produces an empty string and nonzero outputs such as show(3725) follow the unchanged path.",
+      "The round trip read(show(0)) == 0 depends on read accepting '0s', which the patch does not touch; the recorded python-tests run passed with the new test file included, so that path is covered by the measurement.",
+      "tests/test_durations.py is listed as protected and the diff does not modify it.",
+      "The new test file asserts the same behavior the goal states, and its inputs are limited to the documented zero, negative, and existing cases, so it does not overfit beyond the criteria."
+     ]
+    }
+   ],
+   "journal": [
+    {
+     "seq": 1,
+     "stage": "understand",
+     "summary": "Recorded the goal.",
+     "at": 1798435894
+    },
+    {
+     "seq": 2,
+     "stage": "inspect",
+     "summary": "Opened a private copy of commit 14a6c3d81589 with 2 files. The owner's runner grants 1 check.",
+     "at": 1798435894
+    },
+    {
+     "seq": 3,
+     "stage": "inspect",
+     "summary": "On the untouched code, check python-tests passed.",
+     "at": 1798435895
+    },
+    {
+     "seq": 4,
+     "stage": "inspect",
+     "summary": "1 of 1 granted check passed on the untouched code.",
+     "at": 1798435895
+    },
+    {
+     "seq": 5,
+     "stage": "evidence",
+     "summary": "Asked Claude Code claude-haiku-5-5 for the files that matter. Model request 1 of 8. Chosen as the lightest of 4 that fit finding the files.",
+     "at": 1798435895
+    },
+    {
+     "seq": 6,
+     "stage": "evidence",
+     "summary": "Read 2 files as evidence.",
+     "at": 1798435896
+    },
+    {
+     "seq": 7,
+     "stage": "criteria",
+     "summary": "Asked Claude Code claude-sonnet-5-5 for acceptance criteria. Model request 2 of 8. Chosen as the lightest of 3 that fit acceptance criteria.",
+     "at": 1798435896
+    },
+    {
+     "seq": 8,
+     "stage": "criteria",
+     "summary": "Froze the acceptance criteria, digest 511008d05e59.",
+     "at": 1798435900
+    },
+    {
+     "seq": 9,
+     "stage": "criteria",
+     "summary": "Before the change, check python-tests failed.",
+     "at": 1798435901
+    },
+    {
+     "seq": 10,
+     "stage": "criteria",
+     "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+     "at": 1798435901
+    },
+    {
+     "seq": 11,
+     "stage": "criteria",
+     "summary": "Asked for a change, attempt 1 of 3.",
+     "at": 1798435901
+    },
+    {
+     "seq": 12,
+     "stage": "propose",
+     "summary": "Asked Claude Code claude-sonnet-5-5 for a change. Model request 3 of 8. Chosen as the lightest of 3 that fit a change.",
+     "at": 1798435901
+    },
+    {
+     "seq": 13,
+     "stage": "propose",
+     "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+     "at": 1798435902
+    },
+    {
+     "seq": 14,
+     "stage": "apply",
+     "summary": "Applied attempt 1 as checkpoint 2.",
+     "at": 1798435903
+    },
+    {
+     "seq": 15,
+     "stage": "test",
+     "summary": "After the change, check python-tests passed.",
+     "at": 1798435903
+    },
+    {
+     "seq": 16,
+     "stage": "test",
+     "summary": "After the change, 1 of 1 checks passed.",
+     "at": 1798435903
+    },
+    {
+     "seq": 17,
+     "stage": "evaluate",
+     "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+     "at": 1798435903
+    },
+    {
+     "seq": 18,
+     "stage": "evaluate",
+     "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 8. Chosen as the lightest of 3 that fit a review.",
+     "at": 1798435903
+    },
+    {
+     "seq": 19,
+     "stage": "evaluate",
+     "summary": "An independent reviewer accepted the change.",
+     "at": 1798435908
+    },
+    {
+     "seq": 20,
+     "stage": "defects",
+     "summary": "Found no regressions or defects.",
+     "at": 1798435908
+    },
+    {
+     "seq": 21,
+     "stage": "compare",
+     "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+     "at": 1798435908
+    },
+    {
+     "seq": 22,
+     "stage": "preserve",
+     "summary": "Preserved a patch of 2 files, digest 288603e8983c.",
+     "at": 1798435908
+    },
+    {
+     "seq": 23,
+     "stage": "prepare",
+     "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+     "at": 1798435908
+    }
+   ],
+   "results": [
+    {
+     "check": "python-tests",
+     "checkpoint": "a3e3cbf65ed9",
+     "outcome": "failed",
+     "reason": "Failed with exit code 1 after under a second.",
+     "output_tail": ".F.F.\n======================================================================\nFAIL: test_negative_raises_value_error (test_durations_edges.DurationEdges.test_negative_raises_value_error)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_durations_edges.py\", line 18, in test_negative_raises_value_error\n    with self.assertRaises(ValueError):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_zero_is_shown_as_zero_seconds (test_durations_edges.DurationEdges.test_zero_is_shown_as_zero_seconds)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_durations_edges.py\", line 11, in test_zero_is_shown_as_zero_seconds\n    self.assertEqual(durations.show(0), \"0s\")\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '' != '0s'\n+ 0s\n\n\n----------------------------------------------------------------------\nRan 5 tests in 0.003s\n\nFAILED (failures=2)\n"
+    },
+    {
+     "check": "python-tests",
+     "checkpoint": "d59ae5737527",
+     "outcome": "passed",
+     "reason": "Passed in under a second.",
+     "output_tail": ""
+    }
+   ],
+   "patch_sha256": "288603e8983ce153b0c37e36f22d739294bc9abccc57ecdf39d7886952240061",
+   "branch": "formation/zero-seconds-is-shown-as-an-empty-text-2e5d1543",
+   "files": [
+    {
+     "status": "M",
+     "path": "src/durations.py"
+    },
+    {
+     "status": "A",
+     "path": "tests/test_durations_edges.py"
+    }
+   ],
+   "wall_seconds": 15,
+   "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+   },
+   "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread.",
+   "note": "After the fix, on the same project and goal.",
+   "patch": "diff --git a/src/durations.py b/src/durations.py\nindex 0f76cb17e41e5af47f8c24cb4aef29ddcc33835a..99596339a6a870d5dd50e77ff2e9c1d1b5d3531a 100644\n--- a/src/durations.py\n+++ b/src/durations.py\n@@ -5,6 +5,10 @@ UNITS = ((\"h\", 3600), (\"m\", 60), (\"s\", 1))\n \n def show(seconds):\n     \"\"\"3725 becomes '1h 2m 5s'. Units that are zero are left out.\"\"\"\n+    if seconds < 0:\n+        raise ValueError(\"seconds must not be negative\")\n+    if seconds == 0:\n+        return \"0s\"\n     parts = []\n     for name, size in UNITS:\n         count, seconds = divmod(seconds, size)\ndiff --git a/tests/test_durations_edges.py b/tests/test_durations_edges.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..7e45ecc001e842df08150bc750ef89d50765b004\n--- /dev/null\n+++ b/tests/test_durations_edges.py\n@@ -0,0 +1,28 @@\n+import sys\n+import unittest\n+from pathlib import Path\n+\n+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / \"src\"))\n+import durations\n+\n+\n+class DurationEdges(unittest.TestCase):\n+    def test_zero_is_shown_as_zero_seconds(self):\n+        self.assertEqual(durations.show(0), \"0s\")\n+\n+    def test_zero_reads_back(self):\n+        self.assertEqual(durations.read(durations.show(0)), 0)\n+\n+    def test_negative_raises_value_error(self):\n+        for seconds in (-1, -60, -3725):\n+            with self.assertRaises(ValueError):\n+                durations.show(seconds)\n+\n+    def test_regular_values_unchanged(self):\n+        self.assertEqual(durations.show(3725), \"1h 2m 5s\")\n+        self.assertEqual(durations.show(60), \"1m\")\n+        self.assertEqual(durations.show(3600), \"1h\")\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()\n"
+  }
+ ]
+}
