@@ -11,6 +11,8 @@ accesskit_unix,0.22.1,upstream,https://github.com/AccessKit/accesskit/blob/c8860
 accesskit_unix,0.22.1,upstream,https://github.com/AccessKit/accesskit/blob/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-MIT,23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3
 accesskit_windows,0.34.0,upstream,https://github.com/AccessKit/accesskit/blob/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-APACHE,62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a
 accesskit_windows,0.34.0,upstream,https://github.com/AccessKit/accesskit/blob/c88605b96d04431f9c3c792464a0f2f253480e94/LICENSE-MIT,23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3
+anes,0.1.6,upstream,https://github.com/zrzka/anes-rs/blob/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-APACHE,a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2
+anes,0.1.6,upstream,https://github.com/zrzka/anes-rs/blob/378ac7461ecac29fde9e10df7b08359d1315a9ad/LICENSE-MIT,23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3
 block2,0.5.1,upstream,https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt,e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5
 block2,0.6.2,upstream,https://github.com/madsmtm/objc2/blob/b4167b582b2f75f9a1be75495c41b765344fd03c/LICENSE.md,7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54
 dispatch2,0.3.1,upstream,https://github.com/madsmtm/objc2/blob/8852b424193ca41602281b3d7540d7c8ed51e49a/LICENSE.md,7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54
@@ -53,6 +55,10 @@ objc2-user-notifications,0.3.2,upstream,https://github.com/madsmtm/objc2/blob/7b
 pathfinder_geometry,0.5.1,header,src/lib.rs#L1-L9,a830c3e1ca7ae32b804500428e0dd1fbaf34e997174af1ff2296227bd537c0d3
 pathfinder_simd,0.5.7,upstream,https://github.com/servo/pathfinder/blob/c1baff34ca00e0fa77d9f5ca015dbbdc0b5268c0/LICENSE-APACHE,a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2
 pathfinder_simd,0.5.7,upstream,https://github.com/servo/pathfinder/blob/c1baff34ca00e0fa77d9f5ca015dbbdc0b5268c0/LICENSE-MIT,0621878e61f0d0fda054bcbe02df75192c28bde1ecc8289cbd86aeba2dd72720
+perf-event-open-sys2,5.0.6,upstream,https://github.com/Phantomical/perf-event/blob/6e5e01cfec051b6ed683376bbd27be2198c4fca0/LICENSE-APACHE,a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2
+perf-event-open-sys2,5.0.6,upstream,https://github.com/Phantomical/perf-event/blob/6e5e01cfec051b6ed683376bbd27be2198c4fca0/LICENSE-MIT,23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3
+perf-event2,0.7.4,upstream,https://github.com/Phantomical/perf-event/blob/aa2a46d2929f6b063dfb6be71881977dd79dc83f/LICENSE-APACHE,a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2
+perf-event2,0.7.4,upstream,https://github.com/Phantomical/perf-event/blob/aa2a46d2929f6b063dfb6be71881977dd79dc83f/LICENSE-MIT,23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3
 profiling,1.0.18,upstream,https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-APACHE,10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551
 profiling,1.0.18,upstream,https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT,c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333
 profiling-procmacros,1.0.18,upstream,https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-APACHE,10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551
