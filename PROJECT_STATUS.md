@@ -4,6 +4,27 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Other computers in the window · 2026-12-28
+
+Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Ctrl T on the runs page lists the owner's other computers.** Adding one reads its key and shows how to compare it. Nothing is sent there before the owner says that the two match. [How](docs/49-development-workbench.md#run-on-another-computer).
+* **A project's checks can run there,** and here again. Its tools can be copied there first.
+* **A waiting or stopped run can go on there.** The page then says where it is, and it can be followed, stopped or taken back.
+* **A queued entry can be done there.**
+* **A run's details name the computer** that ran each check.
+* Everything that sends something asks first and takes a second press.
+
+| Check | Result |
+|---|---|
+| Desktop unit tests, Clippy with warnings denied, rustfmt | 110 passed, 0 failed. Clean |
+| New [`check_machines_ui.py`](scripts/check_machines_ui.py) | Passed on a packaged build, against a throwaway SSH server on the same computer |
+| `remote`, `queue`, `choose_ui`, `runs_ui`, `shift_ui`, `parts_ui`, `start_ui`, `controls_runs`, `look_ui` | Passed on the same build |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage | None |
+
+**Not done.** No second computer was used. In the window, following a run again after closing it, taking one back, copying tools that are missing, and a model answering there were not tried from start to finish. The `formation` command does not have these controls.
+
 ## Steadier on a busy computer, and a tested private session · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. No model was asked.
@@ -40,7 +61,7 @@ Branch `claude/project-thread-o9ne5b`. ALINA did this work through Claude Code o
 | Other groups of `verify_phase_two.py` | Not run for this change |
 | Live usage | None |
 
-**Not done.** The command line still offers `auto` without the bounds. The controls for other computers are next.
+**Not done.** The command line still offers `auto` without the bounds.
 
 ## Run on another computer · 2026-12-27
 
