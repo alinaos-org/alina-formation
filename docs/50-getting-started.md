@@ -22,8 +22,8 @@ Formation does not include a model. It asks one you already have, and only after
 
 | Route | How to connect it | Cost |
 |---|---|---|
-| Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](../README.md#set-subscription-limits) |
-| Codex | Sign in on the [subscription page](../README.md#ask-multiple-models-live) | The same |
+| Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](reference.md#set-subscription-limits) |
+| Codex | Sign in on the [subscription page](reference.md#ask-multiple-models-live) | The same |
 | Anthropic or OpenAI API | Open **API accounts** in the run window. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
 
 One route is enough. Two different models are better, because the reviewer must not be the model that wrote the change.
@@ -69,6 +69,6 @@ To leave several runs going, use **Add to queue** and open the queue with **Ctrl
 
 ## Upgrades and going back
 
-Formation keeps your library in `~/.local/share/formation`. Before it changes the library's format, it saves `before-upgrade-NAME-vN.sqlite3` in that folder and refuses to upgrade if it cannot. The copy is replaced at the next upgrade and removed after 14 days. To keep one longer, or to move to another computer, [make your own backup](../README.md#back-up-and-restore-a-personal-database). An older build cannot open a library that a newer one has upgraded.
+Formation keeps your library in `~/.local/share/formation`. Before it changes the library's format, it saves `before-upgrade-NAME-vN.sqlite3` in that folder and refuses to upgrade if it cannot. The copy is replaced at the next upgrade and removed after 14 days. To keep one longer, or to move to another computer, [make your own backup](reference.md#back-up-and-restore-a-personal-database). An older build cannot open a library that a newer one has upgraded.
 
 Copies hold your conversations in plain text. Packages copied into the Nix store can be read by every account on the computer, so do not use that step for a project with private packages.

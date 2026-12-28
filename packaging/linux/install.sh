@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Install, upgrade or remove Formation from its unpacked download.
+#   ./install.sh                      for you, in ~/.local
+#   sudo ./install.sh --system        for everyone, in /usr/local
+#   ./install.sh --uninstall          remove it and keep your library
+#   ./install.sh --check              only say what this computer still needs
+set -euo pipefail
+umask 022
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+prefix=$HOME/.local
+action=install
+system=
+for arg in "$@"; do
+  case $arg in
+    --system) prefix=/usr/local system=1 ;;
+    --uninstall) action=uninstall ;;
+    --check) action=check ;;
+    *) sed -n '2,6s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  esac
+done
+if [[ -n $system && $action != check && $EUID != 0 ]]; then echo 'Use sudo with --system.' >&2; exit 1; fi
+if [[ -z $system && $action != check && $EUID == 0 && -n ${SUDO_USER:-} ]]; then
+  echo 'Run this without sudo to install for yourself, or add --system.' >&2; exit 1
+fi
+id=dev.alina.formation.gpui
+lib=$prefix/lib/formation
+entry=$prefix/share/applications/$id.desktop
+icon=$prefix/share/icons/hicolor/128x128/apps/$id.png
+programs=(formation-desktop formation-local formation-claude)
+
+check() {
+  local root=$1 out missing ok=0
+  if ! out=$("$root/bin/formation-local" --version 2>&1); then
+    echo "This computer cannot run Formation. It needs 64-bit x86 Linux with glibc 2.35 or newer."
+    echo "$out"
+    return 1
+  fi
+  echo "$out"
+  missing=$(LC_ALL=C ldd "$root/bin/formation-desktop" | awk '/not found/ {print $1}' | sort -u)
+  if [[ -n $missing ]]; then
+    echo "The window needs these libraries:" $missing
+    ok=1
+  fi
+  # wgpu and the Wayland client open these by name when the window starts.
+  for name in libvulkan.so.1 libwayland-client.so.0 libxkbcommon.so.0; do
+    if ! { ldconfig -p 2>/dev/null || /sbin/ldconfig -p; } | grep -qF "$name"; then
+      echo "The window needs $name."
+      ok=1
+    fi
+  done
+  if [[ $ok != 0 ]]; then
+    echo 'Install them with one of these commands:'
+    echo '  sudo apt install libwayland-client0 libxkbcommon0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers fonts-dejavu-core'
+    echo '  sudo dnf install libwayland-client libxkbcommon fontconfig freetype vulkan-loader mesa-vulkan-drivers dejavu-sans-fonts'
+    echo '  sudo pacman -S --needed wayland libxkbcommon fontconfig freetype2 vulkan-icd-loader vulkan-swrast ttf-dejavu'
+  fi
+  if ! "$root/libexec/formation/bwrap" --unshare-all --unshare-user --disable-userns \
+    --ro-bind "$root/libexec/formation/git" /formation/git /formation/git/git version >/dev/null 2>&1; then
+    echo 'This computer does not let Formation set up its sandbox. The offline example works.'
+    echo 'Working on your own projects does not, until you allow it. See docs/51-install.md#the-sandbox.'
+  fi
+  return "$ok"
+}
+
+# Only ever replace or remove what an earlier install made.
+ours() { [[ -L $1 && $(readlink "$1") == "$lib"/* ]]; }
+remove() {
+  for name in "${programs[@]}"; do
+    if ours "$prefix/bin/$name"; then rm -- "$prefix/bin/$name"; fi
+  done
+  rm -rf -- "$lib"
+}
+
+case $action in
+  check) check "$here"; exit ;;
+  uninstall)
+    remove
+    rm -f -- "$entry" "$icon"
+    if [[ -n $system ]]; then rm -f /etc/apparmor.d/formation-sandbox; fi
+    echo 'Formation is removed. Your library stays in ~/.local/share/formation.'
+    exit ;;
+esac
+
+[[ $here != "$lib"/* ]] || { echo 'Run install.sh from the unpacked download.' >&2; exit 1; }
+"$here/bin/formation-local" --version >/dev/null || { check "$here" || true; exit 1; }
+for name in "${programs[@]}"; do
+  if [[ -e $prefix/bin/$name || -L $prefix/bin/$name ]] && ! ours "$prefix/bin/$name"; then
+    echo "$prefix/bin/$name is not from this installer. Move it away first." >&2
+    exit 1
+  fi
+done
+version=$("$here/bin/formation-local" --version | awk '{print $2}')
+target=$lib/$version
+mkdir -p "$lib" "$prefix/bin" "${entry%/*}" "${icon%/*}"
+rm -rf -- "$lib/.new"
+cp -R -- "$here" "$lib/.new"
+rm -rf -- "$target"
+mv -- "$lib/.new" "$target"
+for name in "${programs[@]}"; do ln -sfn -- "$target/bin/$name" "$prefix/bin/$name"; done
+install -m644 "$target/share/icons/hicolor/128x128/apps/$id.png" "$icon"
+sed "s|@BIN@|$prefix/bin|" "$target/share/formation/formation.desktop.in" > "$entry"
+for old in "$lib"/*; do [[ $old == "$target" ]] || rm -rf -- "$old"; done
+if [[ -n $system && -d /etc/apparmor.d/abi && -e /etc/apparmor.d/abi/4.0 ]]; then
+  install -m644 "$target/share/formation/apparmor" /etc/apparmor.d/formation-sandbox
+  if command -v apparmor_parser >/dev/null; then
+    apparmor_parser -r /etc/apparmor.d/formation-sandbox || echo 'The AppArmor profile did not load.' >&2
+  fi
+fi
+check "$target" || true
+case ":$PATH:" in *":$prefix/bin:"*) ;; *) echo "Add $prefix/bin to your PATH, or use the full path below." ;; esac
+echo "Installed. Try the offline example: $prefix/bin/formation-desktop --demo"

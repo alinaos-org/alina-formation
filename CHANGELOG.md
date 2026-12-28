@@ -1,0 +1,28 @@
+# Release notes
+
+Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change a file format or an option, and its notes say so.
+
+## 0.1.0 · not yet published
+
+The first release. A developer preview for 64-bit x86 Linux with a Wayland session.
+
+**What it does**
+
+* **Improves your projects.** Give it a Git repository and one improvement in plain words. A model writes the change, another reviews it, and the checks you allowed run in a sandbox with no network. A verified change goes on a new branch. Nothing is pushed.
+* **Finds work itself** when you ask, one approved improvement at a time, and can go through a queue overnight.
+* **Compares models.** Ask Ollama, Claude Code, Codex and Gemini the same question side by side, and keep the decision with its evidence.
+* **Works without a screen.** Every step has a headless form, and a private voice or glasses session can read, stop and resume runs.
+* **Keeps your library on your computer.** There is no Formation account and no telemetry.
+
+**How to get it**
+
+* A download for ordinary Linux with glibc 2.35 or newer.
+* A Nix package, with NixOS and Home Manager modules.
+
+**Known limits**
+
+* The window needs Wayland and a Vulkan driver. X11, macOS and Windows are not supported.
+* Checks need unprivileged user namespaces and a systemd user session. Ubuntu 24.04 and later need the system-wide install for this.
+* The download takes the tools for a project's checks from the Nix store. Without Nix, it can compare models and browse projects but not run checks yet.
+* Offline dictation is only in the Nix `voice` package.
+* Physical glasses have not been tested.

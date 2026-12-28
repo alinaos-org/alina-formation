@@ -124,7 +124,7 @@ The [feedback runner](../scripts/check_rattle_feedback.py) requires byte-identic
 
 These results concern the three Rattle strategies in an existing Rattle project. They leave the optimized Rust decision in experiment 3 unchanged. The plan specifies how to reuse the old data. The [raw record](benchmarks/2026-12-23/rattle-feedback.json) includes the proof checks, journal outcomes and all 126 timed pairs. Neither the host load nor the cache state was controlled across experiments. Compare the two columns within each row. The ratios are medians of pairs, which can diverge from the ratios of the two printed medians when the host is busy.
 
-In the [feedback demo](../README.md#try-project-goals-offline), the worker saves the goal, applies the amendment as a second revision and attaches the observed result as a review task. It reserves no model usage. All six role previews carry the revised instructions in the host check. The offline runner is responsible for timing and selection. The desktop replays the study.
+In the [feedback demo](reference.md#try-project-goals-offline), the worker saves the goal, applies the amendment as a second revision and attaches the observed result as a review task. It reserves no model usage. All six role previews carry the revised instructions in the host check. The offline runner is responsible for timing and selection. The desktop replays the study.
 
 ![Saved assessment for the revised goal, with the two control misses](previews/native-goals-feedback.png)
 
@@ -136,7 +136,7 @@ Each shape used two warm-up blocks and 21 measured blocks. The order within a bl
 
 The ordinary and O3 builds in the first two experiments came from a fresh SDK directory and matched the earlier development binaries byte for byte. The runner checks full build exit status, executable and verdict equality, absence of reported axioms, required negative-control diagnostics and an independent runtime oracle. It restores good source and repeats the full build before execution. It accepts only pinned examples. Self-consistency of these local records is not a signed attestation.
 
-From the repository root on Linux, replay stored evidence without a compiler, subscription or network. With the [native package](../README.md#verify-the-preview), open the measurements in an isolated example project.
+From the repository root on Linux, replay stored evidence without a compiler, subscription or network. With the [native package](reference.md#verify-the-preview), open the measurements in an isolated example project.
 
 ```sh
 python3 -IB scripts/check_rattle_evidence.py

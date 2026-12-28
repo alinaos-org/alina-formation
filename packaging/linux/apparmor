@@ -1,0 +1,10 @@
+# Ubuntu 24.04 and later stop programs without a profile from setting up a
+# sandbox. This lets Formation's own sandbox helper do so. It names the
+# system-wide install only, where nobody but root can replace the helper.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile formation-sandbox /usr/local/lib/formation/*/libexec/formation/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/formation-sandbox>
+}
