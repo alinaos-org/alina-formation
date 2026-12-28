@@ -621,9 +621,14 @@ impl Appearance {
     fn save(&self, folder: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(folder)?;
         let whole = folder.join("appearance.json");
-        let part = folder.join(format!(".appearance.{}", std::process::id()));
+        // The file may be a link that a dotfile manager keeps. Change what it
+        // leads to, or fail if that is read-only, and leave the link in place.
+        let whole = whole.canonicalize().unwrap_or(whole);
+        let part = whole.with_file_name(format!(".appearance.{}", std::process::id()));
         std::fs::write(&part, serde_json::to_string_pretty(self)? + "\n")?;
-        std::fs::rename(&part, whole)
+        std::fs::rename(&part, whole).inspect_err(|_| {
+            let _ = std::fs::remove_file(&part);
+        })
     }
 }
 
@@ -957,6 +962,27 @@ mod tests {
         let all = gather(&folder);
         assert_eq!(all.len(), SEEDS.len() + 1);
         assert_eq!(all.last().unwrap().id, "my-mine");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_linked_file_stays_a_link() {
+        let folder = std::env::temp_dir().join(format!("formation-link-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("kept")).unwrap();
+        std::fs::create_dir_all(folder.join("config")).unwrap();
+        let (real, link) = (
+            folder.join("kept/look.json"),
+            folder.join("config/appearance.json"),
+        );
+        std::fs::write(&real, "{}").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let chosen = Appearance {
+            text: 125,
+            ..Appearance::default()
+        };
+        chosen.save(&folder.join("config")).unwrap();
+        assert!(link.symlink_metadata().unwrap().is_symlink());
+        assert_eq!(Appearance::parse(&read(&real).unwrap()), chosen);
         std::fs::remove_dir_all(folder).unwrap();
     }
 
