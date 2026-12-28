@@ -563,9 +563,9 @@ Run `loginctl enable-linger` there once if work should go on after you sign out.
 2. Compare the key as the page says, then press "I compared them, and they match".
 3. Press "Copy the tools of … there…" once, and "Check … there…" to run the open project's checks on it. Each asks first, and Ctrl Shift R confirms.
 
-![Another computer, and what its owner can do with it](previews/native-runs-machines.png)
-
 An open run that is waiting or stopped has "Go on with it on …" on Ctrl T. While it is there, the page says so, Ctrl T follows it and Ctrl . stops it and brings it back. A queued entry has "Do it on …" beside it. A run's details name the computer that ran each check.
+
+![A stopped run, about to move to another computer](previews/native-runs-machines.png)
 
 **On this computer, headless.** Each line below is one request to `formation-local --workbench`.
 

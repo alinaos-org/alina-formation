@@ -581,8 +581,9 @@ fn a_run_that_is_away_can_only_be_followed_stopped_or_taken_back(cx: &mut TestAp
     desk.keys("ctrl-t");
     desk.with(|panel, _, _| assert!(panel.driver.is_some()));
     SENT.with_borrow(|sent| {
-        assert!(sent.iter().any(
-            |s| matches!(&s.action, wb::Action::FollowRun { run } if run == A)
-        ));
+        assert!(
+            sent.iter()
+                .any(|s| matches!(&s.action, wb::Action::FollowRun { run } if run == A))
+        );
     });
 }

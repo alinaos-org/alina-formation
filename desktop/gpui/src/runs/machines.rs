@@ -117,7 +117,7 @@ fn standing(m: &wb::Machine) -> String {
         Some(f) if f.needs.is_empty() => say.push_str(&format!(
             " When it last answered, it was ready, with {} processors and {} GiB of memory.",
             f.cpus,
-            f.memory_mib / 1024
+            f.memory_mib.div_ceil(1024)
         )),
         Some(f) => say.push_str(&format!(" It still needs this: {}", f.needs.join(" "))),
         None => say.push_str(" It has not said yet whether it can run checks."),
@@ -541,7 +541,8 @@ impl Panel {
             "machine-standing",
             line.clone(),
         ));
-        if !m.note.is_empty() && chosen.trusted {
+        // The status line says it first.
+        if !m.note.is_empty() && chosen.trusted && m.note != self.status {
             body = body.child(spoken(
                 div().child(hint(&m.note)),
                 "machine-note",
@@ -686,35 +687,33 @@ impl Panel {
             )
     }
 
-    /// The computer a queued entry goes to, and the way to change it.
+    /// The way to change which computer does a queued entry, and the question
+    /// that comes first.
     pub(super) fn place_row(
         &self,
         i: usize,
         item: &wb::QueueItem,
         cx: &Context<Self>,
-    ) -> Option<Div> {
+    ) -> Option<(gpui::Stateful<Div>, Option<Div>)> {
         let target = self.machines.target().map(|m| m.reach.name.clone());
         let text = match &target {
             _ if !item.place.is_empty() => "Do it on this computer instead".to_owned(),
             Some(name) => format!("Do it on {name}…"),
             None => return None,
         };
-        let mut all = col().gap_2().child(
-            row().child(
-                button(
-                    cx,
-                    gpui::SharedString::from(format!("place-{}", item.id)),
-                    text.clone(),
-                    Tap::Place(i),
-                    self.machines.placing == Some(item.id),
-                )
-                .aria_label(format!("{text} {}", item.goal)),
-            ),
-        );
-        if self.machines.placing == Some(item.id)
-            && let Some(name) = target
-        {
-            all = all.child(self.question(
+        let change = button(
+            cx,
+            gpui::SharedString::from(format!("place-{}", item.id)),
+            text.clone(),
+            Tap::Place(i),
+            self.machines.placing == Some(item.id),
+        )
+        .aria_label(format!("{text} {}", item.goal));
+        let asked = (self.machines.placing == Some(item.id))
+            .then_some(target)
+            .flatten();
+        let question = asked.map(|name| {
+            self.question(
                 format!(
                     "Do this on {name}? When its turn comes, {name} gets the project's files, the goal and its records, and the clients signed in there answer. No sign-in or key is sent."
                 ),
@@ -722,9 +721,9 @@ impl Panel {
                 Tap::ConfirmMachine,
                 "Ctrl Shift R",
                 cx,
-            ));
-        }
-        Some(all)
+            )
+        });
+        Some((change, question))
     }
 
     /// Where the open run is, or where it could go on.

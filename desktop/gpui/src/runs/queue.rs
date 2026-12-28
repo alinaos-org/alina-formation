@@ -366,21 +366,24 @@ impl Panel {
                 .role(Role::ListItem),
             );
             if item.state != wb::QueueState::Running {
-                line = line.child(
-                    row().child(
-                        button(
-                            cx,
-                            gpui::SharedString::from(format!("dequeue-{}", item.id)),
-                            "Remove",
-                            Tap::Dequeue(i),
-                            false,
-                        )
-                        .aria_label(format!("Remove from the queue: {}", closed(&item.goal))),
-                    ),
-                );
-            }
-            if item.state == wb::QueueState::Queued {
-                line = line.children(self.place_row(i, item, cx));
+                let place = (item.state == wb::QueueState::Queued)
+                    .then(|| self.place_row(i, item, cx))
+                    .flatten();
+                let (change, question) = place.unzip();
+                line = line
+                    .child(
+                        row().flex_wrap().gap_2().children(change).child(
+                            button(
+                                cx,
+                                gpui::SharedString::from(format!("dequeue-{}", item.id)),
+                                "Remove",
+                                Tap::Dequeue(i),
+                                false,
+                            )
+                            .aria_label(format!("Remove from the queue: {}", closed(&item.goal))),
+                        ),
+                    )
+                    .children(question.flatten());
             }
             body = body.child(line);
         }

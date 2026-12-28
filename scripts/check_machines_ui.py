@@ -132,7 +132,7 @@ def run(tower):
                 p.call("wtype", "-M", "ctrl", "-M", "shift", "-k", key, "-m", "shift", "-m", "ctrl")
 
             # Nothing is known yet, so the form opens. It only reads a key.
-            said("Development runs")
+            said("2 checks are granted for this project.")
             p.shortcut("t")
             said("Close other computers   Ctrl T")
             reach = tower.reach()
