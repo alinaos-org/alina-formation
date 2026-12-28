@@ -32,6 +32,7 @@ TEXT
   for _ in $(seq 600); do [[ -s $said/result ]] && break; sleep 1; done
   docker logs "$name" 2>&1 | tail -5
   docker rm -f "$name" >/dev/null
+  docker rmi "$name" >/dev/null || true
   cat "$said/log"
   [[ $(cat "$said/result") == 0 ]]
 }

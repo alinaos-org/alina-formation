@@ -26,6 +26,12 @@ jobs:
           outputs: type=local,dest=dist
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
+      # The build's own layers and an unused SDK leave too little disk for the
+      # clean systems below.
+      - run: |
+          docker buildx prune --all --force | tail -1
+          sudo rm -rf /usr/local/lib/android
+          df -h /
       # The runner is Ubuntu 24.04, whose rule against unprivileged sandboxes also
       # reaches into containers. docs/51-install.md#the-sandbox
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
