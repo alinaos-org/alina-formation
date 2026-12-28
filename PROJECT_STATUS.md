@@ -20,7 +20,7 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code. 
 | `verify_phase_two.py` on main with pull requests 14 to 23, without the replay group | All 124 passed |
 | Live usage | None |
 
-**Not done.** The tests for the main window's pages show Chats, Develop and Assistants without content.
+**With content too.** The 44 `desktop` and `accessibility` checks ran once on main with a debug build, which stops when two controls share a name path. None did. 40 passed. `subscription_pair_ui`, `develop_ui`, `source_browser_ui` and `patch_ui` stopped early, because a debug build is not an installed package and has no sandbox for Git. They still need that look.
 
 ## Another computer from the terminal · 2026-12-28
 
