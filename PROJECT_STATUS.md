@@ -17,8 +17,8 @@ Branch `claude/project-thread-bisuwy`. ALINA did this work through Claude Code o
 |---|---|
 | Rust tests | Worker 166, command 17, 0 failed |
 | Clippy with warnings denied, rustfmt | Clean for the worker and the command |
-| [`check_cli.py`](scripts/check_cli.py) | @CLI@ |
-| Existing checks this can affect | @OLD@ |
+| [`check_cli.py`](scripts/check_cli.py) | Passed on the merged package. Stand-in clients, from setup to a merged branch over SSH, then an interrupt, a cut connection, stop, resume, every refusal of undo, parts, a shift, the queue and JSON |
+| Existing checks this can affect | `native_notices`, `isolation` and `start_ui` passed on the merged package. `workbench`, `cycle`, `shift`, `queue` and `parts` passed on the build before main was merged in, which has the same worker |
 | Completion in zsh and fish | Tried by hand in both on three words. bash is part of the check |
 | Live usage | None. No model was asked |
 
