@@ -23,6 +23,16 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 
 **Not done.** A private session has no single phrase for all of them. A result that is on a branch is left out, even if that branch is not merged.
 
+## Version 0.1.0 · 2026-12-28
+
+Branch `claude/project-thread-nupt9r`. ALINA prepared it through Claude Code, and the owner asked for it to be published.
+
+* **[Version 0.1.0](https://github.com/alinaos-org/alina-formation/releases/tag/v0.1.0) is the first release,** with a download for ordinary Linux, its checksums and the complete source.
+* **GitHub built and tried it** on clean Debian 13, Fedora 43 and Ubuntu 24.04 before it became a draft. The code is that of `3f5f34f`. Only documents, the notes and the release script changed after it.
+* **Links in the release notes** now lead to the documents of that version.
+
+The full suite last passed on `c3c9ea7`, before `formation refresh --all` was added. Nobody has reported on this release from their own computer yet.
+
 ## Bring a finished result up to date · 2026-12-28
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
