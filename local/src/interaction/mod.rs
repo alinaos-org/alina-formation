@@ -24,7 +24,7 @@ enum Item {
     Queue { stop: bool },
     Results { page: u8 },
     Repeat,
-    Work(String),
+    Work(runs::Work),
 }
 struct Pending {
     ticket: String,
@@ -146,7 +146,8 @@ impl Session {
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
-            Intent::StartWork { goal } => Item::Work(goal),
+            Intent::StartWork { goal } => Item::Work(runs::Work::new(goal)),
+            Intent::AskChanges { note, result } => Item::Work(runs::Work::changing(note, result)),
             _ => Item::Text(intent),
         };
         let ticket = nonce()?;
@@ -225,7 +226,14 @@ impl Session {
                         };
                         shown
                     }
-                    Item::Work(goal) => runs::work(self.library.target()?, goal)?,
+                    Item::Work(work) => {
+                        let Some(shown) =
+                            work.present(self.library.target()?, &mut self.results)?
+                        else {
+                            return Ok(Reply::NoRun);
+                        };
+                        shown
+                    }
                 };
                 remaining(self.deadline().min(p.until))?;
                 live()?;
@@ -272,8 +280,8 @@ impl Session {
                     Item::Repeat => {
                         runs::repeat_now(self.library.target()?, &reviewed.binding, guard)
                     }
-                    Item::Work(goal) => {
-                        runs::work_now(self.library.target()?, goal, &reviewed.binding, guard)
+                    Item::Work(work) => {
+                        work.confirm(self.library.target()?, &reviewed.binding, guard)
                     }
                     // A list asks for nothing, so there is nothing to confirm.
                     Item::Results { .. } => Err(Reason::Stale),

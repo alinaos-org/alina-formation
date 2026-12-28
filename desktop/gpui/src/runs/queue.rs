@@ -77,6 +77,9 @@ fn entry(i: &wb::QueueItem) -> String {
         ),
     };
     let mut line = format!("{state}. {}: {} {who}", i.name, closed(&i.goal));
+    if i.revises.is_some() {
+        line.push_str(" It changes a finished result.");
+    }
     if !i.place.is_empty() {
         line.push_str(&format!(" On {}.", i.place));
     }
@@ -162,6 +165,7 @@ impl Panel {
                         policy: self.policy(),
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
+                        revises: None,
                     },
                     Then::Add,
                 );
@@ -336,6 +340,12 @@ impl Panel {
                 } else {
                     format!("Added. Nothing starts until you start the queue. {say}")
                 };
+            }
+            Then::Change => {
+                self.revising = false;
+                self.note.update(cx, |e, cx| e.set("", cx));
+                self.status =
+                    format!("Added to the queue. Nothing starts until you start it. {say}");
             }
             Then::Start => self.start_queue(),
             Then::Hush | Then::Keep if !ended => {}
@@ -624,6 +634,7 @@ mod tests {
             policy: wb::Policy::default(),
             advisor: wb::Advisor::parse("Claude Code").unwrap(),
             reviewer: None,
+            revises: None,
             state: wb::QueueState::Queued,
             run: None,
             outcome: None,

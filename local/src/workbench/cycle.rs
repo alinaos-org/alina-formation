@@ -660,8 +660,13 @@ pub(super) fn begin(
     emit: &mut Emit,
 ) -> Result<RunView> {
     let id = open(db, project, goal, policy, script)?;
-    drive(db, &id, emit)?;
-    view(db, &id)
+    start(db, &id, emit)
+}
+
+/// Take a new run as far as it goes without anyone's reply.
+pub(super) fn start(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
+    drive(db, id, emit)?;
+    view(db, id)
 }
 
 /// Write down a new run in its private copy. Nothing works on it yet.
@@ -724,27 +729,48 @@ pub(super) fn revise(
     script: Option<Script>,
     emit: &mut Emit,
 ) -> Result<RunView> {
+    let new = reopen(db, id, note, policy, script)?;
+    start(db, &new, emit)
+}
+
+/// The project of a finished run that this policy may change further.
+pub(super) fn revisable(db: &Connection, id: &str, policy: Option<&Policy>) -> Result<i64> {
+    let run = load(db, id)?;
+    if run.whole.is_some() {
+        return Err("This is one part of a larger goal. Ask for changes to the whole.".into());
+    }
+    if remote::is_away(db, id)? {
+        return Err("Another computer has this run. Take it back first.".into());
+    }
+    if run.state != RunState::Verified || run.memo.kept.is_none() {
+        return Err("Only a verified change can be changed further. Start a new run.".into());
+    }
+    if policy.is_some_and(|p| p.parts > 0 || p.shift.is_some()) {
+        return Err("Changes to a finished result are made in one piece.".into());
+    }
+    Ok(run.project)
+}
+
+/// Make the run that changes a finished one, without advancing it.
+pub(super) fn reopen(
+    db: &mut Connection,
+    id: &str,
+    note: &str,
+    policy: Option<Policy>,
+    script: Option<Script>,
+) -> Result<String> {
     if !valid_goal(note) {
         return Err("Say what to change in up to 4000 plain characters.".into());
     }
+    revisable(db, id, policy.as_ref())?;
     let new = {
         let Some(_driver) = take(&load(db, id)?.space)? else {
             return Err(BUSY.into());
         };
+        revisable(db, id, policy.as_ref())?;
         let run = load(db, id)?;
-        if run.whole.is_some() {
-            return Err("This is one part of a larger goal. Ask for changes to the whole.".into());
-        }
-        if remote::is_away(db, id)? {
-            return Err("Another computer has this run. Take it back first.".into());
-        }
-        let (RunState::Verified, Some(kept)) = (run.state, &run.memo.kept) else {
-            return Err("Only a verified change can be changed further. Start a new run.".into());
-        };
-        let policy = policy.unwrap_or_else(|| single(&run.policy));
-        if policy.parts > 0 || policy.shift.is_some() {
-            return Err("Changes to a finished result are made in one piece.".into());
-        }
+        let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
+        let policy = policy.unwrap_or_else(|| run.policy.single());
         startable(db, run.project, &policy, script.as_ref())?;
         let earlier = run.memo.revises.as_ref();
         let mut commits = commits(&run)?;
@@ -813,19 +839,7 @@ pub(super) fn revise(
         )?;
         new
     };
-    drive(db, &new, emit)?;
-    view(db, &new)
-}
-
-/// The policy of a run, for one more change without parts.
-fn single(policy: &Policy) -> Policy {
-    let mut policy = policy.clone();
-    if policy.parts > 0 || policy.shift.is_some() {
-        // Its ceiling was meant for all the parts together.
-        policy.consults = policy.consults.min(Policy::default().consults);
-        (policy.parts, policy.shift, policy.preapproved) = (0, None, false);
-    }
-    policy
+    Ok(new)
 }
 
 /// A check the owner requires has to be one the runner grants.

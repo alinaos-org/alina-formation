@@ -87,7 +87,10 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
             i.id,
             i.name,
             brief(&i.goal, 80)
-        ),
+        ) + match &i.revises {
+            Some(_) => "\nIt changes a finished result.",
+            None => "",
+        },
     )
 }
 

@@ -1527,6 +1527,74 @@ def runs(home):
         fx.wait_for(lambda: not workers(), "the queue to stop")
         fx.ask(env, action="discard", run=entry["run"], confirmed=True)
 
+        # Asking for changes to a finished result is new work. It needs what its
+        # owner allowed ahead of time, and it is read back with the result it
+        # changes. Nothing said starts it alone.
+        night = [finished(f"Triple a number, version {n}.") for n in ("four", "five")]
+        fx.ask(env, action="end_spoken", project=project)
+        note = "Refuse fractions, and say why."
+        words = f"ask for changes to result two: {note}"
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            reason(h.review(words), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            for text in ("ask for changes", "ask for changes to result two", "change result two"):
+                assert h.review(text)["kind"] == "rejected", text
+            item = h.review(words)
+            assert item.title == "New work is off here" and not item.review, item
+        permit = dict(
+            action="allow_spoken", project=project, policy={"consults": 60, "parts": 3}, advisor={"client": "claude"}, reviewer={"client": "codex"}
+        )
+        fx.ask(env, **permit, daily=2)
+        asked = lambda: len((profile / "claude/requests").read_text().splitlines())
+        already = asked()
+        gates = lambda: [r.parent for r in ledger.with_name("workbench").glob("*/cache/kept/ready") if not (r.parent / "go").exists()]
+        assert not gates(), gates()
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            reason(h.review("ask for changes to result twelve: anything"), "missing")
+            private(h.review("results"))
+            stale = h.review(words)
+            fx.ask(env, **permit, daily=3)
+            reason(h.confirm(stale), "stale", end=True)
+        assert not workers() and asked() == already
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            private(h.review("results"))
+            item = h.review(words)
+            fields = dict(item.fields)
+            assert item.review and item.title == "Ask for these changes?", item
+            assert fields["Change"] == note and fields["Finished result"] == "Triple a number, version four.", fields
+            assert fields["Today"] == "1 of 3 started" and fields["Answers"] == "Claude Code", fields
+            # It is one piece, so it gets no more requests than one piece does.
+            assert fields["Limits"] == "At most 12 model requests.", fields
+            assert h.confirm(item) == {"kind": "work_requested"}
+        # The new copy already holds the finished result, so its gate has to open.
+        fx.wait_for(gates, "the change to reach its gate")
+        for gate in gates():
+            (gate / "go").write_text("")
+        try:
+            fx.wait_for(lambda: asked() == already + 1, "the change to be asked for")
+        except AssertionError as e:
+            raise AssertionError(str(e), fx.ask(env, action="queue")) from None
+        [entry] = [i for i in fx.ask(env, action="queue")["items"] if i["state"] == "running"]
+        assert entry["goal"] == note and entry["revises"] == night[0], entry
+        assert entry["policy"]["consults"] == 12 and not entry["policy"].get("parts"), entry
+        view = fx.ask(env, action="run", run=entry["run"])
+        assert view["revises"]["run"] == night[0], view
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            # The run at work is the latest one now, and it is not finished.
+            reason(h.review(f"ask for changes: {note}"), "unchanged")
+            assert h.confirm(h.review("stop the queue")) == {"kind": "stop_requested"}
+        fx.wait_for(lambda: not workers(), "the queue to stop")
+        fx.ask(env, action="discard", run=entry["run"], confirmed=True)
+        fx.ask(env, action="dequeue", item=entry["id"])
+        fx.ask(env, action="end_spoken", project=project)
+        for one in night:
+            fx.ask(env, action="discard", run=one, confirmed=True)
+
         fx.ask(env, action="discard", run=run, confirmed=True)
         fx.ask(env, action="unlink", project=project, confirmed=True)
     finally:
@@ -1540,7 +1608,7 @@ def runs(home):
                 pass
         subprocess.run(["chmod", "-R", "u+rwX", str(home)], check=False)
     print(
-        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them, and work they had saved to repeat. A new goal started only where they had allowed it, as it was read back and once that day. Several finished changes were listed and read, and the one chosen by number went on a branch while another finished. Words alone, a narrower grant and a stale card changed nothing."
+        "A run was read with the narrowest grant, stopped from a screenless review and resumed by a detached worker to a verified patch. A session also stopped a request to a synthetic client in flight, and started the parts of a larger goal once its owner had heard them, and work they had saved to repeat. A new goal started only where they had allowed it, as it was read back and once that day. Several finished changes were listed and read, and the one chosen by number went on a branch while another finished. Changes to a finished result were read back with it and started from it. Words alone, a narrower grant and a stale card changed nothing."
     )
 
 

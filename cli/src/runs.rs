@@ -561,6 +561,7 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
                 policy,
                 advisor: team.answers,
                 reviewer: team.reviews,
+                revises: None,
             },
         );
     }
@@ -652,23 +653,14 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let line = &ctx.line;
     // What the owner set for the earlier run holds unless said otherwise.
-    let kept = &run.policy;
+    let kept = run.policy.single();
     let or = |name: &str, before: &[String]| match line.all(name) {
         given if given.is_empty() => before.to_vec(),
         given => given,
     };
-    let base = wb::Policy::default();
-    let whole = kept.parts == 0 && kept.shift.is_none();
     let policy = wb::Policy {
-        parts: 0,
-        shift: None,
-        preapproved: false,
         attempts: line.number("attempts")?.unwrap_or(kept.attempts),
-        consults: line.number("requests")?.unwrap_or(if whole {
-            kept.consults
-        } else {
-            kept.consults.min(base.consults)
-        }),
+        consults: line.number("requests")?.unwrap_or(kept.consults),
         allow: or("allow", &kept.allow),
         deny: or("deny", &kept.deny),
         must: or("must", &kept.must),
@@ -676,6 +668,23 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
     };
     wb::validate_policy(&policy).map_err(Fail::usage)?;
     let script = line.get("script").map(document::<wb::Script>).transpose()?;
+    if line.has("queue") {
+        if script.is_some() {
+            return Err(Fail::usage("A recorded script cannot be queued."));
+        }
+        let team = Team::of(ctx, None)?;
+        return queue::add(
+            term,
+            Action::Enqueue {
+                project: run.project,
+                goal: note,
+                policy,
+                advisor: team.answers,
+                reviewer: team.reviews,
+                revises: Some(run.id),
+            },
+        );
+    }
     let team = if script.is_some() {
         None
     } else {

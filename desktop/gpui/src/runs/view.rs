@@ -1096,15 +1096,26 @@ impl Panel {
             ))
             .child(views::field(&self.note, window, cx))
             .child(
-                row().child(
-                    primary(
-                        cx,
-                        "confirm-revise",
-                        "Start from this result   Ctrl Enter",
-                        Tap::ConfirmRevise,
+                row()
+                    .child(
+                        primary(
+                            cx,
+                            "confirm-revise",
+                            "Start from this result   Ctrl Enter",
+                            Tap::ConfirmRevise,
+                        )
+                        .aria_keyshortcuts("Control+Enter"),
                     )
-                    .aria_keyshortcuts("Control+Enter"),
-                ),
+                    .child(
+                        button(
+                            cx,
+                            "queue-revise",
+                            "Add to queue   Ctrl Shift Enter",
+                            Tap::QueueRevise,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+Shift+Enter"),
+                    ),
             )
     }
 

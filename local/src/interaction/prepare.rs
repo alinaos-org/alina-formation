@@ -813,7 +813,11 @@ pub(super) fn repeat(saved: &crate::bench::Repeated, paused: bool) -> Card {
 const STOPPED: &str = " The queue is stopped. This starts it again, for this and for what repeats.";
 
 /// A new goal, or why it cannot start.
-pub(super) fn work(goal: &str, known: Option<(&crate::bench::Allowed, bool)>) -> Card {
+pub(super) fn work(
+    goal: &str,
+    earlier: Option<&crate::bench::RunView>,
+    known: Option<(&crate::bench::Allowed, bool)>,
+) -> Card {
     let Some((a, paused)) = known else {
         return Card {
             title: "New work is off here".into(),
@@ -831,18 +835,44 @@ pub(super) fn work(goal: &str, known: Option<(&crate::bench::Allowed, bool)>) ->
             note: "Try again later, or allow more in Development runs on your computer.".into(),
         };
     }
-    Card {
-        title: "Start this new work?".into(),
-        fields: vec![
-            part("Goal", goal),
-            part("Answers", &a.policy.asks(&a.advisor)),
-            part("Reviews", &a.policy.asks(&a.reviewer)),
-            part(
-                "Limits",
-                &format!("At most {} model requests.", a.policy.consults),
+    let (title, begins, policy) = match earlier {
+        Some(run) => (
+            "Ask for these changes?",
+            vec![
+                part("Change", goal),
+                part("Finished result", &cut(&run.goal, 420)),
+            ],
+            a.policy.single(),
+        ),
+        None => (
+            "Start this new work?",
+            vec![part("Goal", goal)],
+            a.policy.clone(),
+        ),
+    };
+    let mut fields = begins;
+    fields.extend([
+        part("Answers", &policy.asks(&a.advisor)),
+        part("Reviews", &policy.asks(&a.reviewer)),
+        part(
+            "Limits",
+            &format!("At most {} model requests.", policy.consults),
+        ),
+        part("Today", &format!("{} of {} started", a.used, a.daily)),
+    ]);
+    if earlier.is_some() {
+        return Card {
+            title: title.into(),
+            fields,
+            note: format!(
+                "Sends this and this project's text to the models named. A new run starts from the finished result, which stays as it is. Nothing goes on a branch until you ask.{}",
+                if paused { STOPPED } else { "" }
             ),
-            part("Today", &format!("{} of {} started", a.used, a.daily)),
-        ],
+        };
+    }
+    Card {
+        title: title.into(),
+        fields,
         note: format!(
             "Sends this goal and this project's text to the models named. It works in a private copy. Nothing goes on a branch until you ask.{}",
             if paused { STOPPED } else { "" }

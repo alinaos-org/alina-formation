@@ -178,6 +178,13 @@ pub enum Intent {
     StartWork {
         goal: String,
     },
+    /// Ask for changes to a finished result: the project's latest run, or a
+    /// result this session was shown. It starts as new work does.
+    AskChanges {
+        note: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        result: Option<u8>,
+    },
 }
 
 #[derive(Clone, Serialize, Deserialize)]

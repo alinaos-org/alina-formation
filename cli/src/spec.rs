@@ -348,6 +348,7 @@ pub const COMMANDS: &[Cmd] = &[
             )],
             TEAM,
             LIMITS,
+            QUEUE,
             &[value(
                 "script",
                 None,

@@ -359,6 +359,9 @@ pub enum Action {
         advisor: Advisor,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reviewer: Option<Advisor>,
+        /// The verified run this asks to change. The goal then says how.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revises: Option<String>,
     },
     Queue,
     /// Take an entry that is not running off the list. Its run stays.
@@ -418,6 +421,9 @@ pub enum Action {
         seen: String,
         #[serde(default)]
         confirmed: bool,
+        /// The verified run they asked to change. The goal then says how.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        revises: Option<String>,
     },
     /// Take repeated work off the list. What it already made stays.
     EndRepeat {
@@ -713,6 +719,9 @@ pub struct QueueItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reviewer: Option<Advisor>,
     pub state: QueueState,
+    /// The verified run this asks to change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revises: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<String>,
     /// Where that run stands now.
@@ -1127,6 +1136,17 @@ pub struct Policy {
 }
 
 impl Policy {
+    /// The same limits for one more change, which is made in one piece.
+    pub fn single(&self) -> Self {
+        let mut policy = self.clone();
+        if policy.parts > 0 || policy.shift.is_some() {
+            // Its ceiling was meant for all the parts together.
+            policy.consults = policy.consults.min(Self::default().consults);
+            (policy.parts, policy.shift, policy.preapproved) = (0, None, false);
+        }
+        policy
+    }
+
     /// Everyone this advisor could turn out to be, once each, to warn about
     /// what is sent or billed. `Auto` stands for signed-in subscriptions.
     pub fn reach(&self, advisor: &Advisor) -> Vec<Advisor> {
