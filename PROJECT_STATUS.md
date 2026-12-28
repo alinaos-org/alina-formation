@@ -9,6 +9,7 @@
 Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **Formation can choose who answers and who reviews.** Give `auto` instead of a model, for a run, a split goal, a shift or queued work. It picks again for every request and records why. [How](docs/49-development-workbench.md#let-formation-choose-the-model), [ADR 092](docs/adr/092-automatic-model-choice.md).
+* **The command line takes it too:** `formation improve --answers auto "GOAL"`.
 * **It never costs money by itself.** Without named routes it uses signed-in subscriptions only. A paid account takes part only when the owner names it in the run's policy.
 * **It asks each route which models it offers,** at most once a day and without sending a prompt. `choices` shows the lists and whom it would ask now.
 * **Another route is asked only when nothing had left this computer.** A request that left is never moved.
@@ -19,7 +20,27 @@ Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code o
 | Clippy with warnings denied, rustfmt | Clean for the worker |
 CHECKS
 
-**Not done.** The window has no control for this yet. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
+**Not done.** The window has no control for this yet, and the command line cannot set the bounds. The real Codex client and the live model lists of both APIs were not tried. The ranking of models is an assumption until a project has results of its own.
+## A command line for every step · 2026-12-27
+
+Branch `claude/project-thread-bisuwy`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **`formation` takes a project from setup to a branch in a terminal**, also over SSH. It covers setup, sign-in, improvements, shifts, the queue, following a run, reading a result, leaving one out, delivery and undo. [How](docs/50-getting-started.md#in-a-terminal), [ADR 091](docs/adr/091-command-line.md).
+* **It sends the worker's own requests and adds no rule.** `--json` passes on the worker's events. Help, the manual page and completions for bash, zsh and fish come from the table that drives the parser.
+* **A run outlives its terminal.** Ctrl+C or a lost connection does not end it.
+* **A delivered branch can be taken back.** The worker's new `undeliver` removes it only while it is exactly as Formation made it. The change is kept.
+
+| Check | Result |
+|---|---|
+| Rust tests | Worker 166, command 17, 0 failed |
+| Clippy with warnings denied, rustfmt | Clean for the worker and the command |
+| [`check_cli.py`](scripts/check_cli.py) | Passed on the merged package. Stand-in clients, from setup to a merged branch over SSH, then an interrupt, a cut connection, stop, resume, every refusal of undo, parts, a shift, the queue and JSON |
+| Existing checks this can affect | `native_notices`, `isolation` and `start_ui` passed on the merged package. `workbench`, `cycle`, `shift`, `queue` and `parts` passed on the build before main was merged in, which has the same worker |
+| Completion in zsh and fish | Tried by hand in both on three words. bash is part of the check |
+| Live usage | None. No model was asked |
+
+**Not done.** The full suite did not run for this change. No real model has answered a run started with this command, and nobody has signed in through it with a real account. The SSH connection was real, but it went to the same computer and the check supplied the terminal. The run window has no button for undo yet. It would send `undeliver` with `confirmed`.
+
 ## Formation improves its own window · 2026-12-27
 
 Branch `claude/project-thread-nfcelc`, after [pull request 13](https://github.com/alinaos-org/alina-formation/pull/13) was merged. ALINA did this work through Claude Code on the owner's Claude subscription.

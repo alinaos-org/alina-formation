@@ -1,0 +1,824 @@
+//! Every command and option in one table. The parser, the help, the manual
+//! page and the shell completions are all made from it, so they agree.
+use crate::worker::{Fail, Res};
+
+/// What a shell can offer for a word.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Words {
+    Nothing,
+    Files,
+    Folders,
+    Projects,
+    Runs,
+    These(&'static [&'static str]),
+}
+
+pub struct Opt {
+    pub long: &'static str,
+    pub short: Option<char>,
+    /// The name of its value, for an option that takes one.
+    pub value: &'static str,
+    pub words: Words,
+    pub help: &'static str,
+}
+
+pub struct Cmd {
+    pub name: &'static str,
+    /// Its plain words, as the usage line shows them.
+    pub args: &'static str,
+    pub words: Words,
+    /// The most plain words it takes.
+    pub most: usize,
+    pub summary: &'static str,
+    pub detail: &'static str,
+    pub options: &'static [&'static [Opt]],
+    pub examples: &'static [&'static str],
+}
+
+const fn flag(long: &'static str, short: Option<char>, help: &'static str) -> Opt {
+    Opt {
+        long,
+        short,
+        value: "",
+        words: Words::Nothing,
+        help,
+    }
+}
+
+const fn value(
+    long: &'static str,
+    short: Option<char>,
+    value: &'static str,
+    words: Words,
+    help: &'static str,
+) -> Opt {
+    Opt {
+        long,
+        short,
+        value,
+        words,
+        help,
+    }
+}
+
+const CLIENTS: Words = Words::These(&[
+    "auto",
+    "claude",
+    "codex",
+    "gemini",
+    "anthropic-api",
+    "openai-api",
+]);
+const REVIEWERS: Words = Words::These(&[
+    "none",
+    "auto",
+    "claude",
+    "codex",
+    "gemini",
+    "anthropic-api",
+    "openai-api",
+]);
+const SHELLS: &[&str] = &["bash", "zsh", "fish"];
+const ON: Words = Words::Nothing;
+
+/// Options every command takes.
+pub const GLOBAL: &[Opt] = &[
+    flag(
+        "json",
+        None,
+        "Write one JSON object on each line, and never ask a question",
+    ),
+    flag("yes", Some('y'), "Confirm what the command would ask about"),
+    flag("help", Some('h'), "Show help for the command"),
+];
+
+const PROJECT: &[Opt] = &[value(
+    "project",
+    Some('p'),
+    "NAME",
+    Words::Projects,
+    "The project, by name or number. Without it, the one this folder belongs to",
+)];
+
+const TEAM: &[Opt] = &[
+    value(
+        "answers",
+        None,
+        "CLIENT[:MODEL]",
+        CLIENTS,
+        "Who writes the change, or auto to let Formation pick for each request. Without it, a connected subscription, never an API account",
+    ),
+    value(
+        "reviews",
+        None,
+        "CLIENT[:MODEL]",
+        REVIEWERS,
+        "Who reviews it, always another model, or auto. 'none' leaves the review to you",
+    ),
+];
+
+const LIMITS: &[Opt] = &[
+    value(
+        "requests",
+        None,
+        "N",
+        ON,
+        "The most model requests the run may make in total",
+    ),
+    value(
+        "attempts",
+        None,
+        "N",
+        ON,
+        "Changes it may try for one goal, 1 to 8. The default is 3",
+    ),
+    value(
+        "allow",
+        None,
+        "PATH",
+        ON,
+        "Only change this file or folder. Can be repeated",
+    ),
+    value(
+        "deny",
+        None,
+        "PATH",
+        ON,
+        "Never change this file or folder. Can be repeated",
+    ),
+    value(
+        "must",
+        None,
+        "CHECK",
+        ON,
+        "A check that must pass after every change. Can be repeated",
+    ),
+    flag(
+        "queue",
+        Some('q'),
+        "Add it to the queue instead of starting it now",
+    ),
+];
+
+const FOLLOW: &[Opt] = &[flag(
+    "follow",
+    Some('f'),
+    "Show each step as it happens, until there is nothing more to wait for",
+)];
+
+const AGAIN: &[Opt] = &[flag(
+    "ask-again",
+    None,
+    "Go on although an earlier request was interrupted and may have been counted",
+)];
+
+pub const COMMANDS: &[Cmd] = &[
+    Cmd {
+        name: "setup",
+        args: "[FOLDER]",
+        words: Words::Folders,
+        most: 1,
+        summary: "Get ready for a first run, one step at a time",
+        detail: "Checks this computer, connects a model, links the Git repository in FOLDER or in the current folder, and shows the checks Formation suggests for it. It asks before each step and skips what is already done, so it can be repeated.",
+        options: &[],
+        examples: &["formation setup ~/projects/calculator"],
+    },
+    Cmd {
+        name: "connect",
+        args: "[claude|codex]",
+        words: Words::These(&["claude", "codex"]),
+        most: 1,
+        summary: "Sign a subscription client in for Formation",
+        detail: "Runs the client's own sign-in in a profile kept apart from your usual one. It prints an address that you can open on any device, so it works over SSH. Formation never sees the sign-in.",
+        options: &[],
+        examples: &["formation connect claude"],
+    },
+    Cmd {
+        name: "account",
+        args: "[anthropic|openai]",
+        words: Words::These(&["anthropic", "openai"]),
+        most: 1,
+        summary: "Show API accounts, or turn one on or off",
+        detail: "An API account costs money for each request. Formation holds each request against your monthly ceiling before it sends it. The key stays in your own private file, and this command never reads it.",
+        options: &[&[
+            value(
+                "key",
+                None,
+                "FILE",
+                Words::Files,
+                "A private file with the key, or FILE#NAME for one entry in it",
+            ),
+            value(
+                "monthly",
+                None,
+                "USD",
+                ON,
+                "The most to spend in a calendar month",
+            ),
+            flag("off", None, "Turn the account off"),
+        ]],
+        examples: &["formation account anthropic --key ~/keys/anthropic --monthly 5"],
+    },
+    Cmd {
+        name: "limits",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Show or set daily limits for subscription clients",
+        detail: "Counts the requests Formation sent today and sets how many it may send in a day. N can be 'none'. A client that Formation paused after a warning stays paused until you let it go on.",
+        options: &[&[
+            value("claude", None, "N", ON, "Claude Code requests in a day"),
+            value("codex", None, "N", ON, "Codex requests in a day"),
+            value("gemini", None, "N", ON, "Gemini requests in a day"),
+            value(
+                "unpause",
+                None,
+                "CLIENT",
+                Words::These(&["claude", "codex", "gemini"]),
+                "Let a paused client go on. Check its usage page first",
+            ),
+        ]],
+        examples: &["formation limits --claude 40"],
+    },
+    Cmd {
+        name: "link",
+        args: "[FOLDER]",
+        words: Words::Folders,
+        most: 1,
+        summary: "Link a Git repository to a project",
+        detail: "Without --project it creates a project named after the folder. Formation reads the repository and never changes its files.",
+        options: &[PROJECT],
+        examples: &["formation link ."],
+    },
+    Cmd {
+        name: "unlink",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Remove the link between a project and its repository",
+        detail: "The repository stays as it is. Remove the project's runs first.",
+        options: &[PROJECT],
+        examples: &[],
+    },
+    Cmd {
+        name: "checks",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Show or allow the checks that prove a change works",
+        detail: "Without an option it shows what you allowed. The others propose checks, show each command and ask before they allow anything. Checks run in a sandbox with no network, under limits of time and memory.",
+        options: &[
+            PROJECT,
+            &[
+                flag(
+                    "suggest",
+                    Some('s'),
+                    "Propose checks from the project's build files",
+                ),
+                flag(
+                    "packages",
+                    None,
+                    "The same, and copy the outside packages they need from this computer into the Nix store, where every account on it can read them",
+                ),
+                flag(
+                    "set-aside",
+                    None,
+                    "Try the allowed tests on the untouched code and propose the same checks without the tests that already fail",
+                ),
+                value(
+                    "file",
+                    None,
+                    "FILE",
+                    Words::Files,
+                    "Read the checks from a runner file",
+                ),
+            ],
+        ],
+        examples: &["formation checks --suggest"],
+    },
+    Cmd {
+        name: "improve",
+        args: "GOAL...",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Make one improvement, test it and have it reviewed",
+        detail: "Say in plain words what should be true afterwards. A GOAL of - is read from standard input. Formation shows who is asked and what is sent, and starts once you confirm. The work goes on if you press Ctrl+C or lose the connection.",
+        options: &[
+            PROJECT,
+            TEAM,
+            &[value(
+                "split",
+                None,
+                "N",
+                ON,
+                "Split a larger goal into at most N parts, 1 to 8. You approve them first",
+            )],
+            LIMITS,
+            &[value(
+                "script",
+                None,
+                "FILE",
+                Words::Files,
+                "Take every reply from a recorded script and ask no model",
+            )],
+        ],
+        examples: &[
+            "formation improve \"Refuse a negative amount with a clear error\"",
+            "formation improve --split 4 --queue - < goal.txt",
+        ],
+    },
+    Cmd {
+        name: "shift",
+        args: "[LOOK FOR...]",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Let Formation find the work and do it",
+        detail: "Formation names what is most worth improving and does one improvement after another. It waits for you to approve its list unless you add --alone. Say what to look for, or leave that out.",
+        options: &[
+            PROJECT,
+            TEAM,
+            &[
+                value(
+                    "most",
+                    None,
+                    "N",
+                    ON,
+                    "Improvements it may try, 1 to 24. The default is 6",
+                ),
+                value(
+                    "minutes",
+                    None,
+                    "N",
+                    ON,
+                    "Start nothing new after this long. 0 sets no time. The default is 120",
+                ),
+                flag(
+                    "alone",
+                    None,
+                    "Start what it finds without asking. This needs a reviewer",
+                ),
+                value(
+                    "every",
+                    None,
+                    "DAYS",
+                    Words::These(&["day", "week"]),
+                    "Repeat it: day, week or a number of days up to 30",
+                ),
+                value(
+                    "at",
+                    None,
+                    "HH:MM",
+                    ON,
+                    "When it repeats, on this computer's clock. The default is 02:00",
+                ),
+            ],
+            LIMITS,
+        ],
+        examples: &[
+            "formation shift --most 4 \"Input that crashes the parser\"",
+            "formation shift --alone --every day --at 01:30",
+        ],
+    },
+    Cmd {
+        name: "status",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Show what is going on, or follow one run",
+        detail: "Without RUN it lists your projects, their latest runs and the queue. With --follow and no RUN it follows the latest run.",
+        options: &[PROJECT, FOLLOW],
+        examples: &["formation status --follow", "formation status 5f1c0a9e"],
+    },
+    Cmd {
+        name: "show",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Read a result: checks, review, requests and the change",
+        detail: "Without RUN it shows the latest run. With --patch it writes only the patch, exactly as kept when the output is a file or a pipe.",
+        options: &[
+            PROJECT,
+            &[
+                flag("patch", None, "Write only the change"),
+                flag("journal", None, "Add every recorded step"),
+                value("part", None, "N", ON, "Read part or improvement N instead"),
+            ],
+        ],
+        examples: &[
+            "formation show",
+            "formation show 5f1c0a9e --patch | less",
+            "formation show --part 2 --patch",
+        ],
+    },
+    Cmd {
+        name: "parts",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Read, change and start proposed parts or improvements",
+        detail: "Nothing in the list is written until you start it. Change the list with --set or --file, which name everything that is not finished yet, in order.",
+        options: &[
+            PROJECT,
+            &[
+                flag("start", None, "Start them as they stand"),
+                value(
+                    "set",
+                    None,
+                    "GOAL",
+                    ON,
+                    "Start this one instead. Repeat it for each part",
+                ),
+                value(
+                    "file",
+                    None,
+                    "FILE",
+                    Words::Files,
+                    "Start the parts in FILE, one on each line. - reads standard input",
+                ),
+                flag(
+                    "end",
+                    None,
+                    "Start no more and end with those that are done",
+                ),
+            ],
+            TEAM,
+            AGAIN,
+        ],
+        examples: &[
+            "formation parts --start",
+            "formation parts --set \"Add triple\" --set \"Add half\"",
+        ],
+    },
+    Cmd {
+        name: "resume",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Go on with a run that stopped or waits for a model",
+        detail: "Continues from the last recorded step and asks for what is still needed, once you confirm. A request that was interrupted may have been counted, so going on after one needs --ask-again.",
+        options: &[
+            PROJECT,
+            TEAM,
+            &[value(
+                "requests",
+                None,
+                "N",
+                ON,
+                "First raise the most requests the run may make in total to N",
+            )],
+            AGAIN,
+        ],
+        examples: &["formation resume"],
+    },
+    Cmd {
+        name: "stop",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Stop a run, the queue or a trial of checks",
+        detail: "Waits until Formation confirms that the work has ended. A request that already left may still be counted by its provider.",
+        options: &[
+            PROJECT,
+            &[
+                flag("queue", None, "Stop the queue and every run it started"),
+                flag("checks", None, "Stop what 'checks --set-aside' is trying"),
+            ],
+        ],
+        examples: &["formation stop"],
+    },
+    Cmd {
+        name: "leave-out",
+        args: "[RUN] N...",
+        words: Words::Runs,
+        most: usize::MAX,
+        summary: "Leave improvements out of a finished shift, by number",
+        detail: "Formation puts the others together again and runs every check on them. It asks no model. If they do not pass, everything stays as it was. Leaving one out cannot be taken back.",
+        options: &[PROJECT],
+        examples: &["formation leave-out 2", "formation leave-out 5f1c0a9e 2 3"],
+    },
+    Cmd {
+        name: "deliver",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Put a verified change on a new branch",
+        detail: "Your files, current branch and other branches stay as they are, and nothing is pushed. Without RUN it takes the latest verified change that is not on a branch.",
+        options: &[
+            PROJECT,
+            &[value(
+                "branch",
+                Some('b'),
+                "NAME",
+                ON,
+                "The new branch. Without it, the name Formation suggests",
+            )],
+        ],
+        examples: &[
+            "formation deliver",
+            "formation deliver --branch fix/amounts",
+        ],
+    },
+    Cmd {
+        name: "undo",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Take a delivered branch back and keep the change",
+        detail: "Removes the branch only while it still points at the commit Formation put there and no worktree is on it. The change stays, so you can deliver it again. What you already merged stays merged. Without RUN it takes the latest run that is on a branch.",
+        options: &[PROJECT],
+        examples: &["formation undo"],
+    },
+    Cmd {
+        name: "remove",
+        args: "RUN",
+        words: Words::Runs,
+        most: 1,
+        summary: "Remove a run, its private copy and its results",
+        detail: "This cannot be taken back. A branch you delivered stays.",
+        options: &[PROJECT],
+        examples: &[],
+    },
+    Cmd {
+        name: "queue",
+        args: "[ACTION [N|on|off]]",
+        words: Words::These(&[
+            "start",
+            "stop",
+            "remove",
+            "slots",
+            "repeat-now",
+            "end-repeat",
+            "background",
+            "notice",
+        ]),
+        most: 2,
+        summary: "Read the queue, start it or change it",
+        detail: "Without ACTION it lists the queue. 'start' works through it and goes on after the command ends, 'stop' ends it and what it started. 'remove N' takes entry N off. 'slots N' lets up to 4 runs work at once. 'repeat-now N' and 'end-repeat N' act on repeated work. 'background on' lets this computer go on with it after a restart. 'notice on' shows a desktop notice when it is done.",
+        options: &[FOLLOW],
+        examples: &["formation queue start --follow", "formation queue remove 3"],
+    },
+    Cmd {
+        name: "completion",
+        args: "bash|zsh|fish",
+        words: Words::These(SHELLS),
+        most: 1,
+        summary: "Write the completion script for a shell",
+        detail: "The package installs all three. Use this for a copy that is not installed.",
+        options: &[],
+        examples: &["source <(formation completion bash)"],
+    },
+    Cmd {
+        name: "man",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Write the manual page",
+        detail: "The package installs it, so 'man formation' shows it. This writes its source.",
+        options: &[],
+        examples: &["formation man | man -l -"],
+    },
+    Cmd {
+        name: "help",
+        args: "[COMMAND]",
+        words: Words::Nothing,
+        most: 1,
+        summary: "Show help",
+        detail: "",
+        options: &[],
+        examples: &[],
+    },
+];
+
+pub const EXITS: &[(&str, &str)] = &[
+    (
+        "0",
+        "It worked. For work that was followed, the change is verified.",
+    ),
+    (
+        "1",
+        "Formation refused, or you said no. The reason is printed.",
+    ),
+    ("2", "The command was not understood, or needs --yes."),
+    ("3", "The run waits for you."),
+    ("4", "The run ended and nothing was verified."),
+    ("5", "The run is stopped. 'formation resume' goes on."),
+];
+
+pub fn find(name: &str) -> Option<&'static Cmd> {
+    COMMANDS.iter().find(|c| c.name == name)
+}
+
+impl Cmd {
+    pub fn all(&self) -> impl Iterator<Item = &'static Opt> + use<> {
+        self.options.iter().flat_map(|o| o.iter()).chain(GLOBAL)
+    }
+    pub fn usage(&self) -> String {
+        let mut line = format!("formation {}", self.name);
+        if self.options.iter().any(|o| !o.is_empty()) {
+            line.push_str(" [OPTIONS]");
+        }
+        if !self.args.is_empty() {
+            line.push(' ');
+            line.push_str(self.args);
+        }
+        line
+    }
+}
+
+impl Opt {
+    /// Such as `-p, --project NAME`.
+    pub fn shown(&self) -> String {
+        let short = self.short.map_or("    ".into(), |c| format!("-{c}, "));
+        let value = if self.value.is_empty() {
+            String::new()
+        } else {
+            format!(" {}", self.value)
+        };
+        format!("{short}--{}{value}", self.long)
+    }
+}
+
+/// A command line that was understood.
+pub struct Line {
+    pub cmd: &'static Cmd,
+    pub words: Vec<String>,
+    options: Vec<(&'static str, String)>,
+}
+
+impl Line {
+    pub fn has(&self, long: &str) -> bool {
+        self.options.iter().any(|(k, _)| *k == long)
+    }
+    pub fn all(&self, long: &str) -> Vec<String> {
+        let of = self.options.iter().filter(|(k, _)| *k == long);
+        of.map(|(_, v)| v.clone()).collect()
+    }
+    pub fn get(&self, long: &str) -> Option<&str> {
+        let of = self.options.iter().rfind(|(k, _)| *k == long);
+        of.map(|(_, v)| v.as_str())
+    }
+    pub fn number(&self, long: &str) -> Res<Option<u32>> {
+        self.get(long)
+            .map(|v| {
+                v.parse()
+                    .map_err(|_| Fail::usage(format!("--{long} takes a whole number.")))
+            })
+            .transpose()
+    }
+    /// The one plain word, if it was given.
+    pub fn word(&self) -> Option<&str> {
+        self.words.first().map(String::as_str)
+    }
+}
+
+/// Read a command line. `None` when no command was named.
+pub fn parse(args: &[String]) -> Res<Option<Line>> {
+    let known = |cmd: Option<&'static Cmd>, pick: &dyn Fn(&Opt) -> bool| match cmd {
+        Some(cmd) => cmd.all().find(|o| pick(o)),
+        None => GLOBAL.iter().find(|o| pick(o)),
+    };
+    let mut cmd: Option<&'static Cmd> = None;
+    let (mut words, mut options) = (vec![], vec![]);
+    let mut plain = false;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if plain || arg == "-" || !arg.starts_with('-') {
+            if cmd.is_none() {
+                cmd = Some(find(arg).ok_or_else(|| {
+                    Fail::usage(format!(
+                        "There is no command {arg:?}. 'formation help' lists them."
+                    ))
+                })?);
+            } else {
+                words.push(arg.clone());
+            }
+            continue;
+        }
+        if arg == "--" {
+            plain = true;
+            continue;
+        }
+        let unknown = || {
+            Fail::usage(match cmd {
+                Some(c) => format!("{} has no option {arg}. See 'formation help {0}'.", c.name),
+                None => format!("There is no option {arg}. Options of a command follow its name."),
+            })
+        };
+        if let Some(long) = arg.strip_prefix("--") {
+            let (name, given) = match long.split_once('=') {
+                Some((n, v)) => (n, Some(v.to_owned())),
+                None => (long, None),
+            };
+            let opt = known(cmd, &|o| o.long == name).ok_or_else(unknown)?;
+            options.push((opt.long, taken(opt, given, &mut rest)?));
+            continue;
+        }
+        let mut letters = arg[1..].chars();
+        while let Some(letter) = letters.next() {
+            let opt = known(cmd, &|o| o.short == Some(letter)).ok_or_else(unknown)?;
+            if opt.value.is_empty() {
+                options.push((opt.long, String::new()));
+                continue;
+            }
+            let joined = letters.as_str().to_owned();
+            let given = Some(joined).filter(|v| !v.is_empty());
+            options.push((opt.long, taken(opt, given, &mut rest)?));
+            break;
+        }
+    }
+    let Some(cmd) = cmd else {
+        return if options.is_empty() || options.iter().all(|(k, _)| *k != "help") {
+            Ok(None)
+        } else {
+            Ok(find("help").map(|cmd| Line {
+                cmd,
+                words,
+                options: vec![],
+            }))
+        };
+    };
+    if words.len() > cmd.most && !options.iter().any(|(k, _)| *k == "help") {
+        return Err(Fail::usage(format!("Usage: {}", cmd.usage())));
+    }
+    Ok(Some(Line {
+        cmd,
+        words,
+        options,
+    }))
+}
+
+fn taken(opt: &Opt, given: Option<String>, rest: &mut std::slice::Iter<'_, String>) -> Res<String> {
+    match (opt.value.is_empty(), given) {
+        (true, None) => Ok(String::new()),
+        (true, Some(_)) => Err(Fail::usage(format!("--{} takes no value.", opt.long))),
+        (false, Some(v)) => Ok(v),
+        (false, None) => {
+            let next = rest.next().cloned();
+            next.ok_or_else(|| Fail::usage(format!("--{} needs {}.", opt.long, opt.value)))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(text: &str) -> Res<Option<Line>> {
+        let args: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
+        parse(&args)
+    }
+
+    #[test]
+    fn a_line_is_read_the_usual_ways() {
+        let l = line("improve -qp Calc --allow=src --allow tests Add -- --triple")
+            .unwrap()
+            .unwrap();
+        assert_eq!(l.words, ["Add", "--triple"]);
+        assert_eq!(l.get("project"), Some("Calc"));
+        assert!(l.has("queue") && l.all("allow") == ["src", "tests"]);
+        assert_eq!(line("--json status").unwrap().unwrap().cmd.name, "status");
+        assert_eq!(line("--help").unwrap().unwrap().cmd.name, "help");
+        assert_eq!(line("improve -").unwrap().unwrap().words, ["-"]);
+        assert!(line("").unwrap().is_none() && line("--json").unwrap().is_none());
+    }
+
+    #[test]
+    fn what_is_not_known_is_refused() {
+        for bad in [
+            "imprve x",
+            "improve --nope x",
+            "status --yes=1",
+            "improve --allow",
+            "status a b",
+            "-p x status",
+            "improve -z",
+        ] {
+            assert_eq!(line(bad).err().map(|e| e.code), Some(2), "{bad}");
+        }
+        assert!(
+            line("shift --most x")
+                .unwrap()
+                .unwrap()
+                .number("most")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn the_table_has_no_two_of_a_kind() {
+        for (i, cmd) in COMMANDS.iter().enumerate() {
+            assert!(COMMANDS[..i].iter().all(|c| c.name != cmd.name));
+            let all: Vec<_> = cmd.all().collect();
+            for (i, a) in all.iter().enumerate() {
+                assert!(
+                    all[..i]
+                        .iter()
+                        .all(|b| a.long != b.long && (a.short.is_none() || a.short != b.short)),
+                    "{} --{}",
+                    cmd.name,
+                    a.long
+                );
+            }
+        }
+    }
+}

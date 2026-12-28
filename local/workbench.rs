@@ -321,6 +321,14 @@ pub enum Action {
         branch: String,
         confirmed: bool,
     },
+    /// Take a delivered branch back. It is removed only while it still points at
+    /// the commit Formation put there and no worktree is on it. The verified
+    /// change stays, so it can be delivered again. Only a trusted host sends
+    /// this, after the owner confirmed.
+    Undeliver {
+        run: String,
+        confirmed: bool,
+    },
     Discard {
         run: String,
         confirmed: bool,
@@ -940,6 +948,28 @@ pub struct Policy {
 }
 
 impl Policy {
+    /// Everyone this advisor could turn out to be, for a warning about what may
+    /// be sent or billed. `Auto` itself stands for signed-in subscriptions.
+    pub fn reach(&self, advisor: &Advisor) -> Vec<Advisor> {
+        if advisor.client != Client::Auto {
+            return vec![advisor.clone()];
+        }
+        let mut all: Vec<Advisor> = self
+            .choosing
+            .among
+            .iter()
+            .map(|client| Advisor {
+                client: *client,
+                model: String::new(),
+            })
+            .collect();
+        if all.is_empty() {
+            all.push(advisor.clone());
+        }
+        all.extend(self.choosing.fixed.iter().map(|f| f.advisor.clone()));
+        all
+    }
+
     /// Who may be asked, for the owner to read before they agree. An
     /// automatic choice names every route it may take.
     pub fn asks(&self, advisor: &Advisor) -> String {

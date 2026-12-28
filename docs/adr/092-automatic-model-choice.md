@@ -1,6 +1,6 @@
 # 092 · Automatic model choice
 
-**Date:** 2026-12-27 · **Status:** implemented in Linux preview, headless
+**Date:** 2026-12-27 · **Status:** implemented in Linux preview, headless and in the command line
 
 ## Context
 
@@ -39,7 +39,7 @@ LIVE_EVIDENCE
 * Reading a client's list can take up to 20 seconds before the first request of a day.
 * The first change of a run counts for whoever wrote it. Later ones no longer count for a second model, because they follow a failure it did not cause.
 * A client says how full its plan is only while it answers, so the figure is up to five hours old.
-* The window shows neither this choice nor its bounds yet.
+* The window shows neither this choice nor its bounds yet. The command line offers `auto` and not the bounds.
 
 ## Reversal trigger
 

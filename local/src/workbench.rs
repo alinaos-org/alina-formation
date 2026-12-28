@@ -1244,6 +1244,9 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => Ok(View::Run {
             run: Box::new(cycle::deliver(&mut db, &run, &branch, confirmed, emit)?),
         }),
+        Action::Undeliver { run, confirmed } => Ok(View::Run {
+            run: Box::new(cycle::undeliver(&mut db, &run, confirmed, emit)?),
+        }),
         Action::Discard { run, confirmed } => {
             cycle::discard(&mut db, &run, confirmed)?;
             Ok(View::Discarded { run })
