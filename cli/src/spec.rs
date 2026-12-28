@@ -270,7 +270,7 @@ pub const COMMANDS: &[Cmd] = &[
                 flag(
                     "packages",
                     None,
-                    "The same, and copy the outside packages they need from this computer into the Nix store, where every account on it can read them",
+                    "The same, and copy the outside packages they need from this computer into the Nix store, where every account on it can read them, or without Nix into Formation's own folder",
                 ),
                 flag(
                     "set-aside",

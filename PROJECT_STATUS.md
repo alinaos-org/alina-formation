@@ -4,6 +4,19 @@
 
 [Develop with a team](docs/42-develop.md), [start a real local chat](README.md#start-a-local-conversation) or [run the offline preview](README.md#run-the-offline-preview). The [primary Rust desktop](docs/adr/010-native-desktop.md) has an explicit Local chats page. The default comparison, Electron and Tauri still use synthetic examples. Direct paid API routes are off until the owner turns one on for development runs. Native clients have external billing settings.
 
+## Checks without Nix · 2026-12-27
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code.
+
+* **The download can improve a project on Ubuntu, Debian and Fedora.** A check may now use the system's own tools in `/usr`, or one version from rustup, nvm, uv or pyenv. All are read-only, and the home folder and network stay out of reach. [ADR 096](docs/adr/096-checks-with-the-systems-tools.md).
+* **Outside packages without Nix** are copied into Formation's own folder, where only the owner's account can read them.
+* **With Nix nothing changes.** A tool that leads into the store is still used from there.
+* **The owner's home folder path** is gone from the current [overnight report](docs/33-overnight-report.md). It is still in the Git history.
+
+RESULTS
+
+**For the window.** The grant card in `desktop/gpui/src/runs/setup.rs` says "They can read N store paths". With `/usr` in the list it should say what the roots are. The interface work owns that file, so it was not changed here.
+
 ## Install it anywhere, and a first release ready to publish · 2026-12-27
 
 Branch `claude/project-thread-nupt9r`, [pull request 14](https://github.com/alinaos-org/alina-formation/pull/14). ALINA did this work through Claude Code. **Nothing is published and the repository is still private.** Both are the owner's step.

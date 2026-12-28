@@ -41,7 +41,7 @@ The offline example uses made-up answers. It needs no account, contacts nobody a
 
 1. Connect a model. `formation-claude connect` signs in Claude Code with your Claude subscription. Codex, and API accounts under a ceiling you set, work too.
 2. Open **Formation by Alina** from your menu, or run `formation-desktop`.
-3. Choose **+ Improve a project**, pick a Git repository and allow the checks it suggests. For now this step [needs Nix](docs/51-install.md#what-the-download-cannot-do-yet) for the project's tools.
+3. Choose **+ Improve a project**, pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects).
 4. Say in plain words what should be better, then **Start**.
 5. Read the verified change and put it on a branch. Nothing is pushed and your files stay as they are.
 

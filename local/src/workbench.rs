@@ -34,6 +34,7 @@ mod space;
 mod space_tests;
 mod spoken;
 mod suggest;
+mod system;
 #[cfg(test)]
 mod unshown_tests;
 mod weave;
@@ -719,12 +720,17 @@ fn say(view: &View) -> String {
         ),
         View::Toolchain { roots, missing, .. } if missing.is_empty() => {
             format!(
-                "Every program was found. They need {} store paths.",
-                roots.len()
+                "Every program was found. They need {} {}.",
+                roots.len(),
+                if roots.iter().all(|r| store_path(r)) {
+                    "store paths"
+                } else {
+                    "folders of this computer's software"
+                }
             )
         }
         View::Toolchain { missing, .. } => format!(
-            "{} {} not found in the Nix store.",
+            "{} {} not found where a check could use them.",
             missing.len(),
             if missing.len() == 1 {
                 "program was"

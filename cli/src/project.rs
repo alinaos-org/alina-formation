@@ -644,7 +644,7 @@ fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool) -> Res<()> {
             term.mark("·", note);
         }
         if (term.asks() || term.yes)
-            && term.agreed("Copy what is needed into the Nix store? Every account on this computer can read it there.")?
+            && term.agreed("Copy what is needed, to the place named above?")?
         {
             answer = suggest(true)?;
         }
