@@ -67,12 +67,17 @@ def exercise(home, log, server):
         open_decision(p)
         p.capture("detail-reopen")
         assert saved() == FIELDS
-        export = p.find("Preview detailed export")
-        region = p.region("Preview detailed export")
+        # Low enough that the page has to scroll in any layout.
+        p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x560")
+        sleep(0.5)
+        heading = p.find("Use in Develop")
+        region = p.region("Use in Develop")
         top = p.pixels(region)
         p.press("End")
         sleep(0.5)
-        assert p.find("Preview detailed export").y < export.y and p.pixels(region) != top
+        assert p.find("Use in Develop").y < heading.y and p.pixels(region) != top
+        p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
+        sleep(0.5)
         p.tap("Preview detailed export")
         sleep(0.6)
         p.capture("detail-preview")

@@ -186,7 +186,8 @@ class Reader:
             found = []
             try:
                 self.visit(found, *ROOT_NODE, 0)
-                return found
+                # The window speaks a moment before it is on screen.
+                return found if self.frame() else []
             except dbus.DBusException as error:
                 if error.get_dbus_name().rpartition(".")[2] not in GONE:
                     raise
@@ -309,12 +310,12 @@ class Reader:
         pairs = zip(self.side(e), self.side(self.find(other)), strict=True)
         return any(abs(a - b) > 30 for pair in pairs for a, b in zip(*pair, strict=True))
 
-    def filled(self, e):
+    def filled(self, e, contrast=30):
         """Whether a visible element stands out from what lies beside it, as focus does."""
         if not e or not self.seen(e):
             return False
         side = self.side(e)
-        return any(max(line) - min(line) > 30 for line in zip(*side, strict=True))
+        return any(max(line) - min(line) > contrast for line in zip(*side, strict=True))
 
     def under(self, e, deep=80):
         """The middle of the first line of text drawn under an element."""
@@ -329,7 +330,8 @@ class Reader:
 
     def seen(self, e):
         """Whether the whole element is inside the window."""
-        return 0 <= e.y and e.y + e.h <= self.frame()[3] * self.frame()[4]
+        frame = self.frame()
+        return bool(frame) and 0 <= e.y and e.y + e.h <= frame[3] * frame[4]
 
     def diff_lines(self):
         """Whether wide green and wide red lines are drawn, as a diff has them."""

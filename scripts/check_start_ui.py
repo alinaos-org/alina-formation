@@ -13,7 +13,8 @@ from time import monotonic, sleep
 import check_cycle as fx
 import check_native
 import dbus
-from bench import ROOT, display, host_env, process
+from accessible import display
+from bench import ROOT, host_env, process
 from check_accessibility import TOOLS, accessibility_bus, inspect, isolated
 from check_native import Walkthrough
 

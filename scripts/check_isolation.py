@@ -14,7 +14,7 @@ from contextlib import closing
 from pathlib import Path
 from time import sleep
 
-from accessible import display, sandbox
+from accessible import display, ground, sandbox
 from bench import ROOT, process
 from check_local_ui import project_ready
 from check_native import Walkthrough
@@ -54,15 +54,22 @@ def check_cards(p):
 
     def labels(card):
         x, y, w, _ = p.place(card)
-        raw = p.pixels(f"{round(x)},{round(above)} {round(w)}x{round((y - above) * 0.3)}")
-        return [raw[i : i + 3] for i in range(0, len(raw), 3)]
+        w, h = round(w), round((y - above) * 0.3)
+        raw = p.pixels(f"{round(x)},{round(above)} {w}x{h}")
+        base = ground(raw)
+        inked = {
+            divmod(i // 3, w)
+            for i in range(0, len(raw), 3)
+            if max(abs(a - b) for a, b in zip(raw[i : i + 3], base, strict=True)) > 60
+        }
+        assert len(inked) > 150, len(inked)
+        left = min(x for _, x in inked)
+        return {(y, x - left) for y, x in inked}
 
-    first, second = labels(top[0]), labels(top[1])
     assert top[0].name.split("·")[0] == top[1].name.split("·")[0]
-    differ = sum(
-        max(abs(a - b) for a, b in zip(m, n, strict=True)) > 60
-        for m, n in zip(first, second, strict=True)
-    )
+    first, second = labels(top[0]), labels(top[1])
+    # Cards of an uneven width can place the same text one pixel apart.
+    differ = min(len(first ^ {(y, x + by) for y, x in second}) for by in (-1, 0, 1))
     assert differ > 40, differ
     print(
         "Both rows aligned. The two installed versions have different visible labels."
