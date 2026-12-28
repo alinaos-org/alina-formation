@@ -20,6 +20,9 @@ Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code o
 | Clippy with warnings denied on all three | Clean |
 | New [`check_refresh.py`](scripts/check_refresh.py) | Passed |
 | `refresh`, `revise`, `runs_ui`, `controls_runs`, `cli`, `queue`, `cycle`, `parts`, `shift`, `remote`, `week` and seven window and accessibility checks, on the package | All 18 passed |
+| Merged into main as `c3c9ea7`, with the second-computer fixes | All five GitHub checks passed |
+| Every check group but the replay evaluation, on the package built from it | All 128 passed |
+| Owner's installed version | Updated to that package |
 | Live usage and API spending | None. Every reply is synthetic |
 
 **Not done.** Doing it again with a model was tried with recorded replies only. No physical glasses or microphone took part. Each result has to be brought up to date by hand, one at a time.
