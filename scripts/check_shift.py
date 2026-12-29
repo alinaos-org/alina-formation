@@ -232,6 +232,12 @@ def test(home):
     assert {r["check"] for r in child["table"]} == {"unit", "small"} and child["policy"]["must"] == ["unit", "small"], child["table"]
     assert child["policy"]["consults"] <= 12 and "shift" not in child["policy"], child["policy"]
     refuse(env, "Deliver the whole", action="deliver", run=child["id"], branch="", confirmed=True)
+    # Work begun meanwhile is told what this one holds, as it is not in the
+    # project yet.
+    other = begin()
+    heard = look(other)["ask"]["goal"]
+    assert heard.count("Other work on this project") == 1 and all(goals[g] in heard for g in ("triple", "quadruple")), heard
+    discard(other)
     there = ask(env, action="deliver", run=run, branch="", confirmed=True)["delivered"]
     log = git(source, "log", "--reverse", "--format=%B", f"{first}..{there['branch']}")
     assert "Improvement 1 of 2: " + goals["triple"] in log and "Why: " + IDEAS["quadruple"][1] in log and "Made 2 improvements" in log, log

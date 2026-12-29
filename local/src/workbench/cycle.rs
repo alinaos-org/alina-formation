@@ -1335,6 +1335,8 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             run.memo.evidence = evidence.clone();
             run.memo.ask = Some(if run.policy.shift.is_some() {
                 let (seen, digest) = parts::standing(db, run, run.memo.portions.len())?;
+                // Other work may have begun since the files were chosen.
+                run.memo.context = parts::outlook(db, run)?;
                 Ask::Survey {
                     goal: run.aim(),
                     evidence,
@@ -1639,7 +1641,7 @@ fn ask(run: &mut Run, stage: Stage, ask: Ask) {
 pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
     let (files, total) = space::inventory(db, &run.space)?;
     if run.policy.shift.is_some() {
-        run.memo.context = parts::outlook(run);
+        run.memo.context = parts::outlook(db, run)?;
         if run.memo.began == 0 {
             run.memo.began = now();
             steady::forget(&run.id);
@@ -1663,6 +1665,36 @@ pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
     Ok(())
 }
 
+/// What the next proposer hears. A model remembers nothing between requests,
+/// so without the earlier reviews it can bring back what one of them rejected.
+fn lessons(run: &Run) -> Vec<Feedback> {
+    let earlier = run
+        .memo
+        .opinions
+        .iter()
+        .filter(|o| o.verdict == Verdict::Reject && o.attempt < run.attempt)
+        .map(|o| Feedback {
+            kind: "earlier".into(),
+            name: format!("attempt {}", o.attempt),
+            detail: o.findings.join(" "),
+            output: String::new(),
+        });
+    earlier.chain(run.memo.feedback.iter().cloned()).collect()
+}
+
+/// The change that did not stand, for whoever tries next. A long one is not
+/// repeated, and one that cannot be shown is no reason to stop.
+fn tried(db: &Connection, run: &Run) -> Option<Feedback> {
+    const MOST: usize = 32 * 1024;
+    let patch = space::since(db, &run.space, &run.memo.frozen).ok()?;
+    (!patch.is_empty() && patch.len() <= MOST).then(|| Feedback {
+        kind: "tried".into(),
+        name: format!("attempt {}", run.attempt),
+        detail: "The change that did not stand. It is not in the files.".into(),
+        output: patch,
+    })
+}
+
 fn change_request(run: &Run) -> Result<Ask> {
     Ok(Ask::Change {
         goal: run.aim(),
@@ -1670,7 +1702,7 @@ fn change_request(run: &Run) -> Result<Ask> {
         criteria: Box::new(run.memo.criteria.clone().ok_or("No frozen criteria.")?),
         attempt: run.attempt + 1,
         attempts: run.policy.attempts,
-        feedback: run.memo.feedback.clone(),
+        feedback: lessons(run),
         bounds: bounds(&run.policy),
     })
 }
@@ -2359,7 +2391,8 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         reason,
                         table: run.memo.table.clone(),
                     });
-                    run.memo.feedback = feedback;
+                    // The reasons stay last, closest to the answer.
+                    run.memo.feedback = tried(db, &run).into_iter().chain(feedback).collect();
                     run.stage = Stage::Correct;
                     note
                 }

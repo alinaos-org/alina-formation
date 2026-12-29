@@ -748,6 +748,9 @@ impl Panel {
                 lines.extend(
                     feedback
                         .iter()
+                        // Only what the last attempt lacked. The rest is for
+                        // whoever writes the next one.
+                        .filter(|f| !matches!(f.kind.as_str(), "tried" | "earlier"))
                         .take(6)
                         .map(|f| format!("{}: {}", f.name, f.detail)),
                 );

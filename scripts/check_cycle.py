@@ -635,9 +635,11 @@ def test(home):
     assert "Attempt 1 does not stand. A required reviewer rejected it." in said, said
     assert "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 2." in said, said
     request = view["ask"]
-    assert request["attempt"] == 2 and request["feedback"] == [
-        {"kind": "review", "name": "owner", "detail": "Handle floats too."}
-    ], request["feedback"]
+    # The next proposer also sees the change that was rejected.
+    tried, why = request["feedback"]
+    assert request["attempt"] == 2 and why == {"kind": "review", "name": "owner", "detail": "Handle floats too."}, why
+    assert (tried["kind"], tried["name"]) == ("tried", "attempt 1") and "+    return 3 * n" in tried["output"], tried
+    assert "test_triple" not in tried["output"], tried
     patch = ask(env, action="patch", space=view["space"])
     assert [f["path"] for f in patch["files"]] == ["tests/test_triple.py"], "the rejected change stayed in the copy"
     step = view["step"]
@@ -899,8 +901,14 @@ sys.exit(len(pathlib.Path("src/calc.py").read_text().splitlines()) > 8)
     view, _, _ = reply(env, view["id"], view["step"], "Matt", answer="review", verdict="reject", findings=["Add a docstring."])
     assert view["ask"]["ask"] == "change" and "beside" not in view, view
     lessons = [(f["kind"], f["name"], f.get("output", "")) for f in view["ask"]["feedback"]]
-    assert lessons[0][0] == "review" and ("beside", "style", "src/calc.py:8: triple has no docstring") in lessons, lessons
+    assert [k for k, *_ in lessons[:2]] == ["tried", "review"] and ("beside", "style", "src/calc.py:8: triple has no docstring") in lessons, lessons
     view, _, _ = reply(env, view["id"], view["step"], "Ada", **change(plain, "Add triple again"))
+    # A third try hears both reviews, and sees only the last change.
+    view, _, _ = reply(env, view["id"], view["step"], "Matt", answer="review", verdict="reject", findings=["Say why."])
+    lessons = [(f["kind"], f["name"], f["detail"]) for f in view["ask"]["feedback"]]
+    assert lessons[0] == ("earlier", "attempt 1", "Add a docstring.") and lessons[1][:2] == ("tried", "attempt 2"), lessons
+    assert lessons[2] == ("review", "Matt", "Say why."), lessons
+    view, _, _ = reply(env, view["id"], view["step"], "Ada", **change(plain, "Add triple once more"))
     view, _, say = reply(env, view["id"], view["step"], "Matt", answer="review", verdict="accept", findings=[])
     assert view["state"] == "verified" and "2 checks outside the criteria may be worse than before" in say, say
     bundle = ask(env, action="evidence", run=view["id"])["bundle"]

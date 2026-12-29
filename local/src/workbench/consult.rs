@@ -121,7 +121,7 @@ SHAPE
 {EDITS}"
         ),
         Ask::Change { .. } => format!("TASK
-Propose the smallest change that makes every check in `criteria` pass. An edit is one of the shapes under EDITS. Use `replace` for any file longer than 200 lines, and never repeat a long file whole or reformat code the goal does not touch. A long reply is cut off and lost. You cannot touch the tests or the protected paths. The summary is one plain line of at most 200 characters, and a longer one is refused with the change. `feedback` says why earlier attempts did not stand. `bounds`, when present, is where the owner lets you write. An edit outside `allow` or inside `deny` refuses the change.
+Propose the smallest change that makes every check in `criteria` pass. An edit is one of the shapes under EDITS. Use `replace` for any file longer than 200 lines, and never repeat a long file whole or reformat code the goal does not touch. A long reply is cut off and lost. You cannot touch the tests or the protected paths. The summary is one plain line of at most 200 characters, and a longer one is refused with the change. `feedback` says why earlier attempts did not stand. Its kind `tried` is the last attempt as a patch. The files are as they were before it, so give every edit again: keep what was right in it and mend what was not. Its kind `earlier` says why attempts before that one were rejected. Do not bring back a fault named there. `bounds`, when present, is where the owner lets you write. An edit outside `allow` or inside `deny` refuses the change.
 SHAPE
 {{\"answer\":\"change\",\"summary\":\"one plain sentence\",\"edits\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}]}}
 {EDITS}"),

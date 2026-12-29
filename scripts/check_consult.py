@@ -279,7 +279,8 @@ def test(home):
     answers("codex", REJECT)
     view, stages, say = consult(run, view["step"], client="codex")
     assert view["state"] == "waiting" and view["ask"]["ask"] == "change" and view["ask"]["attempt"] == 2, view
-    assert view["ask"]["feedback"][-1]["kind"] == "review", view["ask"]["feedback"]
+    told = view["ask"]["feedback"]
+    assert [f["kind"] for f in told] == ["tried", "review"] and told[0]["output"].startswith("diff --git a/src/calc.py"), told
 
     # ---- A stop ends the wait for a client. Nothing is assumed about usage.
     (profile / "claude/hold").touch()

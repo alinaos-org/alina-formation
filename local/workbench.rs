@@ -1374,7 +1374,8 @@ pub struct Granted {
 /// Why the last attempt did not stand. Output is untrusted text.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Feedback {
-    /// `check`, `refused`, `review` or `beside`.
+    /// `check`, `refused`, `review` or `beside` for the last attempt. `tried`
+    /// is its patch, and `earlier` why a review rejected one before it.
     pub kind: String,
     pub name: String,
     pub detail: String,
