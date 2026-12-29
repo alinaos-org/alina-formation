@@ -15,16 +15,16 @@
   ],
   "usage": {
     "claude-sonnet-5-6": {
-      "requests": 79,
-      "input_tokens": 5405959,
-      "cached_tokens": 153801,
-      "output_tokens": 170065
+      "requests": 84,
+      "input_tokens": 5882562,
+      "cached_tokens": 160250,
+      "output_tokens": 177338
     },
     "claude-haiku-5-5": {
-      "requests": 15,
-      "input_tokens": 104780,
-      "cached_tokens": 32191,
-      "output_tokens": 21624
+      "requests": 16,
+      "input_tokens": 113812,
+      "cached_tokens": 32840,
+      "output_tokens": 22424
     }
   },
   "runs": [
@@ -7030,6 +7030,515 @@
         "check_scopes_left": 0
       },
       "patch": "diff --git a/pyiceberg/expressions/visitors.py b/pyiceberg/expressions/visitors.py\nindex 51b47db9913812521a9b4ac2d9625cbf65c42035..cbbd99b98b5bf8f75a12923cf2f805490e46f70a 100644\n--- a/pyiceberg/expressions/visitors.py\n+++ b/pyiceberg/expressions/visitors.py\n@@ -1882,25 +1882,25 @@ class ResidualVisitor(BoundBooleanExpressionVisitor[BooleanExpression], ABC):\n             return self.visit_true()\n \n     def visit_less_than(self, term: BoundTerm, literal: LiteralValue) -> BooleanExpression:\n-        if term.eval(self.struct) < literal.value:\n+        if (value := term.eval(self.struct)) is not None and value < literal.value:\n             return self.visit_true()\n         else:\n             return self.visit_false()\n \n     def visit_less_than_or_equal(self, term: BoundTerm, literal: LiteralValue) -> BooleanExpression:\n-        if term.eval(self.struct) <= literal.value:\n+        if (value := term.eval(self.struct)) is not None and value <= literal.value:\n             return self.visit_true()\n         else:\n             return self.visit_false()\n \n     def visit_greater_than(self, term: BoundTerm, literal: LiteralValue) -> BooleanExpression:\n-        if term.eval(self.struct) > literal.value:\n+        if (value := term.eval(self.struct)) is not None and value > literal.value:\n             return self.visit_true()\n         else:\n             return self.visit_false()\n \n     def visit_greater_than_or_equal(self, term: BoundTerm, literal: LiteralValue) -> BooleanExpression:\n-        if term.eval(self.struct) >= literal.value:\n+        if (value := term.eval(self.struct)) is not None and value >= literal.value:\n             return self.visit_true()\n         else:\n             return self.visit_false()\ndiff --git a/tests/expressions/test_residual_evaluator.py b/tests/expressions/test_residual_evaluator.py\nindex fbd6a993bee7129ec4d7285719488df543c92010..9f124d4c5f008f09f21edee4f7a55ce54c6b8113 100644\n--- a/tests/expressions/test_residual_evaluator.py\n+++ b/tests/expressions/test_residual_evaluator.py\n@@ -28,6 +28,7 @@ from pyiceberg.expressions import (\n     IsNaN,\n     IsNull,\n     LessThan,\n+    LessThanOrEqual,\n     NotIn,\n     NotNaN,\n     NotNull,\n@@ -281,3 +282,25 @@ def test_not_starts_with() -> None:\n     assert res_eval.residual_for(Record(\"abc\")) == AlwaysFalse()\n     assert res_eval.residual_for(Record(\"a\")) == AlwaysFalse()\n     assert res_eval.residual_for(Record(\"zoo\")) == AlwaysTrue()\n+\n+\n+@pytest.mark.parametrize(\n+    \"predicate_type, matching_value\",\n+    [(LessThan, 0), (LessThanOrEqual, 5), (GreaterThan, 6), (GreaterThanOrEqual, 5)],\n+)\n+def test_ordering_comparison_on_null_partition_value(\n+    predicate_type: type[LessThan | LessThanOrEqual | GreaterThan | GreaterThanOrEqual], matching_value: int\n+) -> None:\n+    schema = Schema(NestedField(1, \"x\", IntegerType()), NestedField(2, \"y\", IntegerType()))\n+    spec = PartitionSpec(PartitionField(1, 1001, IdentityTransform(), \"x_part\"))\n+\n+    res_eval = residual_evaluator_of(spec=spec, expr=predicate_type(\"x\", 5), case_sensitive=True, schema=schema)\n+\n+    assert res_eval.residual_for(Record(None)) == AlwaysFalse()\n+    assert res_eval.residual_for(Record(matching_value)) == AlwaysTrue()\n+\n+    predicate = Or(predicate_type(\"x\", 5), EqualTo(\"y\", 1))\n+    res_eval = residual_evaluator_of(spec=spec, expr=predicate, case_sensitive=True, schema=schema)\n+\n+    assert res_eval.residual_for(Record(None)) == EqualTo(\"y\", 1)\n+    assert res_eval.residual_for(Record(matching_value)) == AlwaysTrue()\n"
+    },
+    {
+      "name": "shift-lcms2-dev10",
+      "project": "lcms2",
+      "worker": "dev10",
+      "checked_outside_formation": "Outside Formation, with the test commands of its own CMake file: on the untouched code 1 of 1 test program passed. With only the new test, that one failed. With the change, 2 of 2 passed.",
+      "state": "verified",
+      "ended": "The run finished.",
+      "wall_seconds": 148,
+      "base_commit": "866094b76c11aa02f88ba0134250d0a9765fdde1",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 6
+      },
+      "parts": [
+        {
+          "part": "cmsIT8EnumPropertyMulti in src/cmscgats.c returns each distinct subkey of a multi-valued property in order, so a property with subkeys \"a\" and \"b\" enumerates as \"a\", \"b\".",
+          "why": "The fill loop in cmsIT8EnumPropertyMulti copies p->Subkey (the first entry) instead of tmp->Subkey, so every returned name repeats the first subkey and callers cannot reach the other values.",
+          "left_out": "",
+          "joined": true,
+          "goal": "cmsIT8EnumPropertyMulti in src/cmscgats.c returns each distinct subkey of a multi-valued property in order, so a property with subkeys \"a\" and \"b\" enumerates as \"a\", \"b\".",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 9016,
+              "cached_tokens": 1450,
+              "output_tokens": 108,
+              "millis": 1904
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "unseen": [
+                "testbed/testcms2.c"
+              ],
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 130199,
+              "cached_tokens": 1450,
+              "output_tokens": 4593,
+              "millis": 28741
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "unseen": [
+                "testbed/testcms2.c"
+              ],
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 133244,
+              "cached_tokens": 1450,
+              "output_tokens": 1094,
+              "millis": 8313
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 9032,
+              "cached_tokens": 649,
+              "output_tokens": 800,
+              "millis": 4805
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "cmsIT8EnumPropertyMulti returns each distinct subkey of a multi-valued property once and in order, both for values set through the API and for values loaded from CGATS text, as checked by a new CTest program run by cmake-tests.",
+            "expect": [
+              {
+                "check": "cmake-tests",
+                "before": "fails"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "testbed/test_enum_multi.c",
+                "text": "#include <stdio.h>\n#include <string.h>\n\n#include \"lcms2.h\"\n\nstatic int CheckSubkeys(cmsHANDLE it8, const char* Label)\n{\n    static const char* Expected[] = { \"a\", \"b\", \"c\" };\n    const char** Names = NULL;\n    cmsUInt32Number i, n;\n\n    n = cmsIT8EnumPropertyMulti(it8, \"WEIGHTING_FUNCTION\", &Names);\n    if (n != 3 || Names == NULL) {\n        fprintf(stderr, \"%s: expected 3 subkeys, got %u\\n\", Label, (unsigned int) n);\n        return 0;\n    }\n\n    for (i = 0; i < n; i++) {\n\n        if (Names[i] == NULL || strcmp(Names[i], Expected[i]) != 0) {\n            fprintf(stderr, \"%s: subkey %u is '%s', expected '%s'\\n\", Label, (unsigned int) i,\n                    Names[i] == NULL ? \"(null)\" : Names[i], Expected[i]);\n            return 0;\n        }\n    }\n\n    return 1;\n}\n\nstatic int CheckFromApi(void)\n{\n    int ok;\n    cmsHANDLE it8 = cmsIT8Alloc(NULL);\n\n    if (it8 == NULL) return 0;\n\n    ok = cmsIT8SetPropertyStr(it8, \"ORIGINATOR\", \"test\") &&\n         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"a\", \"1\") &&\n         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"b\", \"2\") &&\n         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"c\", \"3\") &&\n         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"b\", \"4\");\n\n    if (ok) ok = CheckSubkeys(it8, \"api\");\n\n    cmsIT8Free(it8);\n    return ok;\n}\n\nstatic int CheckFromText(void)\n{\n    static const char Text[] = \"CGATS.17\\nWEIGHTING_FUNCTION \\\"a, 1; b, 2; c, 3\\\"\\n\";\n    int ok;\n    cmsHANDLE it8 = cmsIT8LoadFromMem(NULL, Text, (cmsUInt32Number) strlen(Text));\n\n    if (it8 == NULL) {\n        fprintf(stderr, \"text: could not load\\n\");\n        return 0;\n    }\n\n    ok = CheckSubkeys(it8, \"text\");\n\n    cmsIT8Free(it8);\n    return ok;\n}\n\nint main(void)\n{\n    int api = CheckFromApi();\n    int text = CheckFromText();\n\n    return (api && text) ? 0 : 1;\n}\n"
+              },
+              {
+                "edit": "write",
+                "path": "cmake/Lcms2Tests.cmake",
+                "text": "function(lcms2_add_tests)\n  if(NOT LCMS2_BUILD_TESTS)\n    return()\n  endif()\n\n  set(_testbed_bin_dir \"${PROJECT_BINARY_DIR}/testbed\")\n\n  if(DEFINED LCMS2_STATIC_LIBRARY_TARGET)\n    set(_lcms2_test_lib \"${LCMS2_STATIC_LIBRARY_TARGET}\")\n  else()\n    # Ensure tests can link statically even if the user disabled the installed static target.\n    if(COMMAND _lcms2_collect_sources)\n      _lcms2_collect_sources(_lcms2_sources_for_tests)\n      add_library(lcms2_test_static STATIC ${_lcms2_sources_for_tests})\n      if(COMMAND _lcms2_apply_common_settings)\n        _lcms2_apply_common_settings(lcms2_test_static)\n      endif()\n      if(COMMAND _lcms2_apply_thread_settings)\n        _lcms2_apply_thread_settings(lcms2_test_static)\n      endif()\n      set(_lcms2_test_lib lcms2_test_static)\n    else()\n      set(_lcms2_test_lib \"${LCMS2_LIBRARY_TARGET}\")\n    endif()\n  endif()\n\n  add_executable(testcms\n    \"${PROJECT_SOURCE_DIR}/testbed/testcms2.c\"\n    \"${PROJECT_SOURCE_DIR}/testbed/testplugin.c\"\n    \"${PROJECT_SOURCE_DIR}/testbed/zoo_icc.c\"\n    \"${PROJECT_SOURCE_DIR}/testbed/testcms2.h\"\n  )\n\n  target_include_directories(testcms\n    PRIVATE\n      \"${PROJECT_SOURCE_DIR}/include\"\n      \"${PROJECT_SOURCE_DIR}/src\"\n      \"${PROJECT_SOURCE_DIR}/testbed\"\n  )\n\n  if(_lcms2_test_lib)\n    target_link_libraries(testcms PRIVATE \"${_lcms2_test_lib}\")\n  endif()\n\n  set_target_properties(testcms PROPERTIES\n    RUNTIME_OUTPUT_DIRECTORY \"${_testbed_bin_dir}\"\n  )\n\n  # Per-target debug postfix for MSVC builds (avoids modifying CMAKE_DEBUG_POSTFIX globally).\n  if(MSVC)\n    set_target_properties(testcms PROPERTIES DEBUG_POSTFIX \"d\")\n  endif()\n\n  # Copy ICC fixtures into the build testbed dir (mirrors autotools make check behavior).\n  set(_icc_files\n    \"${PROJECT_SOURCE_DIR}/testbed/test1.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/test2.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/test3.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/test4.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/test5.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/ibm-t61.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/crayons.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/bad.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/bad_mpe.icc\"\n    \"${PROJECT_SOURCE_DIR}/testbed/toosmall.icc\"\n  )\n\n  set(_icc_outputs \"\")\n  foreach(_f IN LISTS _icc_files)\n    get_filename_component(_name \"${_f}\" NAME)\n    set(_out \"${_testbed_bin_dir}/${_name}\")\n    list(APPEND _icc_outputs \"${_out}\")\n\n    add_custom_command(\n      OUTPUT \"${_out}\"\n      COMMAND \"${CMAKE_COMMAND}\" -E make_directory \"${_testbed_bin_dir}\"\n      COMMAND \"${CMAKE_COMMAND}\" -E copy_if_different \"${_f}\" \"${_out}\"\n      DEPENDS \"${_f}\"\n      VERBATIM\n    )\n  endforeach()\n\n  add_custom_target(lcms2_test_fixtures ALL DEPENDS ${_icc_outputs})\n  add_dependencies(testcms lcms2_test_fixtures)\n\n  add_test(NAME lcms2.testcms COMMAND \"${_testbed_bin_dir}/testcms\")\n  set_tests_properties(lcms2.testcms PROPERTIES WORKING_DIRECTORY \"${_testbed_bin_dir}\")\n\n  add_executable(test_enum_multi \"${PROJECT_SOURCE_DIR}/testbed/test_enum_multi.c\")\n  target_include_directories(test_enum_multi PRIVATE \"${PROJECT_SOURCE_DIR}/include\")\n  if(_lcms2_test_lib)\n    target_link_libraries(test_enum_multi PRIVATE \"${_lcms2_test_lib}\")\n  endif()\n  add_test(NAME lcms2.enum_multi COMMAND test_enum_multi)\nendfunction()\n\n\n"
+              }
+            ]
+          },
+          "table": [
+            {
+              "check": "cmake-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 21801,
+              "after_millis": 20917,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "cmsIT8EnumPropertyMulti now returns each entry's own subkey instead of repeating the first one.",
+              "checkpoint": "0e9652191bd7b5bbb1870b4d841eb7093238a71e",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "cmake-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 21801,
+                  "after_millis": 20917,
+                  "before_result": 2,
+                  "after_result": 3
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "The fix changes the fill loop in src/cmscgats.c to read tmp->Subkey instead of p->Subkey, which is the cause of every returned name repeating the first subkey.",
+                "The new testbed/test_enum_multi.c is a compiled C program that calls the API and checks returned names, so it measures behavior rather than searching source text.",
+                "The test covers both API-set values, including a duplicate 'b' that must not add a fourth entry, and values loaded from CGATS text.",
+                "The cmake-tests result moved from failed to passed, consistent with the fix, and no beside checks were reported as regressed.",
+                "The cmake change registers test_enum_multi with the same link target and include path as the existing testcms target, and it adds no unrelated build changes."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798561109
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798561109
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798561109
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 8 files as evidence.",
+              "at": 1798561111
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798561111
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest f3f693e7c96b.",
+              "at": 1798561140
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check cmake-tests failed.",
+              "at": 1798561162
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798561162
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798561162
+            },
+            {
+              "seq": 10,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798561162
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798561170
+            },
+            {
+              "seq": 12,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798561171
+            },
+            {
+              "seq": 13,
+              "stage": "test",
+              "summary": "After the change, check cmake-tests passed.",
+              "at": 1798561192
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, 1 of 1 checks passed.",
+              "at": 1798561192
+            },
+            {
+              "seq": 15,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798561192
+            },
+            {
+              "seq": 16,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+              "at": 1798561192
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798561196
+            },
+            {
+              "seq": 18,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798561197
+            },
+            {
+              "seq": 19,
+              "stage": "compare",
+              "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+              "at": 1798561197
+            },
+            {
+              "seq": 20,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 3 files, digest 48dff9bf9434.",
+              "at": 1798561197
+            },
+            {
+              "seq": 21,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798561197
+            }
+          ],
+          "files": [
+            {
+              "status": "M",
+              "path": "cmake/Lcms2Tests.cmake"
+            },
+            {
+              "status": "M",
+              "path": "src/cmscgats.c"
+            },
+            {
+              "status": "A",
+              "path": "testbed/test_enum_multi.c"
+            }
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 8922,
+          "cached_tokens": 649,
+          "output_tokens": 342,
+          "millis": 3405
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "unseen": [
+            "src/cmsio1.c",
+            "src/cmsnamed.c",
+            "src/cmsgamma.c",
+            "src/lcms2_internal.h"
+          ],
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 195222,
+          "cached_tokens": 1450,
+          "output_tokens": 1136,
+          "millis": 10320
+        }
+      ],
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+        "expect": [
+          {
+            "check": "cmake-tests",
+            "before": "any"
+          }
+        ],
+        "protect": [
+          "testbed/test_enum_multi.c"
+        ]
+      },
+      "table": [
+        {
+          "check": "cmake-tests",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 21905,
+          "after_millis": 21767,
+          "before_result": 1,
+          "after_result": 4
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Made 1 improvement",
+          "checkpoint": "f8242b4d32a1461c6261ba501812f4b2f7ffd1fe",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "cmake-tests",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 21905,
+              "after_millis": 21767,
+              "before_result": 1,
+              "after_result": 4
+            }
+          ]
+        }
+      ],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798561073
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 866094b76c11 with 340 files. The owner's runner grants 1 check.",
+          "at": 1798561073
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check cmake-tests passed.",
+          "at": 1798561095
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798561095
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798561095
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 8 files as evidence. Left out src/cmslut.c, src/cmsopt.c, src/cmsxform.c and 1 more, which are missing, too large or not text.",
+          "at": 1798561098
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798561098
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found 1 improvement worth making. The policy approved them in advance.",
+          "at": 1798561109
+        },
+        {
+          "seq": 9,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798561109
+        },
+        {
+          "seq": 10,
+          "stage": "preserve",
+          "summary": "Improvement 1 is verified and joined to the whole.",
+          "at": 1798561197
+        },
+        {
+          "seq": 11,
+          "stage": "preserve",
+          "summary": "Joined 1 improvement. Checking the whole change as one.",
+          "at": 1798561197
+        },
+        {
+          "seq": 12,
+          "stage": "test",
+          "summary": "After the change, check cmake-tests passed.",
+          "at": 1798561219
+        },
+        {
+          "seq": 13,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798561219
+        },
+        {
+          "seq": 14,
+          "stage": "evaluate",
+          "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+          "at": 1798561219
+        },
+        {
+          "seq": 15,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798561219
+        },
+        {
+          "seq": 16,
+          "stage": "compare",
+          "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798561219
+        },
+        {
+          "seq": 17,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 3 files, digest 48dff9bf9434.",
+          "at": 1798561219
+        },
+        {
+          "seq": 18,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798561219
+        }
+      ],
+      "patch_sha256": "48dff9bf94341fa8b69ca9c9615dd6362e58f8b96f55249fc0d9c0fb441717d7",
+      "files": [
+        {
+          "status": "M",
+          "path": "cmake/Lcms2Tests.cmake"
+        },
+        {
+          "status": "M",
+          "path": "src/cmscgats.c"
+        },
+        {
+          "status": "A",
+          "path": "testbed/test_enum_multi.c"
+        }
+      ],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": true,
+        "check_scopes_left": 0
+      },
+      "patch": "diff --git a/cmake/Lcms2Tests.cmake b/cmake/Lcms2Tests.cmake\nindex aa782ec38e747cdf60d38f75273db6d43ffae933..50ae4e2a1aea638cbf25648077f1186a871b8753 100644\n--- a/cmake/Lcms2Tests.cmake\n+++ b/cmake/Lcms2Tests.cmake\n@@ -85,6 +85,13 @@ function(lcms2_add_tests)\n \n   add_test(NAME lcms2.testcms COMMAND \"${_testbed_bin_dir}/testcms\")\n   set_tests_properties(lcms2.testcms PROPERTIES WORKING_DIRECTORY \"${_testbed_bin_dir}\")\n+\n+  add_executable(test_enum_multi \"${PROJECT_SOURCE_DIR}/testbed/test_enum_multi.c\")\n+  target_include_directories(test_enum_multi PRIVATE \"${PROJECT_SOURCE_DIR}/include\")\n+  if(_lcms2_test_lib)\n+    target_link_libraries(test_enum_multi PRIVATE \"${_lcms2_test_lib}\")\n+  endif()\n+  add_test(NAME lcms2.enum_multi COMMAND test_enum_multi)\n endfunction()\n \n \ndiff --git a/src/cmscgats.c b/src/cmscgats.c\nindex c774780efc6c043d694a451f43e648cf5a1998ba..9c86f100ae9c2dbbfda69fc4e402e2b2774e61c9 100644\n--- a/src/cmscgats.c\n+++ b/src/cmscgats.c\n@@ -2740,7 +2740,7 @@ cmsUInt32Number CMSEXPORT cmsIT8EnumPropertyMulti(cmsHANDLE hIT8, const char* cP\n         n = 0;\n         for (tmp = p; tmp != NULL; tmp = tmp->NextSubkey) {\n             if (tmp->Subkey != NULL)\n-                Props[n++] = p->Subkey;\n+                Props[n++] = tmp->Subkey;\n         }\n     }\n \ndiff --git a/testbed/test_enum_multi.c b/testbed/test_enum_multi.c\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..7ddc51aae697a67b01296675208d5b14e6ee10b1\n--- /dev/null\n+++ b/testbed/test_enum_multi.c\n@@ -0,0 +1,72 @@\n+#include <stdio.h>\n+#include <string.h>\n+\n+#include \"lcms2.h\"\n+\n+static int CheckSubkeys(cmsHANDLE it8, const char* Label)\n+{\n+    static const char* Expected[] = { \"a\", \"b\", \"c\" };\n+    const char** Names = NULL;\n+    cmsUInt32Number i, n;\n+\n+    n = cmsIT8EnumPropertyMulti(it8, \"WEIGHTING_FUNCTION\", &Names);\n+    if (n != 3 || Names == NULL) {\n+        fprintf(stderr, \"%s: expected 3 subkeys, got %u\\n\", Label, (unsigned int) n);\n+        return 0;\n+    }\n+\n+    for (i = 0; i < n; i++) {\n+\n+        if (Names[i] == NULL || strcmp(Names[i], Expected[i]) != 0) {\n+            fprintf(stderr, \"%s: subkey %u is '%s', expected '%s'\\n\", Label, (unsigned int) i,\n+                    Names[i] == NULL ? \"(null)\" : Names[i], Expected[i]);\n+            return 0;\n+        }\n+    }\n+\n+    return 1;\n+}\n+\n+static int CheckFromApi(void)\n+{\n+    int ok;\n+    cmsHANDLE it8 = cmsIT8Alloc(NULL);\n+\n+    if (it8 == NULL) return 0;\n+\n+    ok = cmsIT8SetPropertyStr(it8, \"ORIGINATOR\", \"test\") &&\n+         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"a\", \"1\") &&\n+         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"b\", \"2\") &&\n+         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"c\", \"3\") &&\n+         cmsIT8SetPropertyMulti(it8, \"WEIGHTING_FUNCTION\", \"b\", \"4\");\n+\n+    if (ok) ok = CheckSubkeys(it8, \"api\");\n+\n+    cmsIT8Free(it8);\n+    return ok;\n+}\n+\n+static int CheckFromText(void)\n+{\n+    static const char Text[] = \"CGATS.17\\nWEIGHTING_FUNCTION \\\"a, 1; b, 2; c, 3\\\"\\n\";\n+    int ok;\n+    cmsHANDLE it8 = cmsIT8LoadFromMem(NULL, Text, (cmsUInt32Number) strlen(Text));\n+\n+    if (it8 == NULL) {\n+        fprintf(stderr, \"text: could not load\\n\");\n+        return 0;\n+    }\n+\n+    ok = CheckSubkeys(it8, \"text\");\n+\n+    cmsIT8Free(it8);\n+    return ok;\n+}\n+\n+int main(void)\n+{\n+    int api = CheckFromApi();\n+    int text = CheckFromText();\n+\n+    return (api && text) ? 0 : 1;\n+}\n"
     }
   ]
 }

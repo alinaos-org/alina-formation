@@ -229,6 +229,92 @@
       "worker": "before large suites"
     },
     {
+      "project": "crabbox",
+      "commit": "6630eb60ba947c6728b4359f96f97c409d37432f",
+      "files": 10553,
+      "kinds": [
+        "Go"
+      ],
+      "notes": [
+        "Only one folder with outside Node.js packages fits in a grant, so worker was left out.",
+        "The Node.js project's packages are not installed. Run its install command once, then read the build files again.",
+        "The Rust project in tools/crabbox-wasmtime-meter uses crates that are not on this computer, or its Cargo.lock is out of date. Run cargo fetch there once, then read the build files again."
+      ],
+      "suggest_seconds": 1.9,
+      "checks": [
+        {
+          "name": "go-tests",
+          "outcome": "limit",
+          "seconds": 215.7,
+          "reason": "A process was ended at the 4096 MiB memory ceiling.",
+          "output_tail": ".29s)\n    --- FAIL: TestNativeCommandBackgroundTermGrace/ignore=false (0.19s)\n        grace_linux_test.go:53: background cleanup: <nil>, output=\"/tmp/crabbox-command-09a0f4fa3fa890b343e020feaeb0ead8/command: line 2: sleep: command not found\\n/tmp/crabbox-command-09a0f4fa3fa890b343e020feaeb0ead8/command: line 2: sleep: command not found\\n\"\n    --- FAIL: TestNativeCommandBackgroundTermGrace/ignore=true (1.10s)\n        grace_linux_test.go:53: background cleanup: <nil>, output=\"/tmp/crabbox-command-028d944ca6462177c74e16f54d43459b/command: line 2: sleep: command not found\\n/tmp/crabbox-command-028d944ca6462177c74e16f54d43459b/command: line 2: sleep: command not found\\n/tmp/crabbox-command-028d944ca6462177c74e16f54d43459b/command: line 2: sleep: command not found\\n\"\n--- FAIL: TestNativeCommand (0.38s)\n    --- FAIL: TestNativeCommand/binary_streams (0.01s)\n        run_linux_test.go:53: exit=0 want=0 stdout=\"\" stderr=\"/tmp/crabbox-command-7825ed966a01c0b47f610a7c025552d8/command: line 1: cat: command not found\\ndiagnostic\\n\"\n    --- FAIL: TestNativeCommand/preflight_deadline (0.08s)\n        run_linux_test.go:53: exit=127 want=74 stdout=\"\" stderr=\"/tmp/crabbox-command-506bb59071e8bbd065c5595e02ee7405/command: line 1: exec: sleep: not found\\n\"\n--- FAIL: TestNativeCommandCancellation (0.09s)\n    --- FAIL: TestNativeCommandCancellation/disconnect (0.01s)\n        run_linux_test.go:258: cancel: exit status 74, /tmp/crabbox-command-b171592d83f522269f9ba4c94b231b55/command: line 1: exec: sleep: not found\n    --- FAIL: TestNativeCommandCancellation/signal (0.07s)\n        run_linux_test.go:258: cancel: exit status 127, /tmp/crabbox-command-2c02754d4aeb05bc337d0e3a51cb6e8a/command: line 1: exec: sleep: not found\n    --- FAIL: TestNativeCommandCancellation/hangup (0.01s)\n        run_linux_test.go:258: cancel: exit status 74, /tmp/crabbox-command-436e5df9c8607dea869fc004a2569fd8/command: line 1: exec: sleep: not found\n    --- FAIL: TestNativeCommandCancellation/control (0.01s)\n        run_linux_test.go:249: cancel acknowledgement \"CBX-PREFLIGHT-1\\ncd4cdf89a25dad19bd1081b97a15144e\\nworker-failed\\nworker-quiesced\\nscratch-removed\\ncomplete\\n\": <nil>\nFAIL\nFAIL\tgithub.com/openclaw/crabbox/internal/remoteruntime\t5.972s\n?   \tgithub.com/openclaw/crabbox/internal/rootdisk\t[no test files]\nok  \tgithub.com/openclaw/crabbox/internal/runner\t31.456s\nok  \tgithub.com/openclaw/crabbox/internal/runner/runnerfs\t4.562s\n?   \tgithub.com/openclaw/crabbox/internal/runner/runnerwire\t[no test files]\nok  \tgithub.com/openclaw/crabbox/internal/runtimeartifact\t46.432s\nok  \tgithub.com/openclaw/crabbox/internal/tailbuffer\t0.054s\nok  \tgithub.com/openclaw/crabbox/internal/testutil\t0.072s\nok  \tgithub.com/openclaw/crabbox/runtimes/aws-lambda-microvm\t1.156s\nok  \tgithub.com/openclaw/crabbox/scripts\t4.756s\nok  \tgithub.com/openclaw/crabbox/scripts/apple-vm-image-source\t0.080s\nok  \tgithub.com/openclaw/crabbox/scripts/configgen\t58.428s\nok  \tgithub.com/openclaw/crabbox/scripts/runtime-artifacts\t49.980s\nFAIL\n",
+          "argv": [
+            "go",
+            "test",
+            "-mod=vendor",
+            "./..."
+          ],
+          "folder": ""
+        },
+        {
+          "name": "go-vet",
+          "outcome": "limit",
+          "seconds": 231.3,
+          "reason": "A process was ended at the 4096 MiB memory ceiling.",
+          "output_tail": "github.com/openclaw/crabbox/internal/cli: /nix/store/b68ap3lrflsjwqshb0y3g7i64a2mi8rp-go-1.27.5/share/go/pkg/tool/linux_amd64/compile: signal: killed\n",
+          "argv": [
+            "go",
+            "vet",
+            "-mod=vendor",
+            "./..."
+          ],
+          "folder": ""
+        },
+        {
+          "name": "worker-cloudflare-container-run-go-tests",
+          "outcome": "failed",
+          "seconds": 16.4,
+          "reason": "Failed with exit code 1 after 16 seconds.",
+          "output_tail": "--- FAIL: TestHandleExecTimeoutCompletesWithExitCode124 (0.00s)\n    main_test.go:94: last event = main.streamEvent{Type:\"error\", Data:\"\", Error:\"fork/exec /bin/bash: no such file or directory\", ExitCode:(*int)(nil)}, want complete exit 124\n--- FAIL: TestRunCommandExecutesShellScriptContent (0.00s)\n    main_test.go:136: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandKeepsChildStdinSeparateFromScript (0.00s)\n    main_test.go:153: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandMapsSignaledExitCode (0.00s)\n    main_test.go:174: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestHandleExecDeadlineBoundaryAndDisabledPolicy (0.00s)\n    main_test.go:257: timeout=9223372036854 status=200 events=[{Type:start Data: Error: ExitCode:<nil>} {Type:error Data: Error:fork/exec /bin/bash: no such file or directory ExitCode:<nil>}]\n--- FAIL: TestHandleExecCanceledRequestPreservesCancellation (0.00s)\n    main_test.go:275: status=200 events=[{Type:start Data: Error: ExitCode:<nil>} {Type:error Data: Error:fork/exec /bin/bash: no such file or directory ExitCode:<nil>}]\n--- FAIL: TestRunCommandDeliversAllStdout (0.00s)\n    stdout_truncation_test.go:78: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandDeliversAllStdoutForLongForegroundCommand (0.00s)\n    stdout_truncation_test.go:151: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandReturnsPromptlyWithBackgroundDescendant (0.00s)\n    stdout_truncation_test.go:229: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandBoundsNoisyBackgroundDescendant (0.00s)\n    stdout_truncation_test.go:304: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandIdleDrainDeliversBurstyBackgroundOutput (0.00s)\n    stdout_truncation_test.go:397: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandNoTruncationUnderSlowResponseWrite (0.00s)\n    stdout_truncation_test.go:498: fork/exec /bin/bash: no such file or directory\n--- FAIL: TestRunCommandDrainCapPreservesBufferedForegroundOutput (0.00s)\n    stdout_truncation_test.go:569: fork/exec /bin/bash: no such file or directory\nFAIL\nFAIL\tgithub.com/openclaw/crabbox/worker/cloudflare-container-runner\t0.007s\nFAIL\n",
+          "argv": [
+            "go",
+            "test",
+            "./..."
+          ],
+          "folder": "worker/cloudflare-container-runner"
+        },
+        {
+          "name": "worker-cloudflare-container-runne-go-vet",
+          "outcome": "passed",
+          "seconds": 2.9,
+          "argv": [
+            "go",
+            "vet",
+            "./..."
+          ],
+          "folder": "worker/cloudflare-container-runner"
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check go-tests still fails. Used more than 4096 MiB of disk and was ended.",
+          "Without 13 tests that already fail, the check worker-cloudflare-container-run-go-tests passes: TestHandleExecTimeoutCompletesWithExitCode124, TestRunCommandExecutesShellScriptContent, TestRunCommandKeepsChildStdinSeparateFromScript, TestRunCommandMapsSignaledExitCode, TestHandleExecDeadlineBoundaryAndDisabledPolicy, TestHandleExecCanceledRequestPreservesCancellation and 7 more. Formation will not see what a change does to them, or to tests whose names contain theirs."
+        ],
+        "seconds": 290.3,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "worker-cloudflare-container-run-go-tests",
+          "outcome": "passed",
+          "seconds": 1.0
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
       "project": "gi-docgen",
       "commit": "9aad94e9d7143a9429dbcdd917722f37720ab1fb",
       "files": 146,

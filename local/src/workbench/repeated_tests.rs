@@ -61,6 +61,14 @@ fn a_file_that_is_not_text_does_not_cost_the_others() {
 }
 
 #[test]
+fn evidence_of_which_nothing_fits_is_refused() {
+    let whole = MAX_EVIDENCE_BYTES + 1;
+    let got = cycle::gather(vec!["a.rs".into()], |path| Ok(excerpt(path, whole)));
+    let why = got.err().map(|e| e.to_string());
+    assert!(why.is_some_and(|w| w.contains("512 KiB")));
+}
+
+#[test]
 fn a_failure_to_read_refuses_the_evidence() {
     let got = cycle::gather(vec!["a.rs".into()], |_| Err("The copy is in use.".into()));
     assert!(got.is_err());

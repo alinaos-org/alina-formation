@@ -13,6 +13,12 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
 * **Suggests the right checks for a crate inside a Rust workspace.** It uses the workspace's lock file.
 * **The health report no longer says the timer is late** right after you turned it on.
+* **A model that asks to read too much no longer ends a run.** Formation shows it the files that fit and says how many it left out.
+* **Joins neighbouring improvements more carefully.** Where lines repeat, a deletion no longer moves past another change of the same improvement.
+* **A check you took away is no longer skipped at the end.** Where an improvement had to pass it, the run waits and says so.
+* **Undo keeps a branch you are bisecting from,** as it already did for one you are on or rebasing.
+* **Cleans private copies completely.** A `.git` that a build leaves in any folder goes too.
+* **Another computer:** a dropped connection no longer makes a run that arrived look as if it never left, and a copy still to be removed there is not forgotten.
 * **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
