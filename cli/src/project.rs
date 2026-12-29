@@ -675,6 +675,10 @@ fn proposed(term: &Term, project: i64, revision: i64, (say, view): (String, View
         term.mark("·", note);
     }
     let Some(runner) = runner.clone() else {
+        term.next(
+            "Or give your own test command with",
+            "formation checks --command \"make test\"",
+        );
         term.view(&say, view);
         return Err(Fail::new(
             "There are no checks to allow, so nothing changed.",

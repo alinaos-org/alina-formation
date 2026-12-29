@@ -195,6 +195,19 @@ def run():
                 shifted("u")
                 sleep(0.5)
                 assert granted()["revision"] == 0, "a closed grant was saved"
+
+                # The owner's own command takes the place of the suggestion.
+                p.shortcut("u")
+                said("Grant this check   Ctrl Shift U")
+                shifted("y")
+                said("Write the command that tests this project.")
+                p.type_text("python3 -m compileall -q .")
+                shifted("y")
+                said("Check own-tests. Runs sh -c \"python3 -m compileall -q .\"")
+                shot("command")
+                p.press("Escape")
+                said("No checks are granted for this project.")
+                assert granted()["revision"] == 0, "a closed command was saved"
                 p.shortcut("u")
                 said("Grant this check   Ctrl Shift U")
                 shifted("u")

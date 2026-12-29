@@ -427,6 +427,7 @@ enum Tap {
     Link,
     Suggest,
     LoadRunner,
+    Command,
     Packages,
     SetAside,
     StopTrying,
@@ -1619,6 +1620,7 @@ impl Panel {
                 | Tap::Link
                 | Tap::Suggest
                 | Tap::LoadRunner
+                | Tap::Command
                 | Tap::Packages
                 | Tap::SetAside
                 | Tap::StopTrying
@@ -1755,6 +1757,7 @@ impl Panel {
                 "i" if self.run.is_none() && k.modifiers.shift => Tap::Offers,
                 "i" if !k.modifiers.shift => Tap::Itself,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
+                "y" if self.setup.grant.is_some() && k.modifiers.shift => Tap::Command,
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
