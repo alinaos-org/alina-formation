@@ -281,7 +281,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `refresh_all` | Do that for every verified run of a `project` that is not on a branch and that the project has moved on since. Answers with what became of each |
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
-| `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |
+| `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store. With `command`, propose that command of yours as the only check |
 | `set_aside`, `stop_checks` | Try the granted tests on the untouched code and propose the grant without those that already fail. Stop such a trial |
 | `accounts`, `save_account` | Read or set an API account, its key file and its monthly ceiling |
 | `scorecard` | Compare how clients and models did in earlier runs |

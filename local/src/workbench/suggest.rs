@@ -23,6 +23,9 @@ const COMMON: &[&str] = &[
     "bash", "cat", "grep", "sed", "awk", "find", "xargs", "diff", "tar", "gzip", "which", "git",
 ];
 
+/// Said of a project whose first tests a run will write.
+const UNTESTED: &str = "The {} project has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.";
+
 /// Folders with their own build files that one grant covers.
 const SITES: usize = 6;
 
@@ -143,6 +146,29 @@ const PYTEST: Kind = Kind {
         900,
     )],
 };
+/// A project without tests. A run writes the first ones, so the check passes
+/// until there are some. unittest ends with 5 when it finds none.
+const PYTHON_FIRST: Kind = Kind {
+    checks: &[(
+        "python-tests",
+        &[
+            "sh",
+            "-c",
+            "[ -d tests ] || { echo 'No tests in the tests folder yet.'; exit 0; }; \"$@\"; code=$?; [ $code != 5 ] || exit 0; exit $code",
+            "sh",
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+        ],
+        Cache::Fresh,
+        600,
+    )],
+    ..PYTHON
+};
 /// Runs the project's own test script, inside the same limits.
 const NPM: Kind = Kind {
     name: "Node.js",
@@ -224,6 +250,20 @@ const CMAKE: Kind = Kind {
     )],
 };
 
+/// Tools that check style. A Rust project can be tested without them.
+const STYLE: &[&str] = &["rustfmt", "cargo-fmt", "clippy-driver", "cargo-clippy"];
+
+/// What an owner's own command often runs. Each is granted when it is here.
+const USUAL: &[&str] = &[
+    "make", "cc", "c++", "ld", "ar", "cmake", "ctest", "python3", "node", "npm", "go", "cargo",
+    "rustc",
+];
+
+/// Words at the start of a command that are the shell's own.
+const SHELL: &[&str] = &[
+    "cd", "test", "[", "export", "set", "exec", "for", "if", "while", "{", "(", "!",
+];
+
 /// What a site needs from outside the repository.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Need {
@@ -234,6 +274,8 @@ enum Need {
     Modules,
     /// pytest and whatever the tests import.
     Python,
+    /// Whatever the code imports, when the project has an environment.
+    Imports,
     Node,
 }
 
@@ -443,6 +485,9 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
                 add(&PYTEST, Need::Python);
             } else if tests {
                 add(&PYTHON, Need::Nothing);
+            } else if !pytest && own.iter().any(|f| f.ends_with(".py")) {
+                notes.push(UNTESTED.replace("{}", "Python"));
+                add(&PYTHON_FIRST, Need::Imports);
             }
             if tests
                 && let Some(file) = read(&at("pyproject.toml"))
@@ -466,6 +511,14 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
             if script {
                 add(&NPM, need);
             } else if own.iter().any(|f| node_test(f)) {
+                add(&NODE, need);
+            } else if !has("tsconfig.json")
+                && own
+                    .iter()
+                    .any(|f| [".js", ".mjs", ".cjs"].iter().any(|end| f.ends_with(end)))
+            {
+                // Node.js passes when it finds no test file.
+                notes.push(UNTESTED.replace("{}", "Node.js"));
                 add(&NODE, need);
             }
         }
@@ -550,7 +603,8 @@ impl Draft {
         }
     }
 
-    fn cover(&mut self, site: &Site) {
+    /// `bare` leaves out the checks that need a tool for style.
+    fn cover(&mut self, site: &Site, bare: bool) {
         if !self.names.iter().any(|n| n == site.kind.name) {
             self.names.push(site.kind.name.to_owned());
         }
@@ -561,6 +615,9 @@ impl Draft {
                 .or_insert_with(|| (*value).into());
         }
         for (name, argv, cache, seconds) in site.kind.checks {
+            if bare && !name.ends_with("-tests") {
+                continue;
+            }
             let base = named(&site.folder, name);
             // Two folders can shorten to one name.
             let name = std::iter::once(base.clone())
@@ -582,7 +639,11 @@ impl Draft {
     }
 }
 
-pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<View> {
+pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &str) -> Result<View> {
+    let command = command.trim();
+    if command.len() > 1024 || command.chars().any(char::is_control) {
+        return Err("Give the command on one line of at most 1024 characters.".into());
+    }
     let root: Option<String> = db
         .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
             r.get(0)
@@ -610,6 +671,10 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
             .and_then(|b| String::from_utf8(b).ok())
     };
     let (found, mut notes) = sites(&files, &read);
+    if !command.is_empty() {
+        // They speak of checks that the command replaces.
+        notes.clear();
+    }
     let nothing = found.is_empty();
     let nix = runner::nix_store().is_ok();
     let shell = nix && files.contains(&"flake.nix");
@@ -647,17 +712,20 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
     let (mut crates, mut sums): (Vec<&Site>, Vec<&Site>) = (vec![], vec![]);
     let mut held: Vec<&Site> = vec![];
     let mut tools: BTreeMap<&'static str, (Vec<String>, Vec<String>)> = BTreeMap::new();
+    let mut bare: Vec<&str> = vec![];
     for site in &found {
         let mut search = search.clone();
         let mut own = None;
         let mut need = site.need;
-        if need == Need::Python {
-            own = outside::site(&root, &root.join(&site.folder));
+        if matches!(need, Need::Python | Need::Imports) {
+            own = outside::site(&root, &root.join(&site.folder), need == Need::Python);
             if let Some(home) = own.as_ref().and_then(|s| s.home.clone()) {
                 search.insert(0, home);
             }
             // The development shell or this computer may have pytest itself.
-            if own.is_none() {
+            if own.is_none() && need == Need::Imports {
+                need = Need::Nothing;
+            } else if own.is_none() {
                 if let Some(folder) =
                     runner::locate(&search, "pytest").and_then(|p| Some(p.parent()?.to_path_buf()))
                 {
@@ -688,11 +756,19 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         let View::Toolchain {
             roots: needs,
             path: at,
-            missing,
+            mut missing,
         } = runner::toolchain_in(&search, &programs, &extra)?
         else {
             continue;
         };
+        if !missing.is_empty()
+            && missing.iter().all(|m| STYLE.contains(&m.as_str()))
+            && (prepare || !shell)
+        {
+            notes.push("Formation did not find both rustfmt and Clippy, so it proposes the Rust tests without the checks of format and lint. To add those, install both and read the build files again.".into());
+            bare.push(&site.folder);
+            missing.clear();
+        }
         if !missing.is_empty() {
             more |= shell && !prepare;
             notes.push(format!(
@@ -765,7 +841,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                     held.push(site);
                     continue;
                 }
-                Need::Python => own.as_ref().map(|s| stage.site(&site.folder, s, &needs)),
+                Need::Python | Need::Imports => own.as_ref().map(|s| stage.site(&site.folder, s, &needs)),
                 _ => Some(stage.node(&installed)),
             };
             match gained {
@@ -784,7 +860,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         }
         draft.roots.extend(needs);
         draft.path.extend(at);
-        draft.cover(site);
+        draft.cover(site, bare.contains(&site.folder.as_str()));
     }
     if let Some(stage) = &mut stage {
         for (name, all) in [("Rust", &crates), ("Go", &sums)] {
@@ -823,7 +899,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                     draft.roots.extend(needs.iter().cloned());
                     draft.path.extend(at.iter().cloned());
                     for site in held.iter().filter(|s| s.kind.name == name) {
-                        draft.cover(site);
+                        draft.cover(site, bare.contains(&site.folder.as_str()));
                     }
                 }
                 Err(e) => notes.push(e.to_string()),
@@ -832,9 +908,10 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         let saved = runner::saved(db, project)?.map_or_else(Vec::new, |s| s.runner.roots);
         stage.settle(&saved);
     }
-    if nothing && notes.is_empty() {
-        notes
-            .push("Formation found no build files it has checks for. Choose a runner file.".into());
+    if !command.is_empty() {
+        own_command(&mut draft, &search, &extra, command, &mut notes)?;
+    } else if nothing && notes.is_empty() {
+        notes.push("Formation found no project it has checks for. It knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests it, or choose a runner file.".into());
     }
     draft.roots.sort_unstable();
     draft.roots.dedup();
@@ -866,6 +943,66 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
         prepare: more,
         runner,
     })
+}
+
+/// The owner's command in place of the checks that were found. The packages
+/// and settings those would have used stay.
+fn own_command(
+    draft: &mut Draft,
+    search: &[PathBuf],
+    extra: &[String],
+    command: &str,
+    notes: &mut Vec<String>,
+) -> Result<()> {
+    draft.checks.clear();
+    let mut programs: Vec<String> = ["sh", "env"].map(String::from).to_vec();
+    let plain = |w: &str| {
+        w.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.+".contains(&b))
+            && !w.starts_with(['-', '.'])
+    };
+    let first = command.split_whitespace().next().unwrap_or_default();
+    if plain(first) && !SHELL.contains(&first) {
+        programs.push(first.into());
+    }
+    for name in USUAL
+        .iter()
+        .chain(COMMON)
+        .copied()
+        .chain(command.split_whitespace().filter(|w| plain(w)))
+    {
+        if programs.len() < 60
+            && !programs.iter().any(|p| p == name)
+            && runner::locate(search, name).is_some()
+        {
+            programs.push(name.into());
+        }
+    }
+    let View::Toolchain {
+        roots,
+        path,
+        missing,
+    } = runner::toolchain_in(search, &programs, extra)?
+    else {
+        return Ok(());
+    };
+    if !missing.is_empty() {
+        notes.push(format!(
+            "Formation did not find {} on this computer. Install it from your distribution, and give the command again.",
+            missing.join(", ")
+        ));
+        return Ok(());
+    }
+    draft.roots.extend(roots);
+    draft.path.extend(path);
+    draft.checks.push(Check {
+        name: "own-tests".into(),
+        argv: vec!["sh".into(), "-c".into(), command.into()],
+        folder: String::new(),
+        cache: Cache::Kept,
+        limits: limits(1800),
+    });
+    Ok(())
 }
 
 #[cfg(test)]
@@ -938,7 +1075,16 @@ mod tests {
             found(&["src/test_a.py", "conftest.py"], ""),
             (top("Python", Need::Python), 0)
         );
-        assert_eq!(found(&["src/test_a.py"], ""), (vec![], 0));
+        // The first tests are still to be written.
+        assert_eq!(
+            found(&["src/test_a.py"], ""),
+            (top("Python", Need::Imports), 1)
+        );
+        assert_eq!(
+            found(&["package.json", "a.js"], "{}"),
+            (top("Node.js", Need::Nothing), 1)
+        );
+        assert_eq!(found(&["package.json"], "{}"), (vec![], 0));
         assert_eq!(
             found(&["package.json", "a.test.mjs"], "{}"),
             (top("Node.js", Need::Nothing), 0)
@@ -1003,6 +1149,7 @@ mod tests {
             &RUST,
             &RUST_OPEN,
             &PYTHON,
+            &PYTHON_FIRST,
             &PYTEST,
             &NODE,
             &NPM,

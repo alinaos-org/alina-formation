@@ -1,0 +1,11 @@
+name: An idea
+description: Something Formation should do, or do differently
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The need helps more than a design.
+    validations:
+      required: true
