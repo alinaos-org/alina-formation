@@ -15,6 +15,19 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **The health report no longer says the timer is late** right after you turned it on.
 * **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
+## 0.1.1 · not yet published
+
+**Easier to start**
+
+* **Ubuntu 24.04 and later.** The installer and `formation setup` name the one command that allows the sandbox, and it replaces the copy in your home folder. In 0.1.0 that copy stayed in the way.
+* **Projects without tests.** Python and Node.js projects can start without any. A run writes the first tests for its goal.
+* **Your own test command.** Any project can use one, such as `make test`, in the same sandbox. Give it in the window or with `formation checks --command "make test"`.
+* **Rust without rustfmt or Clippy.** The tests alone are enough to start.
+
+**Finished results**
+
+* **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session.
+
 ## 0.1.0 · 2026-12-28
 
 The first release. A developer preview for 64-bit x86 Linux with a Wayland session.

@@ -279,7 +279,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `refresh_all` | Do that for every verified run of a `project` that is not on a branch and that the project has moved on since. Answers with what became of each |
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
-| `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store |
+| `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store. With `command`, propose that command of yours as the only check |
 | `set_aside`, `stop_checks` | Try the granted tests on the untouched code and propose the grant without those that already fail. Stop such a trial |
 | `accounts`, `save_account` | Read or set an API account, its key file and its monthly ceiling |
 | `scorecard` | Compare how clients and models did in earlier runs |
@@ -501,7 +501,7 @@ In the night from 2026-12-28 to 2026-12-29 the same models worked through four q
 
 After nights 1 and 2 the projects' own tests passed on the merged code, and the new tests failed on the old code. One result met a conflict and was done again by a model. The others that waited followed without asking one.
 
-**The nights were most useful for what went wrong.** Two shifts found the same fault. A third attempt repeated the fault of the first. Good tests were lost over their formatting, and some were put in the very file that had to change. [ADR 099](adr/099-less-good-work-lost.md) has what changed. The projects and goals differ from night to night, so the numbers do not measure how much each fix helped. In night 4 the new formatting step was needed once. Asking again for tests was not needed, so only [a check with recorded replies](../scripts/check_tidy.py) has shown it.
+**The nights were most useful for what went wrong.** Two shifts found the same fault. A third attempt repeated the fault of the first. Good tests were lost over their formatting, and some were put in the very file that had to change. [ADR 100](adr/100-less-good-work-lost.md) has what changed. The projects and goals differ from night to night, so the numbers do not measure how much each fix helped. In night 4 the new formatting step was needed once. Asking again for tests was not needed, so only [a check with recorded replies](../scripts/check_tidy.py) has shown it.
 
 Formation's own source now holds what nights 3 and 4 made:
 

@@ -1,4 +1,4 @@
-# 099 · Lose less good work
+# 100 · Lose less good work
 
 **Date:** 2026-12-29 · **Status:** implemented. Extends [077](077-development-workbench.md), [083](083-shifts.md) and [098](098-results-follow-the-project.md)
 

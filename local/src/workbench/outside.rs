@@ -606,7 +606,8 @@ fn editable(packages: &Path, root: &Path) -> Vec<String> {
 }
 
 /// The environment in a folder of the linked checkout, if it has pytest.
-pub(super) fn site(root: &Path, folder: &Path) -> Option<Site> {
+/// `pytest` says that only one with pytest will do.
+pub(super) fn site(root: &Path, folder: &Path, pytest: bool) -> Option<Site> {
     [".venv", "venv"].iter().find_map(|name| {
         let at = folder.join(name);
         let version = fs::read_dir(at.join("lib"))
@@ -615,7 +616,7 @@ pub(super) fn site(root: &Path, folder: &Path) -> Option<Site> {
             .filter_map(|e| e.file_name().into_string().ok())
             .find(|n| n.starts_with("python3."))?;
         let packages = at.join("lib").join(&version).join("site-packages");
-        packages.join("pytest").is_dir().then_some(())?;
+        (!pytest || packages.join("pytest").is_dir()).then_some(())?;
         let home = fs::read_to_string(at.join("pyvenv.cfg"))
             .ok()?
             .lines()

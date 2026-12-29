@@ -1203,9 +1203,13 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             project_name(project)?;
             runner::view(&db, project)
         }
-        Action::Suggest { project, prepare } => {
+        Action::Suggest {
+            project,
+            prepare,
+            command,
+        } => {
             project_name(project)?;
-            suggest::suggest(&db, project, prepare)
+            suggest::suggest(&db, project, prepare, &command)
         }
         Action::LeaveOut {
             run,

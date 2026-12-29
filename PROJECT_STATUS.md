@@ -11,7 +11,7 @@
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
 
 * **Formation worked through four queues with real models,** and a script merged the results afterwards as an owner would. 18 of 21 pieces were merged. [Results](docs/49-development-workbench.md#nights-and-the-mornings-after-live)
-* **Attempts and shifts know what came before them,** what a model writes is formatted with the owner's own check, and tests in the wrong file are asked for again. [ADR 099](docs/adr/099-less-good-work-lost.md)
+* **Attempts and shifts know what came before them,** what a model writes is formatted with the owner's own check, and tests in the wrong file are asked for again. [ADR 100](docs/adr/100-less-good-work-lost.md)
 * **`CARGO_HOME`, `RUSTUP_HOME`, `GOPATH` and `GOMODCACHE`** now reach the worker from the command, the window, a private session, the timer and another computer.
 * **Four faults that Formation found in itself** are fixed. ALINA corrected one of the changes.
 
@@ -29,6 +29,50 @@ An earlier start of the first queue also finished. Its results and token counts 
 | `tidy`, a new check, and the related checks | Passed |
 
 **Not done.** Two shifts that choose at the same moment can still choose the same fault. The formatting step does not run on another computer.
+
+## Your own test command in the window · 2026-12-29
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+The checks card takes the command that tests a project, with **Ctrl+Shift+D**. Before, only a terminal did. New pages say how to [contribute](CONTRIBUTING.md) and how to [report a security problem](SECURITY.md).
+
+| Check | Result |
+|---|---|
+| `runs_ui` on the package, with the new field by keyboard and screen reader names | Passed |
+| Clippy, and the unit tests of the worker's workbench and the command | Clean, passed |
+| `cli` and `start_ui`, before the shortcut moved to another letter | Passed |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage and API spending | None |
+
+**Not done.** GitHub's private security reports are off for this repository, so a reporter opens a public issue without details first.
+
+## The first hour after a download · 2026-12-29
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+Version 0.1.0 was installed from its public page as a new person would, on Ubuntu 24.04 in a throwaway virtual machine.
+
+| Found in 0.1.0 | Now |
+|---|---|
+| Ubuntu blocks the sandbox after the README's install. The advice named did not help, and after a system install the first copy stayed in the way | The installer, `formation setup` and Home name one command that settles it |
+| A project without tests could not start | Python and Node.js projects can. A run writes the first tests |
+| A project of an unknown kind could not start | `formation checks --command "make test"` |
+| Rust without rustfmt or Clippy could not start | The tests alone are proposed |
+
+[ADR 099](docs/adr/099-first-tests-and-own-commands.md) has the reasons.
+
+| Check | Result |
+|---|---|
+| Live runs with the published 0.1.0, on Ubuntu's files without Nix | Two of two verified, then delivered, merged and undone |
+| Live runs with the fixes, there | Three of three verified: two on a project that began without tests, one with an own command |
+| Setup of eight kinds of project on the virtual machine with 0.1.0, and of four with the fixes | The four faults above, then none |
+| Unit tests of the worker's workbench and the command, Clippy on both | Passed, clean |
+| `runner`, `cli`, `packages`, `start_ui`, `runs_ui`, `revise`, `refresh` on the package | Passed |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage, Claude Code subscription | Five small runs on made-up projects |
+| API spending | None |
+
+**Not done.** The sign-in was used on the owner's computer inside a private namespace, not in the virtual machine, so no real model answered from there. The window has no field for an own command. Fedora and Debian got the automatic trials only.
 
 ## Bring all results up to date by voice or glasses · 2026-12-28
 

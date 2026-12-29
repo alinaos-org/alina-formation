@@ -428,6 +428,7 @@ enum Tap {
     Link,
     Suggest,
     LoadRunner,
+    Command,
     Packages,
     SetAside,
     StopTrying,
@@ -1620,6 +1621,7 @@ impl Panel {
                 | Tap::Link
                 | Tap::Suggest
                 | Tap::LoadRunner
+                | Tap::Command
                 | Tap::Packages
                 | Tap::SetAside
                 | Tap::StopTrying
@@ -1717,6 +1719,7 @@ impl Panel {
                 "." => Tap::Stop,
                 "r" if self.run.is_none() && k.modifiers.shift => Tap::ConfirmMachine,
                 "r" => Tap::Resume,
+                "d" if self.setup.grant.is_some() && k.modifiers.shift => Tap::Command,
                 "d" => Tap::Details,
                 "e" => {
                     self.advanced = !self.advanced;

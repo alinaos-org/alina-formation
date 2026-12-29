@@ -155,6 +155,8 @@ pub(super) struct Grant {
     /// so its answer cannot be taken for a later one.
     offered: bool,
     runner: Option<Box<wb::Runner>>,
+    /// The owner's own command, when it takes the place of the suggestion.
+    command: String,
     /// The owner confirmed and the worker has not answered yet.
     sent: bool,
 }
@@ -169,6 +171,7 @@ impl Grant {
 pub(super) struct Setup {
     pub(super) root: Entity<Editor>,
     pub(super) runner: Entity<Editor>,
+    pub(super) command: Entity<Editor>,
     pub(super) unlinked: Vec<wb::Unlinked>,
     target: Option<i64>,
     pub(super) linking: bool,
@@ -192,6 +195,7 @@ impl Setup {
         Self {
             root: field("Full path of the repository folder…", "Repository folder"),
             runner: field("Full path of a runner file…", "Runner file"),
+            command: field("Such as make test…", "Your own test command"),
             unlinked: Vec::new(),
             target: None,
             linking: false,
@@ -249,6 +253,7 @@ impl Panel {
             trying: false,
             offered: false,
             runner: None,
+            command: String::new(),
             sent: false,
         });
         self.ask(wb::Action::Runner { project }, true);
@@ -256,6 +261,7 @@ impl Panel {
             wb::Action::Suggest {
                 project,
                 prepare: false,
+                command: String::new(),
             },
             false,
         );
@@ -318,6 +324,37 @@ impl Panel {
                 }
                 _ => self.root.focus(window, cx),
             },
+            Tap::Command => {
+                let command = self.setup.command.read(cx).value().trim().to_owned();
+                if command.is_empty() {
+                    self.status = "Write the command that tests this project.".into();
+                    self.setup.command.read(cx).focus.clone().focus(window, cx);
+                } else if let Some(grant) = self
+                    .setup
+                    .grant
+                    .as_mut()
+                    // The first suggestion could be taken for this answer.
+                    .filter(|g| g.offered && !g.copying && !g.sent)
+                {
+                    grant.more = false;
+                    grant.copying = true;
+                    grant.runner = None;
+                    grant.notes.clear();
+                    grant.command.clone_from(&command);
+                    let project = grant.project;
+                    self.status = "Looking for the programs that command needs…".into();
+                    self.ask(
+                        wb::Action::Suggest {
+                            project,
+                            prepare: false,
+                            command,
+                        },
+                        false,
+                    );
+                } else {
+                    self.status = "Formation is still working on the last request.".into();
+                }
+            }
             Tap::Packages => {
                 if let Some(grant) = self.setup.grant.as_mut().filter(|g| g.more && !g.sent) {
                     grant.more = false;
@@ -325,12 +362,14 @@ impl Panel {
                     grant.runner = None;
                     grant.notes.clear();
                     let project = grant.project;
+                    let command = grant.command.clone();
                     self.status =
                         "Copying what this project needs from this computer. Nothing is downloaded. This can take a few minutes.".into();
                     self.ask(
                         wb::Action::Suggest {
                             project,
                             prepare: true,
+                            command,
                         },
                         false,
                     );
@@ -758,7 +797,21 @@ impl Panel {
             }
         }
         Some(
-            body.child(hint("Or grant the checks a runner file describes."))
+            body.child(hint("Or give the command that tests this project. It runs in the same sandbox and passes when it ends with 0."))
+                .child(views::field(&self.setup.command, window, cx))
+                .child(
+                    row().child(
+                        button(
+                            cx,
+                            "command",
+                            "Use this command   Ctrl Shift D",
+                            Tap::Command,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+Shift+D"),
+                    ),
+                )
+                .child(hint("Or grant the checks a runner file describes."))
                 .child(views::field(&self.setup.runner, window, cx))
                 .child(
                     row()

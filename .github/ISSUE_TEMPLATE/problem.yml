@@ -1,0 +1,31 @@
+name: Something does not work
+description: Installing, setting up, or running Formation
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: Copy the exact message if there was one. Leave out names, paths and project text that you would not publish.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From `formation --version`
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Ubuntu 24.04, GNOME on Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: What `formation setup` or `formation health` prints
+      description: Optional. Read it before you post it.
+      render: text

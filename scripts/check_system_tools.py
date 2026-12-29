@@ -79,7 +79,7 @@ def main():
             who = ["-c", "user.name=check", "-c", "user.email=check@localhost", "-c", "init.defaultBranch=main"]
             subprocess.run(["git", *who, *words], cwd=root, check=True, capture_output=True)
 
-        def project(name, files, prepare=None):
+        def project(name, files, prepare=None, command=""):
             root = base / name
             for path, text in files.items():
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -90,14 +90,14 @@ def main():
             if prepare:
                 prepare(root)
             number = ask(action="adopt", root=str(root))["project"]
-            offer = ask(action="suggest", project=number)
+            offer = ask(action="suggest", project=number, command=command)
             if offer.get("prepare"):
                 assert "only your account" in " ".join(offer["notes"]), offer["notes"]
-                offer = ask(action="suggest", project=number, prepare=True)
+                offer = ask(action="suggest", project=number, prepare=True, command=command)
             return number, offer
 
-        def run(kind, name, files, prepare=None, wanted="passed"):
-            number, offer = project(name, files, prepare)
+        def run(kind, name, files, prepare=None, wanted="passed", command=""):
+            number, offer = project(name, files, prepare, command)
             if not offer.get("runner"):
                 print(f"SKIPPED {kind}: {' '.join(offer['notes'])}")
                 return
@@ -136,6 +136,13 @@ def main():
         run("Node.js", "node", {"package.json": '{"scripts":{"test":"node --test"}}\n', "a.test.mjs": "import test from 'node:test';\ntest('a', () => {});\n"})
         run("Go", "go", {"go.mod": "module app\n\ngo 1.18\n", "a.go": "package app\n", "a_test.go": 'package app\n\nimport "testing"\n\nfunc TestA(t *testing.T) {}\n'})
         run("pytest", "pytest", {"tests/test_a.py": "import pytest\n\n\ndef test_a():\n    assert pytest\n", "requirements.txt": "pytest\n", **ignore}, environment)
+        # Without tests yet, the check passes. With the first ones it runs them.
+        run("Python without tests", "untested", {"app.py": "def one():\n    return 1\n"})
+        wrong = "import unittest\nfrom app import one\n\n\nclass A(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(one(), 2)\n"
+        run("Python with its first test", "first", {"app.py": "def one():\n    return 1\n", "tests/test_one.py": wrong}, wanted="failed")
+        run("Node.js without tests", "nodeless", {"package.json": "{}\n", "a.js": "module.exports = 1;\n"})
+        run("Own command", "own", {"words.txt": "one\n"}, command="grep -q one words.txt")
+        run("Own command failing", "own-wrong", {"words.txt": "one\n"}, command="grep -q two words.txt", wanted="failed")
         missing = need - tested
         assert not missing, f"not tested: {missing}"
         subprocess.run(["chmod", "-R", "u+rwX", folder], check=True)

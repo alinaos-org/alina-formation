@@ -194,11 +194,14 @@ pub enum Action {
     /// saved or run. The owner reviews the result and saves it. With
     /// `prepare`, packages from outside the repository are first copied from
     /// this computer's own caches into its Nix store, or into Formation's own
-    /// folder when there is no Nix. Nothing is downloaded.
+    /// folder when there is no Nix. Nothing is downloaded. With `command`, the
+    /// owner's own command takes the place of the checks that were found.
     Suggest {
         project: i64,
         #[serde(default)]
         prepare: bool,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        command: String,
     },
     /// Try the granted test checks on the untouched code and propose them
     /// without the tests that already fail. Nothing is saved.

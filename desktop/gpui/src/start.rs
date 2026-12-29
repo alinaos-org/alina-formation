@@ -447,7 +447,7 @@ impl Desktop {
                             .min_w_0()
                             .child(label(&need.detail, 13., MUTED))
                             // The routes to a model say how to connect each one.
-                            .when(i >= 4 && !need.command.is_empty(), |d| {
+                            .when((i == 0 || i >= 4) && !need.command.is_empty(), |d| {
                                 d.child(
                                     row()
                                         .flex_wrap()
