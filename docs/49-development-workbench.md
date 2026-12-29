@@ -32,9 +32,12 @@ A reply is a proposal. Formation decides nothing on its word.
 
 ### Leave out tests that already fail
 
-One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test`, `go test` and `ctest` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
+One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test`, `go test`, `ctest`, `vitest` and `node --test` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
 
 Formation then no longer sees what a change does to those tests. If more than 40 fail, it says the setup may be wrong and proposes nothing. It cannot do this for other test tools yet.
+
+* **Node.js tests are reached through the project's `test` script,** so the script has to be one plain `vitest` or `node --test` command. Formation leaves out whole test files with vitest, and single tests by name with Node's own runner.
+* **When Python test files cannot be loaded, the note names what Python did not find.** Installing those packages is usually better than leaving the files out.
 
 ### When a change rewrites tests you already had
 

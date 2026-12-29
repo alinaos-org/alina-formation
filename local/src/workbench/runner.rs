@@ -894,12 +894,31 @@ fn span(millis: u64) -> String {
 }
 
 /// The readable tail of a check's output. Control and direction characters
-/// are dropped so the text cannot steer a terminal or reorder a line.
+/// are dropped so the text cannot steer a terminal or reorder a line, and
+/// colour codes go as a whole, because their remains hide the words.
 pub(super) fn readable(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes)
-        .chars()
-        .filter(|c| matches!(c, '\n' | '\t') || !hidden(*c))
-        .collect()
+    let text = String::from_utf8_lossy(bytes);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_ref();
+    while let Some(c) = rest.chars().next() {
+        rest = &rest[c.len_utf8()..];
+        if c == '\u{1b}' && rest.starts_with('[') {
+            let end = 1 + rest[1..]
+                .bytes()
+                .take_while(|b| (0x20..0x40).contains(b))
+                .count();
+            if rest
+                .as_bytes()
+                .get(end)
+                .is_some_and(|b| (0x40..0x7f).contains(b))
+            {
+                rest = &rest[end + 1..];
+            }
+        } else if matches!(c, '\n' | '\t') || !hidden(c) {
+            out.push(c);
+        }
+    }
+    out
 }
 
 fn run(
@@ -1709,7 +1728,11 @@ mod tests {
     #[test]
     fn output_keeps_text_and_drops_control_characters() {
         let raw = b"ok\tline\n\x1b[31mred\x1b[0m\r\n\xff\xfeend\xe2\x80\xae!";
-        assert_eq!(readable(raw), "ok\tline\n[31mred[0m\n\u{fffd}\u{fffd}end!");
+        assert_eq!(readable(raw), "ok\tline\nred\n\u{fffd}\u{fffd}end!");
+        assert_eq!(
+            readable(b"\x1b[1;38;5;9mx\x1b[?25l\x1b[ \n\x1b[31"),
+            "x[ \n[31"
+        );
         assert_eq!(span(999), "under a second");
         assert_eq!(span(1999), "1 second");
         assert_eq!(span(41_000), "41 seconds");
