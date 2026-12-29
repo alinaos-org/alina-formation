@@ -911,7 +911,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
     if !command.is_empty() {
         own_command(&mut draft, &search, &extra, command, &mut notes)?;
     } else if nothing && notes.is_empty() {
-        notes.push("Formation found no project it has checks for. It knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests it, with formation checks --command, or choose a runner file.".into());
+        notes.push("Formation found no project it has checks for. It knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests it, or choose a runner file.".into());
     }
     draft.roots.sort_unstable();
     draft.roots.dedup();

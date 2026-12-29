@@ -13,7 +13,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 * **Ubuntu 24.04 and later.** The installer and `formation setup` name the one command that allows the sandbox, and it replaces the copy in your home folder. In 0.1.0 that copy stayed in the way.
 * **Projects without tests.** Python and Node.js projects can start without any. A run writes the first tests for its goal.
-* **Your own test command.** `formation checks --command "make test"` works for any project, in the same sandbox.
+* **Your own test command.** Any project can use one, such as `make test`, in the same sandbox. Give it in the window or with `formation checks --command "make test"`.
 * **Rust without rustfmt or Clippy.** The tests alone are enough to start.
 
 **Finished results**
