@@ -40,6 +40,7 @@ mod spoken;
 mod steady;
 mod suggest;
 mod system;
+mod tidy;
 #[cfg(test)]
 mod unshown_tests;
 mod weave;

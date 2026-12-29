@@ -7,6 +7,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Brings all finished results up to date at once,** with Ctrl P in the list of runs or `Bring everything up to date` in a private session. The list marks those that your project has moved on since. `formation refresh --all` no longer tries a result again that already failed on the same commit.
 * **Finds packages where you keep them.** With `CARGO_HOME`, `RUSTUP_HOME` or `GOPATH` set to a folder of your own, Formation said packages were not on this computer. The command, the window, private sessions, the background timer and work on another computer now pass those settings on.
 * **A new attempt sees what the last one did.** It gets that change as a patch and every earlier rejection, so it no longer brings back a fault that a reviewer already named.
+* **Good work is no longer thrown away over its formatting.** Where you allowed a formatting check, such as `cargo fmt --check`, the same tool now formats the files a model wrote, in the same sandbox, and no others. It also knows `ruff format`, `black` and `prettier`.
+* **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
 * **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
 ## 0.1.0 · 2026-12-28

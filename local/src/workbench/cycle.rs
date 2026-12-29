@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, remote, runner, searching, space, steady};
+use super::{beside, now, parts, remote, runner, searching, space, steady, tidy};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -92,6 +92,12 @@ pub(super) struct Memo {
     pub searching: Vec<String>,
     /// Better tests were asked for once.
     pub urged: bool,
+    /// The checkpoint whose files were already formatted.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub tidied: String,
+    /// Frozen paths that the last refused change named.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked: Vec<String>,
     pub opinions: Vec<Opinion>,
     pub authors: Vec<Author>,
     pub attempts: Vec<Attempt>,
@@ -1170,6 +1176,9 @@ pub(super) fn enter(
     Ok(())
 }
 
+const PROTECTED: &str = "It touches a path the frozen criteria protect.";
+const DECLINED: &str = "The proposer declined.";
+
 /// Why a change is outside the owner's policy or the frozen criteria.
 /// `None` when it is allowed.
 fn objection(policy: &Policy, protect: &[String], edits: &[Edit]) -> Option<String> {
@@ -1190,7 +1199,7 @@ fn objection(policy: &Policy, protect: &[String], edits: &[Edit]) -> Option<Stri
     for edit in edits {
         let path = edit.path();
         if protect.iter().any(|rule| covers(rule, path)) {
-            return Some("It touches a path the frozen criteria protect.".into());
+            return Some(PROTECTED.into());
         }
         if let Some(reason) = barred(policy, path) {
             return Some(reason.into());
@@ -1547,6 +1556,11 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                             &reason
                         }
                     );
+                    run.memo.blocked = edits
+                        .iter()
+                        .map(|e| e.path().to_owned())
+                        .filter(|p| run.memo.protect.iter().any(|rule| covers(rule, p)))
+                        .collect();
                     refuse(run, reason);
                     note
                 }
@@ -1571,7 +1585,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             run.memo.author = reply.by.clone();
             run.memo.summary = String::new();
             run.state = RunState::Working;
-            refuse(run, format!("The proposer declined. {reason}"));
+            refuse(run, format!("{DECLINED} {reason}"));
             format!("Attempt {} was declined.", run.attempt)
         }
         (Ask::Review { .. }, Answer::Review { verdict, findings }) => {
@@ -1693,6 +1707,106 @@ fn tried(db: &Connection, run: &Run) -> Option<Feedback> {
         detail: "The change that did not stand. It is not in the files.".into(),
         output: patch,
     })
+}
+
+/// Give up the frozen criteria, so that another set can be asked for.
+fn unfreeze(db: &mut Connection, run: &mut Run) -> Result<()> {
+    let copy = space::load(db, &run.space)?;
+    space::rollback(db, &run.space, run.start(&copy))?;
+    let memo = &mut run.memo;
+    memo.criteria = None;
+    memo.criteria_digest.clear();
+    memo.frozen.clear();
+    memo.protect.clear();
+    memo.table.clear();
+    memo.criteria_tries += 1;
+    Ok(())
+}
+
+/// The files that hold the frozen tests and were there before them, when that
+/// is why the last change could not be made. Tests that live beside the code
+/// they test, as in many Rust files, would otherwise end the run.
+fn walled(db: &Connection, run: &Run) -> Result<Vec<String>> {
+    let Some(last) = run.memo.attempts.last() else {
+        return Ok(vec![]);
+    };
+    let declined = last.reason.starts_with(DECLINED);
+    if last.standing != Standing::Refused
+        || !(declined || last.reason == PROTECTED)
+        || run.memo.criteria_tries > 0
+        || run.attempt >= run.policy.attempts
+        || run
+            .memo
+            .criteria
+            .as_ref()
+            .is_none_or(|c| c.tests.is_empty())
+    {
+        return Ok(vec![]);
+    }
+    let copy = space::load(db, &run.space)?;
+    let start = run.start(&copy).to_owned();
+    let mut files = space::touched(db, &run.space, &start, &run.memo.frozen)?;
+    // A proposer can decline for any reason. Only one that names the file
+    // says that its place was the trouble.
+    let named = |path: &str| {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        declined && last.reason.contains(name)
+    };
+    files.retain(|(path, before)| *before && (named(path) || run.memo.blocked.contains(path)));
+    Ok(files.into_iter().map(|(path, _)| path).collect())
+}
+
+/// Format the tests just frozen, or the change just applied, once each. The
+/// line for the journal says so if a file changed.
+fn tidy(db: &mut Connection, run: &mut Run, tests: bool) -> Result<Option<String>> {
+    let head = space::load(db, &run.space)?.head;
+    let memo = &run.memo;
+    if memo.tidied == head || memo.together || memo.moving.is_some() {
+        return Ok(None);
+    }
+    let paths: Vec<String> = if tests {
+        let criteria = memo.criteria.as_ref().ok_or("No frozen criteria.")?;
+        let written = criteria.tests.iter();
+        written
+            .filter(|e| matches!(e, Edit::Write { .. }))
+            .map(|e| e.path().to_owned())
+            .collect()
+    } else {
+        let files = space::touched(db, &run.space, &memo.frozen, &head)?;
+        files.into_iter().map(|(path, _)| path).collect()
+    };
+    let copy = run.space.clone();
+    let done = tidy::format(db, run, &paths, &|| halting(&copy))?;
+    let head = space::load(db, &run.space)?.head;
+    if tests && head != run.memo.frozen {
+        // What is frozen is what the checks will read.
+        let mut criteria = run.memo.criteria.clone().ok_or("No frozen criteria.")?;
+        for edit in &mut criteria.tests {
+            if let Edit::Write { path, text, .. } = edit
+                && let View::Source { text: now, .. } = space::read(db, &run.space, path.clone())?
+            {
+                *text = now;
+            }
+        }
+        run.memo.criteria_digest = snapshot::hash(&serde_json::to_vec(&criteria)?);
+        run.memo.criteria = Some(criteria);
+        run.memo.frozen = head.clone();
+    }
+    if !halting(&run.space) {
+        run.memo.tidied = head;
+    }
+    Ok(done.map(|(name, files)| {
+        format!(
+            "Formatted {} of the {} with check {name}.{}",
+            count(files, "file", "files"),
+            if tests { "acceptance tests" } else { "change" },
+            if tests {
+                format!(" Their digest is now {}.", &run.memo.criteria_digest[..12])
+            } else {
+                String::new()
+            }
+        )
+    }))
 }
 
 fn change_request(run: &Run) -> Result<Ask> {
@@ -2081,6 +2195,12 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             Stage::Criteria if !run.memo.baseline => {
                 // Measure the original before anything is proposed.
                 let pending = run.memo.table.iter().position(|r| r.before.is_none());
+                if pending == Some(0)
+                    && let Some(note) = tidy(db, &mut run, true)?
+                {
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                }
                 if let Some(at) = pending {
                     let name = run.memo.table[at].check.clone();
                     let record = match measure(db, &run, &name, emit)? {
@@ -2120,16 +2240,8 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                             row.check,
                             row.before.map_or("did not run", Outcome::said)
                         );
-                        let copy = space::load(db, &space)?;
-                        space::rollback(db, &space, run.start(&copy))?;
-                        let memo = &mut run.memo;
-                        memo.criteria = None;
-                        memo.criteria_digest.clear();
-                        memo.frozen.clear();
-                        memo.protect.clear();
-                        memo.table.clear();
-                        memo.criteria_tries += 1;
-                        if memo.criteria_tries >= 2 {
+                        unfreeze(db, &mut run)?;
+                        if run.memo.criteria_tries >= 2 {
                             run.state = RunState::Unverified;
                             note.push_str(" That was the second set. Nothing is verified.");
                         } else {
@@ -2210,6 +2322,12 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             }
             Stage::Test => {
                 let pending = run.memo.table.iter().position(|r| r.after.is_none());
+                if pending == Some(0)
+                    && let Some(note) = tidy(db, &mut run, false)?
+                {
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                }
                 if let Some(at) = pending {
                     let name = run.memo.table[at].check.clone();
                     let record = match measure(db, &run, &name, emit)? {
@@ -2400,6 +2518,31 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             Stage::Correct if run.memo.moving.is_some() => {
                 run.state = RunState::Unverified;
                 "The same change does not stand on the newer commit. The earlier result is as it was."
+                    .into()
+            }
+            Stage::Correct if !walled(db, &run)?.is_empty() => {
+                let walls = walled(db, &run)?;
+                let detail = format!(
+                    "A change that meets the goal has to edit {}, where you put tests. Every file your tests write is frozen, so no change could be made. Put the tests in a file of their own.",
+                    walls.join(" and ")
+                );
+                unfreeze(db, &mut run)?;
+                run.memo.feedback.clear();
+                run.memo.blocked.clear();
+                let request = Ask::Criteria {
+                    goal: run.aim(),
+                    evidence: run.memo.evidence.clone(),
+                    checks: granted(db, &run)?,
+                    feedback: vec![Feedback {
+                        kind: "refused".into(),
+                        name: "tests".into(),
+                        detail,
+                        output: String::new(),
+                    }],
+                    bounds: bounds(&run.policy),
+                };
+                ask(&mut run, Stage::Criteria, request);
+                "The change has to edit a file that holds the frozen tests. Asked once for tests in a file of their own."
                     .into()
             }
             Stage::Correct => {
