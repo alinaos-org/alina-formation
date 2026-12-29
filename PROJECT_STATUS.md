@@ -26,7 +26,8 @@ An earlier start of the first queue also finished. Its results and token counts 
 |---|---|
 | Unit tests: worker, command, desktop | All passed |
 | Clippy with warnings denied on all three | Clean |
-| Every check group but the replay evaluation, on the package of merge `c4a933a` | All 129 passed. The 38 window groups first failed, because the shell they ran from offered an older graphics driver, and passed with the system's own |
+| Every check group but the replay evaluation, on the package that main `b7a221b` holds, with [local models for runs](#a-model-on-your-own-computer-answers-runs--2026-12-29) included | All 130 passed. The 38 window groups first failed, because the shell they ran from offered an older graphics driver, and passed with the system's own |
+| Owner's installed version | Updated to that package |
 
 **Not done.** Two shifts that choose at the same moment can still choose the same fault. The formatting step does not run on another computer.
 
