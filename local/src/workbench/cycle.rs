@@ -1270,24 +1270,30 @@ pub(super) fn plain(text: &str, limit: usize) -> bool {
 }
 
 /// The evidence for the named files, each read and counted once, in the
-/// order first named.
+/// order first named, and the files that could not be shown. One sound file
+/// or picture among them must not cost the reply. `read` gives nothing for
+/// such a file.
 pub(super) fn gather(
     paths: Vec<String>,
-    mut read: impl FnMut(String) -> Result<Excerpt>,
-) -> Result<Vec<Excerpt>> {
-    let (mut evidence, mut total) = (Vec::<Excerpt>::new(), 0);
+    mut read: impl FnMut(String) -> Result<Option<Excerpt>>,
+) -> Result<(Vec<Excerpt>, Vec<String>)> {
+    let (mut evidence, mut without, mut total) = (Vec::<Excerpt>::new(), vec![], 0);
     for path in paths {
-        if evidence.iter().any(|e| e.path == path) {
+        if evidence.iter().any(|e| e.path == path) || without.contains(&path) {
             continue;
         }
-        let excerpt = read(path)?;
-        total += excerpt.text.len();
-        if total > MAX_EVIDENCE_BYTES {
-            return Err("That evidence is larger than 512 KiB in total.".into());
+        match read(path.clone())? {
+            Some(excerpt) if total + excerpt.text.len() <= MAX_EVIDENCE_BYTES => {
+                total += excerpt.text.len();
+                evidence.push(excerpt);
+            }
+            _ => without.push(path),
         }
-        evidence.push(excerpt);
     }
-    Ok(evidence)
+    if evidence.is_empty() && !without.is_empty() {
+        return Err("None of those files can be shown. Each is missing, larger than 512 KiB or not UTF-8 text.".into());
+    }
+    Ok((evidence, without))
 }
 
 /// Accept one reply to the waiting request. An error leaves the stored run
@@ -1318,20 +1324,36 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             if paths.len() > MAX_EVIDENCE_FILES {
                 return Err("Choose at most 24 files as evidence.".into());
             }
-            let evidence = gather(paths, |path| {
-                let View::Source {
-                    path, text, sha256, ..
-                } = space::read(db, &run.space, path)?
-                else {
-                    return Err("That file could not be read.".into());
-                };
-                Ok(Excerpt { path, text, sha256 })
-            })?;
+            let (evidence, without) =
+                gather(paths, |path| match space::read(db, &run.space, path) {
+                    Ok(View::Source {
+                        path, text, sha256, ..
+                    }) => Ok(Some(Excerpt { path, text, sha256 })),
+                    Ok(_) => Ok(None),
+                    Err(e)
+                        if [space::ABSENT, space::NOT_TEXT].contains(&e.to_string().as_str()) =>
+                    {
+                        Ok(None)
+                    }
+                    Err(e) => Err(e),
+                })?;
             let checks = granted(db, run)?;
-            let note = format!(
+            let mut note = format!(
                 "Read {} as evidence.",
                 count(evidence.len(), "file", "files")
             );
+            if !without.is_empty() {
+                let shown: Vec<String> = without.iter().take(3).map(|p| shown(p)).collect();
+                note += &format!(
+                    " Left out {}{}, which {} missing, too large or not text.",
+                    shown.join(", "),
+                    match without.len().saturating_sub(3) {
+                        0 => String::new(),
+                        n => format!(" and {n} more"),
+                    },
+                    if without.len() == 1 { "is" } else { "are" }
+                );
+            }
             run.memo.evidence = evidence.clone();
             run.memo.ask = Some(if run.policy.shift.is_some() {
                 let (seen, digest) = parts::standing(db, run, run.memo.portions.len())?;

@@ -1634,6 +1634,9 @@ pub(super) fn signs(db: &Connection, id: &str) -> Result<Vec<String>> {
         .collect())
 }
 
+pub(super) const ABSENT: &str = "That file is not in the copy or is larger than 1 MiB.";
+pub(super) const NOT_TEXT: &str = "That file is not UTF-8 text.";
+
 pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {
     valid_path(&path)?;
     let dir = dir(id)?;
@@ -1644,9 +1647,9 @@ pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {
         .env(COPY)
         .limit(MAX_FILE_BYTES)
         .run()
-        .map_err(|_| "That file is not in the copy or is larger than 1 MiB.")?;
+        .map_err(|_| ABSENT)?;
     let sha256 = snapshot::hash(&bytes);
-    let text = String::from_utf8(bytes).map_err(|_| "That file is not UTF-8 text.")?;
+    let text = String::from_utf8(bytes).map_err(|_| NOT_TEXT)?;
     Ok(View::Source {
         space: space.id,
         checkpoint: space.head,
