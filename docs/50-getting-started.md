@@ -131,7 +131,7 @@ If your computer ends every process when you log out, a run ends with it. Use th
 
 | What you see | What to do |
 |---|---|
-| No checks are suggested | Formation knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests your project, such as `formation checks --command "make test"`. It passes when it ends with 0. A [runner file](49-development-workbench.md) sets everything yourself |
+| No checks are suggested | Formation knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests your project, such as `make test`, under the suggested checks (**Ctrl+Shift+D**) or with `formation checks --command "make test"`. It passes when it ends with 0. A [runner file](49-development-workbench.md) sets everything yourself |
 | "Some packages are missing" or a check cannot find a package | Fetch the packages with the project's own tool, then use **Copy what it needs** again |
 | Checks fail before any change | Formation tries them first and asks no model until the setup works. Run the same command in the project to see the cause |
 | The runner changed | The project's dependencies or tools moved since you allowed the checks. Suggest and allow them again |

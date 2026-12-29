@@ -109,9 +109,9 @@ The pictures on this page show the real window with a made-up project and script
 
 ## Contribute
 
-Start with [Working on Formation](AGENTS.md) and [the project status](PROJECT_STATUS.md), which records what was tested and what was not. The [verification commands](docs/reference.md#verify-the-preview) run without an account or a model.
+[Contributing](CONTRIBUTING.md) says how to report a problem and send a change. [Security](SECURITY.md) says how to report one that should stay private. [The project status](PROJECT_STATUS.md) records what was tested and what was not. The [verification commands](docs/reference.md#verify-the-preview) run without an account or a model.
 
-Most of Formation was written by AI agents, working for its owner and under the rules in that guide.
+Most of Formation was written by AI agents, working for its owner and under the rules in [Working on Formation](AGENTS.md).
 
 <a id="answer-a-review-question"></a><a id="arrange-a-live-comparison"></a><a id="ask-multiple-models-live"></a><a id="back-up-and-restore-a-personal-database"></a><a id="benchmark-the-desktop-hosts"></a><a id="compare-a-claude-code-session"></a><a id="compare-a-subscription-answer"></a><a id="compare-three-saved-answers"></a><a id="explore-model-performance-offline"></a><a id="follow-up-with-one-model"></a><a id="generate-a-proposal-from-four-answers"></a><a id="native-gpui-development"></a><a id="review-consensus-and-disagreement"></a><a id="route-a-comparison-automatically"></a><a id="run-a-blind-review"></a><a id="run-the-offline-preview"></a><a id="set-subscription-limits"></a><a id="start-a-local-conversation"></a><a id="start-in-the-desktop"></a><a id="try-project-goals-offline"></a><a id="verify-a-saved-comparison-from-the-terminal"></a><a id="verify-the-preview"></a>Looking for a section that used to be on this page? It is in the [reference](docs/reference.md).
 
