@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import check_cycle as cyc
 from check_cycle import EVIDENCE, GOAL, GOOD, ROOT, TRIPLE, WORKER, ask, call, change, git, refuse, start, wait_for
 
 ACCEPT = {"answer": "review", "verdict": "accept", "findings": ["It meets the criteria."]}
-CODER, OTHER, TWIN, CLOUD = "coder:7b", "library/other:3b", "coder:copy", "big:cloud"
+CODER, OTHER, TWIN, CLOUD = "coder:7b", "other:3b", "coder:copy", "big:cloud"
 ME = {"client": "ollama", "model": CODER}
 
 
@@ -38,8 +39,10 @@ class Ollama(BaseHTTPRequestHandler):
         self.end_headers()
 
         def send(data):
-            self.wfile.write(json.dumps(data).encode() + b"\n")
-            self.wfile.flush()
+            # A worker that was stopped has hung up.
+            with suppress(BrokenPipeError, ConnectionResetError):
+                self.wfile.write(json.dumps(data).encode() + b"\n")
+                self.wfile.flush()
 
         if self.path == "/api/status":
             send({"cloud": {"disabled": s.offline}})
