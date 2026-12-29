@@ -6,6 +6,22 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## An own test command in the window · 2026-12-29
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+The checks card takes the command that tests a project, with **Ctrl+Shift+D**. Before, only a terminal did. New pages say how to [contribute](CONTRIBUTING.md) and how to [report a security problem](SECURITY.md).
+
+| Check | Result |
+|---|---|
+| `runs_ui` on the package, with the new field by keyboard and screen reader names | Passed |
+| Clippy, and the unit tests of the worker's workbench and the command | Clean, passed |
+| `cli` and `start_ui`, before the shortcut moved to another letter | Passed |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage and API spending | None |
+
+**Not done.** GitHub's private security reports are off for this repository, so a reporter opens a public issue without details first.
+
 ## The first hour after a download · 2026-12-29
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription.

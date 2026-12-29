@@ -804,11 +804,11 @@ impl Panel {
                         button(
                             cx,
                             "command",
-                            "Use this command   Ctrl Shift Y",
+                            "Use this command   Ctrl Shift D",
                             Tap::Command,
                             false,
                         )
-                        .aria_keyshortcuts("Control+Shift+Y"),
+                        .aria_keyshortcuts("Control+Shift+D"),
                     ),
                 )
                 .child(hint("Or grant the checks a runner file describes."))

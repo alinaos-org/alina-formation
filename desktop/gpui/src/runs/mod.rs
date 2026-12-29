@@ -1718,6 +1718,7 @@ impl Panel {
                 "." => Tap::Stop,
                 "r" if self.run.is_none() && k.modifiers.shift => Tap::ConfirmMachine,
                 "r" => Tap::Resume,
+                "d" if self.setup.grant.is_some() && k.modifiers.shift => Tap::Command,
                 "d" => Tap::Details,
                 "e" => {
                     self.advanced = !self.advanced;
@@ -1757,7 +1758,6 @@ impl Panel {
                 "i" if self.run.is_none() && k.modifiers.shift => Tap::Offers,
                 "i" if !k.modifiers.shift => Tap::Itself,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
-                "y" if self.setup.grant.is_some() && k.modifiers.shift => Tap::Command,
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);

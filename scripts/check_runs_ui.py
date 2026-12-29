@@ -199,10 +199,10 @@ def run():
                 # The owner's own command takes the place of the suggestion.
                 p.shortcut("u")
                 said("Grant this check   Ctrl Shift U")
-                shifted("y")
+                shifted("d")
                 said("Write the command that tests this project.")
                 p.type_text("python3 -m compileall -q .")
-                shifted("y")
+                shifted("d")
                 said("Check own-tests. Runs sh -c \"python3 -m compileall -q .\"")
                 shot("command")
                 p.press("Escape")
