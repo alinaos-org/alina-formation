@@ -822,6 +822,12 @@ fn open(db: &mut Connection, run: &Run, at: usize) -> Result<()> {
     )
 }
 
+/// Whether a check that was asked for is not among those granted.
+fn ungranted<'a>(asked: &[String], granted: impl Iterator<Item = &'a str>) -> bool {
+    let granted: Vec<&str> = granted.collect();
+    asked.iter().any(|a| !granted.contains(&a.as_str()))
+}
+
 /// Every part has joined. Check the whole change as one, by every check that
 /// passed on the untouched code or that a part had to pass.
 fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
@@ -847,6 +853,12 @@ fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
     for piece in run.memo.portions.iter().filter(|p| p.done()) {
         let part = cycle::load(db, &piece.run)?.memo;
         asked.extend(part.table.into_iter().map(|r| r.check));
+    }
+    // Without one of them, less would be shown than the owner asked for.
+    if ungranted(&asked, checks.iter().map(|c| c.name.as_str())) {
+        let why = "The runner no longer grants a check that the parts had to pass. Restore it, then resume.";
+        cycle::park(db, run, why, emit)?;
+        return Ok(false);
     }
     let same = digest == run.memo.rehearsed_digest;
     let mut table = vec![];
@@ -1139,4 +1151,17 @@ pub(super) fn commits(run: &Run) -> Vec<space::Commit> {
             }
         })
         .collect()
+}
+
+#[cfg(test)]
+mod granted_tests {
+    use super::ungranted;
+
+    #[test]
+    fn one_check_that_went_is_noticed_while_others_remain() {
+        let asked = ["tests", "lint"].map(String::from);
+        assert!(ungranted(&asked, ["tests", "format"].into_iter()));
+        assert!(!ungranted(&asked, ["lint", "format", "tests"].into_iter()));
+        assert!(!ungranted(&[], [].into_iter()));
+    }
 }

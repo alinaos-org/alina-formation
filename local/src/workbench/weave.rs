@@ -102,15 +102,24 @@ fn apart(a: &Hunk, b: &Hunk) -> bool {
 pub(super) fn weave(old: &[String], ours: &[Hunk], theirs: &[Hunk]) -> Option<String> {
     let mut all: Vec<Hunk> = vec![];
     let mut ours = ours.to_vec();
-    for hunk in theirs {
+    // Those of ours that theirs made too.
+    let mut twice = vec![];
+    // Where the last of theirs ended up.
+    let mut end = 0;
+    // A slid hunk passes none of its own side.
+    let within = |h: &Hunk, from: usize, till: usize| from <= h.at && h.to <= till;
+    for (number, hunk) in theirs.iter().enumerate() {
         // One change made on both sides is made once.
         if let Some(same) = ours.iter().position(|o| o == hunk) {
-            all.push(ours.remove(same));
+            twice.push(same);
+            all.push(hunk.clone());
+            end = hunk.to;
             continue;
         }
+        let next = theirs.get(number + 1).map_or(old.len(), |h| h.at);
         let fits = slides(old, hunk).into_iter().find_map(|moved| {
             // It stays between its own neighbours.
-            if !all.iter().all(|t| apart(t, &moved)) {
+            if !within(&moved, end, next) || !all.iter().all(|t| apart(t, &moved)) {
                 return None;
             }
             let mut placed = ours.clone();
@@ -118,9 +127,13 @@ pub(super) fn weave(old: &[String], ours: &[Hunk], theirs: &[Hunk]) -> Option<St
                 if apart(&placed[at], &moved) {
                     continue;
                 }
+                let from = at.checked_sub(1).map_or(0, |i| placed[i].to);
+                let till = placed.get(at + 1).map_or(old.len(), |h| h.at);
                 let better = slides(old, &placed[at]).into_iter().find(|s| {
                     let others = placed.iter().enumerate().filter(|(i, _)| *i != at);
-                    apart(s, &moved) && others.map(|(_, o)| o).chain(&all).all(|o| apart(o, s))
+                    within(s, from, till)
+                        && apart(s, &moved)
+                        && others.map(|(_, o)| o).chain(&all).all(|o| apart(o, s))
                 });
                 placed[at] = better?;
             }
@@ -128,9 +141,11 @@ pub(super) fn weave(old: &[String], ours: &[Hunk], theirs: &[Hunk]) -> Option<St
         });
         let (moved, placed) = fits?;
         ours = placed;
+        end = moved.to;
         all.push(moved);
     }
-    all.extend(ours);
+    let rest = ours.into_iter().enumerate();
+    all.extend(rest.filter(|(i, _)| !twice.contains(i)).map(|(_, h)| h));
     // An addition goes before a change that starts at the same line.
     all.sort_by_key(|h| (h.at, h.to));
     if all.windows(2).any(|w| w[0].to > w[1].at) {

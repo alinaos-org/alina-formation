@@ -21,6 +21,11 @@ use std::{
     os::unix::fs::DirBuilderExt,
 };
 
+#[cfg(test)]
+mod held_tests;
+#[cfg(test)]
+mod left_tests;
+
 const BAD: &str = "What came back does not belong to this run.";
 /// Marks a result that was measured before the run left.
 const HOME: &str = "~";

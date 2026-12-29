@@ -176,10 +176,27 @@ pub(super) fn fit(
         Some(evidence) => std::mem::take(evidence),
         None => return Err(TOO_LARGE.into()),
     };
-    let rest = serde_json::to_string(&whole)?;
+    // JSON writes a line break or a tab as two characters, and the second is a
+    // letter.
+    let mut rest = serde_json::to_string(&whole)?;
+    for mark in ["\\n", "\\r", "\\t"] {
+        rest = rest.replace(mark, " ");
+    }
+    // Some languages put no space between a name and the words around it, so
+    // only these letters count as more of a name.
+    let part = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
     let named = |f: &Excerpt| {
         let name = f.path.rsplit('/').next().unwrap_or_default();
-        rest.contains(name)
+        rest.match_indices(name).any(|(at, _)| {
+            let before = rest[..at].chars().next_back();
+            let mut after = rest[at + name.len()..].chars();
+            // A full stop ends the name unless more of a name follows it.
+            let ends = match after.next() {
+                Some('.') => after.next().is_none_or(|c| !part(c)),
+                next => next.is_none_or(|c| !part(c)),
+            };
+            ends && before.is_none_or(|c| !part(c) && c != '.')
+        })
     };
     let mut order: Vec<usize> = (0..files.len()).collect();
     order.sort_by_key(|i| !named(&files[*i]));

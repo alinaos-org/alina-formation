@@ -198,20 +198,40 @@ fn unstick(dir: &Path) {
     }
 }
 
+/// Git never tracks or cleans an entry named `.git`, so a build could leave
+/// one anywhere in the tree for a later tool to find. The copy's real Git
+/// directory is elsewhere. Remove each such entry itself, without following it
+/// or any other link.
+fn unplant(tree: &Path) -> Result<()> {
+    let mut stack = vec![tree.to_owned()];
+    while let Some(dir) = stack.pop() {
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.into()),
+        };
+        for entry in entries {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            if entry.file_name().to_str() != Some(".git") {
+                if kind.is_dir() {
+                    stack.push(entry.path());
+                }
+            } else if kind.is_dir() {
+                fs::remove_dir_all(entry.path())?;
+            } else {
+                fs::remove_file(entry.path())?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Make the tree and index equal the checkpoint and drop everything else.
 pub(super) fn restore(dir: &Path, head: &str) -> Result<()> {
     unlock(&dir.join("tree"));
     unstick(dir);
-    // Git never tracks or cleans an entry named `.git`, so a build could leave
-    // one behind for a later tool to find. The copy's real Git directory is
-    // elsewhere. Remove the entry itself without following it.
-    let planted = dir.join("tree/.git");
-    match fs::symlink_metadata(&planted) {
-        Ok(meta) if meta.is_dir() => fs::remove_dir_all(&planted)?,
-        Ok(_) => fs::remove_file(&planted)?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(e.into()),
-    }
+    unplant(&dir.join("tree"))?;
     Call::new(&["reset", "-q", "--hard", head])
         .space(dir)
         .env(COPY)
@@ -1512,8 +1532,8 @@ pub(super) fn undeliver(db: &Connection, id: &str, branch: &str, commit: &str) -
 }
 
 /// Whether the checkout or one of its worktrees is on a branch, or is in the
-/// middle of rebasing it.
-fn in_use(git: &Path, name: &str) -> Result<bool> {
+/// middle of rebasing or bisecting it.
+pub(super) fn in_use(git: &Path, name: &str) -> Result<bool> {
     let mut places = vec![git.to_path_buf()];
     match std::fs::read_dir(git.join("worktrees")) {
         Ok(all) => {
@@ -1524,13 +1544,25 @@ fn in_use(git: &Path, name: &str) -> Result<bool> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
+    // A bisect records the branch it started from by its short name.
+    let short = name.strip_prefix("refs/heads/");
     for place in places {
-        for file in ["HEAD", "rebase-merge/head-name", "rebase-apply/head-name"] {
+        for file in [
+            "HEAD",
+            "rebase-merge/head-name",
+            "rebase-apply/head-name",
+            "BISECT_START",
+        ] {
             match std::fs::read(place.join(file)) {
                 Ok(text) => {
                     let text = String::from_utf8_lossy(&text);
                     let text = text.trim();
-                    if text.strip_prefix("ref:").map_or(text, str::trim) == name {
+                    let found = if file == "BISECT_START" {
+                        Some(text) == short
+                    } else {
+                        text.strip_prefix("ref:").map_or(text, str::trim) == name
+                    };
+                    if found {
                         return Ok(true);
                     }
                 }

@@ -495,11 +495,12 @@ impl Chooser {
     }
 
     /// A subscription client refuses for all its models at once, for example
-    /// when it is signed out. An API account can refuse only the dear ones.
+    /// when it is signed out. An API account can refuse only the dear ones,
+    /// and Ollama only one of its models.
     fn out(&self, who: &Advisor) -> bool {
         self.tried
             .iter()
-            .any(|t| t == who || t.client == who.client && t.client.metered().is_none())
+            .any(|t| t == who || t.client == who.client && t.client.subscribed())
     }
 
     fn candidates(&self, project: i64, need: &Need, offers: &[Offer]) -> Vec<Candidate> {
