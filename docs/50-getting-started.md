@@ -65,12 +65,13 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 
 1. Choose **+ Improve a project** and give the folder of a Git repository. **New project** names it after the folder. Commit your work first, because a run starts from the current commit.
 2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and for C and C++ tests that CMake runs from the top, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store, or into Formation's own folder if you have no Nix. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. Fetch missing ones yourself first, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
-3. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
-4. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
-5. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
-6. When the run is verified, its page shows the change, file by file. **Review details** adds the criteria, every attempt and the journal. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
-7. Not quite right? Press **Ctrl+K**, say what should be different and press **Ctrl+Enter**. A new run starts [from this result](49-development-workbench.md#ask-for-changes-to-a-finished-result), and this one stays as it is.
-8. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
+3. No tests yet? For Python and Node.js that is fine. A run begins by writing the first tests for its goal, and the suggested check runs them from then on.
+4. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
+5. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
+6. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
+7. When the run is verified, its page shows the change, file by file. **Review details** adds the criteria, every attempt and the journal. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
+8. Not quite right? Press **Ctrl+K**, say what should be different and press **Ctrl+Enter**. A new run starts [from this result](49-development-workbench.md#ask-for-changes-to-a-finished-result), and this one stays as it is.
+9. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
 
 **Verified** means the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. The [live trials](49-development-workbench.md#live-trials) show how often it was.
 
@@ -120,7 +121,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Choose who answers and reviews | `--answers claude:MODEL --reviews codex` |
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
-| Read or change checks | `formation checks`, `formation checks --suggest` |
+| Read or change checks | `formation checks`, `formation checks --suggest`, or your own with `formation checks --command "make test"` |
 
 A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified, 5 when it stopped and 6 while it is still on another computer.
 
@@ -130,7 +131,7 @@ If your computer ends every process when you log out, a run ends with it. Use th
 
 | What you see | What to do |
 |---|---|
-| No checks are suggested | The project has no tests that Formation recognizes, or their tool is not installed. Give the checks yourself with `formation checks --file` and a [runner](49-development-workbench.md) |
+| No checks are suggested | Formation knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests your project, such as `formation checks --command "make test"`. It passes when it ends with 0. A [runner file](49-development-workbench.md) sets everything yourself |
 | "Some packages are missing" or a check cannot find a package | Fetch the packages with the project's own tool, then use **Copy what it needs** again |
 | Checks fail before any change | Formation tries them first and asks no model until the setup works. Run the same command in the project to see the cause |
 | The runner changed | The project's dependencies or tools moved since you allowed the checks. Suggest and allow them again |

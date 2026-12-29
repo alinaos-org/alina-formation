@@ -6,6 +6,34 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## The first hour after a download · 2026-12-29
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+Version 0.1.0 was installed from its public page as a new person would, on Ubuntu 24.04 in a throwaway virtual machine.
+
+| Found in 0.1.0 | Now |
+|---|---|
+| Ubuntu blocks the sandbox after the README's install. The advice named did not help, and after a system install the first copy stayed in the way | The installer, `formation setup` and Home name one command that settles it |
+| A project without tests could not start | Python and Node.js projects can. A run writes the first tests |
+| A project of an unknown kind could not start | `formation checks --command "make test"` |
+| Rust without rustfmt or Clippy could not start | The tests alone are proposed |
+
+[ADR 099](docs/adr/099-first-tests-and-own-commands.md) has the reasons.
+
+| Check | Result |
+|---|---|
+| Live runs with the published 0.1.0, on Ubuntu's files without Nix | Two of two verified, then delivered, merged and undone |
+| Live runs with the fixes, there | Three of three verified: two on a project that began without tests, one with an own command |
+| Setup of eight kinds of project on the virtual machine with 0.1.0, and of four with the fixes | The four faults above, then none |
+| Unit tests of the worker's workbench and the command, Clippy on both | Passed, clean |
+| `runner`, `cli`, `packages`, `start_ui`, `runs_ui`, `revise`, `refresh` on the package | Passed |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live usage, Claude Code subscription | Five small runs on made-up projects |
+| API spending | None |
+
+**Not done.** The sign-in was used on the owner's computer inside a private namespace, not in the virtual machine, so no real model answered from there. The window has no field for an own command. Fedora and Debian got the automatic trials only.
+
 ## Bring all results up to date by voice or glasses · 2026-12-28
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.

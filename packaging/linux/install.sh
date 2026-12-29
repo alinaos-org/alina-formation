@@ -37,32 +37,30 @@ check() {
     return 1
   fi
   echo "$out"
-  missing=$(LC_ALL=C ldd "$root/bin/formation-desktop" | awk '/not found/ {print $1}' | sort -u)
-  if [[ -n $missing ]]; then
-    echo "The window needs these libraries:" $missing
-    ok=1
-  fi
+  missing=$(LC_ALL=C ldd "$root/bin/formation-desktop" | awk '/not found/ {print $1}')
   # wgpu and the Wayland client open these by name when the window starts.
   known=$(PATH=$PATH:/usr/sbin:/sbin ldconfig -p)
   for name in libvulkan.so.1 libwayland-client.so.0 libxkbcommon.so.0; do
-    if [[ $known != *"$name"* ]]; then
-      echo "The window needs $name."
-      ok=1
-    fi
+    if [[ $known != *"$name"* ]]; then missing+=" $name"; fi
   done
-  if [[ $ok != 0 ]]; then
-    echo 'Install them with one of these commands:'
+  if [[ -n $missing ]]; then
+    ok=1
+    # shellcheck disable=SC2086
+    echo "The window needs libraries that are not here:" $(printf '%s\n' $missing | sort -u)
+    echo 'The formation command works without them. Install them with one of these commands:'
     echo '  sudo apt install libwayland-client0 libxkbcommon0 libfontconfig1 libfreetype6 libvulkan1 mesa-vulkan-drivers fonts-dejavu-core'
     echo '  sudo dnf install libwayland-client libxkbcommon fontconfig freetype vulkan-loader mesa-vulkan-drivers dejavu-sans-fonts'
     echo '  sudo pacman -S --needed wayland libxkbcommon fontconfig freetype2 vulkan-icd-loader vulkan-swrast ttf-dejavu'
   fi
   if ! "$root/libexec/formation/bwrap" --unshare-all --unshare-user --disable-userns --dev /dev \
     --ro-bind "$root/libexec/formation/git" /formation/git /formation/git/git version >/dev/null 2>&1; then
-    echo 'This computer does not let Formation set up its sandbox. The offline example works.'
-    echo 'Working on your own projects and connecting Claude Code or Codex do not.'
     if [[ $root != /usr/local/* && -e /etc/apparmor.d/abi/4.0 ]]; then
-      echo 'To allow it, remove this copy with --uninstall and install for everyone: sudo ./install.sh --system'
+      echo
+      echo 'One more step. This system lets Formation set up its sandbox only once it is installed for everyone.'
+      echo 'Until then only the offline example works. Run this, which replaces this copy and keeps your library:'
+      printf '  sudo %q --system\n\n' "$root/install.sh"
     else
+      echo 'This computer does not let Formation set up its sandbox. Only the offline example works.'
       echo 'Formation needs unprivileged user namespaces. Ask whoever manages this computer to allow them.'
     fi
   fi
@@ -123,6 +121,16 @@ if [[ -n $system && -d /etc/apparmor.d/abi && -e /etc/apparmor.d/abi/4.0 ]]; the
     apparmor_parser -r /etc/apparmor.d/formation-sandbox || echo 'The AppArmor profile did not load.' >&2
   fi
 fi
+# A copy in the home folder of whoever ran sudo would hide this one.
+if [[ -n $system && -n ${SUDO_USER:-} && $SUDO_USER != root ]]; then
+  theirs=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+  for old in "$theirs"/.local/lib/formation/*/install.sh; do
+    if [[ -f $old ]] && runuser -u "$SUDO_USER" -- env HOME="$theirs" "$old" --uninstall >/dev/null; then
+      echo "Replaced the copy in $theirs/.local. The library there stays."
+    fi
+  done
+fi
 check "$target" || true
 case ":$PATH:" in *":$prefix/bin:"*) ;; *) echo "Add $prefix/bin to your PATH, or use the full path below." ;; esac
-echo "Installed. Try the offline example: $prefix/bin/formation-desktop --demo"
+echo "Installed. In a project's folder, run: formation setup"
+echo "Or try the offline example: $prefix/bin/formation-desktop --demo"
