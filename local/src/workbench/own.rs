@@ -147,12 +147,14 @@ fn one_of<'a>(names: impl Iterator<Item = &'a str>) -> Value {
 fn shape(ask: &Ask) -> Value {
     let text = || json!({"type": "string"});
     let word = |word: &str| json!({"type": "string", "enum": [word]});
-    let edit = |shown: &[Excerpt]| {
+    // One kind for the whole reply. Offered both, small models write a file and
+    // then replace a passage in it, which is refused.
+    let edits = |shown: &[Excerpt], least, most| {
         let known = one_of(shown.iter().map(|f| f.path.as_str()));
         json!({"anyOf": [
-            object(json!({"edit": word("replace"), "path": known,
-                "parts": list(object(json!({"find": text(), "with": text()})), 1, 8)})),
-            object(json!({"edit": word("write"), "path": text(), "text": text()})),
+            list(object(json!({"edit": word("write"), "path": text(), "text": text()})), least, most),
+            list(object(json!({"edit": word("replace"), "path": known,
+                "parts": list(object(json!({"find": text(), "with": text()})), 1, 8)})), least, most),
         ]})
     };
     match ask {
@@ -171,19 +173,19 @@ fn shape(ask: &Ask) -> Value {
                     "check": one_of(checks.iter().map(|c| c.name.as_str())),
                     "before": {"type": "string", "enum": ["passes", "fails", "any"]},
                 })), 1, checks.len().max(1)),
-                "tests": list(edit(evidence), 0, 4),
+                "tests": edits(evidence, 0, 4),
                 "protect": list(text(), 0, 4),
             })),
         })),
         Ask::Change { evidence, .. } => object(json!({
             "answer": word("change"),
             "summary": text(),
-            "edits": list(edit(evidence), 1, 8),
+            "edits": edits(evidence, 1, 8),
         })),
         Ask::Review { .. } => object(json!({
             "answer": word("review"),
             "verdict": {"type": "string", "enum": ["accept", "reject"]},
-            "findings": list(text(), 1, 16),
+            "findings": list(text(), 1, 6),
         })),
         Ask::Split { most, .. } => object(json!({
             "answer": word("split"),
