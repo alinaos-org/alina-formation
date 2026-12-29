@@ -3,12 +3,12 @@
 use super::cycle;
 use crate::bench::*;
 
-fn excerpt(path: String, bytes: usize) -> Excerpt {
-    Excerpt {
+fn excerpt(path: String, bytes: usize) -> Option<Excerpt> {
+    Some(Excerpt {
         path,
         text: "x".repeat(bytes),
         sha256: String::new(),
-    }
+    })
 }
 
 #[test]
@@ -32,20 +32,32 @@ fn a_repeated_file_counts_once_toward_the_size_limit() {
 }
 
 #[test]
-fn a_file_past_the_size_limit_is_left_out_and_the_rest_are_kept() {
-    let paths = ["a.rs", "b.rs", "b.rs", "small.rs"].map(String::from);
-    let (kept, large) = cycle::gather(paths.into(), |path| {
-        let bytes = if path == "small.rs" {
-            1
-        } else {
-            MAX_EVIDENCE_BYTES / 2 + 1
-        };
+fn a_file_past_the_size_limit_is_left_out_and_smaller_ones_stay() {
+    let paths = ["a.rs", "b.rs", "c.rs"].map(String::from);
+    let half = MAX_EVIDENCE_BYTES / 2 + 1;
+    let got = cycle::gather(paths.into(), |path| {
+        let bytes = if path == "c.rs" { 1 } else { half };
         Ok(excerpt(path, bytes))
-    })
-    .unwrap();
-    let kept: Vec<String> = kept.into_iter().map(|e| e.path).collect();
-    assert_eq!(kept, ["a.rs", "small.rs"]);
-    assert_eq!(large, 1);
+    });
+    let (kept, without) = got.unwrap();
+    let kept: Vec<&str> = kept.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!((kept, without), (vec!["a.rs", "c.rs"], vec!["b.rs".into()]));
+}
+
+#[test]
+fn a_file_that_is_not_text_does_not_cost_the_others() {
+    let paths = ["a.flac", "a.py", "a.flac"].map(String::from);
+    let got = cycle::gather(paths.into(), |path| {
+        Ok(if path == "a.py" {
+            excerpt(path, 1)
+        } else {
+            None
+        })
+    });
+    let (kept, without) = got.unwrap();
+    assert_eq!((kept.len(), without), (1, vec!["a.flac".to_owned()]));
+    // With nothing left to show, the reply is still refused.
+    assert!(cycle::gather(vec!["a.flac".into()], |_| Ok(None)).is_err());
 }
 
 #[test]
@@ -57,7 +69,7 @@ fn evidence_of_which_nothing_fits_is_refused() {
 }
 
 #[test]
-fn a_file_that_cannot_be_read_refuses_the_evidence() {
-    let got = cycle::gather(vec!["gone.rs".into()], |_| Err("No such file.".into()));
+fn a_failure_to_read_refuses_the_evidence() {
+    let got = cycle::gather(vec!["a.rs".into()], |_| Err("The copy is in use.".into()));
     assert!(got.is_err());
 }

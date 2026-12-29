@@ -21,6 +21,12 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Another computer:** a dropped connection no longer makes a run that arrived look as if it never left, and a copy still to be removed there is not forgotten.
 * **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
+* **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
+* **Leaves out failing Node.js tests** with Node's own test runner and vitest.
+* **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.
+* **One unreadable file no longer refuses a model's whole reply.** Formation leaves that file out and says so in the journal.
+* **Names what CMake and Python did not find.**
+
 ## 0.1.1 · not yet published
 
 **Easier to start**
