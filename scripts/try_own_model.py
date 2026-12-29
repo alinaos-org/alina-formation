@@ -125,6 +125,7 @@ def test(base, vm, files):
                 "checks_after": after,
                 "requests": [{k: e[k] for k in keep if k in e} for e in asked],
                 "patch": bundle.get("patch", ""),
+                "journal": [line["summary"] for line in view["journal"]],
             })  # fmt: skip
             say(f"{title}, criteria by the {written}: {view['state']} after {len(asked)} requests in {sum(e['millis'] for e in asked) / 1000:.0f}s")
             for e in asked:

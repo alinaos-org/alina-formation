@@ -1,4 +1,4 @@
-# 099 · Models on the owner's computer answer runs
+# 100 · Models on the owner's computer answer runs
 
 **Date:** 2026-12-29 · **Status:** implemented on Linux. Extends [077](077-development-workbench.md), [092](092-automatic-model-choice.md) and [094](094-another-computer.md)
 

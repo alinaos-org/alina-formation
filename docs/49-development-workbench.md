@@ -543,7 +543,7 @@ Formation reserves the most a request could cost before it leaves, and refuses o
 
 ## Use a model on this computer
 
-[Ollama](https://ollama.com) can answer a run's requests with a model you installed in it. That needs no account and costs nothing, and no project text leaves the computer. [ADR 099](adr/099-models-on-this-computer.md) records the rules.
+[Ollama](https://ollama.com) can answer a run's requests with a model you installed in it. That needs no account and costs nothing, and no project text leaves the computer. [ADR 100](adr/100-models-on-this-computer.md) records the rules.
 
 1. Start Ollama with its cloud features off: `OLLAMA_NO_CLOUD=1 ollama serve`. Formation refuses it otherwise.
 2. Install one model or, better, two. One writes and the other reviews. A model of at least 7 billion parameters made for code is a sensible start.

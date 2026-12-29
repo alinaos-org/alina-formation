@@ -28,11 +28,11 @@ in (f.inputs.nixpkgs.lib.nixosSystem {
       environment.systemPackages = [ pkgs.python3Minimal ];
       services.ollama = {
         enable = models;
-        environmentVariables.OLLAMA_NO_CLOUD = "1";
+        environmentVariables = { OLLAMA_NO_CLOUD = "1"; OLLAMA_MAX_LOADED_MODELS = "1"; };
       };
       virtualisation = {
         graphics = false;
-        memorySize = if models then 3584 else 2048;
+        memorySize = if models then 4096 else 2048;
         cores = if models then 6 else 2;
         diskSize = if models then 12288 else 6144;
         # Its own store, so a tool that is only on the sending computer is really missing there.
