@@ -11,6 +11,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
 * **"Ask for changes to result two. Keep it short."** A full stop between the two is now understood, as a comma was.
 * **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
+* **Suggests the right checks for a crate inside a Rust workspace.** It uses the workspace's lock file.
+* **The health report no longer says the timer is late** right after you turned it on.
 * **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
 ## 0.1.0 · 2026-12-28

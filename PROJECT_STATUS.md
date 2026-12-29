@@ -6,6 +6,30 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Four live nights and what they fixed · 2026-12-29
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Formation worked through four queues with real models,** and a script merged the results afterwards as an owner would. 18 of 21 pieces were merged. [Results](docs/49-development-workbench.md#nights-and-the-mornings-after-live)
+* **Attempts and shifts know what came before them,** what a model writes is formatted with the owner's own check, and tests in the wrong file are asked for again. [ADR 099](docs/adr/099-less-good-work-lost.md)
+* **`CARGO_HOME`, `RUSTUP_HOME`, `GOPATH` and `GOMODCACHE`** now reach the worker from the command, the window, a private session, the timer and another computer.
+* **Four faults that Formation found in itself** are fixed. ALINA corrected one of the changes.
+
+| Live usage, Claude subscription | Requests | Input tokens | Output tokens |
+|---|---:|---:|---:|
+| Claude Sonnet 5.6, evidence, tests and changes | 107 | 4,917,163 | 269,821 |
+| Claude Haiku 5.5, reviews | 23 | 305,897 | 55,133 |
+
+An earlier start of the first queue also finished. Its results and token counts were lost to a fault in the script. API spending: none.
+
+| Check | Result |
+|---|---|
+| Unit tests: worker, command, desktop | All passed |
+| Clippy with warnings denied on all three | Clean |
+| `tidy`, a new check, and the related checks | Passed |
+
+**Not done.** Two shifts that choose at the same moment can still choose the same fault. The formatting step does not run on another computer.
+
 ## Bring all results up to date by voice or glasses · 2026-12-28
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
