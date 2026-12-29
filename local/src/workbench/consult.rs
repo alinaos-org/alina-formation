@@ -45,7 +45,7 @@ const NOT_JSON: &str = "It was not one JSON answer.";
 /// What to tell whoever answers a request again, when Formation knows why the
 /// last reply to it was lost. Fixed text, so nothing a model or a project
 /// wrote reaches the rules.
-fn again(last: &str) -> &'static str {
+pub(super) fn again(last: &str) -> &'static str {
     match last {
         api::CAPPED => {
             "LAST TIME
@@ -110,7 +110,8 @@ pub(super) fn check(advisor: &Advisor) -> Result<()> {
     route(advisor).map(|_| ())
 }
 
-fn task(ask: &Ask) -> String {
+/// What to do, then the shapes to answer in.
+pub(super) fn task(ask: &Ask) -> String {
     match ask {
         Ask::Evidence { .. } => "TASK
 Choose the files someone must read to make this change and to test it. Give at most 12 paths, each copied exactly from `files`.
@@ -156,9 +157,13 @@ SHAPE
 
 /// Leave out whole evidence files until the request fits. One the goal or the
 /// criteria name goes last, and the model's own order decides between others.
-pub(super) fn fit(ask: &Ask, last: &str, most: usize) -> Result<(String, Vec<String>)> {
+pub(super) fn fit(
+    ask: &Ask,
+    most: usize,
+    write: impl Fn(&Ask, &[String]) -> Result<String>,
+) -> Result<(String, Vec<String>)> {
     let brief = |ask: &Ask, unseen: &[String]| {
-        brief(ask, last, unseen).and_then(|text| match text.len() > most {
+        write(ask, unseen).and_then(|text| match text.len() > most {
             true => Err(TOO_LARGE.into()),
             false => Ok(text),
         })
@@ -203,14 +208,7 @@ fn brief(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
     if matches!(ask, Ask::Approve { .. } | Ask::Part { .. }) {
         return Err("Only the owner answers this. No model is asked.".into());
     }
-    let missing = if unseen.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "NOT SHOWN\nThe request could not hold all the evidence. These files exist and are left out: {}. Do not guess what is in them, and do not replace them.\n",
-            serde_json::to_string(unseen)?
-        )
-    };
+    let missing = missing(unseen)?;
     let brief = format!(
         "{RULES}{}{}{missing}REQUEST\n{}",
         task(ask),
@@ -221,6 +219,17 @@ fn brief(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
         return Err(TOO_LARGE.into());
     }
     Ok(brief)
+}
+
+pub(super) fn missing(unseen: &[String]) -> Result<String> {
+    Ok(if unseen.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "NOT SHOWN\nThe request could not hold all the evidence. These files exist and are left out: {}. Do not guess what is in them, and do not replace them.\n",
+            serde_json::to_string(unseen)?
+        )
+    })
 }
 
 /// One JSON answer, alone or inside a single code fence. Anything else is
@@ -253,7 +262,10 @@ fn put(
     let ready = route(advisor).and_then(|route| match route {
         // A model here says itself how much it can read.
         Route::Own(_) => Ok((route, Default::default())),
-        _ => Ok((route, fit(ask, last, MAX_BRIEF)?)),
+        _ => Ok((
+            route,
+            fit(ask, MAX_BRIEF, |ask, unseen| brief(ask, last, unseen))?,
+        )),
     });
     let (route, (brief, unseen)) = match ready {
         Ok(ready) => ready,
@@ -512,6 +524,10 @@ pub(super) fn run(
 mod tests {
     use super::*;
 
+    fn fit_all(ask: &Ask) -> Result<(String, Vec<String>)> {
+        fit(ask, MAX_BRIEF, |ask, unseen| brief(ask, "", unseen))
+    }
+
     fn criteria() -> Criteria {
         Criteria {
             schema: CRITERIA_SCHEMA.into(),
@@ -648,10 +664,7 @@ mod tests {
             truncated: false,
         };
         assert_eq!(brief(&huge, "", &[]).unwrap_err().to_string(), TOO_LARGE);
-        assert_eq!(
-            fit(&huge, "", MAX_BRIEF).unwrap_err().to_string(),
-            TOO_LARGE
-        );
+        assert_eq!(fit_all(&huge).unwrap_err().to_string(), TOO_LARGE);
     }
 
     #[test]
@@ -670,7 +683,7 @@ mod tests {
         };
         let small = ask(vec![file("a.rs", 1), file("src/last.rs", 1)]);
         assert_eq!(
-            fit(&small, "", MAX_BRIEF).unwrap(),
+            fit_all(&small).unwrap(),
             (brief(&small, "", &[]).unwrap(), vec![])
         );
         // The file the goal names stays, then the others in the order given.
@@ -680,10 +693,10 @@ mod tests {
             file("c.rs", 9),
             file("src/last.rs", 200),
         ]);
-        let (text, unseen) = fit(&large, "", MAX_BRIEF).unwrap();
+        let (text, unseen) = fit_all(&large).unwrap();
         assert_eq!(unseen, ["b.rs"]);
         assert!(text.len() <= MAX_BRIEF && text.contains("left out: [\"b.rs\"]"));
-        assert!(fit(&ask(vec![file("a.rs", 400)]), "", MAX_BRIEF).is_err());
+        assert!(fit_all(&ask(vec![file("a.rs", 400)])).is_err());
     }
 
     #[test]

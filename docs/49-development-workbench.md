@@ -555,6 +555,7 @@ formation improve --answers ollama:MODEL --reviews ollama:OTHER "GOAL"
 
 * Each name is the one `ollama list` shows, with its tag. `ollama` alone means the only model there is.
 * A model holds a limited amount of text. Formation leaves out whole files that do not fit and names them in the evidence.
+* It can write and change files, not delete them.
 * Small models are wrong more often. Your checks and the reviewer decide, as they do for any other model.
 * On [another computer](#run-on-another-computer), the Ollama there answers.
 

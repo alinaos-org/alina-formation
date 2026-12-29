@@ -28,6 +28,10 @@ CODER, OTHER, TWIN, CLOUD = "coder:7b", "other:3b", "coder:copy", "big:cloud"
 ME = {"client": "ollama", "model": CODER}
 
 
+def wanted(body):
+    return body["format"]["anyOf"][0]["properties"]["answer"]["enum"][0]
+
+
 class Ollama(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
@@ -54,8 +58,7 @@ class Ollama(BaseHTTPRequestHandler):
             s.asked.append(body)
             if s.hold.is_set():
                 s.free.wait(60)
-            text = body["messages"][0]["content"]
-            answer = s.answers[json.loads(text.split("REQUEST\n")[1])["ask"]]
+            answer = s.answers[wanted(body)]
             text = answer if isinstance(answer, str) else json.dumps(answer)
             for i in range(0, len(text), 40):
                 send({"model": body["model"], "message": {"role": "assistant", "content": text[i : i + 40]}, "done": False})
@@ -119,7 +122,9 @@ def test(home, s):
         text = body["messages"][0]["content"]
         assert size <= 32768 and len(text.encode()) / 3 + answer <= size, (size, answer, len(text))
         shape, decline = body["format"]["anyOf"]
-        kind = json.loads(text.split("REQUEST\n")[1])["ask"]
+        kind = wanted(body)
+        # A small model hands an example back, so there is none.
+        assert "SHAPE" not in text and f'"answer":"{kind}"' not in text, text
         assert shape["properties"]["answer"]["enum"] == [kind] and decline["properties"]["answer"]["enum"] == ["decline"]
         assert str(home) not in text
     files = s.asked[0]["format"]["anyOf"][0]["properties"]["paths"]["items"]["enum"]
