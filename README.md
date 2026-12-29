@@ -18,7 +18,7 @@ Formation is a desktop app and a command line for Linux. It improves software wi
 
 It is free software. Your library stays on your computer, and there is no Formation account and no telemetry. The models you choose receive the parts of your project that a request needs, and Formation shows you who will get them before you start.
 
-> **Developer preview.** Formats and options still change between versions. Version 0.1.0 is the first release, and [its notes](CHANGELOG.md) list the known limits.
+> **Developer preview.** Formats and options still change between versions. The [release notes](CHANGELOG.md) list the changes and the known limits.
 
 ## How it works
 
@@ -40,14 +40,14 @@ You need 64-bit x86 Linux and a Wayland session, which GNOME, KDE Plasma, Sway a
 **Ubuntu, Debian, Fedora and others** with glibc 2.35 or newer:
 
 ```sh
-curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/formation-0.1.0-x86_64-linux.tar.xz
-curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/SHA256SUMS
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.1/formation-0.1.1-x86_64-linux.tar.xz
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.1/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
-tar xf formation-0.1.0-x86_64-linux.tar.xz
-./formation-0.1.0-x86_64-linux/install.sh
+tar xf formation-0.1.1-x86_64-linux.tar.xz
+./formation-0.1.1-x86_64-linux/install.sh
 ```
 
-This installs for you alone in `~/.local` and names any library that is missing. **On Ubuntu 24.04 and later,** run `sudo ./formation-0.1.0-x86_64-linux/install.sh --system` instead. Ubuntu [allows the sandbox](docs/51-install.md#the-sandbox) only then, and Formation needs it to work on your own projects.
+This installs for you alone in `~/.local` and names any library that is missing. **On Ubuntu 24.04 and later,** run `sudo ./formation-0.1.1-x86_64-linux/install.sh --system` instead. Ubuntu [allows the sandbox](docs/51-install.md#the-sandbox) only then, and Formation needs it to work on your own projects.
 
 **With Nix:**
 
@@ -72,7 +72,7 @@ formation-desktop --demo
 
 1. **Connect a model.** `formation-claude connect` signs in Claude Code with your Claude subscription. Codex works too, and so do Anthropic and OpenAI API accounts under a monthly ceiling you set.
 2. **Open Formation** from your menu, or run `formation-desktop`.
-3. **Choose Improve a project,** pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects), for Rust, Go, Python, Node.js, and C and C++ with CMake.
+3. **Choose Improve a project,** pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects), for Rust, Go, Python, Node.js, and C and C++ with CMake. Another command of yours works too, and a Python or Node.js project needs no tests yet.
 4. **Say in plain words what should be better,** then **Start**.
 5. **Read the change.** [Ask for something different](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result), or put it on a branch and merge it yourself.
 

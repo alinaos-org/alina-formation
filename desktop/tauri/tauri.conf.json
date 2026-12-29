@@ -1,7 +1,7 @@
 {
   "productName": "Formation",
   "identifier": "dev.alina.formation",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "build": { "frontendDist": "../../ui/dist" },
   "app": {
     "withGlobalTauri": true,

@@ -5,7 +5,7 @@
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      version = "0.1.0";
+      version = "0.1.1";
       nativeLibraries = with pkgs; [ wayland libxkbcommon vulkan-loader libglvnd fontconfig freetype ];
       engine = pkgs.rustPlatform.buildRustPackage {
         pname = "formation-engine";

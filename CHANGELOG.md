@@ -2,11 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change a file format or an option, and its notes say so.
 
-## Not yet released
-
-* **Brings all finished results up to date at once,** with Ctrl P in the list of runs or `Bring everything up to date` in a private session. The list marks those that your project has moved on since. `formation refresh --all` no longer tries a result again that already failed on the same commit.
-
-## 0.1.1 · not yet published
+## 0.1.1 · 2026-12-29
 
 **Easier to start**
 
@@ -17,7 +13,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 **Finished results**
 
-* **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session.
+* **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session. The list marks those that your project has moved on since, and a result that already failed on the same commit is not tried again.
 
 ## 0.1.0 · 2026-12-28
 
