@@ -136,7 +136,7 @@ https://docs.mistral.ai/api/endpoint/chat,2026-12-16,docs/10-model-provider-inte
 https://docs.mistral.ai/api/endpoint/models,2026-12-16,docs/10-model-provider-integrations.md
 https://docs.mistral.ai/resources/release-notes,2026-12-16,docs/10-model-provider-integrations.md
 https://docs.ollama.com/api/authentication,2026-12-16,docs/10-model-provider-integrations.md | docs/research/inference.md
-https://docs.ollama.com/api/chat,2026-12-17,docs/10-model-provider-integrations.md
+https://docs.ollama.com/api/chat,2026-12-29,docs/10-model-provider-integrations.md | docs/adr/100-models-on-this-computer.md
 https://docs.ollama.com/api/tags,2026-12-17,docs/10-model-provider-integrations.md
 https://docs.ollama.com/faq,2026-12-17,docs/00-executive-summary.md | docs/10-model-provider-integrations.md | docs/22-research-references.md | docs/research/inference.md
 https://docs.openhands.dev/openhands/usage/agent-canvas/acp-agents,2026-12-16,docs/research/orchestration.md
@@ -396,6 +396,7 @@ https://github.com/nix-community/lanzaboote,2026-12-16,docs/23-formation-os.md
 https://github.com/ollama/ollama/blob/v0.40.22/LICENSE,2026-12-16,docs/research/inference.md
 https://github.com/ollama/ollama/blob/v0.40.22/api/types.go#L1088-L1096,2026-12-16,docs/10-model-provider-integrations.md
 https://github.com/ollama/ollama/blob/v0.40.22/api/types.go#L934-L950,2026-12-16,docs/10-model-provider-integrations.md
+https://github.com/ollama/ollama/blob/main/api/types.go,2026-12-29,docs/adr/100-models-on-this-computer.md
 https://github.com/ollama/ollama/blob/v0.40.22/server/routes.go#L2721-L2729,2026-12-16,docs/10-model-provider-integrations.md
 https://github.com/ollama/ollama/blob/v0.40.22/server/routes.go#L3155-L3218,2026-12-16,docs/research/inference.md
 https://github.com/ollama/ollama/blob/v0.40.22/server/sched.go,2026-12-16,docs/research/inference.md
