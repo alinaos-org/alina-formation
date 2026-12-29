@@ -6,19 +6,20 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
-## Four live nights and what they fixed · 2026-12-29
+## Five live nights and what they fixed · 2026-12-29
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
 
-* **Formation worked through four queues with real models,** and a script merged the results afterwards as an owner would. 18 of 21 pieces were merged. [Results](docs/49-development-workbench.md#nights-and-the-mornings-after-live)
+* **Formation worked through five queues with real models,** and a script merged the results afterwards as an owner would. 25 of 29 pieces were merged. [Results](docs/49-development-workbench.md#nights-and-the-mornings-after-live)
 * **Attempts and shifts know what came before them,** what a model writes is formatted with the owner's own check, and tests in the wrong file are asked for again. [ADR 101](docs/adr/101-less-good-work-lost.md)
 * **`CARGO_HOME`, `RUSTUP_HOME`, `GOPATH` and `GOMODCACHE`** now reach the worker from the command, the window, a private session, the timer and another computer.
-* **Four faults that Formation found in itself** are fixed. ALINA corrected one of the changes.
+* **Eleven faults that Formation found in itself** are fixed. ALINA corrected three of the changes and wrote the fix for a twelfth.
+* **Evidence that is too large together** no longer ends a run. What fits is kept.
 
 | Live usage, Claude subscription | Requests | Input tokens | Output tokens |
 |---|---:|---:|---:|
-| Claude Sonnet 5.6, evidence, tests and changes | 107 | 4,917,163 | 269,821 |
-| Claude Haiku 5.5, reviews | 23 | 305,897 | 55,133 |
+| Claude Sonnet 5.6, evidence, tests and changes | 139 | 7,600,559 | 402,388 |
+| Claude Haiku 5.5, reviews | 30 | 504,536 | 66,074 |
 
 An earlier start of the first queue also finished. Its results and token counts were lost to a fault in the script. API spending: none.
 

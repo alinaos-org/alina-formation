@@ -18,7 +18,7 @@ use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     fs::{self, File},
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
@@ -1279,24 +1279,30 @@ pub(super) fn plain(text: &str, limit: usize) -> bool {
 }
 
 /// The evidence for the named files, each read and counted once, in the
-/// order first named.
+/// order first named, and how many were left out. Whoever chose them saw no
+/// sizes, so one that does not fit is left out and the others are kept.
 pub(super) fn gather(
     paths: Vec<String>,
     mut read: impl FnMut(String) -> Result<Excerpt>,
-) -> Result<Vec<Excerpt>> {
+) -> Result<(Vec<Excerpt>, usize)> {
     let (mut evidence, mut total) = (Vec::<Excerpt>::new(), 0);
+    let mut large = BTreeSet::new();
     for path in paths {
-        if evidence.iter().any(|e| e.path == path) {
+        if large.contains(&path) || evidence.iter().any(|e| e.path == path) {
             continue;
         }
         let excerpt = read(path)?;
-        total += excerpt.text.len();
-        if total > MAX_EVIDENCE_BYTES {
-            return Err("That evidence is larger than 512 KiB in total.".into());
+        if total + excerpt.text.len() > MAX_EVIDENCE_BYTES {
+            large.insert(excerpt.path);
+            continue;
         }
+        total += excerpt.text.len();
         evidence.push(excerpt);
     }
-    Ok(evidence)
+    if evidence.is_empty() && !large.is_empty() {
+        return Err("That evidence is larger than 512 KiB in total.".into());
+    }
+    Ok((evidence, large.len()))
 }
 
 /// Accept one reply to the waiting request. An error leaves the stored run
@@ -1327,7 +1333,7 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             if paths.len() > MAX_EVIDENCE_FILES {
                 return Err("Choose at most 24 files as evidence.".into());
             }
-            let evidence = gather(paths, |path| {
+            let (evidence, large) = gather(paths, |path| {
                 let View::Source {
                     path, text, sha256, ..
                 } = space::read(db, &run.space, path)?
@@ -1337,10 +1343,16 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 Ok(Excerpt { path, text, sha256 })
             })?;
             let checks = granted(db, run)?;
-            let note = format!(
+            let mut note = format!(
                 "Read {} as evidence.",
                 count(evidence.len(), "file", "files")
             );
+            if large > 0 {
+                note.push_str(&format!(
+                    " Left out {} that did not fit in 512 KiB.",
+                    count(large, "file", "files")
+                ));
+            }
             run.memo.evidence = evidence.clone();
             run.memo.ask = Some(if run.policy.shift.is_some() {
                 let (seen, digest) = parts::standing(db, run, run.memo.portions.len())?;

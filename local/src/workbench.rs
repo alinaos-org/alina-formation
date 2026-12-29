@@ -13,11 +13,19 @@ mod background;
 #[cfg(test)]
 mod battery_tests;
 mod beside;
+#[cfg(test)]
+mod bisect_in_use_tests;
 mod choose;
+#[cfg(test)]
+mod choose_refusal_tests;
 mod consult;
 mod cycle;
+#[cfg(test)]
+mod fit_name_tests;
 mod gitbox;
 mod health;
+#[cfg(test)]
+mod nested_git_tests;
 #[cfg(test)]
 mod nested_lock_tests;
 mod notice;
@@ -49,6 +57,8 @@ mod tidy;
 #[cfg(test)]
 mod unshown_tests;
 mod weave;
+#[cfg(test)]
+mod weave_slide_tests;
 
 use crate::{Result, Store, bench::*, budget, develop, meter};
 use gitbox::{Call, SOURCE};

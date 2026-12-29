@@ -490,7 +490,7 @@ Both trials left one question open. A shift was all or nothing, so an owner who 
 
 ### Nights and the mornings after, live
 
-In the night from 2026-12-28 to 2026-12-29 the same models worked through four queues with nobody watching. Then a script did what an owner would do in the morning with the `formation` command: put one result on a branch, merge it and bring the others up to date, until none was left. The [record](benchmarks/2026-12-28/live-nights.json) has every run, journal, opinion, patch and token count.
+In the night from 2026-12-28 to 2026-12-29 the same models worked through five queues with nobody watching. Then a script did what an owner would do in the morning with the `formation` command: put one result on a branch, merge it and bring the others up to date, until none was left. The [record](benchmarks/2026-12-28/live-nights.json) has every run, journal, opinion, patch and token count.
 
 | Night | Projects | Merged | Requests | Night and morning |
 |---|---|---:|---:|---:|
@@ -498,12 +498,15 @@ In the night from 2026-12-28 to 2026-12-29 the same models worked through four q
 | 2 | go-humanize, roxmltree | 7 of 7 | 42 | 14 and 4 minutes |
 | 3 | Formation's own worker | 2 of 4 | 24 | 36 and 3 minutes |
 | 4 | Formation's own worker, the two pieces that night 3 lost | 2 of 2 | 8 | 11 and 3 minutes |
+| 5 | Formation's own worker, in parts no run had read | 7 of 8 | 39 | 62 and 21 minutes |
 
 After nights 1 and 2 the projects' own tests passed on the merged code, and the new tests failed on the old code. One result met a conflict and was done again by a model. The others that waited followed without asking one.
 
 **The nights were most useful for what went wrong.** Two shifts found the same fault. A third attempt repeated the fault of the first. Good tests were lost over their formatting, and some were put in the very file that had to change. [ADR 101](adr/101-less-good-work-lost.md) has what changed. The projects and goals differ from night to night, so the numbers do not measure how much each fix helped. In night 4 the new formatting step was needed once. Asking again for tests was not needed, so only [a check with recorded replies](../scripts/check_tidy.py) has shown it.
 
-Formation's own source now holds what nights 3 and 4 made:
+**Night 5 lost a piece to a refusal that helped nobody.** The model chose good files that together were larger than 512 KiB. It had been shown no sizes, so asked again it chose the same ones, and the run ended. The same had happened twice in [earlier trials on other projects](benchmarks/2026-12-28/live-real-projects.json). Formation now keeps the files that fit, in the order they were named, and the journal says how many it left out.
+
+Formation's own source now holds what nights 3 to 5 made:
 
 | Fault | What an owner would have seen |
 |---|---|
@@ -511,8 +514,15 @@ Formation's own source now holds what nights 3 and 4 made:
 | Failed Rust tests in quiet output | They could not be left out of a check |
 | A crate in a Rust workspace whose lock file is at the top | Wrong checks were suggested |
 | The timer turned on when the computer had been awake for hours | The health report said at once that it had not run for hours |
+| Two improvements that change neighbouring, repeated lines | A deletion could move past another change of its own side, and the wrong line went |
+| A `.git` that a build left in a folder below the top of a private copy | It outlived the clean-up, and a later tool could find it |
+| Undoing a delivery while a `git bisect` had started from its branch | The branch was removed from under the bisect |
+| One Ollama model that refuses | None of the other installed ones was tried |
+| A goal that names `schema.rs` | `a.rs` counted as named too, and could take its place in a full request |
+| A run that another computer had already shown, then a refused connection | The run was taken to have never left |
+| A run sent again to a computer that still had to remove its last copy | That removal was forgotten, or removed the new one |
 
-ALINA changed one of the four. The third fix used the lock file of any crate above, and Cargo does that only inside a workspace. The model had followed its goal exactly, the goal was incomplete, and neither the checks nor the reviewer noticed. **A verified change meets its goal. Whether the goal is right is still for you to read.**
+ALINA changed three of the eleven. The third fix used the lock file of any crate above, and Cargo does that only inside a workspace. The model had followed its goal exactly, the goal was incomplete, and neither the checks nor the reviewer noticed. The fix for names in a goal missed names after a tab and in languages without spaces. The last fix would have left a mark on a computer that was never reached, and removing that computer would then have asked about copies it never had. One test passed with or without its change, which the reviewer did say. The piece that night 5 lost named a real fault as well: a check that was no longer allowed was silently left out of the final result. ALINA fixed that one. **A verified change meets its goal. Whether the goal is right is still for you to read.**
 
 ### Formation on its own code, live
 
