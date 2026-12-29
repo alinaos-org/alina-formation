@@ -4,6 +4,10 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## 0.1.1 · 2026-12-29
 
+**Runs without an account**
+
+* **Takes a model on your own computer.** Name `ollama` to have a model you installed in Ollama write or review a change. It needs no account, costs nothing and sends no project text away. It also works on [another computer](docs/49-development-workbench.md#run-on-another-computer) without a sign-in there.
+
 **Easier to start**
 
 * **Ubuntu 24.04 and later.** The installer and `formation setup` name the one command that allows the sandbox, and it replaces the copy in your home folder. In 0.1.0 that copy stayed in the way.
@@ -11,10 +15,22 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Your own test command.** Any project can use one, such as `make test`, in the same sandbox. Give it in the window or with `formation checks --command "make test"`.
 * **Rust without rustfmt or Clippy.** The tests alone are enough to start.
 * **Better guesses.** pytest is recognised in any folder of tests. A C or C++ project is no longer given a Python check for tests that need its built program.
+* **Suggests the right checks for a crate inside a Rust workspace.** It uses the workspace's lock file.
+* **Finds packages where you keep them.** With `CARGO_HOME`, `RUSTUP_HOME` or `GOPATH` set to a folder of your own, Formation said packages were not on this computer. The command, the window, private sessions, the background timer and work on another computer now pass those settings on.
+
+**Fewer lost runs**
+
+* **A new attempt sees what the last one did.** It gets that change as a patch and every earlier rejection, so it no longer brings back a fault that a reviewer already named.
+* **Good work is no longer thrown away over its formatting.** Where you allowed a formatting check, such as `cargo fmt --check`, the same tool now formats the files a model wrote, in the same sandbox, and no others. It also knows `ruff format`, `black` and `prettier`.
+* **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
+* **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
+* **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
 **Finished results**
 
 * **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session. The list marks those that your project has moved on since, and a result that already failed on the same commit is not tried again.
+* **"Ask for changes to result two. Keep it short."** A full stop between the two is now understood, as a comma was.
+* **The health report no longer says the timer is late** right after you turned it on.
 
 ## 0.1.0 · 2026-12-28
 

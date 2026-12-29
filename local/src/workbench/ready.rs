@@ -1,7 +1,8 @@
 //! What this computer and profile still need before a run can go from a goal
-//! to a verified change. It reads folders and the ledger. It starts no client,
-//! contacts nobody and never opens a credential file.
-use super::{gitbox::Call, runner};
+//! to a verified change. It reads folders and the ledger, and asks Ollama on
+//! this computer which models it has. It starts no client, contacts nobody
+//! else and never opens a credential file.
+use super::{gitbox::Call, own, runner};
 use crate::{Result, Store, bench::*, meter};
 use rusqlite::Connection;
 use std::{fs, os::unix::fs::MetadataExt, path::Path};
@@ -69,7 +70,7 @@ pub(super) fn connected(root: &Path, client: Client) -> bool {
         Client::Claude => claude(root).done,
         Client::Codex => on_path("codex") && root.join("codex/auth.json").is_file(),
         Client::Gemini => on_path("agy") && root.join("antigravity/.gemini").is_dir(),
-        Client::AnthropicApi | Client::OpenaiApi | Client::Auto => false,
+        Client::AnthropicApi | Client::OpenaiApi | Client::Ollama | Client::Auto => false,
     }
 }
 
@@ -112,7 +113,8 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
         if accounts.iter().any(|a| a.enabled && a.blocked.is_empty()));
     let codex = connected(&root, Client::Codex);
     let claude = claude(&root);
-    let answers = claude.done || codex || api;
+    let own = own::models();
+    let answers = claude.done || codex || api || own.is_ok();
     let mut needs = vec![
         item(
             "computer",
@@ -165,7 +167,7 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
             if answers {
                 "Formation has a model to ask once you say so."
             } else {
-                "Connect a subscription client, or turn on an API account."
+                "Connect a subscription client, turn on an API account, or start Ollama with a model."
             },
             if answers {
                 ""
@@ -202,6 +204,17 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
             "An API account is on, under the monthly ceiling you set."
         } else {
             "No API account is on. Each request to one costs money."
+        },
+        "",
+    ));
+    needs.push(item(
+        "ollama",
+        "A model on this computer",
+        own.is_ok(),
+        &match own {
+            Ok(models) if models.len() == 1 => format!("Ollama has {}.", models[0]),
+            Ok(models) => format!("Ollama has {} models.", models.len()),
+            Err(_) => "Ollama has no model to offer here. It is optional.".into(),
         },
         "",
     ));

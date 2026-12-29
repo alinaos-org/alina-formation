@@ -25,6 +25,7 @@ Formation does not include a model. It asks one you already have, and only after
 | Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](reference.md#set-subscription-limits) |
 | Codex | Run `formation-codex login` and sign in | The same |
 | Anthropic or OpenAI API | Open **API accounts** on the **Runs** page, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
+| Ollama, on this computer | Start it with `OLLAMA_NO_CLOUD=1` and a model in it. [Use a model on this computer](49-development-workbench.md#use-a-model-on-this-computer) | Nothing, and no project text leaves the computer. Small models fail more often |
 
 One route is enough. Two different models are better, because the reviewer must not be the model that wrote the change.
 
@@ -119,6 +120,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Repeat a shift every night | `formation shift --alone --every day`, then `formation queue background on` |
 | See whether it can be left alone | `formation health` |
 | Choose who answers and reviews | `--answers claude:MODEL --reviews codex` |
+| Use a model on this computer | `--answers ollama:MODEL --reviews ollama:OTHER` |
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
 | Read or change checks | `formation checks`, `formation checks --suggest`, or your own with `formation checks --command "make test"` |

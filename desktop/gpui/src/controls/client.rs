@@ -51,6 +51,7 @@ impl Client {
             .envs(
                 ["HOME", "XDG_DATA_HOME", "PATH", "SSH_AUTH_SOCK"]
                     .into_iter()
+                    .chain(crate::bench::TOOL_FOLDERS)
                     .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
             )
             .current_dir("/")

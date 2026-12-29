@@ -101,13 +101,15 @@ class Vm:
             answer = heard()
             assert "not found" not in answer, answer
 
+    def line(self, user="owner"):
+        return [
+            SSH, "-F", "none", "-i", self.admin, "-p", str(self.port), "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
+            "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "LogLevel=ERROR", f"{user}@127.0.0.1",
+        ]  # fmt: skip
+
     def ssh(self, command, user="owner", check=True, **more):
-        run = subprocess.run(
-            [SSH, "-F", "none", "-i", self.admin, "-p", str(self.port), "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
-             "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-             "-o", "LogLevel=ERROR", f"{user}@127.0.0.1", command],
-            capture_output=True, text=True, timeout=120, check=False, **more,
-        )  # fmt: skip
+        run = subprocess.run([*self.line(user), command], capture_output=True, text=True, timeout=120, check=False, **more)
         assert not check or run.returncode == 0, (command, run.stdout, run.stderr)
         return run if not check else run.stdout
 

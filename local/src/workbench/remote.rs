@@ -1043,7 +1043,7 @@ pub(super) fn fits(policy: &Policy, advisor: &Advisor) -> Result<()> {
         .iter()
         .any(|a| a.client.metered().is_some())
     {
-        return Err("A run on another computer uses a subscription signed in there. API accounts answer only on this computer.".into());
+        return Err("A run on another computer uses a subscription signed in there or a model there. API accounts answer only on this computer.".into());
     }
     Ok(())
 }

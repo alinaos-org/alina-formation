@@ -90,6 +90,35 @@ fn literal(name: &str) -> String {
     out
 }
 
+/// The names in libtest's closing list: `failures:`, names indented by four
+/// spaces, a blank line, then the failed result. Other indented text that a
+/// test printed does not have all of these around it.
+fn closing_list(output: &str) -> Vec<&str> {
+    let lines: Vec<&str> = output.lines().collect();
+    let mut names = vec![];
+    for (end, pair) in lines.windows(2).enumerate() {
+        if !pair[0].is_empty() || !pair[1].starts_with("test result: FAILED.") {
+            continue;
+        }
+        let before = &lines[..end];
+        if let Some(head) = before.iter().rposition(|l| !l.starts_with("    "))
+            && before[head] == "failures:"
+        {
+            names.extend(before[head + 1..].iter().copied());
+        }
+    }
+    names
+}
+
+/// Add a name once, if it can be one.
+fn keep(names: &mut Vec<String>, name: &str) {
+    let name = name.trim();
+    let good = !name.is_empty() && name.len() <= 400 && !name.chars().any(char::is_control);
+    if good && !names.iter().any(|n| n == name) {
+        names.push(name.to_owned());
+    }
+}
+
 /// The tests a tool reports as failed, in its own names for them.
 pub(super) fn failed(tool: Tool, output: &str) -> Vec<String> {
     let mut names: Vec<String> = vec![];
@@ -115,12 +144,13 @@ pub(super) fn failed(tool: Tool, output: &str) -> Vec<String> {
                 .and_then(|l| l.split(' ').next()),
             Tool::CTest => ctest_name(line),
         };
-        let Some(name) = name.map(str::trim) else {
-            continue;
-        };
-        let good = !name.is_empty() && name.len() <= 400 && !name.chars().any(char::is_control);
-        if good && !names.iter().any(|n| n == name) {
-            names.push(name.to_owned());
+        if let Some(name) = name {
+            keep(&mut names, name);
+        }
+    }
+    if tool == Tool::Cargo {
+        for name in closing_list(output) {
+            keep(&mut names, name);
         }
     }
     names

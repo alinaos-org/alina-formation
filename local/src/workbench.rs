@@ -4,6 +4,8 @@
 //! to private copies under Formation's own data directory.
 mod aside;
 #[cfg(test)]
+mod aside_list_tests;
+#[cfg(test)]
 mod aside_mode_tests;
 #[cfg(test)]
 mod aside_pytest_tests;
@@ -16,10 +18,13 @@ mod consult;
 mod cycle;
 mod gitbox;
 mod health;
+#[cfg(test)]
+mod nested_lock_tests;
 mod notice;
 mod outside;
 #[cfg(test)]
 mod oversize_tests;
+mod own;
 mod parts;
 mod queue;
 mod ready;
@@ -40,6 +45,7 @@ mod spoken;
 mod steady;
 mod suggest;
 mod system;
+mod tidy;
 #[cfg(test)]
 mod unshown_tests;
 mod weave;
@@ -1386,7 +1392,9 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::EndRepeat { repeat } => repeat::end(&db, repeat),
         Action::SetBackground { on } => {
             background::set(on)?;
-            if !on {
+            if on {
+                health::began();
+            } else {
                 health::forget();
             }
             queue::list(&db)
