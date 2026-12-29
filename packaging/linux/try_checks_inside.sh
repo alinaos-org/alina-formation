@@ -19,4 +19,4 @@ systemd-run --user --scope --quiet -p MemoryMax=1G -p MemorySwapMax=0 -p TasksMa
 tar xf /download.tar.xz
 ./formation-*-x86_64-linux/install.sh | tee install.log
 grep -q '^Installed' install.log
-python3 /check.py --need "Python,Python failure,Rust,Rust crates,Node.js,Go,pytest"
+python3 /check.py --need "Python,Python failure,Rust,Rust crates,Node.js,Go,pytest,Python without tests,Node.js without tests,Own command"

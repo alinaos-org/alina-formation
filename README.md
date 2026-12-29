@@ -47,7 +47,7 @@ tar xf formation-0.1.0-x86_64-linux.tar.xz
 ./formation-0.1.0-x86_64-linux/install.sh
 ```
 
-This installs for you alone in `~/.local` and names any library that is missing. Ubuntu 24.04 and later need [the system-wide install](docs/51-install.md#the-sandbox) to work on your own projects and to connect Claude Code or Codex.
+This installs for you alone in `~/.local` and names any library that is missing. **On Ubuntu 24.04 and later,** run `sudo ./formation-0.1.0-x86_64-linux/install.sh --system` instead. Ubuntu [allows the sandbox](docs/51-install.md#the-sandbox) only then, and Formation needs it to work on your own projects.
 
 **With Nix:**
 

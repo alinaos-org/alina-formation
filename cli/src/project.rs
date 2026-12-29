@@ -171,7 +171,10 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
     let computer = computer.ok_or(Fail::new(UNEXPECTED))?;
     term.mark(if computer.done { "✓" } else { "✗" }, &computer.detail);
     if !computer.done {
-        term.next("Without a desktop session, try", "loginctl enable-linger");
+        if !computer.command.is_empty() {
+            term.next("Settle it once with", &computer.command);
+            term.next("Then go on with", "formation setup");
+        }
         return Err(Fail::new("Checks cannot run here yet, so no run could."));
     }
 
@@ -237,7 +240,7 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
                 term.mark("✓", &spelled(check));
             }
         }
-        None => offer(ctx, project, revision, false)?,
+        None => offer(ctx, project, revision, false, "")?,
     }
 
     let (say, found, next) = needs()?;
@@ -580,8 +583,12 @@ pub fn checks(ctx: &Ctx) -> Res<u8> {
         proposed(term, p.project, revision, answer)?;
         return Ok(0);
     }
-    if ctx.line.has("suggest") || ctx.line.has("packages") {
-        offer(ctx, p.project, revision, ctx.line.has("packages"))?;
+    let command = ctx.line.get("command").unwrap_or_default();
+    if ctx.line.get("command").is_some_and(|c| c.trim().is_empty()) {
+        return Err(Fail::new("Give the command that tests the project."));
+    }
+    if ctx.line.has("suggest") || ctx.line.has("packages") || !command.is_empty() {
+        offer(ctx, p.project, revision, ctx.line.has("packages"), command)?;
         return Ok(0);
     }
     if term.json {
@@ -624,7 +631,7 @@ pub fn progress(term: &Term, event: &wb::Event) {
 }
 
 /// Let Formation propose checks, with outside packages if the owner agrees.
-fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool) -> Res<()> {
+fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool, command: &str) -> Res<()> {
     let term = &ctx.term;
     let suggest = |prepare| {
         term.live(if prepare {
@@ -632,7 +639,11 @@ fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool) -> Res<()> {
         } else {
             "Reading the project's build files"
         });
-        worker::ask(Action::Suggest { project, prepare })
+        worker::ask(Action::Suggest {
+            project,
+            prepare,
+            command: command.into(),
+        })
     };
     let mut answer = suggest(packages)?;
     if let View::Suggested {

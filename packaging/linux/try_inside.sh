@@ -26,7 +26,7 @@ cd
 tar xf /download.tar.xz
 ./formation-*-x86_64-linux/install.sh | tee install.log
 grep -q '^Installed' install.log
-if grep -E 'needs|does not let' install.log; then exit 1; fi
+if grep -E 'needs|does not let|One more step' install.log; then exit 1; fi
 formation-desktop --version
 formation --version
 formation --help | head -5
