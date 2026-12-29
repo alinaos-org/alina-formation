@@ -5,6 +5,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 ## Not yet released
 
 * **Brings all finished results up to date at once,** with Ctrl P in the list of runs or `Bring everything up to date` in a private session. The list marks those that your project has moved on since. `formation refresh --all` no longer tries a result again that already failed on the same commit.
+* **Finds packages where you keep them.** With `CARGO_HOME`, `RUSTUP_HOME` or `GOPATH` set to a folder of your own, Formation said packages were not on this computer. The command, the window, private sessions, the background timer and work on another computer now pass those settings on.
 
 ## 0.1.0 · 2026-12-28
 

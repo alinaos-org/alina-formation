@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const VERSION: u8 = 1;
+/// Where the owner's language tools keep themselves and what they downloaded.
+/// Whoever starts a worker passes these on, or packages would seem missing.
+pub const TOOL_FOLDERS: [&str; 4] = ["CARGO_HOME", "RUSTUP_HOME", "GOPATH", "GOMODCACHE"];
 pub const RUNNER_SCHEMA: &str = "formation.runner/1";
 pub const CRITERIA_SCHEMA: &str = "formation.criteria/1";
 pub const SCRIPT_SCHEMA: &str = "formation.script/1";

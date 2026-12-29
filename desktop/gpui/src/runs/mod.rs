@@ -100,6 +100,7 @@ fn request(action: wb::Action, then: Then) -> io::Result<Job> {
                 "FORMATION_SYNTHETIC_SERVICES",
             ]
             .into_iter()
+            .chain(wb::TOOL_FOLDERS)
             .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")
