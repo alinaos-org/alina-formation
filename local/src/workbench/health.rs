@@ -213,6 +213,15 @@ fn copy(db: &Connection, root: &Path) -> Result<()> {
     saved
 }
 
+/// The timer was turned on just now, so it can only be late from here on.
+pub(super) fn began() {
+    if let Ok(root) = Store::private_root() {
+        let mut kept = read(&root);
+        kept.awake = awake();
+        let _ = write(&root, &kept);
+    }
+}
+
 /// The timer is off, so nothing keeps the copy fresh any more.
 pub(super) fn forget() {
     if let Ok(root) = Store::private_root() {

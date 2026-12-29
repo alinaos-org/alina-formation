@@ -18,6 +18,8 @@ mod consult;
 mod cycle;
 mod gitbox;
 mod health;
+#[cfg(test)]
+mod nested_lock_tests;
 mod notice;
 mod outside;
 #[cfg(test)]
@@ -1385,7 +1387,9 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::EndRepeat { repeat } => repeat::end(&db, repeat),
         Action::SetBackground { on } => {
             background::set(on)?;
-            if !on {
+            if on {
+                health::began();
+            } else {
                 health::forget();
             }
             queue::list(&db)

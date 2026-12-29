@@ -27,12 +27,12 @@ const COMMON: &[&str] = &[
 const SITES: usize = 6;
 
 /// One kind of project Formation knows fixed checks for.
-struct Kind {
+pub(super) struct Kind {
     /// What the owner hears it called.
-    name: &'static str,
+    pub(super) name: &'static str,
     programs: &'static [&'static str],
     env: &'static [(&'static str, &'static str)],
-    checks: &'static [(&'static str, &'static [&'static str], Cache, u32)],
+    pub(super) checks: &'static [(&'static str, &'static [&'static str], Cache, u32)],
 }
 
 const RUST: Kind = Kind {
@@ -226,7 +226,7 @@ const CMAKE: Kind = Kind {
 
 /// What a site needs from outside the repository.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Need {
+pub(super) enum Need {
     Nothing,
     Crates,
     /// Versions to choose first, because the project commits no lock file.
@@ -238,12 +238,57 @@ enum Need {
 }
 
 /// One folder of the project that has checks of one kind.
-struct Site {
-    folder: String,
-    kind: &'static Kind,
-    need: Need,
+pub(super) struct Site {
+    pub(super) folder: String,
+    pub(super) kind: &'static Kind,
+    pub(super) need: Need,
+    /// The folder whose Cargo.lock a Rust site builds with.
+    lock: String,
     /// A version file that the project's build writes and its commit lacks.
     version: Option<String>,
+}
+
+fn under(folder: &str, name: &str) -> String {
+    if folder.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{folder}/{name}")
+    }
+}
+
+/// The folder whose Cargo.lock a crate builds with: its own, or that of the
+/// workspace it belongs to. A crate below another one that is in no workspace
+/// builds alone.
+fn lock_folder<'a>(
+    files: &[&str],
+    read: &dyn Fn(&str) -> Option<String>,
+    folder: &'a str,
+) -> &'a str {
+    let workspace = |at: &str| {
+        let text = read(&under(at, "Cargo.toml"))?;
+        let from = text
+            .lines()
+            .position(|l| l.trim_start().starts_with("[workspace"))?;
+        Some(text.lines().skip(from).collect::<Vec<_>>().join("\n"))
+    };
+    if files.contains(&under(folder, "Cargo.lock").as_str()) || workspace(folder).is_some() {
+        return folder;
+    }
+    let mut at = folder;
+    while !at.is_empty() {
+        at = at.rsplit_once('/').map_or("", |(above, _)| above);
+        let Some(text) = workspace(at) else { continue };
+        let left_out = text.split_once("exclude").is_some_and(|(_, rest)| {
+            let list = rest.split(']').next().unwrap_or(rest);
+            within(at, folder).is_some_and(|name| {
+                list.split(['"', '\''])
+                    .any(|e| !e.is_empty() && Path::new(name).starts_with(e))
+            })
+        });
+        let locked = files.contains(&under(at, "Cargo.lock").as_str());
+        return if locked && !left_out { at } else { folder };
+    }
+    folder
 }
 
 fn within<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
@@ -357,27 +402,26 @@ fn folders(files: &[&str]) -> Vec<String> {
 }
 
 /// What the commit holds decides the sites. `read` returns one small file.
-fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, Vec<String>) {
+pub(super) fn sites(
+    files: &[&str],
+    read: &dyn Fn(&str) -> Option<String>,
+) -> (Vec<Site>, Vec<String>) {
     let (mut found, mut notes): (Vec<Site>, Vec<String>) = (vec![], vec![]);
     for folder in folders(files) {
-        let at = |name: &str| {
-            if folder.is_empty() {
-                name.to_owned()
-            } else {
-                format!("{folder}/{name}")
-            }
-        };
+        let at = |name: &str| under(&folder, name);
         let has = |name: &str| files.contains(&at(name).as_str());
+        let lock = lock_folder(files, read, &folder);
         let mut add = |kind, need| {
             found.push(Site {
                 folder: folder.clone(),
                 kind,
                 need,
+                lock: lock.to_owned(),
                 version: None,
             });
         };
         if has("Cargo.toml") {
-            match read(&at("Cargo.lock")) {
+            match read(&under(lock, "Cargo.lock")) {
                 None => add(&RUST_OPEN, Need::Unlocked),
                 Some(lock) => add(
                     &RUST,
@@ -792,10 +836,12 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool) -> Result<Vi
                 continue;
             };
             let gained = if name == "Rust" {
-                let folders: Vec<&str> = all.iter().map(|s| s.folder.as_str()).collect();
+                let mut folders: Vec<&str> = all.iter().map(|s| s.lock.as_str()).collect();
+                folders.sort_unstable();
+                folders.dedup();
                 stage.crates(&folders, needs, at).map(|(gained, missing)| {
                     for folder in missing {
-                        held.retain(|s| s.kind.name != name || s.folder != folder);
+                        held.retain(|s| s.kind.name != name || s.lock != folder);
                         notes.push(format!(
                             "The Rust project{} uses crates that are not on this computer, or its Cargo.lock is out of date. Run cargo fetch there once, then read the build files again.",
                             if folder.is_empty() { String::new() } else { format!(" in {folder}") }
