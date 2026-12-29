@@ -179,7 +179,7 @@ fn shape(ask: &Ask) -> Value {
         })),
         Ask::Change { evidence, .. } => object(json!({
             "answer": word("change"),
-            "summary": text(),
+            "summary": {"type": "string", "maxLength": 200},
             "edits": edits(evidence, 1, 8),
         })),
         Ask::Review { .. } => object(json!({
