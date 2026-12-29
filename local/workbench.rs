@@ -1547,6 +1547,19 @@ impl Ask {
             Self::Part { .. } => "part",
         }
     }
+    /// What the change is for. A part's own run has its goal.
+    pub fn goal(&self) -> &str {
+        match self {
+            Self::Evidence { goal, .. }
+            | Self::Criteria { goal, .. }
+            | Self::Change { goal, .. }
+            | Self::Review { goal, .. }
+            | Self::Split { goal, .. }
+            | Self::Survey { goal, .. }
+            | Self::Approve { goal, .. } => goal,
+            Self::Part { .. } => "",
+        }
+    }
     /// The project files it shows, where it shows any.
     pub fn evidence(&mut self) -> Option<&mut Vec<Excerpt>> {
         match self {

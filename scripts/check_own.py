@@ -29,7 +29,7 @@ ME = {"client": "ollama", "model": CODER}
 
 
 def wanted(body):
-    return body["format"]["anyOf"][0]["properties"]["answer"]["enum"][0]
+    return body["format"]["properties"]["answer"]["enum"][0]
 
 
 class Ollama(BaseHTTPRequestHandler):
@@ -121,13 +121,12 @@ def test(home, s):
         size, answer = body["options"]["num_ctx"], body["options"]["num_predict"]
         text = body["messages"][0]["content"]
         assert size <= 32768 and len(text.encode()) / 3 + answer <= size, (size, answer, len(text))
-        shape, decline = body["format"]["anyOf"]
         kind = wanted(body)
         # A small model hands an example back, so there is none.
         assert "SHAPE" not in text and f'"answer":"{kind}"' not in text, text
-        assert shape["properties"]["answer"]["enum"] == [kind] and decline["properties"]["answer"]["enum"] == ["decline"]
+        assert text.endswith(f"GOAL\n{GOAL}\n"), text
         assert str(home) not in text
-    files = s.asked[0]["format"]["anyOf"][0]["properties"]["paths"]["items"]["enum"]
+    files = s.asked[0]["format"]["properties"]["paths"]["items"]["enum"]
     assert files == ["src/calc.py", "src/large.py", "tests/test_calc.py"], files
 
     # ---- A file the model cannot hold is left out whole, and that is said.

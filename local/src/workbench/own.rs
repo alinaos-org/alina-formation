@@ -98,12 +98,13 @@ fn plain(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
         files.push_str(&format!("FILE {}\n{}\nEND OF FILE\n", file.path, file.text));
     }
     Ok(format!(
-        "{RULES}DATA\n{}\n{files}{}{}{}{edits}",
+        "{RULES}DATA\n{}\n{files}{}{}{}{edits}GOAL\n{}\n",
         serde_json::to_string_pretty(&rest)?,
         consult::missing(unseen)?,
         consult::again(last),
         task.replace("An edit is one of the shapes under EDITS. ", "")
             .replace("`evidence`", "FILES"),
+        ask.goal(),
     ))
 }
 
@@ -141,7 +142,8 @@ fn one_of<'a>(names: impl Iterator<Item = &'a str>) -> Value {
 }
 
 /// The shape of a reply to this request. It says how an answer is written,
-/// never what is right. The run checks both again.
+/// never what is right. The run checks both again. There is no way to decline,
+/// because small models take it for work they could do.
 fn shape(ask: &Ask) -> Value {
     let text = || json!({"type": "string"});
     let word = |word: &str| json!({"type": "string", "enum": [word]});
@@ -153,7 +155,7 @@ fn shape(ask: &Ask) -> Value {
             object(json!({"edit": word("write"), "path": text(), "text": text()})),
         ]})
     };
-    let answer = match ask {
+    match ask {
         Ask::Evidence { files, .. } => object(json!({
             "answer": word("evidence"),
             "paths": list(one_of(files.iter().map(String::as_str)), 1, 12),
@@ -193,9 +195,7 @@ fn shape(ask: &Ask) -> Value {
         })),
         // The owner answers these, and `fit` refuses them.
         Ask::Approve { .. } | Ask::Part { .. } => json!({}),
-    };
-    let decline = object(json!({"answer": word("decline"), "reason": text()}));
-    json!({"anyOf": [answer, decline]})
+    }
 }
 
 /// One whole reply. `exchange.sent` says whether the model was asked at all.
@@ -338,13 +338,9 @@ mod tests {
         };
         assert!(plain(&owner, "", &[]).is_err());
         let shape = shape(&ask);
-        let answer = &shape["anyOf"][0]["properties"];
+        let answer = &shape["properties"];
         assert_eq!(answer["answer"]["enum"], json!(["evidence"]));
         assert_eq!(answer["paths"]["items"]["enum"], json!(["calc.py"]));
-        assert_eq!(
-            shape["anyOf"][1]["properties"]["answer"]["enum"],
-            json!(["decline"])
-        );
         let many: Vec<String> = (0..=LISTED).map(|i| i.to_string()).collect();
         assert_eq!(
             one_of(many.iter().map(String::as_str)),
