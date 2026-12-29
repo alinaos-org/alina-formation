@@ -6,6 +6,23 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Version 0.1.1 prepared · 2026-12-29
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner decides whether it is published.
+
+It holds the fixes from trying 0.1.0 as a new person, the own test command, and bringing all results up to date at once. A trial on curl added two better guesses: pytest is recognised in any folder of tests, and a C or C++ project gets no Python check for tests that need its built program.
+
+| Check | Result |
+|---|---|
+| `verify_phase_two.py --text-only`, all groups, on the 0.1.1 package | 90 of 129 passed at first. All 39 others passed when repeated, after the changes below |
+| `cli`, `packages`, `runs_ui`, `start_ui`, with the better guesses added last | Passed |
+| Unit tests of the worker's workbench and the command, Clippy on both | Passed, clean |
+| Live usage and API spending | None for this step |
+
+**Why 39 failed at first.** In 38 the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver. The other, `pilot`, reads files of the checkout and refuses a folder under `.claude`, as it should. It passed from an ordinary folder.
+
+**Not done.** The other groups were not repeated after the better guesses. Two sets of graphics drivers in one session can still crash the window outside the tests.
+
 ## Your own test command in the window · 2026-12-29
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription.
