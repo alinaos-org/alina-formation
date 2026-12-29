@@ -1,6 +1,7 @@
 # A small NixOS computer for scripts/try_second_computer.py. It has its own
 # kernel, disk and Nix store, and runs this checkout's Formation.
-{ flake, key }:
+# With `models`, it also serves models with Ollama.
+{ flake, key, models ? false }:
 let
   f = builtins.getFlake flake;
   system = "x86_64-linux";
@@ -25,11 +26,15 @@ in (f.inputs.nixpkgs.lib.nixosSystem {
       users.users.root.openssh.authorizedKeys.keyFiles = [ key ];
       # Stands in for a client only. Checks get their own tools from the sender.
       environment.systemPackages = [ pkgs.python3Minimal ];
+      services.ollama = {
+        enable = models;
+        environmentVariables.OLLAMA_NO_CLOUD = "1";
+      };
       virtualisation = {
         graphics = false;
-        memorySize = 2048;
-        cores = 2;
-        diskSize = 6144;
+        memorySize = if models then 3584 else 2048;
+        cores = if models then 6 else 2;
+        diskSize = if models then 12288 else 6144;
         # Its own store, so a tool that is only on the sending computer is really missing there.
         useNixStoreImage = true;
         writableStore = true;

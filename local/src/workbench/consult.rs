@@ -10,7 +10,7 @@
 use super::{
     choose::{self, Chooser},
     cycle::{self, Spent},
-    parts,
+    own, parts,
 };
 use crate::{
     Result, api,
@@ -66,6 +66,8 @@ enum Route<'a> {
     Subscription(Origin, &'a str),
     /// The owner's API account, billed for each request.
     Metered(Provider, &'a str),
+    /// A model Ollama serves on this computer. Empty for the only one.
+    Own(&'a str),
 }
 
 fn route(advisor: &Advisor) -> Result<Route<'_>> {
@@ -81,6 +83,9 @@ fn route(advisor: &Advisor) -> Result<Route<'_>> {
         }
         meter::price(provider, model)?;
         return Ok(Route::Metered(provider, model));
+    }
+    if advisor.client == Client::Ollama {
+        return Ok(Route::Own(model));
     }
     let (origin, model) = match advisor.client {
         Client::Codex if model.is_empty() => (Origin::Codex, "ChatGPT default"),
@@ -151,8 +156,14 @@ SHAPE
 
 /// Leave out whole evidence files until the request fits. One the goal or the
 /// criteria name goes last, and the model's own order decides between others.
-fn fit(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
-    let mut whole = match brief(ask, last, &[]) {
+pub(super) fn fit(ask: &Ask, last: &str, most: usize) -> Result<(String, Vec<String>)> {
+    let brief = |ask: &Ask, unseen: &[String]| {
+        brief(ask, last, unseen).and_then(|text| match text.len() > most {
+            true => Err(TOO_LARGE.into()),
+            false => Ok(text),
+        })
+    };
+    let mut whole = match brief(ask, &[]) {
         Err(e) if e.to_string() == TOO_LARGE => ask.clone(),
         done => return Ok((done?, vec![])),
     };
@@ -179,7 +190,7 @@ fn fit(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
             .filter(|i| !kept.contains(i))
             .map(|i| files[i].path.clone())
             .collect();
-        match brief(&whole, last, &unseen) {
+        match brief(&whole, &unseen) {
             Ok(fits) => text = Some((fits, unseen)),
             Err(_) => kept.retain(|k| *k != i),
         }
@@ -239,12 +250,28 @@ fn put(
     last: &str,
     stop: &AtomicBool,
 ) -> (cycle::Asked, Exchange, Option<u8>) {
-    let (route, (brief, unseen)) = match route(advisor).and_then(|r| Ok((r, fit(ask, last)?))) {
+    let ready = route(advisor).and_then(|route| match route {
+        // A model here says itself how much it can read.
+        Route::Own(_) => Ok((route, Default::default())),
+        _ => Ok((route, fit(ask, last, MAX_BRIEF)?)),
+    });
+    let (route, (brief, unseen)) = match ready {
         Ok(ready) => ready,
         Err(e) => return (Err(e.to_string()), Exchange::default(), None),
     };
     let (origin, model) = match route {
         Route::Subscription(origin, model) => (origin, model),
+        Route::Own(model) => {
+            let (text, exchange) = own::ask(model, ask, last, stop);
+            let asked = match settle(text, stop) {
+                Err(_) if stop.load(Ordering::Acquire) => {
+                    Err("The request was stopped. Nothing counts requests on this computer.".into())
+                }
+                asked => asked,
+            };
+            let (asked, exchange) = whole(asked, exchange);
+            return (asked, exchange, None);
+        }
         Route::Metered(provider, model) => {
             let (text, bill) = api::ask(provider, model, project, &brief, stop);
             let exchange = Exchange {
@@ -621,7 +648,7 @@ mod tests {
             truncated: false,
         };
         assert_eq!(brief(&huge, "", &[]).unwrap_err().to_string(), TOO_LARGE);
-        assert_eq!(fit(&huge, "").unwrap_err().to_string(), TOO_LARGE);
+        assert_eq!(fit(&huge, "", MAX_BRIEF).unwrap_err().to_string(), TOO_LARGE);
     }
 
     #[test]
@@ -640,7 +667,7 @@ mod tests {
         };
         let small = ask(vec![file("a.rs", 1), file("src/last.rs", 1)]);
         assert_eq!(
-            fit(&small, "").unwrap(),
+            fit(&small, "", MAX_BRIEF).unwrap(),
             (brief(&small, "", &[]).unwrap(), vec![])
         );
         // The file the goal names stays, then the others in the order given.
@@ -650,10 +677,10 @@ mod tests {
             file("c.rs", 9),
             file("src/last.rs", 200),
         ]);
-        let (text, unseen) = fit(&large, "").unwrap();
+        let (text, unseen) = fit(&large, "", MAX_BRIEF).unwrap();
         assert_eq!(unseen, ["b.rs"]);
         assert!(text.len() <= MAX_BRIEF && text.contains("left out: [\"b.rs\"]"));
-        assert!(fit(&ask(vec![file("a.rs", 400)]), "").is_err());
+        assert!(fit(&ask(vec![file("a.rs", 400)]), "", MAX_BRIEF).is_err());
     }
 
     #[test]
@@ -686,6 +713,16 @@ mod tests {
         assert!(!ask(Client::Codex, "").independent("OpenAI API gpt-6-luna"));
         assert!(route(&ask(Client::Gemini, GEMINI_MODELS[0])).is_ok());
         assert!(route(&ask(Client::Gemini, "")).is_err());
+        assert!(matches!(
+            route(&ask(Client::Ollama, "library/coder:7b")).unwrap(),
+            Route::Own("library/coder:7b")
+        ));
+        assert_eq!(
+            Advisor::parse("Ollama coder:7b"),
+            Some(ask(Client::Ollama, "coder:7b"))
+        );
+        assert!(ask(Client::Ollama, "coder:7b").independent("Ollama other:7b"));
+        assert!(!ask(Client::Ollama, "coder:7b").independent("Ollama"));
         for model in ["two words", "--flag=1 x", "a/b", "é", &"m".repeat(49)] {
             assert!(route(&ask(Client::Claude, model)).is_err(), "{model}");
         }

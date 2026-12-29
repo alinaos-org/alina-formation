@@ -366,14 +366,21 @@ pub fn send(ctx: &Ctx) -> Res<u8> {
     let who = team.as_ref().map_or(String::new(), |t| {
         let of = |a: &wb::Advisor| match a.client {
             wb::Client::Auto => format!("a subscription signed in on {name}"),
+            wb::Client::Ollama => format!("{} on {name}", a.label()),
             _ => format!("{} as signed in on {name}", a.label()),
         };
         let review = match &t.reviews {
             Some(r) => format!("reviews come from {}", of(r)),
             None => "nobody reviews it".into(),
         };
+        let mut asked = std::iter::once(&t.answers).chain(&t.reviews);
+        let sends = if asked.any(|a| a.client.subscribed()) {
+            " Each request to a subscription sends project text to its provider and counts toward it."
+        } else {
+            ""
+        };
         format!(
-            " Answers come from {} and {review}, with up to {}. Each request sends project text to its provider and counts toward that subscription.",
+            " Answers come from {} and {review}, with up to {}.{sends}",
             of(&t.answers),
             count(most as usize, "model request", "model requests")
         )

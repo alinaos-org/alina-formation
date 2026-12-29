@@ -62,12 +62,17 @@ pub fn payload(model: &Model, messages: &[Value]) -> Value {
 
 impl Ollama {
     pub fn loopback() -> Self {
+        Self::within(Duration::from_secs(180), Duration::from_secs(60))
+    }
+    /// How long a whole request and each wait for more of it may take. Nothing
+    /// arrives while a processor reads a long request.
+    pub fn within(whole: Duration, read: Duration) -> Self {
         let client = Agent::config_builder()
             .proxy(None)
             .max_redirects(0)
             .timeout_connect(Some(Duration::from_secs(2)))
-            .timeout_global(Some(Duration::from_secs(180)))
-            .timeout_per_read(Some(Duration::from_secs(60)))
+            .timeout_global(Some(whole))
+            .timeout_per_read(Some(read))
             .build()
             .into();
         Self {
@@ -124,6 +129,11 @@ impl Ollama {
         Ok(models)
     }
     pub fn verify(&self, model: &Model) -> Result<crate::budget::Cost> {
+        self.context(model)?;
+        Ok(crate::budget::Cost::Local)
+    }
+    /// Check a model as `verify` does. How many tokens it can hold at once.
+    pub fn context(&self, model: &Model) -> Result<u64> {
         let models = self.models()?;
         if !models.contains(model) || models.iter().filter(|m| m.name == model.name).count() != 1 {
             return Err(
@@ -135,22 +145,22 @@ impl Ollama {
         let arch = info["general.architecture"]
             .as_str()
             .ok_or("Unknown local model architecture")?;
+        let holds = info[format!("{arch}.context_length")]
+            .as_u64()
+            .unwrap_or_default();
         if !local(&metadata)
             || !local(&metadata["details"])
             || !metadata["capabilities"]
                 .as_array()
                 .is_some_and(|c| c.iter().any(|v| v == "completion"))
-            || info[format!("{arch}.context_length")]
-                .as_u64()
-                .unwrap_or_default()
-                < 8192
+            || holds < 8192
         {
             return Err(
                 "Requires an installed local text model with at least 8192 context tokens.".into(),
             );
         }
         self.disabled()?;
-        Ok(crate::budget::Cost::Local)
+        Ok(holds)
     }
     pub fn chat(
         &self,

@@ -6,7 +6,7 @@ use super::{view::*, *};
 /// Clients and models the owner can name. An empty model is the client's own
 /// default. An API account's models are offered only while the owner has that
 /// account on. Nothing here is asked until the owner confirms a request.
-pub(super) const CHOICES: [(wb::Client, &str); 13] = [
+pub(super) const CHOICES: [(wb::Client, &str); 14] = [
     (wb::Client::Claude, ""),
     (wb::Client::Claude, "claude-haiku-5-5"),
     (wb::Client::Claude, "claude-sonnet-5-6"),
@@ -19,6 +19,8 @@ pub(super) const CHOICES: [(wb::Client, &str); 13] = [
     (wb::Client::OpenaiApi, "gpt-6-luna"),
     (wb::Client::OpenaiApi, "gpt-6.1-terra"),
     (wb::Client::OpenaiApi, "gpt-6.2-sol"),
+    // The one model Ollama has on this computer.
+    (wb::Client::Ollama, ""),
     // Formation picks one for each request, within the owner's bounds.
     (wb::Client::Auto, ""),
 ];
@@ -858,7 +860,7 @@ mod tests {
             );
             seen.push(r.label());
         }
-        assert_eq!(seen.len(), 5, "{seen:?}");
+        assert_eq!(seen.len(), 6, "{seen:?}");
         // Choosing the reviewer's model to answer clears the reviewer.
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().model, "claude-sonnet-5-6");
@@ -878,7 +880,7 @@ mod tests {
             let Some(r) = paid.reviews() else { break };
             offered.push(r.client);
         }
-        assert_eq!(offered.len(), 10);
+        assert_eq!(offered.len(), 11);
         assert!(!offered.contains(&wb::Client::AnthropicApi));
         paid.next_reviews(Some("Claude Code"));
         paid.next_reviews(Some("Claude Code"));

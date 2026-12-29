@@ -69,6 +69,7 @@ const CLIENTS: Words = Words::These(&[
     "gemini",
     "anthropic-api",
     "openai-api",
+    "ollama",
 ]);
 const REVIEWERS: Words = Words::These(&[
     "none",
@@ -78,6 +79,7 @@ const REVIEWERS: Words = Words::These(&[
     "gemini",
     "anthropic-api",
     "openai-api",
+    "ollama",
 ]);
 const SHELLS: &[&str] = &["bash", "zsh", "fish"];
 const ON: Words = Words::Nothing;
@@ -107,7 +109,7 @@ const TEAM: &[Opt] = &[
         None,
         "CLIENT[:MODEL]",
         CLIENTS,
-        "Who writes the change, or auto to let Formation pick for each request. Without it, a connected subscription, never an API account",
+        "Who writes the change, or auto to let Formation pick for each request. Without it, a connected subscription, or else a model on this computer, never an API account",
     ),
     value(
         "reviews",
@@ -695,7 +697,7 @@ pub const COMMANDS: &[Cmd] = &[
         words: Words::Computers,
         most: 2,
         summary: "Move an unfinished run to another computer",
-        detail: "It goes on there, also while this computer is off, and comes back once it has ended or needs you. The subscriptions signed in for Formation on that computer answer. No sign-in or key is sent, and an API account cannot be used there. Without --answers and --reviews, Formation there picks for each request.",
+        detail: "It goes on there, also while this computer is off, and comes back once it has ended or needs you. The subscriptions signed in for Formation on that computer answer, or Ollama there when you name it. No sign-in or key is sent, and an API account cannot be used there. Without --answers and --reviews, Formation there picks for each request.",
         options: &[PROJECT, TEAM, AGAIN],
         examples: &[
             "formation send Tower",
