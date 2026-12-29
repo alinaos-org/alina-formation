@@ -1752,7 +1752,11 @@ fn walled(db: &Connection, run: &Run) -> Result<Vec<String>> {
         let name = path.rsplit('/').next().unwrap_or(path);
         declined && last.reason.contains(name)
     };
-    files.retain(|(path, before)| *before && (named(path) || run.memo.blocked.contains(path)));
+    // A file of tests is where the tests belong. Whoever tries to change that
+    // one is held to it.
+    files.retain(|(path, before)| {
+        *before && !holds_tests(path) && (named(path) || run.memo.blocked.contains(path))
+    });
     Ok(files.into_iter().map(|(path, _)| path).collect())
 }
 
