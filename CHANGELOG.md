@@ -4,6 +4,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
+* **Takes a model on your own computer.** Name `ollama` to have a model you installed in Ollama write or review a change. It needs no account, costs nothing and sends no project text away. It also works on [another computer](docs/49-development-workbench.md#run-on-another-computer) without a sign-in there.
 * **Brings all finished results up to date at once,** with Ctrl P in the list of runs or `Bring everything up to date` in a private session. The list marks those that your project has moved on since. `formation refresh --all` no longer tries a result again that already failed on the same commit.
 
 ## 0.1.1 · not yet published

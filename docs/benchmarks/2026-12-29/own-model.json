@@ -1,0 +1,1336 @@
+{
+ "schema": "formation.own-model-trials/1",
+ "date": "2026-12-29",
+ "where": "A NixOS virtual machine as the other computer: 6 processor cores, no graphics card, 3.5 GB of memory in the first trial and 4 GB in the others",
+ "simulated": false,
+ "trials": [
+  {
+   "note": "The first trial. Requests showed an example of the answer.",
+   "models": [
+    {
+     "name": "qwen2.5-0.5b-instruct-q4-k-m:file",
+     "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+     "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+    },
+    {
+     "name": "qwen3-0.6b:file",
+     "file": "qwen3-0.6b.gguf",
+     "sha256": "1d6ad1ee87f87394aa8d7dc093579559fb02f16cf0edf5cacd9fc0b4e033be78"
+    }
+   ],
+   "runs": [
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 741,
+       "output_tokens": 29,
+       "millis": 15242
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 882,
+       "output_tokens": 29,
+       "millis": 3408
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 882,
+       "output_tokens": 29,
+       "millis": 3608
+      }
+     ],
+     "model_seconds": 22
+    },
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {},
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 188,
+       "output_tokens": 19,
+       "millis": 2004
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": false,
+       "unusable": "A change edits each file once.",
+       "input_tokens": 803,
+       "output_tokens": 163,
+       "millis": 18238
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": false,
+       "unusable": "A change edits each file once.",
+       "input_tokens": 803,
+       "output_tokens": 182,
+       "millis": 9721
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": false,
+       "unusable": "A change edits each file once.",
+       "input_tokens": 803,
+       "output_tokens": 99,
+       "millis": 5411
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 803,
+       "output_tokens": 75,
+       "millis": 4009
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 860,
+       "output_tokens": 58,
+       "millis": 3207
+      }
+     ],
+     "model_seconds": 43
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 752,
+       "output_tokens": 29,
+       "millis": 4915
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 887,
+       "output_tokens": 29,
+       "millis": 2104
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 887,
+       "output_tokens": 29,
+       "millis": 2506
+      }
+     ],
+     "model_seconds": 10
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {},
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 196,
+       "output_tokens": 19,
+       "millis": 904
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 811,
+       "output_tokens": 59,
+       "millis": 6112
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 868,
+       "output_tokens": 58,
+       "millis": 3207
+      }
+     ],
+     "model_seconds": 10
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 795,
+       "output_tokens": 29,
+       "millis": 4909
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 957,
+       "output_tokens": 29,
+       "millis": 3306
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 957,
+       "output_tokens": 29,
+       "millis": 2705
+      }
+     ],
+     "model_seconds": 11
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {},
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 200,
+       "output_tokens": 19,
+       "millis": 1102
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 815,
+       "output_tokens": 58,
+       "millis": 6813
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 872,
+       "output_tokens": 58,
+       "millis": 4013
+      }
+     ],
+     "model_seconds": 12
+    }
+   ]
+  },
+  {
+   "note": "Requests without an example, one kind of edit for each reply, the goal last.",
+   "models": [
+    {
+     "name": "qwen3-0.6b-q8:file",
+     "file": "qwen3-0.6b-q8.gguf",
+     "sha256": "0a9fbf2cad7d1185b4725771febfef71b9af477b082e7c88a5963ff218552a58"
+    },
+    {
+     "name": "qwen2.5-0.5b-instruct-q4-k-m:file",
+     "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+     "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+    }
+   ],
+   "runs": [
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 526,
+       "output_tokens": 76,
+       "millis": 18549
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 677,
+       "output_tokens": 191,
+       "millis": 16532
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 1113,
+       "output_tokens": 104,
+       "millis": 14834
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 642,
+       "output_tokens": 74,
+       "millis": 10519
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 45d4d66292a3 with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest 3dc54e0dc634.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 2 of 12.",
+      "Accepted attempt 2 for checking. It changes 2 files.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 3 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 2 does not stand. A required reviewer rejected it.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 4 of 12.",
+      "Accepted attempt 3 for checking. It changes 1 file.",
+      "Applied attempt 3 as checkpoint 6.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 3 does not stand. 1 check does not pass. None of them passed before the change.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 60
+    },
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 146,
+       "output_tokens": 37,
+       "millis": 2204
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 543,
+       "output_tokens": 206,
+       "millis": 21057
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 542,
+       "output_tokens": 87,
+       "millis": 19657
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 902,
+       "output_tokens": 131,
+       "millis": 13526
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 683,
+       "output_tokens": 94,
+       "millis": 14827
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 694,
+       "output_tokens": 82,
+       "millis": 7012
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 900,
+       "output_tokens": 122,
+       "millis": 9816
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 45d4d66292a3 with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 2 of 12.",
+      "Froze the acceptance criteria, digest cf1bdcdddfa9.",
+      "Before the change, check python-tests passed.",
+      "Before the change, 1 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 3 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 4 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 1 does not stand. A required reviewer rejected it.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 5 of 12.",
+      "Accepted attempt 2 for checking. It changes 1 file.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 2 does not stand. 1 check does not pass. 1 of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 6 of 12.",
+      "Accepted attempt 3 for checking. It changes 1 file.",
+      "Applied attempt 3 as checkpoint 6.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 7 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 3 does not stand. A required reviewer rejected it.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 88
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 545,
+       "output_tokens": 168,
+       "millis": 12122
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 697,
+       "output_tokens": 274,
+       "millis": 22148
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 580,
+       "output_tokens": 104,
+       "millis": 10422
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 45d4d66292a3 with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest d69ad7aa782c.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 2 files.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 2 of 12.",
+      "Refused attempt 2. It touches a path the frozen criteria protect.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 3 of 12.",
+      "Refused attempt 3. Describe the change in one plain line of at most 200 characters.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 45
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 162,
+       "output_tokens": 37,
+       "millis": 2305
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": false,
+       "unusable": "The answer reached the output limit before it was complete.",
+       "input_tokens": 559,
+       "output_tokens": 2730,
+       "millis": 221430
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": false,
+       "unusable": "Part 1 for src/calc.py names text that is not in the file. Copy a passage that occurs exactly once.",
+       "input_tokens": 617,
+       "output_tokens": 153,
+       "millis": 13828
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 559,
+       "output_tokens": 195,
+       "millis": 14126
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 548,
+       "output_tokens": 87,
+       "millis": 11724
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 910,
+       "output_tokens": 59,
+       "millis": 11118
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 617,
+       "output_tokens": 84,
+       "millis": 12324
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 913,
+       "output_tokens": 59,
+       "millis": 11019
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 617,
+       "output_tokens": 79,
+       "millis": 11120
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 913,
+       "output_tokens": 59,
+       "millis": 11525
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 45d4d66292a3 with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 2 of 12.",
+      "Ollama qwen3-0.6b-q8:file gave no usable reply. The answer reached the output limit before it was complete.",
+      "Came back from Tower.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 3 of 12.",
+      "Ollama qwen3-0.6b-q8:file answered, and the reply could not be used. Part 1 for src/calc.py names text that is not in the file. Copy a passage that occurs exactly once.",
+      "Came back from Tower.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 4 of 12.",
+      "Froze the acceptance criteria, digest 11bbf5dc8a06.",
+      "Before the change, check python-tests passed.",
+      "Before the change, 1 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 5 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 6 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 1 does not stand. A required reviewer rejected it.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 7 of 12.",
+      "Accepted attempt 2 for checking. It changes 1 file.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 8 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 2 does not stand. A required reviewer rejected it.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 9 of 12.",
+      "Accepted attempt 3 for checking. It changes 1 file.",
+      "Applied attempt 3 as checkpoint 6.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 10 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 3 does not stand. A required reviewer rejected it.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 321
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 592,
+       "output_tokens": 84,
+       "millis": 11822
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 771,
+       "output_tokens": 87,
+       "millis": 7412
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 771,
+       "output_tokens": 96,
+       "millis": 8014
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 45d4d66292a3 with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest 915a19fcb4e8.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 2 of 12.",
+      "Accepted attempt 2 for checking. It changes 1 file.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 2 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 3 of 12.",
+      "Refused attempt 3. A passage it replaces could not be matched to its file.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 27
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 170,
+       "output_tokens": 37,
+       "millis": 3007
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 567,
+       "output_tokens": 265,
+       "millis": 17231
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 890,
+       "output_tokens": 198,
+       "millis": 18835
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 559,
+       "output_tokens": 80,
+       "millis": 11221
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 903,
+       "output_tokens": 76,
+       "millis": 11422
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 645,
+       "output_tokens": 156,
+       "millis": 11321
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 594,
+       "output_tokens": 70,
+       "millis": 6713
+      },
+      {
+       "request": "review",
+       "by": "Ollama qwen2.5-0.5b-instruct-q4-k-m:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 903,
+       "output_tokens": 96,
+       "millis": 19546
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 45d4d66292a3 with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 2 of 12.",
+      "Froze the acceptance criteria, digest e2ce860bdac7.",
+      "Before the change, check python-tests failed.",
+      "The criteria did not hold before the change. Check python-tests failed.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 3 of 12.",
+      "Froze the acceptance criteria, digest 3c0fd8d83f7e.",
+      "Before the change, check python-tests passed.",
+      "Before the change, 1 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 4 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 4.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 5 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 1 does not stand. A required reviewer rejected it.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 6 of 12.",
+      "Refused attempt 2. It touches a path the frozen criteria protect.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 7 of 12.",
+      "Accepted attempt 3 for checking. It changes 1 file.",
+      "Applied attempt 3 as checkpoint 6.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Asked Ollama qwen2.5-0.5b-instruct-q4-k-m:file for an independent opinion. Model request 8 of 12.",
+      "An independent reviewer rejected the change.",
+      "Attempt 3 does not stand. A required reviewer rejected it.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 99
+    }
+   ]
+  },
+  {
+   "note": "The same, with nobody to review. A summary is held to its length.",
+   "models": [
+    {
+     "name": "qwen3-0.6b-q8:file",
+     "file": "qwen3-0.6b-q8.gguf",
+     "sha256": "0a9fbf2cad7d1185b4725771febfef71b9af477b082e7c88a5963ff218552a58"
+    }
+   ],
+   "runs": [
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "owner",
+     "state": "waiting",
+     "waits_for": "review",
+     "checks_after": {
+      "python-tests": "passed"
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 526,
+       "output_tokens": 76,
+       "millis": 11619
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 677,
+       "output_tokens": 143,
+       "millis": 15030
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 559,
+       "output_tokens": 170,
+       "millis": 15634
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 90eb90a46de1 with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest 3dc54e0dc634.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 2 of 12.",
+      "Refused attempt 2. A change edits each file once.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 3 of 12.",
+      "Accepted attempt 3 for checking. It changes 2 files.",
+      "Applied attempt 3 as checkpoint 4.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 42
+    },
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "model",
+     "state": "waiting",
+     "waits_for": "review",
+     "checks_after": {
+      "python-tests": "passed"
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 146,
+       "output_tokens": 37,
+       "millis": 4312
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 543,
+       "output_tokens": 206,
+       "millis": 21750
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 542,
+       "output_tokens": 87,
+       "millis": 9418
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 90eb90a46de1 with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 2 of 12.",
+      "Froze the acceptance criteria, digest cf1bdcdddfa9.",
+      "Before the change, check python-tests passed.",
+      "Before the change, 1 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 3 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 35
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 545,
+       "output_tokens": 168,
+       "millis": 15736
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 697,
+       "output_tokens": 86,
+       "millis": 13630
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 696,
+       "output_tokens": 198,
+       "millis": 14527
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 90eb90a46de1 with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest d69ad7aa782c.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 2 files.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 2 of 12.",
+      "Accepted attempt 2 for checking. It changes 1 file.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 2 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 3 of 12.",
+      "Accepted attempt 3 for checking. It changes 2 files.",
+      "Applied attempt 3 as checkpoint 6.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 3 does not stand. 1 check does not pass. None of them passed before the change.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 44
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "model",
+     "state": "waiting",
+     "waits_for": "review",
+     "checks_after": {
+      "python-tests": "passed"
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 162,
+       "output_tokens": 37,
+       "millis": 2607
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": false,
+       "unusable": "The answer reached the output limit before it was complete.",
+       "input_tokens": 559,
+       "output_tokens": 2730,
+       "millis": 240816
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 617,
+       "output_tokens": 188,
+       "millis": 14825
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 878,
+       "output_tokens": 203,
+       "millis": 23645
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 555,
+       "output_tokens": 93,
+       "millis": 12526
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 90eb90a46de1 with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 2 of 12.",
+      "Ollama qwen3-0.6b-q8:file gave no usable reply. The answer reached the output limit before it was complete.",
+      "Came back from Tower.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 3 of 12.",
+      "Froze the acceptance criteria, digest 94c68edba035.",
+      "Before the change, check python-tests failed.",
+      "The criteria did not hold before the change. Check python-tests failed.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 4 of 12.",
+      "Froze the acceptance criteria, digest 57ba0ecc3fd0.",
+      "Before the change, check python-tests passed.",
+      "Before the change, 1 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 5 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 4.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 294
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 592,
+       "output_tokens": 84,
+       "millis": 13531
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 771,
+       "output_tokens": 123,
+       "millis": 17336
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 1217,
+       "output_tokens": 210,
+       "millis": 31160
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 90eb90a46de1 with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest 915a19fcb4e8.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 2 of 12.",
+      "Accepted attempt 2 for checking. It changes 1 file.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 2 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen3-0.6b-q8:file for a change. Model request 3 of 12.",
+      "Accepted attempt 3 for checking. It changes 2 files.",
+      "Applied attempt 3 as checkpoint 6.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 3 does not stand. 1 check does not pass. None of them passed before the change.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 62
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {},
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 170,
+       "output_tokens": 37,
+       "millis": 2404
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 567,
+       "output_tokens": 265,
+       "millis": 17730
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen3-0.6b-q8:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 890,
+       "output_tokens": 203,
+       "millis": 25948
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 90eb90a46de1 with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen3-0.6b-q8:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 2 of 12.",
+      "Froze the acceptance criteria, digest e2ce860bdac7.",
+      "Before the change, check python-tests failed.",
+      "The criteria did not hold before the change. Check python-tests failed.",
+      "Asked Ollama qwen3-0.6b-q8:file for acceptance criteria. Model request 3 of 12.",
+      "Froze the acceptance criteria, digest 4507f44a6c70.",
+      "Before the change, check python-tests failed.",
+      "The criteria did not hold before the change. Check python-tests failed. That was the second set. Nothing is verified.",
+      "Came back from Tower."
+     ],
+     "model_seconds": 46
+    }
+   ]
+  }
+ ]
+}

@@ -541,6 +541,31 @@ An API account is billed for each request and is separate from any subscription.
 
 Formation reserves the most a request could cost before it leaves, and refuses one that does not fit under the ceiling. It settles at the reported use. After a stop or a timeout the reservation stays held, because the provider may still bill it. A credit, quota or key refusal pauses the account. Nothing is retried and nothing moves to another account. Set a limit on the provider's own page as well, because Formation counts only what it sends.
 
+## Use a model on this computer
+
+[Ollama](https://ollama.com) can answer a run's requests with a model you installed in it. That needs no account and costs nothing, and no project text leaves the computer. [ADR 100](adr/100-models-on-this-computer.md) records the rules.
+
+1. Start Ollama with its cloud features off: `OLLAMA_NO_CLOUD=1 ollama serve`. Formation refuses it otherwise.
+2. Install one model or, better, two. One writes and the other reviews. A model of at least 7 billion parameters made for code is a sensible start.
+3. Name them. In the window, choose **Ollama** among those who answer if you have one model. With more, [let Formation choose](#let-formation-choose-the-model), allow **Ollama** and fix a model for each request.
+
+```sh
+formation improve --answers ollama:MODEL --reviews ollama:OTHER "GOAL"
+```
+
+* Each name is the one `ollama list` shows, with its tag. `ollama` alone means the only model there is.
+* A model holds a limited amount of text. Formation leaves out whole files that do not fit and names them in the evidence.
+* It can write and change files, not delete them.
+* Small models are wrong more often. Your checks and the reviewer decide, as they do for any other model.
+* On [another computer](#run-on-another-computer), the Ollama there answers.
+
+**Tried with very small real models.** On 2026-12-29 a virtual machine without a graphics card or any sign-in was the other computer. The whole path worked, but models of about 0.6 billion parameters are too small for real use. In the last trial the writer solved one of three one-function tasks against the owner's tests, on its third attempt. That change then waited for a review. Where the model also wrote the tests, a pass says little, because the tests can be too weak. Paired with a second tiny model as reviewer, nothing was verified: it rejected every change that passed, the correct one too. No larger model has been tried. [Record](benchmarks/2026-12-29/own-model.json)
+
+```json
+{"v": 1, "action": {"action": "consult", "run": "RUN", "step": 1, "rounds": 8,
+  "advisor": {"client": "ollama", "model": "MODEL"}, "reviewer": {"client": "ollama", "model": "OTHER"}}}
+```
+
 ## Let results suggest a model
 
 `scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it to a route you named, and it says when the suggested route is paid. It needs finished runs in your own library before it can suggest anything.
@@ -572,7 +597,8 @@ It takes the lightest model that fits the request. Finding files and reviewing n
 
 | Policy | Meaning |
 |---|---|
-| no `choosing` | Any subscription client that is signed in. No API account |
+| no `choosing` | Any subscription client that is signed in. No API account and not Ollama |
+| `"choosing": {"among": ["ollama"]}` | Only [models on this computer](#use-a-model-on-this-computer) |
 | `"choosing": {"among": ["claude", "anthropic_api"]}` | Only these routes. The Anthropic API may be billed, under your ceilings, and only when no included model will do |
 | `"choosing": {"fixed": [{"request": "change", "advisor": {"client": "claude", "model": "claude-opus-5-6"}}]}` | This exact model for that request, and nothing in its place |
 
@@ -726,7 +752,7 @@ formation status --follow            # look after it again, and bring it back
 formation queue place 3 Tower        # entry 3 of the queue
 ```
 
-* The client signed in for Formation on the other computer answers. Formation there picks one for each request, or you name it with `--answers` and `--reviews`. No sign-in or key is sent. API accounts answer only on the computer that holds them, so an automatic choice that may use one is refused.
+* The client signed in for Formation on the other computer answers. Formation there picks one for each request, or you name it with `--answers` and `--reviews`. [Ollama there](#use-a-model-on-this-computer) answers when you name it, and needs no sign-in. No sign-in or key is sent. API accounts answer only on the computer that holds them, so an automatic choice that may use one is refused.
 * You can close this computer. The run comes back when you follow it and it has ended, stopped or needs you. `formation stop` stops it there and brings it back.
 * If the connection is lost, the work goes on and Formation connects again. If a stop cannot be confirmed, the result says so and the exit code is not 0.
 * `formation take-back` goes on here with the run as it was when it left, for a computer that will not answer again.

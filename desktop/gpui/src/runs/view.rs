@@ -810,9 +810,9 @@ impl Panel {
                 };
                 let clients = choosing::clients(&advisors);
                 let price = self.accounts.price(&advisors);
-                let counts = if advisors.iter().all(|a| a.client.metered().is_some()) {
+                let counts = if !advisors.iter().any(|a| a.client.subscribed()) {
                     ""
-                } else if price.is_empty() {
+                } else if advisors.iter().all(|a| a.client.subscribed()) {
                     " and counts toward that subscription"
                 } else {
                     ", and counts toward a subscription where one is used"

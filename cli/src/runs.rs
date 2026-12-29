@@ -117,9 +117,10 @@ fn advisor(text: &str) -> Res<Advisor> {
         "gemini" => Client::Gemini,
         "anthropic-api" => Client::AnthropicApi,
         "openai-api" => Client::OpenaiApi,
+        "ollama" => Client::Ollama,
         _ => {
             return Err(Fail::usage(format!(
-                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, anthropic-api or openai-api, with a model after a colon if you like."
+                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, anthropic-api, openai-api or ollama, with a model after a colon if you like."
             )));
         }
     };
@@ -157,9 +158,9 @@ impl Team {
         let ready = if answers.is_none() || reviews.is_none() {
             let found = project::needs()?.1;
             let on = |key: &str| found.iter().any(|n| n.key == key && n.done);
-            (on("claude"), on("codex"))
+            (on("claude"), on("codex"), on("ollama"))
         } else {
-            (false, false)
+            (false, false, false)
         };
         Self::fill(answers, reviews, ready, author)
     }
@@ -175,16 +176,17 @@ impl Team {
         Self::fill(
             Some(advisor(given("answers"))?),
             Some(reviews),
-            (false, false),
+            (false, false, false),
             None,
         )
     }
 
-    /// `ready` says whether Claude Code and Codex are connected.
+    /// `ready` says whether Claude Code and Codex are connected, and whether
+    /// Ollama has a model here. It is taken only when nobody else is left.
     fn fill(
         answers: Option<Advisor>,
         reviews: Option<Option<Advisor>>,
-        ready: (bool, bool),
+        ready: (bool, bool, bool),
         author: Option<&str>,
     ) -> Res<Self> {
         let claude = |model: &str| Advisor {
@@ -199,9 +201,13 @@ impl Team {
             Some(a) => a,
             None if ready.0 => claude(SONNET),
             None if ready.1 => codex.clone(),
+            None if ready.2 => Advisor {
+                client: Client::Ollama,
+                model: String::new(),
+            },
             None => {
                 return Err(Fail::new(
-                    "No subscription is connected. Run 'formation connect', or name an API account with --answers. Nothing was sent.",
+                    "No subscription is connected. Run 'formation connect', start Ollama with a model, or name an API account with --answers. Nothing was sent.",
                 ));
             }
         };
@@ -241,6 +247,7 @@ impl Team {
         let clients: Vec<&str> = names.iter().fold(vec![], |mut all, a| {
             let name = match a.client {
                 Client::Auto => "your signed-in subscriptions",
+                Client::Ollama => "Ollama on this computer",
                 named => named.name(),
             };
             if !all.contains(&name) {
@@ -255,7 +262,7 @@ impl Team {
             Some(r) => format!("{} reviews the change.", r.label()),
             None => "Nobody reviews it, so the run waits for you at the review.".into(),
         };
-        let counts = if names.iter().any(|a| a.client.metered().is_none()) {
+        let counts = if names.iter().any(|a| a.client.subscribed()) {
             " Subscription requests count toward that subscription."
         } else {
             ""
@@ -1911,20 +1918,31 @@ mod tests {
         };
         let pair = |a: &str, b: &str| Ok((a.to_owned(), b.to_owned()));
         assert_eq!(
-            fill(None, None, (true, true)),
+            fill(None, None, (true, true, false)),
             pair(
                 "Claude Code claude-sonnet-5-6",
                 "Claude Code claude-haiku-5-5"
             )
         );
-        assert_eq!(fill(None, None, (false, true)), pair("Codex", ""));
-        assert_eq!(fill(None, None, (false, false)), Err(1));
+        assert_eq!(fill(None, None, (false, true, false)), pair("Codex", ""));
+        assert_eq!(fill(None, None, (false, false, false)), Err(1));
+        // A model on this computer only stands in where nobody is connected.
+        assert_eq!(fill(None, None, (false, false, true)), pair("Ollama", ""));
+        assert_eq!(fill(None, None, (false, true, true)), pair("Codex", ""));
         assert_eq!(
-            fill(Some("openai-api:gpt-6-luna"), None, (false, false)),
+            fill(
+                Some("ollama:coder:7b"),
+                Some(Some("ollama:other:7b")),
+                (false, false, true)
+            ),
+            pair("Ollama coder:7b", "Ollama other:7b")
+        );
+        assert_eq!(
+            fill(Some("openai-api:gpt-6-luna"), None, (false, false, false)),
             pair("OpenAI API gpt-6-luna", "")
         );
         assert_eq!(
-            fill(Some("claude:claude-haiku-5-5"), None, (true, false)),
+            fill(Some("claude:claude-haiku-5-5"), None, (true, false, false)),
             pair(
                 "Claude Code claude-haiku-5-5",
                 "Claude Code claude-sonnet-5-6"
@@ -1932,26 +1950,26 @@ mod tests {
         );
         // The client's own default could be any of its models.
         assert_eq!(
-            fill(Some("claude"), None, (true, false)),
+            fill(Some("claude"), None, (true, false, false)),
             pair("Claude Code", "")
         );
         assert_eq!(
-            fill(Some("claude"), None, (true, true)),
+            fill(Some("claude"), None, (true, true, false)),
             pair("Claude Code", "Codex")
         );
         assert_eq!(
-            fill(Some("claude"), Some(Some("claude")), (true, true)),
+            fill(Some("claude"), Some(Some("claude")), (true, true, false)),
             Err(2)
         );
         assert_eq!(
-            fill(Some("claude"), Some(None), (true, true)),
+            fill(Some("claude"), Some(None), (true, true, false)),
             pair("Claude Code", "")
         );
         // A waiting review names its author, who may be somebody else.
         let team = Team::fill(
             None,
             None,
-            (true, false),
+            (true, false, false),
             Some("Claude Code claude-haiku-5-5"),
         );
         assert!(team.ok().unwrap().reviews.is_none());

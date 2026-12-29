@@ -328,8 +328,8 @@ def run():
                 said("OpenAI API bills for each request. It has used $0.00 of its $0.50 ceiling this month.")
                 p.press("Escape")
                 assert not asked() and account()["requests"] == 0
-                # The account's other two models, then Automatic.
-                for _ in range(4):
+                # The account's other two models, Ollama, then Automatic.
+                for _ in range(5):
                     shifted("m")
                     sleep(0.2)
                 said("Reviews: wait for me   Ctrl Shift M")

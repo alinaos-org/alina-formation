@@ -864,8 +864,9 @@ pub struct Score {
 }
 
 /// Where a request goes. The first three are native clients signed in to the
-/// owner's subscriptions, whose credentials Formation never holds. The others
-/// are metered API accounts. Neither kind ever stands in for the other.
+/// owner's subscriptions, whose credentials Formation never holds. The next two
+/// are metered API accounts. Ollama serves the owner's own models on the
+/// computer the run is on. No kind ever stands in for another.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Client {
@@ -874,6 +875,7 @@ pub enum Client {
     Gemini,
     AnthropicApi,
     OpenaiApi,
+    Ollama,
     /// Not a route. Formation picks one for each request, within `Choosing`.
     Auto,
 }
@@ -886,6 +888,7 @@ impl Client {
             Self::Gemini => "Gemini",
             Self::AnthropicApi => Provider::Anthropic.name(),
             Self::OpenaiApi => Provider::Openai.name(),
+            Self::Ollama => "Ollama",
             Self::Auto => "Automatic",
         }
     }
@@ -895,8 +898,13 @@ impl Client {
         match self {
             Self::AnthropicApi => Some(Provider::Anthropic),
             Self::OpenaiApi => Some(Provider::Openai),
-            Self::Codex | Self::Claude | Self::Gemini | Self::Auto => None,
+            Self::Codex | Self::Claude | Self::Gemini | Self::Ollama | Self::Auto => None,
         }
+    }
+
+    /// Whether its requests count toward a plan the owner signed in to.
+    pub fn subscribed(self) -> bool {
+        self.metered().is_none() && self != Self::Ollama
     }
 
     /// Whose models answer, whichever way they are reached.
@@ -905,7 +913,8 @@ impl Client {
             Self::Claude | Self::AnthropicApi => 0,
             Self::Codex | Self::OpenaiApi => 1,
             Self::Gemini => 2,
-            Self::Auto => 3,
+            Self::Ollama => 3,
+            Self::Auto => 4,
         }
     }
 }
@@ -945,6 +954,7 @@ impl Advisor {
             Client::Gemini,
             Client::AnthropicApi,
             Client::OpenaiApi,
+            Client::Ollama,
         ]
         .into_iter()
         .find_map(|client| {
@@ -981,11 +991,16 @@ impl Advisor {
     }
 
     pub fn valid(&self) -> bool {
+        // Ollama names a model like a path, with a tag after a colon.
+        let marks = match self.client {
+            Client::Ollama => "._-:/",
+            _ => "._-",
+        };
         self.model.len() <= 48
             && self
                 .model
                 .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+                .all(|c| c.is_ascii_alphanumeric() || marks.contains(c))
     }
 }
 
@@ -1220,7 +1235,7 @@ impl Policy {
 #[serde(deny_unknown_fields, default)]
 pub struct Choosing {
     /// The only routes it may take. Empty means every subscription client that
-    /// is signed in. An API account is used only when it is named here.
+    /// is signed in. An API account or Ollama is used only when it is named here.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub among: Vec<Client>,
     /// Requests the owner gave to one exact advisor. Nothing stands in for it.
@@ -1533,6 +1548,19 @@ impl Ask {
             Self::Survey { .. } => "survey",
             Self::Approve { .. } => "approve",
             Self::Part { .. } => "part",
+        }
+    }
+    /// What the change is for. A part's own run has its goal.
+    pub fn goal(&self) -> &str {
+        match self {
+            Self::Evidence { goal, .. }
+            | Self::Criteria { goal, .. }
+            | Self::Change { goal, .. }
+            | Self::Review { goal, .. }
+            | Self::Split { goal, .. }
+            | Self::Survey { goal, .. }
+            | Self::Approve { goal, .. } => goal,
+            Self::Part { .. } => "",
         }
     }
     /// The project files it shows, where it shows any.
