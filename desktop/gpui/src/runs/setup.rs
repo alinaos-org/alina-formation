@@ -845,6 +845,8 @@ mod tests {
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Codex);
         team.next_reviews(None);
+        assert_eq!(team.reviews().unwrap().client, wb::Client::Ollama);
+        team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Auto);
         team.next_reviews(None);
         assert_eq!(team.reviews(), None);
