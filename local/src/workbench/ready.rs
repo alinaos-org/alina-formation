@@ -74,10 +74,34 @@ pub(super) fn connected(root: &Path, client: Client) -> bool {
     }
 }
 
+/// Ubuntu lets a program set up a sandbox only when a rule of the system names
+/// it. The download's own installer adds that rule. Returns its command, or
+/// nothing where that would not help.
+fn allow_sandbox() -> Option<String> {
+    let limited = fs::read_to_string("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
+        .is_ok_and(|v| v.trim() == "1");
+    let own = std::env::current_exe().ok()?;
+    let installer = own.parent()?.parent()?.join("install.sh");
+    if !limited || installer.starts_with("/usr") || !program(&installer) {
+        return None;
+    }
+    let name = installer.to_str()?;
+    let quoted = if name
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b))
+    {
+        name.to_owned()
+    } else {
+        format!("'{}'", name.replace('\'', "'\\''"))
+    };
+    Some(format!("sudo {quoted} --system"))
+}
+
 pub(super) fn ready(db: &Connection) -> Result<View> {
     let root = Store::private_root()?;
     let sandbox = Call::new(&["version"]).run().is_ok();
     let manager = runner::contained();
+    let allow = if sandbox { None } else { allow_sandbox() };
     let (linked, granted): (i64, i64) = db.query_row(
         "SELECT (SELECT count(*) FROM links),
            (SELECT count(*) FROM links l JOIN runners r ON r.project=l.project)",
@@ -97,6 +121,9 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
             "This computer",
             sandbox && manager,
             match (sandbox, manager) {
+                (false, _) if allow.is_some() => {
+                    "This system lets Formation set up its sandbox only once it is installed for everyone."
+                }
                 (true, true) => "Checks can run here with no network and with enforced limits.",
                 (false, _) => {
                     "Checks need Linux user namespaces, and this computer does not allow them."
@@ -105,7 +132,11 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
                     "Checks need a systemd user session to enforce limits, and none was found."
                 }
             },
-            "",
+            match &allow {
+                Some(command) => command,
+                None if sandbox => "loginctl enable-linger",
+                None => "",
+            },
         ),
         item(
             "repository",

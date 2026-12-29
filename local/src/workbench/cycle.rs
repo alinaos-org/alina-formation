@@ -2467,7 +2467,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository.{}",
                     match moved(db, run.project, &base) {
                         Some(true) => {
-                            " The repository has moved on since this run began, so bring the patch forward first."
+                            " The repository has other commits since this run began. If the branch does not merge, bring the result up to date first."
                         }
                         Some(false) => {
                             " The repository is still at the commit this run started from."

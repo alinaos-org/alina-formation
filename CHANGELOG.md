@@ -7,6 +7,19 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Takes a model on your own computer.** Name `ollama` to have a model you installed in Ollama write or review a change. It needs no account, costs nothing and sends no project text away. It also works on [another computer](docs/49-development-workbench.md#run-on-another-computer) without a sign-in there.
 * **Brings all finished results up to date at once,** with Ctrl P in the list of runs or `Bring everything up to date` in a private session. The list marks those that your project has moved on since. `formation refresh --all` no longer tries a result again that already failed on the same commit.
 
+## 0.1.1 · not yet published
+
+**Easier to start**
+
+* **Ubuntu 24.04 and later.** The installer and `formation setup` name the one command that allows the sandbox, and it replaces the copy in your home folder. In 0.1.0 that copy stayed in the way.
+* **Projects without tests.** Python and Node.js projects can start without any. A run writes the first tests for its goal.
+* **Your own test command.** `formation checks --command "make test"` works for any project, in the same sandbox.
+* **Rust without rustfmt or Clippy.** The tests alone are enough to start.
+
+**Finished results**
+
+* **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session.
+
 ## 0.1.0 · 2026-12-28
 
 The first release. A developer preview for 64-bit x86 Linux with a Wayland session.

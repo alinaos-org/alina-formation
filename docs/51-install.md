@@ -51,11 +51,13 @@ To remove Formation, run this. Your library stays in `~/.local/share/formation`.
 
 Formation runs project checks, and even its own Git commands, in a Linux sandbox. The download brings its own Bubblewrap and Git for this and does not use yours. The sandbox needs unprivileged user namespaces, which most distributions allow.
 
-Ubuntu 24.04 and later allow them only to programs with an AppArmor profile. `install.sh` tells you when the sandbox cannot start. To allow it, install for the whole system instead.
+Ubuntu 24.04 and later allow them only to programs with an AppArmor profile. There, install for the whole system.
 
 ```sh
 sudo ./formation-0.1.0-x86_64-linux/install.sh --system
 ```
+
+If you already installed it for yourself, `install.sh` and `formation setup` print the one command that changes this. It replaces that copy and keeps your library.
 
 This puts Formation in `/usr/local` and adds a profile at `/etc/apparmor.d/formation-sandbox`. The profile lets two helper files that Formation brings create user namespaces. One sets up the sandbox. The other reads whether Claude Code or Codex is signed in, with the network cut off. Only root can replace these files, which is why there is no profile for an install in your home folder. Remove both with `sudo /usr/local/lib/formation/*/install.sh --system --uninstall`.
 

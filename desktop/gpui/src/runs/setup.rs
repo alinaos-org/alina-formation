@@ -258,6 +258,7 @@ impl Panel {
             wb::Action::Suggest {
                 project,
                 prepare: false,
+                command: String::new(),
             },
             false,
         );
@@ -333,6 +334,7 @@ impl Panel {
                         wb::Action::Suggest {
                             project,
                             prepare: true,
+                            command: String::new(),
                         },
                         false,
                     );

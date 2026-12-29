@@ -290,6 +290,13 @@ pub const COMMANDS: &[Cmd] = &[
                     "Try the allowed tests on the untouched code and propose the same checks without the tests that already fail",
                 ),
                 value(
+                    "command",
+                    Some('c'),
+                    "COMMAND",
+                    ON,
+                    "Propose your own command as the check, with the packages Formation would use. It passes when it ends with 0",
+                ),
+                value(
                     "file",
                     None,
                     "FILE",
@@ -298,7 +305,10 @@ pub const COMMANDS: &[Cmd] = &[
                 ),
             ],
         ],
-        examples: &["formation checks --suggest"],
+        examples: &[
+            "formation checks --suggest",
+            "formation checks --command \"make test\"",
+        ],
     },
     Cmd {
         name: "improve",
