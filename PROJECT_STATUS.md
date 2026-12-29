@@ -14,15 +14,16 @@ It holds the fixes from trying 0.1.0 as a new person, the own test command, and 
 
 | Check | Result |
 |---|---|
-| `verify_phase_two.py --text-only`, all groups, on the 0.1.1 package | 90 of 129 passed at first. All 39 others passed when repeated, after the changes below |
-| `cli`, `packages`, `runs_ui`, `start_ui`, with the better guesses added last | Passed |
+| `verify_phase_two.py --text-only`, all 131 checks, on the final 0.1.1 package | 130 passed. The other, `pilot`, refuses a folder under `.claude`, as it should, and passed from an ordinary folder |
+| GitHub's five checks on the same code | Passed |
 | Unit tests of the worker's workbench and the command, Clippy on both | Passed, clean |
-| One live run with the download that GitHub built, on Ubuntu's files without Nix, with an own command | Verified at the first attempt. The change after fastmcp came later |
+| One live run with the download that GitHub built, on Ubuntu's files without Nix, from install to a delivered branch | Verified at the first attempt with 4 model requests |
+| One live run with an own command, on an earlier build of 0.1.1 | Verified at the first attempt. Not delivered |
 | API spending | None |
 
-**Why 39 failed at first.** In 38 the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver. The other, `pilot`, reads files of the checkout and refuses a folder under `.claude`, as it should. It passed from an ordinary folder.
+**A crash in the tests, not in the package.** On an earlier build 38 window checks failed at first, because the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver.
 
-**Not done.** The other groups were not repeated after the better guesses. Two sets of graphics drivers in one session can still crash the window outside the tests.
+**Not done.** Two sets of graphics drivers in one session can still crash the window outside the tests.
 
 ## Four live nights and what they fixed · 2026-12-29
 
