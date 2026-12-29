@@ -71,7 +71,12 @@ fn reads(size: u64) -> usize {
 }
 
 fn object(fields: Value) -> Value {
-    let names: Vec<&String> = fields.as_object().into_iter().flatten().map(|f| f.0).collect();
+    let names: Vec<&String> = fields
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|f| f.0)
+        .collect();
     json!({"type": "object", "required": names, "properties": fields, "additionalProperties": false})
 }
 

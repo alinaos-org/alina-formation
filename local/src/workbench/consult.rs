@@ -648,7 +648,10 @@ mod tests {
             truncated: false,
         };
         assert_eq!(brief(&huge, "", &[]).unwrap_err().to_string(), TOO_LARGE);
-        assert_eq!(fit(&huge, "", MAX_BRIEF).unwrap_err().to_string(), TOO_LARGE);
+        assert_eq!(
+            fit(&huge, "", MAX_BRIEF).unwrap_err().to_string(),
+            TOO_LARGE
+        );
     }
 
     #[test]

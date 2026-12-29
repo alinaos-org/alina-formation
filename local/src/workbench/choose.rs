@@ -425,7 +425,8 @@ fn offer(db: &Connection, client: Client, accounts: &[Account], look: Look) -> R
     let open = open(client, accounts);
     let mut kept = saved(db, client)?;
     // Asking Ollama leaves nothing to wait for, and models come and go.
-    let old = client == Client::Ollama || now() - kept.2.unwrap_or(0) > FRESH && now() - kept.3 > AGAIN;
+    let old =
+        client == Client::Ollama || now() - kept.2.unwrap_or(0) > FRESH && now() - kept.3 > AGAIN;
     if open.is_ok() && (look == Look::Now || look == Look::WhenOld && old) {
         read(db, client, accounts)?;
         kept = saved(db, client)?;
