@@ -319,6 +319,12 @@ fn python_test(path: &str) -> bool {
             .is_some_and(|n| n.starts_with("test") && n.ends_with(".py"))
 }
 
+/// A file that shows or feeds something else, and says nothing of the project.
+fn sample(path: &str) -> bool {
+    path.split('/')
+        .any(|part| matches!(part, "example" | "examples" | "fixtures" | "testdata"))
+}
+
 /// CTest finds tests only when the top file turns it on. CMake reads the names
 /// of its commands without regard to case.
 fn declares_tests(text: &str) -> bool {
@@ -452,10 +458,11 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
             if declares_tests(&text) {
                 add(&CMAKE, Need::Nothing);
             } else {
-                notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Choose a runner file.".into());
+                notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Give the command that tests it, or choose a runner file.".into());
             }
         }
         let own: Vec<&str> = files.iter().filter_map(|f| within(&folder, f)).collect();
+        let compiled = has("Cargo.toml") || has("go.mod");
         let mut version = None;
         // A folder without its own Python settings belongs to the one above.
         let python = folder.is_empty() || has("pyproject.toml");
@@ -463,7 +470,7 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
             let pytest = has("pytest.ini")
                 || own
                     .iter()
-                    .any(|f| matches!(*f, "conftest.py" | "tests/conftest.py"))
+                    .any(|f| f.rsplit('/').next() == Some("conftest.py") && !sample(f))
                 || [
                     "pyproject.toml",
                     "requirements.txt",
@@ -481,15 +488,33 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
                                 && (n.starts_with("test_") || n.ends_with("_test.py"))
                         })
             });
-            if tests && pytest {
+            // The Python files of a C project drive its built program, and
+            // those of any other project are its helpers.
+            let package = [
+                "pyproject.toml",
+                "setup.py",
+                "setup.cfg",
+                "requirements.txt",
+            ]
+            .iter()
+            .any(|f| has(f));
+            let native = ["CMakeLists.txt", "configure.ac", "meson.build"]
+                .iter()
+                .any(|f| has(f));
+            if native && !package {
+                if tests {
+                    notes.push("The Python tests of this C or C++ project probably need its built program, so Formation has no check for them. Give the command that builds and tests it.".into());
+                }
+            } else if tests && pytest {
                 add(&PYTEST, Need::Python);
             } else if tests {
                 add(&PYTHON, Need::Nothing);
-            } else if !pytest && own.iter().any(|f| f.ends_with(".py")) {
+            } else if !pytest && (package || !compiled) && own.iter().any(|f| f.ends_with(".py")) {
                 notes.push(UNTESTED.replace("{}", "Python"));
                 add(&PYTHON_FIRST, Need::Imports);
             }
             if tests
+                && (package || !native)
                 && let Some(file) = read(&at("pyproject.toml"))
                     .as_deref()
                     .and_then(version_file)
@@ -1074,6 +1099,26 @@ mod tests {
         assert_eq!(
             found(&["src/test_a.py", "conftest.py"], ""),
             (top("Python", Need::Python), 0)
+        );
+        assert_eq!(
+            found(&["tests/http/test_a.py", "tests/http/conftest.py"], ""),
+            (top("Python", Need::Python), 0)
+        );
+        assert_eq!(
+            found(&["tests/test_a.py", "examples/conftest.py"], ""),
+            (top("Python", Need::Nothing), 0)
+        );
+        // Tests that drive a built C program, and a helper beside Rust.
+        let curl = [
+            "CMakeLists.txt",
+            "tests/http/test_a.py",
+            "tests/http/conftest.py",
+        ];
+        assert_eq!(found(&curl, ""), (vec![], 2));
+        assert_eq!(found(&["CMakeLists.txt", "a.py"], ""), (vec![], 1));
+        assert_eq!(
+            found(&["Cargo.toml", "Cargo.lock", "tool.py"], lock),
+            (top("Rust", Need::Nothing), 0)
         );
         // The first tests are still to be written.
         assert_eq!(

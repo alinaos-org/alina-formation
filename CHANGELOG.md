@@ -10,6 +10,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Projects without tests.** Python and Node.js projects can start without any. A run writes the first tests for its goal.
 * **Your own test command.** Any project can use one, such as `make test`, in the same sandbox. Give it in the window or with `formation checks --command "make test"`.
 * **Rust without rustfmt or Clippy.** The tests alone are enough to start.
+* **Better guesses.** pytest is recognised in any folder of tests. A C or C++ project is no longer given a Python check for tests that need its built program.
 
 **Finished results**
 
