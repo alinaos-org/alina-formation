@@ -6,6 +6,34 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## A model on your own computer answers runs · 2026-12-29
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **`formation improve --answers ollama:MODEL`** has a model installed in Ollama write or review a change, with no account, cost or network. The window and `ready` offer it too. [How to use it](docs/49-development-workbench.md#use-a-model-on-this-computer), [reasons](docs/adr/100-models-on-this-computer.md)
+* **It works on another computer without a sign-in there.** That was tried with real models on a virtual machine.
+* **Requests to such a model are its own kind.** They are shorter, show no example answer and enforce the shape of the reply. The first trial showed that small models hand an example back.
+
+| Real models on the virtual machine, three one-function tasks | Owner's tests passed | Verified |
+|---|---|---|
+| First trial: Qwen2.5 0.5B writes, Qwen3 0.6B reviews | 0 of 3 | 0 |
+| Second: Qwen3 0.6B writes, Qwen2.5 0.5B reviews | 1 of 3, then rejected by the reviewer | 0 |
+| Third: Qwen3 0.6B writes, nobody reviews | 1 of 3, waiting for a review | 0 |
+
+Each trial also had three runs where the model wrote the tests. None was verified. A pass there proves little. [Record](docs/benchmarks/2026-12-29/own-model.json)
+
+| Check | Result |
+|---|---|
+| Unit tests: worker 202, command 20, desktop 120. Clippy with warnings denied on all three | Passed, clean |
+| `own` (new, synthetic Ollama), `consult`, `api`, `queue`, `start_ui`, `runs_ui`, `controls` on the package with the latest main | Passed |
+| `choose`, `cycle`, `remote`, `cli`, `cli_remote`, `choose_ui`, `machines_ui`, `controls_runs` on slightly earlier builds of this branch | Passed |
+| `controls_ui` | Passed with `/usr/share/vulkan` hidden. Without that the window crashed in a software graphics driver, because the shell offered a second Mesa |
+| `second_computer.sh` with a stand-in for the client, power cut included | Passed |
+| Other groups of `verify_phase_two.py` | Not run for this change |
+| Live subscription use, API spending, downloads | None |
+
+**Not done.** No model large enough for real work was tried. No run with a local model has been verified. No graphics card took part.
+
 ## Your own test command in the window · 2026-12-29
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription.

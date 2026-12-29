@@ -559,6 +559,8 @@ formation improve --answers ollama:MODEL --reviews ollama:OTHER "GOAL"
 * Small models are wrong more often. Your checks and the reviewer decide, as they do for any other model.
 * On [another computer](#run-on-another-computer), the Ollama there answers.
 
+**Tried with very small real models.** On 2026-12-29 a virtual machine without a graphics card or any sign-in was the other computer. The whole path worked, but models of about 0.6 billion parameters are too small for real use. In the last trial the writer solved one of three one-function tasks against the owner's tests, on its third attempt. That change then waited for a review. Where the model also wrote the tests, a pass says little, because the tests can be too weak. Paired with a second tiny model as reviewer, nothing was verified: it rejected every change that passed, the correct one too. No larger model has been tried. [Record](benchmarks/2026-12-29/own-model.json)
+
 ```json
 {"v": 1, "action": {"action": "consult", "run": "RUN", "step": 1, "rounds": 8,
   "advisor": {"client": "ollama", "model": "MODEL"}, "reviewer": {"client": "ollama", "model": "OTHER"}}}
