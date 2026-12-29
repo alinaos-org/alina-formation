@@ -53,7 +53,6 @@ fn start(args: &[&str], body: &[u8]) -> Res<(Child, BufReader<ChildStdout>)> {
                 "XDG_DATA_HOME",
                 "XDG_CONFIG_HOME",
                 "PATH",
-                "GOMODCACHE",
                 // Another computer may take a key that only the agent holds.
                 "SSH_AUTH_SOCK",
                 // Stand-ins that Formation's own checks use.
@@ -61,6 +60,7 @@ fn start(args: &[&str], body: &[u8]) -> Res<(Child, BufReader<ChildStdout>)> {
                 "FORMATION_SYNTHETIC_ROOM",
             ]
             .into_iter()
+            .chain(wb::TOOL_FOLDERS)
             .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")

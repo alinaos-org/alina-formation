@@ -3,6 +3,8 @@
 //! A development run can be read, asked to stop, resumed and put on a branch.
 //! The queue can be read and asked to stop. See `runs`.
 mod intent;
+#[cfg(test)]
+mod intent_tests;
 mod library;
 mod prepare;
 mod runs;

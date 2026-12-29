@@ -27,6 +27,7 @@ A reply is a proposal. Formation decides nothing on its word.
 * **Checks decide.** Only the owner's granted checks can make a run verified. An opinion can block a result. It can never rescue a failed check. The evidence stores results and opinions apart.
 * **Criteria are frozen first.** They name granted checks, add tests and protect paths before any change exists. Later changes cannot touch those tests or paths. A check that is meant to measure the goal must fail on the original.
 * **Checks outside the criteria are still watched.** The criteria can leave out a granted check, for example one that already fails. Once the others pass, Formation runs it again and compares it with the code the run started from. If it now fails, or prints lines it did not print before, the window, the spoken status, the evidence and the reviewer all say so. It never decides the result. Numbers in the output are ignored, so a fault that only moved is not new.
+* **Formatting costs nothing.** If you granted a check such as `cargo fmt --check` and it passes on your code, Formation has the same tool format the files a reply wrote. Your check still decides.
 * **The owner's bounds hold.** Policy limits attempts, files, bytes and folders. The runner that defines the checks is pinned when the criteria freeze.
 * **Simulation is named.** A run driven by a recorded script says so in every view and spoken line.
 
@@ -491,6 +492,32 @@ Leaving out the second one shows why the checks run again. Git separates it from
 
 Both trials left one question open. A shift was all or nothing, so an owner who disliked one fix could not keep the others. Now they can [leave one out](#leave-one-improvement-out).
 
+### Nights and the mornings after, live
+
+In the night from 2026-12-28 to 2026-12-29 the same models worked through four queues with nobody watching. Then a script did what an owner would do in the morning with the `formation` command: put one result on a branch, merge it and bring the others up to date, until none was left. The [record](benchmarks/2026-12-28/live-nights.json) has every run, journal, opinion, patch and token count.
+
+| Night | Projects | Merged | Requests | Night and morning |
+|---|---|---:|---:|---:|
+| 1 | go-humanize, roxmltree, pico-args | 7 of 8 | 56 | 22 and 5 minutes |
+| 2 | go-humanize, roxmltree | 7 of 7 | 42 | 14 and 4 minutes |
+| 3 | Formation's own worker | 2 of 4 | 24 | 36 and 3 minutes |
+| 4 | Formation's own worker, the two pieces that night 3 lost | 2 of 2 | 8 | 11 and 3 minutes |
+
+After nights 1 and 2 the projects' own tests passed on the merged code, and the new tests failed on the old code. One result met a conflict and was done again by a model. The others that waited followed without asking one.
+
+**The nights were most useful for what went wrong.** Two shifts found the same fault. A third attempt repeated the fault of the first. Good tests were lost over their formatting, and some were put in the very file that had to change. [ADR 101](adr/101-less-good-work-lost.md) has what changed. The projects and goals differ from night to night, so the numbers do not measure how much each fix helped. In night 4 the new formatting step was needed once. Asking again for tests was not needed, so only [a check with recorded replies](../scripts/check_tidy.py) has shown it.
+
+Formation's own source now holds what nights 3 and 4 made:
+
+| Fault | What an owner would have seen |
+|---|---|
+| A full stop after "Ask for changes to result two" | The request was not understood |
+| Failed Rust tests in quiet output | They could not be left out of a check |
+| A crate in a Rust workspace whose lock file is at the top | Wrong checks were suggested |
+| The timer turned on when the computer had been awake for hours | The health report said at once that it had not run for hours |
+
+ALINA changed one of the four. The third fix used the lock file of any crate above, and Cargo does that only inside a workspace. The model had followed its goal exactly, the goal was incomplete, and neither the checks nor the reviewer noticed. **A verified change meets its goal. Whether the goal is right is still for you to read.**
+
 ### Formation on its own code, live
 
 Later on 2026-12-27 the same models worked on Formation's own headless worker. They were told where to look and what counts as a fault, and no fault was named. **Formation found and fixed eight in 35 minutes with 38 requests.** ALINA read each one, judged all eight to be real and took them in. The [record](benchmarks/2026-12-27/live-self-improvement.json) has every request and the patch.
@@ -545,6 +572,31 @@ An API account is billed for each request and is separate from any subscription.
 
 Formation reserves the most a request could cost before it leaves, and refuses one that does not fit under the ceiling. It settles at the reported use. After a stop or a timeout the reservation stays held, because the provider may still bill it. A credit, quota or key refusal pauses the account. Nothing is retried and nothing moves to another account. Set a limit on the provider's own page as well, because Formation counts only what it sends.
 
+## Use a model on this computer
+
+[Ollama](https://ollama.com) can answer a run's requests with a model you installed in it. That needs no account and costs nothing, and no project text leaves the computer. [ADR 100](adr/100-models-on-this-computer.md) records the rules.
+
+1. Start Ollama with its cloud features off: `OLLAMA_NO_CLOUD=1 ollama serve`. Formation refuses it otherwise.
+2. Install one model or, better, two. One writes and the other reviews. A model of at least 7 billion parameters made for code is a sensible start.
+3. Name them. In the window, choose **Ollama** among those who answer if you have one model. With more, [let Formation choose](#let-formation-choose-the-model), allow **Ollama** and fix a model for each request.
+
+```sh
+formation improve --answers ollama:MODEL --reviews ollama:OTHER "GOAL"
+```
+
+* Each name is the one `ollama list` shows, with its tag. `ollama` alone means the only model there is.
+* A model holds a limited amount of text. Formation leaves out whole files that do not fit and names them in the evidence.
+* It can write and change files, not delete them.
+* Small models are wrong more often. Your checks and the reviewer decide, as they do for any other model.
+* On [another computer](#run-on-another-computer), the Ollama there answers.
+
+**Tried with very small real models.** On 2026-12-29 a virtual machine without a graphics card or any sign-in was the other computer. The whole path worked, but models of about 0.6 billion parameters are too small for real use. In the last trial the writer solved one of three one-function tasks against the owner's tests, on its third attempt. That change then waited for a review. Where the model also wrote the tests, a pass says little, because the tests can be too weak. Paired with a second tiny model as reviewer, nothing was verified: it rejected every change that passed, the correct one too. No larger model has been tried. [Record](benchmarks/2026-12-29/own-model.json)
+
+```json
+{"v": 1, "action": {"action": "consult", "run": "RUN", "step": 1, "rounds": 8,
+  "advisor": {"client": "ollama", "model": "MODEL"}, "reviewer": {"client": "ollama", "model": "OTHER"}}}
+```
+
 ## Let results suggest a model
 
 `scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it to a route you named, and it says when the suggested route is paid. It needs finished runs in your own library before it can suggest anything.
@@ -576,7 +628,8 @@ It takes the lightest model that fits the request. Finding files and reviewing n
 
 | Policy | Meaning |
 |---|---|
-| no `choosing` | Any subscription client that is signed in. No API account |
+| no `choosing` | Any subscription client that is signed in. No API account and not Ollama |
+| `"choosing": {"among": ["ollama"]}` | Only [models on this computer](#use-a-model-on-this-computer) |
 | `"choosing": {"among": ["claude", "anthropic_api"]}` | Only these routes. The Anthropic API may be billed, under your ceilings, and only when no included model will do |
 | `"choosing": {"fixed": [{"request": "change", "advisor": {"client": "claude", "model": "claude-opus-5-6"}}]}` | This exact model for that request, and nothing in its place |
 
@@ -730,7 +783,7 @@ formation status --follow            # look after it again, and bring it back
 formation queue place 3 Tower        # entry 3 of the queue
 ```
 
-* The client signed in for Formation on the other computer answers. Formation there picks one for each request, or you name it with `--answers` and `--reviews`. No sign-in or key is sent. API accounts answer only on the computer that holds them, so an automatic choice that may use one is refused.
+* The client signed in for Formation on the other computer answers. Formation there picks one for each request, or you name it with `--answers` and `--reviews`. [Ollama there](#use-a-model-on-this-computer) answers when you name it, and needs no sign-in. No sign-in or key is sent. API accounts answer only on the computer that holds them, so an automatic choice that may use one is refused.
 * You can close this computer. The run comes back when you follow it and it has ended, stopped or needs you. `formation stop` stops it there and brings it back.
 * If the connection is lost, the work goes on and Formation connects again. If a stop cannot be confirmed, the result says so and the exit code is not 0.
 * `formation take-back` goes on here with the run as it was when it left, for a computer that will not answer again.
@@ -784,6 +837,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
 | [`check_choose.py`](../scripts/check_choose.py) | An automatic choice with synthetic clients and a synthetic provider: lists of models, one choice and reason for each request, fixed models, a refusing client, no bill unless a paid route is named, a poor reply, a lost worker, a shift and the queue |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
+| [`check_tidy.py`](../scripts/check_tidy.py) | A real Rust library and recorded replies: tests and a change that only their formatting would have failed, code that does not parse, and tests in the file that has to change |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_week.py`](../scripts/check_week.py) | A simulated week with a clock it moves: eight nights, a worker ended after its durable writes, a full disk, sleep, a wrong clock, a lost network, an upgrade during a run, damaged files and the health report |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |

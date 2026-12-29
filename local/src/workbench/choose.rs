@@ -6,7 +6,7 @@
 //! routes the owner's policy allows. An API account is one of them only when
 //! the owner named it, so running out of a subscription never turns into a
 //! bill. Every choice carries its reason, and nothing here sends project text.
-use super::{consult, cycle, now, parts, ready, scorecard};
+use super::{consult, cycle, now, own, parts, ready, scorecard};
 use crate::{Result, Store, api, bench::*, budget, live, meter, native, protocol::Origin, scores};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::cmp::Reverse;
@@ -24,12 +24,13 @@ const RULES: usize = 8 * 1024;
 /// Reading this much is harder than the request itself.
 const LARGE: usize = 150 * 1024;
 
-pub(super) const CLIENTS: [Client; 5] = [
+pub(super) const CLIENTS: [Client; 6] = [
     Client::Claude,
     Client::Codex,
     Client::Gemini,
     Client::AnthropicApi,
     Client::OpenaiApi,
+    Client::Ollama,
 ];
 
 /// How much a model is trusted with before this project has results of its
@@ -43,7 +44,11 @@ enum Level {
 }
 
 /// None for a model this version does not know. It is never picked by itself.
-fn level(model: &str) -> Option<Level> {
+fn level(client: Client, model: &str) -> Option<Level> {
+    // Whatever the owner installed. It is asked only where they allowed it.
+    if client == Client::Ollama {
+        return Some(Level::Small);
+    }
     let family = |names: &[&str]| names.iter().any(|n| model.contains(n));
     if !["claude-", "gpt-", "gemini-"]
         .iter()
@@ -283,7 +288,7 @@ fn origin(client: Client) -> Option<Origin> {
         Client::Codex => Some(Origin::Codex),
         Client::Claude => Some(Origin::ClaudeCode),
         Client::Gemini => Some(Origin::Gemini),
-        Client::AnthropicApi | Client::OpenaiApi | Client::Auto => None,
+        Client::AnthropicApi | Client::OpenaiApi | Client::Ollama | Client::Auto => None,
     }
 }
 
@@ -300,6 +305,9 @@ fn open(client: Client, accounts: &[Account]) -> std::result::Result<Option<u32>
             Some(_) => Ok(None),
             None => off("There is no account yet."),
         };
+    }
+    if client == Client::Ollama {
+        return own::models().map(|_| None).map_err(|e| e.to_string());
     }
     let Some(origin) = origin(client) else {
         return off("It is not a route.");
@@ -341,6 +349,7 @@ fn saved(db: &Connection, client: Client) -> Result<Saved> {
 /// the last list and says so.
 fn read(db: &Connection, client: Client, accounts: &[Account]) -> Result<()> {
     let found = match (origin(client), client.metered()) {
+        _ if client == Client::Ollama => own::models(),
         (Some(origin), _) => live::models(origin),
         (_, Some(provider)) => accounts
             .iter()
@@ -415,7 +424,9 @@ enum Look {
 fn offer(db: &Connection, client: Client, accounts: &[Account], look: Look) -> Result<Offer> {
     let open = open(client, accounts);
     let mut kept = saved(db, client)?;
-    let old = now() - kept.2.unwrap_or(0) > FRESH && now() - kept.3 > AGAIN;
+    // Asking Ollama leaves nothing to wait for, and models come and go.
+    let old =
+        client == Client::Ollama || now() - kept.2.unwrap_or(0) > FRESH && now() - kept.3 > AGAIN;
     if open.is_ok() && (look == Look::Now || look == Look::WhenOld && old) {
         read(db, client, accounts)?;
         kept = saved(db, client)?;
@@ -450,7 +461,7 @@ fn accounts() -> Vec<Account> {
 
 fn allowed(policy: &Policy, client: Client) -> bool {
     if policy.choosing.among.is_empty() {
-        client.metered().is_none()
+        client.subscribed()
     } else {
         policy.choosing.among.contains(&client)
     }
@@ -499,7 +510,7 @@ impl Chooser {
                     client: o.client,
                     model: model.clone(),
                 };
-                let Some(level) = level(model).filter(|_| !self.out(&advisor)) else {
+                let Some(level) = level(o.client, model).filter(|_| !self.out(&advisor)) else {
                     continue;
                 };
                 let most = match o.client.metered() {
@@ -633,10 +644,10 @@ pub(super) fn choices(
     let offers = CLIENTS
         .into_iter()
         .map(|c| {
-            let look = if refresh && allowed(policy, c) {
-                Look::Now
-            } else {
-                Look::Never
+            let look = match allowed(policy, c) {
+                true if refresh => Look::Now,
+                true if c == Client::Ollama => Look::WhenOld,
+                _ => Look::Never,
             };
             offer(db, c, &accounts, look)
         })
@@ -723,7 +734,7 @@ mod tests {
                 client,
                 model: model.into(),
             },
-            level: level(model).unwrap(),
+            level: level(client, model).unwrap(),
             likely: meter::likely(model, 60_000),
             most: client.metered().map(|_| 1_000_000),
             used: None,
@@ -816,8 +827,9 @@ mod tests {
             vec![may(Client::Claude, "claude-haiku-5-5")],
         );
         assert!(why.contains("strongest"), "{why}");
-        assert_eq!(level("claude-example"), None);
-        assert_eq!(level("my-haiku"), None);
+        assert_eq!(level(Client::Claude, "claude-example"), None);
+        assert_eq!(level(Client::Claude, "my-haiku"), None);
+        assert_eq!(level(Client::Ollama, "my-haiku"), Some(Level::Small));
     }
 
     #[test]
@@ -904,7 +916,7 @@ mod tests {
     fn a_policy_allows_a_bill_only_by_name() {
         let mut policy = Policy::default();
         for c in CLIENTS {
-            assert_eq!(allowed(&policy, c), c.metered().is_none());
+            assert_eq!(allowed(&policy, c), c.subscribed());
         }
         let auto = Advisor {
             client: Client::Auto,

@@ -25,6 +25,23 @@ if len(sys.argv) > 1:
 FOUND = {"go": "Go", "python": "Python", "node": "Node.js"}
 
 
+def moved(env, base, project):
+    """The command finds packages in folders the owner chose for a tool, and
+    not only in the usual ones."""
+    away = base / "elsewhere/pkg"
+    away.mkdir(parents=True)
+    (away / "mod").symlink_to(base / "gomod")
+    env = {k: v for k, v in env.items() if k != "GOMODCACHE"}
+    said = []
+    for more in ({}, {"GOPATH": str(base / "elsewhere")}):
+        done = subprocess.run(
+            [fx.WORKER.with_name("formation"), "checks", "--suggest", "--packages", "--project", str(project), "--json"],
+            env=env | more, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        said.append("not on this computer" in done.stdout)
+    assert said == [True, False], (said, done.stdout, done.stderr)
+
+
 def library(env, base):
     """A Rust library that commits no lock file, as many do."""
     root = base / "rust"
@@ -311,6 +328,9 @@ def main():
             assert ready["kinds"] == [kind] and not ready["prepare"] and not ready["notes"], ready
             # Nothing is granted by looking or by copying.
             assert fx.ask(env, action="runner", project=project)["revision"] == 0
+            if name == "go":
+                moved(env, base, project)
+                assert fx.ask(env, action="runner", project=project)["revision"] == 0
             runner = ready["runner"]
             links = sorted((data / "formation/workbench/packages").glob(f"{project}-*"))
             assert len(links) == 1 and str(links[0].resolve()) in runner["roots"], links

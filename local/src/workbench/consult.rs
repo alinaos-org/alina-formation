@@ -10,7 +10,7 @@
 use super::{
     choose::{self, Chooser},
     cycle::{self, Spent},
-    parts,
+    own, parts,
 };
 use crate::{
     Result, api,
@@ -45,7 +45,7 @@ const NOT_JSON: &str = "It was not one JSON answer.";
 /// What to tell whoever answers a request again, when Formation knows why the
 /// last reply to it was lost. Fixed text, so nothing a model or a project
 /// wrote reaches the rules.
-fn again(last: &str) -> &'static str {
+pub(super) fn again(last: &str) -> &'static str {
     match last {
         api::CAPPED => {
             "LAST TIME
@@ -66,6 +66,8 @@ enum Route<'a> {
     Subscription(Origin, &'a str),
     /// The owner's API account, billed for each request.
     Metered(Provider, &'a str),
+    /// A model Ollama serves on this computer. Empty for the only one.
+    Own(&'a str),
 }
 
 fn route(advisor: &Advisor) -> Result<Route<'_>> {
@@ -81,6 +83,9 @@ fn route(advisor: &Advisor) -> Result<Route<'_>> {
         }
         meter::price(provider, model)?;
         return Ok(Route::Metered(provider, model));
+    }
+    if advisor.client == Client::Ollama {
+        return Ok(Route::Own(model));
     }
     let (origin, model) = match advisor.client {
         Client::Codex if model.is_empty() => (Origin::Codex, "ChatGPT default"),
@@ -105,7 +110,8 @@ pub(super) fn check(advisor: &Advisor) -> Result<()> {
     route(advisor).map(|_| ())
 }
 
-fn task(ask: &Ask) -> String {
+/// What to do, then the shapes to answer in.
+pub(super) fn task(ask: &Ask) -> String {
     match ask {
         Ask::Evidence { .. } => "TASK
 Choose the files someone must read to make this change and to test it. Give at most 12 paths, each copied exactly from `files`.
@@ -115,13 +121,13 @@ SHAPE
         .into(),
         Ask::Criteria { .. } => format!(
             "TASK
-Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. A test must run the code and look at the result. Never read or search a source file from a test: that passes whatever the code does. The statement is one plain line of at most 2000 characters. Nobody can change your tests later, so their own setup must work here: use the project's own fixtures and helpers over stand-ins you write, and give a stand-in everything the code asks of it. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
+Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. Every file your tests write is frozen, and the change that follows cannot touch it. So never put a test in a file that has to change to meet the goal, even where the project keeps its unit tests there. Write a file of its own and, in Rust, name it with `#[cfg(test)] mod` in the file of the parent module. A test must run the code and look at the result. Never read or search a source file from a test: that passes whatever the code does. The statement is one plain line of at most 2000 characters. Nobody can change your tests later, so their own setup must work here: use the project's own fixtures and helpers over stand-ins you write, and give a stand-in everything the code asks of it. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
 SHAPE
 {{\"answer\":\"criteria\",\"criteria\":{{\"schema\":\"{CRITERIA_SCHEMA}\",\"statement\":\"one plain sentence\",\"expect\":[{{\"check\":\"name\",\"before\":\"fails\"}}],\"tests\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}],\"protect\":[]}}}}
 {EDITS}"
         ),
         Ask::Change { .. } => format!("TASK
-Propose the smallest change that makes every check in `criteria` pass. An edit is one of the shapes under EDITS. Use `replace` for any file longer than 200 lines, and never repeat a long file whole or reformat code the goal does not touch. A long reply is cut off and lost. You cannot touch the tests or the protected paths. Never change the code only to suit how a test is set up. If a test in `criteria` cannot pass whatever the code does, because its own setup fails or it is mistaken, answer {{\"answer\":\"decline\",\"reason\":\"one plain sentence\"}} and say which test and why, in at most 500 characters. The tests may then be written again, once. The summary is one plain line of at most 200 characters, and a longer one is refused with the change. `feedback` says why earlier attempts did not stand. `bounds`, when present, is where the owner lets you write. An edit outside `allow` or inside `deny` refuses the change.
+Propose the smallest change that makes every check in `criteria` pass. An edit is one of the shapes under EDITS. Use `replace` for any file longer than 200 lines, and never repeat a long file whole or reformat code the goal does not touch. A long reply is cut off and lost. You cannot touch the tests or the protected paths. Never change the code only to suit how a test is set up. If a test in `criteria` cannot pass whatever the code does, because its own setup fails or it is mistaken, answer {{\"answer\":\"decline\",\"reason\":\"one plain sentence\"}} and say which test and why, in at most 500 characters. The tests may then be written again, once. The summary is one plain line of at most 200 characters, and a longer one is refused with the change. `feedback` says why earlier attempts did not stand. Its kind `tried` is the last attempt as a patch. The files are as they were before it, so give every edit again: keep what was right in it and mend what was not. Its kind `earlier` says why attempts before that one were rejected. Do not bring back a fault named there. `bounds`, when present, is where the owner lets you write. An edit outside `allow` or inside `deny` refuses the change.
 SHAPE
 {{\"answer\":\"change\",\"summary\":\"one plain sentence\",\"edits\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}]}}
 {EDITS}"),
@@ -151,8 +157,18 @@ SHAPE
 
 /// Leave out whole evidence files until the request fits. One the goal or the
 /// criteria name goes last, and the model's own order decides between others.
-fn fit(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
-    let mut whole = match brief(ask, last, &[]) {
+pub(super) fn fit(
+    ask: &Ask,
+    most: usize,
+    write: impl Fn(&Ask, &[String]) -> Result<String>,
+) -> Result<(String, Vec<String>)> {
+    let brief = |ask: &Ask, unseen: &[String]| {
+        write(ask, unseen).and_then(|text| match text.len() > most {
+            true => Err(TOO_LARGE.into()),
+            false => Ok(text),
+        })
+    };
+    let mut whole = match brief(ask, &[]) {
         Err(e) if e.to_string() == TOO_LARGE => ask.clone(),
         done => return Ok((done?, vec![])),
     };
@@ -179,7 +195,7 @@ fn fit(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
             .filter(|i| !kept.contains(i))
             .map(|i| files[i].path.clone())
             .collect();
-        match brief(&whole, last, &unseen) {
+        match brief(&whole, &unseen) {
             Ok(fits) => text = Some((fits, unseen)),
             Err(_) => kept.retain(|k| *k != i),
         }
@@ -192,14 +208,7 @@ fn brief(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
     if matches!(ask, Ask::Approve { .. } | Ask::Part { .. }) {
         return Err("Only the owner answers this. No model is asked.".into());
     }
-    let missing = if unseen.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "NOT SHOWN\nThe request could not hold all the evidence. These files exist and are left out: {}. Do not guess what is in them, and do not replace them.\n",
-            serde_json::to_string(unseen)?
-        )
-    };
+    let missing = missing(unseen)?;
     let brief = format!(
         "{RULES}{}{}{missing}REQUEST\n{}",
         task(ask),
@@ -210,6 +219,17 @@ fn brief(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
         return Err(TOO_LARGE.into());
     }
     Ok(brief)
+}
+
+pub(super) fn missing(unseen: &[String]) -> Result<String> {
+    Ok(if unseen.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "NOT SHOWN\nThe request could not hold all the evidence. These files exist and are left out: {}. Do not guess what is in them, and do not replace them.\n",
+            serde_json::to_string(unseen)?
+        )
+    })
 }
 
 /// One JSON answer, alone or inside a single code fence. Anything else is
@@ -239,12 +259,31 @@ fn put(
     last: &str,
     stop: &AtomicBool,
 ) -> (cycle::Asked, Exchange, Option<u8>) {
-    let (route, (brief, unseen)) = match route(advisor).and_then(|r| Ok((r, fit(ask, last)?))) {
+    let ready = route(advisor).and_then(|route| match route {
+        // A model here says itself how much it can read.
+        Route::Own(_) => Ok((route, Default::default())),
+        _ => Ok((
+            route,
+            fit(ask, MAX_BRIEF, |ask, unseen| brief(ask, last, unseen))?,
+        )),
+    });
+    let (route, (brief, unseen)) = match ready {
         Ok(ready) => ready,
         Err(e) => return (Err(e.to_string()), Exchange::default(), None),
     };
     let (origin, model) = match route {
         Route::Subscription(origin, model) => (origin, model),
+        Route::Own(model) => {
+            let (text, exchange) = own::ask(model, ask, last, stop);
+            let asked = match settle(text, stop) {
+                Err(_) if stop.load(Ordering::Acquire) => {
+                    Err("The request was stopped. Nothing counts requests on this computer.".into())
+                }
+                asked => asked,
+            };
+            let (asked, exchange) = whole(asked, exchange);
+            return (asked, exchange, None);
+        }
         Route::Metered(provider, model) => {
             let (text, bill) = api::ask(provider, model, project, &brief, stop);
             let exchange = Exchange {
@@ -485,6 +524,10 @@ pub(super) fn run(
 mod tests {
     use super::*;
 
+    fn fit_all(ask: &Ask) -> Result<(String, Vec<String>)> {
+        fit(ask, MAX_BRIEF, |ask, unseen| brief(ask, "", unseen))
+    }
+
     fn criteria() -> Criteria {
         Criteria {
             schema: CRITERIA_SCHEMA.into(),
@@ -621,7 +664,7 @@ mod tests {
             truncated: false,
         };
         assert_eq!(brief(&huge, "", &[]).unwrap_err().to_string(), TOO_LARGE);
-        assert_eq!(fit(&huge, "").unwrap_err().to_string(), TOO_LARGE);
+        assert_eq!(fit_all(&huge).unwrap_err().to_string(), TOO_LARGE);
     }
 
     #[test]
@@ -640,7 +683,7 @@ mod tests {
         };
         let small = ask(vec![file("a.rs", 1), file("src/last.rs", 1)]);
         assert_eq!(
-            fit(&small, "").unwrap(),
+            fit_all(&small).unwrap(),
             (brief(&small, "", &[]).unwrap(), vec![])
         );
         // The file the goal names stays, then the others in the order given.
@@ -650,10 +693,10 @@ mod tests {
             file("c.rs", 9),
             file("src/last.rs", 200),
         ]);
-        let (text, unseen) = fit(&large, "").unwrap();
+        let (text, unseen) = fit_all(&large).unwrap();
         assert_eq!(unseen, ["b.rs"]);
         assert!(text.len() <= MAX_BRIEF && text.contains("left out: [\"b.rs\"]"));
-        assert!(fit(&ask(vec![file("a.rs", 400)]), "").is_err());
+        assert!(fit_all(&ask(vec![file("a.rs", 400)])).is_err());
     }
 
     #[test]
@@ -686,6 +729,16 @@ mod tests {
         assert!(!ask(Client::Codex, "").independent("OpenAI API gpt-6-luna"));
         assert!(route(&ask(Client::Gemini, GEMINI_MODELS[0])).is_ok());
         assert!(route(&ask(Client::Gemini, "")).is_err());
+        assert!(matches!(
+            route(&ask(Client::Ollama, "library/coder:7b")).unwrap(),
+            Route::Own("library/coder:7b")
+        ));
+        assert_eq!(
+            Advisor::parse("Ollama coder:7b"),
+            Some(ask(Client::Ollama, "coder:7b"))
+        );
+        assert!(ask(Client::Ollama, "coder:7b").independent("Ollama other:7b"));
+        assert!(!ask(Client::Ollama, "coder:7b").independent("Ollama"));
         for model in ["two words", "--flag=1 x", "a/b", "é", &"m".repeat(49)] {
             assert!(route(&ask(Client::Claude, model)).is_err(), "{model}");
         }

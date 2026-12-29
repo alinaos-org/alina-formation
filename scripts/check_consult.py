@@ -279,7 +279,8 @@ def test(home):
     answers("codex", REJECT)
     view, stages, say = consult(run, view["step"], client="codex")
     assert view["state"] == "waiting" and view["ask"]["ask"] == "change" and view["ask"]["attempt"] == 2, view
-    assert view["ask"]["feedback"][-1]["kind"] == "review", view["ask"]["feedback"]
+    told = view["ask"]["feedback"]
+    assert [f["kind"] for f in told] == ["tried", "review"] and told[0]["output"].startswith("diff --git a/src/calc.py"), told
 
     # ---- A stop ends the wait for a client. Nothing is assumed about usage.
     (profile / "claude/hold").touch()
@@ -412,7 +413,7 @@ def test(home):
     view, _, _ = consult(run, view["step"])
     assert view["ask"]["ask"] == "criteria" and view["attempt"] == 1, view
     assert "imports calc_helpers" in view["ask"]["feedback"][0]["detail"], view["ask"]["feedback"]
-    assert "Asked once for the criteria again" in journal(run)[-1], journal(run)[-1]
+    assert "Asked once for the criteria again" in journal(run)[-1] and "criteria" not in view, journal(run)[-1]
     answers("claude", TRIPLE)
     view, _, _ = consult(run, view["step"])
     assert view["ask"]["ask"] == "change" and view["criteria_digest"] != first_set, view

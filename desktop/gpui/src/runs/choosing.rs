@@ -4,12 +4,13 @@
 use super::{view::*, *};
 
 /// Subscription clients first. An API account costs money for each request.
-const ROUTES: [wb::Client; 5] = [
+const ROUTES: [wb::Client; 6] = [
     wb::Client::Claude,
     wb::Client::Codex,
     wb::Client::Gemini,
     wb::Client::AnthropicApi,
     wb::Client::OpenaiApi,
+    wb::Client::Ollama,
 ];
 
 #[derive(Default)]
@@ -56,6 +57,7 @@ pub(super) fn clients(all: &[wb::Advisor]) -> String {
     for a in all {
         let name = match a.client {
             wb::Client::Auto => "signed-in subscriptions",
+            wb::Client::Ollama => "Ollama on this computer",
             other => other.name(),
         };
         if !names.contains(&name) {

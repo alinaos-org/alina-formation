@@ -87,6 +87,23 @@ pub(super) struct Saved {
     pub runner: Runner,
 }
 
+impl Saved {
+    /// The grant with one of its checks alone, in the form that writes files.
+    pub(super) fn writer(&self, name: &str, argv: Vec<String>) -> Self {
+        let mut runner = self.runner.clone();
+        runner.checks.retain(|c| c.name == name);
+        for check in &mut runner.checks {
+            check.name = format!("{name} (writing)");
+            check.argv = argv.clone();
+        }
+        Self {
+            revision: self.revision,
+            digest: self.digest.clone(),
+            runner,
+        }
+    }
+}
+
 pub(super) fn saved(db: &Connection, project: i64) -> Result<Option<Saved>> {
     let row = db
         .query_row(
@@ -1389,6 +1406,19 @@ pub(super) fn check_with(
     name: &str,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Record> {
+    check_then(db, id, saved, name, progress, &mut |_| {})
+}
+
+/// The same, with a look at the copy's files as the check left them. Every
+/// process has ended by then. A check on another computer shows none.
+pub(super) fn check_then(
+    db: &mut Connection,
+    id: &str,
+    saved: &Saved,
+    name: &str,
+    progress: &mut dyn FnMut(u64, u64),
+    after: &mut dyn FnMut(&Path),
+) -> Result<Record> {
     let dir = space::dir(id)?;
     let _writer = space::lock(&dir)?;
     let space = space::load(db, id)?;
@@ -1439,7 +1469,15 @@ pub(super) fn check_with(
             let job = remote::Job::new(&unit, &space, &saved.runner, check);
             remote::check(db, place, &dir, &job, progress)?
         }
-        None => execute(&dir, &unit, &saved.runner, check, &space.head, progress),
+        None => execute_then(
+            &dir,
+            &unit,
+            &saved.runner,
+            check,
+            &space.head,
+            progress,
+            after,
+        ),
     };
     conclude(db, row, &unit, finish)?;
     let _ = fs::remove_file(dir.join("stop"));
@@ -1473,6 +1511,18 @@ pub(super) fn execute(
     head: &str,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Finish {
+    execute_then(dir, unit, runner, check, head, progress, &mut |_| {})
+}
+
+fn execute_then(
+    dir: &Path,
+    unit: &str,
+    runner: &Runner,
+    check: &Check,
+    head: &str,
+    progress: &mut dyn FnMut(u64, u64),
+    after: &mut dyn FnMut(&Path),
+) -> Finish {
     let mut finish = run(dir, unit, runner, check, progress);
     for wait in UNPLACED {
         if !finish.unplaced {
@@ -1492,6 +1542,7 @@ pub(super) fn execute(
         if finish.outcome != Outcome::Refused {
             finish.detail.left_behind = leftovers(dir);
         }
+        after(&dir.join("tree"));
         // Best effort. Every later operation restores the tree again first.
         let _ = space::restore(dir, head);
         let _ = wipe(&dir.join("run"));

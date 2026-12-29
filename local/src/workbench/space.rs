@@ -1289,6 +1289,20 @@ fn changed(dir: &Path, from: &str, to: &str) -> Result<Vec<Touched>> {
     Ok(files)
 }
 
+/// The paths that differ, and whether each was there before.
+pub(super) fn touched(
+    db: &Connection,
+    id: &str,
+    from: &str,
+    to: &str,
+) -> Result<Vec<(String, bool)>> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    load(db, id)?;
+    let files = changed(&dir, from, to)?.into_iter();
+    Ok(files.map(|f| (f.path, f.status != "A")).collect())
+}
+
 /// The patch between two checkpoints of one copy.
 fn difference(dir: &Path, from: &str, to: &str) -> Result<Vec<u8>> {
     Call::new(&[
