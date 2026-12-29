@@ -92,6 +92,9 @@ pub(super) struct Memo {
     pub searching: Vec<String>,
     /// Better tests were asked for once.
     pub urged: bool,
+    /// Why the first tests were withdrawn, in the proposer's words. Once a run.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub withdrawn: String,
     pub opinions: Vec<Opinion>,
     pub authors: Vec<Author>,
     pub attempts: Vec<Attempt>,
@@ -1591,7 +1594,44 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             run.memo.author = reply.by.clone();
             run.memo.summary = String::new();
             run.state = RunState::Working;
+            let earlier = std::mem::take(&mut run.memo.feedback);
             refuse(run, format!("The proposer declined. {reason}"));
+            if faulty(run) {
+                // Nobody may touch frozen tests, so a mistake in them would
+                // cost every attempt that is left.
+                run.memo.withdrawn = reason.clone();
+                let mut feedback = vec![Feedback {
+                    kind: "declined".into(),
+                    name: "tests".into(),
+                    detail: format!(
+                        "Whoever was to make the change declined, and gave this reason, which may be wrong: {reason}"
+                    ),
+                    output: String::new(),
+                }];
+                feedback.extend(earlier);
+                let request = Ask::Criteria {
+                    goal: run.aim(),
+                    evidence: run.memo.evidence.clone(),
+                    checks: granted(db, run)?,
+                    feedback,
+                    bounds: bounds(&run.policy),
+                };
+                run.memo.feedback = vec![Feedback {
+                    kind: "refused".into(),
+                    name: "tests".into(),
+                    detail: format!(
+                        "The criteria were written again after an attempt was declined: {reason}"
+                    ),
+                    output: String::new(),
+                }];
+                self::ask(run, Stage::Criteria, request);
+                run.memo.authors.push(author);
+                let note = format!(
+                    "Attempt {} was declined. Asked once for the criteria again, in case the tests are at fault.",
+                    run.attempt
+                );
+                return save(db, run, Some((did, &note)), emit);
+            }
             format!("Attempt {} was declined.", run.attempt)
         }
         (Ask::Review { .. }, Answer::Review { verdict, findings }) => {
@@ -1647,6 +1687,20 @@ fn known(db: &Connection, run: &Run, seen: &[Rehearsed], under: &str) -> Result<
         }
     }
     Ok(checks)
+}
+
+/// Whether a declined change may send the criteria back, which happens once a
+/// run. Criteria that Formation did not ask a model for stay as they are.
+fn faulty(run: &Run) -> bool {
+    let memo = &run.memo;
+    memo.withdrawn.is_empty()
+        && run.attempt < run.policy.attempts
+        && memo.criteria.as_ref().is_some_and(|c| !c.tests.is_empty())
+        && memo
+            .authors
+            .iter()
+            .rfind(|a| a.request == "criteria")
+            .is_some_and(|a| a.asked)
 }
 
 /// Put a request in front of whoever answers, and wait.
@@ -2147,7 +2201,11 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             Stage::Criteria => {
                 let request = change_request(&run)?;
                 ask(&mut run, Stage::Propose, request);
-                format!("Asked for a change, attempt 1 of {}.", run.policy.attempts)
+                format!(
+                    "Asked for a change, attempt {} of {}.",
+                    run.attempt + 1,
+                    run.policy.attempts
+                )
             }
             Stage::Evidence | Stage::Propose => {
                 return Err("This run has no open request. Discard it.".into());
@@ -2255,8 +2313,15 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         save(db, &mut run, Some((did, note)), emit)?;
                         continue;
                     }
+                    let mut goal = run.aim();
+                    if !run.memo.withdrawn.is_empty() {
+                        goal.push_str(&format!(
+                            "\nThe tests in these criteria are a second set. The first was withdrawn after an attempt was declined with this reason: {}\nJudge whether these tests still show that the goal is met.",
+                            run.memo.withdrawn
+                        ));
+                    }
                     let request = Ask::Review {
-                        goal: run.aim(),
+                        goal,
                         criteria: Box::new(run.memo.criteria.clone().ok_or("No frozen criteria.")?),
                         patch,
                         // Without ledger row numbers, which a reviewer once

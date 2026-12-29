@@ -1,0 +1,576 @@
+{
+  "schema": "formation.project-trials/1",
+  "label": "no model",
+  "date_local": "2026-12-29",
+  "script": "scripts/try_projects.py",
+  "trials": [
+    {
+      "project": "tap_py",
+      "commit": "3ce690979b990f28d4b47ead74b647a8780ad011",
+      "files": 49,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.2,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 1.2,
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "feedgen",
+      "commit": "acd2b4c9c70903524fbcc891780d21a10fdad1a8",
+      "files": 76,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.2,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 0.5,
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "docutils",
+      "commit": "e204b85b0e68859a33f8fac8a7648be9b6b0de5a",
+      "files": 773,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.8,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 5.5,
+          "reason": "Failed with exit code 1 after 5 seconds.",
+          "output_tail": ".................................................................... [ 14%]\n...................................................... [ 26%]\n.................................................................................................................................. [ 53%]\n............................................................................F............................................. [ 79%]\n............................s.................. [ 89%]\n.............................................FF                                        [100%]\n=================================== FAILURES ===================================\n____________________ HelperFunctionTests.test_relative_path ____________________\n\nself = <test.test_utils.test__init__.HelperFunctionTests testMethod=test_relative_path>\n\n    def test_relative_path(self):\n        # Build and return a path to `target`, relative to `source`:\n        # Use '/' as path sep in result.\n        self.assertEqual(utils.relative_path('spam', 'spam'), '')\n        source = os.path.join('h\u00e4m', 'spam', 'fileA')\n        target = os.path.join('h\u00e4m', 'spam', 'fileB')\n        self.assertEqual(utils.relative_path(source, target), 'fileB')\n        source = os.path.join('h\u00e4m', 'spam', 'fileA')\n        target = os.path.join('h\u00e4m', 'fileB')\n        self.assertEqual(utils.relative_path(source, target), '../fileB')\n        source = os.path.join('h\u00e4m', 'fileA')\n        target = os.path.join('..', 'spam', 'fileB')\n>       self.assertEqual(utils.relative_path(source, target),\n                         '../../spam/fileB')\nE       AssertionError: '/spam/fileB' != '../../spam/fileB'\nE       - /spam/fileB\nE       + ../../spam/fileB\nE       ? +++++\n\ntest/test_utils/test__init__.py:305: AssertionError\n____________________________ BuildHtmlTests.test_1 _____________________________\n\nself = <test_buildhtml.BuildHtmlTests testMethod=test_1>\n\n    def test_1(self) -> None:\n        opts = [\"--dry-run\", str(self.root)]\n        _dirs, files = process_and_return_filelist(opts)\n>       self.assertEqual(files.count(\"one.rst\"), 4)\nE       AssertionError: 0 != 4\n\ntools/test/test_buildhtml.py:88: AssertionError\n__________________________ BuildHtmlTests.test_local ___________________________\n\nself = <test_buildhtml.BuildHtmlTests testMethod=test_local>\n\n    def test_local(self) -> None:\n        opts = [\"--dry-run\", \"--local\", str(self.root)]\n        dirs, files = process_and_return_filelist(opts)\n>       self.assertEqual(len(dirs), 1)\nE       AssertionError: 2 != 1\n\ntools/test/test_buildhtml.py:93: AssertionError\n=========================== short test summary info ============================\nFAILED test/test_utils/test__init__.py::HelperFunctionTests::test_relative_path\nFAILED tools/test/test_buildhtml.py::BuildHtmlTests::test_1 - AssertionError:...\nFAILED tools/test/test_buildhtml.py::BuildHtmlTests::test_local - AssertionEr...\n3 failed, 464 passed, 16 skipped, 1868 subtests passed in 4.48s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 3 tests that already fail, the check python-tests passes: test/test_utils/test__init__.py::HelperFunctionTests::test_relative_path, tools/test/test_buildhtml.py::BuildHtmlTests::test_1, tools/test/test_buildhtml.py::BuildHtmlTests::test_local. Formation will not see what a change does to them, or to tests whose names contain theirs."
+        ],
+        "seconds": 9.1,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 4.6
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "speechrecognition",
+      "commit": "914e8801fc07696a39fd545eb9972ed96edcabf7",
+      "files": 110,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.6,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 5.9,
+          "reason": "Failed with exit code 1 after 5 seconds.",
+          "output_tail": ": in _execute_child\n    self._posix_spawn(args, executable, env, restore_signals, close_fds,\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <Popen: returncode: None args: ['/work/speech_recognition/flac-linux-x86_64'...>\nargs = ['/work/speech_recognition/flac-linux-x86_64', '--stdout', '--totally-silent', '--decode', '--force-aiff-format', '-']\nexecutable = '/work/speech_recognition/flac-linux-x86_64', env = None\nrestore_signals = True, close_fds = True, p2cread = 12, p2cwrite = 13\nc2pread = 14, c2pwrite = 15, errread = -1, errwrite = -1\n\n    def _posix_spawn(self, args, executable, env, restore_signals, close_fds,\n                     p2cread, p2cwrite,\n                     c2pread, c2pwrite,\n                     errread, errwrite):\n        \"\"\"Execute program using os.posix_spawn().\"\"\"\n        kwargs = {}\n        if restore_signals:\n            # See _Py_RestoreSignals() in Python/pylifecycle.c\n            sigset = []\n            for signame in ('SIGPIPE', 'SIGXFZ', 'SIGXFSZ'):\n                signum = getattr(signal, signame, None)\n                if signum is not None:\n                    sigset.append(signum)\n            kwargs['setsigdef'] = sigset\n    \n        file_actions = []\n        for fd in (p2cwrite, c2pread, errread):\n            if fd != -1:\n                file_actions.append((os.POSIX_SPAWN_CLOSE, fd))\n        for fd, fd2 in (\n            (p2cread, 0),\n            (c2pwrite, 1),\n            (errwrite, 2),\n        ):\n            if fd != -1:\n                file_actions.append((os.POSIX_SPAWN_DUP2, fd, fd2))\n    \n        if close_fds:\n            file_actions.append((os.POSIX_SPAWN_CLOSEFROM, 3))\n    \n        if file_actions:\n            kwargs['file_actions'] = file_actions\n    \n>       self.pid = os.posix_spawn(executable, args, env, **kwargs)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       FileNotFoundError: [Errno 2] No such file or directory: '/work/speech_recognition/flac-linux-x86_64'\n\n/nix/store/kh54imq7cvvz14r3x3z6l6772i3qsfj2-python3-3.14.11-env/lib/python3.14/subprocess.py:1819: FileNotFoundError\n=============================== warnings summary ===============================\nspeech_recognition/__init__.py:7\n  /work/speech_recognition/__init__.py:7: DeprecationWarning: aifc was removed in Python 3.13. Please be aware that you are currently NOT using standard 'aifc', but instead a separately installed 'standard-aifc'.\n    import aifc\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_audio.py::TestAudioFile::test_flac_mono_16_bit - FileNotFou...\nFAILED tests/test_audio.py::TestAudioFile::test_flac_mono_24_bit - FileNotFou...\nFAILED tests/test_audio.py::TestAudioFile::test_flac_stereo_16_bit - FileNotF...\nFAILED tests/test_audio.py::TestAudioFile::test_flac_stereo_24_bit - FileNotF...\n4 failed, 45 passed, 19 skipped, 1 warning in 4.42s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 4 tests that already fail, the check python-tests passes: tests/test_audio.py::TestAudioFile::test_flac_mono_16_bit, tests/test_audio.py::TestAudioFile::test_flac_mono_24_bit, tests/test_audio.py::TestAudioFile::test_flac_stereo_16_bit, tests/test_audio.py::TestAudioFile::test_flac_stereo_24_bit. Formation will not see what a change does to them, or to tests whose names contain theirs."
+        ],
+        "seconds": 10.2,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 3.6
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "check",
+      "commit": "5f7324f44a07959177ab728b7d619a799e9df1ac",
+      "files": 246,
+      "kinds": [
+        "CMake"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.5,
+      "checks": [
+        {
+          "name": "cmake-tests",
+          "outcome": "passed",
+          "seconds": 389.0,
+          "argv": [
+            "ctest",
+            "--build-and-test",
+            ".",
+            "/cache/cmake",
+            "--build-generator",
+            "Unix Makefiles",
+            "--build-options",
+            "-DBUILD_TESTING=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "--test-command",
+            "ctest",
+            "--output-on-failure",
+            "--no-tests=error"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "lcms2",
+      "commit": "866094b76c11aa02f88ba0134250d0a9765fdde1",
+      "files": 340,
+      "kinds": [
+        "CMake"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.5,
+      "checks": [
+        {
+          "name": "cmake-tests",
+          "outcome": "passed",
+          "seconds": 36.1,
+          "argv": [
+            "ctest",
+            "--build-and-test",
+            ".",
+            "/cache/cmake",
+            "--build-generator",
+            "Unix Makefiles",
+            "--build-options",
+            "-DBUILD_TESTING=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "--test-command",
+            "ctest",
+            "--output-on-failure",
+            "--no-tests=error"
+          ],
+          "folder": ""
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "gi-docgen",
+      "commit": "9aad94e9d7143a9429dbcdd917722f37720ab1fb",
+      "files": 146,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.2,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 1.4,
+          "reason": "Failed with exit code 2 after 1 second.",
+          "output_tail": "\n==================================== ERRORS ====================================\n____________________ ERROR collecting tests/test_config.py _____________________\nImportError while importing test module '/work/tests/test_config.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/v6mkg7jim92xmf8yqf1z3qrcaiiwgi7y-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_config.py:7: in <module>\n    from gidocgen import gir, config\ngidocgen/config.py:22: in <module>\n    from . import core, log, utils\ngidocgen/utils.py:14: in <module>\n    from typogrify.filters import typogrify\nE   ModuleNotFoundError: No module named 'typogrify'\n__________________ ERROR collecting tests/test_gir_parser.py ___________________\nImportError while importing test module '/work/tests/test_gir_parser.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/v6mkg7jim92xmf8yqf1z3qrcaiiwgi7y-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_gir_parser.py:7: in <module>\n    from gidocgen import gir, utils\ngidocgen/utils.py:14: in <module>\n    from typogrify.filters import typogrify\nE   ModuleNotFoundError: No module named 'typogrify'\n_____________________ ERROR collecting tests/test_utils.py _____________________\nImportError while importing test module '/work/tests/test_utils.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/v6mkg7jim92xmf8yqf1z3qrcaiiwgi7y-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_utils.py:9: in <module>\n    from gidocgen import gir, mdext, utils\ngidocgen/utils.py:14: in <module>\n    from typogrify.filters import typogrify\nE   ModuleNotFoundError: No module named 'typogrify'\n=========================== short test summary info ============================\nERROR tests/test_config.py\nERROR tests/test_gir_parser.py\nERROR tests/test_utils.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 3 errors during collection !!!!!!!!!!!!!!!!!!!!\n3 errors in 0.42s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check python-tests still fails. Its output names no test that could be left out. Python did not find typogrify, which some test files need. If they are packages, install them with the project's own tool, then read the build files again."
+        ],
+        "seconds": 3.9,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "pyiceberg",
+      "commit": "65adb28769a2ed278370f6ed32e275e238719790",
+      "files": 283,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.6,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 21.0,
+          "reason": "Failed with exit code 2 after 20 seconds.",
+          "output_tail": "onContext\nE   ModuleNotFoundError: No module named 'datafusion'\n_________________ ERROR collecting tests/table/test_inspect.py _________________\nImportError while importing test module '/work/tests/table/test_inspect.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/qi78xbc3b4kncahgcfywb6wz1ckj0p3s-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/table/test_inspect.py:31: in <module>\n    from tests.catalog.test_base import InMemoryCatalog\ntests/catalog/test_base.py:26: in <module>\n    from pyiceberg.catalog.memory import InMemoryCatalog\npyiceberg/catalog/memory.py:19: in <module>\n    from pyiceberg.catalog.sql import SqlCatalog\npyiceberg/catalog/sql.py:26: in <module>\n    from sqlalchemy import (\nE   ModuleNotFoundError: No module named 'sqlalchemy'\n_________________ ERROR collecting tests/table/test_upsert.py __________________\nImportError while importing test module '/work/tests/table/test_upsert.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/qi78xbc3b4kncahgcfywb6wz1ckj0p3s-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/table/test_upsert.py:22: in <module>\n    from datafusion import SessionContext\nE   ModuleNotFoundError: No module named 'datafusion'\n=========================== short test summary info ============================\nERROR tests/avro/test_decoder.py\nERROR tests/avro/test_reader.py\nERROR tests/benchmark/test_add_files_dup_check_benchmark.py\nERROR tests/benchmark/test_memory_benchmark.py\nERROR tests/catalog/test_base.py\nERROR tests/catalog/test_bigquery_metastore.py\nERROR tests/catalog/test_catalog_behaviors.py\nERROR tests/catalog/test_hive.py\nERROR tests/catalog/test_sql.py\nERROR tests/cli/test_console.py\nERROR tests/integration/test_add_files.py\nERROR tests/integration/test_catalog.py\nERROR tests/integration/test_delete_count.py\nERROR tests/integration/test_deletes.py\nERROR tests/integration/test_hive_migration.py\nERROR tests/integration/test_inspect_table.py\nERROR tests/integration/test_partitioning_key.py\nERROR tests/integration/test_reads.py\nERROR tests/integration/test_rest_scan_planning_integration.py\nERROR tests/integration/test_writes/test_optimistic_concurrency.py\nERROR tests/integration/test_writes/test_partitioned_writes.py\nERROR tests/integration/test_writes/test_writes.py\nERROR tests/io/test_pyarrow.py\nERROR tests/notebooks/test_pyiceberg_example.py\nERROR tests/notebooks/test_spark_integration_example.py\nERROR tests/table/test_datafusion.py\nERROR tests/table/test_inspect.py\nERROR tests/table/test_upsert.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 28 errors during collection !!!!!!!!!!!!!!!!!!!\n28 errors in 15.79s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check python-tests still fails. More than 40 of its tests fail, so its setup may be wrong. Python did not find datafusion, google, hive_metastore, nbformat, pyiceberg.avro.decoder_fast, pyspark and 2 more, which some test files need. If they are packages, install them with the project's own tool, then read the build files again."
+        ],
+        "seconds": 128.4,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "flac",
+      "commit": "612c4232fb95b634574430f86e19abdd5881270f",
+      "files": 847,
+      "kinds": [
+        "CMake"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.7,
+      "checks": [
+        {
+          "name": "cmake-tests",
+          "outcome": "failed",
+          "seconds": 2.1,
+          "reason": "Failed with exit code 1 after 1 second.",
+          "output_tail": "Internal cmake changing into directory: /cache/cmake\n======== CMake output     ======\nThe C compiler identification is GNU 16.2.0\nThe CXX compiler identification is GNU 16.2.0\nDetecting C compiler ABI info\nDetecting C compiler ABI info - done\nCheck for working C compiler: /nix/store/xpr2di452kmp3a60inpzr51drpfd9gxw-gcc-wrapper-16.2.0/bin/cc - skipped\nDetecting C compile features\nDetecting C compile features - done\nDetecting CXX compiler ABI info\nDetecting CXX compiler ABI info - done\nCheck for working CXX compiler: /nix/store/xpr2di452kmp3a60inpzr51drpfd9gxw-gcc-wrapper-16.2.0/bin/c++ - skipped\nDetecting CXX compile features\nDetecting CXX compile features - done\nCould NOT find PkgConfig (missing: PKG_CONFIG_EXECUTABLE) \nCMake Error at /nix/store/qx62rvc5zdmfg4dq0a9rxgmj493rh688-cmake-4.5.1/share/cmake-4.5/Modules/FindPackageHandleStandardArgs.cmake:290 (message):\n  Could NOT find Ogg (missing: OGG_INCLUDE_DIR OGG_LIBRARY) (found version\n  \"\")\nCall Stack (most recent call first):\n  /nix/store/qx62rvc5zdmfg4dq0a9rxgmj493rh688-cmake-4.5.1/share/cmake-4.5/Modules/FindPackageHandleStandardArgs.cmake:654 (_FPHSA_FAILURE_MESSAGE)\n  cmake/FindOgg.cmake:17 (find_package_handle_standard_args)\n  CMakeLists.txt:43 (find_package)\n\n\nConfiguring incomplete, errors occurred!\n======== End CMake output ======\nError: cmake execution failed\n",
+          "argv": [
+            "ctest",
+            "--build-and-test",
+            ".",
+            "/cache/cmake",
+            "--build-generator",
+            "Unix Makefiles",
+            "--build-options",
+            "-DBUILD_TESTING=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "--test-command",
+            "ctest",
+            "--output-on-failure",
+            "--no-tests=error"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check cmake-tests still fails. Its output names no test that could be left out."
+        ],
+        "seconds": 1.8,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "curl",
+      "commit": "032c40c43173f7d999049d2dc8d1d03fdf092119",
+      "files": 4515,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [
+        "The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Choose a runner file."
+      ],
+      "suggest_seconds": 1.1,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 0.5,
+          "reason": "Failed with exit code 5 after under a second.",
+          "output_tail": "\n----------------------------------------------------------------------\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Formation can leave out single tests only from pytest, cargo test, go test, ctest, vitest and Node's own test runner. No granted check runs one of those directly."
+        ],
+        "seconds": 1.6,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "before large suites"
+    },
+    {
+      "project": "gi-docgen",
+      "commit": "9aad94e9d7143a9429dbcdd917722f37720ab1fb",
+      "files": 146,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.2,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 0.8,
+          "reason": "Failed with exit code 2 after under a second.",
+          "output_tail": "\n==================================== ERRORS ====================================\n____________________ ERROR collecting tests/test_config.py _____________________\nImportError while importing test module '/work/tests/test_config.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/v6mkg7jim92xmf8yqf1z3qrcaiiwgi7y-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_config.py:7: in <module>\n    from gidocgen import gir, config\ngidocgen/config.py:22: in <module>\n    from . import core, log, utils\ngidocgen/utils.py:14: in <module>\n    from typogrify.filters import typogrify\nE   ModuleNotFoundError: No module named 'typogrify'\n__________________ ERROR collecting tests/test_gir_parser.py ___________________\nImportError while importing test module '/work/tests/test_gir_parser.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/v6mkg7jim92xmf8yqf1z3qrcaiiwgi7y-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_gir_parser.py:7: in <module>\n    from gidocgen import gir, utils\ngidocgen/utils.py:14: in <module>\n    from typogrify.filters import typogrify\nE   ModuleNotFoundError: No module named 'typogrify'\n_____________________ ERROR collecting tests/test_utils.py _____________________\nImportError while importing test module '/work/tests/test_utils.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/v6mkg7jim92xmf8yqf1z3qrcaiiwgi7y-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_utils.py:9: in <module>\n    from gidocgen import gir, mdext, utils\ngidocgen/utils.py:14: in <module>\n    from typogrify.filters import typogrify\nE   ModuleNotFoundError: No module named 'typogrify'\n=========================== short test summary info ============================\nERROR tests/test_config.py\nERROR tests/test_gir_parser.py\nERROR tests/test_utils.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 3 errors during collection !!!!!!!!!!!!!!!!!!!!\n3 errors in 0.26s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check python-tests still fails. Its output names no test that could be left out. Python did not find typogrify, which some test files need. If they are packages, install them with the project's own tool, then read the build files again."
+        ],
+        "seconds": 2.8,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "with large suites"
+    },
+    {
+      "project": "pyiceberg",
+      "commit": "65adb28769a2ed278370f6ed32e275e238719790",
+      "files": 283,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.4,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 13.5,
+          "reason": "Failed with exit code 2 after 13 seconds.",
+          "output_tail": "ionContext\nE   ModuleNotFoundError: No module named 'datafusion'\n_________________ ERROR collecting tests/table/test_inspect.py _________________\nImportError while importing test module '/work/tests/table/test_inspect.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/qi78xbc3b4kncahgcfywb6wz1ckj0p3s-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/table/test_inspect.py:31: in <module>\n    from tests.catalog.test_base import InMemoryCatalog\ntests/catalog/test_base.py:26: in <module>\n    from pyiceberg.catalog.memory import InMemoryCatalog\npyiceberg/catalog/memory.py:19: in <module>\n    from pyiceberg.catalog.sql import SqlCatalog\npyiceberg/catalog/sql.py:26: in <module>\n    from sqlalchemy import (\nE   ModuleNotFoundError: No module named 'sqlalchemy'\n_________________ ERROR collecting tests/table/test_upsert.py __________________\nImportError while importing test module '/work/tests/table/test_upsert.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/qi78xbc3b4kncahgcfywb6wz1ckj0p3s-python3-3.14.11-env/lib/python3.14/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/table/test_upsert.py:22: in <module>\n    from datafusion import SessionContext\nE   ModuleNotFoundError: No module named 'datafusion'\n=========================== short test summary info ============================\nERROR tests/avro/test_decoder.py\nERROR tests/avro/test_reader.py\nERROR tests/benchmark/test_add_files_dup_check_benchmark.py\nERROR tests/benchmark/test_memory_benchmark.py\nERROR tests/catalog/test_base.py\nERROR tests/catalog/test_bigquery_metastore.py\nERROR tests/catalog/test_catalog_behaviors.py\nERROR tests/catalog/test_hive.py\nERROR tests/catalog/test_sql.py\nERROR tests/cli/test_console.py\nERROR tests/integration/test_add_files.py\nERROR tests/integration/test_catalog.py\nERROR tests/integration/test_delete_count.py\nERROR tests/integration/test_deletes.py\nERROR tests/integration/test_hive_migration.py\nERROR tests/integration/test_inspect_table.py\nERROR tests/integration/test_partitioning_key.py\nERROR tests/integration/test_reads.py\nERROR tests/integration/test_rest_scan_planning_integration.py\nERROR tests/integration/test_writes/test_optimistic_concurrency.py\nERROR tests/integration/test_writes/test_partitioned_writes.py\nERROR tests/integration/test_writes/test_writes.py\nERROR tests/io/test_pyarrow.py\nERROR tests/notebooks/test_pyiceberg_example.py\nERROR tests/notebooks/test_spark_integration_example.py\nERROR tests/table/test_datafusion.py\nERROR tests/table/test_inspect.py\nERROR tests/table/test_upsert.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 28 errors during collection !!!!!!!!!!!!!!!!!!!\n28 errors in 9.60s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 51 whole test files or folders, where 820 tests or files that already fail, the check python-tests passes with 1921 tests: tests/avro/test_decoder.py, tests/avro/test_reader.py, tests/benchmark/test_add_files_dup_check_benchmark.py, tests/benchmark/test_memory_benchmark.py, tests/catalog/test_base.py, tests/catalog/test_bigquery_metastore.py and 45 more. Formation will not see what a change does to them. Python did not find datafusion, google, hive_metastore, nbformat, pyiceberg.avro.decoder_fast, pyspark, sqlalchemy, thrift, which some test files need. If they are packages, install them with the project's own tool, then read the build files again."
+        ],
+        "seconds": 136.8,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 38.5
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "with large suites"
+    },
+    {
+      "project": "fastmcp",
+      "commit": "80f7b7c141928b467374cace93bb9e923fdc9970",
+      "files": 1281,
+      "kinds": [
+        "Python"
+      ],
+      "notes": [
+        "The Python project has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.",
+        "Only one folder with outside Python packages fits in a grant, so fastmcp_remote was left out.",
+        "Only one folder with outside Python packages fits in a grant, so fastmcp_slim was left out."
+      ],
+      "suggest_seconds": 11.3,
+      "checks": [
+        {
+          "name": "python-tests",
+          "outcome": "failed",
+          "seconds": 32.2,
+          "reason": "Failed with exit code 2 after 32 seconds.",
+          "output_tail": "______ ERROR collecting tests/test_fastmcp_app.py __________________\nImportError while importing test module '/work/tests/test_fastmcp_app.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/d9813i38ci56mx35701n6yhq5v19q2gz-python3-3.13.18/lib/python3.13/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_fastmcp_app.py:17: in <module>\n    from prefab_ui.app import ResolvedTool\nE   ModuleNotFoundError: No module named 'prefab_ui'\n__________________ ERROR collecting tests/test_mcp_config.py ___________________\nImportError while importing test module '/work/tests/test_mcp_config.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/nix/store/d9813i38ci56mx35701n6yhq5v19q2gz-python3-3.13.18/lib/python3.13/importlib/__init__.py:88: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\ntests/test_mcp_config.py:16: in <module>\n    import psutil\nE   ModuleNotFoundError: No module named 'psutil'\n=============================== warnings summary ===============================\n../nix/store/pijnkbkyvvc0zgwgzmj7whha94xcf73k-python/_pytest/config/__init__.py:1636\n  /nix/store/pijnkbkyvvc0zgwgzmj7whha94xcf73k-python/_pytest/config/__init__.py:1636: PytestConfigWarning: Unknown config option: env\n  \n    self._warn_or_fail_if_strict(f\"Unknown config option: {key}\\n\")\n\ntests/cli/test_run.py:12\n  /work/tests/cli/test_run.py:12: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient\n\n../nix/store/pijnkbkyvvc0zgwgzmj7whha94xcf73k-python/authlib/integrations/httpx_client/assertion_client.py:13\n  /nix/store/pijnkbkyvvc0zgwgzmj7whha94xcf73k-python/authlib/integrations/httpx_client/assertion_client.py:13: AuthlibDeprecationWarning: The httpx module is deprecated; please use httpx2 instead.\n    from ._compat import httpx2\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/apps/test_approval.py\nERROR tests/apps/test_choice.py\nERROR tests/apps/test_file_upload.py\nERROR tests/apps/test_form.py\nERROR tests/client/sampling/handlers/test_anthropic_handler.py\nERROR tests/client/sampling/handlers/test_openai_handler.py\nERROR tests/client/test_openapi.py\nERROR tests/client/test_stdio.py\nERROR tests/docs/test_doc_examples.py\nERROR tests/server/tasks/test_task_mount.py\nERROR tests/server/test_fastapi_testclient_compat.py\nERROR tests/server/test_server_docket.py\nERROR tests/test_apps_prefab.py\nERROR tests/test_fastmcp_app.py\nERROR tests/test_mcp_config.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 15 errors during collection !!!!!!!!!!!!!!!!!!!\n3 skipped, 3 warnings, 15 errors in 22.07s\n",
+          "argv": [
+            "python3",
+            "-B",
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 39 whole test files or folders, where 300 tests or files that already fail, the check python-tests passes with 4871 tests: tests/apps/test_approval.py, tests/apps/test_choice.py, tests/apps/test_file_upload.py, tests/apps/test_form.py, tests/client/sampling/handlers/test_anthropic_handler.py, tests/client/sampling/handlers/test_openai_handler.py and 33 more. Formation will not see what a change does to them. Python did not find anthropic, docket, fastapi, openai, prefab_ui, psutil, pytest_examples, which some test files need. If they are packages, install them with the project's own tool, then read the build files again."
+        ],
+        "seconds": 399.4,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "python-tests",
+          "outcome": "passed",
+          "seconds": 130.2
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "with large suites"
+    },
+    {
+      "project": "flac",
+      "commit": "612c4232fb95b634574430f86e19abdd5881270f",
+      "files": 847,
+      "kinds": [
+        "CMake"
+      ],
+      "notes": [],
+      "suggest_seconds": 0.4,
+      "checks": [
+        {
+          "name": "cmake-tests",
+          "outcome": "failed",
+          "seconds": 3.0,
+          "reason": "Failed with exit code 1 after 2 seconds.",
+          "output_tail": "Internal cmake changing into directory: /cache/cmake\n======== CMake output     ======\nThe C compiler identification is GNU 16.2.0\nThe CXX compiler identification is GNU 16.2.0\nDetecting C compiler ABI info\nDetecting C compiler ABI info - done\nCheck for working C compiler: /nix/store/xpr2di452kmp3a60inpzr51drpfd9gxw-gcc-wrapper-16.2.0/bin/cc - skipped\nDetecting C compile features\nDetecting C compile features - done\nDetecting CXX compiler ABI info\nDetecting CXX compiler ABI info - done\nCheck for working CXX compiler: /nix/store/xpr2di452kmp3a60inpzr51drpfd9gxw-gcc-wrapper-16.2.0/bin/c++ - skipped\nDetecting CXX compile features\nDetecting CXX compile features - done\nCould NOT find PkgConfig (missing: PKG_CONFIG_EXECUTABLE) \nCMake Error at /nix/store/qx62rvc5zdmfg4dq0a9rxgmj493rh688-cmake-4.5.1/share/cmake-4.5/Modules/FindPackageHandleStandardArgs.cmake:290 (message):\n  Could NOT find Ogg (missing: OGG_INCLUDE_DIR OGG_LIBRARY) (found version\n  \"\")\nCall Stack (most recent call first):\n  /nix/store/qx62rvc5zdmfg4dq0a9rxgmj493rh688-cmake-4.5.1/share/cmake-4.5/Modules/FindPackageHandleStandardArgs.cmake:654 (_FPHSA_FAILURE_MESSAGE)\n  cmake/FindOgg.cmake:17 (find_package_handle_standard_args)\n  CMakeLists.txt:43 (find_package)\n\n\nConfiguring incomplete, errors occurred!\n======== End CMake output ======\nError: cmake execution failed\n",
+          "argv": [
+            "ctest",
+            "--build-and-test",
+            ".",
+            "/cache/cmake",
+            "--build-generator",
+            "Unix Makefiles",
+            "--build-options",
+            "-DBUILD_TESTING=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "--test-command",
+            "ctest",
+            "--output-on-failure",
+            "--no-tests=error"
+          ],
+          "folder": ""
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "The check cmake-tests still fails. CMake did not find Ogg. A library of the system has to come from the project's Nix development shell."
+        ],
+        "seconds": 1.8,
+        "offered": false
+      },
+      "folder_unchanged": true,
+      "check_scopes_left": 0,
+      "worker": "with large suites"
+    }
+  ]
+}
