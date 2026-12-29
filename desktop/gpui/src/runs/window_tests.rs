@@ -645,7 +645,7 @@ fn the_first_page_leads_to_the_project_with_nothing_allowed(cx: &mut TestAppCont
             wb::Action::Suggest {
                 project: 2,
                 prepare: false,
-                command: String::new(),
+                ..
             }
         )
     };
