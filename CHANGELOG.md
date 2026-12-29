@@ -9,6 +9,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **A new attempt sees what the last one did.** It gets that change as a patch and every earlier rejection, so it no longer brings back a fault that a reviewer already named.
 * **Good work is no longer thrown away over its formatting.** Where you allowed a formatting check, such as `cargo fmt --check`, the same tool now formats the files a model wrote, in the same sandbox, and no others. It also knows `ruff format`, `black` and `prettier`.
 * **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
+* **"Ask for changes to result two. Keep it short."** A full stop between the two is now understood, as a comma was.
+* **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
 * **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
 ## 0.1.0 · 2026-12-28

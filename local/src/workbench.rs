@@ -4,6 +4,8 @@
 //! to private copies under Formation's own data directory.
 mod aside;
 #[cfg(test)]
+mod aside_list_tests;
+#[cfg(test)]
 mod aside_mode_tests;
 #[cfg(test)]
 mod aside_pytest_tests;
