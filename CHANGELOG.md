@@ -25,12 +25,18 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
 * **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
 * **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
+* **A model that asks to read too much no longer ends a run.** Formation shows it the files that fit and says how many it left out.
+* **Joins neighbouring improvements more carefully.** Where lines repeat, a deletion no longer moves past another change of the same improvement.
+* **A check you took away is no longer skipped at the end.** Where an improvement had to pass it, the run waits and says so.
+* **Another computer:** a dropped connection no longer makes a run that arrived look as if it never left, and a copy still to be removed there is not forgotten.
+* **Cleans private copies completely.** A `.git` that a build leaves in any folder goes too.
 
 **Finished results**
 
 * **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session. The list marks those that your project has moved on since, and a result that already failed on the same commit is not tried again.
 * **"Ask for changes to result two. Keep it short."** A full stop between the two is now understood, as a comma was.
 * **The health report no longer says the timer is late** right after you turned it on.
+* **Undo keeps a branch you are bisecting from,** as it already did for one you are on or rebasing.
 
 ## 0.1.0 · 2026-12-28
 

@@ -490,13 +490,20 @@ pub(super) fn remove(db: &Connection, machine: i64, confirmed: bool) -> Result<V
 
 // ---------------------------------------------------------------- leftovers
 
-fn holds(db: &Connection, place: &Place, kind: &str, id: &str) -> Result<()> {
+/// Note that this computer is about to hold something. Says whether it may
+/// have held it already.
+fn holds(db: &Connection, place: &Place, kind: &str, id: &str) -> Result<bool> {
+    let before = db
+        .prepare("SELECT 1 FROM copies WHERE machine=? AND kind=? AND id=?")?
+        .exists(params![place.id, kind, id])?;
+    // A run sent again is wanted there again. A space stays marked until
+    // `check` has had it made afresh.
     db.execute(
         "INSERT INTO copies(machine,kind,id) VALUES(?,?,?)
-         ON CONFLICT(machine,kind,id) DO NOTHING",
+         ON CONFLICT(machine,kind,id) DO UPDATE SET gone=0 WHERE kind='run'",
         params![place.id, kind, id],
     )?;
-    Ok(())
+    Ok(before)
 }
 
 /// What other computers keep for this copy is of no more use.
@@ -1181,6 +1188,18 @@ fn scrub(value: &mut serde_json::Value) {
     }
 }
 
+/// Whether a send is known not to have left. These faults did not reach
+/// Formation there with the run, unless that computer has already shown it.
+fn never_left(db: &Connection, run: &str, put: bool, seen: i64, fault: &Fault) -> Result<bool> {
+    let refused = matches!(fault, Fault::Shut(_) | Fault::Unreached(_) | Fault::Said(_));
+    if !put || seen != 0 || !refused {
+        return Ok(false);
+    }
+    Ok(db
+        .prepare("SELECT 1 FROM away WHERE run=? AND view IS NULL")?
+        .exists([run])?)
+}
+
 fn attend_run(
     db: &mut Connection,
     run: &str,
@@ -1197,6 +1216,8 @@ fn attend_run(
     let mut wait = Duration::from_secs(1);
     let mut absent = false;
     let mut told = false;
+    // Whether that computer may have held this run before it is sent now.
+    let mut before = None;
     'connect: loop {
         let Some(trip) = trip(db, run)? else {
             return cycle::view(db, run);
@@ -1227,7 +1248,8 @@ fn attend_run(
             }
         } else if put {
             let (parcel, packs) = moved::pack(db, run, &trip.trip, &BTreeMap::new(), true)?;
-            holds(db, &place, "run", run)?;
+            let held = holds(db, &place, "run", run)?;
+            before.get_or_insert(held);
             // From here on that computer may have it.
             db.execute("UPDATE away SET seen=? WHERE run=?", params![now(), run])?;
             let ask = Ask::RunPut {
@@ -1281,18 +1303,17 @@ fn attend_run(
                 }
             },
         };
-        // Neither of these reached Formation there with the run, and a run it
-        // refuses leaves nothing behind.
-        let never = put
-            && trip.seen == 0
-            && matches!(fault, Fault::Shut(_) | Fault::Unreached(_) | Fault::Said(_));
-        if never {
+        // A run that computer refuses before showing it leaves nothing behind,
+        // but an earlier trip may have.
+        if never_left(db, run, put, trip.seen, &fault)? {
             db.execute("UPDATE away SET seen=0 WHERE run=?", [run])?;
             if !fault.passing() || heard_at.elapsed() > FIRST.min(patience) {
-                db.execute(
-                    "DELETE FROM copies WHERE machine=? AND kind='run' AND id=?",
-                    params![place.id, run],
-                )?;
+                let mark = if before == Some(false) {
+                    "DELETE FROM copies WHERE machine=? AND kind='run' AND id=?"
+                } else {
+                    "UPDATE copies SET gone=1 WHERE machine=? AND kind='run' AND id=?"
+                };
+                db.execute(mark, params![place.id, run])?;
                 let line = format!("{} The run stayed on this computer.", fault.text());
                 return stay(db, run, &line);
             }
