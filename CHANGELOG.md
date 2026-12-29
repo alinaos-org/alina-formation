@@ -5,7 +5,15 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 ## Not yet released
 
 * **Takes a model on your own computer.** Name `ollama` to have a model you installed in Ollama write or review a change. It needs no account, costs nothing and sends no project text away. It also works on [another computer](docs/49-development-workbench.md#run-on-another-computer) without a sign-in there.
-* **Brings all finished results up to date at once,** with Ctrl P in the list of runs or `Bring everything up to date` in a private session. The list marks those that your project has moved on since. `formation refresh --all` no longer tries a result again that already failed on the same commit.
+* **Finds packages where you keep them.** With `CARGO_HOME`, `RUSTUP_HOME` or `GOPATH` set to a folder of your own, Formation said packages were not on this computer. The command, the window, private sessions, the background timer and work on another computer now pass those settings on.
+* **A new attempt sees what the last one did.** It gets that change as a patch and every earlier rejection, so it no longer brings back a fault that a reviewer already named.
+* **Good work is no longer thrown away over its formatting.** Where you allowed a formatting check, such as `cargo fmt --check`, the same tool now formats the files a model wrote, in the same sandbox, and no others. It also knows `ruff format`, `black` and `prettier`.
+* **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
+* **"Ask for changes to result two. Keep it short."** A full stop between the two is now understood, as a comma was.
+* **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
+* **Suggests the right checks for a crate inside a Rust workspace.** It uses the workspace's lock file.
+* **The health report no longer says the timer is late** right after you turned it on.
+* **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
 
 ## 0.1.1 · not yet published
 

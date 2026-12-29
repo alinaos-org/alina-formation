@@ -14,6 +14,9 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+#[cfg(test)]
+mod awake_tests;
+
 const USR: &str = "/usr";
 /// Links in `/` that lead into `/usr`.
 const LINKS: [&str; 6] = ["/bin", "/sbin", "/lib", "/lib64", "/lib32", "/libx32"];

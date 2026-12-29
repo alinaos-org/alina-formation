@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const VERSION: u8 = 1;
+/// Where the owner's language tools keep themselves and what they downloaded.
+/// Whoever starts a worker passes these on, or packages would seem missing.
+pub const TOOL_FOLDERS: [&str; 4] = ["CARGO_HOME", "RUSTUP_HOME", "GOPATH", "GOMODCACHE"];
 pub const RUNNER_SCHEMA: &str = "formation.runner/1";
 pub const CRITERIA_SCHEMA: &str = "formation.criteria/1";
 pub const SCRIPT_SCHEMA: &str = "formation.script/1";
@@ -1389,7 +1392,8 @@ pub struct Granted {
 /// Why the last attempt did not stand. Output is untrusted text.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Feedback {
-    /// `check`, `refused`, `review` or `beside`.
+    /// `check`, `refused`, `review` or `beside` for the last attempt. `tried`
+    /// is its patch, and `earlier` why a review rejected one before it.
     pub kind: String,
     pub name: String,
     pub detail: String,

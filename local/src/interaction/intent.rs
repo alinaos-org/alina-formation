@@ -169,10 +169,16 @@ fn recognize(text: String) -> Answer<Intent> {
 const CHANGES: &str = "ask for changes";
 
 /// "ask for changes to result 2: WHAT", or without a number for the latest
-/// run. Whoever writes the words down may put a comma or a colon in them.
+/// run. Whoever writes the words down may put a comma, a colon or a full stop
+/// and a space in them.
 fn changes(said: &str) -> Answer<Intent> {
-    let pause = |s: &str| s.starts_with([' ', ',', ':']);
-    let bare = |s: &str| s.trim_start_matches([' ', ',', ':']).trim_end().to_owned();
+    let pause = |s: &str| s.starts_with([' ', ',', ':']) || s.starts_with(". ");
+    let bare = |mut s: &str| {
+        while pause(s) {
+            s = &s[1..];
+        }
+        s.trim_end().to_owned()
+    };
     if !pause(said) {
         return Err(Reason::Ambiguous);
     }
@@ -180,7 +186,11 @@ fn changes(said: &str) -> Answer<Intent> {
     const RESULT: &str = "to result ";
     let (note, result) = if rest.to_ascii_lowercase().starts_with(RESULT) {
         let rest = &rest[RESULT.len()..];
-        let end = rest.find([' ', ',', ':']).ok_or(Reason::Incomplete)?;
+        let end = rest
+            .char_indices()
+            .map(|(i, _)| i)
+            .find(|&i| pause(&rest[i..]))
+            .ok_or(Reason::Incomplete)?;
         (
             bare(&rest[end..]),
             Some(number(&rest[..end].to_ascii_lowercase())?),

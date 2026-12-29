@@ -27,6 +27,7 @@ A reply is a proposal. Formation decides nothing on its word.
 * **Checks decide.** Only the owner's granted checks can make a run verified. An opinion can block a result. It can never rescue a failed check. The evidence stores results and opinions apart.
 * **Criteria are frozen first.** They name granted checks, add tests and protect paths before any change exists. Later changes cannot touch those tests or paths. A check that is meant to measure the goal must fail on the original.
 * **Checks outside the criteria are still watched.** The criteria can leave out a granted check, for example one that already fails. Once the others pass, Formation runs it again and compares it with the code the run started from. If it now fails, or prints lines it did not print before, the window, the spoken status, the evidence and the reviewer all say so. It never decides the result. Numbers in the output are ignored, so a fault that only moved is not new.
+* **Formatting costs nothing.** If you granted a check such as `cargo fmt --check` and it passes on your code, Formation has the same tool format the files a reply wrote. Your check still decides.
 * **The owner's bounds hold.** Policy limits attempts, files, bytes and folders. The runner that defines the checks is pinned when the criteria freeze.
 * **Simulation is named.** A run driven by a recorded script says so in every view and spoken line.
 
@@ -487,6 +488,32 @@ Leaving out the second one shows why the checks run again. Git separates it from
 
 Both trials left one question open. A shift was all or nothing, so an owner who disliked one fix could not keep the others. Now they can [leave one out](#leave-one-improvement-out).
 
+### Nights and the mornings after, live
+
+In the night from 2026-12-28 to 2026-12-29 the same models worked through four queues with nobody watching. Then a script did what an owner would do in the morning with the `formation` command: put one result on a branch, merge it and bring the others up to date, until none was left. The [record](benchmarks/2026-12-28/live-nights.json) has every run, journal, opinion, patch and token count.
+
+| Night | Projects | Merged | Requests | Night and morning |
+|---|---|---:|---:|---:|
+| 1 | go-humanize, roxmltree, pico-args | 7 of 8 | 56 | 22 and 5 minutes |
+| 2 | go-humanize, roxmltree | 7 of 7 | 42 | 14 and 4 minutes |
+| 3 | Formation's own worker | 2 of 4 | 24 | 36 and 3 minutes |
+| 4 | Formation's own worker, the two pieces that night 3 lost | 2 of 2 | 8 | 11 and 3 minutes |
+
+After nights 1 and 2 the projects' own tests passed on the merged code, and the new tests failed on the old code. One result met a conflict and was done again by a model. The others that waited followed without asking one.
+
+**The nights were most useful for what went wrong.** Two shifts found the same fault. A third attempt repeated the fault of the first. Good tests were lost over their formatting, and some were put in the very file that had to change. [ADR 101](adr/101-less-good-work-lost.md) has what changed. The projects and goals differ from night to night, so the numbers do not measure how much each fix helped. In night 4 the new formatting step was needed once. Asking again for tests was not needed, so only [a check with recorded replies](../scripts/check_tidy.py) has shown it.
+
+Formation's own source now holds what nights 3 and 4 made:
+
+| Fault | What an owner would have seen |
+|---|---|
+| A full stop after "Ask for changes to result two" | The request was not understood |
+| Failed Rust tests in quiet output | They could not be left out of a check |
+| A crate in a Rust workspace whose lock file is at the top | Wrong checks were suggested |
+| The timer turned on when the computer had been awake for hours | The health report said at once that it had not run for hours |
+
+ALINA changed one of the four. The third fix used the lock file of any crate above, and Cargo does that only inside a workspace. The model had followed its goal exactly, the goal was incomplete, and neither the checks nor the reviewer noticed. **A verified change meets its goal. Whether the goal is right is still for you to read.**
+
 ### Formation on its own code, live
 
 Later on 2026-12-27 the same models worked on Formation's own headless worker. They were told where to look and what counts as a fault, and no fault was named. **Formation found and fixed eight in 35 minutes with 38 requests.** ALINA read each one, judged all eight to be real and took them in. The [record](benchmarks/2026-12-27/live-self-improvement.json) has every request and the patch.
@@ -806,6 +833,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_consult.py`](../scripts/check_consult.py) | Synthetic Codex and Claude Code clients answer runs through to verified patches. A paused subscription, malformed and unusable replies, a proposer reviewing itself, a rejection, a stop, a lost worker, the cap, a recorded run and a run that allows no models |
 | [`check_choose.py`](../scripts/check_choose.py) | An automatic choice with synthetic clients and a synthetic provider: lists of models, one choice and reason for each request, fixed models, a refusing client, no bill unless a paid route is named, a poor reply, a lost worker, a shift and the queue |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
+| [`check_tidy.py`](../scripts/check_tidy.py) | A real Rust library and recorded replies: tests and a change that only their formatting would have failed, code that does not parse, and tests in the file that has to change |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_week.py`](../scripts/check_week.py) | A simulated week with a clock it moves: eight nights, a worker ended after its durable writes, a full disk, sleep, a wrong clock, a lost network, an upgrade during a run, damaged files and the health report |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |

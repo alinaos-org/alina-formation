@@ -519,7 +519,7 @@ fn look_again(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<boo
 }
 
 /// What a request in a shift should know besides the owner's words.
-pub(super) fn outlook(run: &Run) -> String {
+pub(super) fn outlook(db: &Connection, run: &Run) -> Result<String> {
     let mut text = "Formation is looking for improvements to make to this project by itself. The line above says what the owner wants it to look for.".to_owned();
     let list = |title: &str, pick: &dyn Fn(&Piece) -> bool| {
         let chosen = run
@@ -540,7 +540,44 @@ pub(super) fn outlook(run: &Run) -> String {
         "Tried and left out, so do not propose it again",
         &|p| !p.left.is_empty(),
     ));
-    text
+    let others = elsewhere(db, run)?;
+    if !others.is_empty() {
+        text.push_str("\nOther work on this project is doing or has done these. They may be missing from the files you see, so do not propose them again:");
+        text.push_str(&numbered(others.iter().map(String::as_str).enumerate()));
+    }
+    Ok(text)
+}
+
+/// What the project's other runs do or did, the newest first. Two shifts in
+/// one night otherwise find the same fault, because neither result is in the
+/// project yet.
+fn elsewhere(db: &Connection, run: &Run) -> Result<Vec<String>> {
+    const MOST: usize = 24;
+    let ids = db
+        .prepare(
+            "SELECT id FROM runs WHERE project=? AND id<>? AND whole IS NULL
+             AND state<>'unverified' ORDER BY updated DESC,rowid DESC LIMIT 24",
+        )?
+        .query_map((run.project, &run.id), |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut found: Vec<String> = vec![];
+    for id in ids {
+        let other = cycle::load(db, &id)?;
+        let goals: Vec<String> = if other.policy.shift.is_some() {
+            let kept = other.memo.portions.iter().filter(|p| p.left.is_empty());
+            kept.map(|p| p.goal.clone()).collect()
+        } else {
+            let line = other.goal.split_whitespace().collect::<Vec<_>>().join(" ");
+            vec![line.chars().take(400).collect()]
+        };
+        for goal in goals {
+            if !found.contains(&goal) {
+                found.push(goal);
+            }
+        }
+    }
+    found.truncate(MOST);
+    Ok(found)
 }
 
 /// Why an improvement did not stand, in Formation's own words.

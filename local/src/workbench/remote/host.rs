@@ -349,7 +349,10 @@ fn service(unit: &str, args: &[&str]) -> Result<()> {
         .arg(format!("--unit={unit}"));
     // The service manager has its own environment. These say where this
     // user's files are.
-    for key in ["HOME", "XDG_DATA_HOME", "PATH", "USER", "LOGNAME"] {
+    for key in ["HOME", "XDG_DATA_HOME", "PATH", "USER", "LOGNAME"]
+        .into_iter()
+        .chain(TOOL_FOLDERS)
+    {
         if let Ok(value) = std::env::var(key) {
             cmd.arg(format!("--setenv={key}={value}"));
         }

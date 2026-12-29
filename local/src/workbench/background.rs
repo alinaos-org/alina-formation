@@ -108,7 +108,10 @@ fn units(program: &Path) -> Result<[(&'static str, String); 2]> {
         return Err("A folder name here holds characters a service cannot use.".into());
     }
     let mut environment = String::new();
-    for name in ["PATH", "XDG_DATA_HOME"] {
+    for name in ["PATH", "XDG_DATA_HOME"]
+        .into_iter()
+        .chain(crate::bench::TOOL_FOLDERS)
+    {
         if let Ok(value) = env::var(name) {
             environment += &format!("Environment={}\n", word(&format!("{name}={value}"))?);
         }
