@@ -23,6 +23,7 @@ It holds the fixes from trying 0.1.0 as a new person, the own test command, and 
 **Why 39 failed at first.** In 38 the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver. The other, `pilot`, reads files of the checkout and refuses a folder under `.claude`, as it should. It passed from an ordinary folder.
 
 **Not done.** The other groups were not repeated after the better guesses. Two sets of graphics drivers in one session can still crash the window outside the tests.
+
 ## Four live nights and what they fixed · 2026-12-29
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
