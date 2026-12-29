@@ -24,7 +24,7 @@ const COMMON: &[&str] = &[
 ];
 
 /// Said of a project whose first tests a run will write.
-const UNTESTED: &str = "The {} project has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.";
+const UNTESTED: &str = "{} has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.";
 
 /// Folders with their own build files that one grant covers.
 const SITES: usize = 6;
@@ -407,6 +407,7 @@ fn folders(files: &[&str]) -> Vec<String> {
 /// What the commit holds decides the sites. `read` returns one small file.
 fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, Vec<String>) {
     let (mut found, mut notes): (Vec<Site>, Vec<String>) = (vec![], vec![]);
+    let mut untested: Vec<(String, &str)> = vec![];
     for folder in folders(files) {
         let at = |name: &str| {
             if folder.is_empty() {
@@ -509,8 +510,13 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
                 add(&PYTEST, Need::Python);
             } else if tests {
                 add(&PYTHON, Need::Nothing);
-            } else if !pytest && (package || !compiled) && own.iter().any(|f| f.ends_with(".py")) {
-                notes.push(UNTESTED.replace("{}", "Python"));
+            } else if folder.is_empty()
+                && !pytest
+                && (package || !compiled)
+                && own.iter().any(|f| f.ends_with(".py"))
+            {
+                // The check at the top finds the tests of every folder.
+                untested.push((folder.clone(), "Python"));
                 add(&PYTHON_FIRST, Need::Imports);
             }
             if tests
@@ -543,7 +549,7 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
                     .any(|f| [".js", ".mjs", ".cjs"].iter().any(|end| f.ends_with(end)))
             {
                 // Node.js passes when it finds no test file.
-                notes.push(UNTESTED.replace("{}", "Node.js"));
+                untested.push((folder.clone(), "Node.js"));
                 add(&NODE, need);
             }
         }
@@ -554,6 +560,25 @@ fn sites(files: &[&str], read: &dyn Fn(&str) -> Option<String>) -> (Vec<Site>, V
         {
             site.version = version;
         }
+    }
+    // A check without tests is a way to start. A project that has other checks
+    // can start with those.
+    let empty = |s: &Site| {
+        untested
+            .iter()
+            .any(|(f, n)| *f == s.folder && *n == s.kind.name)
+    };
+    if !found.iter().all(empty) {
+        found.retain(|s| !empty(s));
+        untested.clear();
+    }
+    for (folder, name) in untested {
+        let what = if folder.is_empty() {
+            format!("The {name} project")
+        } else {
+            format!("The {name} project in {folder}")
+        };
+        notes.push(UNTESTED.replace("{}", &what));
     }
     // One grant has one Python path and one node_modules folder.
     for name in ["Python", "Node.js"] {
@@ -1119,6 +1144,19 @@ mod tests {
         assert_eq!(
             found(&["Cargo.toml", "Cargo.lock", "tool.py"], lock),
             (top("Rust", Need::Nothing), 0)
+        );
+        // Packages without tests beside one that has them add nothing.
+        let three = [
+            "tests/test_a.py",
+            "b/pyproject.toml",
+            "b/b.py",
+            "c/package.json",
+            "c/c.js",
+        ];
+        assert_eq!(found(&three, "{}"), (top("Python", Need::Nothing), 0));
+        assert_eq!(
+            found(&["b/pyproject.toml", "b/b.py"], ""),
+            (top("Python", Need::Imports), 1)
         );
         // The first tests are still to be written.
         assert_eq!(

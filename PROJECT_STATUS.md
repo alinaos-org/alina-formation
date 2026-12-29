@@ -10,14 +10,15 @@
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner decides whether it is published.
 
-It holds the fixes from trying 0.1.0 as a new person, the own test command, and bringing all results up to date at once. A trial on curl added two better guesses: pytest is recognised in any folder of tests, and a C or C++ project gets no Python check for tests that need its built program.
+It holds the fixes from trying 0.1.0 as a new person, the own test command, and bringing all results up to date at once. A trial on curl added two better guesses: pytest is recognised in any folder of tests, and a C or C++ project gets no Python check for tests that need its built program. A trial on fastmcp added a third: a package without tests adds nothing beside one that has them.
 
 | Check | Result |
 |---|---|
 | `verify_phase_two.py --text-only`, all groups, on the 0.1.1 package | 90 of 129 passed at first. All 39 others passed when repeated, after the changes below |
 | `cli`, `packages`, `runs_ui`, `start_ui`, with the better guesses added last | Passed |
 | Unit tests of the worker's workbench and the command, Clippy on both | Passed, clean |
-| Live usage and API spending | None for this step |
+| One live run with the download that GitHub built, on Ubuntu's files without Nix, with an own command | Verified at the first attempt. The change after fastmcp came later |
+| API spending | None |
 
 **Why 39 failed at first.** In 38 the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver. The other, `pilot`, reads files of the checkout and refuses a folder under `.claude`, as it should. It passed from an ordinary folder.
 
