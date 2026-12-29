@@ -20,7 +20,7 @@ if [[ ${1:-} == connect && $# -le 2 ]]; then
   # Point the profile at the installed client, then sign in there. Repeating
   # this after an update keeps the sign-in.
   found=${2:-$(command -v claude || true)}
-  [[ $found == /* && -f $found && -x $found ]] || { echo "Claude Code was not found. Install it, or give its full path: $me connect /path/to/claude" >&2; exit 1; }
+  [[ $found == /* && -f $found && -x $found ]] || { echo "Claude Code was not found. Install it from https://claude.com/claude-code, or give its full path: $me connect /path/to/claude" >&2; exit 1; }
   "$0" setup "$found"
   if [[ -f "$profile/config/.credentials.json" ]] && "$0" status; then
     echo 'Claude Code is connected to Formation.'
