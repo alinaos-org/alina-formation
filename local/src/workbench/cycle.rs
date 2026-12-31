@@ -18,7 +18,7 @@ use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::HashMap,
     fs::{self, File},
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
@@ -92,6 +92,9 @@ pub(super) struct Memo {
     pub searching: Vec<String>,
     /// Better tests were asked for once.
     pub urged: bool,
+    /// Why the first tests were withdrawn, in the proposer's words. Once a run.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub withdrawn: String,
     /// The checkpoint whose files were already formatted.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tidied: String,
@@ -1279,30 +1282,30 @@ pub(super) fn plain(text: &str, limit: usize) -> bool {
 }
 
 /// The evidence for the named files, each read and counted once, in the
-/// order first named, and how many were left out. Whoever chose them saw no
-/// sizes, so one that does not fit is left out and the others are kept.
+/// order first named, and the files that could not be shown. One sound file
+/// or picture among them must not cost the reply. `read` gives nothing for
+/// such a file.
 pub(super) fn gather(
     paths: Vec<String>,
-    mut read: impl FnMut(String) -> Result<Excerpt>,
-) -> Result<(Vec<Excerpt>, usize)> {
-    let (mut evidence, mut total) = (Vec::<Excerpt>::new(), 0);
-    let mut large = BTreeSet::new();
+    mut read: impl FnMut(String) -> Result<Option<Excerpt>>,
+) -> Result<(Vec<Excerpt>, Vec<String>)> {
+    let (mut evidence, mut without, mut total) = (Vec::<Excerpt>::new(), vec![], 0);
     for path in paths {
-        if large.contains(&path) || evidence.iter().any(|e| e.path == path) {
+        if evidence.iter().any(|e| e.path == path) || without.contains(&path) {
             continue;
         }
-        let excerpt = read(path)?;
-        if total + excerpt.text.len() > MAX_EVIDENCE_BYTES {
-            large.insert(excerpt.path);
-            continue;
+        match read(path.clone())? {
+            Some(excerpt) if total + excerpt.text.len() <= MAX_EVIDENCE_BYTES => {
+                total += excerpt.text.len();
+                evidence.push(excerpt);
+            }
+            _ => without.push(path),
         }
-        total += excerpt.text.len();
-        evidence.push(excerpt);
     }
-    if evidence.is_empty() && !large.is_empty() {
-        return Err("That evidence is larger than 512 KiB in total.".into());
+    if evidence.is_empty() && !without.is_empty() {
+        return Err("None of those files can be shown. Each is missing, larger than 512 KiB or not UTF-8 text.".into());
     }
-    Ok((evidence, large.len()))
+    Ok((evidence, without))
 }
 
 /// Accept one reply to the waiting request. An error leaves the stored run
@@ -1333,25 +1336,35 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             if paths.len() > MAX_EVIDENCE_FILES {
                 return Err("Choose at most 24 files as evidence.".into());
             }
-            let (evidence, large) = gather(paths, |path| {
-                let View::Source {
-                    path, text, sha256, ..
-                } = space::read(db, &run.space, path)?
-                else {
-                    return Err("That file could not be read.".into());
-                };
-                Ok(Excerpt { path, text, sha256 })
-            })?;
+            let (evidence, without) =
+                gather(paths, |path| match space::read(db, &run.space, path) {
+                    Ok(View::Source {
+                        path, text, sha256, ..
+                    }) => Ok(Some(Excerpt { path, text, sha256 })),
+                    Ok(_) => Ok(None),
+                    Err(e)
+                        if [space::ABSENT, space::NOT_TEXT].contains(&e.to_string().as_str()) =>
+                    {
+                        Ok(None)
+                    }
+                    Err(e) => Err(e),
+                })?;
             let checks = granted(db, run)?;
             let mut note = format!(
                 "Read {} as evidence.",
                 count(evidence.len(), "file", "files")
             );
-            if large > 0 {
-                note.push_str(&format!(
-                    " Left out {} that did not fit in 512 KiB.",
-                    count(large, "file", "files")
-                ));
+            if !without.is_empty() {
+                let shown: Vec<String> = without.iter().take(3).map(|p| shown(p)).collect();
+                note += &format!(
+                    " Left out {}{}, which {} missing, too large or not text.",
+                    shown.join(", "),
+                    match without.len().saturating_sub(3) {
+                        0 => String::new(),
+                        n => format!(" and {n} more"),
+                    },
+                    if without.len() == 1 { "is" } else { "are" }
+                );
             }
             run.memo.evidence = evidence.clone();
             run.memo.ask = Some(if run.policy.shift.is_some() {
@@ -1597,7 +1610,15 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             run.memo.author = reply.by.clone();
             run.memo.summary = String::new();
             run.state = RunState::Working;
+            let earlier = std::mem::take(&mut run.memo.feedback);
             refuse(run, format!("{DECLINED} {reason}"));
+            if faulty(run) {
+                run.memo.withdrawn = reason;
+                // What the last change printed helps to mend the tests.
+                run.memo
+                    .feedback
+                    .extend(earlier.into_iter().filter(|f| f.kind == "check"));
+            }
             format!("Attempt {} was declined.", run.attempt)
         }
         (Ask::Review { .. }, Answer::Review { verdict, findings }) => {
@@ -1653,6 +1674,22 @@ fn known(db: &Connection, run: &Run, seen: &[Rehearsed], under: &str) -> Result<
         }
     }
     Ok(checks)
+}
+
+/// Whether a declined change may send the tests back. Nobody may touch frozen
+/// tests, so a mistake in them would cost every attempt that is left. A second
+/// set is asked for once a run, whatever the reason, and criteria that
+/// Formation did not ask a model for stay as they are.
+fn faulty(run: &Run) -> bool {
+    let memo = &run.memo;
+    memo.criteria_tries == 0
+        && run.attempt < run.policy.attempts
+        && memo.criteria.as_ref().is_some_and(|c| !c.tests.is_empty())
+        && memo
+            .authors
+            .iter()
+            .rfind(|a| a.request == "criteria")
+            .is_some_and(|a| a.asked)
 }
 
 /// Put a request in front of whoever answers, and wait.
@@ -2285,7 +2322,11 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             Stage::Criteria => {
                 let request = change_request(&run)?;
                 ask(&mut run, Stage::Propose, request);
-                format!("Asked for a change, attempt 1 of {}.", run.policy.attempts)
+                format!(
+                    "Asked for a change, attempt {} of {}.",
+                    run.attempt + 1,
+                    run.policy.attempts
+                )
             }
             Stage::Evidence | Stage::Propose => {
                 return Err("This run has no open request. Discard it.".into());
@@ -2399,8 +2440,15 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         save(db, &mut run, Some((did, note)), emit)?;
                         continue;
                     }
+                    let mut goal = run.aim();
+                    if !run.memo.withdrawn.is_empty() {
+                        goal.push_str(&format!(
+                            "\nThe tests in these criteria are a second set. The first was withdrawn after an attempt was declined with this reason: {}\nJudge whether these tests still show that the goal is met.",
+                            run.memo.withdrawn
+                        ));
+                    }
                     let request = Ask::Review {
-                        goal: run.aim(),
+                        goal,
                         criteria: Box::new(run.memo.criteria.clone().ok_or("No frozen criteria.")?),
                         patch,
                         // Without ledger row numbers, which a reviewer once
@@ -2559,6 +2607,28 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 };
                 ask(&mut run, Stage::Criteria, request);
                 "The change has to edit a file that holds the frozen tests. Asked once for tests in a file of their own."
+                    .into()
+            }
+            Stage::Correct if !run.memo.withdrawn.is_empty() && run.memo.criteria_tries == 0 => {
+                let mut feedback = std::mem::take(&mut run.memo.feedback);
+                if let Some(first) = feedback.first_mut() {
+                    first.name = "tests".into();
+                    first.detail = format!(
+                        "Whoever was to make the change declined, and gave this reason, which may be wrong: {}",
+                        run.memo.withdrawn
+                    );
+                }
+                unfreeze(db, &mut run)?;
+                run.memo.blocked.clear();
+                let request = Ask::Criteria {
+                    goal: run.aim(),
+                    evidence: run.memo.evidence.clone(),
+                    checks: granted(db, &run)?,
+                    feedback,
+                    bounds: bounds(&run.policy),
+                };
+                ask(&mut run, Stage::Criteria, request);
+                "The proposer said that a test is at fault. Asked once for the criteria again."
                     .into()
             }
             Stage::Correct => {

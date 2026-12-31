@@ -10,7 +10,7 @@ Link a project to a repository, describe an improvement and let Formation carry 
 |---|---|---|
 | 1 Understand | Records the goal and the owner's policy | Owner |
 | 2 Inspect | Opens a private copy of the current commit and lists its files | Formation |
-| 3 Evidence | Reads the chosen files through sandboxed Git | Reply chooses the files |
+| 3 Evidence | Reads the chosen files through sandboxed Git. Leaves out and names any that are missing, over 512 KiB or not text | Reply chooses the files |
 | 4 Criteria | Freezes the criteria, adds the acceptance tests and measures the original | Reply proposes, Formation measures |
 | 5 Propose | Asks for a change within policy | Reply |
 | 6 Apply | Refuses a change outside policy or the frozen criteria, or applies it as a checkpoint | Formation |
@@ -26,6 +26,7 @@ A reply is a proposal. Formation decides nothing on its word.
 
 * **Checks decide.** Only the owner's granted checks can make a run verified. An opinion can block a result. It can never rescue a failed check. The evidence stores results and opinions apart.
 * **Criteria are frozen first.** They name granted checks, add tests and protect paths before any change exists. Later changes cannot touch those tests or paths. A check that is meant to measure the goal must fail on the original.
+* **Broken new tests can be sent back once.** If a test that a model wrote cannot pass whatever the code does, the model that writes the change can decline and say why. That costs it an attempt. Formation then asks for new criteria, and the reviewer is told why the first were withdrawn. Criteria that a person or a session wrote are never replaced this way.
 * **Checks outside the criteria are still watched.** The criteria can leave out a granted check, for example one that already fails. Once the others pass, Formation runs it again and compares it with the code the run started from. If it now fails, or prints lines it did not print before, the window, the spoken status, the evidence and the reviewer all say so. It never decides the result. Numbers in the output are ignored, so a fault that only moved is not new.
 * **Formatting costs nothing.** If you granted a check such as `cargo fmt --check` and it passes on your code, Formation has the same tool format the files a reply wrote. Your check still decides.
 * **The owner's bounds hold.** Policy limits attempts, files, bytes and folders. The runner that defines the checks is pinned when the criteria freeze.
@@ -33,9 +34,13 @@ A reply is a proposal. Formation decides nothing on its word.
 
 ### Leave out tests that already fail
 
-One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test`, `go test` and `ctest` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
+One test that already fails makes its whole check fail, and then the check says nothing about a change. In the grant card, **Ctrl+Shift+O** tries the granted `pytest`, `cargo test`, `go test`, `ctest`, `vitest` and `node --test` checks on a private copy of the untouched code. It reads which tests fail, leaves them out and tries again until the check passes. The result is a new grant to read, with the first few of those tests named above it and all of them in its command. **Nothing is granted until the owner confirms it.** **Ctrl+.** stops the trial. Without a display, use `set_aside` and `stop_checks`.
 
-Formation then no longer sees what a change does to those tests. If more than 40 fail, it says the setup may be wrong and proposes nothing. It cannot do this for other test tools yet.
+Formation then no longer sees what a change does to those tests. If more than 40 fail, it says the setup may be wrong and proposes nothing, with one exception for pytest below. It cannot do this for other test tools yet.
+
+* **Node.js tests are reached through the project's `test` script,** so the script has to be one plain `vitest` or `node --test` command. Formation leaves out whole test files with vitest, and single tests by name with Node's own runner.
+* **When Python test files cannot be loaded, the note names what Python did not find.** Installing those packages is usually better than leaving the files out.
+* **In a large pytest suite, whole test files are left out when more than 40 tests fail.** Where a command would get too long, whole folders are. Formation offers this only when at least twice as many tests pass as were seen failing. The note gives both numbers, so read them before you confirm.
 
 ### When a change rewrites tests you already had
 
@@ -430,6 +435,39 @@ Then Claude Sonnet 5.6 looked for work in four of them, as [shifts](#shifts-live
 These are improvements nobody at those projects has seen or asked for, and nothing was sent to them. The first try on brlaser asked no model, because a Nix cleanup had removed its development shell and its check no longer passed.
 
 Read this with care. ALINA chose the projects from what was already here, and prepared some of them: it made commits of published packages, put together the Python environments, and gave brlaser a development shell. Someone with a fresh checkout has to fetch the packages first. None of the three largest projects, brotli, fastmcp and kitty, could be used. Lint failures come from a newer Clippy than the projects use. No Java project was tried.
+
+#### Twelve larger or harder ones
+
+On 2026-12-29 twelve more were tried, pyiceberg and fastmcp for a second time. **The tests of 8 can now be used.** Formation [leaves out whole files of a large suite](adr/102-faulty-tests-and-large-suites.md), so a project that lacks a few packages is no longer lost. The [record](benchmarks/2026-12-29/projects-tried.json) has every check.
+
+| Project | Result |
+|---|---|
+| tap.py, Python | Tests pass in 1.2 seconds |
+| feedgen, Python | Tests pass |
+| check, C with CMake | Tests pass in 389 seconds |
+| lcms2, C with CMake | Tests pass in 36 seconds |
+| docutils, Python | 464 tests pass after Formation leaves out 3 |
+| SpeechRecognition, Python | Tests pass after Formation leaves out 4 |
+| pyiceberg, Python with pyarrow | 1,921 tests pass after Formation leaves out 51 whole files, where 820 tests fail |
+| fastmcp, Python | 4,871 tests pass after Formation leaves out 39 files and folders, where 300 tests fail |
+| gi-docgen, Python | **No.** It needs typogrify, which was not here |
+| flac, C with CMake | **No.** It needs Ogg, which was not here. Formation now names it |
+| curl, C | **No.** CTest is not turned on in its top CMake file, and its Python tests do not run here |
+| crabbox, Go, 1,219 test files | **No.** Its main tests need more than the 4 GiB of memory and disk a check may use. Those of one small part pass after Formation leaves out 13 |
+
+Then Claude Sonnet 5.6 looked for real faults in 7 of them and Claude Haiku 5.5 reviewed. **They ended with 12 different fixes.** Outside Formation, the new tests failed without each change and passed with it. For fastmcp and pyiceberg only the folder of tests around the change was run there. The [record](benchmarks/2026-12-29/live-real-projects.json) has every request, journal and patch.
+
+| Project | Faults found and fixed |
+|---|---|
+| tap.py | A plan after trailing comments was refused. A line that starts with "okay" was read as a test |
+| feedgen | Attributes of Atom links were lost. An enclosure without a length wrote "None" |
+| docutils | An undefined substitution inside another crashed it. So did a decoding error in a CSV table |
+| SpeechRecognition | An error on opening the microphone was hidden by a second one. `record` lost a piece of sound between two calls |
+| fastmcp | A low rate limit let no request through. Shortening a result lost its error mark |
+| pyiceberg | Comparing an empty partition value raised an error |
+| lcms2 | Asking for the parts of a property gave the first name every time |
+
+Several of these took more than one shift, and Formation was corrected in between. Two improvements were lost because the model asked for a sound or data file as evidence, which refused its whole reply. The first shift on pyiceberg delivered nothing, because both new test files were broken themselves. Such tests can now be sent back once. In the next shift that happened for a correct reason, and the second tests could not run here either, so that goal still failed. Nothing was sent to any of these projects.
 
 ### Checks outside the criteria, live
 

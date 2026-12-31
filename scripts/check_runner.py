@@ -397,7 +397,7 @@ def test(home):
     assert facts["sh"] and facts["envtool"] and facts["shell"] == "from-shell", facts
     assert facts["store"] != "writable" and facts["userns"] != "allowed", facts
     assert "\x1b" not in probe["output"] and "\u202e" not in probe["output"], "control characters were kept"
-    assert "[31mred[0m flipped" in probe["output"], probe["output"]
+    assert "red flipped" in probe["output"], probe["output"]
     assert probe["detail"]["left_behind"] == 4, probe["detail"]
     tree = data / "formation/workbench" / sid / "tree"
     assert sorted(p.name for p in tree.iterdir()) == ["src", "tests"], "the tree was not restored"

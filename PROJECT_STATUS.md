@@ -6,9 +6,9 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
-## Version 0.1.1 prepared · 2026-12-29
+## Version 0.1.1 published · 2026-12-31
 
-Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner decides whether it is published.
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved it, and [the release](https://github.com/alinaos-org/alina-formation/releases/tag/v0.1.1) is public. "Large and imperfect projects" below came after its last tests, so it is on `main` and not in 0.1.1.
 
 It holds the fixes from trying 0.1.0 as a new person, the own test command, and bringing all results up to date at once. A trial on curl added two better guesses: pytest is recognised in any folder of tests, and a C or C++ project gets no Python check for tests that need its built program. A trial on fastmcp added a third: a package without tests adds nothing beside one that has them.
 
@@ -24,6 +24,31 @@ It holds the fixes from trying 0.1.0 as a new person, the own test command, and 
 **A crash in the tests, not in the package.** On an earlier build 38 window checks failed at first, because the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver.
 
 **Not done.** Two sets of graphics drivers in one session can still crash the window outside the tests.
+
+## Large and imperfect projects · 2026-12-29
+
+Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Twelve more published projects were tried, and the tests of 8 can be used.** Formation then found and fixed 12 faults in 7 of them. [Results](docs/49-development-workbench.md#more-real-projects)
+* **Large Python suites with missing packages can be used.** Whole files or folders are left out, if far more tests pass without them.
+* **Broken new tests can be sent back once,** and a file that cannot be shown no longer refuses a model's reply. [ADR 102](docs/adr/102-faulty-tests-and-large-suites.md)
+* **Failing Node.js tests can be left out,** and missing CMake libraries and Python modules are named.
+
+| Live usage, Claude subscription | Requests | Input tokens | Output tokens |
+|---|---:|---:|---:|
+| Claude Sonnet 5.6, evidence, tests and changes | 84 | 5,882,562 | 177,338 |
+| Claude Haiku 5.5, reviews | 16 | 113,812 | 22,424 |
+
+API spending: none.
+
+| Check, on the code merged with main at `fea05c6` | Result |
+|---|---|
+| All tests of the worker, with 204 unit tests | Passed |
+| Clippy with warnings denied and rustfmt, worker | Clean |
+| `check_consult`, `check_cycle`, `check_tidy`, `check_packages`, `check_shift`, `check_parts`, `check_runner`, `check_workbench`, `check_choose` | Passed. `check_cycle` and `check_runner` first failed on wording and colour codes that this work changes on purpose, and were corrected |
+| The window, accessibility, installer and other check groups, and the tests of the command and the desktop | Not run for this work |
+
+**Not done.** No second set of tests has led to a verified change with a real model. The one that was asked for could not run here either. Two projects, cloakbrowser and the worker of crabbox, need about 170 npm packages that are not on this computer. A folder left out of a large suite can hide a fault that a change brings into it. Next: try those two once the packages may be fetched.
 
 ## Five live nights and what they fixed · 2026-12-29
 

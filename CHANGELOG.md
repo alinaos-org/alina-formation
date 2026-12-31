@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor version may change a file format or an option, and its notes say so.
 
+## Not yet released
+
+* **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
+* **Leaves out failing Node.js tests** with Node's own test runner and vitest.
+* **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.
+* **One unreadable file no longer refuses a model's whole reply.** Formation leaves that file out and says so in the journal.
+* **Names what CMake and Python did not find.**
+
 ## 0.1.1 · 2026-12-31
 
 **Runs without an account**
