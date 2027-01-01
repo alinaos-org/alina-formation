@@ -65,7 +65,8 @@ An app starts `formation mcp` and talks to it over standard input and output. No
 * `--answers` and `--reviews` name who is asked. Without them it is a connected subscription, never an API account or an agent.
 * `--project` limits it to some projects. `--allow`, `--deny`, `--must`, `--attempts` and `--requests` work as in `formation improve`.
 * `--daily` is how many runs may be started in 24 hours, 10 unless you set it. Runs that you started count too, so restarting the app changes nothing.
-* **Some steps stay yours:** approving proposed parts, allowing more requests, going on after an interrupted request, choosing checks, accounts, removing runs, pushing and merging. The app is told which command you need.
+* **Some steps stay yours:** approving proposed parts, allowing more requests, going on after an interrupted request, choosing checks, accounts, removing runs, opening pull requests, pushing and merging. The app is told which command you need.
+* A run that stands still says why in `last_step`. `can_resume` tells the app whether it may go on with it.
 * Runs go on when the app closes. `formation stop` stops them.
 
 The app's provider sees what the app reads, which includes goals, patches and test names. Goals and patches can contain text that tries to steer the app. Formation marks them as data, and the app decides what it does with them.

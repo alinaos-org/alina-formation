@@ -779,6 +779,7 @@ fn stands(say: &str, run: &RunView) -> Res<Value> {
         "changes_earlier_tests": run.altered,
         "reviews": bundle.opinions,
         "branch": run.delivered.as_ref().map(|d| d.branch.clone()),
+        "pull_request": run.pull.as_ref().map(|p| p.url.clone()),
         "on_another_computer": run.away.is_some(),
     }))
 }
