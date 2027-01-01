@@ -447,6 +447,145 @@ fn copy(
     base: &str,
     branch: Option<String>,
 ) -> Result<Space> {
+    let dir = dir(id)?;
+    let origin = fill(&dir, from, commit_id, base)?;
+    let saved = db.execute(
+        "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
+        params![id, project, base, branch, origin, origin, now()],
+    );
+    if let Err(e) = saved {
+        let _ = wipe(&dir);
+        return Err(e.into());
+    }
+    load(db, id)
+}
+
+/// Another copy of a checkpoint, in a folder of its own, that no ledger knows.
+/// An agent changes its files, and `taken` then says what it changed.
+pub(super) fn scratch(from: &Path, head: &str, to: &Path) -> Result<String> {
+    wipe(to)?;
+    fill(to, Held::Copy(from), head, head)
+}
+
+/// What a build leaves behind. An agent may run one, and none of it is part
+/// of its change.
+const LEFTOVERS: &str = "__pycache__/\n*.pyc\n.pytest_cache/\n.mypy_cache/\n.ruff_cache/\nnode_modules/\n/target/\n.DS_Store\n";
+
+/// The edits that lead from a scratch copy's origin to its files as they are
+/// now. Nothing in the folder can steer this: its Git directory was out of
+/// reach of whoever changed the files.
+pub(super) fn taken(dir: &Path, origin: &str) -> Result<Vec<Edit>> {
+    unlock(&dir.join("tree"));
+    unplant(&dir.join("tree"))?;
+    fs::create_dir_all(dir.join("git/info"))?;
+    fs::write(dir.join("git/info/exclude"), LEFTOVERS)?;
+    let git = |args: &[&str], limit| {
+        Call::new(args)
+            .space(dir)
+            .env(COPY)
+            .limit(limit)
+            .seconds(120)
+            .run()
+    };
+    git(&["add", "-A", "."], 64 * 1024)?;
+    let raw = git(
+        &[
+            "diff-index",
+            "--cached",
+            "--raw",
+            "-z",
+            "--no-renames",
+            "--no-abbrev",
+            origin,
+            "--",
+        ],
+        1024 * 1024,
+    )?;
+    let mut parts = raw.split(|c| *c == 0).filter(|i| !i.is_empty());
+    let mut edits = vec![];
+    while let (Some(meta), Some(path)) = (parts.next(), parts.next()) {
+        let (meta, path) = (std::str::from_utf8(meta)?, std::str::from_utf8(path));
+        let path = path.map_err(|_| Unfit("It changed a file whose name is not text.".into()))?;
+        let fields: Vec<&str> = meta.trim_start_matches(':').split(' ').collect();
+        let [old_mode, mode, old, new, status] = fields[..] else {
+            return Err("Unsupported Git listing.".into());
+        };
+        if edits.len() == MAX_EDITS {
+            return Err(Unfit(format!("It changed more than {MAX_EDITS} files.")).into());
+        }
+        if status == "D" {
+            edits.push(Edit::Delete { path: path.into() });
+            continue;
+        }
+        if !["100644", "100755"].contains(&mode) {
+            return Err(Unfit(format!("It made {path} something other than a file.")).into());
+        }
+        let text = |id: &str| -> Result<String> {
+            let blob = git(&["cat-file", "blob", id], MAX_FILE_BYTES + 1)
+                .map_err(|_| Unfit(format!("{path} is too large.")))?;
+            Ok(String::from_utf8(blob)
+                .map_err(|_| Unfit(format!("It wrote {path}, which is not text.")))?)
+        };
+        let now = text(new)?;
+        let same = old_mode == mode;
+        // A large file is given as the passage that changed, so the limits
+        // count what was written and not what was there.
+        let part = if status == "M" && same && now.len() > 8 * 1024 {
+            text(old).ok().and_then(|was| passage(&was, &now))
+        } else {
+            None
+        };
+        edits.push(match part {
+            Some(part) => Edit::Replace {
+                path: path.into(),
+                parts: vec![part],
+            },
+            None => Edit::Write {
+                path: path.into(),
+                text: now,
+                executable: (!same).then_some(mode == "100755"),
+            },
+        });
+    }
+    Ok(edits)
+}
+
+/// The one passage that turns a text into another, with enough lines around
+/// it to occur once. `None` when that saves nothing.
+fn passage(was: &str, now: &str) -> Option<Part> {
+    let (a, b): (Vec<&str>, Vec<&str>) = (
+        was.split_inclusive('\n').collect(),
+        now.split_inclusive('\n').collect(),
+    );
+    let mut first = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let most = a.len().min(b.len()) - first;
+    let mut last = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take(most)
+        .take_while(|(x, y)| x == y)
+        .count();
+    loop {
+        let find = a[first..a.len() - last].concat();
+        let with = b[first..b.len() - last].concat();
+        if (find.len() + with.len()) * 2 > now.len() {
+            return None;
+        }
+        if !find.is_empty() && was.match_indices(&find).count() == 1 {
+            return Some(Part { find, with });
+        }
+        if first == 0 && last == 0 {
+            return None;
+        }
+        first = first.saturating_sub(1);
+        last = last.saturating_sub(1);
+    }
+}
+
+/// Fill a new folder with one commit and its files. Returns the commit it
+/// starts from.
+fn fill(dir: &Path, from: Held<'_>, commit_id: &str, base: &str) -> Result<String> {
     let there = [("GIT_DIR", from.git())];
     let tree = from
         .mount(Call::new(&[
@@ -456,7 +595,6 @@ fn copy(
         ]))
         .env(&there)
         .line()?;
-    let dir = dir(id)?;
     for part in ["git", "tree", "cache"] {
         fs::DirBuilder::new()
             .recursive(true)
@@ -464,9 +602,9 @@ fn copy(
             .create(dir.join(part))?;
     }
     let made = (|| -> Result<String> {
-        let _writer = lock(&dir)?;
+        let _writer = lock(dir)?;
         Call::new(&["init", "-q", "--template="])
-            .space(&dir)
+            .space(dir)
             .env(COPY)
             .run()?;
         // Read the source objects through a throwaway index kept beside the
@@ -477,22 +615,22 @@ fn copy(
             ("GIT_INDEX_FILE", "/git/export.index"),
         ];
         from.mount(Call::new(&["read-tree", commit_id]))
-            .space(&dir)
+            .space(dir)
             .env(&export)
             .seconds(120)
             .run()?;
         from.mount(Call::new(&["checkout-index", "-a"]))
-            .space(&dir)
+            .space(dir)
             .env(&export)
             .seconds(300)
             .run()?;
         fs::remove_file(dir.join("git/export.index"))?;
         Call::new(&["add", "-A", "-f", "."])
-            .space(&dir)
+            .space(dir)
             .env(COPY)
             .seconds(300)
             .run()?;
-        let copied = Call::new(&["write-tree"]).space(&dir).env(COPY).line()?;
+        let copied = Call::new(&["write-tree"]).space(dir).env(COPY).line()?;
         if copied != tree {
             return Err(
                 "The copy differs from the commit. Content filters and submodules are not supported yet."
@@ -501,33 +639,21 @@ fn copy(
         }
         let origin = commit(
             &Call::new(&["commit-tree", &tree, "-m", &format!("Base {base}")])
-                .space(&dir)
+                .space(dir)
                 .env(COPY)
                 .line()?,
         )?;
         Call::new(&["update-ref", "HEAD", &origin])
-            .space(&dir)
+            .space(dir)
             .env(COPY)
             .run()?;
-        restore(&dir, &origin)?;
+        restore(dir, &origin)?;
         Ok(origin)
     })();
-    let origin = match made {
-        Ok(origin) => origin,
-        Err(e) => {
-            let _ = wipe(&dir);
-            return Err(e);
-        }
-    };
-    let saved = db.execute(
-        "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
-        params![id, project, base, branch, origin, origin, now()],
-    );
-    if let Err(e) = saved {
-        let _ = wipe(&dir);
-        return Err(e.into());
+    if made.is_err() {
+        let _ = wipe(dir);
     }
-    load(db, id)
+    made
 }
 
 struct Entry {

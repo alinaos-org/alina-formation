@@ -133,7 +133,7 @@ A resumed run never asks a model. A session cannot choose a model or a limit for
 
 ### Edit live
 
-These reach the selected project's newest [conversation with an editing agent](54-edit-live.md). Its owner began it, and chose who answers, in the window or a terminal.
+These reach the selected project's newest [conversation with an editing agent](55-edit-live.md). Its owner began it, and chose who answers, in the window or a terminal.
 
 | Command | Permission | Review | Result |
 |---|---|---|---|

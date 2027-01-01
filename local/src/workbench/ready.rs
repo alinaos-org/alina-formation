@@ -2,7 +2,7 @@
 //! to a verified change. It reads folders and the ledger, and asks Ollama on
 //! this computer which models it has. It starts no client, contacts nobody
 //! else and never opens a credential file.
-use super::{gitbox::Call, own, runner};
+use super::{agents, gitbox::Call, own, runner};
 use crate::{Result, Store, bench::*, meter};
 use rusqlite::Connection;
 use std::{fs, os::unix::fs::MetadataExt, path::Path};
@@ -116,7 +116,9 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
     let grok = connected(&root, Client::Grok);
     let claude = claude(&root);
     let own = own::models();
-    let answers = claude.done || codex || grok || api || own.is_ok();
+    let agents = agents::all(db)?;
+    let agent = agents.iter().any(|a| a.here);
+    let answers = claude.done || codex || grok || api || own.is_ok() || agent;
     let mut needs = vec![
         item(
             "computer",
@@ -237,6 +239,20 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
         },
         "",
     ));
+    // Most people need none, so one is named only once it is there.
+    if let Some(first) = agents.first() {
+        needs.push(item(
+            "agent",
+            "Another coding agent",
+            agent,
+            &match agents.len() {
+                _ if !agent => "The program of no agent you added is where it was.".into(),
+                1 => format!("{} can answer when you name it.", first.agent.name),
+                n => format!("{n} agents can answer when you name them."),
+            },
+            "formation agent",
+        ));
+    }
     Ok(View::Ready { needs, next })
 }
 

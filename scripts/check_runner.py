@@ -511,7 +511,7 @@ def test(home):
     assert all(r["outcome"] != "running" for r in records)
     with sqlite3.connect(ledger) as db:
         assert db.execute("SELECT count(*) FROM checks WHERE settled=0").fetchone() == (0,)
-        assert db.execute("PRAGMA user_version").fetchone() == (14,)
+        assert db.execute("PRAGMA user_version").fetchone() == (15,)
     assert git(source, "status", "--porcelain") == "", "the linked checkout changed"
     ask(env, action="close", space=sid, confirmed=True)
     assert not (data / "formation/workbench" / sid).exists()

@@ -45,6 +45,7 @@ fn named(i: &wb::TalkItem) -> String {
         }
         (text, _) => text,
     };
+    let words = words.trim_end_matches('.');
     let mut short: String = words.chars().take(60).collect();
     if short.len() < words.len() {
         short.push('…');

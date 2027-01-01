@@ -108,7 +108,7 @@ pub(super) fn available() -> bool {
     tools().is_some()
 }
 
-fn memory(bytes: &[u8]) -> Result<File> {
+pub(super) fn memory(bytes: &[u8]) -> Result<File> {
     // SAFETY: a successful memfd_create returns a new owned descriptor.
     let id = unsafe { libc::memfd_create(c"formation-workbench".as_ptr(), libc::MFD_CLOEXEC) };
     if id < 0 {
