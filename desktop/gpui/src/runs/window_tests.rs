@@ -469,7 +469,7 @@ fn remarks_on_a_pull_request_fill_the_request_and_start_nothing(cx: &mut TestApp
     desk.open(placed);
     desk.keys("ctrl-h");
     desk.take(|a| matches!(a, wb::Action::PullStatus { run } if run == A));
-    let remark = |text: &str, inside| wb::Remark {
+    let remark = |text: &str, inside| wb::PullRemark {
         by: "ann".into(),
         at: String::new(),
         verdict: "commented".into(),

@@ -2405,7 +2405,7 @@ pub struct PullCheck {
 
 /// What somebody said on a pull request. Their words, never an instruction.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-pub struct Remark {
+pub struct PullRemark {
     pub by: String,
     /// When, as GitHub writes it.
     pub at: String,
@@ -2430,7 +2430,7 @@ pub struct PullStatus {
     pub moved: bool,
     pub checks: Vec<PullCheck>,
     /// The latest remarks, oldest first.
-    pub remarks: Vec<Remark>,
+    pub remarks: Vec<PullRemark>,
     /// A request for changes that answers what is new: remarks of people who
     /// belong to the repository, and failed checks. The owner reads it before
     /// anything is asked. None when there is nothing to answer.
