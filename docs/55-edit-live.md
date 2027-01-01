@@ -75,7 +75,8 @@ Each message starts a request on your subscription and counts toward [your limit
 
 ## Limits
 
-* Claude Code and Codex only. API accounts, Gemini and local models cannot hold a conversation yet.
+* Claude Code and Codex only. API accounts, Gemini, Grok Build, [added agents](54-other-agents-and-apps.md) and local models cannot hold a conversation yet.
+* No real client has held one yet. So far it was tested with synthetic clients.
 * The [page for your phone](52-phone.md) shows runs. It does not show or continue a live conversation yet.
 * It works on this computer, not on [another one](49-development-workbench.md#run-on-another-computer).
 * One project at a time in a conversation, and one agent at a time in its copy.
