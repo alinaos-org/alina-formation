@@ -1048,6 +1048,13 @@ pub(super) fn fits(policy: &Policy, advisor: &Advisor) -> Result<()> {
     if policy
         .reach(advisor)
         .iter()
+        .any(|a| a.client == Client::Agent)
+    {
+        return Err("An agent you added answers only on this computer.".into());
+    }
+    if policy
+        .reach(advisor)
+        .iter()
         .any(|a| a.client.metered().is_some())
     {
         return Err("A run on another computer uses a subscription signed in there or a model there. API accounts answer only on this computer.".into());

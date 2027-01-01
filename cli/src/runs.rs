@@ -1,7 +1,7 @@
 //! Development runs: start one, watch it, read it and decide what becomes of
 //! the result.
 use crate::{
-    Ctx, computers, project, queue,
+    Ctx, agents, computers, project, queue,
     term::{Term, brief, count},
     wb::{self, Action, Advisor, Ask, Client, Event, Outcome, RunState, RunView, View},
     worker::{self, Fail, Res},
@@ -26,7 +26,7 @@ pub fn short(id: &str) -> &str {
 
 // ---- Which run a command is about.
 
-fn view(run: &str) -> Res<(String, RunView)> {
+pub fn view(run: &str) -> Res<(String, RunView)> {
     match worker::ask(Action::Run { run: run.into() })? {
         (say, View::Run { run }) => Ok((say, *run)),
         _ => project::unexpected(),
@@ -41,7 +41,7 @@ pub fn runs_of(project: i64) -> Res<(String, Vec<wb::RunBrief>)> {
 }
 
 /// A run by the start of its name, in any linked project.
-fn named(name: &str) -> Res<String> {
+pub fn named(name: &str) -> Res<String> {
     let name = name.to_ascii_lowercase();
     if name.len() < 4 || !name.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err(Fail::usage(
@@ -118,9 +118,10 @@ fn advisor(text: &str) -> Res<Advisor> {
         "anthropic-api" => Client::AnthropicApi,
         "openai-api" => Client::OpenaiApi,
         "ollama" => Client::Ollama,
+        "agent" => Client::Agent,
         _ => {
             return Err(Fail::usage(format!(
-                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, anthropic-api, openai-api or ollama, with a model after a colon if you like."
+                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, anthropic-api, openai-api or ollama, with a model after a colon if you like, or agent:NAME."
             )));
         }
     };
@@ -129,7 +130,14 @@ fn advisor(text: &str) -> Res<Advisor> {
         model: model.into(),
     };
     if !found.valid() {
-        return Err(Fail::usage("That is not the name of a model."));
+        return Err(Fail::usage(if client == Client::Agent {
+            "Name an agent you added, such as agent:NAME or agent:NAME:MODEL. 'formation agent' lists them."
+        } else {
+            "That is not the name of a model."
+        }));
+    }
+    if client == Client::Agent {
+        return agents::full(found);
     }
     if found.client.metered().is_some() && found.model.is_empty() {
         return Err(Fail::usage(format!(
@@ -148,9 +156,9 @@ pub struct Team {
 }
 
 impl Team {
-    fn of(ctx: &Ctx, author: Option<&str>) -> Res<Self> {
-        let answers = ctx.line.get("answers").map(advisor).transpose()?;
-        let reviews = match ctx.line.get("reviews") {
+    pub fn of(line: &crate::spec::Line, author: Option<&str>) -> Res<Self> {
+        let answers = line.get("answers").map(advisor).transpose()?;
+        let reviews = match line.get("reviews") {
             Some("none") => Some(None),
             Some(text) => Some(Some(advisor(text)?)),
             None => None,
@@ -244,11 +252,12 @@ impl Team {
     /// What asking them does, as the owner reads it before saying yes.
     fn says(&self, most: u32, policy: &wb::Policy) -> Res<String> {
         let names = self.names(policy);
-        let clients: Vec<&str> = names.iter().fold(vec![], |mut all, a| {
+        let clients: Vec<String> = names.iter().fold(vec![], |mut all, a| {
             let name = match a.client {
-                Client::Auto => "your signed-in subscriptions",
-                Client::Ollama => "Ollama on this computer",
-                named => named.name(),
+                Client::Auto => "your signed-in subscriptions".into(),
+                Client::Ollama => "Ollama on this computer".into(),
+                Client::Agent => format!("the provider of {}", a.agent().map_or("", |(n, _)| n)),
+                named => named.name().into(),
             };
             if !all.contains(&name) {
                 all.push(name);
@@ -283,22 +292,24 @@ impl Team {
 /// What asking these would cost, for a confirmation.
 pub fn price(names: &[Advisor]) -> Res<String> {
     let metered: Vec<_> = names.iter().filter_map(|a| a.client.metered()).collect();
+    let agents = agents::price(names)?;
     if metered.is_empty() {
-        return Ok(String::new());
+        return Ok(agents);
     }
     let all = project::accounts()?.1;
-    Ok(all
-        .iter()
-        .filter(|a| metered.contains(&a.provider))
-        .map(|a| {
-            format!(
-                " {} bills for each request. It has used ${} of its ${} ceiling this month.",
-                a.provider.name(),
-                a.spent,
-                a.monthly
-            )
-        })
-        .collect())
+    Ok(agents
+        + &all
+            .iter()
+            .filter(|a| metered.contains(&a.provider))
+            .map(|a| {
+                format!(
+                    " {} bills for each request. It has used ${} of its ${} ceiling this month.",
+                    a.provider.name(),
+                    a.spent,
+                    a.monthly
+                )
+            })
+            .collect::<String>())
 }
 
 // ---- Work that outlives this terminal.
@@ -332,7 +343,7 @@ pub fn busy(run: &RunView) -> bool {
             .is_some_and(|c| c.active || !c.asking.is_empty())
 }
 
-fn uncertain(run: &RunView) -> Option<&str> {
+pub fn uncertain(run: &RunView) -> Option<&str> {
     [&run.unconfirmed, &front(run).unconfirmed]
         .into_iter()
         .find(|u| !u.is_empty())
@@ -340,7 +351,7 @@ fn uncertain(run: &RunView) -> Option<&str> {
 }
 
 /// Requests a waiting run could still send to a model.
-fn left(run: &RunView) -> u32 {
+pub fn left(run: &RunView) -> u32 {
     let at = front(run);
     let asks = !matches!(at.ask.as_deref(), None | Some(Ask::Approve { .. }));
     if run.state != RunState::Waiting || run.simulated || !asks || busy(run) {
@@ -448,6 +459,31 @@ fn hand_over(work: &Drive, on: &mut dyn FnMut(&Event)) -> Res<(String, View)> {
     answer
 }
 
+/// Start that copy and return once it has a run that is going on. The rest is
+/// read and left, so the copy never waits for this program.
+pub fn set_off(work: Drive) -> Res<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let known = work.run.clone();
+    thread::spawn(move || {
+        let done = hand_over(&work, &mut |event| {
+            let run = match event {
+                Event::Stage { run, .. } => Some(run.clone()),
+                _ => known.clone(),
+            };
+            if let Some(run) = run {
+                let _ = tx.send(Ok(run));
+            }
+        });
+        let _ = tx.send(match done {
+            Ok((_, View::Run { run })) => Ok(run.id),
+            Ok(_) => Err(Fail::new("No run was started.")),
+            Err(fail) => Err(fail),
+        });
+    });
+    rx.recv()
+        .unwrap_or_else(|_| Err(Fail::new("The work could not be started.")))
+}
+
 /// The same, up to how the run stands.
 fn carry(term: &Term, work: Drive) -> Res<(String, RunView)> {
     let mut run = work.run.clone();
@@ -509,7 +545,7 @@ fn goal(ctx: &Ctx) -> Res<String> {
     Ok(text.trim().to_owned())
 }
 
-fn policy(ctx: &Ctx, base: wb::Policy) -> Res<wb::Policy> {
+pub fn policy(ctx: &Ctx, base: wb::Policy) -> Res<wb::Policy> {
     let line = &ctx.line;
     let policy = wb::Policy {
         attempts: line.number("attempts")?.unwrap_or(base.attempts),
@@ -563,7 +599,7 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
         if script.is_some() {
             return Err(Fail::usage("A recorded script cannot be queued."));
         }
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
         return queue::add(
             term,
@@ -580,7 +616,7 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
     let team = if script.is_some() {
         None
     } else {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
         term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
         term.confirm(&format!(
@@ -684,7 +720,7 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
         if script.is_some() {
             return Err(Fail::usage("A recorded script cannot be queued."));
         }
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         return queue::add(
             term,
             Action::Enqueue {
@@ -700,7 +736,7 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
     let team = if script.is_some() {
         None
     } else {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         term.heading(&format!(
             "Changes to run {}: {}",
             short(&run.id),
@@ -763,7 +799,7 @@ pub fn refresh(ctx: &Ctx) -> Res<u8> {
     let team = if script.is_some() {
         None
     } else if redo {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         term.confirm(&format!(
             "Formation does this again on your newest commit in a private copy and shows the earlier change to the model. The earlier run stays as it is. {} Start?",
             team.says(policy.consults, &policy)?
@@ -907,7 +943,7 @@ pub fn shift(ctx: &Ctx) -> Res<u8> {
     let every = every(ctx)?;
     let p = chosen(ctx)?;
     if let Some(every) = every {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
         let term = &ctx.term;
         term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
@@ -1074,7 +1110,7 @@ fn go_on(ctx: &Ctx, run: RunView, first: Vec<Action>, what: &str) -> Res<u8> {
         term.confirm(what)?;
         None
     } else {
-        let team = Team::of(ctx, author.as_deref())?;
+        let team = Team::of(&ctx.line, author.as_deref())?;
         if author.is_some() && team.reviews.is_none() {
             return Err(Fail::new(
                 "The run waits for a review by another model than the one that wrote the change. Name one with --reviews.",
@@ -1535,7 +1571,7 @@ fn report(term: &Term, say: &str, run: RunView) -> u8 {
     code
 }
 
-fn evidence(run: &str) -> Res<(String, wb::Bundle)> {
+pub fn evidence(run: &str) -> Res<(String, wb::Bundle)> {
     match worker::ask(Action::Evidence { run: run.into() })? {
         (say, View::Evidence { bundle }) => Ok((say, *bundle)),
         _ => project::unexpected(),

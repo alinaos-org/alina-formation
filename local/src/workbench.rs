@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod agents;
 mod aside;
 #[cfg(test)]
 mod aside_list_tests;
@@ -232,6 +233,17 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE queue ADD COLUMN revises TEXT;
     PRAGMA user_version=12;",
+    // Coding agents the owner added, and when each was asked. The requests
+    // stay counted after an agent is removed, so adding it again does not
+    // give the day a new start. An advisor may now be `agent`, which an older
+    // Formation cannot read.
+    "
+    CREATE TABLE agents(
+        name TEXT PRIMARY KEY CHECK(length(name) BETWEEN 1 AND 24),
+        agent TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0),
+        created INTEGER NOT NULL) STRICT;
+    CREATE TABLE agent_asks(name TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=13;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -1043,6 +1055,20 @@ fn say(view: &View) -> String {
                 (None, _) => "Formation is well. Nothing needs you.".into(),
             }
         }
+        View::Agents {
+            looked: Some(l), ..
+        } => {
+            if l.ready {
+                format!("{} is ready.", l.name)
+            } else {
+                format!("{} is not ready. {}", l.name, l.note)
+            }
+        }
+        View::Agents { agents, .. } => match agents.len() {
+            0 => "No other coding agent is added.".into(),
+            1 => "One coding agent is added.".into(),
+            n => format!("{n} coding agents are added."),
+        },
         View::Accounts { accounts, .. } => accounts
             .iter()
             .map(|a| {
@@ -1411,6 +1437,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         }
         Action::SetNotice { on } => queue::tell(&db, on),
         Action::Accounts => meter::accounts(),
+        Action::Agents => agents::view(&db, None),
+        Action::SaveAgent {
+            agent,
+            previous,
+            confirmed,
+        } => agents::save(&mut db, &agent, previous, confirmed),
+        Action::LookAgent { name } => agents::look(&db, &name),
+        Action::RemoveAgent { name, confirmed } => agents::remove(&mut db, &name, confirmed),
         Action::Scorecard { project } => {
             project_name(project)?;
             scorecard::scorecard(&db, project)
@@ -1559,6 +1593,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
 /// The supervisor half of a running check. See `runner::guard`.
 pub fn guard(dir: &std::ffi::OsStr) -> Result<()> {
     runner::guard(Path::new(dir))
+}
+
+/// An agent's own sign-in, in the terminal this was started from.
+pub fn sign_in(name: &std::ffi::OsStr) -> Result<()> {
+    agents::sign_in(&ledger()?, name.to_str().unwrap_or_default())
 }
 
 /// The other computer's half: answer one request that came over SSH, or hold

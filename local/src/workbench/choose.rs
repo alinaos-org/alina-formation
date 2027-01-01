@@ -288,7 +288,11 @@ fn origin(client: Client) -> Option<Origin> {
         Client::Codex => Some(Origin::Codex),
         Client::Claude => Some(Origin::ClaudeCode),
         Client::Gemini => Some(Origin::Gemini),
-        Client::AnthropicApi | Client::OpenaiApi | Client::Ollama | Client::Auto => None,
+        Client::AnthropicApi
+        | Client::OpenaiApi
+        | Client::Ollama
+        | Client::Agent
+        | Client::Auto => None,
     }
 }
 

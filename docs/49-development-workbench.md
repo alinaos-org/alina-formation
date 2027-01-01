@@ -641,6 +641,8 @@ formation improve --answers ollama:MODEL --reviews ollama:OTHER "GOAL"
   "advisor": {"client": "ollama", "model": "MODEL"}, "reviewer": {"client": "ollama", "model": "OTHER"}}}
 ```
 
+[Other coding agents](54-other-agents-and-apps.md) can answer too, in a sandbox of their own.
+
 ## Let results suggest a model
 
 `scorecard` compares the clients and models that proposed changes in your finished runs over the last 90 days. It counts the first change of each run, says how often it passed the checks and shows the uncertainty. It suggests one only when two have at least eight runs each and one is clearly ahead. The window shows the suggestion beside the choice. It never applies it to a route you named, and it says when the suggested route is paid. It needs finished runs in your own library before it can suggest anything.
