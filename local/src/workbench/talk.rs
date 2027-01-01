@@ -404,18 +404,21 @@ pub(super) fn say(talk: &TalkView) -> String {
 
 /// Who can hold a conversation. The others cannot be given these tools yet.
 fn able(advisor: &Advisor) -> Result<(Origin, String)> {
-    super::consult::check(advisor)?;
     let or = |default: &str| match advisor.model.as_str() {
         "" => default.to_owned(),
         model => model.to_owned(),
     };
-    match advisor.client {
-        Client::Codex => Ok((Origin::Codex, or("ChatGPT default"))),
-        Client::Claude => Ok((Origin::ClaudeCode, or("Claude Code default"))),
+    let able = match advisor.client {
+        Client::Codex => (Origin::Codex, or("ChatGPT default")),
+        Client::Claude => (Origin::ClaudeCode, or("Claude Code default")),
         _ => {
-            Err("Choose Claude Code or Codex. The others cannot edit in a conversation yet.".into())
+            return Err(
+                "Choose Claude Code or Codex. The others cannot edit in a conversation yet.".into(),
+            );
         }
-    }
+    };
+    super::consult::check(advisor)?;
+    Ok(able)
 }
 
 fn wording(text: &str, remarks: bool) -> Result<String> {

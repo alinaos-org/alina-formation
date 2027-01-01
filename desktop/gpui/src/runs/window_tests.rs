@@ -747,6 +747,13 @@ fn comments_on_lines_ask_for_changes_by_themselves(cx: &mut TestAppContext) {
         assert!(panel.revising && !panel.review.writing);
         assert_eq!(panel.review.remarks[0].spot(), "x:1-2");
     });
+    // One taken up again is in the form, and is not lost.
+    desk.with(|panel, window, cx| {
+        change::mark(panel, change::Mark::Drop(0), window, cx);
+        assert!(panel.review.writing && panel.review.remarks.is_empty());
+    });
+    desk.keys("ctrl-enter");
+    desk.with(|panel, _, _| assert_eq!(panel.review.remarks.len(), 1));
     desk.cx.run_until_parked();
     desk.keys("ctrl-enter");
     let sent = desk.take(|a| matches!(a, wb::Action::Revise { .. }));

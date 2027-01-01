@@ -111,17 +111,6 @@ impl Reader for Panel {
     }
 }
 
-fn read(action: &wb::Action) -> bool {
-    matches!(
-        action,
-        wb::Action::Talk { .. }
-            | wb::Action::Talks { .. }
-            | wb::Action::TalkPatch { .. }
-            | wb::Action::Projects
-            | wb::Action::Ready
-    )
-}
-
 impl Panel {
     pub(super) fn new(project: Option<i64>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let text = cx.new(|cx| {
@@ -192,11 +181,6 @@ impl Panel {
         self.send(wb::Action::Projects, Kind::Read);
         self.send(wb::Action::Ready, Kind::Read);
         self.look();
-    }
-
-    /// What the page is about, for the bar above it.
-    pub(super) fn title(&self) -> Option<&str> {
-        self.talk.as_ref().map(|t| t.title.as_str())
     }
 
     fn send(&mut self, action: wb::Action, kind: Kind) -> bool {
@@ -402,11 +386,9 @@ impl Panel {
             }
             wb::View::Patch {
                 space, head, patch, ..
-            } if self.talk.as_ref().is_some_and(|t| t.space == space) => {
-                if !self.review.held() {
-                    self.review.set(&patch);
-                    self.shown = Some((head, self.since));
-                }
+            } if !self.review.held() && self.talk.as_ref().is_some_and(|t| t.space == space) => {
+                self.review.set(&patch);
+                self.shown = Some((head, self.since));
             }
             _ => {}
         }
@@ -530,7 +512,13 @@ impl Panel {
                 let name = String::new();
                 self.send(wb::Action::TalkCheck { talk, name }, Kind::Do);
             }
-            (Tap::Side, _) => self.change = !self.change,
+            (Tap::Side, _) => {
+                self.change = !self.change;
+                if !self.change {
+                    // A comment being written is not on screen now.
+                    self.focus(window, cx);
+                }
+            }
             (Tap::Read, _) => self.status_at.focus(window, cx),
             (Tap::Refresh, _) => self.refresh(),
             _ => {}

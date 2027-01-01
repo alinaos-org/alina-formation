@@ -436,11 +436,15 @@ impl Review {
             }
             Mark::Close => self.writing = false,
             Mark::Drop(i) => {
-                if i < self.remarks.len() {
+                if self.writing && !self.text.read(cx).value().trim().is_empty() {
+                    self.wrong = "Add this comment first, or press Not now.";
+                } else if i < self.remarks.len() {
                     // It goes back into the form, so nothing typed is lost.
                     let r = self.remarks.remove(i);
                     self.place.update(cx, |e, cx| e.set(&r.spot(), cx));
                     self.text.update(cx, |e, cx| e.set(&r.text, cx));
+                    self.writing = true;
+                    self.text.read(cx).focus.clone().focus(window, cx);
                 }
             }
         }

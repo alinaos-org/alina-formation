@@ -748,7 +748,7 @@ impl Remark {
                 "{}:{old}{}-{}",
                 self.path,
                 self.line,
-                self.line.saturating_add(n - 1)
+                self.line.saturating_add(n.saturating_sub(1))
             ),
         }
     }
@@ -763,7 +763,7 @@ impl Remark {
                 "{}, {old}lines {} to {}",
                 self.path,
                 self.line,
-                self.line.saturating_add(self.lines - 1)
+                self.line.saturating_add(self.lines.saturating_sub(1))
             )
         }
     }

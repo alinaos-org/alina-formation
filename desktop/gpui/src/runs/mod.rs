@@ -999,6 +999,8 @@ impl Panel {
                     self.shown(say, view, then, cx);
                 }
             }
+            // The conversation page reads its own worker.
+            wb::Event::Said { .. } | wb::Event::Typing { .. } => {}
         }
     }
 
@@ -1696,7 +1698,10 @@ impl Panel {
         }
         if let Some(what) = self.review.key(e).filter(|_| self.run.is_some()) {
             change::mark(self, what, window, cx);
-            self.root.focus(window, cx);
+            // One that could not be added is still being written.
+            if !self.review.writing {
+                self.root.focus(window, cx);
+            }
             window.prevent_default();
             cx.stop_propagation();
             return;

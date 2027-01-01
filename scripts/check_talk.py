@@ -637,7 +637,7 @@ def test(home):
         refuse(env, "conversation owns this copy", space=view["space"], **action)
 
     # ---- A branch needs every check on exactly these files, or a plain yes.
-    view, _, _ = talk(action="talk_rewind", talk=id, item=asks(view)[2]["seq"])
+    view, _, _ = talk(action="talk_rewind", talk=id, item=asks(view)[3]["seq"])
     assert files(view) == {"src/helper.py": "A", "src/calc.py": "M"}, files(view)
     deliver = dict(action="talk_deliver", talk=id)
     refuse(env, "Confirm", **deliver)
@@ -690,6 +690,8 @@ def test(home):
     # ---- The same conversation without a screen. Its owner hears everything
     # before it happens, and words alone do nothing.
     controls.local.WORKER = WORKER
+    # The host passes on this PATH, which must lead to no real client.
+    os.environ["PATH"] = str(home)
 
     def session(grant="projects"):
         h = controls.host(env)
@@ -755,15 +757,16 @@ def test(home):
         assert h.confirm(item) == {"kind": "talk_requested"}
         wait_for(lambda: view["branch"] in git(source, "branch"), "the branch")
     view = quiet()
+    branch = view["delivered"]["branch"]
 
     # ---- Removal takes the copy along and leaves the branch.
     talks = ask(env, action="talks", project=project)["talks"]
-    assert [t["id"] for t in talks] == [id, looked["id"]] and talks[0]["branch"] == view["branch"], talks
+    assert [t["id"] for t in talks] == [id, looked["id"]] and talks[0]["branch"] == branch, talks
     refuse(env, "Confirm", action="talk_discard", talk=id)
     left = ask(env, action="talk_discard", talk=id, confirmed=True)["talks"]
     assert [t["id"] for t in left] == [looked["id"]]
     assert not any(view["space"] in str(p) for p in profile.rglob("*")), view["space"]
-    assert view["branch"] in git(source, "branch")
+    assert branch in git(source, "branch")
 
     for name in ("workbench.sqlite3", "chats.sqlite3"):
         assert SECRET.encode() not in (profile / name).read_bytes(), name

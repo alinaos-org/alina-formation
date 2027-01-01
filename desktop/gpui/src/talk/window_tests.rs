@@ -73,20 +73,30 @@ impl<'a> Desk<'a> {
             cx.notify();
         });
     }
+    #[track_caller]
     fn take(&mut self, wanted: impl Fn(&wb::Action) -> bool) -> Sent {
         self.tick();
         let at = |all: &mut Vec<Sent>| {
             let i = all.iter().position(|s| wanted(&s.action))?;
             Some(all.remove(i))
         };
-        sent(at).expect("the request was not sent")
+        let all = sent(|all| {
+            all.iter()
+                .map(|s| serde_json::json!(s.action))
+                .collect::<Vec<_>>()
+        });
+        sent(at).unwrap_or_else(|| panic!("the request was not sent, only {all:?}"))
     }
-    /// Answer the newest read of the conversation and of its change.
-    fn read(&mut self, event: wb::Event, head: &str) {
+    /// Answer the newest read of the conversation.
+    fn look(&mut self, event: wb::Event) {
         let asked = self.take(|a| matches!(a, wb::Action::Talk { .. }));
         asked.say.send(event).unwrap();
         drop(asked);
         self.tick();
+    }
+    /// The same, when its files changed, so their change is read too.
+    fn read(&mut self, event: wb::Event, head: &str) {
+        self.look(event);
         let asked = self.take(|a| matches!(a, wb::Action::TalkPatch { .. }));
         let patch = wb::View::Patch {
             space: S.into(),
@@ -185,13 +195,20 @@ fn the_owner_steers_comments_and_goes_back(cx: &mut TestAppContext) {
     desk.with(|panel, _, _| assert!(panel.sure.is_none()));
     drop(more);
     desk.tick();
-    desk.read(talk(&items, false, "h1"), "h1");
+    desk.look(talk(&items, false, "h1"));
 
     // A comment keeps the change it is about, and goes with the message.
+    desk.cx.simulate_keystrokes("ctrl-j");
     desk.with(|panel, window, cx| {
         change::mark(panel, Mark::Line(0, 0, 2, false), window, cx);
     });
-    desk.cx.simulate_input("Why?");
+    desk.cx.simulate_input("Why");
+    // The keys stay on the page when the form leaves the screen.
+    desk.cx.simulate_keystrokes("ctrl-j ctrl-j");
+    desk.with(|panel, window, cx| {
+        assert!(panel.change && panel.review.writing);
+        change::mark(panel, Mark::Line(0, 0, 2, false), window, cx);
+    });
     desk.cx.simulate_keystrokes("ctrl-enter");
     desk.with(|panel, _, _| {
         assert_eq!(panel.review.remarks[0].spot(), "x:2");
@@ -228,7 +245,7 @@ fn the_owner_steers_comments_and_goes_back(cx: &mut TestAppContext) {
     ));
     drop(back);
     desk.tick();
-    desk.read(talk(&items, false, "h2"), "h2");
+    desk.look(talk(&items, false, "h2"));
 
     // No check passed, so the branch is asked for as unchecked.
     desk.cx.simulate_keystrokes("ctrl-p");
