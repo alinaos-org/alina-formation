@@ -76,6 +76,7 @@ const CLIENTS: Words = Words::These(&[
     "abliteration",
     "explabs",
     "ollama",
+    "agent:",
 ]);
 const REVIEWERS: Words = Words::These(&[
     "none",
@@ -106,6 +107,7 @@ const ROUTES: Words = Words::These(&[
     "abliteration",
     "explabs",
     "ollama",
+    "agent:",
 ]);
 const SHELLS: &[&str] = &["bash", "zsh", "fish"];
 const ON: Words = Words::Nothing;
@@ -270,6 +272,109 @@ pub const COMMANDS: &[Cmd] = &[
             flag("off", None, "Turn the account off"),
         ]],
         examples: &["formation account anthropic --key ~/keys/anthropic --monthly 5"],
+    },
+    Cmd {
+        name: "agent",
+        args: "[add|test|sign-in|remove] [NAME]",
+        words: Words::These(&["add", "test", "sign-in", "remove"]),
+        most: 2,
+        summary: "Show, add or remove other coding agents",
+        detail: "An agent is any program that speaks the Agent Client Protocol, such as OpenCode, Kimi Code or Gemini CLI. Formation runs it in a sandbox with a private folder, a copy of the one project and the network. It answers only when you name it with agent:NAME or agent:NAME:MODEL. Its sign-in is its own, and Formation never reads it. Without NAME, lists the agents you added and those found here.",
+        options: &[&[
+            value(
+                "program",
+                None,
+                "PATH",
+                Words::Files,
+                "Its program, when Formation does not find it",
+            ),
+            value(
+                "arg",
+                None,
+                "ARG",
+                ON,
+                "What makes it speak the protocol, such as acp. Can be repeated",
+            ),
+            value(
+                "sign-in",
+                None,
+                "ARG",
+                ON,
+                "What starts its own sign-in, when it does not say so itself. Can be repeated",
+            ),
+            value(
+                "folder",
+                None,
+                "PATH",
+                Words::Folders,
+                "A folder it may also read, such as where it is installed. Can be repeated",
+            ),
+            value(
+                "model",
+                None,
+                "MODEL",
+                ON,
+                "The model it uses when you name none",
+            ),
+            value(
+                "pays",
+                None,
+                "HOW",
+                Words::These(&["plan", "metered", "free"]),
+                "Who pays: a plan, each request, or nobody. The default warns as if each request cost money",
+            ),
+            value(
+                "daily",
+                None,
+                "N",
+                ON,
+                "Requests it may get in 24 hours, 1 to 500. The default is 40",
+            ),
+        ]],
+        examples: &[
+            "formation agent add opencode --pays plan",
+            "formation agent sign-in opencode",
+            "formation improve --answers agent:opencode \"Refuse a negative amount\"",
+        ],
+    },
+    Cmd {
+        name: "mcp",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Let another AI app control Formation",
+        detail: "Speaks the Model Context Protocol on standard input and output, so an app starts it and nothing listens on the network. This command line is where you say what the app may do. It can only read unless you add --may, and it can never approve, raise a limit, grant a check, change an account or delete a run. An API account or an agent is asked only if you name it here.",
+        options: &[
+            &[
+                value(
+                    "may",
+                    None,
+                    "LEVEL",
+                    Words::These(&["read", "work", "deliver"]),
+                    "read, work to start and stop runs, or deliver to also add local branches. The default is read",
+                ),
+                value(
+                    "project",
+                    Some('p'),
+                    "NAME",
+                    Words::Projects,
+                    "Only this project. Can be repeated. Without it, every linked one",
+                ),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "Start nothing more once N runs were started in 24 hours, by anyone. The default is 10",
+                ),
+            ],
+            TEAM,
+            LIMITS,
+        ],
+        examples: &[
+            "formation mcp",
+            "formation mcp --may work --project shop --answers claude --reviews codex",
+        ],
     },
     Cmd {
         name: "limits",

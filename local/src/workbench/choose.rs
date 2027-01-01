@@ -897,6 +897,21 @@ mod tests {
         };
         assert!(routed.valid() && !routed.independent("Claude Code claude-opus-5-6"));
         assert!(routed.independent("OrcaRouter grok/grok-4.7"));
+        // An agent can reach any maker's model, and so can a plan or a router
+        // of several makers when nobody named the model.
+        let agent = |model: &str| Advisor {
+            client: Client::Agent,
+            model: model.into(),
+        };
+        let claude = agent("mine:anthropic/claude-opus-5.6");
+        assert!(!claude.independent("Claude Code claude-opus-5-6"));
+        assert!(!claude.independent("OrcaRouter anthropic/claude-opus-5.6"));
+        assert!(!claude.independent("Grok Build") && !claude.independent("Claude Code"));
+        assert!(claude.independent("Codex") && claude.independent("Grok Build grok-4.7"));
+        assert!(!agent("mine:xai/grok-4.7").independent("Grok Build grok-4.7"));
+        assert!(!agent("mine").independent("Codex"));
+        assert_eq!(claude.maker(), "anthropic");
+        assert_eq!(agent("mine:lab/alpha").maker(), "");
         assert_eq!(Advisor::parse(&routed.label()), Some(routed));
     }
 

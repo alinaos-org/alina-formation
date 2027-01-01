@@ -334,7 +334,7 @@ fn goals(ctx: &Ctx, on: Option<bool>) -> Res<u8> {
         return Ok(0);
     }
     let p = runs::chosen(ctx)?;
-    let team = runs::Team::of(ctx, None)?;
+    let team = runs::Team::of(&ctx.line, None)?;
     let reviewer = team.reviews.clone().ok_or(Fail::usage(
         "Name who reviews with --reviews. Work that starts away from this screen needs a second opinion.",
     ))?;

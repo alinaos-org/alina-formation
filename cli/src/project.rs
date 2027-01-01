@@ -181,7 +181,9 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
     term.heading("2  Someone to answer");
     if done(&found, "model") {
         for need in &found {
-            if ["claude", "codex", "api", "ollama"].contains(&need.key.as_str()) && need.done {
+            if ["claude", "codex", "api", "ollama", "agent"].contains(&need.key.as_str())
+                && need.done
+            {
                 term.mark("✓", &format!("{}. {}", need.title, need.detail));
             }
         }

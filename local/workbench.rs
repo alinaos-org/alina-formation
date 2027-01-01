@@ -561,6 +561,26 @@ pub enum Action {
         /// The most this account may spend in a calendar month (UTC), in USD.
         monthly: String,
     },
+    /// The coding agents the owner added, and those Formation knows how to
+    /// start. Starts none of them.
+    Agents,
+    /// The owner's settings for one agent. `previous` is the revision the
+    /// owner last saw, or 0 for a new one.
+    SaveAgent {
+        agent: Box<Agent>,
+        previous: i64,
+        confirmed: bool,
+    },
+    /// Start one agent in its sandbox and read what it says about itself. It
+    /// gets no project and no question.
+    LookAgent {
+        name: String,
+    },
+    /// Forget an agent and delete its own folder, which holds its sign-in.
+    RemoveAgent {
+        name: String,
+        confirmed: bool,
+    },
     /// The owner's other computers, reached over SSH. Contacts nobody.
     Machines,
     /// Name another computer. This reads the key it presents and shows the
@@ -968,7 +988,8 @@ pub struct Score {
 /// owner's subscriptions, whose credentials Formation never holds. Grok Build
 /// offers several makers' models under one plan. The ones after it, up to
 /// Ollama, are metered API accounts. Ollama serves the owner's own models on the
-/// computer the run is on. No kind ever stands in for another.
+/// computer the run is on. An agent is any program the owner added that speaks
+/// the Agent Client Protocol. No kind ever stands in for another.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Client {
@@ -984,12 +1005,16 @@ pub enum Client {
     Abliteration,
     Explabs,
     Ollama,
+    /// A coding agent the owner added. The advisor's model holds its name and,
+    /// after a colon, the model it should use.
+    Agent,
     /// Not a route. Formation picks one for each request, within `Choosing`.
     Auto,
 }
 
 impl Client {
-    /// Every route, the included ones first.
+    /// Every route Formation has itself, the included ones first. An agent the
+    /// owner added is not among them, since nothing chooses one unasked.
     pub const ROUTES: [Self; 12] = [
         Self::Claude,
         Self::Codex,
@@ -1021,6 +1046,7 @@ impl Client {
             Self::Abliteration => "abliteration",
             Self::Explabs => "explabs",
             Self::Ollama => "ollama",
+            Self::Agent => "agent",
             Self::Auto => "auto",
         }
     }
@@ -1032,6 +1058,7 @@ impl Client {
             Self::Gemini => "Gemini",
             Self::Grok => "Grok Build",
             Self::Ollama => "Ollama",
+            Self::Agent => "Agent",
             Self::Auto => "Automatic",
             Self::AnthropicApi
             | Self::OpenaiApi
@@ -1056,15 +1083,20 @@ impl Client {
             Self::Orcarouter => Some(Provider::Orcarouter),
             Self::Abliteration => Some(Provider::Abliteration),
             Self::Explabs => Some(Provider::Explabs),
-            Self::Codex | Self::Claude | Self::Gemini | Self::Grok | Self::Ollama | Self::Auto => {
-                None
-            }
+            Self::Codex
+            | Self::Claude
+            | Self::Gemini
+            | Self::Grok
+            | Self::Ollama
+            | Self::Agent
+            | Self::Auto => None,
         }
     }
 
-    /// Whether its requests count toward a plan the owner signed in to.
+    /// Whether its requests count toward a plan the owner signed in to. An
+    /// agent has an account of its own, and only its owner knows which kind.
     pub fn subscribed(self) -> bool {
-        self.metered().is_none() && self != Self::Ollama
+        self.metered().is_none() && !matches!(self, Self::Ollama | Self::Agent)
     }
 
     /// Whose models it serves when the model's own name does not say.
@@ -1075,11 +1107,215 @@ impl Client {
             Self::Gemini | Self::GoogleApi => "google",
             Self::XaiApi => "xai",
             Self::Abliteration => "abliteration",
-            Self::Grok | Self::Orcarouter | Self::Explabs => "",
+            Self::Grok | Self::Orcarouter | Self::Explabs | Self::Agent => "",
             Self::Ollama => "ollama",
             Self::Auto => "auto",
         }
     }
+}
+
+/// The longest name of an agent, and of what it should use.
+const MAX_AGENT_NAME: usize = 24;
+const MAX_AGENT_MODEL: usize = 48;
+
+pub fn valid_agent_name(name: &str) -> bool {
+    (1..=MAX_AGENT_NAME).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        && !name.starts_with('-')
+}
+
+/// What an agent may call a model, such as `provider/model:tag`. A dash first
+/// could be read as an option.
+pub fn valid_agent_model(model: &str) -> bool {
+    model.len() <= MAX_AGENT_MODEL
+        && !model.starts_with('-')
+        && model
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-:/".contains(c))
+}
+
+/// One model under every name it goes by: the provider before it, a tag after
+/// it and how its version is written do not make it another one.
+fn bare_model(name: &str) -> String {
+    let name = name.rsplit('/').next().unwrap_or_default();
+    let name = name.split(':').next().unwrap_or_default();
+    name.to_ascii_lowercase().replace('.', "-")
+}
+
+/// Whose model a name says it is, where the name says so.
+fn model_maker(name: &str) -> Option<&'static str> {
+    let name = bare_model(name);
+    let has = |part: &str| name.split('-').any(|p| p.starts_with(part));
+    if ["claude", "opus", "sonnet", "haiku", "fable"]
+        .into_iter()
+        .any(has)
+    {
+        Some("anthropic")
+    } else if has("gpt") || has("codex") {
+        Some("openai")
+    } else if has("gemini") {
+        Some("google")
+    } else if has("grok") {
+        Some("xai")
+    } else {
+        None
+    }
+}
+
+/// Whether two names could be one model. A longer one may only add a date or
+/// how hard it thinks.
+fn one_model(a: &str, b: &str) -> bool {
+    let (a, b) = (bare_model(a), bare_model(b));
+    let within = |whole: &str, part: &str| {
+        whole
+            .strip_prefix(part)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+    };
+    within(&a, &b) || within(&b, &a)
+}
+
+/// Who pays for what an agent asks. Formation cannot know, so the owner says.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Pays {
+    /// A plan with a fixed price.
+    Plan,
+    /// Each request costs money that Formation neither sees nor limits.
+    Metered,
+    /// A free service or the owner's own computer.
+    Free,
+}
+
+#[allow(dead_code)] // Used by the hosts that show an agent.
+impl Pays {
+    pub const ALL: [Self; 3] = [Self::Plan, Self::Metered, Self::Free];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Plan => "plan",
+            Self::Metered => "metered",
+            Self::Free => "free",
+        }
+    }
+
+    /// What a request to it costs, as its owner said.
+    pub fn says(self) -> &'static str {
+        match self {
+            Self::Plan => "Its requests count toward a plan you pay for.",
+            Self::Metered => {
+                "Each request costs you money. Formation cannot see or limit that, so set a limit in its own account."
+            }
+            Self::Free => "You said that its requests cost nothing.",
+        }
+    }
+}
+
+/// The most requests one agent can be allowed in a day.
+pub const MAX_AGENT_DAILY: u32 = 500;
+
+/// A coding agent the owner added. Formation starts it in a sandbox with a
+/// private home folder and talks to it over its standard input and output.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Agent {
+    pub name: String,
+    /// Full path of the program.
+    pub program: String,
+    /// What makes it speak the Agent Client Protocol, such as `acp`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+    /// What starts its own sign-in in a terminal. Without it, Formation asks
+    /// the agent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sign_in: Vec<String>,
+    /// Folders of this computer it can also read, such as where it is
+    /// installed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folders: Vec<String>,
+    /// The model it uses when none is named. Empty when the owner does not
+    /// know, and then it can never review.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
+    pub pays: Pays,
+    /// The most requests in 24 hours.
+    pub daily: u32,
+}
+
+pub fn validate_agent(agent: &Agent) -> Result<(), &'static str> {
+    let word = |w: &String| !w.is_empty() && w.len() <= 256 && !w.chars().any(hidden);
+    let path = |p: &String| {
+        p.len() <= 1024
+            && p.starts_with('/')
+            && !p.chars().any(hidden)
+            && p.split('/').all(|part| part != ".." && part != ".")
+    };
+    if !valid_agent_name(&agent.name) {
+        return Err("Name an agent in up to 24 lowercase letters, digits or dashes.");
+    }
+    if !path(&agent.program) || agent.program.ends_with('/') {
+        return Err("Give the full path of the agent's program.");
+    }
+    if agent.args.len() > 16 || agent.sign_in.len() > 16 {
+        return Err("An agent takes at most 16 arguments.");
+    }
+    if !agent.args.iter().chain(&agent.sign_in).all(word) {
+        return Err("Use plain arguments of up to 256 characters.");
+    }
+    if agent.folders.len() > 8 || !agent.folders.iter().all(path) {
+        return Err("Name up to 8 folders by their full path.");
+    }
+    if !valid_agent_model(&agent.model) {
+        return Err("That is not the name of a model.");
+    }
+    if !(1..=MAX_AGENT_DAILY).contains(&agent.daily) {
+        return Err("Allow an agent 1 to 500 requests a day.");
+    }
+    Ok(())
+}
+
+/// One agent as the owner sees it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Added {
+    pub agent: Agent,
+    pub revision: i64,
+    /// Requests in the last 24 hours.
+    pub used: u32,
+    /// Its program is where the owner said.
+    pub here: bool,
+}
+
+/// An agent Formation knows how to start.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Known {
+    pub name: String,
+    pub title: String,
+    pub args: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sign_in: Vec<String>,
+    /// Where its program is on this computer. Empty when it was not found.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub program: String,
+}
+
+/// What an agent said about itself. All of it is the agent's own text.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Looked {
+    pub name: String,
+    pub title: String,
+    pub version: String,
+    /// It opened a session, so nothing it knows of is missing.
+    pub ready: bool,
+    /// The model it would use now.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<String>,
+    /// Why it is not ready, or what the owner should know, in Formation's
+    /// words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 /// A model's own name, without the maker a router puts before it and with one
@@ -1109,6 +1345,17 @@ impl Advisor {
         }
     }
 
+    /// The agent's name and the model it should use, for an agent.
+    pub fn agent(&self) -> Option<(&str, &str)> {
+        (self.client == Client::Agent)
+            .then(|| self.model.split_once(':').unwrap_or((&self.model, "")))
+    }
+
+    /// The model it was asked for, without the name of an agent.
+    fn asked_model(&self) -> &str {
+        self.agent().map_or(&self.model, |(_, model)| model)
+    }
+
     /// Where a request to it goes, as a sentence names it.
     pub fn place(&self) -> String {
         match self.client {
@@ -1119,18 +1366,24 @@ impl Advisor {
 
     /// The advisor a recorded name stands for, if it is one.
     pub fn parse(label: &str) -> Option<Self> {
-        Client::ROUTES.into_iter().find_map(|client| {
-            let rest = label.strip_prefix(client.name())?;
-            (rest.is_empty() || rest.starts_with(' ')).then(|| Self {
-                client,
-                model: rest.trim().into(),
+        Client::ROUTES
+            .into_iter()
+            .chain([Client::Agent])
+            .find_map(|client| {
+                let rest = label.strip_prefix(client.name())?;
+                (rest.is_empty() || rest.starts_with(' ')).then(|| Self {
+                    client,
+                    model: rest.trim().into(),
+                })
             })
-        })
     }
 
     /// Whose model answers, whichever way it is reached. Empty when nothing
     /// says.
     pub fn maker(&self) -> &'static str {
+        if self.client == Client::Agent {
+            return model_maker(self.asked_model()).unwrap_or_default();
+        }
         // The owner's own models may have any name.
         if self.client != Client::Ollama {
             let model = plain_model(&self.model);
@@ -1157,7 +1410,13 @@ impl Advisor {
         if self.client == Client::Auto {
             return true;
         }
-        if let Some(known) = Self::parse(author)
+        let parsed = Self::parse(author);
+        if let Some(known) = &parsed
+            && (known.client == Client::Agent || self.client == Client::Agent)
+        {
+            return self.apart(known);
+        }
+        if let Some(known) = parsed
             && known.maker() == self.maker()
             && (known.model.is_empty()
                 || self.model.is_empty()
@@ -1174,7 +1433,35 @@ impl Advisor {
         !within(&label, author) && !within(author, &label)
     }
 
+    /// The same where an agent is one of the two. An agent can reach anybody's
+    /// model, so only a name tells, and one that is not known tells nothing.
+    fn apart(&self, other: &Self) -> bool {
+        let (a, b) = (self.asked_model(), other.asked_model());
+        match (a.is_empty(), b.is_empty()) {
+            (false, false) => !one_model(a, b),
+            (true, true) => false,
+            // A named model beside a client's own default. That default is
+            // some model of its maker. An agent or Ollama could have any.
+            (named, _) => {
+                let (model, client) = if named {
+                    (b, self.client)
+                } else {
+                    (a, other.client)
+                };
+                // So could a plan or a router that serves several makers.
+                !matches!(client, Client::Agent | Client::Ollama)
+                    && !client.serves().is_empty()
+                    && model_maker(model).is_some_and(|m| m != client.serves())
+            }
+        }
+    }
+
     pub fn valid(&self) -> bool {
+        if let Some((name, model)) = self.agent() {
+            return valid_agent_name(name)
+                && valid_agent_model(model)
+                && (!self.model.contains(':') || !model.is_empty());
+        }
         // Ollama names a model like a path, with a tag after a colon.
         // A router puts the maker before it.
         let (most, marks) = match self.client {
@@ -2446,6 +2733,9 @@ pub struct Exchange {
     /// USD still held because a metered request's outcome is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<String>,
+    /// What an agent said the request cost, in its own words and unchecked.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub claimed: String,
     pub millis: u64,
 }
 
@@ -2827,6 +3117,12 @@ pub enum View {
         /// owner.
         needs: Vec<Need>,
         well: bool,
+    },
+    Agents {
+        agents: Vec<Added>,
+        known: Vec<Known>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        looked: Option<Looked>,
     },
     Accounts {
         accounts: Vec<Account>,
@@ -3315,6 +3611,11 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
     }
     let choosing = &policy.choosing;
     let mut among = choosing.among.iter().enumerate();
+    if choosing.among.contains(&Client::Agent)
+        || (choosing.fixed.iter()).any(|f| f.advisor.client == Client::Agent)
+    {
+        return Err("An automatic choice never asks an agent you added. Name the agent instead.");
+    }
     if !among.all(|(i, c)| *c != Client::Auto && !choosing.among[..i].contains(c)) {
         return Err("Name each route an automatic choice may take once.");
     }

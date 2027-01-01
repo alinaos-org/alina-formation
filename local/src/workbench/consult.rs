@@ -8,6 +8,7 @@
 //! typed. The owner names the route for every start. A request goes to that
 //! route or nowhere, and nothing in this file can make a run verified.
 use super::{
+    agents,
     choose::{self, Chooser},
     cycle::{self, Spent},
     own, parts, race,
@@ -40,7 +41,7 @@ const EDITS: &str = "EDITS
 Name each path in one edit only. Each `find` must occur exactly once in the file, counting line breaks and spaces, so include enough of the lines around it. Parts apply in order.
 ";
 
-const NOT_JSON: &str = "It was not one JSON answer.";
+pub(super) const NOT_JSON: &str = "It was not one JSON answer.";
 
 /// What to tell whoever answers a request again, when Formation knows why the
 /// last reply to it was lost. Fixed text, so nothing a model or a project
@@ -70,9 +71,18 @@ enum Route<'a> {
     Metered(Provider, &'a str),
     /// A model Ollama serves on this computer. Empty for the only one.
     Own(&'a str),
+    /// A coding agent the owner added, in a sandbox with a copy of the project.
+    Agent,
 }
 
 fn route(advisor: &Advisor) -> Result<Route<'_>> {
+    if advisor.client == Client::Agent {
+        return if advisor.valid() {
+            Ok(Route::Agent)
+        } else {
+            Err("Name an agent you added, with a model after a colon if you like.".into())
+        };
+    }
     if !advisor.valid() {
         return Err(
             "Name a model in up to 48 letters, digits, dots, dashes or underscores.".into(),
@@ -264,7 +274,7 @@ pub(super) fn missing(unseen: &[String]) -> Result<String> {
 
 /// One JSON answer, alone or inside a single code fence. Anything else is
 /// refused whole. Nothing is searched for, repaired or guessed.
-fn parse(text: &str) -> Option<Answer> {
+pub(super) fn parse(text: &str) -> Option<Answer> {
     if text.len() > MAX_REPLY {
         return None;
     }
@@ -282,8 +292,14 @@ fn parse(text: &str) -> Option<Answer> {
     serde_json::from_str(body.trim()).ok()
 }
 
+/// The same, without whole files where they do not fit.
+pub(super) fn whole_brief(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
+    fit(ask, MAX_BRIEF, |ask, unseen| brief(ask, last, unseen))
+}
+
 fn put(
     advisor: &Advisor,
+    agent: Option<&agents::Place>,
     project: i64,
     ask: &Ask,
     last: &str,
@@ -291,11 +307,8 @@ fn put(
 ) -> (cycle::Asked, Exchange, Option<u8>) {
     let ready = route(advisor).and_then(|route| match route {
         // A model here says itself how much it can read.
-        Route::Own(_) => Ok((route, Default::default())),
-        _ => Ok((
-            route,
-            fit(ask, MAX_BRIEF, |ask, unseen| brief(ask, last, unseen))?,
-        )),
+        Route::Own(_) | Route::Agent => Ok((route, Default::default())),
+        _ => Ok((route, whole_brief(ask, last)?)),
     });
     let (route, (brief, unseen)) = match ready {
         Ok(ready) => ready,
@@ -304,6 +317,13 @@ fn put(
     let (text, receipt) = match route {
         Route::Subscription(origin, model) => live::consult(origin, model, &brief, stop),
         Route::Grok(model) => live::grok::consult(model, &brief, stop),
+        Route::Agent => {
+            let (asked, exchange) = match agent {
+                Some(place) => agents::ask(place, ask, last, stop),
+                None => (Err("No agent was named.".into()), Exchange::default()),
+            };
+            return (asked, exchange, None);
+        }
         Route::Own(model) => {
             let (text, exchange) = own::ask(model, ask, last, stop);
             let asked = match settle(text, stop) {
@@ -389,6 +409,9 @@ pub(super) fn run(
     go: &mut dyn FnMut() -> bool,
     emit: &mut cycle::Emit,
 ) -> Result<RunView> {
+    let advisor = &agents::full(db, advisor)?;
+    let reviewer = reviewer.map(|r| agents::full(db, r)).transpose()?;
+    let reviewer = reviewer.as_ref();
     check(advisor)?;
     if let Some(reviewer) = reviewer {
         check(reviewer)?;
@@ -516,6 +539,10 @@ pub(super) fn run(
         } else {
             (who.clone(), String::new())
         };
+        let agent = match who.client {
+            Client::Agent => Some(agents::place(db, &who, &view.space)?),
+            _ => None,
+        };
         let asked = view.id;
         let mut used = None;
         cycle::consult(
@@ -525,7 +552,8 @@ pub(super) fn run(
             &who,
             &chosen,
             &mut |ask, last, stop| {
-                let (answer, exchange, allowance) = put(&who, project, ask, last, stop);
+                let (answer, exchange, allowance) =
+                    put(&who, agent.as_ref(), project, ask, last, stop);
                 used = allowance;
                 (answer, exchange)
             },
