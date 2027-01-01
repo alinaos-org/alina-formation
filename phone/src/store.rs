@@ -207,11 +207,6 @@ impl State {
             .find(|d| d.id == id && same(&d.digest, &given) && d.seen + IDLE > now())
     }
 
-    /// Codes still open, to say so.
-    pub fn open_codes(&self) -> usize {
-        self.codes.iter().filter(|c| c.until > now()).count()
-    }
-
     pub fn forget_all(&mut self) {
         self.devices.clear();
         self.codes.clear();

@@ -121,7 +121,7 @@ class Pushes(http.server.ThreadingHTTPServer):
         class Take(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 body = self.rfile.read(int(self.headers["Content-Length"]))
-                outer.taken.append((self.path, dict(self.headers), body))
+                outer.taken.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
                 self.send_response(outer.status)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -425,9 +425,9 @@ def test(home):
     def alert(at, seconds=60):
         wait_for(lambda: len(pushes.taken) > at, "an alert", seconds)
         path, headers, body = pushes.taken[at]
-        opened = node({"private": keys["private"], "auth": keys["auth"], "body": base64.urlsafe_b64encode(body).decode().rstrip("="), "signed": headers["Authorization"]})
+        opened = node({"private": keys["private"], "auth": keys["auth"], "body": base64.urlsafe_b64encode(body).decode().rstrip("="), "signed": headers["authorization"]})
         assert opened["good"] and opened["claims"]["aud"] == "https://fcm.googleapis.com" and "@" not in opened["claims"]["sub"], opened
-        assert opened["key"] == call("/api/me", cookie=watcher)[1]["key"] and headers["TTL"] and path == "/fcm/send/watcher"
+        assert opened["key"] == call("/api/me", cookie=watcher)[1]["key"] and headers["ttl"] and path == "/fcm/send/watcher"
         return opened["text"]
 
     assert alert(0)["body"] == "Alerts reach this device."
