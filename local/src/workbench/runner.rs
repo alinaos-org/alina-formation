@@ -26,7 +26,7 @@ use std::{
         fd::AsRawFd,
         unix::{
             ffi::OsStrExt,
-            fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+            fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, symlink},
             process::{CommandExt, ExitStatusExt},
         },
     },
@@ -697,6 +697,16 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
                 put(&at, "", 0o444)?;
             }
         }
+        if !runner.modules.is_empty() {
+            // Tools such as Vite write beside the packages. Each check gets a
+            // folder of its own for that, and the packages stay read-only.
+            let own = run.join("modules");
+            folder(&own)?;
+            for entry in fs::read_dir(&runner.modules)? {
+                let entry = entry?;
+                symlink(entry.path(), own.join(entry.file_name()))?;
+            }
+        }
         folder(&cache)?;
         if let Some(kept) = &kept {
             loosen(kept);
@@ -775,15 +785,19 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
     add(&["--bind", &text(&run.join("home"))?, "/home/check"]);
     add(&["--bind", &text(&cache)?, "/cache"]);
     add(&["--bind", &text(&tree)?, "/work"]);
-    // Build tools expect these two names. They exist only when the owner's
-    // search path provides them.
-    for (name, to) in [("sh", "/bin/sh"), ("env", "/usr/bin/env")] {
+    // Build tools and tests expect these names. They exist only when the
+    // owner's search path provides them.
+    for (name, to) in [
+        ("sh", "/bin/sh"),
+        ("bash", "/bin/bash"),
+        ("env", "/usr/bin/env"),
+    ] {
         if let Some(found) = resolve(runner, name).filter(|_| !whole) {
             add(&["--symlink", &found, to]);
         }
     }
     if !runner.modules.is_empty() {
-        add(&["--symlink", &runner.modules, "/node_modules"]);
+        add(&["--bind", &text(&run.join("modules"))?, "/node_modules"]);
     }
     let path = runner.path.join(":");
     for (key, value) in [

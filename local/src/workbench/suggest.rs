@@ -443,10 +443,20 @@ fn folders(files: &[&str]) -> Vec<String> {
     found
 }
 
-/// What the commit holds decides the sites. `read` returns one small file.
+#[cfg(test)]
 pub(super) fn sites(
     files: &[&str],
     read: &dyn Fn(&str) -> Option<String>,
+) -> (Vec<Site>, Vec<String>) {
+    sites_with(files, read, &|_| true)
+}
+
+/// What the commit holds decides the sites. `read` returns one small file.
+/// `installed` says whether a folder's Node.js packages are on this computer.
+fn sites_with(
+    files: &[&str],
+    read: &dyn Fn(&str) -> Option<String>,
+    installed: &dyn Fn(&str) -> bool,
 ) -> (Vec<Site>, Vec<String>) {
     let (mut found, mut notes): (Vec<Site>, Vec<String>) = (vec![], vec![]);
     for folder in folders(files) {
@@ -574,7 +584,16 @@ pub(super) fn sites(
             site.version = version;
         }
     }
-    // One grant has one Python path and one node_modules folder.
+    // One grant has one Python path and one node_modules folder. A folder
+    // whose packages are here comes before one whose packages are not.
+    let outside = |s: &Site| s.kind.name == "Node.js" && s.need != Need::Nothing;
+    if let Some(ready) = found
+        .iter()
+        .position(|s| outside(s) && installed(&s.folder))
+        && let Some(first) = found.iter().position(outside)
+    {
+        found[first..=ready].rotate_right(1);
+    }
     for name in ["Python", "Node.js"] {
         let mut first = true;
         found.retain(|s| {
@@ -714,7 +733,8 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
             .ok()
             .and_then(|b| String::from_utf8(b).ok())
     };
-    let (found, mut notes) = sites(&files, &read);
+    let installed = |folder: &str| root.join(folder).join("node_modules").is_dir();
+    let (found, mut notes) = sites_with(&files, &read, &installed);
     if !command.is_empty() {
         // They speak of checks that the command replaces.
         notes.clear();
@@ -1140,6 +1160,32 @@ mod tests {
             found(&["package.json", "web/package.json"], vite),
             (top("Node.js", Need::Node), 1)
         );
+    }
+
+    #[test]
+    fn a_node_folder_whose_packages_are_here_is_chosen_first() {
+        let files = [
+            "a/package.json",
+            "a/package-lock.json",
+            "a/x.test.js",
+            "b/package.json",
+            "b/package-lock.json",
+            "b/x.test.js",
+        ];
+        let read = |path: &str| {
+            (path.ends_with("package.json") && files.contains(&path)).then(|| {
+                r#"{"scripts":{"test":"vitest run"},"devDependencies":{"vitest":"5"}}"#.to_owned()
+            })
+        };
+        let chosen = |here: &str| {
+            let (found, notes) = sites_with(&files, &read, &|folder| folder == here);
+            let other = if here == "b" { "so a was" } else { "so b was" };
+            assert!(notes.iter().any(|n| n.contains(other)), "{notes:?}");
+            found.into_iter().map(|s| s.folder).collect::<Vec<_>>()
+        };
+        assert_eq!(chosen("b"), ["b"]);
+        assert_eq!(chosen("a"), ["a"]);
+        assert_eq!(chosen("neither"), ["a"]);
     }
 
     #[test]

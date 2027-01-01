@@ -63,7 +63,7 @@ try:
     facts["network"] = "connected"
 except OSError as error:
     facts["network"] = type(error).__name__
-facts["sh"] = os.path.exists("/bin/sh")
+facts["sh"] = os.path.exists("/bin/sh") and os.path.exists("/bin/bash")
 facts["envtool"] = os.path.exists("/usr/bin/env")
 facts["shell"] = os.popen("echo from-shell").read().strip()
 try:
