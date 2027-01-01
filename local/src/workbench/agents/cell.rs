@@ -3,8 +3,8 @@
 //! It holds the system's programs read-only, the agent's own program, its
 //! private home folder and, for a request, one scratch copy. The rest of the
 //! owner's files are not there. The network is the computer's own, so an
-//! agent can also reach what listens on this computer's loopback address. A
-//! filter in the kernel keeps it from opening Unix sockets, through which it
+//! agent can also reach what listens on this computer's loopback address. The
+//! kernel keeps it from the Unix sockets of programs outside, through which it
 //! could otherwise reach the desktop, and from typing into a terminal.
 use super::{gitbox, private, runner};
 use crate::{Result, bench::*, tools::tools};
@@ -40,8 +40,12 @@ pub(super) fn shareable(folder: &Path) -> Result<()> {
                 .iter()
                 .any(|k| inside(&real, &h.join(k)) || inside(&h.join(k), &real))
     });
-    if !real.is_dir() || wide || inside(&data, &real) || inside(&real, &data) {
-        return Err("An agent cannot read your whole home folder, a folder that holds keys or Formation's own data. Name a smaller folder.".into());
+    // Programs of the system and the desktop keep their sockets there.
+    let live = ["/run", "/var/run", "/proc", "/sys", "/dev"]
+        .iter()
+        .any(|p| inside(&real, Path::new(p)) || inside(Path::new(p), &real));
+    if !real.is_dir() || wide || live || inside(&data, &real) || inside(&real, &data) {
+        return Err("An agent cannot read your whole home folder, a folder that holds keys, a folder of the running system or Formation's own data. Name a smaller folder.".into());
     }
     Ok(())
 }
@@ -87,10 +91,37 @@ fn search() -> Vec<String> {
     all
 }
 
-/// A classic BPF program for seccomp. Opening a Unix socket, feeding input to
-/// a terminal and the ring that could do both unseen are refused. Everything
-/// else is allowed, and a call for another kind of processor is not known.
-fn filter() -> Result<Vec<u8>> {
+/// Keeps a process and what it starts from abstract Unix sockets that were
+/// opened outside, which belong to the shared network and not to the files.
+/// Those in the file system are simply not shown to it. Nothing where the
+/// kernel is older than 6.12 or has this turned off.
+fn apart() -> Option<OwnedFd> {
+    const VERSION: u32 = 1;
+    const ABSTRACT_SOCKETS: u64 = 1;
+    // Rules for files, for the network, and what stays in its own scope.
+    let rules = [0u64, 0, ABSTRACT_SOCKETS];
+    // SAFETY: plain calls. The first reads no memory and the second reads
+    // `rules`. A success of the second is a new owned descriptor.
+    unsafe {
+        let none = std::ptr::null::<u64>();
+        if libc::syscall(libc::SYS_landlock_create_ruleset, none, 0usize, VERSION) < 6 {
+            return None;
+        }
+        let fd = libc::syscall(
+            libc::SYS_landlock_create_ruleset,
+            rules.as_ptr(),
+            size_of_val(&rules),
+            0u32,
+        );
+        (fd >= 0).then(|| OwnedFd::from_raw_fd(fd as i32))
+    }
+}
+
+/// A classic BPF program for seccomp. Feeding input to a terminal and the ring
+/// that could do so unseen are refused, and so is opening a Unix socket where
+/// those outside cannot be told apart. Everything else is allowed, and a call
+/// for another kind of processor is not known.
+fn filter(apart: bool) -> Result<Vec<u8>> {
     #[cfg(target_arch = "x86_64")]
     const ARCH: u32 = 0xc000_003e;
     #[cfg(target_arch = "aarch64")]
@@ -103,23 +134,25 @@ fn filter() -> Result<Vec<u8>> {
     const END: u16 = 0x06;
     const ALLOW: u32 = 0x7fff_0000;
     let refuse = |errno: i32| 0x0005_0000 | errno as u32;
+    let socket = if apart { ALLOW } else { refuse(libc::EACCES) };
     // Offsets in seccomp_data: the call 0, the processor 4, arguments from 16.
     // A jump counts the instructions it passes over.
-    let code: [(u16, u8, u8, u32); 16] = [
+    let code: [(u16, u8, u8, u32); 17] = [
         (LOAD, 0, 0, 4),
-        (SAME, 0, 13, ARCH),
+        (SAME, 0, 14, ARCH),
         (LOAD, 0, 0, 0),
         // Calls of the 32-bit kind that share this processor's number.
-        (LEAST, 11, 0, 0x4000_0000),
-        (SAME, 10, 0, libc::SYS_io_uring_setup as u32),
+        (LEAST, 12, 0, 0x4000_0000),
+        (SAME, 11, 0, libc::SYS_io_uring_setup as u32),
         (SAME, 2, 0, libc::SYS_socket as u32),
         (SAME, 3, 0, libc::SYS_ioctl as u32),
         (END, 0, 0, ALLOW),
         (LOAD, 0, 0, 16),
-        (SAME, 3, 4, libc::AF_UNIX as u32),
+        (SAME, 3, 5, libc::AF_UNIX as u32),
         (LOAD, 0, 0, 24),
-        (SAME, 1, 0, libc::TIOCSTI as u32),
-        (SAME, 0, 1, libc::TIOCLINUX as u32),
+        (SAME, 2, 0, libc::TIOCSTI as u32),
+        (SAME, 1, 2, libc::TIOCLINUX as u32),
+        (END, 0, 0, socket),
         (END, 0, 0, refuse(libc::EACCES)),
         (END, 0, 0, ALLOW),
         (END, 0, 0, refuse(libc::ENOSYS)),
@@ -137,6 +170,7 @@ struct Cell {
     cmd: Command,
     /// Kept open until the sandbox has started.
     handles: Vec<OwnedFd>,
+    apart: Option<OwnedFd>,
 }
 
 /// Everything but how its input and output are connected.
@@ -227,7 +261,8 @@ fn cell(agent: &Agent, home: &Path, work: Option<(&Path, bool)>, args: &[String]
     if let Some(found) = &trusted {
         cmd.arg("--ro-bind").arg(found).arg(TRUST);
     }
-    cmd.args(["--seccomp", &data(&filter()?)?]);
+    let apart = apart();
+    cmd.args(["--seccomp", &data(&filter(apart.is_some())?)?]);
     cmd.arg("--bind").arg(home).arg(HOME);
     let start = match work {
         Some((tree, writes)) => {
@@ -255,12 +290,16 @@ fn cell(agent: &Agent, home: &Path, work: Option<(&Path, bool)>, args: &[String]
         cmd.args(["--setenv", key, value]);
     }
     cmd.args(["--chdir", start, "--"]).arg(real).args(args);
-    Ok(Cell { cmd, handles })
+    Ok(Cell {
+        cmd,
+        handles,
+        apart,
+    })
 }
 
 /// Let these descriptors through to the sandbox's own start, which closes
-/// them, and no others.
-fn pass(cmd: &mut Command, fds: Vec<i32>) {
+/// them, and no others. What starts is kept `apart` from sockets outside.
+fn pass(cmd: &mut Command, fds: Vec<i32>, apart: Option<OwnedFd>) {
     // SAFETY: the descriptors stay open until spawn returns. Only
     // async-signal-safe calls run in the child.
     unsafe {
@@ -279,6 +318,12 @@ fn pass(cmd: &mut Command, fds: Vec<i32>) {
                     return Err(io::Error::last_os_error());
                 }
             }
+            if let Some(rules) = &apart
+                && (libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0
+                    || libc::syscall(libc::SYS_landlock_restrict_self, rules.as_raw_fd(), 0u32) < 0)
+            {
+                return Err(io::Error::last_os_error());
+            }
             Ok(())
         });
     }
@@ -293,7 +338,11 @@ pub(super) struct Running {
 
 impl Running {
     pub fn start(agent: &Agent, home: &Path, work: Option<(&Path, bool)>) -> Result<Self> {
-        let Cell { mut cmd, handles } = cell(agent, home, work, &agent.args)?;
+        let Cell {
+            mut cmd,
+            handles,
+            apart,
+        } = cell(agent, home, work, &agent.args)?;
         let (mut told, tell) = io::pipe()?;
         // The sandbox's own options have to come before the program.
         let mut whole = Command::new(cmd.get_program());
@@ -305,7 +354,7 @@ impl Running {
         cmd = whole;
         let mut fds: Vec<i32> = handles.iter().map(AsRawFd::as_raw_fd).collect();
         fds.push(tell.as_raw_fd());
-        pass(&mut cmd, fds);
+        pass(&mut cmd, fds, apart);
         let mut child = cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -384,7 +433,11 @@ impl Drop for Running {
 
 /// The agent in the owner's own terminal, for its sign-in.
 pub(super) fn terminal(agent: &Agent, home: &Path, args: &[String]) -> Result<()> {
-    let Cell { mut cmd, handles } = cell(agent, home, None, args)?;
+    let Cell {
+        mut cmd,
+        handles,
+        apart,
+    } = cell(agent, home, None, args)?;
     let mut whole = Command::new(cmd.get_program());
     whole.env_clear().current_dir("/");
     if let Some(kind) = env::var_os("TERM") {
@@ -395,7 +448,7 @@ pub(super) fn terminal(agent: &Agent, home: &Path, args: &[String]) -> Result<()
     whole.args(cmd.get_args().filter(|a| *a != "--clearenv"));
     cmd = whole;
     let fds = handles.iter().map(AsRawFd::as_raw_fd).collect();
-    pass(&mut cmd, fds);
+    pass(&mut cmd, fds, apart);
     let exit = cmd.status().map_err(|_| FAILED)?;
     drop(handles);
     if exit.success() {
@@ -411,7 +464,11 @@ mod tests {
 
     /// What the filter answers, worked out as the kernel would.
     fn says(arch: u32, call: u32, args: [u32; 2]) -> u32 {
-        let code = filter().unwrap();
+        answers(false, arch, call, args)
+    }
+
+    fn answers(apart: bool, arch: u32, call: u32, args: [u32; 2]) -> u32 {
+        let code = filter(apart).unwrap();
         let all: Vec<(u16, u8, u8, u32)> = code
             .chunks(8)
             .map(|c| {
@@ -465,7 +522,15 @@ mod tests {
             says(arch, socket, [libc::AF_UNIX as u32, 0]),
             refused(libc::EACCES)
         );
+        assert_eq!(
+            answers(true, arch, socket, [libc::AF_UNIX as u32, 0]),
+            ALLOW
+        );
         for request in [libc::TIOCSTI, libc::TIOCLINUX] {
+            assert_eq!(
+                answers(true, arch, ioctl, [0, request as u32]),
+                refused(libc::EACCES)
+            );
             assert_eq!(
                 says(arch, ioctl, [0, request as u32]),
                 refused(libc::EACCES)

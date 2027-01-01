@@ -13,7 +13,7 @@ An ACP agent is not a model. It is a program that reads files, runs commands and
 **Agents**
 
 * **One new client, `agent`,** with the agent's name and optionally a model. The owner adds each one, with its program and who pays.
-* **An agent is untrusted code.** It runs in its own Bubblewrap sandbox with a scratch copy of the project. It gets the network, because it cannot work without. A kernel filter refuses Unix sockets, terminal input and `io_uring`. Nested user namespaces are off.
+* **An agent is untrusted code.** It runs in its own Bubblewrap sandbox with a scratch copy of the project. It gets the network, because it cannot work without. Landlock keeps it from abstract Unix sockets outside, and no folder with other sockets is shown to it. Before Linux 6.12 a kernel filter refuses every Unix socket instead. The filter also refuses terminal input and `io_uring`. Refusing every Unix socket was the first choice, until Hermes did not start because of it. Nested user namespaces are off.
 * **Its files are the answer to a change.** Formation reads them after every process in the sandbox has confirmably ended. Every other request is answered in JSON like before, over a read-only copy.
 * **It has its own home folder and sign-in.** Formation never copies another client's.
 * **Permission requests get a one-time yes inside a change,** since the sandbox is the boundary, and otherwise only for reading. File and terminal services are not offered.

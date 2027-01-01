@@ -102,6 +102,7 @@ formation deliver
 | **Takes other agents** | Have [any agent that speaks the Agent Client Protocol](docs/54-other-agents-and-apps.md), such as OpenCode or Kimi Code, write or review a change in a sandbox |
 | **Answers to other apps** | Let an AI app [start, follow and stop runs](docs/54-other-agents-and-apps.md#control-formation-from-another-app) over MCP, within limits you set |
 | **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Tried with a separate Linux VM, not yet with a second physical computer |
+| **Comes along on your phone** | See runs, start and approve them, read the change and get alerts on [a page your own computer serves](docs/52-phone.md). Tried in a browser the size of a phone, not yet on a real one |
 | **Works without a screen** | A private voice or glasses session can [start, change, read and stop runs](docs/48-project-controls.md#development-runs). No physical glasses or microphone has been tested |
 | **Looks the way you like** | 22 light and dark themes or your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks) |
 

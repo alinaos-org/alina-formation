@@ -5,6 +5,7 @@ mod agents;
 mod computers;
 mod generate;
 mod mcp;
+mod phone;
 mod project;
 mod queue;
 mod runs;
@@ -67,6 +68,7 @@ fn run(args: &[String]) -> Res<u8> {
         "remove" => runs::remove(&ctx),
         "queue" => queue::queue(&ctx),
         "health" => queue::health(&ctx),
+        "phone" => phone::phone(&ctx),
         "computer" => computers::computer(&ctx),
         "send" => computers::send(&ctx),
         "take-back" => computers::take_back(&ctx),

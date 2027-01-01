@@ -83,8 +83,14 @@ def attempt(work):
         return "refused %s" % e.errno
 
 def probe(works):
-    def unix():
-        socket.socket(socket.AF_UNIX)
+    def unix(name):
+        socket.socket(socket.AF_UNIX).connect(name)
+    def own():
+        name = chr(0) + "inside-%d" % os.getpid()
+        other = socket.socket(socket.AF_UNIX)
+        other.bind(name)
+        other.listen()
+        unix(name)
     def reach():
         with socket.create_connection(("127.0.0.1", plan["port"]), 5) as s:
             return s.recv(20).decode()
@@ -95,7 +101,7 @@ def probe(works):
         "owner": os.path.exists(plan["owner"]), "git": os.path.exists(".git"),
         "files": sorted(str(p) for p in Path(".").rglob("*.py")),
         "write": attempt(lambda: Path("probe.txt").write_text("x") and "done"),
-        "unix": attempt(unix), "reach": attempt(reach), "space": attempt(space),
+        "unix": attempt(lambda: unix(chr(0) + plan["socket"])), "pair": attempt(own), "reach": attempt(reach), "space": attempt(space),
         "processes": len([p for p in os.listdir("/proc") if p.isdigit()]),
         "read": permission("read"), "execute": permission("execute"),
         "file": request("fs/read_text_file", sessionId="s1", path=plan["owner"])["error"]["code"],
@@ -272,7 +278,7 @@ def test(home):
         return profile / "agents" / name / "home"
 
     def plan(name="synth", **changed):
-        base = {"answers": ANSWERS, "good": GOOD, "owner": str(home / "secret.txt"), "port": port}
+        base = {"answers": ANSWERS, "good": GOOD, "owner": str(home / "secret.txt"), "port": port, "socket": desktop}
         for folder in reversed((own(name), *own(name).parents[:2])):  # Parents get no mode from mkdir.
             folder.mkdir(exist_ok=True, mode=0o700)
         (own(name) / "plan.json").write_text(json.dumps({**base, **changed}))
@@ -288,6 +294,12 @@ def test(home):
     # Something of the owner's that listens on this computer.
     listener = socket.create_server(("127.0.0.1", 0))
     port = listener.getsockname()[1]
+    # A desktop's own sockets can have a name and no file, so no folder hides them.
+    desktop = f"formation-check-{os.getpid()}"
+    screen = socket.socket(socket.AF_UNIX)
+    screen.bind("\0" + desktop)
+    screen.listen()
+    socket.socket(socket.AF_UNIX).connect("\0" + desktop)
     if os.fork() == 0:
         while True:
             listener.accept()[0].sendall(b"local service")
@@ -301,7 +313,7 @@ def test(home):
     assert ask(env, action="agents")["agents"] == []
     assert "Give --program PATH" in formation("agent", "add", "nobody", "--yes", code=2)
     assert "no program at that path" in formation("agent", "add", "nobody", "--program", str(home / "none"), "--yes", code=1)
-    for folder in (str(home), str(profile), "/"):
+    for folder in (str(home), str(profile), "/", "/run", "/proc/self"):
         assert "cannot read your whole home" in formation("agent", "add", "wide", "--program", str(program), "--folder", folder, "--yes", code=1)
     agent = {"name": "synth", "program": str(program), "args": ["acp"], "pays": "free", "daily": 3}
     refuse(env, "Confirm this agent", action="save_agent", agent=agent, previous=0, confirmed=False)
@@ -351,7 +363,8 @@ def test(home):
         assert seen["cwd"] == "/work" and seen["uid"] == 1000 and not seen["owner"] and not seen["git"], seen
         assert "AGENT_KEY" not in seen["env"] and "XDG_DATA_HOME" not in seen["env"], seen
         assert seen["write"] == ("done" if works else "refused 30"), seen
-        assert seen["unix"] == "refused 13" and seen["space"] == "refused" and seen["reach"] == "local service", seen
+        assert (seen["unix"], seen["pair"]) in (("refused 1", "done"), ("refused 13", "refused 13")), seen
+        assert seen["space"] == "refused" and seen["reach"] == "local service", seen
         assert seen["processes"] <= 4 and seen["file"] == -32601, seen
         assert seen["read"] == {"outcome": "selected", "optionId": "once"}, seen
         assert seen["execute"]["optionId"] == ("once" if works else "no"), seen

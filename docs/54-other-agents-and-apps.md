@@ -35,7 +35,7 @@ Each start gets a new [Bubblewrap](https://github.com/containers/bubblewrap) san
 | Read and change a scratch copy of the one project, for a change | Change the project for any other request. The copy is then read-only |
 | Keep its sign-in and settings in a private folder of its own | See your home folder, other projects, keys or another client's sign-in |
 | Read the system's programs, its own program and folders you name with `--folder` | See your environment variables, or other processes |
-| **Use the network, and with it services that listen on this computer** | Open Unix sockets, so it cannot reach your desktop, the system bus or Docker that way |
+| **Use the network, and with it services that listen on this computer** | Reach the Unix sockets of programs outside, and with them your desktop, the system bus or Docker. Before Linux 6.12 it cannot open any Unix socket, and an agent that needs one for itself does not start |
 | Run commands in the copy | Make a sandbox of its own, or type into your terminal |
 
 An agent's model is elsewhere, so it needs the network. **It can therefore send the project's text anywhere.** Add only agents you trust with the projects you name them for. An agent has no limit on memory, and may work for 40 minutes on a change.
@@ -88,6 +88,14 @@ The server speaks the 2026-07-28 revision of the protocol without a handshake, a
 
 ## What was tried
 
-TRIED
+On 2027-01-01, with a made-up project of two files and OpenCode 2.7.0:
+
+* **A whole run by a real agent.** One of its free models found the files, wrote the criteria and made the change. Another of its free models reviewed it. The run ended verified, and the patch was right when read. It had no sign-in, and it read and edited the project only in its sandbox.
+* **A refusal.** Its first model met the provider's free limit. The run paused, said so in the agent's own words, and went on later with another of its models.
+* **Control from a real app.** Claude Code started `formation mcp` with `--may read`, found the paused run and said why it stood still.
+
+Kimi Code CLI 2.12.0 started in the sandbox and asked for a sign-in, as it should. HERMES
+
+Nobody has tried any other agent, or an agent with a large project.
 
 [`check_agents.py`](../scripts/check_agents.py) tests both directions with a synthetic agent that also tries to leave its sandbox.
