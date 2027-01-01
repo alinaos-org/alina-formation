@@ -12,6 +12,7 @@ Branch `claude/project-thread-699jc8`. ALINA did this work through Claude Code o
 
 * **Any agent that speaks the Agent Client Protocol can answer a run.** The owner adds it once, says what it costs and how often it may be asked in a day, and then names it for a run. It works in a sandbox with a copy of the project and a sign-in of its own. What it changed is held to the same tests, limits and review as any other reply. [How to use it](docs/54-other-agents-and-apps.md), [ADR 111](docs/adr/111-other-agents-and-outside-control.md)
 * **Other AI apps can control Formation over MCP.** `formation mcp` lets an app read, or also start and stop runs, or also make a local branch. The owner sets that on its command line, and the app cannot change it.
+* **The phone page could show an empty question.** When a question was cancelled and the next one opened at once, the late news of the first emptied the second. It no longer does.
 * **Two faults were found by trying it.** The first sandbox filter refused ordinary calls, and a run looked idle for a moment between two requests. Hermes did not start because the sandbox refused its own sockets. It does now on Linux 6.12 and later.
 
 API spending: none. The live trial used free models of OpenCode, six requests in all, on a made-up project.
@@ -21,9 +22,37 @@ API spending: none. The live trial used free models of OpenCode, six requests in
 | The new `check_agents`, with a synthetic agent that tries to leave its sandbox and a synthetic app | Passed |
 | A whole run by OpenCode 2.7.0, and Claude Code reading it through `formation mcp` | The run ended verified, and its patch was right when read |
 | Clippy on the worker and the command, the 122 tests of the desktop | Clean, passed |
-| The other checks of development runs on the built package | Running |
+| The 27 checks of development runs on the built package, at `be7ad90` | 26 passed. `check_phone` failed |
+| `check_phone`, repeated | It failed in 4 of 7 runs. Six of six passed on the package with the fix below |
+| `check_support`, `check_workbench` and `check_cleanup` on the built package | Passed |
 
 **Not done.** Agents are added and named on the command line and by JSON request, not in the window or by voice. Kimi Code and Hermes started, and have not answered a run. Agents work on Linux only. Next: the owner signs in to one of them and gives it a real goal.
+
+## Packages that a project is missing · 2027-01-01
+
+Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Formation downloads missing packages when the owner agrees,** for Node.js, Rust, Go and Python projects with a lock file. It says how many, from where and which lock file. Each one is checked against that file, nothing in them runs during the download, and the repository is not touched. [How to use it](docs/49-development-workbench.md#download-missing-packages), [ADR 112](docs/adr/112-download-missing-packages.md)
+* **The two projects that needed packages were tried,** after the owner allowed the 171 that their lock files name. For cloakbrowser 559 of 637 tests pass, for crabbox's Node.js part 5,268 of 5,318. Formation offers both with the failing test files left out. [Record](docs/benchmarks/2026-12-31/node-projects.json)
+* **A model found and fixed a real fault in cloakbrowser.** Proxy passwords with accented letters were decoded wrongly. The change was confirmed outside Formation: its 16 new tests fail without it and pass with it. Two other live shifts gave no change: one on crabbox found nothing worth changing, and the first on cloakbrowser chose a fault that no check there could reach. Models are now told where each check runs.
+* **Claude Code stays connected after an update.** A connection made with Nix pointed at a version that a later cleanup removed. `formation-claude setup` now keeps it.
+
+| Live use | Requests | Input tokens | Cached | Output tokens |
+|---|---|---|---|---|
+| Sonnet 5.6, proposes, Claude subscription | 14 | 810,567 | 27,650 | 17,169 |
+| Haiku 5.5, reviews, Claude subscription | 1 | 6,399 | 649 | 1,874 |
+
+API spending: none.
+
+| Check | Result |
+|---|---|
+| The new `check_fetch.py`, with a stand-in for all four registries: with and without a yes, a changed lock file, a wrong checksum, a foreign source, a stop and a second download | Passed |
+| `check_packages.py`, `check_runner.py`, `check_pull.py`, `check_consult.py`, `check_cycle.py`, `check_tidy.py`, `check_shift.py`, `check_parts.py`, `check_workbench.py`, `check_choose.py` and `check_cli.py`, on a development build | Passed. `check_runner` failed once on a busy computer, because its probe locked a folder too early. The probe now does that last |
+| All tests of the worker, 213 of them unit tests, 20 tests of the command, 28 of the phone page, 123 of the window, Clippy on all four | Passed, clean |
+| A real download of cloakbrowser's 120 npm packages, then its tests | 17 seconds, and the same result as with npm's own folder |
+| The finished package and the other check groups | Not run for this work |
+
+**Not done.** Only npm packages were downloaded from a real registry. Rust, Go and Python downloads were tried against a stand-in. Lock files of pnpm, Yarn and Poetry are not read. `check_subscriptions.py` passed its new parts and then stopped, because it needs the finished package, so it has no full pass. While the new check was being written, one request for a made-up package name reached npm's registry. Nothing was downloaded, and the check now refuses to go on without its stand-in.
 
 ## A larger model on one's own computer · 2027-01-01
 

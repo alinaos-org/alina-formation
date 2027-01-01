@@ -390,6 +390,11 @@ pub const COMMANDS: &[Cmd] = &[
                     "The same, and copy the outside packages they need from this computer into the Nix store, where every account on it can read them, or without Nix into Formation's own folder",
                 ),
                 flag(
+                    "download",
+                    None,
+                    "The same, and download the packages this computer does not have from their public registry into Formation's own folder",
+                ),
+                flag(
                     "set-aside",
                     None,
                     "Try the allowed tests on the untouched code and propose the same checks without the tests that already fail",

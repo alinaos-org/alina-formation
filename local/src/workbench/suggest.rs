@@ -4,6 +4,7 @@
 //! text never becomes part of a command. The owner reviews the result and
 //! grants it with `save_runner`, or chooses a runner file instead.
 use super::{
+    fetch,
     gitbox::{Call, SOURCE},
     outside, runner,
 };
@@ -449,10 +450,20 @@ fn folders(files: &[&str]) -> Vec<String> {
     found
 }
 
-/// What the commit holds decides the sites. `read` returns one small file.
+#[cfg(test)]
 pub(super) fn sites(
     files: &[&str],
     read: &dyn Fn(&str) -> Option<String>,
+) -> (Vec<Site>, Vec<String>) {
+    sites_with(files, read, &|_| true)
+}
+
+/// What the commit holds decides the sites. `read` returns one small file.
+/// `installed` says whether a folder's Node.js packages are on this computer.
+fn sites_with(
+    files: &[&str],
+    read: &dyn Fn(&str) -> Option<String>,
+    installed: &dyn Fn(&str) -> bool,
 ) -> (Vec<Site>, Vec<String>) {
     let (mut found, mut notes): (Vec<Site>, Vec<String>) = (vec![], vec![]);
     let mut untested: Vec<(String, &str)> = vec![];
@@ -624,7 +635,16 @@ pub(super) fn sites(
         };
         notes.push(UNTESTED.replace("{}", &what));
     }
-    // One grant has one Python path and one node_modules folder.
+    // One grant has one Python path and one node_modules folder. A folder
+    // whose packages are here comes before one whose packages are not.
+    let outside = |s: &Site| s.kind.name == "Node.js" && s.need != Need::Nothing;
+    if let Some(ready) = found
+        .iter()
+        .position(|s| outside(s) && installed(&s.folder))
+        && let Some(first) = found.iter().position(outside)
+    {
+        found[first..=ready].rotate_right(1);
+    }
     for name in ["Python", "Node.js"] {
         let mut first = true;
         found.retain(|s| {
@@ -733,11 +753,8 @@ impl Draft {
     }
 }
 
-pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &str) -> Result<View> {
-    let command = command.trim();
-    if command.len() > 1024 || command.chars().any(char::is_control) {
-        return Err("Give the command on one line of at most 1024 characters.".into());
-    }
+/// The linked folder and the names of the files in its current commit.
+fn linked(db: &Connection, project: i64) -> Result<(PathBuf, String)> {
     let root: Option<String> = db
         .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
             r.get(0)
@@ -751,20 +768,64 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         .limit(LISTING)
         .run()
         .map_err(|_| "The linked repository could not be read.")?;
-    let listing = String::from_utf8_lossy(&listing);
+    Ok((root, String::from_utf8_lossy(&listing).into_owned()))
+}
+
+/// One small file of that commit.
+fn blob(root: &Path, files: &[&str], path: &str) -> Option<String> {
+    files.contains(&path).then_some(())?;
+    let object = format!("HEAD:{path}");
+    Call::new(&["cat-file", "blob", &object])
+        .source(root)
+        .env(SOURCE)
+        .limit(MANIFEST)
+        .run()
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())
+}
+
+/// Download what the owner agreed to, and propose checks with it.
+pub(super) fn fetched(
+    db: &Connection,
+    project: i64,
+    wanted: &[Fetch],
+    command: &str,
+    say: &mut dyn FnMut(&str, u64, u64),
+) -> Result<View> {
+    if wanted.is_empty() || wanted.len() > SITES {
+        return Err("Name the packages to download.".into());
+    }
+    let (root, listing) = linked(db, project)?;
     let files: Vec<&str> = listing.split('\0').filter(|f| !f.is_empty()).collect();
-    let read = |path: &str| -> Option<String> {
-        files.contains(&path).then_some(())?;
-        let object = format!("HEAD:{path}");
-        Call::new(&["cat-file", "blob", &object])
-            .source(&root)
-            .env(SOURCE)
-            .limit(MANIFEST)
-            .run()
-            .ok()
-            .and_then(|b| String::from_utf8(b).ok())
+    let read = |path: &str| blob(&root, &files, path);
+    for one in wanted {
+        fetch::fetch(
+            project,
+            &root,
+            &files,
+            &read,
+            &runner::search(),
+            one,
+            &mut |seconds, bytes| say(&one.kind, seconds, bytes),
+        )?;
+    }
+    suggest(db, project, true, command)
+}
+
+pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &str) -> Result<View> {
+    let command = command.trim();
+    if command.len() > 1024 || command.chars().any(char::is_control) {
+        return Err("Give the command on one line of at most 1024 characters.".into());
+    }
+    let (root, listing) = linked(db, project)?;
+    let files: Vec<&str> = listing.split('\0').filter(|f| !f.is_empty()).collect();
+    let read = |path: &str| blob(&root, &files, path);
+    let kept = |kind: &str, folders: &[&str]| fetch::kept(project, kind, folders, &read);
+    let installed = |folder: &str| {
+        root.join(folder).join("node_modules").is_dir() || kept("Node.js", &[folder]).is_some()
     };
-    let (found, mut notes) = sites(&files, &read);
+    let mut fetch: Vec<Fetch> = vec![];
+    let (found, mut notes) = sites_with(&files, &read, &installed);
     if !command.is_empty() {
         // They speak of checks that the command replaces.
         notes.clear();
@@ -812,7 +873,12 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         let mut own = None;
         let mut need = site.need;
         if matches!(need, Need::Python | Need::Imports) {
-            own = outside::site(&root, &root.join(&site.folder), need == Need::Python);
+            own = outside::site(&root, &root.join(&site.folder), need == Need::Python).or_else(
+                || {
+                    let at = kept("Python", &[&site.folder])?;
+                    outside::environment(&root, &at.join("venv"), need == Need::Python)
+                },
+            );
             if let Some(home) = own.as_ref().and_then(|s| s.home.clone()) {
                 search.insert(0, home);
             }
@@ -827,6 +893,11 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                     need = Need::Nothing;
                 } else {
                     more |= shell && !prepare;
+                    if let Ok(plan) = fetch::plan("Python", &[&site.folder], &read) {
+                        notes.push(offered(&plan));
+                        fetch.push(plan);
+                        continue;
+                    }
                     notes.push(if nix {
                         "The Python tests use pytest, and Formation found no environment that has it. Create one in the project's .venv folder with Python from Nix, or add pytest to its Nix development shell."
                     } else {
@@ -890,10 +961,20 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
             notes.push(format!("The project's Python environment was made for {}, and Formation found no matching Python that a check can use.", own.version));
             continue;
         }
-        let installed = root.join(&site.folder).join("node_modules");
+        let mut installed = root.join(&site.folder).join("node_modules");
         if need == Need::Node && !installed.is_dir() {
-            notes.push("The Node.js project's packages are not installed. Run its install command once, then read the build files again.".into());
-            continue;
+            if let Some(at) = kept("Node.js", &[&site.folder]) {
+                installed = at.join("node_modules");
+            } else {
+                match fetch::plan("Node.js", &[&site.folder], &read) {
+                    Ok(plan) => {
+                        notes.push(offered(&plan));
+                        fetch.push(plan);
+                    }
+                    Err(why) => notes.push(format!("The Node.js project's packages are not installed. Run its install command once, then read the build files again. {why}")),
+                }
+                continue;
+            }
         }
         tools.insert(site.kind.name, (needs.clone(), at.clone()));
         if need != Need::Nothing {
@@ -965,13 +1046,24 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                 let mut folders: Vec<&str> = all.iter().map(|s| s.lock.as_str()).collect();
                 folders.sort_unstable();
                 folders.dedup();
-                stage.crates(&folders, needs, at).map(|(gained, missing)| {
+                let here = kept("Rust", &folders);
+                stage.crates(&folders, needs, at, here.as_deref()).map(|(gained, missing)| {
+                    // One folder of crates serves every lock file, so all are
+                    // downloaded together.
+                    let plan = (!missing.is_empty() && here.is_none())
+                        .then(|| fetch::plan("Rust", &folders, &read).ok())
+                        .flatten();
                     for folder in missing {
                         held.retain(|s| s.kind.name != name || s.lock != folder);
                         notes.push(format!(
-                            "The Rust project{} uses crates that are not on this computer, or its Cargo.lock is out of date. Run cargo fetch there once, then read the build files again.",
-                            if folder.is_empty() { String::new() } else { format!(" in {folder}") }
-                        ));
+                            "The Rust project{} uses crates that are not on this computer, or its Cargo.lock is out of date. {}",
+                            if folder.is_empty() { String::new() } else { format!(" in {folder}") },
+                            if plan.is_some() { "" } else { "Run cargo fetch there once, then read the build files again." }
+                        ).trim_end().to_owned());
+                    }
+                    if let Some(plan) = plan {
+                        notes.push(offered(&plan));
+                        fetch.push(plan);
                     }
                     gained
                 })
@@ -986,7 +1078,19 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                         })
                     })
                     .collect();
-                stage.modules(&sums).map(Some)
+                let folders: Vec<&str> = all.iter().map(|s| s.folder.as_str()).collect();
+                let here = kept("Go", &folders);
+                match stage.modules(&sums, here.as_deref()) {
+                    Err(e) => match fetch::plan("Go", &folders, &read) {
+                        Ok(plan) if here.is_none() => {
+                            notes.push(offered(&plan));
+                            fetch.push(plan);
+                            Ok(None)
+                        }
+                        _ => Err(e),
+                    },
+                    gained => gained.map(Some),
+                }
             };
             match gained {
                 Ok(None) => {}
@@ -1038,7 +1142,33 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         notes,
         prepare: more,
         runner,
+        fetch,
     })
+}
+
+/// What the owner is asked before a download.
+fn offered(plan: &Fetch) -> String {
+    let folders: Vec<&str> = plan
+        .folders
+        .iter()
+        .map(String::as_str)
+        .filter(|f| !f.is_empty())
+        .collect();
+    format!(
+        "The {} checks{} need packages this computer does not have. Formation can download {} into its own folder, each checked against the lock file. Nothing in them runs during the download{}.",
+        plan.kind,
+        if folders.is_empty() {
+            String::new()
+        } else {
+            format!(" in {}", folders.join(", "))
+        },
+        plan.label(),
+        match plan.scripts {
+            0 => String::new(),
+            1 => ", and 1 of them has an install script that will not run".into(),
+            n => format!(", and {n} of them have install scripts that will not run"),
+        }
+    )
 }
 
 /// The owner's command in place of the checks that were found. The packages
@@ -1223,6 +1353,32 @@ mod tests {
             found(&["package.json", "web/package.json"], vite),
             (top("Node.js", Need::Node), 1)
         );
+    }
+
+    #[test]
+    fn a_node_folder_whose_packages_are_here_is_chosen_first() {
+        let files = [
+            "a/package.json",
+            "a/package-lock.json",
+            "a/x.test.js",
+            "b/package.json",
+            "b/package-lock.json",
+            "b/x.test.js",
+        ];
+        let read = |path: &str| {
+            (path.ends_with("package.json") && files.contains(&path)).then(|| {
+                r#"{"scripts":{"test":"vitest run"},"devDependencies":{"vitest":"5"}}"#.to_owned()
+            })
+        };
+        let chosen = |here: &str| {
+            let (found, notes) = sites_with(&files, &read, &|folder| folder == here);
+            let other = if here == "b" { "so a was" } else { "so b was" };
+            assert!(notes.iter().any(|n| n.contains(other)), "{notes:?}");
+            found.into_iter().map(|s| s.folder).collect::<Vec<_>>()
+        };
+        assert_eq!(chosen("b"), ["b"]);
+        assert_eq!(chosen("a"), ["a"]);
+        assert_eq!(chosen("neither"), ["a"]);
     }
 
     #[test]
