@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 import check_consensus
+import check_live
 from check_local import WORKER, call, fixture, request
 
 PROVIDERS = ["codex", "claude", "antigravity"]
@@ -85,6 +86,7 @@ def exercise(home, server):
         assert s["problem"] and not s["proposal"]
         discard(s)
         flag.unlink()
+    check_live.google_has_room(env)
     flag = root / "claude/unknown"
     flag.touch()
     s = call(env, **cmd(2))[-1]["synthesis"]

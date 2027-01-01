@@ -350,6 +350,9 @@ def test(home, port):
     assert "No API account was used in its place." in journal(view)[-1], journal(view)
     assert len(asked()) == before and not Provider.seen and not Provider.lists, Provider.seen
     ask(env, action="halt", run=view["id"])
+    for entry in ask(env, action="queue")["items"]:
+        if entry.get("run") == view["id"]:
+            ask(env, action="dequeue", item=entry["id"])
     for run in (moved, view):
         ask(env, action="discard", run=run["id"], confirmed=True)
     for name in ("claude/reject", "claude/resets", "codex/full", "codex/resets"):
