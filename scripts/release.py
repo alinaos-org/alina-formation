@@ -17,6 +17,7 @@ PLACES = {
     "engine/Cargo.toml": r'(?m)^(version = ")([^"]+)(")',
     "local/Cargo.toml": r'(?m)^(version = ")([^"]+)(")',
     "cli/Cargo.toml": r'(?m)^(version = ")([^"]+)(")',
+    "phone/Cargo.toml": r'(?m)^(version = ")([^"]+)(")',
     "desktop/gpui/Cargo.toml": r'(?m)^(version = ")([^"]+)(")',
     "desktop/tauri/Cargo.toml": r'(?m)^(version = ")([^"]+)(")',
     "desktop/tauri/tauri.conf.json": r'("version": ")([^"]+)(")',
@@ -28,6 +29,7 @@ LOCKS = {
     "Cargo.lock": ["formation"],
     "local/Cargo.lock": ["formation-local"],
     "cli/Cargo.lock": ["formation-cli"],
+    "phone/Cargo.lock": ["formation-phone"],
     "desktop/gpui/Cargo.lock": ["formation", "formation-gpui"],
     "desktop/tauri/Cargo.lock": ["formation", "formation-tauri"],
 }

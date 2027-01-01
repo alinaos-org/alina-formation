@@ -18,6 +18,28 @@ Checks are still running. Their results will stand here before this is merged.
 
 **Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
 
+## Use Formation from a phone · 2027-01-01
+
+Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A page for a phone or any browser** shows runs, parts, checks, reviews and changes. It starts a goal, asks for changes, approves parts, goes on with or stops a run, puts a result on a branch and steers the queue. [Guide](docs/52-phone.md)
+* **`formation phone on`** starts it, `formation phone pair` shows a QR code and a code to type, and `formation phone off` ends it and forgets every device. It is off until then.
+* **A phone starts work only in projects where you allowed it** at the computer, with the limits set there. It cannot allow checks, link a project, turn on an API account, raise a limit, push or merge.
+* **Alerts** tell a phone that something waits for you. They are encrypted for that phone and carry only counts, unless you ask for more.
+* **A separate program, `formation-phone`,** listens on this computer only. Tailscale Serve, your own HTTPS proxy or an SSH tunnel brings it to the phone. Requests from Tailscale Funnel are refused. [ADR 108](docs/adr/108-a-page-for-the-phone.md)
+
+| Check | Result |
+|---|---|
+| On the finished package, before pull requests were merged in: `check_phone.py`, with a real browser and raw requests that must be refused, `check_cli.py` and both session checks, `controls` and `controls_runs` | Passed. An earlier build showed proposed parts as "undefined", which is fixed and now checked |
+| `check_queue.py` and `check_workbench.py`, on an earlier build | Passed. `check_queue` ran out of time once on a busy computer and passed alone |
+| 28 unit tests of the page's program, Clippy on it and on the command | Passed, clean |
+| The pairing QR code, read by ZXing | Right in all 5 sizes tried |
+| The other check groups | Not run for this work |
+
+API spending: none. The checks use stand-ins for the models, so they used no subscription either.
+
+**Not done.** No real iPhone or Android phone, no real tailnet and no real push service was used, and no AR glasses. The browser check uses Chromium at a phone's size. Talking to an agent while it works is not on the page. Next: pair a real iPhone and a real Android phone, and see an alert arrive on each.
+
 ## Pull requests from a verified change · 2026-12-31
 
 Branch `claude/project-thread-bmjmva`. ALINA did this work through Claude Code on the owner's Claude subscription.
