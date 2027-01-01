@@ -18,12 +18,37 @@ Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code o
 | Check | Result |
 |---|---|
 | Unit tests and Clippy of the worker, the command and the phone's program, with `main` merged in | Passed, clean |
-| Clippy of the desktop | Clean |
+| GitHub's checks of the desktop, with Clippy and all its tests | Passed |
 | Built package and its checks | Pending |
 
 Live use: four short questions to the real Grok Build client on the owner's plan, outside Formation. The plan reported no extra cost. API spending: none.
 
 **Not done.** No request has gone to any of the five new paid providers, because the owner has not allowed spending there. The Grok route has not been used live inside Formation, because it needs the owner's own sign-in. Grok 5 was not offered to this plan or on the public API on 2026-12-31. Next: after the owner's sign-in, one real run with a Grok model, and then a small paid trial of each provider that the owner allows.
+
+## A larger model on one's own computer · 2027-01-01
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved the download of Qwen2.5-Coder 7B, 4.7 GB. It was deleted afterwards. Nothing in the app changed, only the trial scripts and these pages.
+
+| Trial, three one-function tasks, no graphics card | Passed the tests |
+|---|---|
+| On the virtual machine, tests by the owner | 2 of 3, both on the second attempt |
+| On the virtual machine, tests by the model itself | 2 of 3 |
+| The same tasks again on the host, tests by the owner | 0 of 3 |
+
+* **It works, and it is not reliable enough to go unread.** Every reply in the virtual machine could be read, and every change that passed waited for a review. Nothing was verified.
+* **The two passes with the owner's tests are weaker than they look.** Both changes touched two files, and the trial neither protected the old test nor kept the patch. In a later try on the host, the model replaced the old function with the new one and rewrote the old test to match.
+* **The usual mistake is a lost function.** Asked to add one, the model often writes the file with only the new one. An edit that adds to a file was offered in two wordings. It was never chosen in six first attempts, so it was left out.
+* **The virtual machine now fits the model it serves,** in memory and disk. [Record](docs/benchmarks/2026-12-31/own-model.json)
+
+| Check | Result |
+|---|---|
+| `second_computer.sh` with the 7B model, on a package built from `main` at `cfa8379` | Finished in 47 minutes |
+| `bash -n` and `py_compile` on the changed scripts | Passed |
+| The suite, and the virtual machine without a model | Not run. No product code changed |
+| API spending | None |
+
+**Not done.** `try_own_model.py` now protects the old test and keeps the patch, but that version has not run: the host had too little memory and then no disk space. No run had a second larger model as reviewer, and none used a graphics card.
+
 
 ## Use Formation from a phone · 2027-01-01
 
