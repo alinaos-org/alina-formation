@@ -315,8 +315,9 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
                 0
             });
     Offer {
-        // A working run, or a wait for a client or for a reply being checked.
-        stop: busy
+        // A working run, or a wait for a client, for a reply being checked or
+        // for a subscription to have room.
+        stop: (busy || run.resumes.is_some())
             && matches!(run.state, wb::RunState::Working | wb::RunState::Waiting)
             && !run.halting,
         resume: !busy
@@ -797,6 +798,7 @@ impl Panel {
                 self.described = None;
                 self.revised = None;
                 self.driver = Some(job);
+                self.lines.carried = false;
             }
             Err(_) => self.status = UNAVAILABLE.into(),
         }
@@ -898,11 +900,16 @@ impl Panel {
         let watched = self
             .run
             .as_ref()
-            .is_some_and(|r| r.active || self.driver.is_some());
+            .is_some_and(|r| r.active || self.driver.is_some() || r.resumes.is_some());
+        let every = match &self.run {
+            // It changes when its subscription has room again.
+            Some(r) if r.resumes.is_some() => 10,
+            _ => 1,
+        };
         if watched
             && self.quick.is_none()
             && self.queue.is_empty()
-            && self.refreshed.elapsed() >= Duration::from_secs(1)
+            && self.refreshed.elapsed() >= Duration::from_secs(every)
             && let Some(run) = self.open_run().map(str::to_owned)
         {
             self.ask(wb::Action::Run { run }, true);
@@ -1080,7 +1087,11 @@ impl Panel {
                         self.ask(wb::Action::Evidence { run: now.0.clone() }, true);
                         self.evidence = Some(now);
                     }
+                    let waits = run.resumes.is_some();
                     self.run = Some(run);
+                    if waits {
+                        self.carry_on();
+                    }
                 }
             }
             wb::View::Runner {
@@ -1887,6 +1898,7 @@ mod tests {
             whole: None,
             away: None,
             revises: None,
+            resumes: None,
             created: 0,
             updated: 0,
         }

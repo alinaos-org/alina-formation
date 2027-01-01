@@ -417,6 +417,7 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             "Working on an improvement"
         }
         RunState::Waiting if run.active => "Working on a part",
+        RunState::Waiting if run.resumes.is_some() => "Waiting for its subscription",
         RunState::Waiting => "Waiting for a reply",
         RunState::Stopped => "Stopped",
         RunState::Verified => "Verified",

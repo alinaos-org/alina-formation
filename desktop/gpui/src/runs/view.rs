@@ -65,6 +65,7 @@ fn standing(run: &wb::RunView) -> (&'static str, Tone) {
         Some(wb::Ask::Part { .. }) if run.active && run.state == wb::RunState::Waiting => {
             ("Working", BLUE)
         }
+        _ if run.resumes.is_some() => ("Waiting for its subscription", BLUE),
         _ => state_name(run.state),
     }
 }

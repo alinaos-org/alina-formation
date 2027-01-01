@@ -589,7 +589,7 @@ impl Chooser {
             .memo
             .exchanges
             .iter()
-            .any(|e| e.step == view.step && e.sent && !e.used && !e.stopped);
+            .any(|e| e.step == view.step && e.reached() && !e.used && !e.stopped);
         let need = Need {
             request: ask.code(),
             bytes: serde_json::to_string(ask)?.len() + RULES,
@@ -613,6 +613,22 @@ impl Chooser {
             .collect::<Result<Vec<_>>>()?;
         Ok(self.choose(run.project, policy, &need, &offers))
     }
+}
+
+/// When the first route that may answer a run's open request has room in its
+/// plan again, if one waits for that. An API account is never waited for.
+pub(super) fn returning(view: &RunView) -> Option<i64> {
+    let asks = view.ask.as_deref().map_or("", Ask::code);
+    let fixed = view.policy.choosing.fixed.iter();
+    if let Some(f) = fixed.clone().find(|f| f.request == asks) {
+        return native::returns(origin(f.advisor.client)?);
+    }
+    let root = Store::private_root().ok()?;
+    CLIENTS
+        .into_iter()
+        .filter(|c| allowed(&view.policy, *c) && c.subscribed() && ready::connected(&root, *c))
+        .filter_map(|c| native::returns(origin(c)?))
+        .min()
 }
 
 /// The exact reviewer the owner decided on, if there is one.

@@ -384,11 +384,26 @@ impl Drive {
             },
             on,
         )?;
+        let waits = match &view {
+            View::Run { run } if run.resumes.is_some() => Some(Event::Stage {
+                v: wb::VERSION,
+                run: run.id.clone(),
+                stage: run.stage,
+                say: say.clone(),
+            }),
+            _ => None,
+        };
         on(&Event::View {
             v: wb::VERSION,
             say,
             view: Box::new(view),
         });
+        if let Some(waits) = waits {
+            on(&waits);
+            // It stands in the queue now. With Formation in the background
+            // this ends at once, and the service manager goes on with it.
+            worker::follow(Action::CarryOn, on)?;
+        }
         Ok(())
     }
 }
@@ -484,6 +499,8 @@ fn code(run: &RunView) -> u8 {
     }
     match run.state {
         RunState::Verified => 0,
+        // It needs nobody, like a run that is at work.
+        RunState::Waiting if run.resumes.is_some() => 0,
         RunState::Waiting => 3,
         RunState::Unverified => 4,
         RunState::Stopped => 5,
@@ -1462,6 +1479,17 @@ fn next(term: &Term, run: &RunView) {
     }
     if busy(run) {
         term.next("Follow it with", &format!("formation status {id} --follow"));
+        return;
+    }
+    if run.resumes.is_some() {
+        if !queue::attended() {
+            term.next(
+                "Nothing works through the queue now. Let it go on with",
+                "formation queue background on",
+            );
+        }
+        term.next("Ask again now with", &format!("formation resume {id}"));
+        term.next("Or stop it with", &format!("formation stop {id}"));
         return;
     }
     match (run.state, run.ask.as_deref(), &run.delivered) {

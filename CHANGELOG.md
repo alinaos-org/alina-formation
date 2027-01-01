@@ -4,6 +4,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
+* **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
 * **Leaves out failing Node.js tests** with Node's own test runner and vitest.
 * **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.

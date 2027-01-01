@@ -15,6 +15,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -325,6 +326,39 @@ def test(home, port):
     assert view["consults"] == 1 and "Nobody can be chosen" in journal(view)[-1], journal(view)
     assert not Provider.seen and not Provider.lists and len(asked()) == before, Provider.lists
     (profile / "claude/deny").unlink()
+
+    # ---- A plan that refuses a request gives way to another subscription.
+    # When none has room, the run waits for the first and no bill begins.
+    daily(None, None, None)
+    forget()
+    choices(refresh=True)
+    later = int(time.time()) + 3600
+    (profile / "claude/reject").touch()
+    (profile / "claude/resets").write_text(str(later))
+    view, _, _ = consult(begin(), rounds=2)
+    assert [(e["by"].split()[0], e["sent"], e["used"], e.get("until")) for e in exchanges(view)] == [
+        ("Claude", True, False, later + 60),
+        ("Codex", True, True, None),
+    ], exchanges(view)
+    (profile / "codex/full").touch()
+    (profile / "codex/resets").write_text(str(later + 600))
+    before = len(asked())
+    waiting = begin()
+    view, _, say = consult(waiting)
+    assert view["state"] == "waiting" and view["step"] == waiting["step"] and view["consults"] == 0, view
+    assert view["resumes"] == later + 60, (view.get("resumes"), later, journal(view))
+    assert "No API account was used in its place." in journal(view)[-1], journal(view)
+    assert len(asked()) == before and not Provider.seen and not Provider.lists, Provider.seen
+    ask(env, action="halt", run=view["id"])
+    for name in ("claude/reject", "claude/resets", "codex/full", "codex/resets"):
+        (profile / name).unlink()
+    policy = main(op="subscriptions")["policy"]
+    main(
+        op="set_subscriptions",
+        revision=policy["revision"],
+        settings=policy["settings"],
+        clear_blocks=[True] * 3,
+    )
 
     # ---- Named, a paid account answers, and the reason gives its price.
     daily(0, 0, 0)

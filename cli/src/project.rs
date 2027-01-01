@@ -453,10 +453,14 @@ pub fn limits(ctx: &Ctx) -> Res<u8> {
             &format!(
                 "{name}: {} sent today. {most}{}",
                 count(sent, "request", "requests"),
-                if paused {
-                    " Paused after a warning from the client."
-                } else {
-                    ""
+                match policy["resumes"][i].as_i64() {
+                    Some(at) if paused => format!(
+                        " Its plan has no room left. Formation asks it again in {}.",
+                        wb::wait(at)
+                    ),
+                    _ if paused =>
+                        " Paused after a warning from the client. Check its billing.".into(),
+                    _ => String::new(),
                 }
             ),
         );

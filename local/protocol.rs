@@ -968,6 +968,10 @@ pub struct SubscriptionPolicy {
     pub settings: SubscriptionSettings,
     pub starts: [u32; 3],
     pub blocked: [bool; 3],
+    /// When a pause for a plan's limit ends by itself, in seconds since 1970.
+    /// A blocked client without it waits for its owner.
+    #[serde(default)]
+    pub resumes: [Option<i64>; 3],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

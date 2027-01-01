@@ -461,8 +461,13 @@ pub(super) fn survey(run: &mut Run, mut ideas: Vec<Idea>) -> String {
 
 /// Leave out the time a shift spent waiting or stopped.
 pub(super) fn waited(run: &mut Run) {
+    slept(run, (now() - run.updated).max(0));
+}
+
+/// The same for a time that is known.
+pub(super) fn slept(run: &mut Run, seconds: i64) {
     if run.memo.began > 0 {
-        run.memo.began += (now() - run.updated).max(0);
+        run.memo.began += seconds;
         steady::forget(&run.id);
     }
 }

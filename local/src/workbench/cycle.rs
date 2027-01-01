@@ -118,6 +118,9 @@ pub(super) struct Memo {
     /// The step whose unsent requests were given back, and how many were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub returned: Option<(i64, usize)>,
+    /// The step that waits for a subscription to have room, and until when.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<(i64, i64)>,
     /// What a part should know about the goal it belongs to, or a whole
     /// about its finished parts. It follows the goal in every request.
     pub context: String,
@@ -581,6 +584,10 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         _ => (asking, unconfirmed),
     };
     Ok(RunView {
+        resumes: match run.state {
+            RunState::Waiting if run.whole.is_none() => super::queue::resumes(db, &run.id)?,
+            _ => None,
+        },
         altered: altered(db, &run)?,
         searching: searches(db, &run)?,
         journal: journal(db, &run.id)?,
@@ -2840,7 +2847,7 @@ pub(super) fn consult(
         let earlier = run.memo.exchanges.iter().rev();
         let last = earlier
             .take_while(|e| e.step == step && !e.used)
-            .find(|e| e.sent)
+            .find(|e| e.reached())
             .map_or_else(String::new, |e| e.unusable.clone());
         let did = run.stage;
         if !run.memo.consulting.is_empty() {
@@ -2852,6 +2859,7 @@ pub(super) fn consult(
         }
         // A stop request nobody was left to honour must not end this one.
         let _ = fs::remove_file(halt_file(&run.space)?);
+        run.memo.until = None;
         run.memo.consults += 1;
         run.memo.consulting = by.to_owned();
         let mut note = format!(
@@ -2951,6 +2959,7 @@ pub(super) fn consult(
             run = load(db, id)?;
             run.memo.consulting.clear();
             exchange.stopped = halted;
+            run.memo.until = exchange.until.filter(|_| !halted).map(|at| (step, at));
             run.memo.exchanges.push(exchange);
             save(db, &mut run, Some((did, &note)), emit)?;
         }
@@ -2965,8 +2974,15 @@ pub(super) fn consult(
     view(db, id)
 }
 
-/// Say in the journal why a waiting run goes no further by itself.
-pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit) -> Result<()> {
+/// Say in the journal why a waiting run goes no further by itself, or until
+/// when.
+pub(super) fn remark(
+    db: &mut Connection,
+    id: &str,
+    note: &str,
+    until: Option<i64>,
+    emit: &mut Emit,
+) -> Result<()> {
     let mut run = load(db, id)?;
     let Some(_driver) = take(&run.space)? else {
         return Err(BUSY.into());
@@ -2975,7 +2991,50 @@ pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit)
     let step = run.memo.step;
     let before = run.memo.unasked.filter(|(at, _)| *at == step);
     run.memo.unasked = Some((step, before.map_or(0, |(_, times)| times) + 1));
+    run.memo.until = until.map(|at| (step, at));
     save(db, &mut run, Some((stage, note)), emit)
+}
+
+/// Until when a run waits for a subscription to have room for its open
+/// request. That time may be over.
+pub(super) fn until(db: &Connection, id: &str) -> Result<Option<i64>> {
+    let run = front(db, id)?;
+    Ok(run
+        .memo
+        .until
+        .filter(|(step, _)| *step == run.memo.step && run.state == RunState::Waiting)
+        .map(|(_, at)| at))
+}
+
+/// Somebody asks for this run again, so its wait is over. A shift did not
+/// work in that time.
+pub(super) fn awaken(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
+    let held = front(db, id)?;
+    if held.memo.until.is_none() {
+        return Ok(());
+    }
+    let Some(_driver) = take(&held.space)? else {
+        return Err(BUSY.into());
+    };
+    let mut run = load(db, &held.id)?;
+    if run.memo.until.take().is_none() {
+        return Ok(());
+    }
+    let slept = (now() - run.updated).max(0);
+    if run.id == id {
+        parts::waited(&mut run);
+        return save(db, &mut run, None, emit);
+    }
+    let mut whole = load(db, id)?;
+    let Some(_whole) = take(&whole.space)? else {
+        return Err(BUSY.into());
+    };
+    save(db, &mut run, None, emit)?;
+    if whole.memo.began > 0 {
+        parts::slept(&mut whole, slept);
+        save(db, &mut whole, None, emit)?;
+    }
+    Ok(())
 }
 
 /// What became of the last request a run made for its open step.
@@ -3004,7 +3063,7 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
         Some(e) if e.unusable == super::consult::TOO_LARGE => Spent::Useless,
         Some(e) if e.answered && whole < 2 => Spent::Poor,
         Some(e) if e.answered => Spent::Useless,
-        Some(e) if e.sent => Spent::Lost,
+        Some(e) if e.reached() => Spent::Lost,
         _ => Spent::Unsent,
     })
 }
@@ -3028,7 +3087,7 @@ fn idle(run: &Run) -> usize {
     tries
         .take_while(|e| {
             e.step == run.memo.step
-                && !(e.sent || e.used || e.stopped)
+                && !(e.reached() || e.used || e.stopped)
                 && e.unusable != super::consult::TOO_LARGE
         })
         .count()
@@ -3077,12 +3136,12 @@ pub(super) fn cut(db: &Connection, id: &str) -> Result<bool> {
 pub(super) const RESUMED: &str = "Resumed after the worker was lost.";
 
 /// Whether the last request for this step was refused before anything left
-/// this computer, for a reason that belongs to its route.
+/// this computer, or by a plan without room, and not because of the run.
 pub(super) fn kept_back(db: &Connection, id: &str, step: i64) -> Result<bool> {
     let memo = load(db, id)?.memo;
     let last = memo.exchanges.iter().rfind(|e| e.step == step);
     Ok(last.is_some_and(|e| {
-        !e.sent && !e.used && !e.stopped && e.unusable != super::consult::TOO_LARGE
+        !e.reached() && !e.used && !e.stopped && e.unusable != super::consult::TOO_LARGE
     }))
 }
 

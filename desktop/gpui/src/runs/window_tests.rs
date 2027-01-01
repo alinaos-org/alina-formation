@@ -897,3 +897,28 @@ fn changes_to_a_finished_result_can_wait_in_the_queue(cx: &mut TestAppContext) {
     assert_eq!(policy.parts, 0);
     assert_eq!(policy.consults, wb::Policy::default().consults);
 }
+
+#[gpui::test]
+fn a_run_that_waits_for_its_subscription_gets_one_worker(cx: &mut TestAppContext) {
+    let carries = |sent: &Sent| matches!(sent.action, wb::Action::CarryOn);
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Waiting));
+    desk.quiet();
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+    let mut waits = run(A, wb::RunState::Waiting);
+    waits.resumes = Some(4_000_000_000);
+    desk.open(waits.clone());
+    let worker = desk.take(|a| matches!(a, wb::Action::CarryOn));
+    // It is stopped like one at work, and read again without a second worker.
+    desk.with(|panel, _, _| assert!(offer(&waits, false, panel.setup.team).stop));
+    desk.open(waits.clone());
+    desk.tick();
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+    // With Formation in the background that worker ends at once. That is no
+    // reason to start another.
+    drop(worker);
+    desk.quiet();
+    desk.open(waits);
+    desk.tick();
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+}

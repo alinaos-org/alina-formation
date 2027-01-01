@@ -209,6 +209,68 @@ pub(crate) fn quota(result: &Value) -> Result<crate::protocol::Event> {
     })
 }
 
+/// The plan's own windows in a report, as used percent and reset time.
+fn windows(result: &Value) -> Vec<(u64, Option<i64>)> {
+    let limits = match &result["rateLimitsByLimitId"] {
+        Value::Object(map) => map.get("codex").unwrap_or(&Value::Null),
+        _ => &result["rateLimits"],
+    };
+    ["primary", "secondary"]
+        .iter()
+        .filter_map(|key| {
+            let window = &limits[*key];
+            let reset = window["resetsAt"].as_i64().filter(|at| *at > 0);
+            Some((window["usedPercent"].as_u64()?, reset))
+        })
+        .collect()
+}
+
+/// Whether nothing but the plan's own windows stands in the way, counting the
+/// share its owner keeps back, and when the last of those resets if it says.
+/// Credits and spending limits are for the owner and are never waited out.
+pub(crate) fn full(result: &Value, reserve: u64) -> Option<Option<i64>> {
+    let Ok(crate::protocol::Event::CodexStatus {
+        credits_available: Some(false),
+        ..
+    }) = quota(result)
+    else {
+        return None;
+    };
+    let mut reached = false;
+    let by_id = &result["rateLimitsByLimitId"]["codex"];
+    for view in [&result["rateLimits"], by_id] {
+        if !(view["spendControlReached"].is_null() || view["spendControlReached"] == false) {
+            return None;
+        }
+        match view["rateLimitReachedType"].as_str() {
+            None if view["rateLimitReachedType"].is_null() => {}
+            Some("rate_limit_reached") => reached = true,
+            _ => return None,
+        }
+    }
+    let spent: Vec<_> = windows(result)
+        .into_iter()
+        .filter(|(used, _)| used + reserve >= 100)
+        .collect();
+    if spent.is_empty() {
+        return reached.then_some(None);
+    }
+    // One window without a time leaves the whole wait unknown.
+    Some(
+        spent
+            .iter()
+            .map(|(_, reset)| *reset)
+            .collect::<Option<Vec<_>>>()
+            .and_then(|all| all.into_iter().max()),
+    )
+}
+
+/// When the window nearest its limit resets. The client can run out in the
+/// middle of a request, after it was last asked.
+pub(crate) fn next(result: &Value) -> Option<i64> {
+    windows(result).into_iter().max_by_key(|(used, _)| *used)?.1
+}
+
 type Rpc<'a> = dyn FnMut(u8, &str, Value) -> Result<Value> + 'a;
 
 fn codex_session<T>(online: bool, read: impl FnOnce(&mut Rpc<'_>) -> Result<T>) -> Result<T> {
@@ -323,5 +385,44 @@ mod tests {
         assert!(extract(&t, "one", "Different").is_err());
         t["turns"][0]["items"][1]["type"] = json!("commandExecution");
         assert!(extract(&t, "one", "Question").is_err());
+    }
+
+    #[test]
+    fn a_full_codex_plan_is_waited_out_only_without_credits() {
+        let report = |limits: Value| json!({"rateLimits":limits,"ordinaryUsageAllowed":true});
+        let none = json!({"hasCredits":false,"unlimited":false});
+        let used = |a: u64, b: u64| {
+            report(json!({"limitId":"codex","credits":none,
+                "primary":{"usedPercent":a,"resetsAt":1000},
+                "secondary":{"usedPercent":b,"resetsAt":9000}}))
+        };
+        assert_eq!(full(&used(50, 99), 0), None);
+        assert_eq!(full(&used(100, 50), 0), Some(Some(1000)));
+        // The longer wait holds when both are used up.
+        assert_eq!(full(&used(100, 100), 0), Some(Some(9000)));
+        // A share its owner keeps back is waited for like the rest.
+        assert_eq!(full(&used(50, 85), 20), Some(Some(9000)));
+        assert_eq!(next(&used(99, 40)), Some(1000));
+
+        let mut unknown = used(100, 100);
+        unknown["rateLimits"]["secondary"]["resetsAt"] = Value::Null;
+        assert_eq!(full(&unknown, 0), Some(None));
+        let mut reached = used(99, 99);
+        reached["rateLimits"]["rateLimitReachedType"] = json!("rate_limit_reached");
+        assert_eq!(full(&reached, 0), Some(None));
+
+        for (key, value) in [
+            ("credits", json!({"hasCredits":true,"unlimited":false})),
+            ("credits", Value::Null),
+            ("spendControlReached", json!(true)),
+            (
+                "rateLimitReachedType",
+                json!("workspace_member_usage_limit_reached"),
+            ),
+        ] {
+            let mut other = used(100, 100);
+            other["rateLimits"][key] = value;
+            assert_eq!(full(&other, 0), None, "{key}");
+        }
     }
 }

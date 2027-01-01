@@ -52,6 +52,7 @@ fn waiting(policy: Policy) -> RunView {
         updated: 0,
         away: None,
         revises: None,
+        resumes: None,
     }
 }
 

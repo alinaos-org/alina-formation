@@ -134,6 +134,8 @@ if who=="codex":
     limits={"limitId":"codex","primary":{"usedPercent":12},"credits":{"hasCredits":(root/"credits").exists(),"unlimited":False}}
     if (root/"missing-credits").exists(): del limits["credits"]
     if (root/"low").exists():limits["secondary"]={"usedPercent":93}
+    if (root/"full").exists():limits["primary"]["usedPercent"]=100
+    if (root/"resets").exists():limits["primary"]["resetsAt"]=int((root/"resets").read_text())
     if (root/"malformed").exists():limits["secondary"]={"usedPercent":"unknown"}
     report={"rateLimits":limits,"ordinaryUsageAllowed":not (root/"deny").exists()}
     if (root/"conflict").exists():
@@ -156,6 +158,9 @@ if who=="codex":
     emit(id=5,result={"turn":{"id":"t"}})
     def event(method,**kw):
         emit(method=method,params=dict(threadId="th",turnId="t",**kw))
+    if (root/"exhausted").exists():
+        event("error",willRetry=False,error={"message":"PRIVATE_SENTINEL","codexErrorInfo":"usageLimitExceeded"})
+        sys.exit()
     event("item/started",item={"type":"reasoning","text":"PRIVATE_SENTINEL"})
     item=dict(type="agentMessage",phase="final_answer",id="a")
     event("item/started",item=item)
@@ -190,6 +195,7 @@ elif who=="claude":
     if (root/"paid-eligible").exists():limits["overageStatus"]="allowed"
     if (root/"paid-window").exists():limits["rateLimitType"]="overage"
     if (root/"warning").exists():limits["status"]="allowed_warning"
+    if (root/"resets").exists():limits["resetsAt"]=int((root/"resets").read_text())
     emit(type="rate_limit_event",rate_limit_info=limits)
     event("message_start",message={"model":"claude-example"})
     event("content_block_delta",delta={"type":"thinking_delta","thinking":"PRIVATE_SENTINEL"})

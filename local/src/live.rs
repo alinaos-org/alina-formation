@@ -188,8 +188,22 @@ pub(super) struct Receipt {
     pub output: Option<u64>,
     /// How much of the plan's allowance the client said is used, in percent.
     pub allowance: Option<u8>,
+    /// The plan had no room, so the provider answered nothing.
+    pub refused: bool,
+    /// When this client may be asked again without its owner, if the request
+    /// never left or was refused for want of room in the plan.
+    pub until: Option<i64>,
 }
 impl Session<'_> {
+    /// Leave the client alone until its plan resets. What is returned says so.
+    fn full(&mut self, origin: Origin, reset: Option<i64>, status: PlanStatus) -> Result<()> {
+        let why = crate::native::pause(origin, reset)?;
+        // Words that came before it were an answer, which is now lost.
+        self.receipt.refused = self.answer.is_empty();
+        // The status alone would be refused in more general words.
+        let _ = self.plan(origin, status);
+        Err(why.into())
+    }
     fn admit(&mut self, origin: Origin) -> Result<()> {
         self.active()?;
         crate::native::admit(origin, self.turn)?;
@@ -558,6 +572,9 @@ fn settled(
     }
     .and_then(|()| s.active());
     s.receipt.allowance = s.allowance.get();
+    if done.is_err() && !stop.load(Ordering::Acquire) && (s.receipt.refused || !s.receipt.sent) {
+        s.receipt.until = crate::native::returns(origin);
+    }
     (done.map(|()| s.answer), s.receipt)
 }
 
@@ -666,15 +683,22 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     else {
         return Err("Invalid Codex quota".into());
     };
-    s.plan(
-        Origin::Codex,
-        PlanStatus::Codex {
-            credits_available,
-            included,
-            primary,
-            secondary,
-        },
-    )?;
+    let status = PlanStatus::Codex {
+        credits_available,
+        included,
+        primary,
+        secondary,
+    };
+    if prompt.is_some()
+        && let Some(reset) = crate::subscriptions::full(&quota, reserve.into())
+    {
+        return s.full(Origin::Codex, reset, status);
+    }
+    s.plan(Origin::Codex, status)?;
+    if included == Some(true) {
+        // A check before there is any library has nothing to lift.
+        let _ = crate::native::lift(Origin::Codex);
+    }
     if [primary, secondary]
         .into_iter()
         .flatten()
@@ -771,17 +795,104 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
                 s.text(p["delta"].as_str().ok_or("Invalid Codex text")?)?;
             }
             "turn/completed" if p["turn"]["id"] == id => {
+                if p["turn"]["error"]["codexErrorInfo"] == "usageLimitExceeded" {
+                    return s.full(Origin::Codex, crate::subscriptions::next(&quota), status);
+                }
                 if !complete || p["turn"]["status"] != "completed" {
                     return Err("Codex did not complete the answer".into());
                 }
                 return Ok(());
             }
             "error" if p["willRetry"] != true => {
+                if p["error"]["codexErrorInfo"] == "usageLimitExceeded" {
+                    return s.full(Origin::Codex, crate::subscriptions::next(&quota), status);
+                }
                 return Err("Codex stream failed. Check quota and connection.".into());
             }
             _ => {}
         }
     }
+}
+
+/// What one report of Claude's allowance means for this request and the next.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Allowance {
+    /// The plan covers it.
+    Room,
+    /// The plan covers this one and is nearly used, and the report does not
+    /// rule out that more would be paid for. Nothing more is asked until the
+    /// window resets.
+    Last(Option<i64>),
+    /// The plan refused this request, and nothing could be paid instead.
+    Full(Option<i64>),
+    /// Paid use, or a report this version cannot read. Its owner decides.
+    Unclear,
+}
+
+fn claude_allowance(info: &Value) -> Allowance {
+    // Claude Code can confirm allowance without giving a percentage. An
+    // absent fraction is never used to infer quota or clear a reserve.
+    let fraction = info["utilization"].as_f64();
+    let paid = info["rateLimitType"] == "overage"
+        || !matches!(info.get("isUsingOverage"), None | Some(Value::Bool(false)))
+        || !(info["overageStatus"].is_null() || info["overageStatus"] == "rejected");
+    let readable = info["utilization"].is_null() || fraction.is_some_and(|f| f >= 0.);
+    if paid || !readable {
+        return Allowance::Unclear;
+    }
+    let reset = info["resetsAt"].as_i64().filter(|at| *at > 0);
+    // One window or one model's share of it. Any other limit is not the plan's.
+    let window = info["rateLimitType"]
+        .as_str()
+        .is_some_and(|w| w.starts_with("five_hour") || w.starts_with("seven_day"));
+    match info["status"].as_str() {
+        Some("rejected") if window => Allowance::Full(reset),
+        Some("allowed" | "allowed_warning") if fraction.is_some_and(|f| f > 1.) => {
+            Allowance::Unclear
+        }
+        Some("allowed") if fraction != Some(1.) => Allowance::Room,
+        // With paid use refused, the plan itself is what ends, and says so.
+        Some("allowed" | "allowed_warning") if info["overageStatus"] == "rejected" => {
+            Allowance::Room
+        }
+        Some("allowed" | "allowed_warning") if window => Allowance::Last(reset),
+        _ => Allowance::Unclear,
+    }
+}
+
+/// Keep what the client says about the plan's allowance, and stop on a limit,
+/// on overage and on anything that is not clearly allowed.
+fn claude_limits(s: &mut Session, info: &Value) -> Result<()> {
+    let window = match info["rateLimitType"].as_str() {
+        Some("five_hour") => Some(Window::FiveHour),
+        Some("seven_day") => Some(Window::SevenDay),
+        _ => None,
+    };
+    let used = window.and(info["utilization"].as_f64().and_then(percent));
+    let status = |limited| PlanStatus::Claude {
+        window,
+        used,
+        limited,
+    };
+    match claude_allowance(info) {
+        Allowance::Full(reset) => return s.full(Origin::ClaudeCode, reset, status(true)),
+        Allowance::Unclear => {
+            crate::native::block(Origin::ClaudeCode)?;
+            s.plan(Origin::ClaudeCode, status(true))?;
+            return Err(
+                "Claude reported overage or unknown allowance. Paused. Check /usage and billing."
+                    .into(),
+            );
+        }
+        Allowance::Last(reset) => {
+            crate::native::pause(Origin::ClaudeCode, reset)?;
+        }
+        Allowance::Room => {}
+    }
+    if window.is_some() {
+        s.plan(Origin::ClaudeCode, status(false))?;
+    }
+    Ok(())
 }
 
 fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
@@ -882,38 +993,7 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
         }
         match (msg["type"].as_str(), msg["subtype"].as_str()) {
             (Some("rate_limit_event"), _) => {
-                let info = &msg["rate_limit_info"];
-                let window = match info["rateLimitType"].as_str() {
-                    Some("five_hour") => Some(Window::FiveHour),
-                    Some("seven_day") => Some(Window::SevenDay),
-                    _ => None,
-                };
-                // Claude Code can confirm allowance without giving a percentage.
-                // An absent fraction is never used to infer quota or clear a reserve.
-                let fraction = info["utilization"].as_f64().and_then(percent);
-                let used = window.and(fraction);
-                let limited = info["status"] != "allowed"
-                    || fraction == Some(100)
-                    || (!info["utilization"].is_null() && fraction.is_none())
-                    || info["rateLimitType"] == "overage"
-                    || !matches!(info.get("isUsingOverage"), None | Some(Value::Bool(false)))
-                    || (!info["overageStatus"].is_null() && info["overageStatus"] != "rejected");
-                if limited {
-                    crate::native::block(Origin::ClaudeCode)?;
-                }
-                if window.is_some() || limited {
-                    s.plan(
-                        Origin::ClaudeCode,
-                        PlanStatus::Claude {
-                            window,
-                            used,
-                            limited,
-                        },
-                    )?;
-                }
-                if limited {
-                    return Err("Claude reported a limit, overage or unknown allowance. Paused. Check /usage and billing.".into());
-                }
+                claude_limits(s, &msg["rate_limit_info"])?;
             }
             (Some("system"), Some("init")) => {
                 if msg["tools"] != json!([])
@@ -1102,28 +1182,32 @@ fn gemini(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
         .filter(|b| report["status"] == "SUCCESS" && !b.is_empty())
         .ok_or("Unknown Gemini quota")?;
     let mut minimum = 1.0f64;
+    // When the last of the windows without room resets.
+    let mut reset = Some(0);
     for bucket in buckets {
         let remaining = bucket["remaining_fraction"]
             .as_f64()
             .filter(|v| (0.0..=1.0).contains(v))
             .ok_or("Unknown Gemini quota")?;
         minimum = minimum.min(remaining);
+        if remaining <= f64::from(reserve) / 100. {
+            let at = bucket["reset_time"].as_str().and_then(instant);
+            reset = reset.zip(at).map(|(a, b)| a.max(b));
+        }
     }
     let available = minimum > 0.;
-    s.plan(
-        Origin::Gemini,
-        PlanStatus::Gemini {
-            minimum_remaining: percent(minimum).unwrap(),
-            available,
-        },
-    )?;
-    if reserve > 0 && minimum <= f64::from(reserve) / 100. {
-        return Err("Gemini quota is at the configured reserve.".into());
+    let status = PlanStatus::Gemini {
+        minimum_remaining: percent(minimum).unwrap(),
+        available,
+    };
+    if prompt.is_some() && minimum <= f64::from(reserve) / 100. {
+        return s.full(Origin::Gemini, reset, status);
+    }
+    s.plan(Origin::Gemini, status)?;
+    if available {
+        let _ = crate::native::lift(Origin::Gemini);
     }
     let Some(prompt) = prompt else { return Ok(()) };
-    if !available {
-        return Err("No Gemini quota left. Check agy usage.".into());
-    }
     let agent = TextProfile::create(&home, work.tag())?;
     let mut c = Client::open(
         make()?.args([
@@ -1295,6 +1379,18 @@ pub fn retry(
     crate::native::stage(&tx, thread, intent)?;
     tx.commit()?;
     crate::stream(db, thread, local, remote)
+}
+
+/// A time such as 2027-01-01T05:00:00Z, in seconds since 1970.
+fn instant(text: &str) -> Option<i64> {
+    rusqlite::Connection::open_in_memory()
+        .ok()?
+        .query_row(
+            "SELECT unixepoch(?1) WHERE ?1 GLOB '????-??-??T*'",
+            [text],
+            |r| r.get::<_, Option<i64>>(0),
+        )
+        .ok()?
 }
 
 fn percent(fraction: f64) -> Option<u8> {
@@ -1497,5 +1593,85 @@ mod workspaces {
         assert!(mine.path.exists() && two.0.exists() && odd.path.exists());
         drop((one, two, mine, left, odd));
         fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod allowance_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_plans_own_window_is_waited_out() {
+        let of = |changes: Value| {
+            let mut info = json!({"status":"allowed","rateLimitType":"five_hour",
+                "utilization":0.5,"isUsingOverage":false,"resetsAt":1_900_000_000});
+            for (key, value) in changes.as_object().unwrap() {
+                info[key] = value.clone();
+            }
+            claude_allowance(&info)
+        };
+        let reset = Some(1_900_000_000);
+        use Allowance::*;
+        for (report, means) in [
+            (json!({}), Room),
+            (json!({"utilization":null}), Room),
+            (json!({"status":"rejected"}), Full(reset)),
+            (json!({"status":"rejected","utilization":1.04}), Full(reset)),
+            (
+                json!({"status":"rejected","overageStatus":"rejected"}),
+                Full(reset),
+            ),
+            (
+                json!({"status":"rejected","rateLimitType":"seven_day_opus"}),
+                Full(reset),
+            ),
+            (json!({"status":"rejected","resetsAt":null}), Full(None)),
+            (json!({"status":"allowed_warning"}), Last(reset)),
+            (json!({"utilization":1.0}), Last(reset)),
+            (
+                json!({"status":"allowed_warning","overageStatus":"rejected"}),
+                Room,
+            ),
+            // Paid use, or nothing this version can read.
+            (json!({"isUsingOverage":true}), Unclear),
+            (json!({"isUsingOverage":"no"}), Unclear),
+            (json!({"status":"rejected","isUsingOverage":true}), Unclear),
+            (
+                json!({"status":"rejected","overageStatus":"allowed"}),
+                Unclear,
+            ),
+            (
+                json!({"status":"rejected","overageStatus":"allowed_warning"}),
+                Unclear,
+            ),
+            (json!({"rateLimitType":"overage"}), Unclear),
+            (
+                json!({"status":"rejected","rateLimitType":"credits"}),
+                Unclear,
+            ),
+            (json!({"status":"rejected","rateLimitType":null}), Unclear),
+            (json!({"status":"paused"}), Unclear),
+            (json!({"status":null}), Unclear),
+            (json!({"utilization":"most"}), Unclear),
+            (json!({"utilization":1.2}), Unclear),
+            (json!({"status":"rejected","utilization":-1}), Unclear),
+        ] {
+            assert_eq!(of(report.clone()), means, "{report}");
+        }
+    }
+
+    #[test]
+    fn a_reset_is_read_only_as_a_whole_time() {
+        assert_eq!(instant("2027-01-15T08:00:00Z"), Some(1_800_000_000));
+        assert_eq!(instant("2027-01-15T10:00:00.5+02:00"), Some(1_800_000_000));
+        for wrong in [
+            "",
+            "now",
+            "2027-01-15",
+            "1800000000",
+            "2027-13-45T99:00:00Z",
+        ] {
+            assert_eq!(instant(wrong), None, "{wrong}");
+        }
     }
 }

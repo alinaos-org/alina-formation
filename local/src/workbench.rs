@@ -612,6 +612,13 @@ fn stands(run: &RunView) -> String {
             stands(&there)
         );
     }
+    if let Some(at) = run.resumes {
+        return format!(
+            "waits for its subscription to have room{}. It goes on by itself after {}",
+            so_far(run),
+            crate::native::clock(at)
+        );
+    }
     match (run.state, run.ask.as_deref()) {
         (RunState::Waiting, Some(Ask::Evidence { .. })) => {
             "needs to know which files matter for this goal".into()
@@ -1356,6 +1363,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             slots,
         } => queue::set(&db, previous, paused, slots),
         Action::WorkQueue => queue::work(&mut db, emit),
+        Action::CarryOn => queue::attend(&mut db, false, emit),
         Action::StopQueue => queue::stop(&mut db, emit),
         Action::Repeat {
             project,
@@ -1439,8 +1447,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             advisor,
             reviewer,
             rounds,
-        } => Ok(View::Run {
-            run: Box::new(consult::run(
+        } => {
+            let before = cycle::view(&db, &run)?;
+            let all = rounds >= before.policy.consults.saturating_sub(before.consults);
+            let held = queue::yielded(&db, &run)?;
+            let asked = consult::run(
                 &mut db,
                 &run,
                 step,
@@ -1449,8 +1460,22 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 rounds,
                 &mut || true,
                 emit,
-            )?),
-        }),
+            );
+            let mut view = match asked {
+                Ok(view) => view,
+                Err(e) => {
+                    queue::restore(&db, &held)?;
+                    return Err(e);
+                }
+            };
+            if all && view.state == RunState::Waiting {
+                queue::keep(&mut db, &run, &advisor, reviewer.as_ref(), emit)?;
+                view = cycle::view(&db, &run)?;
+            }
+            Ok(View::Run {
+                run: Box::new(view),
+            })
+        }
         Action::Approve {
             run,
             step,
@@ -1528,7 +1553,13 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             confirmed,
         } => queue::place(&db, item, machine, confirmed),
         Action::Halt { run } => Ok(View::Run {
-            run: Box::new(cycle::halt(&mut db, &run, emit)?),
+            run: Box::new({
+                let view = cycle::halt(&mut db, &run, emit)?;
+                if view.state == RunState::Stopped {
+                    queue::dropped(&db, &run)?;
+                }
+                view
+            }),
         }),
         Action::Evidence { run } => Ok(View::Evidence {
             bundle: Box::new(cycle::evidence(&db, &run)?),
@@ -1935,6 +1966,7 @@ mod tests {
             whole: None,
             away: None,
             revises: None,
+            resumes: None,
             created: 0,
             updated: 0,
         }

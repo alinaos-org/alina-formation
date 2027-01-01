@@ -6,6 +6,18 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Going on after a usage limit · 2026-12-31
+
+Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A run waits for its subscription and goes on by itself** after the reset, from the queue or started directly. [How it works](docs/49-development-workbench.md#when-a-subscription-runs-out), [ADR 107](docs/adr/107-waiting-for-a-subscription.md)
+* **Signs of paid use still pause a client until its owner clears it.** No API account stands in for a full plan.
+* The library moves to schema 33.
+
+CHECKS
+
+**Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
+
 ## Version 0.1.1 published · 2026-12-31
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved it, and [the release](https://github.com/alinaos-org/alina-formation/releases/tag/v0.1.1) is public. "Large and imperfect projects" below came after its last tests, so it is on `main` and not in 0.1.1.
@@ -1467,6 +1479,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
 | [087 Tests that were already there](docs/adr/087-tests-that-were-already-there.md) | Implemented in Linux preview | A result says when a change rewrites earlier tests, and the owner can leave out tests that already fail |
 | [088 Tests that search the code](docs/adr/088-tests-that-search-the-code.md) | Implemented in Linux preview | A test that reads the code as text instead of running it is sent back once, and marked for the owner and the reviewer if it stays |
+| [107 Waiting for a subscription](docs/adr/107-waiting-for-a-subscription.md) | Implemented in Linux preview | A run goes on by itself after a usage limit resets. Signs of paid use wait for the owner. Watch the first real limit. |
 
 ## Resume here
 

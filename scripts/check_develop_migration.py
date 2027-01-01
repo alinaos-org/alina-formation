@@ -83,6 +83,7 @@ def legacy(home, previous):
             # v32 fills one of its tables, so neither is counted above.
             db.execute("DROP TABLE api_charges")
             db.execute("DROP TABLE api_accounts")
+            db.execute("ALTER TABLE native_limits DROP COLUMN resumes")
             # v27 renamed the empty v6 table. Rebuild that table and its
             # original v18 trigger verbatim for an exact old catalog.
             for name in ("comparison_sources", "inherit_on_comparison"):
@@ -101,7 +102,7 @@ def catalog_matrix(home):
     """Recreate the published SQL migrations without using any owner backup."""
     with closing(sqlite3.connect(":memory:")) as db:
         db.execute("PRAGMA foreign_keys=ON")
-        for n in range(1, 32):
+        for n in range(1, 33):
             db.executescript((local.ROOT / f"local/src/v{n}.sql").read_text())
             assert version(db) == n
             base = home / f"schema-{n}"
@@ -117,7 +118,7 @@ def catalog_matrix(home):
                 closing(sqlite3.connect(active)) as restored,
                 closing(sqlite3.connect(archive)) as source,
             ):
-                assert version(restored) == 32 and version(source) == n
+                assert version(restored) == 33 and version(source) == n
                 assert catalog(source) == catalog(db)
                 assert not restored.execute("PRAGMA foreign_key_check").fetchall()
             assert counts(active.parent) == [0, 0, 0]
@@ -161,7 +162,7 @@ def trial(home, previous=None):
         closing(sqlite3.connect(file)) as existing,
         closing(sqlite3.connect(snapshot)) as after,
     ):
-        assert version(existing) == 22 and version(after) >= 32
+        assert version(existing) == 22 and version(after) >= 33
         assert after.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert after.execute("PRAGMA foreign_key_check").fetchall() == []
     other = home / "recovered"
@@ -252,7 +253,7 @@ def rollback(home, previous):
             )
         cli(env, "--backup", new)
         with sqlite3.connect(new) as db:
-            assert version(db) == 32
+            assert version(db) == 33
             assert db.execute("SELECT count(*) FROM comparison_triples").fetchone() == (
                 3,
             )
