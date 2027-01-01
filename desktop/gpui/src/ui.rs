@@ -130,7 +130,7 @@ macro_rules! icons {
     };
 }
 icons! {
-    Home "home", Runs "runs", Chat "chat", Team "team", Decision "decision",
+    Home "home", Runs "runs", Live "live", Chat "chat", Team "team", Decision "decision",
     Voice "voice", Assistant "assistant", Look "look", Search "search",
     Plus "plus", Check "check", Left "left", Right "right",
     Down "down", Up "up", Arrow "arrow", Panel "panel", Folder "folder",

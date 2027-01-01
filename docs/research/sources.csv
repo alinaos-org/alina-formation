@@ -262,6 +262,7 @@ https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b
 https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/README.md,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/src/claude_agent_sdk/_internal/transport/subprocess_cli.py,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/src/claude_agent_sdk/types.py,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/_internal/query.py,2026-12-31,docs/adr/109-edit-live.md
 https://github.com/anthropics/claude-agent-sdk-python/commit/fb6680a59e66cc43eda9b7662fc5c343566bcf58,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/issues/728,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/tree/fb6680a59e66cc43eda9b7662fc5c343566bcf58,2026-12-16,docs/research/orchestration.md
@@ -410,7 +411,7 @@ https://github.com/open-webui/open-webui/releases/tag/v0.14.0,2026-12-16,docs/re
 https://github.com/open-webui/open-webui/tree/v0.14.0,2026-12-16,docs/research/inference.md
 https://github.com/openai/codex,2026-12-16,docs/research/workstations.md
 https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/app-server/README.md,2026-12-16,docs/research/workstations.md
-https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md,2026-12-16,docs/10-model-provider-integrations.md | docs/research/standards.md
+https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md,2026-12-31,docs/10-model-provider-integrations.md | docs/adr/109-edit-live.md | docs/research/standards.md
 https://github.com/openai/codex/issues/46538,2026-12-16,docs/research/workstations.md
 https://github.com/openai/codex/tree/main/codex-rs,2026-12-16,docs/research/workstations.md
 https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/README.md,2026-12-16,docs/research/orchestration.md

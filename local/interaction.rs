@@ -195,6 +195,25 @@ pub enum Intent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         result: Option<u8>,
     },
+    /// Where the project's newest conversation with an editing agent stands,
+    /// and the agent's latest words.
+    TalkStatus,
+    /// Propose one message to that agent, also while it works. Only the host
+    /// can confirm it. The owner began that conversation and chose who answers
+    /// on a trusted screen.
+    TalkSay {
+        text: String,
+    },
+    /// Propose a stop request for that agent.
+    TalkStop,
+    /// Propose going back to before the owner's last message there, files and
+    /// all.
+    TalkBack,
+    /// Propose running the granted checks on that conversation's files.
+    TalkCheck,
+    /// Propose putting those files on a new branch. Every check must have
+    /// passed on exactly them.
+    TalkDeliver,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -282,6 +301,9 @@ pub enum Reply {
     RepeatRequested,
     /// A separate worker was started for a new goal its owner confirmed.
     WorkRequested,
+    /// A separate worker was started for the conversation its owner was shown.
+    /// Read its status for how far it gets.
+    TalkRequested,
     NoRun,
     Rejected {
         reason: Reason,

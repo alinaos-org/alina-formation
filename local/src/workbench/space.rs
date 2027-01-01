@@ -262,8 +262,10 @@ fn room(db: &Connection, project: i64) -> Result<()> {
 pub(super) fn rooms(db: &Connection, project: i64, at_once: usize, more: usize) -> Result<()> {
     // A finished run keeps its copy as evidence and does no more work in it.
     let (open, kept): (i64, i64) = db.query_row(
-        "SELECT count(*) FILTER (WHERE r.id IS NULL OR r.state NOT IN ('verified','unverified')),
-           count(*) FROM spaces s LEFT JOIN runs r ON r.space=s.id WHERE s.project=?",
+        "SELECT count(*) FILTER (WHERE t.delivered IS NULL
+             AND (r.id IS NULL OR r.state NOT IN ('verified','unverified'))),
+           count(*) FROM spaces s LEFT JOIN runs r ON r.space=s.id
+             LEFT JOIN talks t ON t.space=s.id WHERE s.project=?",
         [project],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
@@ -286,6 +288,7 @@ pub(super) fn sweep(db: &mut Connection, project: i64, since: i64) -> Result<()>
         .prepare(
             "SELECT id FROM spaces s WHERE project=? AND created>=? AND head=origin
                 AND NOT EXISTS(SELECT 1 FROM runs WHERE space=s.id)
+                AND NOT EXISTS(SELECT 1 FROM talks WHERE space=s.id)
                 AND NOT EXISTS(SELECT 1 FROM marks WHERE space=s.id)
                 AND NOT EXISTS(SELECT 1 FROM checks WHERE space=s.id)",
         )?
@@ -1341,6 +1344,105 @@ fn difference(dir: &Path, from: &str, to: &str) -> Result<Vec<u8>> {
     .limit(MAX_PATCH_BYTES)
     .seconds(60)
     .run()
+}
+
+/// Refuse a checkpoint that this copy never had.
+fn own(db: &Connection, space: &Space, checkpoint: &str) -> Result<()> {
+    if checkpoint == space.origin
+        || db
+            .prepare("SELECT 1 FROM marks WHERE space=? AND checkpoint=?")?
+            .exists(params![space.id, checkpoint])?
+    {
+        return Ok(());
+    }
+    Err("That checkpoint does not belong to this private copy.".into())
+}
+
+/// The change between two of a copy's checkpoints. It reads saved objects and
+/// never the tree, so it does not wait for a check that is running there.
+pub(super) fn between(db: &Connection, id: &str, from: &str, to: &str) -> Result<View> {
+    let dir = dir(id)?;
+    let space = load(db, id)?;
+    own(db, &space, from)?;
+    own(db, &space, to)?;
+    let bytes = difference(&dir, from, to)?;
+    Ok(View::Patch {
+        space: space.id,
+        base: space.base,
+        head: to.to_owned(),
+        files: changed(&dir, from, to)?,
+        sha256: snapshot::hash(&bytes),
+        patch: diff_text(bytes)?,
+    })
+}
+
+/// The files that differ from the starting commit, without waiting either.
+pub(super) fn differing(space: &Space) -> Result<Vec<Touched>> {
+    changed(&dir(&space.id)?, &space.origin, &space.head)
+}
+
+/// Lines that hold a text or match a pattern, as `path:line: text`, and
+/// whether there were more than are given.
+pub(super) fn search(
+    db: &Connection,
+    id: &str,
+    what: &str,
+    pattern: bool,
+    folder: &str,
+) -> Result<(Vec<String>, bool)> {
+    const MOST: usize = 200;
+    valid_folder(folder)?;
+    if what.is_empty() || what.len() > 500 || what.chars().any(|c| hidden(c) && c != '\t') {
+        return Err("Search for one line of up to 500 characters.".into());
+    }
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let how = if pattern { "-E" } else { "-F" };
+    let mut args = vec![
+        "grep",
+        "-n",
+        "-I",
+        "-z",
+        "-m",
+        "50",
+        how,
+        "-e",
+        what,
+        &space.head,
+    ];
+    if !folder.is_empty() {
+        args.extend(["--", folder]);
+    }
+    let (found, out) = Call::new(&args)
+        .space(&dir)
+        .env(COPY)
+        .limit(8 * 1024 * 1024)
+        .status()
+        .map_err(|_| "That search took too long or found too much. Narrow it.")?;
+    if !found {
+        return Ok((vec![], false));
+    }
+    let text = String::from_utf8_lossy(&out);
+    let mut lines = text.split('\n').filter_map(|line| {
+        let mut fields = line.splitn(3, '\0');
+        let path = fields.next()?.split_once(':')?.1;
+        let (at, said) = (fields.next()?, fields.next()?);
+        let said: String = said.chars().take(300).collect();
+        valid_path(path).ok()?;
+        Some(format!("{path}:{at}: {said}"))
+    });
+    let first: Vec<_> = lines.by_ref().take(MOST).collect();
+    Ok((first, lines.next().is_some()))
+}
+
+/// When a copy reached a checkpoint last.
+pub(super) fn reached(db: &Connection, space: &Space) -> Result<i64> {
+    Ok(db.query_row(
+        "SELECT coalesce(max(at),?) FROM marks WHERE space=? AND checkpoint=? AND kind='change'",
+        params![space.created, space.id, space.head],
+        |r| r.get(0),
+    )?)
 }
 
 /// What a copy holds now that it did not hold at one of its checkpoints.

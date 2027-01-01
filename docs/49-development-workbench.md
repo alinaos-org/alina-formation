@@ -130,6 +130,8 @@ When a result is good but not quite what you want, press **Ctrl+K** on its page,
 
 You can do this again to the new result. It works on goals in parts and on shifts, as one piece.
 
+**About particular lines.** Press a line in the change, or hold Shift and press another, and write what you think of it. In a terminal it is `formation revise --on src/pay.py:40-42="Use the helper above"`. The new run gets every comment with the lines it is about. You need not write anything else. To change it together with an agent instead, [edit live](52-edit-live.md).
+
 **Later.** Press **Ctrl+Shift+Enter** in place of **Ctrl+Enter**, or use `--queue`, and it waits in the [queue](#queue-runs-across-projects) with the models chosen now. If the finished result is removed before its turn, the entry says so and asks nobody.
 
 **By voice or glasses.** In a private session say `Ask for changes`, then what should be different. That is for the latest run. For another one, say `Results` first and then `Ask for changes to result two`, and the change. You hear the change, the result it starts from, the models and the limits, and it starts only after you confirm. It needs the same permission as [a new goal](#start-a-new-goal-from-a-private-session) and counts as one of the day's goals.
@@ -280,6 +282,9 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
+| `talk_start`, `talk_say`, `talk`, `talks` | Begin or go on with [a conversation that edits a private copy](52-edit-live.md), read one, or list a project's. A message can carry `remarks` on lines. So can `revise` and `enqueue` |
+| `talk_stop`, `talk_rewind`, `talk_forward` | Stop its agent, go back to before a message, or take that back |
+| `talk_patch`, `talk_check`, `talk_deliver`, `talk_undeliver`, `talk_discard` | Read its change, check it, put it on a branch, take that back, or remove the conversation. The last three need `confirmed` |
 | `refresh` | Make a verified change again on the project's newest commit, as a new run. With `redo`, have it done again there. Only that takes a `policy` |
 | `refresh_all` | Do that for every verified run of a `project` that is not on a branch and that the project has moved on since. Answers with what became of each |
 | `reply` | Answer the request a waiting run shows, with its step number |

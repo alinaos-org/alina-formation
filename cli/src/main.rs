@@ -1,6 +1,7 @@
 //! `formation`: every step from a new project to a branch, from a terminal.
 //! Each command is one or more requests to the headless worker, so this
 //! program adds no rule of its own and holds no state.
+mod chat;
 mod computers;
 mod generate;
 mod project;
@@ -47,6 +48,7 @@ fn run(args: &[String]) -> Res<u8> {
         "link" => project::link(&ctx),
         "unlink" => project::unlink(&ctx),
         "checks" => project::checks(&ctx),
+        "chat" => chat::chat(&ctx),
         "improve" => runs::improve(&ctx),
         "revise" => runs::revise(&ctx),
         "refresh" => runs::refresh(&ctx),

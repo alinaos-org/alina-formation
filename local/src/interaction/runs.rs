@@ -227,7 +227,7 @@ fn start(kind: Kind, run: &str, step: i64) -> Answer<()> {
     send(&request(kind, run, step)?)
 }
 
-fn send(line: &[u8]) -> Answer<()> {
+pub(super) fn send(line: &[u8]) -> Answer<()> {
     let mut worker = Command::new(std::env::current_exe().available()?);
     worker
         .arg("--workbench")
@@ -502,7 +502,7 @@ pub(super) fn repeat_now(project: i64, seen: &str, live: impl Fn() -> Answer<()>
     Ok(Reply::RepeatRequested)
 }
 
-fn one(action: bench::Action) -> Answer<Vec<u8>> {
+pub(super) fn one(action: bench::Action) -> Answer<Vec<u8>> {
     let mut line = serde_json::to_vec(&bench::Request {
         v: bench::VERSION,
         action,

@@ -5,9 +5,9 @@ use gpui::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
 /// One request the window sent. Dropping `say` ends the stand-in worker.
-struct Sent {
-    action: wb::Action,
-    say: mpsc::Sender<wb::Event>,
+pub(crate) struct Sent {
+    pub(crate) action: wb::Action,
+    pub(crate) say: mpsc::Sender<wb::Event>,
 }
 
 thread_local! {
@@ -21,6 +21,11 @@ pub(super) fn answered(action: &wb::Action) -> mpsc::Receiver<wb::Event> {
     let action = serde_json::from_value(action).unwrap();
     SENT.with_borrow_mut(|sent| sent.push(Sent { action, say }));
     events
+}
+
+/// Every request no test has answered yet.
+pub(crate) fn sent<R>(f: impl FnOnce(&mut Vec<Sent>) -> R) -> R {
+    SENT.with_borrow_mut(f)
 }
 
 const A: &str = "0123456789abcdef0123456789abcdef";
@@ -402,7 +407,8 @@ fn a_finished_run_shows_its_change_unasked(cx: &mut TestAppContext) {
     desk.open(run(A, wb::RunState::Verified));
     let asks = |a: &wb::Action| matches!(a, wb::Action::Evidence { run } if run == A);
     desk.take(asks);
-    let files = |desk: &mut Desk| desk.with(|panel, _, _| (panel.changed.len(), panel.details));
+    let files =
+        |desk: &mut Desk| desk.with(|panel, _, _| (panel.review.files.len(), panel.details));
     assert_eq!(files(&mut desk), (0, false));
     let bundle = |patch: &str| {
         let bundle = serde_json::json!({
@@ -420,13 +426,13 @@ fn a_finished_run_shows_its_change_unasked(cx: &mut TestAppContext) {
     desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle(one), Then::Hush, cx));
     assert_eq!(files(&mut desk), (1, false));
     // A file the owner closed stays closed when the same change is read again.
-    desk.with(|panel, window, cx| panel.act(Tap::File(0), window, cx));
+    desk.with(|panel, window, cx| change::mark(panel, change::Mark::File(0), window, cx));
     desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle(one), Then::Hush, cx));
-    assert_eq!(desk.with(|panel, _, _| panel.turned.clone()), [0]);
+    assert_eq!(desk.with(|panel, _, _| panel.review.turned.clone()), [0]);
     // Nothing of it is left for the next run.
     desk.open(run(B, wb::RunState::Working));
     assert_eq!(files(&mut desk), (0, false));
-    assert!(desk.with(|panel, _, _| panel.turned.is_empty() && panel.bundle.is_none()));
+    assert!(desk.with(|panel, _, _| panel.review.turned.is_empty() && panel.bundle.is_none()));
 }
 
 fn chooses(action: &wb::Action) -> bool {
@@ -691,8 +697,8 @@ fn changes_to_a_finished_result_open_the_new_run(cx: &mut TestAppContext) {
     let sent = desk.take(revises);
     assert!(matches!(
         &sent.action,
-        wb::Action::Revise { run, note, policy: None, script: None }
-            if run == A && note == "Name the function"
+        wb::Action::Revise { run, note, remarks, policy: None, script: None }
+            if run == A && note == "Name the function" && remarks.is_empty()
     ));
     let first = wb::Event::Stage {
         v: 1,
@@ -707,6 +713,53 @@ fn changes_to_a_finished_result_open_the_new_run(cx: &mut TestAppContext) {
     desk.open(run(B, wb::RunState::Working));
     assert_eq!(desk.shown().as_deref(), Some(B));
     desk.with(|panel, _, _| assert!(!panel.revising));
+}
+
+#[gpui::test]
+fn comments_on_lines_ask_for_changes_by_themselves(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    let patch = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,2 @@\n-a\n+b\n+c\n";
+    let bundle = serde_json::json!({
+        "schema": "", "run": A, "goal": "", "state": "verified", "simulated": true,
+        "repository": "", "base": "", "head": "", "runner_digest": "", "criteria": null,
+        "criteria_digest": "", "policy": {}, "table": [], "results": [], "opinions": [],
+        "authors": [], "attempts": [], "journal": [], "files": [],
+        "patch": patch, "patch_sha256": "1",
+    });
+    let bundle = wb::View::Evidence {
+        bundle: serde_json::from_value(bundle).unwrap(),
+    };
+    desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle, Then::Hush, cx));
+    // The second added line, then up to the first one.
+    desk.with(|panel, window, cx| {
+        change::mark(panel, change::Mark::Line(0, 0, 2, false), window, cx);
+        change::mark(panel, change::Mark::Line(0, 0, 1, true), window, cx);
+        assert!(!panel.revising);
+    });
+    desk.cx.run_until_parked();
+    // Nothing is added without words.
+    desk.keys("ctrl-enter");
+    desk.with(|panel, _, _| assert!(panel.review.writing && panel.review.remarks.is_empty()));
+    desk.cx.simulate_input("Why two?");
+    desk.keys("ctrl-enter");
+    desk.with(|panel, _, _| {
+        assert!(panel.revising && !panel.review.writing);
+        assert_eq!(panel.review.remarks[0].spot(), "x:1-2");
+    });
+    desk.cx.run_until_parked();
+    desk.keys("ctrl-enter");
+    let sent = desk.take(|a| matches!(a, wb::Action::Revise { .. }));
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Revise { note, remarks, .. }
+            if note.is_empty() && remarks.len() == 1 && remarks[0].text == "Why two?"
+    ));
+    // They are kept until the new run exists.
+    desk.with(|panel, _, _| assert_eq!(panel.review.remarks.len(), 1));
+    sent.say.send(stage(B, "Recorded the goal.")).unwrap();
+    desk.tick();
+    desk.with(|panel, _, _| assert!(panel.review.remarks.is_empty()));
 }
 
 #[gpui::test]

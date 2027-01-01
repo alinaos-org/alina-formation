@@ -262,7 +262,12 @@ pub enum Action {
     /// policy it keeps the earlier one, as one change without parts.
     Revise {
         run: String,
+        /// May be empty when `remarks` says it all.
+        #[serde(default)]
         note: String,
+        /// What the owner said about particular lines of the result.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        remarks: Vec<Remark>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         policy: Option<Box<Policy>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -392,6 +397,9 @@ pub enum Action {
         /// The verified run this asks to change. The goal then says how.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         revises: Option<String>,
+        /// What the owner said about particular lines of that run's result.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        remarks: Vec<Remark>,
     },
     Queue,
     /// Take an entry that is not running off the list. Its run stays.
@@ -588,6 +596,476 @@ pub enum Action {
         #[serde(default)]
         confirmed: bool,
     },
+    /// Talk with an agent while it edits a new private copy. It works through
+    /// Formation's own tools there and has no others. Each edit is a
+    /// checkpoint. Events follow the work, and the answer comes when it ends.
+    TalkStart {
+        project: i64,
+        text: String,
+        advisor: Advisor,
+    },
+    /// Say something more. While the agent works, the message reaches it
+    /// between two of its steps and this answers at once. Otherwise the agent
+    /// starts again and this follows it.
+    TalkSay {
+        talk: String,
+        #[serde(default)]
+        text: String,
+        /// Comments on lines of the change as it was at `seen`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        remarks: Vec<Remark>,
+        /// The checkpoint whose change the remarks are about, and the message
+        /// it was shown since, if it was not the whole change.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        seen: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        since: Option<i64>,
+        /// Who answers from now on, when it is someone else.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        advisor: Option<Advisor>,
+    },
+    Talk {
+        talk: String,
+    },
+    Talks {
+        project: i64,
+    },
+    /// Ask the agent to stop. What it did so far stays. The answer reports the
+    /// request. The conversation says when the agent has ended.
+    TalkStop {
+        talk: String,
+    },
+    /// Go back to just before one of the owner's messages: the files, and what
+    /// the agent knows of the conversation. Nothing is lost until more is said.
+    TalkRewind {
+        talk: String,
+        item: i64,
+    },
+    /// Take the last rewind back, while nothing was said since.
+    TalkForward {
+        talk: String,
+    },
+    /// The whole change, or only what followed one of the owner's messages.
+    TalkPatch {
+        talk: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item: Option<i64>,
+    },
+    /// Run the project's checks on the files as they are, all of them or one.
+    TalkCheck {
+        talk: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        name: String,
+    },
+    /// Put the change on a new branch of the linked repository. Every check
+    /// must have passed on exactly these files, unless `unchecked` says that
+    /// the owner wants it anyway. The commit says which did.
+    TalkDeliver {
+        talk: String,
+        #[serde(default)]
+        branch: String,
+        #[serde(default)]
+        confirmed: bool,
+        #[serde(default)]
+        unchecked: bool,
+    },
+    /// Take that branch back, if nothing was added to it.
+    TalkUndeliver {
+        talk: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Remove a conversation with its private copy.
+    TalkDiscard {
+        talk: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+}
+
+/// What the owner says about some lines of a change.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Remark {
+    pub path: String,
+    /// The first line, counted in the new file or, for `removed`, in the old.
+    pub line: u32,
+    /// How many lines it is about.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub lines: u32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub removed: bool,
+    pub text: String,
+}
+
+/// A remark together with the lines it is about, copied from the change.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Quoted {
+    pub remark: Remark,
+    pub quote: String,
+}
+
+pub const MAX_REMARKS: usize = 32;
+/// Lines one remark may be about.
+pub const MAX_QUOTED: u32 = 40;
+/// Bytes of one message in a conversation.
+pub const MAX_SAID: usize = 32 * 1024;
+
+fn is_one(n: &u32) -> bool {
+    *n == 1
+}
+
+impl Remark {
+    /// Read `PATH:LINE` or `PATH:FIRST-LAST`, as a person types it. A `~`
+    /// before the first number means lines that were removed.
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn at(place: &str, text: &str) -> Option<Self> {
+        let (path, at) = place.trim().rsplit_once(':')?;
+        let (removed, at) = match at.strip_prefix('~') {
+            Some(at) => (true, at),
+            None => (false, at),
+        };
+        let (first, last) = at.split_once('-').unwrap_or((at, at));
+        let number = |s: &str| s.trim().parse::<u32>().ok().filter(|n| *n > 0);
+        let (line, last) = (number(first)?, number(last)?);
+        let lines = last.checked_sub(line)?.checked_add(1)?;
+        (!path.is_empty() && lines <= MAX_QUOTED).then(|| Self {
+            path: path.into(),
+            line,
+            lines,
+            removed,
+            text: text.trim().into(),
+        })
+    }
+
+    /// The same place, written the way `at` reads it.
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn spot(&self) -> String {
+        let old = if self.removed { "~" } else { "" };
+        match self.lines {
+            1 => format!("{}:{old}{}", self.path, self.line),
+            n => format!(
+                "{}:{old}{}-{}",
+                self.path,
+                self.line,
+                self.line.saturating_add(n - 1)
+            ),
+        }
+    }
+
+    /// Where it is, as a person would say it.
+    pub fn place(&self) -> String {
+        let old = if self.removed { "removed " } else { "" };
+        if self.lines == 1 {
+            format!("{}, {old}line {}", self.path, self.line)
+        } else {
+            format!(
+                "{}, {old}lines {} to {}",
+                self.path,
+                self.line,
+                self.line.saturating_add(self.lines - 1)
+            )
+        }
+    }
+}
+
+/// How far one line in a conversation got.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Fate {
+    /// A message that has not left yet.
+    Waiting,
+    /// It left. Whether the agent read it is not known.
+    Sent,
+    /// The agent has it.
+    Read,
+    /// It never left, and it will not leave by itself.
+    Unsent,
+    Done,
+    /// A step that did not do what it was for.
+    Failed,
+    /// The agent's words up to where it was ended.
+    Cut,
+}
+
+/// One step an agent took with Formation's tools.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Deed {
+    List,
+    Read,
+    Search,
+    Edit,
+    Write,
+    Delete,
+    Check,
+    Look,
+}
+
+impl Deed {
+    pub fn doing(self) -> &'static str {
+        match self {
+            Self::List => "Listed",
+            Self::Read => "Read",
+            Self::Search => "Searched for",
+            Self::Edit => "Edited",
+            Self::Write => "Wrote",
+            Self::Delete => "Deleted",
+            Self::Check => "Ran the check",
+            Self::Look => "Looked over the change",
+        }
+    }
+    /// Whether it left the files different.
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn changes(self) -> bool {
+        matches!(self, Self::Edit | Self::Write | Self::Delete)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Said {
+    /// The owner's message.
+    Ask {
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        remarks: Vec<Quoted>,
+    },
+    /// The agent's words.
+    Reply { text: String },
+    /// A step the agent took. `what` is a path, a pattern or a check's name.
+    Did {
+        deed: Deed,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        what: String,
+        /// What came of it, in one plain sentence. Empty when that is plain.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
+    },
+    /// The agent ended, and what the client reported about it.
+    Ended {
+        by: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        served: String,
+        millis: u64,
+        /// Why, when it did not finish by itself.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        why: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        input_tokens: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cached_tokens: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output_tokens: Option<u64>,
+    },
+    /// The owner went back to before a message, from this checkpoint.
+    Back { to: i64, from: String },
+    /// Something Formation did or noticed.
+    Note { text: String },
+}
+
+/// One line of a conversation.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TalkItem {
+    pub seq: i64,
+    pub said: Said,
+    pub fate: Fate,
+    /// For a message, the files as they were when the agent got it. For
+    /// anything else, as they were right after.
+    pub checkpoint: String,
+    /// A rewind took it back. The agent no longer knows of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub undone: bool,
+    pub at: i64,
+}
+
+/// A conversation and the private copy it changes.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TalkView {
+    pub id: String,
+    pub project: i64,
+    pub space: String,
+    pub title: String,
+    pub advisor: Advisor,
+    /// An agent or a check is working now.
+    pub active: bool,
+    /// It was asked to stop and has not ended yet.
+    #[serde(default)]
+    pub stopping: bool,
+    /// The newest lines, oldest first.
+    pub items: Vec<TalkItem>,
+    /// Lines before those.
+    #[serde(default)]
+    pub earlier: usize,
+    /// The copy's checkpoint now.
+    pub head: String,
+    /// Every file that differs from the starting commit.
+    pub files: Vec<Touched>,
+    /// The checks the owner granted, and how each ended on these exact files.
+    pub checks: Vec<TalkCheck>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivered: Option<Delivered>,
+    /// That branch holds the files exactly as they are now.
+    #[serde(default)]
+    pub current: bool,
+    /// The branch name offered.
+    #[serde(default)]
+    pub branch: String,
+    /// The last rewind can still be taken back.
+    #[serde(default)]
+    pub forward: bool,
+    pub created: i64,
+    pub updated: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TalkCheck {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<Outcome>,
+}
+
+impl TalkView {
+    /// The agent's latest words, without any that a rewind took back.
+    pub fn reply(&self) -> Option<&str> {
+        self.items.iter().rev().find_map(|i| match &i.said {
+            Said::Reply { text } if !i.undone => Some(text.as_str()),
+            _ => None,
+        })
+    }
+    /// Every granted check passed on exactly these files.
+    pub fn checked(&self) -> bool {
+        !self.checks.is_empty() && (self.checks.iter()).all(|c| c.outcome == Some(Outcome::Passed))
+    }
+    /// An agent's worker was lost, or it ended before it was done.
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn broken(&self) -> bool {
+        !self.active
+            && self
+                .items
+                .iter()
+                .rev()
+                .find(|i| !i.undone)
+                .is_some_and(|i| matches!(&i.said, Said::Ended { why, .. } if !why.is_empty()))
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TalkBrief {
+    pub id: String,
+    pub title: String,
+    pub by: String,
+    pub active: bool,
+    /// The branch it is on, if it was put on one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub branch: String,
+    pub updated: i64,
+}
+
+/// The lines a remark is about, as Git's patch shows them. None when the
+/// patch does not show every one of them.
+pub fn quoted(patch: &str, remark: &Remark) -> Option<String> {
+    if !(1..=MAX_QUOTED).contains(&remark.lines) || remark.line == 0 {
+        return None;
+    }
+    let last = remark.line.checked_add(remark.lines - 1)?;
+    let wanted = |path: &str| {
+        let path = path.trim_end_matches('\t');
+        path.split_once('/').is_some_and(|(_, p)| p == remark.path)
+    };
+    let (mut here, mut old, mut new) = (false, (0u32, 0u32), (0u32, 0u32));
+    let mut lines = vec![];
+    for raw in patch.split('\n') {
+        if old.1 > 0 || new.1 > 0 {
+            let (is_old, is_new) = match raw.as_bytes().first() {
+                Some(b'+') => (false, true),
+                Some(b'-') => (true, false),
+                Some(b'\\') => continue,
+                _ => (true, true),
+            };
+            let (at, counts) = if remark.removed {
+                (old.0, is_old && !is_new)
+            } else {
+                (new.0, is_new)
+            };
+            if here && counts && (remark.line..=last).contains(&at) {
+                lines.push(raw.get(1..).unwrap_or_default());
+            }
+            if is_old {
+                old = (old.0.saturating_add(1), old.1.saturating_sub(1));
+            }
+            if is_new {
+                new = (new.0.saturating_add(1), new.1.saturating_sub(1));
+            }
+        } else if raw.starts_with("diff --git ") {
+            here = false;
+        } else if let Some(path) = raw.strip_prefix("--- ") {
+            here = wanted(path);
+        } else if let Some(path) = raw.strip_prefix("+++ ") {
+            here |= wanted(path);
+        } else if let Some(span) = raw.strip_prefix("@@ -") {
+            let (a, rest) = span.split_once(" +")?;
+            let (b, _) = rest.split_once(" @@")?;
+            let pair = |s: &str| -> Option<(u32, u32)> {
+                let (at, long) = s.split_once(',').unwrap_or((s, "1"));
+                Some((at.parse().ok()?, long.parse().ok()?))
+            };
+            (old, new) = (pair(a)?, pair(b)?);
+        }
+    }
+    (lines.len() == remark.lines as usize).then(|| lines.join("\n"))
+}
+
+/// Check the owner's remarks against the change they are about, and copy the
+/// lines each one names.
+pub fn quote(patch: &str, remarks: &[Remark]) -> Result<Vec<Quoted>, String> {
+    if remarks.len() > MAX_REMARKS {
+        return Err(format!(
+            "Comment on at most {MAX_REMARKS} places at a time."
+        ));
+    }
+    remarks
+        .iter()
+        .map(|remark| {
+            valid_path(&remark.path)?;
+            let text = remark.text.trim();
+            if text.is_empty() || text.len() > 2000 || text.chars().any(|c| hidden(c) && c != '\n')
+            {
+                return Err("Write each comment in up to 2000 plain characters.".into());
+            }
+            let quote = quoted(patch, remark)
+                .ok_or_else(|| format!("The change does not show {}.", remark.place()))?;
+            Ok(Quoted {
+                remark: Remark {
+                    text: text.to_owned(),
+                    ..remark.clone()
+                },
+                quote,
+            })
+        })
+        .collect()
+}
+
+/// A message and its comments as the one text a model reads.
+pub fn with_remarks(text: &str, remarks: &[Quoted]) -> String {
+    let mut out = text.trim().to_owned();
+    for q in remarks {
+        if !out.is_empty() {
+            out.push_str("\n\n");
+        }
+        let plain: String = (q.quote.chars())
+            .filter(|c| !hidden(*c) || matches!(c, '\n' | '\t'))
+            .map(|c| if c == '\t' { ' ' } else { c })
+            .collect();
+        let quote: Vec<String> = plain.lines().map(|l| format!("> {l}")).collect();
+        out.push_str(&format!(
+            "About {}:\n{}\n{}",
+            q.remark.place(),
+            quote.join("\n"),
+            q.remark.text
+        ));
+    }
+    out
 }
 
 /// How to reach another computer. Formation uses only what is named here and
@@ -2396,6 +2874,13 @@ pub enum View {
         /// The day the built-in price list was read from the providers.
         priced: String,
     },
+    Talk {
+        talk: Box<TalkView>,
+    },
+    Talks {
+        project: i64,
+        talks: Vec<TalkBrief>,
+    },
     Machines {
         machines: Vec<Machine>,
         /// The one the request was about.
@@ -2410,7 +2895,7 @@ pub enum View {
 /// Newline-delimited output. `say` is one short sentence suitable for speech
 /// or a compact card. It never contains source text, paths outside the copy or
 /// identifiers that must be read aloud to continue.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum Event {
     View {
@@ -2431,6 +2916,18 @@ pub enum Event {
         run: String,
         stage: Stage,
         say: String,
+    },
+    /// One line of a conversation was added or changed.
+    Said {
+        v: u8,
+        talk: String,
+        item: Box<TalkItem>,
+    },
+    /// The next words of a reply that is still being written.
+    Typing {
+        v: u8,
+        talk: String,
+        text: String,
     },
     Error {
         message: String,
@@ -2957,6 +3454,46 @@ pub fn valid_goal(goal: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_remark_quotes_exactly_the_lines_it_names() {
+        let patch = "diff --git a/src/a.py b/src/a.py\n--- a/src/a.py\n+++ b/src/a.py\n@@ -1,3 +1,4 @@ def f():\n one\n-two\n+2\n+2.5\n three\n@@ -10,2 +11 @@\n--- not a header\n last\n\\ No newline at end of file\ndiff --git a/gone b/gone\ndeleted file mode 100644\n--- a/gone\n+++ /dev/null\n@@ -1 +0,0 @@\n-bye\n";
+        let at = |path: &str, line, lines, removed| Remark {
+            path: path.into(),
+            line,
+            lines,
+            removed,
+            text: "Why?".into(),
+        };
+        let q = |r: &Remark| quoted(patch, r);
+        assert_eq!(q(&at("src/a.py", 2, 2, false)).as_deref(), Some("2\n2.5"));
+        assert_eq!(q(&at("src/a.py", 2, 1, true)).as_deref(), Some("two"));
+        assert_eq!(q(&at("src/a.py", 4, 1, false)).as_deref(), Some("three"));
+        // A removed line that begins with two dashes is still a line.
+        assert_eq!(
+            q(&at("src/a.py", 10, 1, true)).as_deref(),
+            Some("-- not a header")
+        );
+        assert_eq!(q(&at("gone", 1, 1, true)).as_deref(), Some("bye"));
+        // Lines the change does not show, or not all of them, are refused.
+        for bad in [
+            at("src/a.py", 1, 1, true),
+            at("src/a.py", 4, 3, false),
+            at("src/a.py", 0, 1, false),
+            at("src/a.py", 1, 0, false),
+            at("src/a.py", u32::MAX, 2, false),
+            at("other", 1, 1, false),
+        ] {
+            assert_eq!(q(&bad), None, "{bad:?}");
+        }
+        let said = quote(patch, &[at("src/a.py", 2, 2, false)]).unwrap();
+        assert_eq!(
+            with_remarks(" Shorter. ", &said),
+            "Shorter.\n\nAbout src/a.py, lines 2 to 3:\n> 2\n> 2.5\nWhy?"
+        );
+        assert!(quote(patch, &[at("../a", 1, 1, false)]).is_err());
+        assert!(quote(patch, &vec![at("src/a.py", 2, 1, false); MAX_REMARKS + 1]).is_err());
+    }
 
     #[test]
     fn parts_are_a_few_plain_lines_that_each_differ() {
