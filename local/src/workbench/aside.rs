@@ -483,7 +483,8 @@ pub(super) fn stop(db: &Connection, project: i64) -> Result<View> {
         .collect::<rusqlite::Result<_>>()?;
     let mut asked = None;
     for space in running {
-        if !cycle::owns(db, &space)? && runner::stop(db, &space)? {
+        if !cycle::owns(db, &space)? && !super::talk::owns(db, &space)? && runner::stop(db, &space)?
+        {
             asked = Some(space);
         }
     }

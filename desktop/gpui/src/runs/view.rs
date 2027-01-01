@@ -1213,7 +1213,7 @@ impl Panel {
         body = body.child(controls);
         let finished = matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified);
         if let Some(bundle) = self.bundle.as_ref().filter(|_| finished || self.details) {
-            body = body.child(self.change(bundle, cx));
+            body = body.child(self.change(bundle, offer.revise, window, cx));
         }
         if self.details {
             body = body.child(self.detail(run));
@@ -1367,6 +1367,12 @@ impl Panel {
                 SAID.into(),
             ))
             .child(views::field(&self.note, window, cx))
+            .when(!self.review.remarks.is_empty(), |c| {
+                c.child(hint(match self.review.remarks.len() {
+                    1 => "Your comment on the change below goes along.".into(),
+                    n => format!("Your {n} comments on the change below go along."),
+                }))
+            })
             .child(
                 row()
                     .child(

@@ -585,6 +585,7 @@ impl Server {
                 }
                 let policy = narrowed(run.policy.single(), &self.policy)?;
                 self.start(Action::Revise {
+                    remarks: vec![],
                     run: run.id,
                     note: note.into(),
                     policy: Some(Box::new(policy)),

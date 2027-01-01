@@ -1,5 +1,7 @@
 //! One operator-initiated question. Native clients own authentication and network
 //! traffic. Only text and a model label cross the worker's event boundary.
+pub(crate) mod talk;
+
 use crate::{
     Result, Store, Update, budget,
     ollama::{self, Ollama, Stats},
@@ -158,6 +160,9 @@ enum Output<'a> {
     /// A review's rules with nothing written to the caller's output. A
     /// development run reports in its own words.
     Quiet,
+    /// A conversation in which the agent uses Formation's own tools. It can
+    /// last an hour, and its words go to the ledger and not into one answer.
+    Talk,
     /// The same admission, and then the client's own list of models in place
     /// of an answer. No prompt is sent and nothing is counted.
     List,
@@ -228,7 +233,7 @@ impl Session<'_> {
         self.allowance.set(self.allowance.get().max(used));
         match self.output {
             Output::Stream(tx) => tx.send(Update::Plan(self.lane, origin, status))?,
-            Output::Review | Output::Quiet | Output::List => {
+            Output::Review | Output::Quiet | Output::Talk | Output::List => {
                 let allowed = matches!(
                     status,
                     PlanStatus::Codex {
@@ -322,8 +327,12 @@ impl Client {
             .map_err(|_| "Install the native client and setpriv")?;
         let stdout = child.stdout.take().unwrap();
         let (tx, lines) = mpsc::sync_channel(12);
+        let most = match s.output {
+            Output::Talk => 1024 * 1024 * 1024,
+            _ => 64 * 1024 * 1024,
+        };
         std::thread::spawn(move || {
-            for line in BufReader::new(stdout.take(64 * 1024 * 1024)).lines() {
+            for line in BufReader::new(stdout.take(most)).lines() {
                 let Some(line) = line.ok().filter(|line| line.len() <= 4 * 1024 * 1024) else {
                     let _ = tx.send(None);
                     break;
@@ -607,8 +616,8 @@ fn listed<'a>(all: &'a Value, name: impl Fn(&'a Value) -> &'a Value) -> Result<S
         .join("\n"))
 }
 
-fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
-    let reserve = s.reserve(Origin::Codex, prompt)?;
+/// Start the client in an empty folder, with its own tools off.
+fn codex_client(s: &Session) -> Result<(Client, Workspace)> {
     let home = crate::store::ProfileHandle::Codex.directory()?;
     // Decline custom configuration rather than relying on merging empty MCP maps.
     let config = home.join("config.toml");
@@ -648,14 +657,16 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
         cmd.args(["--disable", feature]);
     }
     cmd.args(["app-server", "--listen", "stdio://"]);
-    let mut c = Client::open(&mut cmd, s)?;
-    c.rpc(
-        s,
-        1,
-        "initialize",
-        json!({"clientInfo":{"name":"formation","title":"Formation","version":"0.1.0"}}),
-    )?;
-    c.send(s, json!({"method":"initialized","params":{}}))?;
+    Ok((Client::open(&mut cmd, s)?, work))
+}
+
+/// What the signed-in account may use: whether credits are there, and whether
+/// the plan's own allowance is confirmed.
+fn codex_allowance(
+    s: &Session,
+    c: &mut Client,
+    reserve: u8,
+) -> Result<(Option<bool>, Option<bool>)> {
     let account = c.rpc(s, 2, "account/read", json!({"refreshToken":false}))?;
     if account["account"]["type"] != "chatgpt"
         || !matches!(
@@ -694,12 +705,18 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     {
         return Err("Codex quota is at the configured reserve.".into());
     }
-    if matches!(s.output, Output::List) {
-        let page = c.rpc(s, 4, "model/list", json!({"limit":100}))?;
-        s.answer = listed(&page["data"], |m| &m["model"])?;
-        return Ok(());
-    }
-    let Some(prompt) = prompt else { return Ok(()) };
+    Ok((credits_available, included))
+}
+
+/// Open a thread that can spend nothing beyond the plan and touch nothing on
+/// this computer, and confirm that the client agreed to both.
+fn codex_thread(
+    s: &mut Session,
+    c: &mut Client,
+    name: &str,
+    (credits_available, included): (Option<bool>, Option<bool>),
+    mut params: Value,
+) -> Result<Value> {
     if credits_available == Some(true) {
         return Err(
             "Codex has credits available. Formation blocked this request to prevent credit use."
@@ -712,7 +729,6 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
                 .into(),
         );
     }
-    let mut params = json!({"ephemeral":true,"modelProvider":"openai","cwd":work.0,"sandbox":"read-only","approvalPolicy":"never"});
     if name != "ChatGPT default" {
         params["model"] = json!(name);
     }
@@ -723,7 +739,7 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     if !matches!(start.get("serviceTier"), Some(Value::Null)) && start["serviceTier"] != "default" {
         return Err("Standard Codex tier unconfirmed. No prompt sent.".into());
     }
-    let thread = &start["thread"];
+    let thread = start["thread"].clone();
     if thread["ephemeral"] != true
         || thread["modelProvider"] != "openai"
         || !thread["id"].is_string()
@@ -734,6 +750,28 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
         return Err("Codex isolation settings unconfirmed".into());
     }
     s.identify(&start["model"])?;
+    Ok(thread)
+}
+
+fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
+    let reserve = s.reserve(Origin::Codex, prompt)?;
+    let (mut c, work) = codex_client(s)?;
+    c.rpc(
+        s,
+        1,
+        "initialize",
+        json!({"clientInfo":{"name":"formation","title":"Formation","version":"0.1.0"}}),
+    )?;
+    c.send(s, json!({"method":"initialized","params":{}}))?;
+    let allowance = codex_allowance(s, &mut c, reserve)?;
+    if matches!(s.output, Output::List) {
+        let page = c.rpc(s, 4, "model/list", json!({"limit":100}))?;
+        s.answer = listed(&page["data"], |m| &m["model"])?;
+        return Ok(());
+    }
+    let Some(prompt) = prompt else { return Ok(()) };
+    let params = json!({"ephemeral":true,"modelProvider":"openai","cwd":work.0,"sandbox":"read-only","approvalPolicy":"never"});
+    let thread = codex_thread(s, &mut c, name, allowance, params)?;
     s.admit(Origin::Codex)?;
     let turn = c.rpc(
         s,
@@ -793,6 +831,43 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
             _ => {}
         }
     }
+}
+
+/// Keep what the client says about the plan's allowance, and stop on a limit,
+/// on overage or on anything that is not clearly allowed.
+fn claude_limits(s: &Session, info: &Value) -> Result<()> {
+    let window = match info["rateLimitType"].as_str() {
+        Some("five_hour") => Some(Window::FiveHour),
+        Some("seven_day") => Some(Window::SevenDay),
+        _ => None,
+    };
+    // Claude Code can confirm allowance without giving a percentage.
+    // An absent fraction is never used to infer quota or clear a reserve.
+    let fraction = info["utilization"].as_f64().and_then(percent);
+    let used = window.and(fraction);
+    let limited = info["status"] != "allowed"
+        || fraction == Some(100)
+        || (!info["utilization"].is_null() && fraction.is_none())
+        || info["rateLimitType"] == "overage"
+        || !matches!(info.get("isUsingOverage"), None | Some(Value::Bool(false)))
+        || (!info["overageStatus"].is_null() && info["overageStatus"] != "rejected");
+    if limited {
+        crate::native::block(Origin::ClaudeCode)?;
+    }
+    if window.is_some() || limited {
+        s.plan(
+            Origin::ClaudeCode,
+            PlanStatus::Claude {
+                window,
+                used,
+                limited,
+            },
+        )?;
+    }
+    if limited {
+        return Err("Claude reported a limit, overage or unknown allowance. Paused. Check /usage and billing.".into());
+    }
+    Ok(())
 }
 
 fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
@@ -893,38 +968,7 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
         }
         match (msg["type"].as_str(), msg["subtype"].as_str()) {
             (Some("rate_limit_event"), _) => {
-                let info = &msg["rate_limit_info"];
-                let window = match info["rateLimitType"].as_str() {
-                    Some("five_hour") => Some(Window::FiveHour),
-                    Some("seven_day") => Some(Window::SevenDay),
-                    _ => None,
-                };
-                // Claude Code can confirm allowance without giving a percentage.
-                // An absent fraction is never used to infer quota or clear a reserve.
-                let fraction = info["utilization"].as_f64().and_then(percent);
-                let used = window.and(fraction);
-                let limited = info["status"] != "allowed"
-                    || fraction == Some(100)
-                    || (!info["utilization"].is_null() && fraction.is_none())
-                    || info["rateLimitType"] == "overage"
-                    || !matches!(info.get("isUsingOverage"), None | Some(Value::Bool(false)))
-                    || (!info["overageStatus"].is_null() && info["overageStatus"] != "rejected");
-                if limited {
-                    crate::native::block(Origin::ClaudeCode)?;
-                }
-                if window.is_some() || limited {
-                    s.plan(
-                        Origin::ClaudeCode,
-                        PlanStatus::Claude {
-                            window,
-                            used,
-                            limited,
-                        },
-                    )?;
-                }
-                if limited {
-                    return Err("Claude reported a limit, overage or unknown allowance. Paused. Check /usage and billing.".into());
-                }
+                claude_limits(s, &msg["rate_limit_info"])?;
             }
             (Some("system"), Some("init")) => {
                 if msg["tools"] != json!([])

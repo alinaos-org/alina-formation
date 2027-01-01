@@ -2,7 +2,7 @@
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
-mod change;
+pub(super) mod change;
 mod choosing;
 mod machines;
 mod plan;
@@ -22,7 +22,7 @@ use std::{
     time::Instant,
 };
 
-const UNAVAILABLE: &str = "The local worker is unavailable. Check the installation.";
+pub(super) const UNAVAILABLE: &str = "The local worker is unavailable. Check the installation.";
 const BUSY: &str = "Formation is still working on the last request.";
 /// A recorded script or reply is a small document. Refuse anything larger.
 const MAX_FILE: u64 = 4 * 1024 * 1024;
@@ -46,7 +46,7 @@ pub(super) enum Visit {
 /// What the answer to one request does. It travels with the request, so no
 /// other answer can do it instead.
 #[derive(Clone, Copy, PartialEq)]
-enum Then {
+pub(super) enum Then {
     /// Its sentence is shown.
     Say,
     /// It was only a read, and the status line stays.
@@ -75,12 +75,12 @@ impl Then {
 
 /// One workbench request. The worker is never ended from here. A run keeps
 /// going when this window closes, and the next window finds it in the ledger.
-struct Job {
-    events: mpsc::Receiver<wb::Event>,
+pub(super) struct Job {
+    pub(super) events: mpsc::Receiver<wb::Event>,
     then: Then,
 }
 
-fn request(action: wb::Action, then: Then) -> io::Result<Job> {
+pub(super) fn request(action: wb::Action, then: Then) -> io::Result<Job> {
     #[cfg(test)]
     if cfg!(test) {
         let events = window_tests::answered(&action);
@@ -434,8 +434,6 @@ enum Tap {
     Stop,
     Resume,
     Details,
-    /// Open or close one file of the change.
-    File(usize),
     Advanced,
     Reply,
     Remove,
@@ -575,10 +573,8 @@ pub(super) struct Panel {
     bundle: Option<Box<wb::Bundle>>,
     /// The run, and when it last changed, whose evidence was asked for.
     evidence: Option<(String, i64)>,
-    /// The change in that evidence, by file.
-    changed: Vec<change::File>,
-    /// Files of it the owner opened or closed.
-    turned: Vec<usize>,
+    /// The change in that evidence, and comments on its lines.
+    review: change::Review,
     details: bool,
     advanced: bool,
     removing: bool,
@@ -689,8 +685,7 @@ impl Panel {
             run: None,
             bundle: None,
             evidence: None,
-            changed: vec![],
-            turned: vec![],
+            review: change::Review::new(cx),
             details: false,
             advanced: false,
             removing: false,
@@ -1017,6 +1012,9 @@ impl Panel {
                     if from.read(cx).value() == sent {
                         from.update(cx, |e, cx| e.set("", cx));
                     }
+                    if self.revised.is_some() {
+                        self.review.sent();
+                    }
                 }
                 if driving && self.following && self.driven.as_ref() != Some(&run) {
                     self.driven = Some(run.clone());
@@ -1048,6 +1046,8 @@ impl Panel {
                     self.shown(say, view, then, cx);
                 }
             }
+            // The conversation page reads its own worker.
+            wb::Event::Said { .. } | wb::Event::Typing { .. } => {}
         }
     }
 
@@ -1201,8 +1201,7 @@ impl Panel {
                     .as_ref()
                     .is_none_or(|b| b.patch_sha256 != bundle.patch_sha256)
                 {
-                    self.changed = change::read(&bundle.patch);
-                    self.turned.clear();
+                    self.review.set(&bundle.patch);
                 }
                 self.bundle = Some(bundle);
             }
@@ -1218,12 +1217,16 @@ impl Panel {
         }
     }
 
+    /// Whether the owner said what to change, in words or on lines.
+    fn asked(&self, note: &str) -> bool {
+        wb::valid_goal(note) || (note.is_empty() && !self.review.remarks.is_empty())
+    }
+
     fn forget(&mut self) {
         self.pulls.clear();
         self.bundle = None;
         self.evidence = None;
-        self.changed.clear();
-        self.turned.clear();
+        self.review.clear();
     }
 
     fn close(&mut self) {
@@ -1336,13 +1339,6 @@ impl Panel {
                 self.details = !self.details;
                 if self.details {
                     self.ask(wb::Action::Evidence { run }, true);
-                }
-            }
-            (Tap::File(i), ..) => {
-                if let Some(at) = self.turned.iter().position(|t| *t == i) {
-                    self.turned.remove(at);
-                } else {
-                    self.turned.push(i);
                 }
             }
             (Tap::Advanced, ..) => self.advanced = !self.advanced,
@@ -1540,13 +1536,14 @@ impl Panel {
             }
             (Tap::ConfirmRevise, Some(run), Some(Offer { revise: true, .. })) if self.revising => {
                 let note = self.note.read(cx).value().to_owned();
-                if !wb::valid_goal(note.trim()) {
+                if !self.asked(note.trim()) {
                     self.status = "Say what should be different in a sentence or two first.".into();
                 } else {
                     self.status = "Formation is opening a private copy of this result…".into();
                     self.drive(wb::Action::Revise {
                         run: run.clone(),
                         note: note.trim().to_owned(),
+                        remarks: self.review.remarks.clone(),
                         policy: None,
                         script: None,
                     });
@@ -1582,7 +1579,7 @@ impl Panel {
                 let Some(open) = self.run.as_ref() else {
                     return;
                 };
-                if !wb::valid_goal(&goal) {
+                if !self.asked(&goal) {
                     self.status = "Say what should be different in a sentence or two first.".into();
                     return;
                 }
@@ -1594,6 +1591,7 @@ impl Panel {
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                         revises: Some(run),
+                        remarks: self.review.remarks.clone(),
                     },
                     Then::Change,
                 );
@@ -1812,6 +1810,16 @@ impl Panel {
         if e.is_held || k.modifiers.alt || e.prefer_character_input {
             return;
         }
+        if let Some(what) = self.review.key(e).filter(|_| self.run.is_some()) {
+            change::mark(self, what, window, cx);
+            // One that could not be added is still being written.
+            if !self.review.writing {
+                self.root.focus(window, cx);
+            }
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         let tap = if k.modifiers.control || k.modifiers.platform {
             match k.key.as_str() {
                 "enter" if self.run.is_none() && k.modifiers.shift => Tap::Enqueue,
@@ -1971,7 +1979,7 @@ impl Panel {
 }
 
 #[cfg(test)]
-mod window_tests;
+pub(super) mod window_tests;
 
 #[cfg(test)]
 mod tests {

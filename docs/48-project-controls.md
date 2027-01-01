@@ -131,6 +131,21 @@ These commands write no change receipt. **Last change** stays as it was. The run
 
 A resumed run never asks a model. A session cannot choose a model or a limit for a request. Saved work and new goals have the ones the owner chose on a trusted screen, and the owner hears them before confirming. For anything else, only a trusted host can [ask a subscription client](49-development-workbench.md#ask-a-subscription-client) for a run's reply. A session can stop such a request while it is out. Formation then says the request was stopped and that its usage is not known.
 
+### Edit live
+
+These reach the selected project's newest [conversation with an editing agent](55-edit-live.md). Its owner began it, and chose who answers, in the window or a terminal.
+
+| Command | Permission | Review | Result |
+|---|---|---|---|
+| `What is the agent doing?`, `Agent status` or `Read the answer` | Read only | None. The card is the answer | The conversation's title, the agent's latest words, whether it works, and how many files changed and checks passed |
+| `Tell the agent` and then what | Manage projects | The message as it was understood, the conversation and who gets it. The owner confirms | `talk_requested`. One separate worker sends it. An agent that is working gets it between two steps |
+| `Stop the agent` | Edit goals | The conversation. The owner confirms | `stop_requested`. What it changed is kept |
+| `Take back my last message` or `Undo my last message` | Manage projects | That message. The owner confirms | `talk_requested`. The files go back to what they were before it |
+| `Check the edit` | Manage projects | The conversation. The owner confirms | `talk_requested`. The granted checks run on the files as they are. No model is asked |
+| `Put the edit on a branch` or `Deliver the edit` | Manage projects | The branch's name. The owner confirms | `talk_requested`. Only when every check passed on exactly these files. Otherwise `unchanged` |
+
+The review is bound to the conversation. Going back, checking and delivering are also bound to its files, so a change in between closes the session as stale. The agent's words can name files or quote code. A long answer is cut, and one with a home directory path, credential material or hidden characters is replaced by a notice.
+
 ## Three different stops
 
 | Control | Effect |

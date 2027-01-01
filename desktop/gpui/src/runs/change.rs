@@ -1,7 +1,9 @@
-//! The change a run ended with, laid out for someone deciding whether to keep
-//! it. Git's patch is read as data here. The patch itself stays as it was.
+//! A change, laid out for someone deciding whether to keep it, who can comment
+//! on its lines. Git's patch is read as data here. The patch itself stays as
+//! it was.
 use super::*;
-use view::{hint, quiet, spoken};
+use std::collections::HashMap;
+use view::{hint, spoken};
 
 /// Lines shown before the owner opens more files.
 const FIRST: usize = 400;
@@ -11,14 +13,14 @@ const MOST: usize = 1200;
 const SPOKEN: usize = 4000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Side {
+pub(crate) enum Side {
     Same,
     Added,
     Removed,
 }
 
 #[derive(Debug, PartialEq)]
-pub(super) struct Line {
+pub(crate) struct Line {
     pub side: Side,
     /// Where the line is, in the new file or, if it was removed, in the old.
     pub number: usize,
@@ -26,14 +28,14 @@ pub(super) struct Line {
 }
 
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Place {
+pub(crate) struct Place {
     /// The function or section Git found around it.
     pub within: String,
     pub lines: Vec<Line>,
 }
 
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct File {
+pub(crate) struct File {
     pub path: String,
     /// What happened to it besides changed lines.
     pub note: String,
@@ -93,7 +95,7 @@ fn span(header: &str) -> Option<([usize; 2], [usize; 2], &str)> {
 
 /// Read a patch in Git's format. How long each hunk is decides where it ends,
 /// so a changed line that looks like a header stays a line.
-pub(super) fn read(patch: &str) -> Vec<File> {
+pub(crate) fn read(patch: &str) -> Vec<File> {
     let mut files: Vec<File> = Vec::new();
     let (mut old, mut new) = ([0usize; 2], [0usize; 2]);
     // Only a line feed ends a line here. A carriage return is part of it.
@@ -234,51 +236,342 @@ fn shown(line: &Line) -> Div {
         )
 }
 
-impl Panel {
-    /// The change, who made it and what the reviewer said, by file.
-    pub(super) fn change(&self, bundle: &wb::Bundle, cx: &Context<Self>) -> Div {
-        if bundle.patch.is_empty() {
-            let said = "No change stands in the private copy.";
-            return col()
-                .gap_1()
-                .child(heading("The change", 17.))
-                .child(spoken(col().child(hint(said)), "runs-patch", said.into()));
+/// What can be done to a change on screen.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Mark {
+    /// Open or close one file.
+    File(usize),
+    /// Write a comment in this file.
+    Comment(usize),
+    /// Comment on this line: file, place and line. Extended, it covers every
+    /// line from the one before.
+    Line(usize, usize, usize, bool),
+    Add,
+    Close,
+    Drop(usize),
+}
+
+/// A page that shows a change.
+pub(crate) trait Reader: Sized + 'static {
+    fn review(&mut self) -> &mut Review;
+    /// Its comments changed.
+    fn remarked(&mut self) {}
+}
+
+/// A change being read, and what the owner says about its lines.
+pub(crate) struct Review {
+    patch: String,
+    pub(crate) files: Vec<File>,
+    /// Files of it the owner opened or closed.
+    pub(crate) turned: Vec<usize>,
+    /// Comments that have not been sent.
+    pub(crate) remarks: Vec<wb::Remark>,
+    pub(crate) writing: bool,
+    place: Entity<Editor>,
+    text: Entity<Editor>,
+    /// Why a comment could not be added.
+    wrong: &'static str,
+}
+
+/// What goes below one line: comments by number, and the form.
+#[derive(Default)]
+struct Below {
+    remarks: Vec<usize>,
+    form: bool,
+}
+
+impl Review {
+    pub(crate) fn new<T: 'static>(cx: &mut Context<T>) -> Self {
+        let place = cx.new(|cx| {
+            let mut e = Editor::new("src/file.rs:12 or src/file.rs:12-20", 1, 1100, cx);
+            e.entry(1, "Lines to comment on");
+            e
+        });
+        let text = cx.new(|cx| {
+            let mut e = Editor::new("What about these lines?", 3, 4000, cx);
+            e.entry(3, "Comment");
+            e
+        });
+        cx.observe(&place, |_, _, cx| cx.notify()).detach();
+        cx.observe(&text, |_, _, cx| cx.notify()).detach();
+        Self {
+            patch: String::new(),
+            files: vec![],
+            turned: vec![],
+            remarks: vec![],
+            writing: false,
+            place,
+            text,
+            wrong: "",
         }
-        let files = &self.changed;
-        let (added, removed) = files
+    }
+
+    /// Show this patch. Comments are about the one before, so they go.
+    pub(crate) fn set(&mut self, patch: &str) {
+        if patch == self.patch {
+            return;
+        }
+        // A file stays open or closed while the change around it grows.
+        let fit = fits(&self.files);
+        let chosen: HashMap<String, bool> = self
+            .turned
             .iter()
-            .fold((0, 0), |(a, r), f| (a + f.added, r + f.removed));
-        let about = format!(
-            "{} {}, {} added and {} removed.",
-            files.len(),
-            if files.len() == 1 { "file" } else { "files" },
-            lines(added),
-            lines(removed)
-        );
-        let mut out = col().gap_3().child(spoken(
-            col()
-                .gap_1()
-                .child(heading("The change", 17.))
-                .child(hint(&about)),
-            "runs-patch",
-            format!("The change. {about}"),
-        ));
-        let stood = bundle
-            .attempts
-            .iter()
-            .rev()
-            .find(|a| a.standing == wb::Standing::Verified);
-        if let Some(a) = stood.filter(|a| !a.summary.is_empty()) {
-            let said = format!("{}: {}", a.by, a.summary);
+            .filter_map(|i| Some((self.files.get(*i)?.path.clone(), !fit[*i])))
+            .collect();
+        self.patch = patch.to_owned();
+        self.files = read(patch);
+        let fit = fits(&self.files);
+        self.turned = (0..self.files.len())
+            .filter(|i| {
+                chosen
+                    .get(&self.files[*i].path)
+                    .is_some_and(|open| *open != fit[*i])
+            })
+            .collect();
+        self.remarks.clear();
+        self.writing = false;
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.set("");
+        self.turned.clear();
+    }
+
+    /// Comments on exactly this patch are being written.
+    pub(crate) fn held(&self) -> bool {
+        self.writing || !self.remarks.is_empty()
+    }
+
+    /// The comments are on their way.
+    pub(crate) fn sent(&mut self) {
+        self.remarks.clear();
+    }
+
+    fn open(&self, i: usize) -> bool {
+        fits(&self.files)[i] != self.turned.contains(&i)
+    }
+
+    /// The comment a line stands for, or the one being written up to it.
+    fn up_to(
+        &self,
+        (i, n, l): (usize, usize, usize),
+        extend: bool,
+        cx: &App,
+    ) -> Option<wb::Remark> {
+        let file = self.files.get(i)?;
+        let line = file.places.get(n)?.lines.get(l)?;
+        let number = u32::try_from(line.number).ok()?;
+        let one = wb::Remark {
+            path: file.path.clone(),
+            line: number,
+            lines: 1,
+            removed: line.side == Side::Removed,
+            text: String::new(),
+        };
+        let before = wb::Remark::at(self.place.read(cx).value(), "")
+            .filter(|b| extend && b.path == one.path && b.removed == one.removed);
+        let Some(before) = before else {
+            return Some(one);
+        };
+        let first = before.line.min(number);
+        let last = number.max(before.line.saturating_add(before.lines - 1));
+        Some(wb::Remark {
+            line: first,
+            lines: (last - first + 1).min(wb::MAX_QUOTED),
+            ..one
+        })
+    }
+
+    fn mark(&mut self, mark: Mark, window: &mut Window, cx: &mut App) {
+        self.wrong = "";
+        match mark {
+            Mark::File(i) => {
+                if let Some(at) = self.turned.iter().position(|t| *t == i) {
+                    self.turned.remove(at);
+                } else {
+                    self.turned.push(i);
+                }
+            }
+            Mark::Comment(i) => {
+                let Some(file) = self.files.get(i) else {
+                    return;
+                };
+                // The first line that changed is the likeliest one.
+                let changed = file.places.iter().enumerate().find_map(|(n, p)| {
+                    let l = p.lines.iter().position(|l| l.side != Side::Same)?;
+                    Some((i, n, l))
+                });
+                if let Some(at) = changed.and_then(|at| self.up_to(at, false, cx)) {
+                    self.place.update(cx, |e, cx| e.set(&at.spot(), cx));
+                }
+                self.writing = true;
+                self.place.read(cx).focus.clone().focus(window, cx);
+            }
+            Mark::Line(i, n, l, extend) => {
+                if let Some(at) = self.up_to((i, n, l), extend, cx) {
+                    self.place.update(cx, |e, cx| e.set(&at.spot(), cx));
+                    self.writing = true;
+                    self.text.read(cx).focus.clone().focus(window, cx);
+                }
+            }
+            Mark::Add => {
+                let said = self.text.read(cx).value().to_owned();
+                let remark = wb::Remark::at(self.place.read(cx).value(), &said);
+                self.wrong = match remark {
+                    None => "Write the lines as path:12 or path:12-20, up to 40 lines.",
+                    Some(_) if self.remarks.len() >= wb::MAX_REMARKS => {
+                        "Send these comments first. There is no room for more."
+                    }
+                    Some(r) if r.text.is_empty() => "Write a comment first.",
+                    Some(r) => match wb::quote(&self.patch, std::slice::from_ref(&r)) {
+                        Err(_) => "Those lines are not in this change, or the comment is too long.",
+                        Ok(_) => {
+                            self.remarks.push(r);
+                            self.writing = false;
+                            self.text.update(cx, |e, cx| e.set("", cx));
+                            ""
+                        }
+                    },
+                };
+            }
+            Mark::Close => self.writing = false,
+            Mark::Drop(i) => {
+                if self.writing && !self.text.read(cx).value().trim().is_empty() {
+                    self.wrong = "Add this comment first, or press Not now.";
+                } else if i < self.remarks.len() {
+                    // It goes back into the form, so nothing typed is lost.
+                    let r = self.remarks.remove(i);
+                    self.place.update(cx, |e, cx| e.set(&r.spot(), cx));
+                    self.text.update(cx, |e, cx| e.set(&r.text, cx));
+                    self.writing = true;
+                    self.text.read(cx).focus.clone().focus(window, cx);
+                }
+            }
+        }
+    }
+
+    /// What the keys mean while a comment is being written.
+    pub(crate) fn key(&self, e: &KeyDownEvent) -> Option<Mark> {
+        let k = &e.keystroke;
+        match k.key.as_str() {
+            "enter" if self.writing && (k.modifiers.control || k.modifiers.platform) => {
+                Some(Mark::Add)
+            }
+            "escape" if self.writing => Some(Mark::Close),
+            _ => None,
+        }
+    }
+
+    /// Below which line each comment and the form belong. What has no line on
+    /// screen stays at the top.
+    fn anchors(&self, cx: &App) -> (HashMap<(usize, usize, usize), Below>, Below) {
+        let mut at: HashMap<(usize, usize, usize), Below> = HashMap::new();
+        let mut top = Below::default();
+        let find = |r: &wb::Remark| {
+            let last = (r.line + (r.lines - 1)) as usize;
+            let (i, file) = self
+                .files
+                .iter()
+                .enumerate()
+                .find(|(_, f)| f.path == r.path)?;
+            if !self.open(i) {
+                return None;
+            }
+            file.places.iter().enumerate().find_map(|(n, p)| {
+                let same = |l: &Line| l.number == last && (l.side == Side::Removed) == r.removed;
+                Some((i, n, p.lines.iter().position(same)?))
+            })
+        };
+        for (n, r) in self.remarks.iter().enumerate() {
+            match find(r) {
+                Some(key) => at.entry(key).or_default().remarks.push(n),
+                None => top.remarks.push(n),
+            }
+        }
+        if self.writing {
+            let here = wb::Remark::at(self.place.read(cx).value(), "");
+            match here.as_ref().and_then(find) {
+                Some(key) => at.entry(key).or_default().form = true,
+                None => top.form = true,
+            }
+        }
+        (at, top)
+    }
+
+    fn below<T: Reader>(&self, below: &Below, window: &Window, cx: &Context<T>) -> Div {
+        let mut out = col()
+            .w_full()
+            .px_3()
+            .py_2()
+            .gap_2()
+            .font_family(theme::sans());
+        for n in &below.remarks {
+            let r = &self.remarks[*n];
             out = out.child(spoken(
-                div().child(label(&said, 14., INK)),
-                "runs-summary",
-                said.clone(),
+                card()
+                    .px_3()
+                    .py_2()
+                    .child(
+                        row().child(hint(r.place())).child(spacer()).child(
+                            press(cx, ("change-drop", *n), "Change", Mark::Drop(*n))
+                                .aria_label(format!("Change the comment on {}", r.place())),
+                        ),
+                    )
+                    .child(label(&r.text, 14., INK)),
+                ("change-remark", *n),
+                format!("Your comment on {}: {}", r.place(), r.text),
             ));
         }
-        let fit = fits(files);
-        for (i, file) in files.iter().enumerate() {
-            let open = fit[i] != self.turned.contains(&i);
+        if below.form {
+            out = out.child(
+                card()
+                    .p_3()
+                    .gap_2()
+                    .child(views::field(&self.place, window, cx))
+                    .child(views::field(&self.text, window, cx))
+                    .when(!self.wrong.is_empty(), |c| {
+                        c.child(
+                            div()
+                                .id("change-wrong")
+                                .role(Role::Status)
+                                .aria_label(self.wrong)
+                                .child(label(self.wrong, 13., view::WARN)),
+                        )
+                    })
+                    .child(
+                        row()
+                            .child(
+                                mark_on(
+                                    cx,
+                                    control(
+                                        row().id("change-add"),
+                                        "Add comment   Ctrl Enter",
+                                        Look::Primary,
+                                    ),
+                                    Mark::Add,
+                                )
+                                .aria_keyshortcuts("Control+Enter"),
+                            )
+                            .child(press(cx, "change-close", "Not now", Mark::Close)),
+                    ),
+            );
+        }
+        out
+    }
+
+    /// Every file of the change. With `comments`, its lines take them.
+    pub(crate) fn show<T: Reader>(&self, comments: bool, window: &Window, cx: &Context<T>) -> Div {
+        let mut out = col().w_full().gap_3();
+        let (below, top) = if comments {
+            self.anchors(cx)
+        } else {
+            Default::default()
+        };
+        if top.form || !top.remarks.is_empty() {
+            out = out.child(self.below(&top, window, cx));
+        }
+        for (i, file) in self.files.iter().enumerate() {
+            let open = self.open(i);
             let mut block = card().w_full().min_w_0().overflow_hidden().child(spoken(
                 row()
                     .w_full()
@@ -295,19 +588,17 @@ impl Panel {
                     .child(spacer())
                     .child(label(format!("+{}", file.added), 13., GOOD))
                     .child(label(format!("-{}", file.removed), 13., Tone::Bad))
-                    .when(file.len() > 0, |r| {
+                    .when(file.len() > 0 && comments, |r| {
                         r.child(
-                            quiet(
-                                cx,
-                                ("change-file", i),
-                                if open { "Hide" } else { "Show" },
-                                Tap::File(i),
-                            )
-                            .aria_label(format!(
-                                "{} {}",
-                                if open { "Hide" } else { "Show" },
-                                file.path
-                            )),
+                            press(cx, ("change-comment", i), "Comment", Mark::Comment(i))
+                                .aria_label(format!("Comment on lines of {}", file.path)),
+                        )
+                    })
+                    .when(file.len() > 0, |r| {
+                        let word = if open { "Hide" } else { "Show" };
+                        r.child(
+                            press(cx, ("change-file", i), word, Mark::File(i))
+                                .aria_label(format!("{word} {}", file.path)),
                         )
                     }),
                 ("change-name", i),
@@ -332,8 +623,24 @@ impl Panel {
                         )));
                     }
                     let mut part = col().w_full();
-                    for line in place.lines.iter().take(left) {
-                        part = part.child(shown(line));
+                    for (l, line) in place.lines.iter().take(left).enumerate() {
+                        let shown = shown(line);
+                        part = if comments {
+                            let id = gpui::SharedString::from(format!("change-{i}-{n}-{l}"));
+                            part.child(shown.id(id).cursor_pointer().on_click(cx.listener(
+                                move |this, e: &gpui::ClickEvent, window, cx| {
+                                    let more = e.modifiers().shift;
+                                    this.review().mark(Mark::Line(i, n, l, more), window, cx);
+                                    this.remarked();
+                                    cx.notify();
+                                },
+                            )))
+                        } else {
+                            part.child(shown)
+                        };
+                        if let Some(below) = below.get(&(i, n, l)) {
+                            part = part.child(self.below(below, window, cx));
+                        }
                     }
                     left = left.saturating_sub(place.lines.len());
                     text = text.child(spoken(
@@ -353,6 +660,105 @@ impl Panel {
             out = out.child(block);
         }
         out
+    }
+
+    /// How much changed, in one sentence.
+    pub(crate) fn about(&self) -> String {
+        let (added, removed) = self
+            .files
+            .iter()
+            .fold((0, 0), |(a, r), f| (a + f.added, r + f.removed));
+        format!(
+            "{} {}, {} added and {} removed.",
+            self.files.len(),
+            if self.files.len() == 1 {
+                "file"
+            } else {
+                "files"
+            },
+            lines(added),
+            lines(removed)
+        )
+    }
+}
+
+/// Do one thing to the change a page shows.
+pub(crate) fn mark<T: Reader>(this: &mut T, mark: Mark, window: &mut Window, cx: &mut Context<T>) {
+    this.review().mark(mark, window, cx);
+    this.remarked();
+    cx.notify();
+}
+
+fn mark_on<T: Reader>(cx: &Context<T>, button: Stateful<Div>, what: Mark) -> Stateful<Div> {
+    button.on_click(cx.listener(move |this, _, window, cx| mark(this, what, window, cx)))
+}
+
+fn press<T: Reader>(
+    cx: &Context<T>,
+    id: impl Into<gpui::ElementId>,
+    text: &str,
+    what: Mark,
+) -> Stateful<Div> {
+    mark_on(cx, control(row().id(id), text, Look::Quiet), what)
+}
+
+impl Reader for Panel {
+    fn review(&mut self) -> &mut Review {
+        &mut self.review
+    }
+    /// A comment is a request for changes, so that card opens with it.
+    fn remarked(&mut self) {
+        if !self.review.remarks.is_empty() && !self.revising {
+            self.revising = true;
+            self.delivering = false;
+            self.removing = false;
+            self.leaving.clear();
+        }
+    }
+}
+
+impl Panel {
+    /// The change, who made it and what the reviewer said, by file.
+    pub(super) fn change(
+        &self,
+        bundle: &wb::Bundle,
+        comments: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
+        if bundle.patch.is_empty() {
+            let said = "No change stands in the private copy.";
+            return col()
+                .gap_1()
+                .child(heading("The change", 17.))
+                .child(spoken(col().child(hint(said)), "runs-patch", said.into()));
+        }
+        let mut about = self.review.about();
+        if comments {
+            about.push_str(" Press a line to comment on it, and Shift for more lines.");
+        }
+        let mut out = col().gap_3().child(spoken(
+            col()
+                .gap_1()
+                .child(heading("The change", 17.))
+                .child(hint(&about)),
+            "runs-patch",
+            format!("The change. {about}"),
+        ));
+        let stood = bundle
+            .attempts
+            .iter()
+            .rev()
+            .find(|a| a.standing == wb::Standing::Verified);
+        if let Some(a) = stood.filter(|a| !a.summary.is_empty()) {
+            let said = format!("{}: {}", a.by, a.summary);
+            out = out.child(spoken(
+                div().child(label(&said, 14., INK)),
+                "runs-summary",
+                said.clone(),
+            ));
+        }
+        out.child(self.review.show(comments, window, cx))
     }
 }
 

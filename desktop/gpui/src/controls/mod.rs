@@ -304,6 +304,7 @@ impl Panel {
             | Reply::KeepRequested
             | Reply::RepeatRequested
             | Reply::WorkRequested
+            | Reply::TalkRequested
             | Reply::NoRun => {
                 self.saving = false;
                 self.reset(cx);
@@ -334,6 +335,9 @@ impl Panel {
                     }
                     Reply::WorkRequested => {
                         "New work requested. Ask for the run status to see how far it gets."
+                    }
+                    Reply::TalkRequested => {
+                        "Requested. Ask for the agent status to see how far it gets."
                     }
                     Reply::RepeatRequested => {
                         "Repeated work requested. Ask for the run status to see how far it gets."

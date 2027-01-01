@@ -98,7 +98,7 @@ fn latest(ctx: &Ctx) -> Res<RunView> {
 
 // ---- Who is asked.
 
-fn advisor(text: &str) -> Res<Advisor> {
+pub fn advisor(text: &str) -> Res<Advisor> {
     let (client, model) = text.split_once(':').unwrap_or((text, ""));
     if client == "auto" {
         return if model.is_empty() && !text.contains(':') {
@@ -721,6 +721,7 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
                 advisor: team.answers,
                 reviewer: team.reviews,
                 revises: None,
+                remarks: vec![],
             },
         );
     }
@@ -799,8 +800,15 @@ pub fn improve(ctx: &Ctx) -> Res<u8> {
 
 /// Ask for changes to a finished result.
 pub fn revise(ctx: &Ctx) -> Res<u8> {
-    let note = goal(ctx)?;
-    if !wb::valid_goal(&note) {
+    let remarks = (ctx.line.all("on").iter())
+        .map(|r| crate::chat::remark(r))
+        .collect::<Res<Vec<_>>>()?;
+    let note = if ctx.line.words.is_empty() && !remarks.is_empty() {
+        String::new()
+    } else {
+        goal(ctx)?
+    };
+    if !wb::valid_goal(&note) && (remarks.is_empty() || !note.is_empty()) {
         return Err(Fail::usage(
             "Say what should be different, such as: formation revise \"Name the function in the error\"",
         ));
@@ -816,10 +824,10 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
             "Only a verified change can be changed further. Start a new run.",
         ));
     }
-    change(ctx, run, note)
+    change(ctx, run, note, remarks)
 }
 
-fn change(ctx: &Ctx, run: RunView, note: String) -> Res<u8> {
+fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Res<u8> {
     let term = &ctx.term;
     let line = &ctx.line;
     // What the owner set for the earlier run holds unless said otherwise.
@@ -853,6 +861,7 @@ fn change(ctx: &Ctx, run: RunView, note: String) -> Res<u8> {
                 advisor: team.answers,
                 reviewer: team.reviews,
                 revises: Some(run.id),
+                remarks,
             },
         );
     }
@@ -865,7 +874,12 @@ fn change(ctx: &Ctx, run: RunView, note: String) -> Res<u8> {
             short(&run.id),
             brief(&run.goal, 100)
         ));
-        term.line(&format!("  {}", brief(&note, 200)));
+        if !note.is_empty() {
+            term.line(&format!("  {}", brief(&note, 200)));
+        }
+        for r in &remarks {
+            term.mark("›", &format!("{}: {}", r.place(), r.text));
+        }
         term.confirm(&format!(
             "Formation starts from that result in a private copy and tests both. The earlier run stays as it is. {} Start?",
             team.says(policy.consults, &policy)?
@@ -878,6 +892,7 @@ fn change(ctx: &Ctx, run: RunView, note: String) -> Res<u8> {
             first: vec![Action::Revise {
                 run: run.id,
                 note,
+                remarks,
                 policy: Some(Box::new(policy)),
                 script: script.map(Box::new),
             }],
@@ -2287,7 +2302,7 @@ fn stands(ctx: &Ctx, run: RunView, revise: bool) -> Res<u8> {
     term.line("");
     term.heading("This is what the model gets");
     term.line(&note);
-    change(ctx, run, note)
+    change(ctx, run, note, vec![])
 }
 
 /// Do one thing to a run and show how it stands.

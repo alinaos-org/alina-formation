@@ -6,6 +6,28 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Edit live with an agent · 2027-01-01
+
+Branch `claude/project-thread-irxz7r`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Talk with Claude Code or Codex while it edits a private copy.** Messages reach it between two steps, and the change is shown as it grows. Any message can be gone back to with its files. The result goes on a branch after the owner's checks and a second key. [How to use it](docs/55-edit-live.md), [ADR 109](docs/adr/109-edit-live.md)
+* **Comments on lines** go along with the next message, each with the lines it is about. They also work on a finished run, in the window and with `formation revise --on`.
+* **It works** in the window, with `formation chat`, as JSON and by voice or glasses. A conversation begins in the window or a terminal.
+* **The agent has only Formation's eight tools.** It is ended if it reports or uses any other.
+* **The run ledger is now version 15,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop | Passed, clean |
+| All 140 checks of the worker, desktop, accessibility, package and runner groups, on the package built from `5a495ae`, with the new `check_talk` and `check_talk_ui` | 137 passed beside each other. `talk`, `session` and `accessibility` passed when run alone |
+| Why those three failed | `session` was started in a way that ignores Ctrl C. The screen reader in `accessibility` did not start once, for a reason that is not known. `talk` showed a real fault: of two conversations changed in the same second, either could count as the newest. That is fixed |
+| After that fix: `talk` three times, `talk_ui`, `controls`, `controls_runs`, `cycle`, `runner`, `support`, and the worker's unit tests and Clippy | Passed, clean |
+| The `replay` group | Not run |
+
+**Not done.** No real Claude Code or Codex has held a conversation yet. The [live trial](scripts/live_talk.py) is ready and needs the owner's yes, because it uses the sign-in in his own Formation folder. No physical glasses were used. API accounts, Gemini, Grok Build, added agents and local models cannot hold a conversation, and the phone page does not show one. Next: the live trial with both clients.
+
 ## Other agents, and control from other apps · 2027-01-01
 
 Branch `claude/project-thread-699jc8`. ALINA did this work through Claude Code on the owner's Claude subscription.

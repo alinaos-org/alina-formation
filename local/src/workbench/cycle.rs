@@ -461,7 +461,7 @@ pub(super) fn halting(space: &str) -> bool {
     halt_file(space).is_ok_and(|p| p.symlink_metadata().is_ok())
 }
 
-fn touch(path: &Path) -> std::io::Result<()> {
+pub(super) fn touch(path: &Path) -> std::io::Result<()> {
     File::options()
         .write(true)
         .create(true)
@@ -3580,6 +3580,25 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         patch_sha256: kept.as_ref().map(|k| k.sha256.clone()).unwrap_or_default(),
         patch: kept.map(|k| k.patch).unwrap_or_default(),
     })
+}
+
+/// The owner's note with what they said about lines of this run's result.
+pub(super) fn remarked(
+    db: &Connection,
+    id: &str,
+    note: String,
+    remarks: &[Remark],
+) -> Result<String> {
+    if remarks.is_empty() {
+        return Ok(note);
+    }
+    let run = load(db, id)?;
+    let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
+    let note = with_remarks(&note, &quote(&kept.patch, remarks)?);
+    if !valid_goal(&note) {
+        return Err("Your note and comments are too long together. Keep them under 4000 characters with the lines they are about, or send some of them later.".into());
+    }
+    Ok(note)
 }
 
 pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<()> {
