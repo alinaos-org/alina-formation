@@ -70,6 +70,11 @@ const CLIENTS: Words = Words::These(&[
     "grok",
     "anthropic-api",
     "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
     "ollama",
 ]);
 const REVIEWERS: Words = Words::These(&[
@@ -81,6 +86,11 @@ const REVIEWERS: Words = Words::These(&[
     "grok",
     "anthropic-api",
     "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
     "ollama",
 ]);
 const ROUTES: Words = Words::These(&[
@@ -90,6 +100,11 @@ const ROUTES: Words = Words::These(&[
     "grok",
     "anthropic-api",
     "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
     "ollama",
 ]);
 const SHELLS: &[&str] = &["bash", "zsh", "fish"];
@@ -224,11 +239,19 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "account",
-        args: "[anthropic|openai]",
-        words: Words::These(&["anthropic", "openai"]),
+        args: "[PROVIDER]",
+        words: Words::These(&[
+            "anthropic",
+            "openai",
+            "xai",
+            "google",
+            "orcarouter",
+            "abliteration",
+            "explabs",
+        ]),
         most: 1,
         summary: "Show API accounts, or turn one on or off",
-        detail: "An API account costs money for each request. Formation holds each request against your monthly ceiling before it sends it. The key stays in your own private file, and this command never reads it.",
+        detail: "PROVIDER is anthropic, openai, xai, google, orcarouter, abliteration or explabs. An API account costs money for each request. Formation holds each request against your monthly ceiling before it sends it. The key stays in your own private file, and this command never reads it.",
         options: &[&[
             value(
                 "key",

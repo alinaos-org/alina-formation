@@ -83,7 +83,7 @@ fn route(advisor: &Advisor) -> Result<Route<'_>> {
         if model.is_empty() {
             return Err("Name the model for an API account.".into());
         }
-        meter::price(provider, model)?;
+        meter::known(provider, model)?;
         return Ok(Route::Metered(provider, model));
     }
     if advisor.client == Client::Ollama {

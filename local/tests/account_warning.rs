@@ -110,7 +110,13 @@ fn usual(account: &Value) -> String {
     let text = |key: &str| account[key].as_str().unwrap_or_default().to_owned();
     let name = match text("provider").as_str() {
         "anthropic" => ANTHROPIC,
-        _ => OPENAI,
+        "openai" => OPENAI,
+        "xai" => "xAI API",
+        "google" => "Google API",
+        "orcarouter" => "OrcaRouter",
+        "abliteration" => "Abliteration.ai",
+        "explabs" => "Experiential Labs",
+        other => panic!("{other} has no name here"),
     };
     if account["enabled"] != true {
         return format!("{name} is off.");

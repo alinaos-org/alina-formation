@@ -25,7 +25,7 @@ GROUPS = {
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
     # Needs the user's systemd service manager to enforce limits on checks.
-    "runner": "runner cycle remote consult own api choose grok packages tidy queue week parts revise refresh shift cli cli_remote runs_ui parts_ui shift_ui start_ui choose_ui machines_ui controls_runs",
+    "runner": "runner cycle remote consult own api choose grok providers packages tidy queue week parts revise refresh shift cli cli_remote runs_ui parts_ui shift_ui start_ui choose_ui machines_ui controls_runs",
     "replay": "evaluation",
 }
 # A part of another check that needs a different environment from the rest.

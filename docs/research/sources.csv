@@ -672,4 +672,8 @@ https://zed.dev/,2026-12-27,docs/adr/089-a-designed-window.md
 https://cursor.com/,2026-12-27,docs/adr/089-a-designed-window.md
 https://github.com/rsms/inter,2026-12-27,docs/40-native-notices.md
 https://github.com/JetBrains/JetBrainsMono,2026-12-27,docs/40-native-notices.md
-https://docs.grok.com/docs/models,2026-12-31,docs/adr/103-grok-build-and-preferred-models.md
+https://docs.grok.com/docs/models,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://ai.google.dev/gemini-api/docs/openai,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.orcarouter.ai/operations/per-request-cost,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.abliteration.ai/capabilities/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.experientiallabs.ai/docs/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md

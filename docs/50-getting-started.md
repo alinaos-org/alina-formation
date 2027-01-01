@@ -25,7 +25,7 @@ Formation does not include a model. It asks one you already have, and only after
 | Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](reference.md#set-subscription-limits) |
 | Codex | Run `formation-codex login` and sign in | The same |
 | Grok Build | Run `formation-grok connect` and sign in. One plan offers models of several makers | Your plan's included use. Formation stops before [pay-as-you-go could begin](49-development-workbench.md#use-grok-build) |
-| Anthropic or OpenAI API | Open **API accounts** on the **Runs** page, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
+| An API of Anthropic, OpenAI, xAI or Google, or a router | Open **API accounts** on the **Runs** page, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
 | Ollama, on this computer | Start it with `OLLAMA_NO_CLOUD=1` and a model in it. [Use a model on this computer](49-development-workbench.md#use-a-model-on-this-computer) | Nothing, and no project text leaves the computer. Small models fail more often |
 
 One route is enough. Two different models are better, because the reviewer must not be the model that wrote the change.

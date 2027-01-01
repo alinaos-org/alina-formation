@@ -602,7 +602,18 @@ Read this with care. A few small projects cannot give a rate, the models may kno
 
 ## Use an API account
 
-An API account is billed for each request and is separate from any subscription. Both providers are off until you turn one on. [ADR 078](adr/078-metered-api.md) records the rules.
+An API account is billed for each request and is separate from any subscription. All are off until you turn one on. [ADR 078](adr/078-metered-api.md) and [ADR 103](adr/103-models-from-any-provider.md) record the rules.
+
+| Account | `formation account` | In `--answers` and `--among` | To know |
+|---|---|---|---|
+| Anthropic, OpenAI | `anthropic`, `openai` | `anthropic-api`, `openai-api` | |
+| xAI | `xai` | `xai-api` | During the beta of Grok 5 only selected teams have it in the API |
+| Google | `google` | `google-api` | With a key that has no billing, Google may use your text to improve its products |
+| OrcaRouter | `orcarouter` | `orcarouter` | Passes your text on to the maker of the model. Names look like `grok/grok-4.7` |
+| Abliteration.ai | `abliteration` | `abliteration` | Its models are changed so that they refuse less |
+| Experiential Labs | `explabs` | `explabs` | Passes your text on. Turn off training on your data in its own settings |
+
+The last five have not been tried with a real account yet.
 
 1. Put the key in a file that only you can read, by itself on one line. Formation asks for the path and never for the key. If the key is already one entry of a private settings file, give `/full/path#NAME` instead of making a copy.
 2. Press Ctrl B on the runs page. Choose the provider, enter the path and set a monthly ceiling.
@@ -685,7 +696,7 @@ If a client refuses before anything was sent, for example because it is signed o
 
 ## Use Grok Build
 
-A Grok plan reaches models of several makers through one client. Install Grok Build, then run `formation-grok connect` and sign in. Formation keeps this sign-in apart from your usual one. [ADR 103](adr/103-grok-build-and-preferred-models.md) records the rules.
+A Grok plan reaches models of several makers through one client. Install Grok Build, then run `formation-grok connect` and sign in. Formation keeps this sign-in apart from your usual one. [ADR 103](adr/103-models-from-any-provider.md) records the rules.
 
 * Name a model with `--answers grok:grok-4.7`, or leave it to `auto`.
 * **Formation stops before pay-as-you-go could begin.** It reads your plan before every question. From 90 percent on it sends nothing while pay-as-you-go is on. With it off, the whole plan can be used. `formation-grok usage` shows both.

@@ -24,15 +24,7 @@ const RULES: usize = 8 * 1024;
 /// Reading this much is harder than the request itself.
 const LARGE: usize = 150 * 1024;
 
-pub(super) const CLIENTS: [Client; 7] = [
-    Client::Claude,
-    Client::Codex,
-    Client::Gemini,
-    Client::Grok,
-    Client::AnthropicApi,
-    Client::OpenaiApi,
-    Client::Ollama,
-];
+pub(super) const CLIENTS: [Client; 12] = Client::ROUTES;
 
 /// How much a model is trusted with before this project has results of its
 /// own. A starting assumption from its maker's own line-up, not a measurement.
@@ -50,6 +42,15 @@ fn level(client: Client, model: &str) -> Option<Level> {
     if client == Client::Ollama {
         return Some(Level::Small);
     }
+    // Its models have names of their own, and the list is short.
+    if client == Client::Abliteration {
+        return Some(if model.starts_with("arlen-") {
+            Level::Large
+        } else {
+            Level::Middle
+        });
+    }
+    let model = &plain_model(model);
     let family = |names: &[&str]| names.iter().any(|n| model.contains(n));
     if !["claude-", "gpt-", "gemini-", "grok-"]
         .iter()
@@ -66,7 +67,7 @@ fn level(client: Client, model: &str) -> Option<Level> {
         "-hydrogen-high",
         "-hydrogen-xhigh",
         "-neon",
-        "grok-4.",
+        "grok-4-",
     ]) {
         Some(Level::Large)
     } else if family(&["-fable", "-astra", "-carbon", "grok-5"]) {
@@ -309,9 +310,7 @@ fn origin(client: Client) -> Option<Origin> {
         Client::Codex => Some(Origin::Codex),
         Client::Claude => Some(Origin::ClaudeCode),
         Client::Gemini => Some(Origin::Gemini),
-        Client::Grok | Client::AnthropicApi | Client::OpenaiApi | Client::Ollama | Client::Auto => {
-            None
-        }
+        _ => None,
     }
 }
 
@@ -396,7 +395,8 @@ fn read(db: &Connection, client: Client, accounts: &[Account]) -> Result<()> {
                 };
                 !m.is_empty() && consult::check(&named).is_ok()
             })
-            .take(64)
+            // A router lists the models of every maker.
+            .take(512)
             .collect();
         if kept.is_empty() {
             return Err("It listed no model Formation can ask for.".into());
@@ -544,20 +544,26 @@ impl Chooser {
                 let Some(level) = known(o.client, model).filter(|_| !self.out(&advisor)) else {
                     continue;
                 };
+                let mut likely = meter::likely(model, need.bytes);
                 let most = match o.client.metered() {
                     None => None,
                     // One that does not fit under a ceiling is no candidate.
-                    Some(provider) => match meter::price(provider, model)
-                        .and_then(|price| meter::fits(project, price, need.bytes))
-                    {
-                        Ok(most) => Some(most),
-                        Err(_) => continue,
-                    },
+                    Some(provider) => {
+                        let fits = meter::price(provider, model).and_then(|price| {
+                            let most = meter::fits(project, &price, need.bytes)?;
+                            Ok((price.likely(need.bytes), most))
+                        });
+                        let Ok((listed, most)) = fits else {
+                            continue;
+                        };
+                        likely = listed.or(likely);
+                        Some(most)
+                    }
                 };
                 let label = advisor.label();
                 all.push(Candidate {
                     level,
-                    likely: meter::likely(model, need.bytes),
+                    likely,
                     most,
                     used: o.used,
                     score: self.scores.iter().find(|s| s.by == label).cloned(),
@@ -843,10 +849,22 @@ mod tests {
             authors: vec!["Claude Code claude-opus-5-6".into()],
             ..need("review")
         };
-        assert_eq!(pick(&review, all).0, "gpt-6.2-sol");
+        // Both others would do, and this one costs less.
+        assert_eq!(pick(&review, all).0, "grok-4.7");
         assert_eq!(level(Client::Grok, "gpt-6.3-astra"), Some(Level::Largest));
         assert_eq!(level(Client::Grok, "gemini-3.8-flash"), Some(Level::Small));
         assert_eq!(level(Client::Grok, "composer-2.5"), None);
+        // A router writes the same model in its own way.
+        let orca = "anthropic/claude-opus-5.6";
+        assert_eq!(level(Client::Orcarouter, orca), Some(Level::Large));
+        assert_eq!(level(Client::Orcarouter, "qwen/qwen4-max"), None);
+        let routed = Advisor {
+            client: Client::Orcarouter,
+            model: orca.into(),
+        };
+        assert!(routed.valid() && !routed.independent("Claude Code claude-opus-5-6"));
+        assert!(routed.independent("OrcaRouter grok/grok-4.7"));
+        assert_eq!(Advisor::parse(&routed.label()), Some(routed));
     }
 
     fn scored(mut c: Candidate, first: u32, runs: u32) -> Candidate {

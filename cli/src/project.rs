@@ -300,6 +300,9 @@ pub fn connect(ctx: &Ctx) -> Res<u8> {
     Ok(0)
 }
 
+const PROVIDERS: &str =
+    "Name the account: anthropic, openai, xai, google, orcarouter, abliteration or explabs.";
+
 pub fn account(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let (say, all, priced) = accounts()?;
@@ -308,7 +311,7 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
         wb::Provider::ALL
             .into_iter()
             .find(|p| p.code() == name)
-            .ok_or(Fail::usage("Name anthropic or openai."))
+            .ok_or(Fail::usage(PROVIDERS))
     });
     let provider = provider.transpose()?;
     if !changes {
@@ -331,7 +334,7 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
         term.line(&format!("Prices were read on {priced}."));
         return Ok(0);
     }
-    let provider = provider.ok_or(Fail::usage("Name the account: anthropic or openai."))?;
+    let provider = provider.ok_or(Fail::usage(PROVIDERS))?;
     let now = all.iter().find(|a| a.provider == provider);
     let now = now.ok_or(Fail::new(UNEXPECTED))?;
     let enabled = !ctx.line.has("off");
@@ -345,8 +348,10 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
             return Err(Fail::usage("Give the key file with --key FILE."));
         }
         term.confirm(&format!(
-            "Turn on {}? Requests you send to it cost money, up to ${monthly} in a calendar month.",
-            provider.name()
+            "Turn on {}? Requests you send to it cost money, up to ${monthly} in a calendar month.{}{}",
+            provider.name(),
+            if provider.about().is_empty() { "" } else { " " },
+            provider.about()
         ))?;
     }
     let (say, view) = worker::ask(Action::SaveAccount {
@@ -363,6 +368,18 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
     }
     term.view(&say, view);
     Ok(0)
+}
+
+fn models(a: &wb::Account) -> String {
+    const SOME: usize = 12;
+    if a.models.is_empty() {
+        return "read when the account is first used".into();
+    }
+    let mut say = a.models[..a.models.len().min(SOME)].join(", ");
+    if a.models.len() > SOME {
+        say.push_str(&format!(" and {} more", a.models.len() - SOME));
+    }
+    say
 }
 
 fn standing(term: &Term, a: &wb::Account) {
@@ -386,7 +403,7 @@ fn standing(term: &Term, a: &wb::Account) {
             a.monthly,
             count(a.requests.max(0) as usize, "request", "requests"),
             a.held,
-            a.models.join(", ")
+            models(a)
         ),
     );
 }

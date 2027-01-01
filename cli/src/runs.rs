@@ -111,20 +111,16 @@ fn advisor(text: &str) -> Res<Advisor> {
             ))
         };
     }
-    let client = match client {
-        "claude" => Client::Claude,
-        "codex" => Client::Codex,
-        "gemini" => Client::Gemini,
-        "grok" => Client::Grok,
-        "anthropic-api" => Client::AnthropicApi,
-        "openai-api" => Client::OpenaiApi,
-        "ollama" => Client::Ollama,
-        _ => {
-            return Err(Fail::usage(format!(
-                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, grok, anthropic-api, openai-api or ollama, with a model after a colon if you like."
-            )));
-        }
-    };
+    let client = Client::ROUTES
+        .into_iter()
+        .find(|c| c.word() == client)
+        .ok_or_else(|| {
+            let all: Vec<&str> = Client::ROUTES.iter().map(|c| c.word()).collect();
+            Fail::usage(format!(
+                "Nobody is called {client:?}. Use auto, or one of these with a model after a colon if you like: {}.",
+                all.join(", ")
+            ))
+        })?;
     let found = Advisor {
         client,
         model: model.into(),
@@ -147,14 +143,13 @@ fn choosing(line: &crate::spec::Line, base: &wb::Choosing) -> Res<wb::Choosing> 
         choosing.among = line
             .all("among")
             .iter()
-            .map(|name| match advisor(name) {
-                // The name alone, without a model.
-                Ok(a) if a.client != Client::Auto && a.model.is_empty() => Ok(a.client),
-                Err(_) if name == "anthropic-api" => Ok(Client::AnthropicApi),
-                Err(_) if name == "openai-api" => Ok(Client::OpenaiApi),
-                _ => Err(Fail::usage(
-                    "Name one client or account with each --among, without a model.",
-                )),
+            .map(|name| {
+                Client::ROUTES
+                    .into_iter()
+                    .find(|c| c.word() == name)
+                    .ok_or(Fail::usage(
+                        "Name one client or account with each --among, without a model.",
+                    ))
             })
             .collect::<Res<_>>()?;
     }

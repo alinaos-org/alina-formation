@@ -4,15 +4,7 @@
 use super::{view::*, *};
 
 /// Subscription clients first. An API account costs money for each request.
-const ROUTES: [wb::Client; 7] = [
-    wb::Client::Claude,
-    wb::Client::Codex,
-    wb::Client::Gemini,
-    wb::Client::Grok,
-    wb::Client::AnthropicApi,
-    wb::Client::OpenaiApi,
-    wb::Client::Ollama,
-];
+const ROUTES: [wb::Client; 12] = wb::Client::ROUTES;
 
 #[derive(Default)]
 pub(super) struct Choosing {

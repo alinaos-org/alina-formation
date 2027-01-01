@@ -71,7 +71,7 @@ pub(super) fn connected(root: &Path, client: Client) -> bool {
         Client::Codex => on_path("codex") && root.join("codex/auth.json").is_file(),
         Client::Gemini => on_path("agy") && root.join("antigravity/.gemini").is_dir(),
         Client::Grok => on_path("grok") && root.join("grok/config/auth.json").is_file(),
-        Client::AnthropicApi | Client::OpenaiApi | Client::Ollama | Client::Auto => false,
+        _ => false,
     }
 }
 
