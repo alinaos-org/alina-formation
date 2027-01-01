@@ -37,7 +37,9 @@ def install(env, prompt):
     cli.write_text(CLAUDE)
     cli.chmod(0o700)
     helper = local.ROOT / "scripts/claude_profile.sh"
-    subprocess.run([helper, "setup", cli], env=env, check=True)
+    found = root / "claude-on-path"
+    found.symlink_to(cli)
+    subprocess.run([helper, "setup", found], env=env, check=True)
     home = root / "formation/claude"
     (home / "method").write_text("claude.ai")
     work = str(home / "work")
@@ -144,6 +146,21 @@ def exercise(root, server):
     assert not (home / "interaction").exists()
     (home / "method").write_text("claude.ai")
     assert call("check_claude") == {"event": "claude_status"}
+    # An update puts a new version under the same name and removes the old one.
+    found, old, new = (Path(env["XDG_DATA_HOME"]) / n for n in ("claude-on-path", "native-fixture", "native-next"))
+    old.rename(new)
+    assert "moved" in call("check_claude", ok=False)["message"]
+    found.unlink()
+    found.symlink_to(new)
+    assert call("check_claude") == {"event": "claude_status"}
+    # A wrapper that brings its own sign-in is refused, and the old link stays.
+    (home / "method").write_text("oauth_token")
+    other = found.with_name("claude-wrapper")
+    other.symlink_to(new)
+    said = subprocess.run([helper, "connect", other], env=env, capture_output=True, text=True, check=False)
+    assert said.returncode == 1 and "signs in by itself" in said.stderr, said
+    assert (home / "claude").readlink() == found
+    (home / "method").write_text("claude.ai")
     subprocess.run([helper, "open"], env=env, capture_output=True, check=True)
     assert (home / "interaction").exists()
     compare("../not-a-session")

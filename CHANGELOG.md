@@ -11,6 +11,10 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.
 * **One unreadable file no longer refuses a model's whole reply.** Formation leaves that file out and says so in the journal.
 * **Names what CMake and Python did not find.**
+* **Downloads missing packages when you agree.** For Node.js, Rust, Go and Python projects with a lock file, Formation offers to fetch what the checks need, with `formation checks --download` or a button. It says how many and from where. Nothing in a package runs during the download, and your repository stays as it is.
+* **Vitest projects run.** Its settings files load in the sandbox, `/bin/bash` is there, and the folder whose packages are installed is suggested first.
+* **Claude Code stays connected after an update.** A connection made with Nix could stop working when the old version was cleaned up. `formation-claude setup` now keeps it, and refuses a `claude` command that signs in by itself.
+* **Models know where each check runs,** so they no longer choose faults that no check can reach.
 
 ## 0.1.1 · 2026-12-31
 

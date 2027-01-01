@@ -21,7 +21,17 @@ if [[ ${1:-} == connect && $# -le 2 ]]; then
   # this after an update keeps the sign-in.
   found=${2:-$(command -v claude || true)}
   [[ $found == /* && -f $found && -x $found ]] || { echo "Claude Code was not found. Install it from https://claude.com/claude-code, or give its full path: $me connect /path/to/claude" >&2; exit 1; }
+  before=$(readlink -- "$cli" || true)
   "$0" setup "$found"
+  # A command of the same name can be a wrapper that brings its own sign-in.
+  # Formation uses only the sign-in kept in this profile, and would refuse it.
+  method=$(env -i HOME="$profile" CLAUDE_CONFIG_DIR="$profile/config" PATH="$PATH" "$cli" auth status --json 2>/dev/null |
+    python3 -I -c 'import json,sys; s=json.load(sys.stdin); print(s.get("authMethod") if s.get("loggedIn") else "none")' 2>/dev/null || true)
+  if [[ $method != claude.ai && $method != none && -n $method ]]; then
+    if [[ -n $before ]]; then ln -sfnT -- "$before" "$cli"; else rm -f -- "$cli"; fi
+    echo "$found signs in by itself, so Formation cannot use it. Give the full path of Claude Code's own program: $me connect /path/to/claude" >&2
+    exit 1
+  fi
   if [[ -f "$profile/config/.credentials.json" ]] && "$0" status; then
     echo 'Claude Code is connected to Formation.'
     exit 0
@@ -32,7 +42,17 @@ fi
 if [[ ${1:-} == setup && $# == 2 ]]; then
   [[ $2 == /* && -f $2 && -x $2 ]] || { echo 'Supply an absolute Claude Code executable path.' >&2; exit 2; }
   [[ ! -e $cli || -L $cli ]] || { echo "Refusing to replace a regular file." >&2; exit 1; }
-  ln -sfnT -- "$(realpath -- "$2")" "$cli"
+  # Keep the name it was found under. An update moves what that name leads to,
+  # and may remove the old version.
+  at=$(realpath --no-symlinks -- "$2")
+  ln -sfnT -- "$at" "$cli"
+  # A path inside the Nix store belongs to one version. Hold on to it, or a
+  # clean-up of the store would take the client away.
+  rm -f -- "$profile/held"
+  if [[ $at == /nix/store/*/* ]] && command -v nix-store >/dev/null; then
+    held=${at#/nix/store/}
+    nix-store --realise "/nix/store/${held%%/*}" --add-root "$profile/held" >/dev/null 2>&1 || true
+  fi
   exit 0
 fi
 [[ $# == 1 ]] || { echo "Usage: $me connect [/path/to/claude] | setup /path/to/claude | login | status | open" >&2; exit 2; }
