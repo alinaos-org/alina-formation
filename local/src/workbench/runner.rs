@@ -145,6 +145,7 @@ pub(super) fn grant(db: &Connection, project: i64) -> Result<Option<(String, Vec
                 .map(|c| Granted {
                     name: c.name,
                     argv: c.argv,
+                    folder: c.folder,
                     now: None,
                     output: String::new(),
                     must: false,
@@ -572,7 +573,7 @@ pub(super) fn wipe(path: &Path) -> io::Result<()> {
 /// length even when the filesystem compresses it or has not yet allocated it,
 /// so the ceiling means the same on every filesystem. `None` when a folder
 /// cannot be listed, which a check could use to hide what it wrote.
-fn usage(root: &Path, enough: u64) -> Option<u64> {
+pub(super) fn usage(root: &Path, enough: u64) -> Option<u64> {
     let mut total = 0u64;
     let mut stack = vec![root.to_owned()];
     while let Some(dir) = stack.pop() {

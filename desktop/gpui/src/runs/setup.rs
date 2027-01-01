@@ -149,8 +149,12 @@ pub(super) struct Grant {
     notes: Vec<String>,
     /// Copying outside packages from this computer could add more checks.
     more: bool,
+    /// Packages that could be downloaded for more checks.
+    fetch: Vec<wb::Fetch>,
     /// That copy is being made.
     copying: bool,
+    /// The download is running.
+    fetching: bool,
     /// The granted tests are being tried, to see which already fail.
     trying: bool,
     /// The first suggestion has arrived. Until then nothing else is tried,
@@ -214,6 +218,15 @@ impl Setup {
     }
 }
 
+/// The downloads on offer, in words.
+fn told(fetch: &[wb::Fetch]) -> String {
+    fetch
+        .iter()
+        .map(wb::Fetch::label)
+        .collect::<Vec<_>>()
+        .join(", and ")
+}
+
 /// One check as the owner reads it before granting it.
 fn spelled(check: &wb::Check) -> String {
     let l = &check.limits;
@@ -251,7 +264,9 @@ impl Panel {
             previous: None,
             notes: Vec::new(),
             more: false,
+            fetch: Vec::new(),
             copying: false,
+            fetching: false,
             trying: false,
             offered: false,
             runner: None,
@@ -339,6 +354,7 @@ impl Panel {
                     .filter(|g| g.offered && !g.copying && !g.sent)
                 {
                     grant.more = false;
+                    grant.fetch.clear();
                     grant.copying = true;
                     grant.runner = None;
                     grant.notes.clear();
@@ -360,6 +376,7 @@ impl Panel {
             Tap::Packages => {
                 if let Some(grant) = self.setup.grant.as_mut().filter(|g| g.more && !g.sent) {
                     grant.more = false;
+                    grant.fetch.clear();
                     grant.copying = true;
                     grant.runner = None;
                     grant.notes.clear();
@@ -377,12 +394,39 @@ impl Panel {
                     );
                 }
             }
+            Tap::Download if self.driver.is_some() => {
+                self.status = "Formation is still working on the last request.".into();
+            }
+            Tap::Download => {
+                if let Some(grant) = self
+                    .setup
+                    .grant
+                    .as_mut()
+                    .filter(|g| !g.fetch.is_empty() && !g.sent && !g.copying)
+                {
+                    let fetch = std::mem::take(&mut grant.fetch);
+                    grant.more = false;
+                    grant.copying = true;
+                    grant.fetching = true;
+                    grant.runner = None;
+                    grant.notes.clear();
+                    let project = grant.project;
+                    let command = grant.command.clone();
+                    self.status = format!("Downloading {}.", told(&fetch));
+                    self.drive(wb::Action::Fetch {
+                        project,
+                        fetch,
+                        command,
+                    });
+                }
+            }
             Tap::SetAside if self.driver.is_some() => {
                 self.status = "Formation is still working on the last request.".into();
             }
             Tap::SetAside => {
                 if let Some(grant) = self.setup.grant.as_mut().filter(|g| g.untried()) {
                     grant.more = false;
+                    grant.fetch.clear();
                     grant.copying = true;
                     grant.trying = true;
                     grant.runner = None;
@@ -399,6 +443,7 @@ impl Panel {
                         Some(runner) => {
                             grant.notes.clear();
                             grant.more = false;
+                            grant.fetch.clear();
                             grant.runner = Some(Box::new(runner));
                             self.status = "Read that runner file. Review each command, then grant them. Nothing is granted yet.".into();
                         }
@@ -555,6 +600,7 @@ impl Panel {
                 notes,
                 runner,
                 prepare,
+                fetch,
                 ..
             } => {
                 if let Some(grant) = &mut self.setup.grant
@@ -563,6 +609,8 @@ impl Panel {
                 {
                     grant.notes = notes;
                     grant.more = prepare;
+                    grant.fetch = fetch;
+                    grant.fetching = false;
                     grant.copying = false;
                     grant.trying = false;
                     grant.offered = true;
@@ -575,8 +623,22 @@ impl Panel {
         }
     }
 
+    /// Something long is running for the open card, and can be stopped.
     pub(super) fn trying(&self) -> bool {
-        self.driver.is_some() && self.setup.grant.as_ref().is_some_and(|g| g.trying)
+        self.driver.is_some()
+            && self
+                .setup
+                .grant
+                .as_ref()
+                .is_some_and(|g| g.trying || g.fetching)
+    }
+
+    /// Whether the open card offers a download.
+    pub(super) fn downloads(&self) -> bool {
+        self.setup
+            .grant
+            .as_ref()
+            .is_some_and(|g| !g.fetch.is_empty())
     }
 
     /// A refused grant is reviewed again from the start.
@@ -678,7 +740,21 @@ impl Panel {
                 note.clone(),
             ));
         }
-        if grant.more {
+        if !grant.fetch.is_empty() {
+            let what = told(&grant.fetch);
+            body = body.child(
+                row().child(
+                    primary(
+                        cx,
+                        "download",
+                        "Download what it needs   Ctrl Shift K",
+                        Tap::Download,
+                    )
+                    .aria_label(format!("Download {what}. Nothing is granted by this"))
+                    .aria_keyshortcuts("Control+Shift+K"),
+                ),
+            );
+        } else if grant.more {
             body = body.child(
                 row().child(
                     primary(
@@ -693,6 +769,10 @@ impl Panel {
         }
         if self.trying() {
             let now = match &self.checking {
+                Some((what, seconds)) if grant.fetching => {
+                    format!("The {what} has run for {seconds} s.")
+                }
+                None if grant.fetching => "Downloading packages.".into(),
                 Some((check, seconds)) => {
                     format!(
                         "Trying the check {check} on the untouched code. This try has run for {seconds} s."
@@ -711,7 +791,11 @@ impl Panel {
                         button(
                             cx,
                             "stop-trying",
-                            "Stop trying   Ctrl .",
+                            if grant.fetching {
+                                "Stop the download   Ctrl ."
+                            } else {
+                                "Stop trying   Ctrl ."
+                            },
                             Tap::StopTrying,
                             false,
                         )
