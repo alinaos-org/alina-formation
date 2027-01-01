@@ -25,6 +25,32 @@ Live use: four short questions to the real Grok Build client on the owner's plan
 
 **Not done.** No request has gone to any of the five new paid providers, because the owner has not allowed spending there. The Grok route has not been used live inside Formation, because it needs the owner's own sign-in. Grok 5 was not offered to this plan or on the public API on 2026-12-31. Next: after the owner's sign-in, one real run with a Grok model, and then a small paid trial of each provider that the owner allows.
 
+## Packages that a project is missing · 2027-01-01
+
+Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Formation downloads missing packages when the owner agrees,** for Node.js, Rust, Go and Python projects with a lock file. It says how many, from where and which lock file. Each one is checked against that file, nothing in them runs during the download, and the repository is not touched. [How to use it](docs/49-development-workbench.md#download-missing-packages), [ADR 112](docs/adr/112-download-missing-packages.md)
+* **The two projects that needed packages were tried,** after the owner allowed the 171 that their lock files name. For cloakbrowser 559 of 637 tests pass, for crabbox's Node.js part 5,268 of 5,318. Formation offers both with the failing test files left out. [Record](docs/benchmarks/2026-12-31/node-projects.json)
+* **A model found and fixed a real fault in cloakbrowser.** Proxy passwords with accented letters were decoded wrongly. The change was confirmed outside Formation: its 16 new tests fail without it and pass with it. Two other live shifts gave no change: one on crabbox found nothing worth changing, and the first on cloakbrowser chose a fault that no check there could reach. Models are now told where each check runs.
+* **Claude Code stays connected after an update.** A connection made with Nix pointed at a version that a later cleanup removed. `formation-claude setup` now keeps it.
+
+| Live use | Requests | Input tokens | Cached | Output tokens |
+|---|---|---|---|---|
+| Sonnet 5.6, proposes, Claude subscription | 14 | 810,567 | 27,650 | 17,169 |
+| Haiku 5.5, reviews, Claude subscription | 1 | 6,399 | 649 | 1,874 |
+
+API spending: none.
+
+| Check | Result |
+|---|---|
+| The new `check_fetch.py`, with a stand-in for all four registries: with and without a yes, a changed lock file, a wrong checksum, a foreign source, a stop and a second download | Passed |
+| `check_packages.py`, `check_runner.py`, `check_pull.py`, `check_consult.py`, `check_cycle.py`, `check_tidy.py`, `check_shift.py`, `check_parts.py`, `check_workbench.py`, `check_choose.py` and `check_cli.py`, on a development build | Passed. `check_runner` failed once on a busy computer, because its probe locked a folder too early. The probe now does that last |
+| All tests of the worker, 213 of them unit tests, 20 tests of the command, 28 of the phone page, 123 of the window, Clippy on all four | Passed, clean |
+| A real download of cloakbrowser's 120 npm packages, then its tests | 17 seconds, and the same result as with npm's own folder |
+| The finished package and the other check groups | Not run for this work |
+
+**Not done.** Only npm packages were downloaded from a real registry. Rust, Go and Python downloads were tried against a stand-in. Lock files of pnpm, Yarn and Poetry are not read. `check_subscriptions.py` passed its new parts and then stopped, because it needs the finished package, so it has no full pass. While the new check was being written, one request for a made-up package name reached npm's registry. Nothing was downloaded, and the check now refuses to go on without its stand-in.
+
 ## A larger model on one's own computer · 2027-01-01
 
 Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved the download of Qwen2.5-Coder 7B, 4.7 GB. It was deleted afterwards. Nothing in the app changed, only the trial scripts and these pages.

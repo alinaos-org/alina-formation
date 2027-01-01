@@ -66,7 +66,7 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 ## Improve a project
 
 1. Choose **+ Improve a project** and give the folder of a Git repository. **New project** names it after the folder. Commit your work first, because a run starts from the current commit.
-2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and for C and C++ tests that CMake runs from the top, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store, or into Formation's own folder if you have no Nix. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. Fetch missing ones yourself first, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
+2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and for C and C++ tests that CMake runs from the top, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store, or into Formation's own folder if you have no Nix. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. If some are not on this computer, **Download what it needs** (the same keys) offers to [download them](49-development-workbench.md#download-missing-packages) and says how many and from where. Nothing is downloaded before you choose it. You can also fetch them yourself, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
 3. No tests yet? For Python and Node.js that is fine. A run begins by writing the first tests for its goal, and the suggested check runs them from then on.
 4. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
 5. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
@@ -126,7 +126,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Prefer a model for one kind of work | `--prefer survey=grok-5`, with `auto` |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
 | Use [your phone or a browser](52-phone.md) | `formation phone on`, then `formation phone pair` |
-| Read or change checks | `formation checks`, `formation checks --suggest`, or your own with `formation checks --command "make test"` |
+| Read or change checks | `formation checks`, `formation checks --suggest`, with missing packages `formation checks --download`, or your own with `formation checks --command "make test"` |
 
 A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified, 5 when it stopped and 6 while it is still on another computer.
 

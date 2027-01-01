@@ -127,7 +127,11 @@ def node(git, root):
     modules = root / "node_modules"
     for name, text in {
         "same": "exports.same = (a, b) => { if (a !== b) throw new Error(`${a} is not ${b}`) }\n",
-        "tiny-runner": "#!/usr/bin/env node\nrequire('same').same(1, 1)\nimport(process.cwd() + '/check.js').then(() => console.log('1 passed'))\n",
+        "tiny-runner": "#!/usr/bin/env node\nrequire('same').same(1, 1)\n"
+        # Like Vite, it writes beside the packages, wherever they were found.
+        "const fs = require('fs')\nconst beside = fs.existsSync('node_modules') ? 'node_modules' : '/node_modules'\n"
+        "fs.mkdirSync(beside + '/.tiny-temp', { recursive: true })\nfs.writeFileSync(beside + '/.tiny-temp/config.mjs', '')\n"
+        "import(process.cwd() + '/check.js').then(() => console.log('1 passed'))\n",
     }.items():
         (modules / name).mkdir(parents=True)
         (modules / name / "package.json").write_text(json.dumps({"name": name, "version": "1.0.0", "main": "index.js"}))

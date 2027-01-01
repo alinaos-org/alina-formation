@@ -1730,6 +1730,7 @@ pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
             seen.join(", ")
         ));
     }
+    goal.push_str(&reach(&granted(db, run)?));
     let request = Ask::Evidence {
         goal,
         truncated: files.len() < total,
@@ -1737,6 +1738,20 @@ pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
     };
     ask(run, Stage::Evidence, request);
     Ok(())
+}
+
+/// Where the checks run, for a project that has none at its top. Nothing they
+/// cannot reach can be shown to work.
+fn reach(checks: &[Granted]) -> String {
+    if checks.is_empty() || checks.iter().any(|c| c.folder.is_empty()) {
+        return String::new();
+    }
+    let folders: std::collections::BTreeSet<&str> =
+        checks.iter().map(|c| c.folder.as_str()).collect();
+    format!(
+        "\nEvery check runs in {}, so prefer files that the tests there can reach.",
+        folders.into_iter().collect::<Vec<_>>().join(" or ")
+    )
 }
 
 /// What the next proposer hears. A model remembers nothing between requests,

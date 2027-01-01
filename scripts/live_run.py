@@ -54,13 +54,21 @@ def enter(home):
         raise SystemExit("Set up and sign in the managed Claude profile first. See scripts/claude_profile.sh.")
     place = home / "data/formation/claude"
     place.mkdir(parents=True, mode=0o700)
+    # An update may have removed the client this profile was connected to.
+    # FORMATION_LIVE_CLAUDE then names another copy of the unmodified client.
+    client = os.environ.get("FORMATION_LIVE_CLAUDE") or real / "claude"
+    if not Path(client).exists():
+        raise SystemExit("Claude Code moved. Connect it again, or name its program in FORMATION_LIVE_CLAUDE.")
+    (place / "claude").symlink_to(Path(client).resolve())
+    for part in ("config", "work"):
+        (place / part).mkdir(mode=0o700)
     for folder in (home, home / "data", home / "data/formation"):
         folder.chmod(0o700)
     keep = ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
     env = {key: os.environ[key] for key in keep if key in os.environ} | {"HOME": str(home), INSIDE: str(home)}
     env["FORMATION_LIVE_HOME"] = str(Path.home())
     script = (
-        'mount --bind "$1" "$2"; shift 2; '
+        'for part in config work; do mount --bind "$1/$part" "$2/$part"; done; shift 2; '
         'exec setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- "$@"'
     )
     command = ["unshare", "-Um", "--map-current-user", "--keep-caps", "bash", "--norc", "-ec", script, "bash"]

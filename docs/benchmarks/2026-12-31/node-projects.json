@@ -1,0 +1,1116 @@
+{
+  "schema": "formation.node-projects/1",
+  "label": "live",
+  "date_local": "2026-12-31",
+  "route": "Claude Code subscription",
+  "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "claude-haiku-5-5"
+  },
+  "notes": [
+    "The owner allowed the 171 npm packages that two lock files name. Nothing else was downloaded.",
+    "Two earlier shifts on cloakbrowser stopped before any model was asked, because Claude Code was not connected. One on crabbox stopped because its check failed on the untouched code under load.",
+    "For crabbox only the check of its Node.js worker was tried.",
+    "In the second cloakbrowser shift this_repository_refs_unchanged is false. Other sessions work in the same repository, and the cause was not looked into."
+  ],
+  "usage": {
+    "claude-sonnet-5-6": {
+      "requests": 14,
+      "input_tokens": 810567,
+      "cached_tokens": 27650,
+      "output_tokens": 17169
+    },
+    "claude-haiku-5-5": {
+      "requests": 1,
+      "input_tokens": 6399,
+      "cached_tokens": 649,
+      "output_tokens": 1874
+    }
+  },
+  "runs": [
+    {
+      "project": "cloakbrowser",
+      "worker": "before models were told where checks run",
+      "checked_outside_formation": "Nothing to check. No improvement stood.",
+      "state": "unverified",
+      "ended": "The run finished.",
+      "wall_seconds": 213,
+      "base_commit": "8a99e3a6ac17923239fa9cec2ffa478bbd688085",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 7
+      },
+      "parts": [
+        {
+          "part": "In bin/cloakserve, ChromePool must serialize launch and teardown per seed: _cleanup_after_idle tears down under the seed's lock, and _cleanup_process keeps that lock in _locks, so get_or_launch never starts a Chrome for a seed while its old one is still being stopped or a second one while another launch is running.",
+          "why": "Idle cleanup takes no lock and _cleanup_process drops it, so a request can start Chrome on a profile that the old teardown then deletes, or start duplicates after a crash.",
+          "left_out": "Looking closer, the model declined it. The only available check, js-node-tests, runs in an environment without python3, so it cannot execute bin/cloakserve and no test can both fail now and pass once the locking is fixed; a check that can \u2026",
+          "joined": false,
+          "goal": "In bin/cloakserve, ChromePool must serialize launch and teardown per seed: _cleanup_after_idle tears down under the seed's lock, and _cleanup_process keeps that lock in _locks, so get_or_launch never starts a Chrome for a seed while its old one is still being stopped or a second one while another launch is running.",
+          "state": "unverified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 7963,
+              "cached_tokens": 2077,
+              "output_tokens": 70,
+              "millis": 2509
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 39046,
+              "cached_tokens": 2077,
+              "output_tokens": 6134,
+              "millis": 37969
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 41785,
+              "cached_tokens": 2077,
+              "output_tokens": 1490,
+              "millis": 11420
+            },
+            {
+              "step": 4,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "declined": "All three tests in js/tests/cloakserve-seed-lock.test.ts fail in setup with `spawnSync python3 ENOENT`: the js-node-tests environment has no python3, so no change to bin/cloakserve can make them pass. The tests need to be rewritten for a check that can run Python.",
+              "answered": true,
+              "input_tokens": 44538,
+              "cached_tokens": 2077,
+              "output_tokens": 325,
+              "millis": 3810
+            },
+            {
+              "step": 5,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": false,
+              "declined": "The only available check, js-node-tests, runs in an environment without python3, so it cannot execute bin/cloakserve and no test can both fail now and pass once the locking is fixed; a check that can run Python tests is needed.",
+              "answered": true,
+              "input_tokens": 41337,
+              "cached_tokens": 2077,
+              "output_tokens": 252,
+              "millis": 3306
+            }
+          ],
+          "criteria": null,
+          "table": [],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "Idle cleanup now tears down under the seed's lock, and _cleanup_process keeps that lock so launch and teardown stay serialized per seed.",
+              "checkpoint": "032c4cb2309f0d525ce6fbc355f9b085ac3e49cf",
+              "standing": "failed",
+              "reason": "1 check does not pass. None of them passed before the change.",
+              "table": [
+                {
+                  "check": "js-node-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "failed",
+                  "before_millis": 41626,
+                  "after_millis": 39128,
+                  "before_result": 2,
+                  "after_result": 3
+                }
+              ]
+            },
+            {
+              "attempt": 2,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "",
+              "standing": "refused",
+              "reason": "The proposer declined. All three tests in js/tests/cloakserve-seed-lock.test.ts fail in setup with `spawnSync python3 ENOENT`: the js-node-tests environment has no python3, so no change to bin/cloakserve can make them pass. The tests need to be rewritten for a check that can run Python.",
+              "table": []
+            }
+          ],
+          "opinions": [],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798780956
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798780956
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798780956
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 5 files as evidence.",
+              "at": 1798780959
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798780959
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest 2812fcd14548.",
+              "at": 1798780997
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check js-node-tests failed.",
+              "at": 1798781039
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798781039
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798781039
+            },
+            {
+              "seq": 10,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798781039
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798781051
+            },
+            {
+              "seq": 12,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798781051
+            },
+            {
+              "seq": 13,
+              "stage": "test",
+              "summary": "After the change, check js-node-tests failed.",
+              "at": 1798781090
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, 0 of 1 checks passed.",
+              "at": 1798781090
+            },
+            {
+              "seq": 15,
+              "stage": "evaluate",
+              "summary": "A check does not pass, so no opinion was asked for.",
+              "at": 1798781090
+            },
+            {
+              "seq": 16,
+              "stage": "defects",
+              "summary": "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+              "at": 1798781090
+            },
+            {
+              "seq": 17,
+              "stage": "correct",
+              "summary": "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+              "at": 1798781090
+            },
+            {
+              "seq": 18,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 4 of 12.",
+              "at": 1798781090
+            },
+            {
+              "seq": 19,
+              "stage": "propose",
+              "summary": "Attempt 2 was declined.",
+              "at": 1798781094
+            },
+            {
+              "seq": 20,
+              "stage": "correct",
+              "summary": "The proposer said that a test is at fault. Asked once for the criteria again.",
+              "at": 1798781094
+            },
+            {
+              "seq": 21,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 5 of 12.",
+              "at": 1798781094
+            },
+            {
+              "seq": 22,
+              "stage": "criteria",
+              "summary": "Claude Code claude-sonnet-5-6 declined to answer. Its reason is in the evidence.",
+              "at": 1798781098
+            },
+            {
+              "seq": 23,
+              "stage": "criteria",
+              "summary": "Looking closer, the model declined it. The only available check, js-node-tests, runs in an environment without python3, so it cannot execute bin/cloakserve and no test can both fail now and pass once the locking is fixed; a check that can \u2026",
+              "at": 1798781098
+            }
+          ],
+          "files": []
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 7854,
+          "cached_tokens": 649,
+          "output_tokens": 298,
+          "millis": 3808
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "unseen": [
+            "tests/test_license.py"
+          ],
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 151929,
+          "cached_tokens": 2077,
+          "output_tokens": 2389,
+          "millis": 20286
+        }
+      ],
+      "criteria": null,
+      "table": [],
+      "attempts": [],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798780890
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 8a99e3a6ac17 with 250 files. The owner's runner grants 1 check.",
+          "at": 1798780890
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check js-node-tests passed.",
+          "at": 1798780930
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798780930
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798780930
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798780934
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798780935
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found 1 improvement worth making. The policy approved them in advance.",
+          "at": 1798780955
+        },
+        {
+          "seq": 9,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798780955
+        },
+        {
+          "seq": 10,
+          "stage": "propose",
+          "summary": "Improvement 1 was left out. Looking closer, the model declined it. The only available check, js-node-tests, runs in an environment without python3, so it cannot execute bin/cloakserve and no test can both fail now and pass once the locking is fixed; a check that can \u2026",
+          "at": 1798781098
+        },
+        {
+          "seq": 11,
+          "stage": "preserve",
+          "summary": "None of 1 improvement stood, so nothing was changed.",
+          "at": 1798781098
+        }
+      ],
+      "patch_sha256": "",
+      "files": [],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": true,
+        "check_scopes_left": 0
+      },
+      "patch": ""
+    },
+    {
+      "project": "cloakbrowser",
+      "worker": "with that change",
+      "checked_outside_formation": "Outside Formation, without a network: all 16 new tests failed without the change. With it they passed, and so did all 58 proxy tests. Python 3 urllib.parse.unquote gives the same text for three of the cases.",
+      "state": "verified",
+      "ended": "The run finished.",
+      "wall_seconds": 220,
+      "base_commit": "8a99e3a6ac17923239fa9cec2ffa478bbd688085",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 6
+      },
+      "parts": [
+        {
+          "part": "`lenientDecodeURIComponent` in js/src/proxy.ts decodes percent-escaped UTF-8 byte sequences as UTF-8 like Python's `unquote` (still leaving a bare `%` literal), so `normalizeSocksStringUrl` and `normalizeHttpStringUrl` keep pre-encoded non-ASCII credentials such as `p%C3%A4ss` unchanged.",
+          "why": "It turns each escaped byte into its own character, so `%C3%A4` is re-encoded as `%C3%83%C2%A4`, which silently sends the wrong proxy password despite the documented idempotence and parity with Python.",
+          "left_out": "",
+          "joined": true,
+          "goal": "`lenientDecodeURIComponent` in js/src/proxy.ts decodes percent-escaped UTF-8 byte sequences as UTF-8 like Python's `unquote` (still leaving a bare `%` literal), so `normalizeSocksStringUrl` and `normalizeHttpStringUrl` keep pre-encoded non-ASCII credentials such as `p%C3%A4ss` unchanged.",
+          "state": "verified",
+          "exchanges": [
+            {
+              "step": 1,
+              "request": "evidence",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 8032,
+              "cached_tokens": 2077,
+              "output_tokens": 162,
+              "millis": 2304
+            },
+            {
+              "step": 2,
+              "request": "criteria",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 112636,
+              "cached_tokens": 2077,
+              "output_tokens": 1808,
+              "millis": 12026
+            },
+            {
+              "step": 3,
+              "request": "change",
+              "by": "Claude Code claude-sonnet-5-6",
+              "served": "claude-sonnet-5-6",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 113386,
+              "cached_tokens": 2077,
+              "output_tokens": 945,
+              "millis": 7863
+            },
+            {
+              "step": 4,
+              "request": "review",
+              "by": "Claude Code claude-haiku-5-5",
+              "served": "claude-haiku-5-5",
+              "sent": true,
+              "used": true,
+              "answered": true,
+              "input_tokens": 6399,
+              "cached_tokens": 649,
+              "output_tokens": 1874,
+              "millis": 10132
+            }
+          ],
+          "criteria": {
+            "schema": "formation.criteria/1",
+            "statement": "The SOCKS5 and HTTP string normalizers decode percent-escaped bytes as UTF-8 like Python's unquote, so pre-encoded non-ASCII credentials stay unchanged and a bare % stays literal.",
+            "expect": [
+              {
+                "check": "js-node-tests",
+                "before": "fails"
+              }
+            ],
+            "tests": [
+              {
+                "edit": "write",
+                "path": "js/tests/proxy-utf8.test.ts",
+                "text": "import { describe, it, expect, vi, afterEach, beforeEach } from \"vitest\";\nimport {\n  normalizeHttpStringUrl,\n  normalizeSocksStringUrl,\n  resolveProxyConfig,\n} from \"../src/proxy.js\";\n\ndescribe.each([\n  [\"socks5\", normalizeSocksStringUrl],\n  [\"http\", normalizeHttpStringUrl],\n])(\"UTF-8 percent-escapes in %s proxy credentials\", (scheme, normalize) => {\n  beforeEach(() => {\n    vi.spyOn(console, \"info\").mockImplementation(() => {});\n  });\n\n  afterEach(() => {\n    vi.restoreAllMocks();\n  });\n\n  it.each([\n    [\"two-byte password\", \"user:p%C3%A4ss\"],\n    [\"two-byte username\", \"j%C3%BCrgen:pass\"],\n    [\"three-byte password\", \"user:%E2%82%AC100\"],\n    [\"four-byte password\", \"user:key%F0%9F%94%91\"],\n    [\"leading byte order mark\", \"user:%EF%BB%BFpass\"],\n  ])(\"keeps a pre-encoded %s unchanged without logging\", (_name, userinfo) => {\n    const url = `${scheme}://${userinfo}@host:1080`;\n    expect(normalize(url)).toBe(url);\n    expect(console.info).not.toHaveBeenCalled();\n  });\n\n  it(\"leaves a bare % literal next to UTF-8 escapes\", () => {\n    expect(normalize(`${scheme}://user:100%%C3%A4%zz@host:1080`)).toBe(\n      `${scheme}://user:100%25%C3%A4%25zz@host:1080`,\n    );\n  });\n\n  it(\"replaces an invalid UTF-8 byte with U+FFFD, as Python's unquote does\", () => {\n    expect(normalize(`${scheme}://user:a%FFb@host:1080`)).toBe(\n      `${scheme}://user:a%EF%BF%BDb@host:1080`,\n    );\n  });\n\n  it(\"passes a pre-encoded non-ASCII password to Chrome unchanged\", () => {\n    const url = `${scheme}://user:p%C3%A4ss@host:1080`;\n    expect(resolveProxyConfig(url).proxyArgs).toEqual([`--proxy-server=${url}`]);\n  });\n});\n"
+              }
+            ]
+          },
+          "table": [
+            {
+              "check": "js-node-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 37139,
+              "after_millis": 38829,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-sonnet-5-6",
+              "summary": "Decode each run of percent-escapes as UTF-8 bytes in lenientDecodeURIComponent, so pre-encoded non-ASCII proxy credentials are no longer double-encoded.",
+              "checkpoint": "96d5603d4107dae7b047ae92954fb2dcb1248f82",
+              "standing": "verified",
+              "reason": "Every frozen check passes.",
+              "table": [
+                {
+                  "check": "js-node-tests",
+                  "expected_before": "fails",
+                  "before": "failed",
+                  "after": "passed",
+                  "before_millis": 37139,
+                  "after_millis": 38829,
+                  "before_result": 2,
+                  "after_result": 3
+                }
+              ]
+            }
+          ],
+          "opinions": [
+            {
+              "attempt": 1,
+              "by": "Claude Code claude-haiku-5-5",
+              "verdict": "accept",
+              "findings": [
+                "The new regex matches only runs of complete %XX escapes, so a bare % stays literal, as the goal requires.",
+                "Decoding each run as UTF-8 with Buffer replaces invalid bytes with U+FFFD, matching Python's unquote default, so the old byte-to-Latin-1 mangling of %C3%A4 is removed.",
+                "The hex string is built only from escaped pairs after removing the % signs, so Buffer.from(..., \"hex\") receives valid input and the change introduces no new throw path.",
+                "The js-node-tests check went from failed to passed, and the new test file exercises behavior (round-tripping through the normalizers and resolveProxyConfig) rather than searching source text.",
+                "The normalizer bodies that re-encode decoded characters are not in the patch, so the unchanged-output results rest on the passing test run rather than on code shown here.",
+                "The patch uses String.prototype.replaceAll and the Node Buffer global; the test run passed under vitest, but no typecheck result is reported, so the project's TypeScript lib setting is unverified.",
+                "Escapes such as %2F, %3A, and %25 still decode to their ASCII characters as before, so this change does not alter ASCII handling."
+              ]
+            }
+          ],
+          "journal": [
+            {
+              "seq": 1,
+              "stage": "understand",
+              "summary": "Recorded the goal.",
+              "at": 1798781880
+            },
+            {
+              "seq": 2,
+              "stage": "inspect",
+              "summary": "1 of 1 granted check passed on the untouched code.",
+              "at": 1798781880
+            },
+            {
+              "seq": 3,
+              "stage": "evidence",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 12.",
+              "at": 1798781880
+            },
+            {
+              "seq": 4,
+              "stage": "evidence",
+              "summary": "Read 12 files as evidence.",
+              "at": 1798781883
+            },
+            {
+              "seq": 5,
+              "stage": "criteria",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 12.",
+              "at": 1798781883
+            },
+            {
+              "seq": 6,
+              "stage": "criteria",
+              "summary": "Froze the acceptance criteria, digest 92ed50e56c32.",
+              "at": 1798781895
+            },
+            {
+              "seq": 7,
+              "stage": "criteria",
+              "summary": "Before the change, check js-node-tests failed.",
+              "at": 1798781933
+            },
+            {
+              "seq": 8,
+              "stage": "criteria",
+              "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+              "at": 1798781933
+            },
+            {
+              "seq": 9,
+              "stage": "criteria",
+              "summary": "Asked for a change, attempt 1 of 3.",
+              "at": 1798781933
+            },
+            {
+              "seq": 10,
+              "stage": "propose",
+              "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 3 of 12.",
+              "at": 1798781933
+            },
+            {
+              "seq": 11,
+              "stage": "propose",
+              "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+              "at": 1798781941
+            },
+            {
+              "seq": 12,
+              "stage": "apply",
+              "summary": "Applied attempt 1 as checkpoint 2.",
+              "at": 1798781941
+            },
+            {
+              "seq": 13,
+              "stage": "test",
+              "summary": "After the change, check js-node-tests passed.",
+              "at": 1798781980
+            },
+            {
+              "seq": 14,
+              "stage": "test",
+              "summary": "After the change, 1 of 1 checks passed.",
+              "at": 1798781980
+            },
+            {
+              "seq": 15,
+              "stage": "evaluate",
+              "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+              "at": 1798781980
+            },
+            {
+              "seq": 16,
+              "stage": "evaluate",
+              "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 4 of 12.",
+              "at": 1798781981
+            },
+            {
+              "seq": 17,
+              "stage": "evaluate",
+              "summary": "An independent reviewer accepted the change.",
+              "at": 1798781991
+            },
+            {
+              "seq": 18,
+              "stage": "defects",
+              "summary": "Found no regressions or defects.",
+              "at": 1798781991
+            },
+            {
+              "seq": 19,
+              "stage": "compare",
+              "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+              "at": 1798781991
+            },
+            {
+              "seq": 20,
+              "stage": "preserve",
+              "summary": "Preserved a patch of 2 files, digest 65497f4e47bc.",
+              "at": 1798781991
+            },
+            {
+              "seq": 21,
+              "stage": "prepare",
+              "summary": "Verified. This part is ready to join the others.",
+              "at": 1798781991
+            }
+          ],
+          "files": [
+            {
+              "status": "M",
+              "path": "js/src/proxy.ts"
+            },
+            {
+              "status": "A",
+              "path": "js/tests/proxy-utf8.test.ts"
+            }
+          ]
+        }
+      ],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 7878,
+          "cached_tokens": 2077,
+          "output_tokens": 251,
+          "millis": 7716
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 106373,
+          "cached_tokens": 2077,
+          "output_tokens": 2332,
+          "millis": 17407
+        }
+      ],
+      "criteria": {
+        "schema": "formation.criteria/1",
+        "statement": "Each improvement was checked and reviewed alone, and every check passes on all of them at once.",
+        "expect": [
+          {
+            "check": "js-node-tests",
+            "before": "any"
+          }
+        ],
+        "protect": [
+          "js/tests/proxy-utf8.test.ts"
+        ]
+      },
+      "table": [
+        {
+          "check": "js-node-tests",
+          "expected_before": "any",
+          "before": "passed",
+          "after": "passed",
+          "before_millis": 40725,
+          "after_millis": 37367,
+          "before_result": 1,
+          "after_result": 4
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "Made 1 improvement",
+          "checkpoint": "658f82cd32c7ca40a1aa9a721e570b4e8341d4ec",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "js-node-tests",
+              "expected_before": "any",
+              "before": "passed",
+              "after": "passed",
+              "before_millis": 40725,
+              "after_millis": 37367,
+              "before_result": 1,
+              "after_result": 4
+            }
+          ]
+        }
+      ],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798781813
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 8a99e3a6ac17 with 250 files. The owner's runner grants 1 check.",
+          "at": 1798781813
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check js-node-tests passed.",
+          "at": 1798781854
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798781854
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798781854
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798781862
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798781862
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found 1 improvement worth making. The policy approved them in advance.",
+          "at": 1798781879
+        },
+        {
+          "seq": 9,
+          "stage": "propose",
+          "summary": "Starting improvement 1.",
+          "at": 1798781880
+        },
+        {
+          "seq": 10,
+          "stage": "preserve",
+          "summary": "Improvement 1 is verified and joined to the whole.",
+          "at": 1798781991
+        },
+        {
+          "seq": 11,
+          "stage": "preserve",
+          "summary": "Joined 1 improvement. Checking the whole change as one.",
+          "at": 1798781991
+        },
+        {
+          "seq": 12,
+          "stage": "test",
+          "summary": "After the change, check js-node-tests passed.",
+          "at": 1798782029
+        },
+        {
+          "seq": 13,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798782029
+        },
+        {
+          "seq": 14,
+          "stage": "evaluate",
+          "summary": "Every check passes on all the improvements at once. Each was reviewed alone.",
+          "at": 1798782029
+        },
+        {
+          "seq": 15,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798782029
+        },
+        {
+          "seq": 16,
+          "stage": "compare",
+          "summary": "Before the change 1 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798782029
+        },
+        {
+          "seq": 17,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest 65497f4e47bc.",
+          "at": 1798782029
+        },
+        {
+          "seq": 18,
+          "stage": "prepare",
+          "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+          "at": 1798782029
+        }
+      ],
+      "patch_sha256": "65497f4e47bc1f5cddaeafbef07042c4cc63a54a33f810b1c3986d93aebd26a0",
+      "files": [
+        {
+          "status": "M",
+          "path": "js/src/proxy.ts"
+        },
+        {
+          "status": "A",
+          "path": "js/tests/proxy-utf8.test.ts"
+        }
+      ],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": false,
+        "check_scopes_left": 0
+      },
+      "patch": "diff --git a/js/src/proxy.ts b/js/src/proxy.ts\nindex fbd660e50c8836ab0dd87d30b4f254ffe74393d0..d9a476e7e07300052b04c477ad1ae75e5bb24433 100644\n--- a/js/src/proxy.ts\n+++ b/js/src/proxy.ts\n@@ -69,12 +69,13 @@ function assembleSocksUrl(\n \n /**\n  * Lenient percent-decode that handles malformed escapes gracefully, matching\n- * Python's ``urllib.parse.unquote``: valid ``%XX`` sequences are decoded,\n- * bare ``%`` not followed by two hex digits is left as a literal ``%``.\n+ * Python's ``urllib.parse.unquote``: runs of valid ``%XX`` sequences are decoded\n+ * as UTF-8 (invalid bytes become U+FFFD), and a bare ``%`` not followed by two\n+ * hex digits is left as a literal ``%``.\n  */\n function lenientDecodeURIComponent(s: string): string {\n-  return s.replace(/%([0-9A-Fa-f]{2})|%/g, (_match, hex) =>\n-    hex ? String.fromCharCode(parseInt(hex, 16)) : \"%\",\n+  return s.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) =>\n+    Buffer.from(run.replaceAll(\"%\", \"\"), \"hex\").toString(\"utf8\"),\n   );\n }\n \ndiff --git a/js/tests/proxy-utf8.test.ts b/js/tests/proxy-utf8.test.ts\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..824616c6d9dd160878d05b26d31ce31250324409\n--- /dev/null\n+++ b/js/tests/proxy-utf8.test.ts\n@@ -0,0 +1,48 @@\n+import { describe, it, expect, vi, afterEach, beforeEach } from \"vitest\";\n+import {\n+  normalizeHttpStringUrl,\n+  normalizeSocksStringUrl,\n+  resolveProxyConfig,\n+} from \"../src/proxy.js\";\n+\n+describe.each([\n+  [\"socks5\", normalizeSocksStringUrl],\n+  [\"http\", normalizeHttpStringUrl],\n+])(\"UTF-8 percent-escapes in %s proxy credentials\", (scheme, normalize) => {\n+  beforeEach(() => {\n+    vi.spyOn(console, \"info\").mockImplementation(() => {});\n+  });\n+\n+  afterEach(() => {\n+    vi.restoreAllMocks();\n+  });\n+\n+  it.each([\n+    [\"two-byte password\", \"user:p%C3%A4ss\"],\n+    [\"two-byte username\", \"j%C3%BCrgen:pass\"],\n+    [\"three-byte password\", \"user:%E2%82%AC100\"],\n+    [\"four-byte password\", \"user:key%F0%9F%94%91\"],\n+    [\"leading byte order mark\", \"user:%EF%BB%BFpass\"],\n+  ])(\"keeps a pre-encoded %s unchanged without logging\", (_name, userinfo) => {\n+    const url = `${scheme}://${userinfo}@host:1080`;\n+    expect(normalize(url)).toBe(url);\n+    expect(console.info).not.toHaveBeenCalled();\n+  });\n+\n+  it(\"leaves a bare % literal next to UTF-8 escapes\", () => {\n+    expect(normalize(`${scheme}://user:100%%C3%A4%zz@host:1080`)).toBe(\n+      `${scheme}://user:100%25%C3%A4%25zz@host:1080`,\n+    );\n+  });\n+\n+  it(\"replaces an invalid UTF-8 byte with U+FFFD, as Python's unquote does\", () => {\n+    expect(normalize(`${scheme}://user:a%FFb@host:1080`)).toBe(\n+      `${scheme}://user:a%EF%BF%BDb@host:1080`,\n+    );\n+  });\n+\n+  it(\"passes a pre-encoded non-ASCII password to Chrome unchanged\", () => {\n+    const url = `${scheme}://user:p%C3%A4ss@host:1080`;\n+    expect(resolveProxyConfig(url).proxyArgs).toEqual([`--proxy-server=${url}`]);\n+  });\n+});\n"
+    },
+    {
+      "project": "crabbox",
+      "worker": "with that change",
+      "checked_outside_formation": "Nothing to check. The model found nothing worth changing.",
+      "state": "unverified",
+      "ended": "The run finished.",
+      "wall_seconds": 152,
+      "base_commit": "6630eb60ba947c6728b4359f96f97c409d37432f",
+      "goal": "Find and fix what matters most to people who use this project: real faults in behaviour that a test can show. Leave style, performance and documentation alone. Do not change what existing tests expect.",
+      "requests_admitted": {
+        "claude_code": 2
+      },
+      "parts": [],
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "evidence",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 37766,
+          "cached_tokens": 2077,
+          "output_tokens": 564,
+          "millis": 7697
+        },
+        {
+          "step": 2,
+          "request": "survey",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 90044,
+          "cached_tokens": 2077,
+          "output_tokens": 149,
+          "millis": 3159
+        }
+      ],
+      "criteria": null,
+      "table": [],
+      "attempts": [],
+      "opinions": [],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "understand",
+          "summary": "Recorded the goal.",
+          "at": 1798782347
+        },
+        {
+          "seq": 2,
+          "stage": "inspect",
+          "summary": "Opened a private copy of commit 6630eb60ba94 with 10553 files. The owner's runner grants 1 check.",
+          "at": 1798782347
+        },
+        {
+          "seq": 3,
+          "stage": "inspect",
+          "summary": "On the untouched code, check worker-node-tests passed.",
+          "at": 1798782454
+        },
+        {
+          "seq": 4,
+          "stage": "inspect",
+          "summary": "1 of 1 granted check passed on the untouched code.",
+          "at": 1798782454
+        },
+        {
+          "seq": 5,
+          "stage": "evidence",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 14.",
+          "at": 1798782455
+        },
+        {
+          "seq": 6,
+          "stage": "evidence",
+          "summary": "Read 12 files as evidence.",
+          "at": 1798782465
+        },
+        {
+          "seq": 7,
+          "stage": "criteria",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for what is worth improving. Model request 2 of 14.",
+          "at": 1798782465
+        },
+        {
+          "seq": 8,
+          "stage": "criteria",
+          "summary": "Found nothing more that is worth changing.",
+          "at": 1798782468
+        },
+        {
+          "seq": 9,
+          "stage": "preserve",
+          "summary": "Nothing was changed.",
+          "at": 1798782468
+        }
+      ],
+      "patch_sha256": "",
+      "files": [],
+      "preservation": {
+        "linked_clone_unchanged": true,
+        "this_repository_refs_unchanged": true,
+        "check_scopes_left": 0
+      },
+      "patch": ""
+    }
+  ],
+  "trials": [
+    {
+      "project": "cloakbrowser",
+      "commit": "8a99e3a6ac17923239fa9cec2ffa478bbd688085",
+      "files": 250,
+      "kinds": [
+        "Node.js"
+      ],
+      "notes": [
+        "The project's Nix development shell could not be read without the network. Run nix develop in it once, then read the build files again.",
+        "The Python tests use pytest, and Formation found no environment that has it. Create one in the project's .venv folder with Python from Nix, or add pytest to its Nix development shell."
+      ],
+      "suggest_seconds": 5.6,
+      "checks": [
+        {
+          "name": "js-node-tests",
+          "outcome": "failed",
+          "seconds": 40.0,
+          "reason": "Failed with exit code 1 after 39 seconds.",
+          "output_tail": ":internal/modules/esm/resolve:275:11)\n+     at moduleResolve (node:internal/modules/esm/resolve:865:10)\n+     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n+     at #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n+     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n+     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n+     at onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:680:36)\n+     at TracingChannel.tracePromise (node:diagnostics_channel:350:14)\n+     at ModuleLoader.import (node:internal/modules/esm/loader:679:21)\n+     at defaultImportModuleDynamicallyForModule (node:internal/modules/esm/utils:222:31) {\n+   code: 'ERR_MODULE_NOT_FOUND',\n+   url: 'file:///work/js/dist/config.js'\n+ }\n+\n+ Node.js v22.24.0\n+ \",\n+   \"Error: Command failed: /nix/store/cnw8x0cc8lzjwizn64vrwsvl3wpigp47-nodejs-slim-22.24.0/bin/node --input-type=module -e const cfg = await import(\\\"file:///work/js/dist/config.js\\\");cfg.BINARY_SIGNING_PUBKEYS.push(\\\"JLr4EP1wOMMOoSFwaR2yi///Q06FxJmKfIBOAwDEy1s=\\\");const realFetch = globalThis.fetch;globalThis.fetch = (input, init) => { const u = new URL(String(input)); return realFetch(\\\"http://127.0.0.1:37595\\\" + u.pathname + u.search, init); };const { ensureBinary } = await import(\\\"file:///work/js/dist/download.js\\\");console.log(\\\"BINARY_PATH=\\\" + (await ensureBinary(\\\"cb_test\\\")));\n+ node:internal/modules/esm/resolve:275\n+     throw new ERR_MODULE_NOT_FOUND(\n+           ^\n+\n+ Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/work/js/dist/config.js' imported from /work/js/[eval1]\n+     at finalizeResolution (node:internal/modules/esm/resolve:275:11)\n+     at moduleResolve (node:internal/modules/esm/resolve:865:10)\n+     at defaultResolve (node:internal/modules/esm/resolve:989:11)\n+     at #cachedDefaultResolve (node:internal/modules/esm/loader:747:20)\n+     at ModuleLoader.resolve (node:internal/modules/esm/loader:724:38)\n+     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:320:38)\n+     at onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:680:36)\n+     at TracingChannel.tracePromise (node:diagnostics_channel:350:14)\n+     at ModuleLoader.import (node:internal/modules/esm/loader:679:21)\n+     at defaultImportModuleDynamicallyForModule (node:internal/modules/esm/utils:222:31) {\n+   code: 'ERR_MODULE_NOT_FOUND',\n+   url: 'file:///work/js/dist/config.js'\n+ }\n+\n+ Node.js v22.24.0\n+ \",\n  ]\n\n \u276f tests/update.test.ts:684:26\n    682|             : String(caller.reason),\n    683|         );\n    684|         expect(outcomes).toEqual(Array(CALLERS).fill(`BINARY_PATH=${ge\u2026\n       |                          ^\n    685|       } finally {\n    686|         mirror.close();\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[5/5]\u23af\n\n\n Test Files  4 failed | 17 passed | 1 skipped (22)\n      Tests  5 failed | 559 passed | 73 skipped (637)\n   Start at  02:37:20\n   Duration  37.19s (tests 66%, transform 24%, import 6%, setup 3%, worker 1%)\n\n",
+          "argv": [
+            "npm",
+            "test"
+          ],
+          "folder": "js"
+        }
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 4 test files that already fail, the check js-node-tests passes: tests/profile-seed.test.ts, tests/require.test.ts, tests/stealth.test.ts, tests/update.test.ts. Formation will not see what a change does to them."
+        ],
+        "seconds": 80.0,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "js-node-tests",
+          "outcome": "passed",
+          "seconds": 40.8
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    },
+    {
+      "project": "crabbox",
+      "commit": "6630eb60ba947c6728b4359f96f97c409d37432f",
+      "files": 10553,
+      "kinds": [
+        "Go",
+        "Node.js"
+      ],
+      "notes": [
+        "Only one folder with outside Node.js packages fits in a grant, so scripts was left out.",
+        "The Rust project in tools/crabbox-wasmtime-meter uses crates that are not on this computer, or its Cargo.lock is out of date. Run cargo fetch there once, then read the build files again."
+      ],
+      "suggest_seconds": 42.5,
+      "checks": [
+        {
+          "name": "worker-node-tests",
+          "outcome": "failed",
+          "seconds": 151.8,
+          "reason": "Failed with exit code 1 after 150 seconds.",
+          "output_tail": "mmand not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:670:66\n    668|       ] as const) {\n    669|         const result = fixture.run(mode, \":99\", callerBus, bus);\n    670|         expect({ status: result.status, stderr: result.stderr }).toEqu\u2026\n       |                                                                  ^\n    671|         expect(\n    672|           readFileSync(join(fixture.home, \".config/crabbox/desktop-the\u2026\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[22/32]\u23af\n\n FAIL  test/xfce-session.test.ts > binds XFCE screen-zero alias :99 to caller :99.0\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-jLozWX/theme.sh: line 7: cut: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:709:64\n    707|       await fixture.session(sessionDisplay, bus);\n    708|       const result = fixture.autostart(callerDisplay, \"unix:abstract=u\u2026\n    709|       expect({ status: result.status, stderr: result.stderr }).toEqual\u2026\n       |                                                                ^\n    710|       expect(result.terminals).toEqual([[\"xfce4-terminal\", bus, caller\u2026\n    711|       expect(result.queries.length).toBeGreaterThan(0);\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[23/32]\u23af\n\n FAIL  test/xfce-session.test.ts > binds XFCE screen-zero alias :99.0 to caller :99\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-ovNchS/theme.sh: line 7: cut: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:709:64\n    707|       await fixture.session(sessionDisplay, bus);\n    708|       const result = fixture.autostart(callerDisplay, \"unix:abstract=u\u2026\n    709|       expect({ status: result.status, stderr: result.stderr }).toEqual\u2026\n       |                                                                ^\n    710|       expect(result.terminals).toEqual([[\"xfce4-terminal\", bus, caller\u2026\n    711|       expect(result.queries.length).toBeGreaterThan(0);\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[24/32]\u23af\n\n FAIL  test/xfce-session.test.ts > launches the registered XFCE terminal on its session bus with the inherited session bus\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-Zij7wc/theme.sh: line 7: cut: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:753:62\n    751|     await fixture.session(\":99\", bus);\n    752|     const result = fixture.autostart(\":99\", callerBus, bus);\n    753|     expect({ status: result.status, stderr: result.stderr }).toEqual({\u2026\n       |                                                              ^\n    754|     expect(result.terminals).toEqual([[\"xfce4-terminal\", bus, \":99\", \"\u2026\n    755|     expect(result.queries.length).toBeGreaterThan(0);\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[25/32]\u23af\n\n FAIL  test/xfce-session.test.ts > launches the registered XFCE terminal on its session bus with no caller bus during recovery\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-PjnoGC/theme.sh: line 7: cut: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:753:62\n    751|     await fixture.session(\":99\", bus);\n    752|     const result = fixture.autostart(\":99\", callerBus, bus);\n    753|     expect({ status: result.status, stderr: result.stderr }).toEqual({\u2026\n       |                                                              ^\n    754|     expect(result.terminals).toEqual([[\"xfce4-terminal\", bus, \":99\", \"\u2026\n    755|     expect(result.queries.length).toBeGreaterThan(0);\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[26/32]\u23af\n\n FAIL  test/xfce-session.test.ts > launches the registered XFCE terminal on its session bus with an unrelated caller bus during recovery\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-3WwwKB/theme.sh: line 7: cut: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:753:62\n    751|     await fixture.session(\":99\", bus);\n    752|     const result = fixture.autostart(\":99\", callerBus, bus);\n    753|     expect({ status: result.status, stderr: result.stderr }).toEqual({\u2026\n       |                                                              ^\n    754|     expect(result.terminals).toEqual([[\"xfce4-terminal\", bus, \":99\", \"\u2026\n    755|     expect(result.queries.length).toBeGreaterThan(0);\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[27/32]\u23af\n\n FAIL  test/xfce-session.test.ts > restores xterm using the requested light theme owner's palette\n FAIL  test/xfce-session.test.ts > restores xterm using the requested dark theme owner's palette\nAssertionError: expected 127 to be +0 // Object.is equality\n\n- Expected\n+ Received\n\n- 0\n+ 127\n\n \u276f test/xfce-session.test.ts:783:44\n    781|     const bus = \"unix:abstract=crabbox-fixture-xterm-palette\";\n    782|     try {\n    783|       expect(fixture.run(previous).status).toBe(0);\n       |                                            ^\n    784|       const result = fixture.autostart(\":99\", bus, bus, mode);\n    785|       expect({ status: result.status, stderr: result.stderr }).toEqual\u2026\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[28/32]\u23af\n\n FAIL  test/xfce-session.test.ts > registered XFCE autostart keeps an existing preferred terminal wi\u2026\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-lsm14t/autostart.sh: line 7: mkdir: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:827:62\n    825|   try {\n    826|     const result = fixture.autostart(\":99\", bus);\n    827|     expect({ status: result.status, stderr: result.stderr }).toEqual({\u2026\n       |                                                              ^\n    828|     expect(result.terminals).toEqual(\n    829|       scenario.launch ? [[scenario.launch, bus, \":99\", \"Crabbox Deskto\u2026\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[29/32]\u23af\n\n FAIL  test/xfce-session.test.ts > registered XFCE autostart launches xterm when the preferred termi\u2026\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-6y5uiX/autostart.sh: line 7: mkdir: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:827:62\n    825|   try {\n    826|     const result = fixture.autostart(\":99\", bus);\n    827|     expect({ status: result.status, stderr: result.stderr }).toEqual({\u2026\n       |                                                              ^\n    828|     expect(result.terminals).toEqual(\n    829|       scenario.launch ? [[scenario.launch, bus, \":99\", \"Crabbox Deskto\u2026\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[30/32]\u23af\n\n FAIL  test/xfce-session.test.ts > registered XFCE autostart keeps an existing fallback when the pre\u2026\nAssertionError: expected { status: 127, \u2026(1) } to deeply equal { status: +0, stderr: '' }\n\n- Expected\n+ Received\n\n  {\n-   \"status\": 0,\n-   \"stderr\": \"\",\n+   \"status\": 127,\n+   \"stderr\": \"/tmp/crabbox-xfce-session-uxpDQt/autostart.sh: line 7: mkdir: command not found\n+ \",\n  }\n\n \u276f test/xfce-session.test.ts:827:62\n    825|   try {\n    826|     const result = fixture.autostart(\":99\", bus);\n    827|     expect({ status: result.status, stderr: result.stderr }).toEqual({\u2026\n       |                                                              ^\n    828|     expect(result.terminals).toEqual(\n    829|       scenario.launch ? [[scenario.launch, bus, \":99\", \"Crabbox Deskto\u2026\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[31/32]\u23af\n\n FAIL  test/xfce-session.test.ts > detaches the registered xfce4-terminal GUI from the launcher's standard streams\n FAIL  test/xfce-session.test.ts > detaches the registered xterm GUI from the launcher's standard streams\nError: GUI exited without reporting its descriptors\n \u276f Socket.<anonymous> test/xfce-session.test.ts:914:42\n    912|       metadata.once(\"error\", reject);\n    913|       metadata.once(\"end\", () => {\n    914|         if (!text.includes(\"\\n\")) reject(new Error(\"GUI exited without\u2026\n       |                                          ^\n    915|       });\n    916|     });\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[32/32]\u23af\n\n\n Test Files  11 failed | 89 passed | 2 skipped (102)\n      Tests  40 failed | 5268 passed | 10 skipped (5318)\n   Start at  05:00:50\n   Duration  147.61s (tests 53%, transform 34%, import 12%, worker 1%)\n\n    Isolate  102 workers spawned \u00b7 ~2.08s startup each (spawn + environment, per file)\n             at least ~8.04s faster with isolate: false \u2014 reuses workers across files instead of one per file\n\n",
+          "argv": [
+            "npm",
+            "test"
+          ],
+          "folder": "worker"
+        }
+      ],
+      "suggested": [
+        "go-tests",
+        "go-vet",
+        "worker-node-tests",
+        "worker-cloudflare-container-run-go-tests",
+        "worker-cloudflare-container-runne-go-vet"
+      ],
+      "set_aside": {
+        "notes": [
+          "Without 9 test files that already fail, the check worker-node-tests passes: test/aws-fetch-client.test.ts, test/aws-ingress-batches.test.ts, test/bootstrap-reuse.test.ts, test/bootstrap.test.ts, test/capacity.test.ts, test/lease-provisioning.test.ts and 3 more. Formation will not see what a change does to them."
+        ],
+        "seconds": 258.6,
+        "offered": true
+      },
+      "checks_after": [
+        {
+          "name": "worker-node-tests",
+          "outcome": "failed",
+          "seconds": 131.9,
+          "reason": "Failed with exit code 1 after 130 seconds.",
+          "output_tail": "inator.lease_maintenance_index\",\"index\":\"maintenance\",\"phase\":\"audit_complete\",\"scanned\":1,\"added\":0}\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=false)\n{\"event\":\"coordinator.lease_maintenance_index\",\"index\":\"current\",\"phase\":\"audit_complete\",\"scanned\":1,\"added\":0}\n\nstderr | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=false)\nlease cleanup failed lease=cbx_000000000000 provider=azure cloud=123: refusing to delete Azure lease cbx_000000000000: stored provider scope does not match the cleanup client\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=false)\n{\"event\":\"coordinator.retained_reconcile\",\"at\":\"2026-10-01T02:00:00.000Z\",\"cursor\":null,\"cycles\":2,\"counters\":{\"azure\":{\"unresolved_action\":1}},\"sample\":[]}\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\n{\"event\":\"coordinator.lease_maintenance_index\",\"index\":\"maintenance\",\"phase\":\"backfill_complete\",\"scanned\":1,\"members\":1}\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\n{\"event\":\"coordinator.lease_maintenance_index\",\"index\":\"current\",\"phase\":\"backfill_complete\",\"scanned\":1,\"members\":1}\n\nstderr | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\nlease cleanup failed lease=cbx_000000000000 provider=azure cloud=123: refusing to delete Azure lease cbx_000000000000: stored provider scope does not match the cleanup client\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\n{\"event\":\"coordinator.retained_reconcile\",\"at\":\"2026-10-01T00:00:00.000Z\",\"cursor\":null,\"cycles\":1,\"counters\":{\"azure\":{\"no_scoped_exact_read\":1}},\"sample\":[]}\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\n{\"event\":\"coordinator.lease_maintenance_index\",\"index\":\"maintenance\",\"phase\":\"audit_complete\",\"scanned\":1,\"added\":0}\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\n{\"event\":\"coordinator.lease_maintenance_index\",\"index\":\"current\",\"phase\":\"audit_complete\",\"scanned\":1,\"added\":0}\n\nstderr | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\nlease cleanup failed lease=cbx_000000000000 provider=azure cloud=123: refusing to delete Azure lease cbx_000000000000: stored provider scope does not match the cleanup client\n\nstdout | test/fleet.test.ts > parks verified Azure scope refusals from legacy state after reconstruction (workspace=true)\n{\"event\":\"coordinator.retained_reconcile\",\"at\":\"2026-10-01T02:00:00.000Z\",\"cursor\":null,\"cycles\":2,\"counters\":{\"azure\":{\"unresolved_action\":1}},\"sample\":[]}\n\n \u2713 test/fleet.test.ts (1826 tests) 93049ms\n   \u2713 coordinator storage failure responses (10)\n     \u2713 classifies a caught lease-read failure without replay: Error: Network connection lost 716ms\n     \u2713 keeps provider retryability flags out of storage error classification 608ms\n   \u2713 terminal budget settlement (4)\n     \u2713 preserves the last observation when maintenance completes legacy failed cleanup 1300ms\n     \u2713 preserves observed runtime for a late release and repeated cleanup: never-allocated 970ms\n   \u2713 runtime adapter relay (57)\n     \u2713 issues owner-scoped tickets and proxies only typed lifecycle requests 401ms\n     \u2713 bounds pending relay work, applies backpressure, and removes aborted requests 582ms\n     \u2713 recovers only inactive expired provisional runtime adapter claims 466ms\n     \u2713 isolates ordinary relay capacity by owner while preserving delete capacity 328ms\n     \u2713 routes portal Delete through the bound adapter and keeps deregistration as fallback 988ms\n     \u2713 accepts only an owner-scoped exact confirmed-absence completion 317ms\n     \u2713 revokes expired leases while retaining adapter delete retries 381ms\n   \u2713 fleet lease identity and idle (1164)\n     \u2713 keeps transient Hetzner create failures recoverable 491ms\n     \u2713 retries persisted Hetzner SSH key cleanup before forgetting the failed lease 593ms\n     \u2713 exposes recorded Hetzner cleanup through authenticated release, alarm and owner GET only 797ms\n     \u2713 retries real Hetzner key-only cleanup after definite create rejection (retention: none) 391ms\n     \u2713 retries real Hetzner key-only cleanup after definite create rejection (retention: during create) 325ms\n     \u2713 carries resource minimums from the lease HTTP request through AWS candidate selection 317ms\n     \u2713 bounds historical lease reads for /v1/usage?scope=all 958ms\n     \u2713 bounds historical lease reads for /v1/ready-pools 715ms\n     \u2713 bounds historical lease reads for /v1/admin/lease-audit?provider=aws 820ms\n     \u2713 keeps a time-independent superset of every maintenance consumer 487ms\n     \u2713 backfills bounded pages and keeps fallback until the last page 2438ms\n     \u2713 restarts backfill after a version change and audits missing members across bounded passes 423ms\n     \u2713 creates leases with bounded scans after bulky terminal history 388ms\n     \u2713 runs alarm maintenance with bounded scans after bulky terminal history 1238ms\n     \u2713 refuses AWS legacy recovery with incomplete pagination and preserves cleanup evidence 516ms\n     \u2713 prunes old external runners regardless of stale flag in resumable uncached batches on cloudflare 430ms\n     \u2713 prunes old external runners regardless of stale flag in resumable uncached batches on shared 367ms\n     \u2713 bounds foreign-owner sync writes and rechecks revival (admin: false) 1046ms\n     \u2713 bounds foreign-owner sync writes and rechecks revival (admin: true) 814ms\n     \u2713 uses exactly two runner scans for duplicate-heavy inventories and bounded results on cloudflare 355ms\n     \u2713 uses exactly two runner scans for duplicate-heavy inventories and bounded results on shared 342ms\n     \u2713 bounds replaced egress session tombstones per lease 444ms\n   \u2713 fleet run history (89)\n     \u2713 prunes 128 expired terminal log payloads per pass while preserving records and events 1801ms\n     \u2713 commits the Go FinishRun UTF-8 wire golden: two-byte-tail 1715ms\n     \u2713 commits the Go FinishRun UTF-8 wire golden: three-byte-tail 1885ms\n     \u2713 commits the Go FinishRun UTF-8 wire golden: four-byte-tail 2047ms\n     \u2713 commits the Go FinishRun UTF-8 wire golden: replacement-expansion 2633ms\n     \u2713 commits the Go FinishRun UTF-8 wire golden: exact-cap 1218ms\n     \u2713 bounds stored UTF-8 tails at whole codepoints: \u00e9 minus 1 bytes 489ms\n     \u2713 bounds stored UTF-8 tails at whole codepoints: \u20ac minus 1 bytes 663ms\n     \u2713 bounds stored UTF-8 tails at whole codepoints: \u20ac minus 2 bytes 645ms\n     \u2713 bounds stored UTF-8 tails at whole codepoints: \ud83d\ude00 minus 1 bytes 440ms\n     \u2713 bounds stored UTF-8 tails at whole codepoints: \ud83d\ude00 minus 2 bytes 573ms\n     \u2713 bounds stored UTF-8 tails at whole codepoints: \ud83d\ude00 minus 3 bytes 506ms\n     \u2713 normalizes stored logs without losing literal replacements or BOMs (false) 566ms\n     \u2713 normalizes stored logs without losing literal replacements or BOMs (true) 1181ms\n   \u2713 synthetic acknowledgement reliability (77)\n     \u2713 does not back off advancing run-prune batches 3784ms\n   \u2713 current lease index and indexed listings (16)\n     \u2713 maintains maintenance with bounded backfill, daily audit and generation restarts 616ms\n     \u2713 maintains current with bounded backfill, daily audit and generation restarts 567ms\n     \u2713 matches raw sets and newest-first results for every filter combination: /v1/leases admin=false 2095ms\n     \u2713 matches raw sets and newest-first results for every filter combination: /v1/leases admin=true 1735ms\n     \u2713 matches raw sets and newest-first results for every filter combination: /v1/admin/leases admin=true 1763ms\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af\n\n FAIL  test/aws-qualification-authority.test.ts > AWS qualification authority deployment > revokes an already-admitted GetCallerIdentity when controller finalization is begin\nTestTimeoutError: Test timed out in 5000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with \"testTimeout\".\n \u276f test/aws-qualification-authority.test.ts:253:4\n    251|       ),\n    252|     ),\n    253|   )(\n       |    ^\n    254|     \"revokes an already-admitted $action when controller finalization \u2026\n    255|     async ({ phase, action }) => {\n\n\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af\u23af[1/1]\u23af\n\n\n Test Files  1 failed | 90 passed | 2 skipped (93)\n      Tests  1 failed | 4855 passed | 9 skipped (4865)\n   Start at  05:07:41\n   Duration  128.06s (tests 45%, transform 39%, import 16%, worker 1%)\n\n    Isolate  93 workers spawned \u00b7 ~2.33s startup each (spawn + environment, per file)\n             at least ~7.98s faster with isolate: false \u2014 reuses workers across files instead of one per file\n\n"
+        }
+      ],
+      "folder_unchanged": true,
+      "check_scopes_left": 0
+    }
+  ],
+  "download_by_formation": {
+    "project": "cloakbrowser",
+    "label": "no model",
+    "from": "registry.npmjs.org",
+    "packages": 120,
+    "install_scripts_not_run": 1,
+    "seconds": 17.1,
+    "check": "js-node-tests",
+    "passed": 559,
+    "failed": 5,
+    "skipped": 73,
+    "folder_unchanged": true,
+    "note": "A fresh clone without node_modules. The result is the same as with packages the owner's own npm had installed."
+  }
+}

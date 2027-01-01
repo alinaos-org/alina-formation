@@ -38,7 +38,7 @@ def moved(env, base, project):
             [fx.WORKER.with_name("formation"), "checks", "--suggest", "--packages", "--project", str(project), "--json"],
             env=env | more, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
         )  # fmt: skip
-        said.append("not on this computer" in done.stdout)
+        said.append("this computer does not have" in done.stdout)
     assert said == [True, False], (said, done.stdout, done.stderr)
 
 
