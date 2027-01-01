@@ -429,8 +429,9 @@ pub enum Action {
         #[serde(default)]
         confirmed: bool,
     },
-    /// Let private voice and glasses sessions start new goals in a project,
-    /// with whom they ask and how much each may use decided here.
+    /// Let private voice and glasses sessions and paired phones start new
+    /// goals in a project, with whom they ask and how much each may use
+    /// decided here.
     AllowSpoken {
         project: i64,
         policy: Policy,
@@ -443,8 +444,8 @@ pub enum Action {
     EndSpoken {
         project: i64,
     },
-    /// Start one goal the owner spoke or typed in a private session. `seen`
-    /// names the arrangement that was read out to them.
+    /// Start one goal the owner spoke or typed in a private session or on a
+    /// paired phone. `seen` names the arrangement that was shown to them.
     Spoken {
         project: i64,
         goal: String,
@@ -830,6 +831,10 @@ pub struct Allowed {
     /// Goals started this way in the last 24 hours.
     #[serde(default)]
     pub used: u32,
+    /// Names everything above but the count. A host sends it back with a goal,
+    /// so nothing starts under limits its owner did not read.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub seen: String,
 }
 
 /// Goals a session may start in one project in 24 hours.
