@@ -1630,7 +1630,7 @@ impl Panel {
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
-            (Tap::Itself, ..) if !working => self.choose(tap),
+            (Tap::Itself, ..) if !working => self.choose(tap, cx),
             (
                 Tap::Machines
                 | Tap::Machine(_)
