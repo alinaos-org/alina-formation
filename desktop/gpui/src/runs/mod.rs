@@ -102,6 +102,7 @@ fn request(action: wb::Action, then: Then) -> io::Result<Job> {
             ]
             .into_iter()
             .chain(wb::TOOL_FOLDERS)
+            .chain(wb::MIRRORS)
             .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")
@@ -467,6 +468,7 @@ enum Tap {
     LoadRunner,
     Command,
     Packages,
+    Download,
     SetAside,
     StopTrying,
     Grant,
@@ -1727,6 +1729,7 @@ impl Panel {
                 | Tap::LoadRunner
                 | Tap::Command
                 | Tap::Packages
+                | Tap::Download
                 | Tap::SetAside
                 | Tap::StopTrying
                 | Tap::Grant,
@@ -1824,6 +1827,8 @@ impl Panel {
                 "r" if self.run.is_none() && k.modifiers.shift => Tap::ConfirmMachine,
                 "r" => Tap::Resume,
                 "d" if self.setup.grant.is_some() && k.modifiers.shift => Tap::Command,
+                // The same keys copy packages when there is nothing to download.
+                "k" if k.modifiers.shift && self.run.is_none() && self.downloads() => Tap::Download,
                 "d" => Tap::Details,
                 "e" => {
                     self.advanced = !self.advanced;

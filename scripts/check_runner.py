@@ -63,7 +63,7 @@ try:
     facts["network"] = "connected"
 except OSError as error:
     facts["network"] = type(error).__name__
-facts["sh"] = os.path.exists("/bin/sh")
+facts["sh"] = os.path.exists("/bin/sh") and os.path.exists("/bin/bash")
 facts["envtool"] = os.path.exists("/usr/bin/env")
 facts["shell"] = os.popen("echo from-shell").read().strip()
 try:
@@ -83,10 +83,12 @@ os.makedirs(".git/hooks")
 pathlib.Path(".git/hooks/post-checkout").write_text("#!/bin/sh\n")
 os.makedirs("locked/inner")
 pathlib.Path("locked/inner/file").write_text("x")
-os.chmod("locked", 0)
 os.symlink("/", "escape")
 print("\x1b[31mred\x1b[0m \u202eflipped")
-print("FACTS " + json.dumps(facts))
+print("FACTS " + json.dumps(facts), flush=True)
+# Last, because a check is ended when its folders are measured while one is
+# locked, and that happens every half second.
+os.chmod("locked", 0)
 """
 
 LONG = r"""

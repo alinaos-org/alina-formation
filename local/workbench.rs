@@ -10,6 +10,14 @@ pub const VERSION: u8 = 1;
 /// Where the owner's language tools keep themselves and what they downloaded.
 /// Whoever starts a worker passes these on, or packages would seem missing.
 pub const TOOL_FOLDERS: [&str; 4] = ["CARGO_HOME", "RUSTUP_HOME", "GOPATH", "GOMODCACHE"];
+/// Where packages come from in place of their public registries. The command
+/// and the window hand these on to the worker.
+pub const MIRRORS: [&str; 4] = [
+    "FORMATION_NPM_MIRROR",
+    "FORMATION_CRATES_MIRROR",
+    "FORMATION_GO_MIRROR",
+    "FORMATION_PYTHON_MIRROR",
+];
 pub const RUNNER_SCHEMA: &str = "formation.runner/1";
 pub const CRITERIA_SCHEMA: &str = "formation.criteria/1";
 pub const SCRIPT_SCHEMA: &str = "formation.script/1";
@@ -202,6 +210,15 @@ pub enum Action {
         project: i64,
         #[serde(default)]
         prepare: bool,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        command: String,
+    },
+    /// Download packages that `Suggested` offered, after the owner agreed to
+    /// exactly these. Formation keeps them in its own folder. It then proposes
+    /// checks again, as `Suggest` with `prepare` does.
+    Fetch {
+        project: i64,
+        fetch: Vec<Fetch>,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         command: String,
     },
@@ -1478,6 +1495,9 @@ pub struct Excerpt {
 pub struct Granted {
     pub name: String,
     pub argv: Vec<String>,
+    /// The project's folder it runs in. Empty is the top.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub folder: String,
     /// What it did on the untouched code, when the run tried it first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub now: Option<Outcome>,
@@ -2609,6 +2629,9 @@ pub enum View {
         prepare: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         runner: Option<Box<Runner>>,
+        /// Packages that could be downloaded for more checks.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        fetch: Vec<Fetch>,
     },
     Queue {
         items: Vec<QueueItem>,
@@ -2704,6 +2727,40 @@ pub fn hidden(c: char) -> bool {
 
 pub fn hex(s: &str, lengths: &[usize]) -> bool {
     lengths.contains(&s.len()) && s.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Packages a project's lock file names and this computer does not have. The
+/// owner agrees to each of these before anything is downloaded.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Fetch {
+    /// The language, such as Rust.
+    pub kind: String,
+    /// The project's folders whose lock files name them. Empty is the top.
+    pub folders: Vec<String>,
+    /// How many, and how many of them have a script that will not run.
+    pub packages: u32,
+    #[serde(default)]
+    pub scripts: u32,
+    /// The registry they come from.
+    pub from: String,
+    /// Identifies the lock files. A download for others is refused.
+    pub lock: String,
+}
+
+impl Fetch {
+    pub fn label(&self) -> String {
+        format!(
+            "{} {} {} from {}",
+            self.packages,
+            self.kind,
+            if self.packages == 1 {
+                "package"
+            } else {
+                "packages"
+            },
+            self.from
+        )
+    }
 }
 
 /// A plain relative path inside a copy. Git's own directory, parent steps,

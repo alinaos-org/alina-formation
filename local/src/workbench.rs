@@ -20,6 +20,7 @@ mod choose;
 mod choose_refusal_tests;
 mod consult;
 mod cycle;
+mod fetch;
 #[cfg(test)]
 mod fit_name_tests;
 mod gitbox;
@@ -552,6 +553,7 @@ fn unlink(db: &Connection, project: i64, confirmed: bool) -> Result<()> {
     if db.execute("DELETE FROM links WHERE project=?", [project])? != 1 {
         return Err("This project has no linked repository.".into());
     }
+    fetch::forget(project);
     Ok(())
 }
 
@@ -917,6 +919,9 @@ fn say(view: &View) -> String {
                 latest.detail.reason
             ),
         },
+        View::Stopping { space, .. } if space.is_empty() => {
+            "Asked the download to stop. Nothing is kept from it.".into()
+        }
         View::Stopping {
             requested: true, ..
         } => "Asked the running check to stop. Read its result to learn what ended.".into(),
@@ -1327,6 +1332,27 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => {
             project_name(project)?;
             suggest::suggest(&db, project, prepare, &command)
+        }
+        Action::Fetch {
+            project,
+            fetch,
+            command,
+        } => {
+            project_name(project)?;
+            suggest::fetched(
+                &db,
+                project,
+                &fetch,
+                &command,
+                &mut |kind, seconds, bytes| {
+                    emit(Event::Progress {
+                        v: VERSION,
+                        check: format!("download of {kind} packages"),
+                        seconds,
+                        output_bytes: bytes,
+                    })
+                },
+            )
         }
         Action::LeaveOut {
             run,
