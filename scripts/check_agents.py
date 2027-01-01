@@ -382,6 +382,19 @@ def test(home):
     assert not (profile / "spaces" / space / "agent").exists() and SECRET not in json.dumps(bundle)
     assert (source / "src/calc.py").read_text() == CALC and git(source, "status", "--porcelain") == ""
 
+    # ---- Two models of one agent race, one of them named only by its agent.
+    plan()
+    for twice in ("agent:synth,agent:synth:lab/alpha-1", "agent:synth,agent:synth"):
+        assert "each once" in formation("improve", "--race", twice, GOAL, "--yes", code=1), twice
+    before = used()
+    formation("improve", "--race", "agent:synth,agent:synth:lab/beta-2", "--answers", "agent:synth", GOAL, "--yes")
+    run = ask(env, action="runs", project=project)["runs"][0]["id"]
+    view = ask(env, action="run", run=run)
+    assert view["state"] == "verified" and [r["state"] for r in view["racers"]] == ["verified"] * 2, view["racers"]
+    assert [r["by"] for r in view["racers"]] == ["Agent synth:lab/alpha-1", "Agent synth:lab/beta-2"], view["racers"]
+    assert used() == before + 6, used()
+    ask(env, action="discard", run=run, confirmed=True)
+
     # ---- What it changes is held to the same rules as any other reply.
     def begin(**policy):
         view = ask(env, action="begin", project=project, goal=GOAL, policy={"attempts": 1, **policy})

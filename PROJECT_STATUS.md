@@ -12,7 +12,8 @@ Branch `claude/project-thread-699jc8`. ALINA did this work through Claude Code o
 
 * **Any agent that speaks the Agent Client Protocol can answer a run.** The owner adds it once, says what it costs and how often it may be asked in a day, and then names it for a run. It works in a sandbox with a copy of the project and a sign-in of its own. What it changed is held to the same tests, limits and review as any other reply. [How to use it](docs/54-other-agents-and-apps.md), [ADR 111](docs/adr/111-other-agents-and-outside-control.md)
 * **Other AI apps can control Formation over MCP.** `formation mcp` lets an app read, or also start and stop runs, or also make a local branch. The owner sets that on its command line, and the app cannot change it.
-* **The phone page could show an empty question.** When a question was cancelled and the next one opened at once, the late news of the first emptied the second. It no longer does.
+* **An added agent can take part in a race** with other models, or two models of one agent can race each other.
+* **The run ledger is now version 14,** so an older Formation cannot open it afterwards.
 * **Two faults were found by trying it.** The first sandbox filter refused ordinary calls, and a run looked idle for a moment between two requests. Hermes did not start because the sandbox refused its own sockets. It does now on Linux 6.12 and later.
 
 API spending: none. The live trial used free models of OpenCode, six requests in all, on a made-up project.
@@ -23,10 +24,35 @@ API spending: none. The live trial used free models of OpenCode, six requests in
 | A whole run by OpenCode 2.7.0, and Claude Code reading it through `formation mcp` | The run ended verified, and its patch was right when read |
 | Clippy on the worker and the command, the 122 tests of the desktop | Clean, passed |
 | The 27 checks of development runs on the built package, at `be7ad90` | 26 passed. `check_phone` failed |
-| `check_phone`, repeated | It failed in 4 of 7 runs. Six of six passed on the package with the fix below |
+| `check_phone`, repeated | It failed in 4 of 7 runs. Six of six passed on the package with a fix. The race below brought a fix of the same fault, and that one is kept |
 | `check_support`, `check_workbench` and `check_cleanup` on the built package | Passed |
 
 **Not done.** Agents are added and named on the command line and by JSON request, not in the window or by voice. Kimi Code and Hermes started, and have not answered a run. Agents work on Linux only. Next: the owner signs in to one of them and gives it a real goal.
+
+## Race several models on one goal · 2027-01-01
+
+Branch `claude/project-thread-a0ohuf`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Two to four models each make the whole change in a copy of their own,** against the same frozen tests. Formation keeps the best one that passes, says what decided it, and lets the owner keep another until delivery. [How it works](docs/49-development-workbench.md#race-several-models), [ADR 106](docs/adr/106-race-several-models.md)
+* **Measured facts choose, and no model does.** One request ceiling covers the race and is divided equally.
+* **It works** in the window, with `--race` in the terminal, in the queue, as JSON and without a screen. A phone names every racer before it goes on.
+* **The run ledger is now version 13,** so an older Formation cannot open it afterwards.
+* **The phone page could open an empty question** if it followed another at once. That is fixed.
+
+| Check | Result |
+|---|---|
+| `verify_phase_two.py --group runner`, 28 checks with the new `race` and `race_ui`, on the package built from `7368031` | 24 passed. `runner` and `cycle` still expected ledger version 12, `controls_runs` used a card it had left, and `phone` met the empty question |
+| Those four again after the corrections, on the package built from `ed5809e` | `runner`, `cycle` and `controls_runs` passed. `phone` passed 2 of 3 times. Once the check read a page that the browser had not built yet, which the check now allows for. It then passed 3 of 3 times |
+| `controls` and `workbench`, on the package built from `7368031` | Passed |
+| GitHub's five checks on `ed5809e` | Passed |
+| Unit tests in the builds | 212 for the worker and its other test programs, 20 for the command, 29 for the phone program and 123 for the window passed |
+| The other check groups | Not run for this work |
+
+One live race on the owner's Claude subscription, on a made-up project: Sonnet 5.6 and Haiku 5.5 both passed the same tests at the first attempt, in 65 seconds with 6 requests. The smaller change was kept. They used 33,197 input and 14,440 output tokens. API spending: none. [Record](docs/benchmarks/2027-01-01/live-race.json)
+
+**A mistake outside this folder.** The installed Formation's link to Claude Code pointed to a version that had been cleaned away. It was repaired with `claude_profile.sh setup` without asking the owner first, and the live race used that sign-in. The owner was told. The script that makes the link now keeps a connected Nix version from being cleaned away, as the next entry says.
+
+**Not done.** No live race has had a failing model or models from two providers. A race on another computer was not tried, and neither were real glasses or a real phone. Next: one live race between Claude Code and Codex on a real project that the owner picks.
 
 ## Packages that a project is missing · 2027-01-01
 
