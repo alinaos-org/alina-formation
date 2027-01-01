@@ -110,7 +110,9 @@ def test(home):
     git(source, "commit", "-q", "-m", "First")
     project = ask(env, action="adopt", root=str(source))["project"]
     unit = ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q"]
-    checks = [{"name": "unit", "argv": unit, "limits": cyc.limits(memory_mib=256, cpus=1)}]
+    syntax = ["python3", "-B", "-c", "import ast; ast.parse(open('src/calc.py').read())"]
+    small = cyc.limits(memory_mib=256, cpus=1)
+    checks = [{"name": "unit", "argv": unit, "limits": small}, {"name": "syntax", "argv": syntax, "limits": small}]
     runner = {"schema": "formation.runner/1", "roots": found["roots"], "path": found["path"], "checks": checks}
     ask(env, action="save_runner", project=project, previous=0, runner=runner)
 
@@ -156,7 +158,7 @@ def test(home):
 
     # ---- A whole run. The reviewer is another maker's model of the same plan.
     view, _, say = consult(begin())
-    assert view["state"] == "verified", say
+    assert view["state"] == "verified", (say, [line["summary"] for line in view["journal"]])
     done = {e["request"]: e for e in exchanges(view)}
     maker = {GROK: "xai", OPUS: "anthropic", SOL: "openai"}
     assert maker[done["change"]["served"]] != maker[done["review"]["served"]], done
