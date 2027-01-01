@@ -45,6 +45,11 @@ TRIALS = {
 }  # fmt: skip
 
 
+def digest(file):
+    with file.open("rb") as weights:
+        return hashlib.file_digest(weights, "sha256").hexdigest()
+
+
 def test(base, vm, files):
     home = base / "home"
     source = home / "projects/calculator"
@@ -81,8 +86,8 @@ def test(base, vm, files):
     for file in files:
         name = file.stem.lower().replace("_", "-") + ":file"
         with file.open("rb") as weights:
-            subprocess.run([*vm.line("root"), "cat > /tmp/model.gguf"], stdin=weights, check=True, timeout=900)
-        vm.ssh(f"cd /tmp && echo 'FROM ./model.gguf' > Modelfile && ollama create {name} -f Modelfile && rm model.gguf", user="root")
+            subprocess.run([*vm.line("root"), "cat > /tmp/model.gguf"], stdin=weights, check=True, timeout=1800)
+        vm.ssh(f"cd /tmp && echo 'FROM ./model.gguf' > Modelfile && ollama create {name} -f Modelfile && rm model.gguf", user="root", timeout=1800)
         names.append(name)
     say(f"Ollama there has {', '.join(names)}")
 
@@ -132,7 +137,7 @@ def test(base, vm, files):
                 say(f"    {e['request']} from {e['by']}: {'used' if e['used'] else e.get('unusable') or e.get('declined')}")
     record = {
         "schema": "formation.own-model/1",
-        "models": [{"name": n, "file": f.name, "sha256": hashlib.sha256(f.read_bytes()).hexdigest()} for n, f in zip(names, files)],
+        "models": [{"name": n, "file": f.name, "sha256": digest(f)} for n, f in zip(names, files)],
         "simulated": False,
         "trials": rows,
     }
