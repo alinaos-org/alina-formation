@@ -385,12 +385,19 @@ def test(home):
         plan(**changed)
         view = begin()
         code = consult(view).wait(timeout=120)
-        return code, ask(env, action="evidence", run=view["id"])["bundle"]
+        bundle = ask(env, action="evidence", run=view["id"])["bundle"]
+        drop(view["id"])
+        return code, bundle
+
+    def drop(run):
+        """A project has room for eight open runs."""
+        ask(env, action="halt", run=run)
+        ask(env, action="discard", run=run, confirmed=True)
 
     _, bundle = after(change="tests")
     assert bundle["attempts"][-1]["standing"] == "refused" and "protect" in bundle["attempts"][-1]["reason"], bundle["attempts"]
     _, bundle = after(change="worded")
-    assert bundle["attempts"][-1]["summary"] == "Add triple" and bundle["attempts"][-1]["standing"] != "refused", bundle["attempts"]
+    assert "Accepted attempt 1 for checking. It changes 1 file." in [s["summary"] for s in bundle["journal"]], bundle["journal"]
     for does, needle in [
         ({"change": "nothing"}, "without changing a file"),
         ({"change": "link"}, "something other than a file"),
@@ -402,13 +409,14 @@ def test(home):
         ({"reason": "max_tokens"}, ""),
     ]:
         code, bundle = after(**does)
-        assert code == 1 and bundle["attempts"] == [], (does, bundle["attempts"])
+        assert code == 0 and "Accepted attempt" not in json.dumps(bundle["journal"]), (does, code, bundle["journal"][-2:])
         assert needle in json.dumps(bundle["journal"]) + json.dumps(bundle["exchanges"]), (needle, bundle["journal"][-2:], bundle["exchanges"])
     _, bundle = after(change="decline")
-    assert "cannot be met here" in json.dumps(bundle["journal"]), bundle["journal"]
-    view = begin()
-    who = dict(action="consult", run=view["id"], step=view["step"], rounds=1)
-    refuse(env, "more than one beta-2", **who, advisor={"client": "agent", "model": "synth:beta-2"})
+    assert "cannot be met here" in json.dumps(bundle["attempts"]), bundle["attempts"]
+    view, before = begin(), used()
+    consult(view, ":beta-2").wait(timeout=60)
+    assert "more than one beta-2" in json.dumps(ask(env, action="evidence", run=view["id"])["bundle"]["journal"]) and used() == before
+    drop(view["id"])
     sent = len(notes("asked"))
 
     # ---- A stop ends every process of it. Its count stays.

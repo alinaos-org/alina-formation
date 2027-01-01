@@ -598,6 +598,14 @@ fn tally(n: usize) -> String {
     cycle::count(n, "improvement", "improvements")
 }
 
+/// A model's name as it is said aloud. An agent's model is often a path.
+fn aloud(label: &str) -> String {
+    match Advisor::parse(label).as_ref().and_then(Advisor::agent) {
+        Some((name, _)) => format!("Agent {name}"),
+        None => label.into(),
+    }
+}
+
 /// What a shift has done up to now, to end a clause.
 fn so_far(run: &RunView) -> String {
     match run.parts.iter().filter(|p| p.done).count() {
@@ -879,11 +887,11 @@ fn say(view: &View) -> String {
         View::Run { run } => {
             let said = stands(run);
             let asked = if !run.asking.is_empty() {
-                format!(" {} is answering.", run.asking)
+                format!(" {} is answering.", aloud(&run.asking))
             } else if !run.unconfirmed.is_empty() {
                 format!(
                     " A request to {} was interrupted. Whether it was sent or counted is not known.",
-                    run.unconfirmed
+                    aloud(&run.unconfirmed)
                 )
             } else {
                 String::new()

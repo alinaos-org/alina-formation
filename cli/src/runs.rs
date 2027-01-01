@@ -8,10 +8,11 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     io::{Read, Write},
     os::unix::process::CommandExt,
     process::{Command, Stdio},
+    sync::{Mutex, MutexGuard, PoisonError},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -459,21 +460,37 @@ fn hand_over(work: &Drive, on: &mut dyn FnMut(&Event)) -> Res<(String, View)> {
     answer
 }
 
+/// Runs that a copy started by `set_off` still works on.
+static AT_WORK: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+fn at_work() -> MutexGuard<'static, BTreeSet<String>> {
+    AT_WORK.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether somebody works on a run. Between two of its requests nothing shows
+/// in the run itself, so a copy that this program started counts as well.
+pub fn going(run: &RunView) -> bool {
+    busy(run) || at_work().contains(&run.id)
+}
+
 /// Start that copy and return once it has a run that is going on. The rest is
 /// read and left, so the copy never waits for this program.
 pub fn set_off(work: Drive) -> Res<String> {
     let (tx, rx) = std::sync::mpsc::channel();
-    let known = work.run.clone();
+    let mut run = work.run.clone();
     thread::spawn(move || {
         let done = hand_over(&work, &mut |event| {
-            let run = match event {
-                Event::Stage { run, .. } => Some(run.clone()),
-                _ => known.clone(),
-            };
-            if let Some(run) = run {
-                let _ = tx.send(Ok(run));
+            if let Event::Stage { run: id, .. } = event {
+                run.get_or_insert_with(|| id.clone());
+            }
+            if let Some(run) = &run {
+                at_work().insert(run.clone());
+                let _ = tx.send(Ok(run.clone()));
             }
         });
+        if let Some(run) = &run {
+            at_work().remove(run);
+        }
         let _ = tx.send(match done {
             Ok((_, View::Run { run })) => Ok(run.id),
             Ok(_) => Err(Fail::new("No run was started.")),
