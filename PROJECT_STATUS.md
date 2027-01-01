@@ -6,6 +6,25 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Pull requests from a verified change · 2026-12-31
+
+Branch `claude/project-thread-bmjmva`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A verified result can become a pull request on GitHub,** with the owner's own `gh` and only after they saw the repository, the title, the text and the number of commits. It works from a JSON request, from `formation pull-request` and in the window. [How to use it](docs/49-development-workbench.md#open-a-pull-request), [ADR 110](docs/adr/110-pull-requests.md)
+* **Its checks and remarks can be read in Formation.** They can fill a request for changes, which the owner reads before it starts. The new result moves the same pull request on.
+* **T3 Code was compared with Formation from its source.** [Comparison](docs/53-t3-code-comparison.md)
+
+API spending and model requests: none. The checks use recorded replies.
+
+| Check | Result |
+|---|---|
+| All 25 checks of development runs on the built package, with the windows and the new `check_pull`, which has a stand-in for `gh` and GitHub | Passed. Eight first failed because this worktree linked no test tools or old ones |
+| 131 workbench tests of the worker, 20 tests of the command, Clippy on both | Passed, clean |
+| GitHub's five checks, with Clippy and all 122 tests of the desktop, two of them new | Passed |
+| The other check groups | Not run for this work |
+
+**Not done.** No pull request has been opened on GitHub itself by Formation. There is no voice or glasses action for it. Forks, other hosts and the logs of checks are not supported. Next: open one on a real repository that the owner picks.
+
 ## Version 0.1.1 published · 2026-12-31
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved it, and [the release](https://github.com/alinaos-org/alina-formation/releases/tag/v0.1.1) is public. "Large and imperfect projects" below came after its last tests, so it is on `main` and not in 0.1.1.

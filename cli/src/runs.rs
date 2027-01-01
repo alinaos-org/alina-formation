@@ -704,6 +704,10 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
             "Only a verified change can be changed further. Start a new run.",
         ));
     }
+    change(ctx, run, note)
+}
+
+fn change(ctx: &Ctx, run: RunView, note: String) -> Res<u8> {
     let term = &ctx.term;
     let line = &ctx.line;
     // What the owner set for the earlier run holds unless said otherwise.
@@ -1508,7 +1512,21 @@ fn next(term: &Term, run: &RunView) {
         return;
     }
     match (run.state, run.ask.as_deref(), &run.delivered) {
+        (RunState::Verified, _, Some(_)) if run.pull.is_some() => {
+            term.next(
+                "See its checks and remarks with",
+                &format!("formation pull-request {id}"),
+            );
+            term.next(
+                "Answer them with a new change with",
+                &format!("formation pull-request {id} --revise"),
+            );
+        }
         (RunState::Verified, _, Some(there)) => {
+            term.next(
+                "Open a pull request on GitHub with",
+                &format!("formation pull-request {id}"),
+            );
             term.next(
                 "Merge it yourself with",
                 &format!("git merge {}", there.branch),
@@ -1869,6 +1887,134 @@ pub fn deliver(ctx: &Ctx) -> Res<u8> {
             confirmed: true,
         },
     )
+}
+
+/// Open a pull request from a result, see how it stands, or answer what was
+/// said there.
+pub fn pull_request(ctx: &Ctx) -> Res<u8> {
+    let (term, line) = (&ctx.term, &ctx.line);
+    let revise = line.has("revise");
+    let run = if revise || line.has("status") {
+        pick(ctx, line.word(), "has no pull request.", &|r| {
+            r.pull.is_some()
+        })?
+    } else {
+        pick(ctx, line.word(), "has no verified change.", &|r| {
+            r.state == RunState::Verified
+        })?
+    };
+    if revise || run.pull.is_some() {
+        return stands(ctx, run, revise);
+    }
+    let ask = |seal: String| Action::PullRequest {
+        run: run.id.clone(),
+        base: line.get("base").unwrap_or_default().to_owned(),
+        draft: line.has("draft"),
+        confirmed: !seal.is_empty(),
+        seal,
+    };
+    let (say, view) = worker::ask(ask(String::new()))?;
+    let View::PullOffer { offer } = view else {
+        return project::unexpected();
+    };
+    term.heading(&match offer.updates {
+        Some(n) => format!("Move pull request {n} of {} on", offer.repository),
+        None => format!("Pull request to {}", offer.repository),
+    });
+    term.line(&format!(
+        "  {} on branch {}, to merge into {}",
+        count(offer.commits, "commit", "commits"),
+        offer.branch,
+        offer.base
+    ));
+    if offer.updates.is_none() {
+        term.line(&format!("  Title: {}\n", offer.title));
+        term.line(&offer.body);
+    }
+    if term.json && !term.yes {
+        term.view(&say, View::PullOffer { offer });
+        return Ok(0);
+    }
+    term.confirm(&format!(
+        "Send this to GitHub with the account that gh is signed in to? {} Your project's own Git hooks do not run.",
+        if offer.public {
+            "The repository is public, so anyone can read the change."
+        } else {
+            "People with access to the repository can read the change."
+        }
+    ))?;
+    let (say, view) = worker::ask(ask(offer.seal))?;
+    let View::Run { run } = view else {
+        return project::unexpected();
+    };
+    if let Some(step) = run.journal.last() {
+        term.line(&step.summary);
+    }
+    if let Some(pull) = &run.pull {
+        term.line(&pull.url);
+    }
+    next(term, &run);
+    term.view(&say, View::Run { run });
+    Ok(0)
+}
+
+fn stands(ctx: &Ctx, run: RunView, revise: bool) -> Res<u8> {
+    let term = &ctx.term;
+    let (say, view) = worker::ask(Action::PullStatus {
+        run: run.id.clone(),
+    })?;
+    let View::Pull { status } = view else {
+        return project::unexpected();
+    };
+    term.heading(&say);
+    term.line(&format!("  {}", status.pull.url));
+    if status.moved {
+        term.mark("!", "It holds commits that Formation did not put there.");
+    }
+    for check in &status.checks {
+        let mark = match check.result {
+            wb::PullResult::Passed => "✓",
+            wb::PullResult::Failed => "✗",
+            wb::PullResult::Running => "…",
+        };
+        term.mark(mark, &check.name);
+    }
+    for r in &status.remarks {
+        let place = if r.place.is_empty() {
+            String::new()
+        } else {
+            format!(" on {}", r.place)
+        };
+        let outside = if r.inside { "" } else { ", from outside" };
+        term.line(&format!("\n  {} {}{place}{outside}", r.by, r.verdict));
+        if !r.text.is_empty() {
+            term.line(&format!("    {}", r.text.replace('\n', "\n    ")));
+        }
+    }
+    if !revise {
+        let failed = status
+            .checks
+            .iter()
+            .any(|c| c.result == wb::PullResult::Failed);
+        if status.note.is_some() {
+            term.next(
+                "Answer with a new change with",
+                &format!("formation pull-request {} --revise", short(&run.id)),
+            );
+        }
+        term.view(&say, View::Pull { status });
+        return Ok(if failed { 3 } else { 0 });
+    }
+    if !matches!(status.state, wb::PullState::Open | wb::PullState::Draft) {
+        return Err(Fail::new("That pull request is no longer open."));
+    }
+    let note = status.note.ok_or(Fail::new(
+        "Nobody who belongs to the repository has said anything new there, and no check failed. To change something else, use formation revise.",
+    ))?;
+    term.line("");
+    term.heading("This is what the model gets");
+    term.line(&note);
+    change(ctx, run, note)
 }
 
 /// Do one thing to a run and show how it stands.
