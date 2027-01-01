@@ -167,7 +167,7 @@ def test(home, port):
         """One request, what came of it and the journal. The run is dropped."""
         view = begin(**choosing)
         call(env, action="consult", run=view["id"], step=view["step"], rounds=1, advisor=advisor)
-        exchanges = ask(env, action="evidence", run=view["id"])["bundle"]["exchanges"]
+        exchanges = ask(env, action="evidence", run=view["id"])["bundle"].get("exchanges", [])
         said = " ".join(line["summary"] for line in ask(env, action="run", run=view["id"])["journal"])
         ask(env, action="discard", run=view["id"], confirmed=True)
         return (exchanges or [None])[-1], said

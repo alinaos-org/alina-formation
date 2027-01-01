@@ -19,7 +19,8 @@ Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code o
 |---|---|
 | Unit tests and Clippy of the worker, the command and the phone's program, with `main` merged in | Passed, clean |
 | GitHub's checks of the desktop, with Clippy and all its tests | Passed |
-| Built package and its checks | Pending |
+| 38 checks of the package built from `a401c2e`, with the new `check_grok.py` and `check_providers.py`, the whole runner group and its windows | Passed. Three check scripts were corrected on the way: `providers` misread an empty list, and `start_ui` and `runs_ui` expected the shorter list of models. `cycle`, `runner`, `cli` and `controls_runs` failed beside other checks, because they count every check on the computer, and passed alone |
+| The other check groups | Not run for this work |
 
 Live use: four short questions to the real Grok Build client on the owner's plan, outside Formation. The plan reported no extra cost. API spending: none.
 
