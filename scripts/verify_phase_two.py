@@ -95,7 +95,7 @@ def run(name, group, text_only=False):
         # The runner and cycle tests place each check in a systemd user scope,
         # which the nested namespace cannot reach. Their checks have no network.
         # The same holds for the part of the session check that resumes a run.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "remote", "consult", "own", "api", "choose", "packages", "tidy", "queue", "week", "parts", "revise", "pull", "refresh", "shift", "cli", "cli_remote", "phone", "runs_ui", "parts_ui", "shift_ui", "start_ui", "choose_ui", "machines_ui", "controls_runs"}:
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "remote", "consult", "own", "api", "choose", "grok", "providers", "packages", "tidy", "queue", "week", "parts", "revise", "pull", "refresh", "shift", "cli", "cli_remote", "phone", "runs_ui", "parts_ui", "shift_ui", "start_ui", "choose_ui", "machines_ui", "controls_runs"}:
             command = [
                 "unshare",
                 "-Un",

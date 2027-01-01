@@ -172,6 +172,37 @@ impl Candidate {
     }
 }
 
+/// How long a line that may be read aloud can be.
+const SPOKEN: usize = 299;
+
+/// Why routes cannot be asked, each reason once with everyone it holds for.
+/// Reasons that do not fit in `room` are only counted.
+fn not_ready(offers: &[Offer], room: usize) -> String {
+    let mut why: Vec<(&str, Vec<&str>)> = vec![];
+    for o in offers.iter().filter(|o| !o.ready) {
+        match why.iter_mut().find(|(note, _)| *note == o.note) {
+            Some((_, who)) => who.push(o.client.name()),
+            None => why.push((&o.note, vec![o.client.name()])),
+        }
+    }
+    let total: usize = why.iter().map(|(_, who)| who.len()).sum();
+    let rest = |n: usize| match n {
+        0 => String::new(),
+        1 => " One more is not ready.".into(),
+        n => format!(" {n} more are not ready."),
+    };
+    let (mut say, mut told) = (String::new(), 0);
+    for (note, who) in why {
+        let line = format!(" {}: {note}", who.join(", "));
+        let left = rest(total - told - who.len());
+        if say.len() + line.len() + left.len() <= room {
+            say.push_str(&line);
+            told += who.len();
+        }
+    }
+    say + &rest(total - told)
+}
+
 /// The best of these for a request, and why. `lead` is whoever this project's
 /// results put clearly ahead for changes.
 fn best(
@@ -598,14 +629,16 @@ impl Chooser {
             .map(|(c, why)| (c.advisor, why))
             .map_err(|why| {
                 let mut say = format!("Nobody can be chosen for {}. {why}", need.name());
-                for o in offers.iter().filter(|o| !o.ready) {
-                    say.push_str(&format!(" {}: {}", o.client.name(), o.note));
-                }
+                let mut end = String::new();
                 if !offers.iter().any(|o| o.client.metered().is_some()) {
-                    say.push_str(" No API account was used in its place.");
+                    end.push_str(" No API account was used in its place.");
                 }
-                say.push_str(" Name someone, or reply yourself.");
-                say
+                end.push_str(" Name someone, or reply yourself.");
+                say.push_str(&not_ready(
+                    offers,
+                    SPOKEN.saturating_sub(say.len() + end.len()),
+                ));
+                say + &end
             })
     }
 
@@ -1046,6 +1079,57 @@ mod tests {
             advisor: auto,
         }];
         assert!(validate_policy(&policy).is_err());
+    }
+
+    #[test]
+    fn a_refusal_stays_short_enough_to_hear() {
+        let offer = |client, note: &str| Offer {
+            client,
+            ready: false,
+            note: note.into(),
+            models: vec![],
+            read: None,
+            used: None,
+            left: None,
+        };
+        let paused = "Provider paused in Subscriptions.";
+        let mut offers = vec![
+            offer(Client::Claude, paused),
+            offer(Client::Codex, paused),
+            offer(Client::Gemini, "It is not signed in for Formation."),
+        ];
+        assert_eq!(
+            not_ready(&offers, 200),
+            " Claude Code, Codex: Provider paused in Subscriptions. \
+             Gemini: It is not signed in for Formation."
+        );
+        assert_eq!(
+            not_ready(&offers, 90),
+            " Claude Code, Codex: Provider paused in Subscriptions. One more is not ready."
+        );
+        // Every route with a reason of its own still fits.
+        offers = Client::ROUTES
+            .iter()
+            .map(|c| {
+                offer(
+                    *c,
+                    &format!("{} did not say when it can be asked.", c.name()),
+                )
+            })
+            .collect();
+        let chooser = Chooser {
+            scores: vec![],
+            lead: None,
+            tried: vec![],
+        };
+        let why = chooser
+            .choose(1, &Policy::default(), &need("criteria"), &offers)
+            .unwrap_err();
+        assert!(
+            why.len() < 300 && why.contains("more are not ready."),
+            "{why}"
+        );
+        assert!(why.ends_with("Name someone, or reply yourself."), "{why}");
     }
 
     #[test]
