@@ -589,13 +589,10 @@ impl Render for Panel {
                 );
             }
             if !self.active() && !self.busy() {
-                top = top.child(press(
-                    cx,
-                    "talk-remove",
-                    "Remove…",
-                    Look::Quiet,
-                    Tap::Remove,
-                ));
+                top = top.child(
+                    press(cx, "talk-remove", "Remove…", Look::Quiet, Tap::Remove)
+                        .aria_keyshortcuts("Control+Delete"),
+                );
             }
             main = main.child(top);
             if self.sure == Some(Sure::Remove) {

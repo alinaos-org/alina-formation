@@ -438,6 +438,7 @@ impl Panel {
                     self.talks.clear();
                     self.close();
                     self.list();
+                    self.focus(window, cx);
                 }
             }
             (Tap::Open(i), _) => {
@@ -445,6 +446,8 @@ impl Panel {
                     self.close();
                     self.open = Some(t);
                     self.look();
+                    // The row that was pressed is gone, and its focus with it.
+                    self.focus(window, cx);
                 }
             }
             (Tap::Back, _) => {
