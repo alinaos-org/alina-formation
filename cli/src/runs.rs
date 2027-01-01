@@ -670,10 +670,10 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
             "Only a verified change can be changed further. Start a new run.",
         ));
     }
-    change(ctx, run, note)
+    change(ctx, run, note, remarks)
 }
 
-fn change(ctx: &Ctx, run: RunView, note: String) -> Res<u8> {
+fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Res<u8> {
     let term = &ctx.term;
     let line = &ctx.line;
     // What the owner set for the earlier run holds unless said otherwise.
@@ -1986,7 +1986,7 @@ fn stands(ctx: &Ctx, run: RunView, revise: bool) -> Res<u8> {
     term.line("");
     term.heading("This is what the model gets");
     term.line(&note);
-    change(ctx, run, note)
+    change(ctx, run, note, vec![])
 }
 
 /// Do one thing to a run and show how it stands.
