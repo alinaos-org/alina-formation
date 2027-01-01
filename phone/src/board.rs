@@ -768,7 +768,10 @@ mod tests {
             panic!("only going on fits a waiting race")
         };
         let said = serde_json::to_string(resume).unwrap();
-        assert!(said.contains("Claude Code and Codex each make the change"), "{said}");
+        assert!(
+            said.contains("Claude Code and Codex each make the change"),
+            "{said}"
+        );
     }
 
     #[test]
