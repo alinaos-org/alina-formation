@@ -17,6 +17,31 @@ Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code o
 Checks are still running. Their results will stand here before this is merged.
 
 **Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
+## Other agents, and control from other apps · 2027-01-01
+
+Branch `claude/project-thread-699jc8`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Any agent that speaks the Agent Client Protocol can answer a run.** The owner adds it once, says what it costs and how often it may be asked in a day, and then names it for a run. It works in a sandbox with a copy of the project and a sign-in of its own. What it changed is held to the same tests, limits and review as any other reply. [How to use it](docs/54-other-agents-and-apps.md), [ADR 111](docs/adr/111-other-agents-and-outside-control.md)
+* **Other AI apps can control Formation over MCP.** `formation mcp` lets an app read, or also start and stop runs, or also make a local branch. The owner sets that on its command line, and the app cannot change it.
+* **An added agent can take part in a race** with other models, or two models of one agent can race each other.
+* **The run ledger is now version 14,** so an older Formation cannot open it afterwards.
+* **Two faults were found by trying it.** The first sandbox filter refused ordinary calls, and a run looked idle for a moment between two requests. Hermes did not start because the sandbox refused its own sockets. It does now on Linux 6.12 and later.
+
+API spending: none. The live trial used free models of OpenCode, six requests in all, on a made-up project.
+
+| Check | Result |
+|---|---|
+| The new `check_agents`, with a synthetic agent that tries to leave its sandbox and a synthetic app | Passed |
+| A whole run by OpenCode 2.7.0, and Claude Code reading it through `formation mcp` | The run ended verified, and its patch was right when read |
+| Clippy on the worker and the command, the 122 tests of the desktop | Clean, passed |
+| The 27 checks of development runs on the built package, at `be7ad90` | 26 passed. `check_phone` failed |
+| `check_phone`, repeated | It failed in 4 of 7 runs. Six of six passed on the package with a fix. The race below brought a fix of the same fault, and that one is kept |
+| `check_support`, `check_workbench` and `check_cleanup` on the package built from `be7ad90` | Passed |
+| The 32 checks of development runs on the package built from `48c3005`, with races, package downloads and the new providers merged in | 31 passed. `consult` and `choose` failed beside other checks and passed alone. `agents` stopped at a wrong exit code in its own new race test, and passed once that was corrected |
+| GitHub's five checks on `48c3005` | Passed |
+
+**Not done.** Agents are added and named on the command line and by JSON request, not in the window or by voice. Kimi Code and Hermes started, and have not answered a run. Agents work on Linux only. Next: the owner signs in to one of them and gives it a real goal.
+
 ## Models from any provider · 2027-01-01
 
 Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.

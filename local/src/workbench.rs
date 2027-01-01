@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod agents;
 mod aside;
 #[cfg(test)]
 mod aside_list_tests;
@@ -238,6 +239,17 @@ const MIGRATIONS: &[&str] = &[
     // A goal may now be given to several models at once, which an older
     // Formation cannot read.
     "PRAGMA user_version=13;",
+    // Coding agents the owner added, and when each was asked. The requests
+    // stay counted after an agent is removed, so adding it again does not
+    // give the day a new start. An advisor may now be `agent`, which an older
+    // Formation cannot read.
+    "
+    CREATE TABLE agents(
+        name TEXT PRIMARY KEY CHECK(length(name) BETWEEN 1 AND 24),
+        agent TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0),
+        created INTEGER NOT NULL) STRICT;
+    CREATE TABLE agent_asks(name TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=14;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -646,6 +658,18 @@ fn tally(n: usize) -> String {
     cycle::count(n, "improvement", "improvements")
 }
 
+/// Models' names as they are said aloud, where several are joined as in a
+/// sentence. An agent's model is often a path.
+pub(crate) fn aloud(labels: &str) -> String {
+    let one = |label: &str| match Advisor::parse(label).as_ref().and_then(Advisor::agent) {
+        Some((name, _)) => format!("Agent {name}"),
+        None => label.into(),
+    };
+    let some = |part: &str| part.split(", ").map(one).collect::<Vec<_>>().join(", ");
+    let parts: Vec<_> = labels.split(" and ").map(some).collect();
+    parts.join(" and ")
+}
+
 /// What a shift has done up to now, to end a clause.
 fn so_far(run: &RunView) -> String {
     match run.parts.iter().filter(|p| p.done).count() {
@@ -659,7 +683,7 @@ fn raced(run: &RunView) -> String {
     match run.racers.iter().find(|r| r.kept) {
         Some(r) => format!(
             ". The change is by {}. {}",
-            r.by,
+            aloud(&r.by),
             r.why.trim_end_matches('.')
         ),
         None => String::new(),
@@ -671,7 +695,7 @@ fn raced(run: &RunView) -> String {
 fn standing(run: &RunView) -> String {
     let of = |wanted: fn(&Racer) -> bool| -> Vec<String> {
         let those = run.racers.iter().filter(|r| wanted(r));
-        those.map(|r| r.by.clone()).collect()
+        those.map(|r| aloud(&r.by)).collect()
     };
     let out = |r: &Racer| r.state == Some(RunState::Unverified);
     let open = |r: &Racer| !matches!(r.state, Some(RunState::Verified | RunState::Unverified));
@@ -996,7 +1020,7 @@ fn say(view: &View) -> String {
             } else if !run.asking.is_empty() {
                 format!(
                     " {} {} answering.",
-                    run.asking,
+                    aloud(&run.asking),
                     if run.asking.contains(" and ") {
                         "are"
                     } else {
@@ -1006,7 +1030,7 @@ fn say(view: &View) -> String {
             } else if !run.unconfirmed.is_empty() {
                 format!(
                     " A request to {} was interrupted. Whether it was sent or counted is not known.",
-                    run.unconfirmed
+                    aloud(&run.unconfirmed)
                 )
             } else {
                 String::new()
@@ -1214,6 +1238,20 @@ fn say(view: &View) -> String {
                 (None, _) => "Formation is well. Nothing needs you.".into(),
             }
         }
+        View::Agents {
+            looked: Some(l), ..
+        } => {
+            if l.ready {
+                format!("{} is ready.", l.name)
+            } else {
+                format!("{} is not ready. {}", l.name, l.note)
+            }
+        }
+        View::Agents { agents, .. } => match agents.len() {
+            0 => "No other coding agent is added.".into(),
+            1 => "One coding agent is added.".into(),
+            n => format!("{n} coding agents are added."),
+        },
         View::Accounts { accounts, .. } => accounts_aloud(accounts),
         View::Machines {
             machines,
@@ -1590,6 +1628,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         }
         Action::SetNotice { on } => queue::tell(&db, on),
         Action::Accounts => meter::accounts(),
+        Action::Agents => agents::view(&db, None),
+        Action::SaveAgent {
+            agent,
+            previous,
+            confirmed,
+        } => agents::save(&mut db, &agent, previous, confirmed),
+        Action::LookAgent { name } => agents::look(&db, &name),
+        Action::RemoveAgent { name, confirmed } => agents::remove(&mut db, &name, confirmed),
         Action::Scorecard { project } => {
             project_name(project)?;
             scorecard::scorecard(&db, project)
@@ -1779,6 +1825,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
 /// The supervisor half of a running check. See `runner::guard`.
 pub fn guard(dir: &std::ffi::OsStr) -> Result<()> {
     runner::guard(Path::new(dir))
+}
+
+/// An agent's own sign-in, in the terminal this was started from.
+pub fn sign_in(name: &std::ffi::OsStr) -> Result<()> {
+    agents::sign_in(&ledger()?, name.to_str().unwrap_or_default())
 }
 
 /// The other computer's half: answer one request that came over SSH, or hold

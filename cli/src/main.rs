@@ -1,8 +1,10 @@
 //! `formation`: every step from a new project to a branch, from a terminal.
 //! Each command is one or more requests to the headless worker, so this
 //! program adds no rule of its own and holds no state.
+mod agents;
 mod computers;
 mod generate;
+mod mcp;
 mod phone;
 mod project;
 mod queue;
@@ -44,6 +46,8 @@ fn run(args: &[String]) -> Res<u8> {
         "setup" => project::setup(&ctx),
         "connect" => project::connect(&ctx),
         "account" => project::account(&ctx),
+        "agent" => agents::agent(&ctx),
+        "mcp" => mcp::mcp(ctx),
         "limits" => project::limits(&ctx),
         "link" => project::link(&ctx),
         "unlink" => project::unlink(&ctx),

@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, race, remote, runner, searching, space, steady, tidy};
+use super::{agents, beside, now, parts, race, remote, runner, searching, space, steady, tidy};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -787,11 +787,15 @@ pub(super) fn open(
     db: &mut Connection,
     project: i64,
     goal: &str,
-    policy: Policy,
+    mut policy: Policy,
     script: Option<Script>,
 ) -> Result<String> {
     if !valid_goal(goal) {
         return Err("Describe the goal in up to 4000 plain characters.".into());
+    }
+    // A racer is known by the exact name that will be on its replies.
+    for racer in &mut policy.race {
+        *racer = agents::full(db, racer)?;
     }
     startable(db, project, &policy, script.as_ref())?;
     race::room(db, project, &policy)?;

@@ -9,7 +9,7 @@ use super::{
 use crate::{
     bench::{Ask, CLASHES, Outcome, RunState},
     protocol::{Command, develop::Goal as GoalRecord},
-    workbench::{AS_IT_WAS, Glance},
+    workbench::{AS_IT_WAS, Glance, aloud},
 };
 use rusqlite::{Connection, OptionalExtension};
 
@@ -464,7 +464,7 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         } else {
             for (i, racer) in run.racers.iter().enumerate() {
                 let name = format!("Model {}", i + 1);
-                let text = format!("{} {}", racer.by, racer.doing);
+                let text = format!("{} {}", aloud(&racer.by), racer.doing);
                 fields.push(part(&name, &cut(&text, 240)));
             }
         }
@@ -683,7 +683,7 @@ fn entered(racer: &crate::bench::Racer) -> String {
     cut(
         &format!(
             "{}, {} changed {}. {did}",
-            racer.by,
+            aloud(&racer.by),
             racer.lines,
             if racer.lines == 1 { "line" } else { "lines" }
         ),

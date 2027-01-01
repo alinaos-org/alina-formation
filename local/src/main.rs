@@ -109,6 +109,11 @@ fn run() -> Result<()> {
     {
         return workbench::guard(dir);
     }
+    if let [flag, name] = &args[..]
+        && flag == "--agent-sign-in"
+    {
+        return workbench::sign_in(name);
+    }
     if args == ["--mac-lab"] || args == ["--grok-status"] {
         return cloud::run(args[0] == "--grok-status");
     }

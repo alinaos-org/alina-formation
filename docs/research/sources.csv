@@ -569,7 +569,7 @@ https://man7.org/linux/man-pages/man2/shutdown.2.html,2026-12-24,docs/48-project
 https://man7.org/linux/man-pages/man2/socketpair.2.html,2026-12-24,docs/48-project-controls.md
 https://man7.org/linux/man-pages/man7/unix.7.html,2026-12-24,docs/48-project-controls.md
 https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle,2026-12-16,docs/research/standards.md
-https://modelcontextprotocol.io/specification/2026-07-28,2026-12-23,docs/45-persistent-projects.md | docs/research/standards.md
+https://modelcontextprotocol.io/specification/2026-07-28,2026-12-31,docs/adr/111-other-agents-and-outside-control.md | docs/45-persistent-projects.md | docs/research/standards.md
 https://muse.ai/,2026-12-23,desktop/gpui/ARTWORK.md | docs/38-assistants.md
 https://muse.ai/images/landing/brand/hatch-avatar-134.webp,2026-12-23,desktop/gpui/ARTWORK.md
 https://nix.dev/tutorials/nixos/building-bootable-iso-image.html,2026-12-16,docs/23-formation-os.md
@@ -672,6 +672,8 @@ https://zed.dev/,2026-12-27,docs/adr/089-a-designed-window.md
 https://cursor.com/,2026-12-27,docs/adr/089-a-designed-window.md
 https://github.com/rsms/inter,2026-12-27,docs/40-native-notices.md
 https://github.com/JetBrains/JetBrainsMono,2026-12-27,docs/40-native-notices.md
+https://agentclientprotocol.com/protocol/v1/overview,2026-12-31,docs/adr/111-other-agents-and-outside-control.md
+https://agentclientprotocol.com/get-started/registry,2026-12-31,docs/adr/111-other-agents-and-outside-control.md
 https://raw.githubusercontent.com/pingdotgg/t3code/main/docs/user/remote-access.md,2026-12-31,docs/adr/108-a-page-for-the-phone.md
 https://www.rfc-editor.org/rfc/rfc8291,2026-12-31,docs/adr/108-a-page-for-the-phone.md
 https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go,2026-12-31,docs/adr/108-a-page-for-the-phone.md
