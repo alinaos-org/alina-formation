@@ -6,6 +6,25 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Version 0.1.1 published · 2026-12-31
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved it, and [the release](https://github.com/alinaos-org/alina-formation/releases/tag/v0.1.1) is public. "Large and imperfect projects" below came after its last tests, so it is on `main` and not in 0.1.1.
+
+It holds the fixes from trying 0.1.0 as a new person, the own test command, and bringing all results up to date at once. A trial on curl added two better guesses: pytest is recognised in any folder of tests, and a C or C++ project gets no Python check for tests that need its built program. A trial on fastmcp added a third: a package without tests adds nothing beside one that has them.
+
+| Check | Result |
+|---|---|
+| `verify_phase_two.py --text-only`, all 131 checks, on the final 0.1.1 package | 130 passed. The other, `pilot`, refuses a folder under `.claude`, as it should, and passed from an ordinary folder |
+| GitHub's five checks on the same code | Passed |
+| Unit tests of the worker's workbench and the command, Clippy on both | Passed, clean |
+| One live run with the download that GitHub built, on Ubuntu's files without Nix, from install to a delivered branch | Verified at the first attempt with 4 model requests |
+| One live run with an own command, on an earlier build of 0.1.1 | Verified at the first attempt. Not delivered |
+| API spending | None |
+
+**A crash in the tests, not in the package.** On an earlier build 38 window checks failed at first, because the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver.
+
+**Not done.** Two sets of graphics drivers in one session can still crash the window outside the tests.
+
 ## Large and imperfect projects · 2026-12-29
 
 Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription.

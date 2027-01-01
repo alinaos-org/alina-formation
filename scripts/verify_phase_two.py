@@ -45,6 +45,12 @@ def run(name, group, text_only=False):
             "LANG": "C.UTF-8",
             "PATH": os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p)),
         }
+        # An app that carries its own graphics drivers, such as the sandbox of
+        # a desktop client, adds a second Mesa to those of NixOS. Both load
+        # into one window and crash it. These windows draw in software anyway.
+        driver = Path("/run/opengl-driver/share/vulkan/icd.d/lvp_icd.x86_64.json")
+        if driver.exists():
+            env["VK_DRIVER_FILES"] = str(driver.resolve())
         command = [str(python), "-Bu", str(test), *part]
         if text_only and name == "accessibility":
             env["FORMATION_TEXT_CHECK_ONLY"] = "1"

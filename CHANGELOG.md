@@ -4,30 +4,17 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
-* **Takes a model on your own computer.** Name `ollama` to have a model you installed in Ollama write or review a change. It needs no account, costs nothing and sends no project text away. It also works on [another computer](docs/49-development-workbench.md#run-on-another-computer) without a sign-in there.
-* **Finds packages where you keep them.** With `CARGO_HOME`, `RUSTUP_HOME` or `GOPATH` set to a folder of your own, Formation said packages were not on this computer. The command, the window, private sessions, the background timer and work on another computer now pass those settings on.
-* **A new attempt sees what the last one did.** It gets that change as a patch and every earlier rejection, so it no longer brings back a fault that a reviewer already named.
-* **Good work is no longer thrown away over its formatting.** Where you allowed a formatting check, such as `cargo fmt --check`, the same tool now formats the files a model wrote, in the same sandbox, and no others. It also knows `ruff format`, `black` and `prettier`.
-* **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
-* **"Ask for changes to result two. Keep it short."** A full stop between the two is now understood, as a comma was.
-* **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
-* **Suggests the right checks for a crate inside a Rust workspace.** It uses the workspace's lock file.
-* **The health report no longer says the timer is late** right after you turned it on.
-* **A model that asks to read too much no longer ends a run.** Formation shows it the files that fit and says how many it left out.
-* **Joins neighbouring improvements more carefully.** Where lines repeat, a deletion no longer moves past another change of the same improvement.
-* **A check you took away is no longer skipped at the end.** Where an improvement had to pass it, the run waits and says so.
-* **Undo keeps a branch you are bisecting from,** as it already did for one you are on or rebasing.
-* **Cleans private copies completely.** A `.git` that a build leaves in any folder goes too.
-* **Another computer:** a dropped connection no longer makes a run that arrived look as if it never left, and a copy still to be removed there is not forgotten.
-* **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
-
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
 * **Leaves out failing Node.js tests** with Node's own test runner and vitest.
 * **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.
 * **One unreadable file no longer refuses a model's whole reply.** Formation leaves that file out and says so in the journal.
 * **Names what CMake and Python did not find.**
 
-## 0.1.1 · not yet published
+## 0.1.1 · 2026-12-31
+
+**Runs without an account**
+
+* **Takes a model on your own computer.** Name `ollama` to have a model you installed in Ollama write or review a change. It needs no account, costs nothing and sends no project text away. It also works on [another computer](docs/49-development-workbench.md#run-on-another-computer) without a sign-in there.
 
 **Easier to start**
 
@@ -35,10 +22,29 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Projects without tests.** Python and Node.js projects can start without any. A run writes the first tests for its goal.
 * **Your own test command.** Any project can use one, such as `make test`, in the same sandbox. Give it in the window or with `formation checks --command "make test"`.
 * **Rust without rustfmt or Clippy.** The tests alone are enough to start.
+* **Better guesses.** pytest is recognised in any folder of tests. A C or C++ project is no longer given a Python check for tests that need its built program.
+* **Suggests the right checks for a crate inside a Rust workspace.** It uses the workspace's lock file.
+* **Finds packages where you keep them.** With `CARGO_HOME`, `RUSTUP_HOME` or `GOPATH` set to a folder of your own, Formation said packages were not on this computer. The command, the window, private sessions, the background timer and work on another computer now pass those settings on.
+
+**Fewer lost runs**
+
+* **A new attempt sees what the last one did.** It gets that change as a patch and every earlier rejection, so it no longer brings back a fault that a reviewer already named.
+* **Good work is no longer thrown away over its formatting.** Where you allowed a formatting check, such as `cargo fmt --check`, the same tool now formats the files a model wrote, in the same sandbox, and no others. It also knows `ruff format`, `black` and `prettier`.
+* **Tests in the file that has to change no longer end a run.** Formation asks once more, for tests in a file of their own.
+* **Leaves out failing Rust tests in more cases.** It also reads their names from the list that Cargo prints last, which is all there is with quiet output.
+* **Work that Formation finds itself no longer repeats other work.** It is told what the project's other runs do or did, also while their results are not in the project yet.
+* **A model that asks to read too much no longer ends a run.** Formation shows it the files that fit and says how many it left out.
+* **Joins neighbouring improvements more carefully.** Where lines repeat, a deletion no longer moves past another change of the same improvement.
+* **A check you took away is no longer skipped at the end.** Where an improvement had to pass it, the run waits and says so.
+* **Another computer:** a dropped connection no longer makes a run that arrived look as if it never left, and a copy still to be removed there is not forgotten.
+* **Cleans private copies completely.** A `.git` that a build leaves in any folder goes too.
 
 **Finished results**
 
-* **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session.
+* **Bring all of them up to date at once** after your project has moved on: Ctrl P in the runs list, `formation refresh --all`, or in a private voice or glasses session. The list marks those that your project has moved on since, and a result that already failed on the same commit is not tried again.
+* **"Ask for changes to result two. Keep it short."** A full stop between the two is now understood, as a comma was.
+* **The health report no longer says the timer is late** right after you turned it on.
+* **Undo keeps a branch you are bisecting from,** as it already did for one you are on or rebasing.
 
 ## 0.1.0 · 2026-12-28
 
