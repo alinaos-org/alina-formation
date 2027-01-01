@@ -207,8 +207,8 @@ fn open(db: &mut Connection, run: &Run, at: usize, share: u32) -> Result<()> {
 pub(super) fn tend(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
     let of = run.memo.racers.len();
     let mut missing = vec![];
-    for at in 0..of {
-        if !parts::exists(db, &run.memo.racers[at].run)? {
+    for (at, racer) in run.memo.racers.iter().enumerate() {
+        if !parts::exists(db, &racer.run)? {
             missing.push(at);
         }
     }

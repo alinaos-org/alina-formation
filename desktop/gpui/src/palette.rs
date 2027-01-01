@@ -63,6 +63,12 @@ impl Desktop {
                 Action::Visit(Visit::Describe),
             ),
             entry(Icon::Runs, "Runs", "Ctrl 2", Action::DevelopmentRuns),
+            entry(
+                Icon::Live,
+                "Edit live with an agent",
+                "Ctrl 7",
+                Action::Go(Page::Talk),
+            ),
             entry(Icon::Chat, "Chats", "Ctrl 4", Action::Go(Page::Local)),
             entry(
                 Icon::Team,

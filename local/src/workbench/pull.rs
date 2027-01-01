@@ -629,7 +629,7 @@ fn read(now: &Value, lines: &Value, pull: Pull) -> PullStatus {
             }
         })
         .collect();
-    let said = |r: &Value, by: &Value, at: &Value, inside: &Value| Remark {
+    let said = |r: &Value, by: &Value, at: &Value, inside: &Value| PullRemark {
         by: clean(&word(&by["login"]), 100),
         at: word(at),
         verdict: match r["state"].as_str() {
@@ -643,7 +643,7 @@ fn read(now: &Value, lines: &Value, pull: Pull) -> PullStatus {
         inside: matches!(inside.as_str(), Some("OWNER" | "MEMBER" | "COLLABORATOR")),
         fresh: moment(at.as_str().unwrap_or_default()).is_some_and(|at| at >= pull.at),
     };
-    let mut remarks: Vec<Remark> = vec![];
+    let mut remarks: Vec<PullRemark> = vec![];
     for (key, at) in [("reviews", "submittedAt"), ("comments", "createdAt")] {
         for r in list(&now[key]) {
             remarks.push(said(&r, &r["author"], &r[at], &r["authorAssociation"]));

@@ -171,6 +171,7 @@ impl Panel {
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                         revises: None,
+                        remarks: vec![],
                     },
                     Then::Add,
                 );
@@ -361,6 +362,7 @@ impl Panel {
             Then::Change => {
                 self.revising = false;
                 self.note.update(cx, |e, cx| e.set("", cx));
+                self.review.sent();
                 self.status =
                     format!("Added to the queue. Nothing starts until you start it. {say}");
             }

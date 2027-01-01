@@ -119,6 +119,8 @@ pub struct Editor {
     rows: usize,
     limit: usize,
     pub(super) code: bool,
+    /// Enter sends what is written. Shift and Enter start a new line.
+    pub(super) sends: bool,
     buffer: Buffer,
     undo: Vec<Buffer>,
     redo: Vec<Buffer>,
@@ -137,6 +139,7 @@ impl Editor {
             rows,
             limit,
             code: false,
+            sends: false,
             buffer: Buffer::default(),
             undo: vec![],
             redo: vec![],
@@ -253,7 +256,7 @@ impl Editor {
                     cx.notify();
                 }
             }
-            (false, "enter") if self.rows > 1 && (shift || self.rows > 2) => {
+            (false, "enter") if self.rows > 1 && (shift || (self.rows > 2 && !self.sends)) => {
                 self.edit(None, "\n", window, cx);
             }
             (false, "backspace" | "delete") => {

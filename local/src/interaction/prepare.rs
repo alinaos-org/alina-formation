@@ -13,7 +13,7 @@ use crate::{
 };
 use rusqlite::{Connection, OptionalExtension};
 
-fn part(label: &str, text: &str) -> Part {
+pub(super) fn part(label: &str, text: &str) -> Part {
     Part {
         label: label.to_owned(),
         text: text.to_owned(),
@@ -635,7 +635,7 @@ fn searching(count: usize) -> String {
 }
 
 /// Text of up to `most` characters, or that it is withheld.
-fn cut(text: &str, most: usize) -> String {
+pub(super) fn cut(text: &str, most: usize) -> String {
     let text = text.trim();
     let mut shown: String = text.chars().take(most).collect();
     if shown.len() < text.len() {

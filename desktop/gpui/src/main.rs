@@ -22,6 +22,7 @@ mod protocol;
 mod runs;
 mod shell;
 mod start;
+mod talk;
 mod theme;
 mod ui;
 use local::LocalAction;
@@ -61,6 +62,8 @@ const NAMES: [&str; 3] = [
 enum Page {
     Start,
     Runs,
+    /// Talk with an agent while it edits a private copy.
+    Talk,
     Look,
     Local,
     Home,
@@ -138,6 +141,7 @@ struct Desktop {
     /// What Home is asked to work on.
     idea: Entity<Editor>,
     runs: Option<Entity<runs::Panel>>,
+    talk: Option<Entity<talk::Panel>>,
     palette: palette::Palette,
     /// Every font this computer has.
     fonts: Vec<String>,
@@ -218,6 +222,7 @@ impl Desktop {
             start: start::Start::default(),
             idea,
             runs: None,
+            talk: None,
             palette: palette::Palette::new(cx),
             fonts: cx.text_system().all_font_names(),
             example,
@@ -244,6 +249,9 @@ impl Desktop {
             desktop.read_start(window, cx);
         } else if page == Page::Runs {
             let panel = desktop.runs_panel(window, cx);
+            panel.update(cx, |panel, cx| panel.focus(window, cx));
+        } else if page == Page::Talk {
+            let panel = desktop.talk_panel(window, cx);
             panel.update(cx, |panel, cx| panel.focus(window, cx));
         } else if page == Page::Local {
             let start = if std::env::args().any(|arg| arg == "--goals") {
@@ -276,6 +284,17 @@ impl Desktop {
         }
         cx.observe(&panel, |_, _, cx| cx.notify()).detach();
         self.runs = Some(panel.clone());
+        panel
+    }
+    /// The page where an agent edits live, made when it is first needed.
+    fn talk_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<talk::Panel> {
+        if let Some(panel) = &self.talk {
+            return panel.clone();
+        }
+        let project = (self.page == Page::Local).then(|| self.local.current_project());
+        let panel = cx.new(|cx| talk::Panel::new(project, window, cx));
+        cx.observe(&panel, |_, _, cx| cx.notify()).detach();
+        self.talk = Some(panel.clone());
         panel
     }
     /// Where Back and Escape lead from a page that has no closer answer.
@@ -366,7 +385,7 @@ impl Desktop {
                     | Restyle(_)
                     | ReloadLook
                     // Looking elsewhere leaves an answer running.
-                    | Go(Page::Runs | Page::Start | Page::Look)
+                    | Go(Page::Runs | Page::Talk | Page::Start | Page::Look)
                     | Visit(_)
                     | Idea
             )
@@ -483,6 +502,14 @@ impl Desktop {
                     self.assistants.enter(previous);
                     if previous == Page::Local {
                         self.local.leave_for_assistants();
+                    }
+                }
+                if page == Page::Talk {
+                    self.example = false;
+                    let made = self.talk.is_some();
+                    let panel = self.talk_panel(window, cx);
+                    if made {
+                        panel.update(cx, |panel, _| panel.refresh());
                     }
                 }
                 self.page = page;
@@ -685,6 +712,12 @@ impl Desktop {
                 cx.notify();
                 return;
             }
+            if self.page == Page::Talk {
+                self.talk_panel(window, cx)
+                    .update(cx, |panel, cx| panel.focus(window, cx));
+                cx.notify();
+                return;
+            }
             let focus = match self.page {
                 Page::Start => &self.idea.read(cx).focus,
                 Page::Search => &self.query.read(cx).focus,
@@ -799,6 +832,7 @@ impl Desktop {
                 "4" => Go(Page::Local),
                 "6" => Chat(LocalAction::Develop(local::DevAction::Open)),
                 "5" => Go(Page::Assistants),
+                "7" => Go(Page::Talk),
                 "enter" if self.page == Page::Assistants => Assistant(assistants::Command::Review),
                 "enter" if self.page == Page::Local && self.local.previewing() => {
                     Chat(LocalAction::SendSnapshot)
@@ -872,6 +906,7 @@ impl Desktop {
                 "4" => Go(Page::Local),
                 "5" => Go(Page::Assistants),
                 "6" => Chat(LocalAction::Develop(local::DevAction::Open)),
+                "7" => Go(Page::Talk),
                 _ => return,
             }
         } else if k.modifiers.alt {
@@ -956,6 +991,7 @@ Use: formation-desktop [option]
 With no option the window opens on Home, which shows what is ready.
 
   --runs           Take an improvement to a tested branch
+  --edit           Talk with an agent while it edits a private copy
   --local          Saved conversations and decisions
   --develop        Develop with a team
   --goals          Project goals
@@ -973,8 +1009,9 @@ For use without a display, see formation-local --help.
 To connect Claude Code, run formation-claude connect.";
 
 /// Options a person can type, and those only a launcher or a test uses.
-const OPTIONS: [&str; 17] = [
+const OPTIONS: [&str; 18] = [
     "--runs",
+    "--edit",
     "--local",
     "--live",
     "--develop",
@@ -1044,6 +1081,11 @@ fn main() {
         eprintln!("Use --runs alone to open development runs.");
         std::process::exit(2);
     }
+    let edit = args.iter().any(|s| s == "--edit");
+    if edit && args.len() != 2 {
+        eprintln!("Use --edit alone to edit live with an agent.");
+        std::process::exit(2);
+    }
     let smoke = args.iter().any(|s| s == "--smoke");
     // The scripted example, with fixed responses and no worker.
     let example = smoke
@@ -1093,6 +1135,8 @@ fn main() {
         Page::Apps
     } else if runs {
         Page::Runs
+    } else if edit {
+        Page::Talk
     } else if args.iter().any(|s| s == "--appearance") {
         Page::Look
     } else if example {

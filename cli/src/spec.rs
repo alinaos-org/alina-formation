@@ -206,6 +206,14 @@ const QUEUE: &[Opt] = &[flag(
     "Add it to the queue instead of starting it now",
 )];
 
+const REMARK: Opt = value(
+    "on",
+    None,
+    "PATH:LINE[-LINE]=TEXT",
+    ON,
+    "Comment on lines of the change, by their numbers in the new file. Put ~ before the number for removed lines. Can be repeated",
+);
+
 const FOLLOW: &[Opt] = &[flag(
     "follow",
     Some('f'),
@@ -469,6 +477,87 @@ pub const COMMANDS: &[Cmd] = &[
         ],
     },
     Cmd {
+        name: "chat",
+        args: "[TEXT]",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Talk with an agent while it edits a private copy",
+        detail: "Goes on with the project's newest conversation, or starts the first one. The agent reads and changes files in a private copy and runs the project's checks there. A message you send while it works reaches it between two of its steps. Without TEXT, a terminal becomes the conversation, and you can go on typing while it works. The number beside each of your messages is what --back takes. Your repository changes only with --deliver.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "answers",
+                    None,
+                    "CLIENT[:MODEL]",
+                    Words::These(&["claude", "codex"]),
+                    "Who answers from now on. Without it, whoever did so far, or a connected subscription",
+                ),
+                flag("new", None, "Start another conversation"),
+                value(
+                    "in",
+                    None,
+                    "CHAT",
+                    ON,
+                    "The conversation, by the start of its name. Without it, the newest",
+                ),
+                REMARK,
+                flag("list", None, "List the project's conversations"),
+                flag("show", None, "Show the conversation and how it stands"),
+                flag("diff", None, "Write the change as a patch"),
+                value(
+                    "since",
+                    None,
+                    "N",
+                    ON,
+                    "With --diff: only what followed message N",
+                ),
+                flag("stop", None, "Stop the agent and keep what it did"),
+                value(
+                    "back",
+                    None,
+                    "N",
+                    ON,
+                    "Go back to before your message N, with the files as they were then",
+                ),
+                flag(
+                    "forward",
+                    None,
+                    "Take the last --back back, while nothing was said since",
+                ),
+                flag(
+                    "check",
+                    None,
+                    "Run the project's checks on the files as they are",
+                ),
+                flag("deliver", None, "Put the change on a new branch"),
+                value(
+                    "branch",
+                    Some('b'),
+                    "NAME",
+                    ON,
+                    "With --deliver: the new branch. Without it, the name Formation suggests",
+                ),
+                flag(
+                    "unchecked",
+                    None,
+                    "With --deliver: also when not every check has passed",
+                ),
+                flag("undo", None, "Take the branch back and keep the change"),
+                flag(
+                    "remove",
+                    None,
+                    "Remove the conversation and its private copy",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation chat \"Refuse a negative amount in transfer\"",
+            "formation chat --on src/pay.py:40-42=\"Use the helper above\"",
+            "formation chat --back 7",
+        ],
+    },
+    Cmd {
         name: "improve",
         args: "GOAL...",
         words: Words::Nothing,
@@ -524,6 +613,7 @@ pub const COMMANDS: &[Cmd] = &[
                 Words::Runs,
                 "The finished run to change, by the first characters of its number",
             )],
+            &[REMARK],
             TEAM,
             &[value(
                 "race",
@@ -545,6 +635,7 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &[
             "formation revise \"Name the wrong value in the error\"",
             "formation revise --run 3f2a \"Keep the old spelling too\"",
+            "formation revise --on src/pay.py:40=\"Say which account\"",
         ],
     },
     Cmd {

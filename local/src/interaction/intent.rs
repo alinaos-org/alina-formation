@@ -51,6 +51,11 @@ fn recognize(text: String) -> Answer<Intent> {
         "queue status" => QueueStatus,
         "results" | "list results" | "what is finished" => Results { page: 1 },
         "stop the queue" => StopQueue,
+        "agent status" | "what is the agent doing" | "read the answer" => TalkStatus,
+        "stop the agent" => TalkStop,
+        "take back my last message" | "undo my last message" => TalkBack,
+        "check the edit" => TalkCheck,
+        "put the edit on a branch" | "deliver the edit" => TalkDeliver,
         "start the repeated work" | "repeat the work now" => RepeatNow,
         _ => {
             if let Some(name) = command.strip_prefix("read goal named ") {
@@ -134,6 +139,16 @@ fn recognize(text: String) -> Answer<Intent> {
             if lower.starts_with(CHANGES) {
                 return changes(&line[CHANGES.len()..]);
             }
+            if lower.starts_with(TELL) {
+                let said = &line[TELL.len()..];
+                if !pause(said) {
+                    return Err(Reason::Ambiguous);
+                }
+                return match bare(said) {
+                    text if text.is_empty() => Err(Reason::Incomplete),
+                    text => Ok(TalkSay { text }),
+                };
+            }
             // ASCII prefix lengths are unchanged by to_ascii_lowercase. Preserve
             // capitalization, numbers and punctuation in the owner's exact value.
             for prefix in [
@@ -182,18 +197,24 @@ fn recognize(text: String) -> Answer<Intent> {
 }
 
 const CHANGES: &str = "ask for changes";
+const TELL: &str = "tell the agent";
+
+/// Whoever writes the words down may put one of these between a command and
+/// what is asked.
+fn pause(s: &str) -> bool {
+    s.starts_with([' ', ',', ':']) || s.starts_with(". ")
+}
+
+fn bare(mut s: &str) -> String {
+    while pause(s) {
+        s = &s[1..];
+    }
+    s.trim_end().to_owned()
+}
 
 /// "ask for changes to result 2: WHAT", or without a number for the latest
-/// run. Whoever writes the words down may put a comma, a colon or a full stop
-/// and a space in them.
+/// run.
 fn changes(said: &str) -> Answer<Intent> {
-    let pause = |s: &str| s.starts_with([' ', ',', ':']) || s.starts_with(". ");
-    let bare = |mut s: &str| {
-        while pause(s) {
-            s = &s[1..];
-        }
-        s.trim_end().to_owned()
-    };
     if !pause(said) {
         return Err(Reason::Ambiguous);
     }
@@ -253,6 +274,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | StopReading
         | RunStatus
         | QueueStatus
+        | TalkStatus
         | Results { .. }
         | ReadResult { .. } => {}
         // Resuming continues work in a project, so it takes the widest grant.
@@ -272,6 +294,10 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | RepeatNow
         | StartWork { .. }
         | AskChanges { .. }
+        | TalkSay { .. }
+        | TalkBack
+        | TalkCheck
+        | TalkDeliver
             if access != Access::Projects =>
         {
             return Err(Reason::Denied);
@@ -309,6 +335,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
             safe(verify, 420)?;
         }
         SetGoal { text } | SetVerify { text } => safe(text, 420)?,
+        TalkSay { text } => safe(text, 420)?,
         SetFeedback { text } => safe(text, 360)?,
         _ => {}
     }
@@ -442,6 +469,17 @@ mod tests {
                 },
             ),
             ("Queue status?", Intent::QueueStatus),
+            ("What is the agent doing?", Intent::TalkStatus),
+            ("Stop the agent.", Intent::TalkStop),
+            ("Undo my last message.", Intent::TalkBack),
+            ("check the edit", Intent::TalkCheck),
+            ("Put the edit on a branch.", Intent::TalkDeliver),
+            (
+                "Tell the agent: Sort it backwards, please.",
+                Intent::TalkSay {
+                    text: "Sort it backwards, please.".into(),
+                },
+            ),
             ("stop the queue", Intent::StopQueue),
             ("Start the repeated work.", Intent::RepeatNow),
             (
@@ -488,6 +526,11 @@ mod tests {
             "ask for changes to result none: name it",
             "ask for changes to result 0: name it",
             "please ask for changes: name it",
+            "tell the agent",
+            "tell the agent: ",
+            "tell the agents to stop",
+            "stop the agent and check the edit",
+            "remove the edit",
             "add to the queue",
             "queue",
             "merge the run",
@@ -544,6 +587,15 @@ mod tests {
             (Intent::ApproveParts, Goals, false),
             (Intent::ApproveParts, Projects, true),
             (Intent::QueueStatus, Inspect, true),
+            (Intent::TalkStatus, Inspect, true),
+            (Intent::TalkStop, Inspect, false),
+            (Intent::TalkStop, Goals, true),
+            (Intent::TalkSay { text: "x".into() }, Goals, false),
+            (Intent::TalkSay { text: "x".into() }, Projects, true),
+            (Intent::TalkBack, Goals, false),
+            (Intent::TalkCheck, Goals, false),
+            (Intent::TalkDeliver, Goals, false),
+            (Intent::TalkDeliver, Projects, true),
             (Intent::StopQueue, Inspect, false),
             (Intent::StopQueue, Goals, true),
             (Intent::RepeatNow, Goals, false),

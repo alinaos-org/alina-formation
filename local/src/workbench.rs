@@ -57,6 +57,7 @@ mod spoken;
 mod steady;
 mod suggest;
 mod system;
+mod talk;
 mod tidy;
 #[cfg(test)]
 mod unshown_tests;
@@ -250,6 +251,29 @@ const MIGRATIONS: &[&str] = &[
         created INTEGER NOT NULL) STRICT;
     CREATE TABLE agent_asks(name TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
     PRAGMA user_version=14;",
+    // `busy` holds who is working since when, so a lost worker is noticed.
+    // `undone` names the line of the rewind that took a line back.
+    "
+    CREATE TABLE talks(
+        id TEXT PRIMARY KEY CHECK(length(id)=32 AND id NOT GLOB '*[^a-f0-9]*'),
+        project INTEGER NOT NULL REFERENCES links(project),
+        space TEXT NOT NULL UNIQUE REFERENCES spaces(id),
+        title TEXT NOT NULL, advisor TEXT NOT NULL, busy TEXT,
+        delivered TEXT, delivered_head TEXT,
+        deliveries INTEGER NOT NULL DEFAULT 0 CHECK(deliveries>=0),
+        created INTEGER NOT NULL, updated INTEGER NOT NULL) STRICT;
+    CREATE INDEX project_talks ON talks(project,updated);
+    CREATE TABLE talk_items(
+        talk TEXT NOT NULL REFERENCES talks(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL CHECK(seq>0),
+        said TEXT NOT NULL,
+        fate TEXT NOT NULL CHECK(fate IN ('waiting','sent','read','unsent',
+            'done','failed','cut')),
+        checkpoint TEXT NOT NULL,
+        undone INTEGER NOT NULL DEFAULT 0 CHECK(undone>=0),
+        at INTEGER NOT NULL,
+        PRIMARY KEY(talk,seq)) STRICT;
+    PRAGMA user_version=15;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -1045,6 +1069,18 @@ fn say(view: &View) -> String {
                 }
             )
         }
+        View::Talk { talk } => talk::say(talk),
+        View::Talks { talks, .. } => match talks.iter().filter(|t| t.active).count() {
+            _ if talks.is_empty() => "This project has no conversations.".into(),
+            0 => format!(
+                "{}. No agent is working.",
+                cycle::count(talks.len(), "conversation", "conversations")
+            ),
+            n => format!(
+                "{}. {n} working now.",
+                cycle::count(talks.len(), "conversation", "conversations")
+            ),
+        },
         View::Runs { runs, .. } => match runs.first() {
             None => "This project has no development runs.".into(),
             Some(latest) => format!(
@@ -1347,6 +1383,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
     {
         return Err("A development run owns this copy. Use the run's controls.".into());
     }
+    if let Action::Apply { space, .. }
+    | Action::Rollback { space, .. }
+    | Action::Close { space, .. }
+    | Action::Check { space, .. } = &action
+        && talk::owns(&db, space)?
+    {
+        return Err("A conversation owns this copy. Use the conversation's controls.".into());
+    }
     match action {
         Action::Desk { project } => desk(&db, project),
         Action::Link { project, root } => {
@@ -1503,9 +1547,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         Action::Revise {
             run,
             note,
+            remarks,
             policy,
             script,
         } => {
+            let note = cycle::remarked(&db, &run, note, &remarks)?;
             let policy = policy.map(|p| *p);
             let run = cycle::revise(&mut db, &run, &note, policy, script.map(|s| *s), emit)?;
             Ok(View::Run { run: Box::new(run) })
@@ -1552,8 +1598,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             advisor,
             reviewer,
             revises,
+            remarks,
         } => {
             project_name(project)?;
+            let goal = match &revises {
+                Some(run) => cycle::remarked(&db, run, goal, &remarks)?,
+                None if remarks.is_empty() => goal,
+                None => return Err("Comments are about a finished change. Name it.".into()),
+            };
             queue::add(
                 &mut db,
                 project,
@@ -1564,6 +1616,51 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 reviewer.as_ref(),
             )
         }
+        Action::TalkStart {
+            project,
+            text,
+            advisor,
+        } => {
+            project_name(project)?;
+            talk::start(&mut db, project, &text, &advisor, emit)
+        }
+        Action::TalkSay {
+            talk,
+            text,
+            remarks,
+            seen,
+            since,
+            advisor,
+        } => {
+            let message = talk::Message {
+                text,
+                remarks,
+                seen,
+                since,
+                advisor,
+            };
+            talk::add(&mut db, &talk, message, emit)
+        }
+        Action::Talk { talk } => talk::view(&mut db, &talk),
+        Action::Talks { project } => {
+            project_name(project)?;
+            talk::list(&db, project)
+        }
+        Action::TalkStop { talk } => talk::halt(&mut db, &talk),
+        Action::TalkRewind { talk, item } => talk::rewind(&mut db, &talk, item, emit),
+        Action::TalkForward { talk } => talk::forward(&mut db, &talk),
+        Action::TalkPatch { talk, item } => talk::patch(&db, &talk, item),
+        Action::TalkCheck { talk, name } => talk::check(&mut db, &talk, &name, emit),
+        Action::TalkDeliver {
+            talk,
+            branch,
+            confirmed,
+            unchecked,
+        } => talk::deliver(&mut db, &talk, &branch, confirmed, unchecked, emit),
+        Action::TalkUndeliver { talk, confirmed } => {
+            talk::undeliver(&mut db, &talk, confirmed, emit)
+        }
+        Action::TalkDiscard { talk, confirmed } => talk::discard(&mut db, &talk, confirmed),
         Action::Queue => queue::list(&db),
         Action::Dequeue { item } => queue::remove(&db, item),
         Action::SetQueue {
@@ -2013,6 +2110,41 @@ pub(crate) fn allowed(project: i64) -> Result<Option<(Allowed, String, bool)>> {
     spoken::of(&db, project)?
         .map(|a| Ok((a.clone(), a.seen, queue::paused(&db)?)))
         .transpose()
+}
+
+/// One conversation of a project, or its newest, and where it stands in a few
+/// sentences that name no file.
+pub(crate) fn conversation(
+    project: i64,
+    id: Option<&str>,
+) -> Result<Option<(Box<TalkView>, String)>> {
+    let Some(mut db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let id = match id {
+        Some(id) => id.to_owned(),
+        None => match talk::latest(&db, project)? {
+            Some(id) => id,
+            None => return Ok(None),
+        },
+    };
+    let View::Talk { talk } = talk::view(&mut db, &id)? else {
+        return Ok(None);
+    };
+    let say = talk::say(&talk);
+    Ok(Some((talk, say)).filter(|(t, _)| t.project == project))
+}
+
+/// Ask the agent of a conversation to stop. `false` when none was working.
+pub(crate) fn halt_talk(project: i64, id: &str) -> Result<bool> {
+    match conversation(project, Some(id))? {
+        Some((talk, _)) if talk.active => {
+            let mut db = session_ledger()?.ok_or("The ledger is unavailable.")?;
+            talk::halt(&mut db, id)?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// The newest work a project repeats, whether it is already under way and

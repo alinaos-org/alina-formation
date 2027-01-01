@@ -177,6 +177,8 @@ When a result is good but not quite what you want, press **Ctrl+K** on its page,
 
 You can do this again to the new result. It works on goals in parts and on shifts, as one piece.
 
+**About particular lines.** Press a line in the change, or hold Shift and press another, and write what you think of it. In a terminal it is `formation revise --on src/pay.py:40-42="Use the helper above"`. The new run gets every comment with the lines it is about. You need not write anything else. To change it together with an agent instead, [edit live](55-edit-live.md).
+
 **Later.** Press **Ctrl+Shift+Enter** in place of **Ctrl+Enter**, or use `--queue`, and it waits in the [queue](#queue-runs-across-projects) with the models chosen now. If the finished result is removed before its turn, the entry says so and asks nobody.
 
 **By voice or glasses.** In a private session say `Ask for changes`, then what should be different. That is for the latest run. For another one, say `Results` first and then `Ask for changes to result two`, and the change. You hear the change, the result it starts from, the models and the limits, and it starts only after you confirm. It needs the same permission as [a new goal](#start-a-new-goal-from-a-private-session) and counts as one of the day's goals.
@@ -356,6 +358,9 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
+| `talk_start`, `talk_say`, `talk`, `talks` | Begin or go on with [a conversation that edits a private copy](55-edit-live.md), read one, or list a project's. A message can carry `remarks` on lines. So can `revise` and `enqueue` |
+| `talk_stop`, `talk_rewind`, `talk_forward` | Stop its agent, go back to before a message, or take that back |
+| `talk_patch`, `talk_check`, `talk_deliver`, `talk_undeliver`, `talk_discard` | Read its change, check it, put it on a branch, take that back, or remove the conversation. The last three need `confirmed` |
 | `refresh` | Make a verified change again on the project's newest commit, as a new run. With `redo`, have it done again there. Only that takes a `policy` |
 | `refresh_all` | Do that for every verified run of a `project` that is not on a branch and that the project has moved on since. Answers with what became of each |
 | `reply` | Answer the request a waiting run shows, with its step number |
@@ -1066,6 +1071,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
+| [`check_talk.py`](../scripts/check_talk.py), [`check_talk_ui.py`](../scripts/check_talk_ui.py) | [A live conversation](55-edit-live.md) with synthetic Claude Code and Codex: steering, comments, going back with the files, stops, a lost worker, refusals, a branch, the spoken controls, and the same by keyboard in the window |
 | [`check_phone.py`](../scripts/check_phone.py) | [The page for a phone](52-phone.md) in a private Chromium, with synthetic clients and stand-ins for Tailscale and the push service: pairing, a goal, parts, the change, a branch, a stop, a restart of the page, alerts, and what strangers, other origins, old pages and a device that only looks are refused |
 | [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |
 | [`second_computer.sh`](../scripts/second_computer.sh) | The same with a VM that has its own kernel, disk and Nix store: missing tools fetched, checks and a run there, a minute without a network, a power cut, and nothing kept after it is forgotten. Needs KVM and is run by hand |
