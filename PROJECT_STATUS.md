@@ -22,7 +22,13 @@ Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code o
 
 API spending: none.
 
-@@CHECKS@@
+| Check | Result |
+|---|---|
+| The new `check_fetch.py`, with a stand-in for all four registries: a yes, a no, a changed lock file, a wrong checksum, a foreign source, a stop and a second download | Passed |
+| `check_packages.py`, `check_runner.py`, `check_pull.py`, `check_consult.py`, `check_cycle.py`, `check_tidy.py`, `check_shift.py`, `check_parts.py`, `check_workbench.py`, `check_choose.py` and `check_cli.py`, on a development build | Passed. `check_runner` failed once on a busy computer, because its probe locked a folder too early. The probe now does that last |
+| All tests of the worker, 213 of them unit tests, 20 tests of the command, 28 of the phone page, 123 of the window, Clippy on all four | Passed, clean |
+| A real download of cloakbrowser's 120 npm packages, then its tests | 17 seconds, and the same result as with npm's own folder |
+| The finished package and the other check groups | Not run for this work |
 
 **Not done.** Only npm packages were downloaded from a real registry. Rust, Go and Python downloads were tried against a stand-in. Lock files of pnpm, Yarn and Poetry are not read. `check_subscriptions.py` passed its new parts and then stopped, because it needs the finished package, so it has no full pass. While the new check was being written, one request for a made-up package name reached npm's registry. Nothing was downloaded, and the check now refuses to go on without its stand-in.
 
