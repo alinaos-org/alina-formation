@@ -173,7 +173,7 @@ impl Candidate {
 }
 
 /// How long a line that may be read aloud can be.
-const SPOKEN: usize = 299;
+pub(super) const SPOKEN: usize = 299;
 
 /// Why routes cannot be asked, each reason once with everyone it holds for.
 /// Reasons that do not fit in `room` are only counted.

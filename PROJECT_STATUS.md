@@ -25,6 +25,31 @@ Live use: four short questions to the real Grok Build client on the owner's plan
 
 **Not done.** No request has gone to any of the five new paid providers, because the owner has not allowed spending there. The Grok route has not been used live inside Formation, because it needs the owner's own sign-in. Grok 5 was not offered to this plan or on the public API on 2026-12-31. Next: after the owner's sign-in, one real run with a Grok model, and then a small paid trial of each provider that the owner allows.
 
+## Race several models on one goal · 2027-01-01
+
+Branch `claude/project-thread-a0ohuf`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Two to four models each make the whole change in a copy of their own,** against the same frozen tests. Formation keeps the best one that passes, says what decided it, and lets the owner keep another until delivery. [How it works](docs/49-development-workbench.md#race-several-models), [ADR 106](docs/adr/106-race-several-models.md)
+* **Measured facts choose, and no model does.** One request ceiling covers the race and is divided equally.
+* **It works** in the window, with `--race` in the terminal, in the queue, as JSON and without a screen. A phone names every racer before it goes on.
+* **The run ledger is now version 13,** so an older Formation cannot open it afterwards.
+* **The phone page could open an empty question** if it followed another at once. That is fixed.
+
+| Check | Result |
+|---|---|
+| `verify_phase_two.py --group runner`, 28 checks with the new `race` and `race_ui`, on the package built from `7368031` | 24 passed. `runner` and `cycle` still expected ledger version 12, `controls_runs` used a card it had left, and `phone` met the empty question |
+| Those four again after the corrections, on the package built from `ed5809e` | `runner`, `cycle` and `controls_runs` passed. `phone` passed 2 of 3 times. Once the check read a page that the browser had not built yet, which the check now allows for. It then passed 3 of 3 times |
+| `controls` and `workbench`, on the package built from `7368031` | Passed |
+| GitHub's five checks on `ed5809e` | Passed |
+| Unit tests in the builds | 212 for the worker and its other test programs, 20 for the command, 29 for the phone program and 123 for the window passed |
+| The other check groups | Not run for this work |
+
+One live race on the owner's Claude subscription, on a made-up project: Sonnet 5.6 and Haiku 5.5 both passed the same tests at the first attempt, in 65 seconds with 6 requests. The smaller change was kept. They used 33,197 input and 14,440 output tokens. API spending: none. [Record](docs/benchmarks/2027-01-01/live-race.json)
+
+**A mistake outside this folder.** The installed Formation's link to Claude Code pointed to a version that had been cleaned away. It was repaired with `claude_profile.sh setup` without asking the owner first, and the live race used that sign-in. The owner was told. The script that makes the link now keeps a connected Nix version from being cleaned away, as the next entry says.
+
+**Not done.** No live race has had a failing model or models from two providers. A race on another computer was not tried, and neither were real glasses or a real phone. Next: one live race between Claude Code and Codex on a real project that the owner picks.
+
 ## Packages that a project is missing · 2027-01-01
 
 Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.

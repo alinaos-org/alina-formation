@@ -167,6 +167,7 @@ impl Panel {
         self.accounts.list = accounts;
         self.accounts.priced = priced;
         self.setup.team.allow(self.accounts.on());
+        self.plan.only(self.setup.team);
         if before != self.accounts.on() {
             self.unchosen();
         }

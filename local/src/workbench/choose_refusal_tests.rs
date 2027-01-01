@@ -22,6 +22,7 @@ fn waiting(policy: Policy) -> RunView {
         halting: false,
         consults: 0,
         parts: vec![],
+        racers: vec![],
         current: None,
         asking: String::new(),
         unconfirmed: String::new(),
