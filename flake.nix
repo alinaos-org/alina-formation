@@ -290,7 +290,8 @@
           ln -s ${localWorker}/bin/formation-local "$out/bin/formation-local"
           install -Dm755 ${./scripts/claude_profile.sh} "$out/bin/formation-claude"
           install -Dm755 ${./scripts/codex_profile.sh} "$out/bin/formation-codex"
-          patchShebangs "$out/bin/formation-claude" "$out/bin/formation-codex"
+          install -Dm755 ${./scripts/grok_profile.sh} "$out/bin/formation-grok"
+          patchShebangs "$out/bin/formation-claude" "$out/bin/formation-codex" "$out/bin/formation-grok"
           # A copy, because the command looks for the worker beside itself.
           install -Dm755 ${commandLine}/bin/formation "$out/bin/formation"
           install -Dm755 ${phoneHost}/bin/formation-phone "$out/bin/formation-phone"

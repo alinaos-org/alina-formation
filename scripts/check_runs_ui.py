@@ -269,12 +269,15 @@ def run():
                 p.press("Escape")
                 p.shortcut("b")
                 said("a subscription never falls back to one.")
-                # The provider buttons come before the two fields.
+                # The seven provider buttons come before the two fields, and
+                # OpenAI's is the second.
                 sleep(0.4)
-                p.call("wtype", "-M", "shift", "-k", "Tab", "-m", "shift")
+                for _ in range(6):
+                    p.call("wtype", "-M", "shift", "-k", "Tab", "-m", "shift")
                 p.press("Return")
                 said("OpenAI API is off.")
-                p.press("Tab")
+                for _ in range(6):
+                    p.press("Tab")
                 p.shortcut("a")
                 p.type_text(str(key))
                 shifted("b")
@@ -319,9 +322,11 @@ def run():
                     shifted("m")
                     sleep(0.4)
                 said("Reviews: wait for me   Ctrl Shift M")
-                # Two reviewers on: the subscription one, then the account's.
+                # Three reviewers on: the two included ones, then the account's.
                 shifted("m")
                 said("Reviews: Codex   Ctrl Shift M")
+                shifted("m")
+                said("Reviews: Grok Build grok-4.7   Ctrl Shift M")
                 shifted("m")
                 said("Reviews: OpenAI API gpt-6-luna   Ctrl Shift M")
                 p.shortcut("g")

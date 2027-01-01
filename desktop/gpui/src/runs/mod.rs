@@ -482,6 +482,8 @@ enum Tap {
     /// Give one kind of request to one model, by its place in `REQUESTS`.
     Fix(usize),
     Unfix(usize),
+    /// Use the typed model for this request whenever it is offered.
+    Prefer(usize),
     Offers,
     Split,
     /// Race several models, and which.
@@ -1697,7 +1699,7 @@ impl Panel {
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
-            (Tap::Itself, ..) if !working => self.choose(tap),
+            (Tap::Itself, ..) if !working => self.choose(tap, cx),
             (
                 Tap::Machines
                 | Tap::Machine(_)
@@ -1716,10 +1718,15 @@ impl Panel {
                 self.moving(tap)
             }
             (
-                Tap::AnyRoute | Tap::Route(_) | Tap::Fix(_) | Tap::Unfix(_) | Tap::Offers,
+                Tap::AnyRoute
+                | Tap::Route(_)
+                | Tap::Fix(_)
+                | Tap::Unfix(_)
+                | Tap::Prefer(_)
+                | Tap::Offers,
                 None,
                 _,
-            ) => self.choose(tap),
+            ) => self.choose(tap, cx),
             (
                 Tap::Linking
                 | Tap::Target(_)
