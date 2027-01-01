@@ -325,7 +325,7 @@ fn checks(db: &Connection, talk: &Talk) -> Result<Vec<TalkCheck>> {
 
 pub(super) fn list(db: &Connection, project: i64) -> Result<View> {
     let ids = db
-        .prepare("SELECT id FROM talks WHERE project=? ORDER BY updated DESC,id LIMIT 100")?
+        .prepare("SELECT id FROM talks WHERE project=? ORDER BY updated DESC,rowid DESC LIMIT 100")?
         .query_map([project], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let talks = ids.iter().map(|id| {
@@ -349,7 +349,7 @@ pub(super) fn list(db: &Connection, project: i64) -> Result<View> {
 pub(super) fn latest(db: &Connection, project: i64) -> Result<Option<String>> {
     Ok(db
         .query_row(
-            "SELECT id FROM talks WHERE project=? ORDER BY updated DESC,id LIMIT 1",
+            "SELECT id FROM talks WHERE project=? ORDER BY updated DESC,rowid DESC LIMIT 1",
             [project],
             |r| r.get(0),
         )
