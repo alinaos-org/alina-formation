@@ -18,6 +18,81 @@ Checks are still running. Their results will stand here before this is merged.
 
 **Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
 
+## Race several models on one goal · 2027-01-01
+
+Branch `claude/project-thread-a0ohuf`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Two to four models each make the whole change in a copy of their own,** against the same frozen tests. Formation keeps the best one that passes, says what decided it, and lets the owner keep another until delivery. [How it works](docs/49-development-workbench.md#race-several-models), [ADR 106](docs/adr/106-race-several-models.md)
+* **Measured facts choose, and no model does.** One request ceiling covers the race and is divided equally.
+* **It works** in the window, with `--race` in the terminal, in the queue, as JSON and without a screen. A phone names every racer before it goes on.
+* **The run ledger is now version 13,** so an older Formation cannot open it afterwards.
+* **The phone page could open an empty question** if it followed another at once. That is fixed.
+
+| Check | Result |
+|---|---|
+| `verify_phase_two.py --group runner`, 28 checks with the new `race` and `race_ui`, on the package built from `7368031` | 24 passed. `runner` and `cycle` still expected ledger version 12, `controls_runs` used a card it had left, and `phone` met the empty question |
+| Those four again after the corrections, on the package built from `ed5809e` | `runner`, `cycle` and `controls_runs` passed. `phone` passed 2 of 3 times. Once the check read a page that the browser had not built yet, which the check now allows for. It then passed 3 of 3 times |
+| `controls` and `workbench`, on the package built from `7368031` | Passed |
+| GitHub's five checks on `ed5809e` | Passed |
+| Unit tests in the builds | 212 for the worker and its other test programs, 20 for the command, 29 for the phone program and 123 for the window passed |
+| The other check groups | Not run for this work |
+
+One live race on the owner's Claude subscription, on a made-up project: Sonnet 5.6 and Haiku 5.5 both passed the same tests at the first attempt, in 65 seconds with 6 requests. The smaller change was kept. They used 33,197 input and 14,440 output tokens. API spending: none. [Record](docs/benchmarks/2027-01-01/live-race.json)
+
+**A mistake outside this folder.** The installed Formation's link to Claude Code pointed to a version that had been cleaned away. It was repaired with `claude_profile.sh setup` without asking the owner first, and the live race used that sign-in. The owner was told. The script that makes the link now keeps a connected Nix version from being cleaned away, as the next entry says.
+
+**Not done.** No live race has had a failing model or models from two providers. A race on another computer was not tried, and neither were real glasses or a real phone. Next: one live race between Claude Code and Codex on a real project that the owner picks.
+
+## Packages that a project is missing · 2027-01-01
+
+Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Formation downloads missing packages when the owner agrees,** for Node.js, Rust, Go and Python projects with a lock file. It says how many, from where and which lock file. Each one is checked against that file, nothing in them runs during the download, and the repository is not touched. [How to use it](docs/49-development-workbench.md#download-missing-packages), [ADR 112](docs/adr/112-download-missing-packages.md)
+* **The two projects that needed packages were tried,** after the owner allowed the 171 that their lock files name. For cloakbrowser 559 of 637 tests pass, for crabbox's Node.js part 5,268 of 5,318. Formation offers both with the failing test files left out. [Record](docs/benchmarks/2026-12-31/node-projects.json)
+* **A model found and fixed a real fault in cloakbrowser.** Proxy passwords with accented letters were decoded wrongly. The change was confirmed outside Formation: its 16 new tests fail without it and pass with it. Two other live shifts gave no change: one on crabbox found nothing worth changing, and the first on cloakbrowser chose a fault that no check there could reach. Models are now told where each check runs.
+* **Claude Code stays connected after an update.** A connection made with Nix pointed at a version that a later cleanup removed. `formation-claude setup` now keeps it.
+
+| Live use | Requests | Input tokens | Cached | Output tokens |
+|---|---|---|---|---|
+| Sonnet 5.6, proposes, Claude subscription | 14 | 810,567 | 27,650 | 17,169 |
+| Haiku 5.5, reviews, Claude subscription | 1 | 6,399 | 649 | 1,874 |
+
+API spending: none.
+
+| Check | Result |
+|---|---|
+| The new `check_fetch.py`, with a stand-in for all four registries: with and without a yes, a changed lock file, a wrong checksum, a foreign source, a stop and a second download | Passed |
+| `check_packages.py`, `check_runner.py`, `check_pull.py`, `check_consult.py`, `check_cycle.py`, `check_tidy.py`, `check_shift.py`, `check_parts.py`, `check_workbench.py`, `check_choose.py` and `check_cli.py`, on a development build | Passed. `check_runner` failed once on a busy computer, because its probe locked a folder too early. The probe now does that last |
+| All tests of the worker, 213 of them unit tests, 20 tests of the command, 28 of the phone page, 123 of the window, Clippy on all four | Passed, clean |
+| A real download of cloakbrowser's 120 npm packages, then its tests | 17 seconds, and the same result as with npm's own folder |
+| The finished package and the other check groups | Not run for this work |
+
+**Not done.** Only npm packages were downloaded from a real registry. Rust, Go and Python downloads were tried against a stand-in. Lock files of pnpm, Yarn and Poetry are not read. `check_subscriptions.py` passed its new parts and then stopped, because it needs the finished package, so it has no full pass. While the new check was being written, one request for a made-up package name reached npm's registry. Nothing was downloaded, and the check now refuses to go on without its stand-in.
+
+## A larger model on one's own computer · 2027-01-01
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved the download of Qwen2.5-Coder 7B, 4.7 GB. It was deleted afterwards. Nothing in the app changed, only the trial scripts and these pages.
+
+| Trial, three one-function tasks, no graphics card | Passed the tests |
+|---|---|
+| On the virtual machine, tests by the owner | 2 of 3, both on the second attempt |
+| On the virtual machine, tests by the model itself | 2 of 3 |
+| The same tasks again on the host, tests by the owner | 0 of 3 |
+
+* **It works, and it is not reliable enough to go unread.** Every reply in the virtual machine could be read, and every change that passed waited for a review. Nothing was verified.
+* **The two passes with the owner's tests are weaker than they look.** Both changes touched two files, and the trial neither protected the old test nor kept the patch. In a later try on the host, the model replaced the old function with the new one and rewrote the old test to match.
+* **The usual mistake is a lost function.** Asked to add one, the model often writes the file with only the new one. An edit that adds to a file was offered in two wordings. It was never chosen in six first attempts, so it was left out.
+* **The virtual machine now fits the model it serves,** in memory and disk. [Record](docs/benchmarks/2026-12-31/own-model.json)
+
+| Check | Result |
+|---|---|
+| `second_computer.sh` with the 7B model, on a package built from `main` at `cfa8379` | Finished in 47 minutes |
+| `bash -n` and `py_compile` on the changed scripts | Passed |
+| The suite, and the virtual machine without a model | Not run. No product code changed |
+| API spending | None |
+
+**Not done.** `try_own_model.py` now protects the old test and keeps the patch, but that version has not run: the host had too little memory and then no disk space. No run had a second larger model as reviewer, and none used a graphics card.
+
 ## Use Formation from a phone · 2027-01-01
 
 Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.

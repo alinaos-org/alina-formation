@@ -4,7 +4,7 @@ Every client is a synthetic script. No model, account or network is used. The
 check covers a limit that says when it resets, one that does not, and a sign of
 paid use, which still waits for the owner. It covers a worker that stays for
 the wait, one that is lost in it, the timer, a stop, an owner who ends the wait
-early and another subscription that takes over. A request the plan refused is
+early, another subscription that takes over and a race between two. A request the plan refused is
 given back to the run, and none is ever repeated while its outcome is unknown.
 """
 
@@ -293,8 +293,41 @@ def test(home):
     assert read(view)["state"] == "verified" and sent("codex") == before[1] + 3
     discard(view)
 
+    # ---- A race. The model with room goes on. The race waits only once nobody
+    # can, and for everyone it asks nothing twice.
+    race = {"race": [{"client": "claude"}, {"client": "codex"}], "consults": 20}
+    mark("claude")
+    view = consult(begin(**race), rounds=2)
+    assert view["ask"]["ask"] == "race", view
+    mark("claude", "reject", resets=later)
+    before = sent(), sent("codex")
+    view = consult(view)
+    assert view["state"] == "waiting" and view["resumes"] == later + 60 and view["consults"] == 3, view
+    assert (sent(), sent("codex")) == (before[0] + 1, before[1] + 1), (sent(), sent("codex"), before)
+    assert all("waits for its subscription" in r["doing"] for r in view["racers"]), view["racers"]
+    assert len(entries(view)) == 1, entries(view)
+    attend()
+    assert sent() == before[0] + 1, "a race asked before the reset"
+    mark("claude")
+    reset()
+    attend()
+    done = read(view)
+    assert done["state"] == "verified" and "resumes" not in done and done["consults"] == 6, done
+    assert [r["state"] for r in done["racers"]] == ["verified"] * 2, done["racers"]
+    assert (sent(), sent("codex")) == (before[0] + 3, before[1] + 2), (sent(), sent("codex"), before)
+    discard(view)
+    # A change that stands does not wait for a model without room.
+    view = consult(begin(**race, review="off"), rounds=2)
+    mark("claude", "reject", resets=later)
+    done = consult(view)
+    assert done["state"] == "verified" and "resumes" not in done and entries(done) == [], done
+    assert "Its subscription had no room" in done["racers"][0]["doing"], done["racers"]
+    mark("claude")
+    reset()
+    discard(done)
+
     print(
-        "Known and unknown resets, paid use, a nearly used plan, a lost worker, a stop, an early end and a full Codex plan passed."
+        "Known and unknown resets, paid use, a nearly used plan, a lost worker, a stop, an early end, a full Codex plan and a race passed."
     )
 
 

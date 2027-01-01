@@ -416,6 +416,13 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         RunState::Waiting if run.active && run.policy.shift.is_some() => {
             "Working on an improvement"
         }
+        RunState::Waiting if matches!(run.ask.as_deref(), Some(Ask::Race { .. })) => {
+            if run.active || !run.asking.is_empty() {
+                "Several models at work"
+            } else {
+                "Waiting for its models"
+            }
+        }
         RunState::Waiting if run.active => "Working on a part",
         RunState::Waiting if run.resumes.is_some() => "Waiting for its subscription",
         RunState::Waiting => "Waiting for a reply",
@@ -446,6 +453,20 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
                 "Improvements",
                 &format!("{done} done, {left} left out"),
             ));
+        }
+        if let Kind::Keep(n) = kind {
+            let now = run.racers.iter().find(|r| r.kept);
+            let new = &run.racers[usize::from(n) - 1];
+            fields.push(part("Keeps", &entered(new)));
+            if let Some(old) = now {
+                fields.push(part("Instead of", &entered(old)));
+            }
+        } else {
+            for (i, racer) in run.racers.iter().enumerate() {
+                let name = format!("Model {}", i + 1);
+                let text = format!("{} {}", racer.by, racer.doing);
+                fields.push(part(&name, &cut(&text, 240)));
+            }
         }
         if let Kind::Leave(n) = kind {
             let at = usize::from(n) - 1;
@@ -544,6 +565,10 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         Kind::Leave(_) => (
             "Leave this improvement out?",
             "Puts the others together again in the private copy and runs every check on them. It asks no model. If they do not pass, everything stays as it is. If they do, this cannot be taken back.",
+        ),
+        Kind::Keep(_) => (
+            "Keep this model's change instead?",
+            "Both changes passed the same checks. This makes the other one the result, in the private copy. It asks no model, and you can change your mind until the result is on a branch.",
         ),
         Kind::Refresh => (
             "Bring this change up to date?",
@@ -648,6 +673,40 @@ pub(super) fn choose(card: &mut Card, run: &crate::bench::RunView, result: u8) {
     }
 }
 
+/// A model's finished change in a race, as it is read out.
+fn entered(racer: &crate::bench::Racer) -> String {
+    let did = if racer.summary.is_empty() {
+        "It gave no description."
+    } else {
+        &racer.summary
+    };
+    cut(
+        &format!(
+            "{}, {} changed {}. {did}",
+            racer.by,
+            racer.lines,
+            if racer.lines == 1 { "line" } else { "lines" }
+        ),
+        320,
+    )
+}
+
+/// Let each other change that stands be kept from its own line.
+pub(super) fn exchange(card: &mut Card, run: &crate::bench::RunView, result: u8) {
+    for (i, racer) in run.racers.iter().enumerate() {
+        let name = format!("Model {}", i + 1);
+        if racer.stands()
+            && !racer.kept
+            && let Some(field) = card.fields.iter_mut().find(|f| f.label == name)
+        {
+            field.pick = Some(Intent::KeepChange {
+                model: i as u8 + 1,
+                result: Some(result),
+            });
+        }
+    }
+}
+
 /// What a finished change does, how much it touches and who accepted it.
 fn read(fields: &mut Vec<Part>, glance: &Glance) {
     let run = &glance.run;
@@ -671,6 +730,15 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
         };
         for (i, piece) in done {
             fields.push(part(&format!("{name} {}", i + 1), &told(piece)));
+        }
+    }
+    // Each change that stands, and why this one was kept.
+    for (i, racer) in run.racers.iter().enumerate() {
+        if racer.stands() {
+            fields.push(part(&format!("Model {}", i + 1), &entered(racer)));
+        }
+        if racer.kept {
+            fields.push(part("Why this one", &cut(&racer.why, 240)));
         }
     }
     let files = glance.told.files;
@@ -1198,6 +1266,43 @@ mod tests {
             "Counts the last row."
         );
         assert_eq!(text(&card, "Improvement 3").unwrap(), "Close the file.");
+        let racer = |by: &str, kept| crate::bench::Racer {
+            by: by.into(),
+            run: "b".repeat(32),
+            state: Some(RunState::Verified),
+            doing: "passed its check on attempt 1".into(),
+            attempt: 1,
+            consults: 2,
+            summary: "Adds the function.".into(),
+            accepted: String::new(),
+            files: 1,
+            lines: 3,
+            worse: 0,
+            altered: 0,
+            kept,
+            why: if kept { "You chose it." } else { "" }.into(),
+        };
+        let mut race = runs::fixture(RunState::Verified, Stage::Prepare);
+        race.racers = vec![racer("Codex", true), racer("Claude Code", false)];
+        let read = run(Kind::Read, Some(&glance(race.clone())));
+        assert_eq!(text(&read, "Why this one").unwrap(), "You chose it.");
+        assert!(
+            text(&read, "Model 2")
+                .unwrap()
+                .starts_with("Claude Code, 3 changed lines.")
+        );
+        let mut offered = read;
+        exchange(&mut offered, &race, 1);
+        let picks = offered.fields.iter().filter_map(|f| f.pick.as_ref());
+        let picks: Vec<_> = picks.collect();
+        let other = Intent::KeepChange {
+            model: 2,
+            result: Some(1),
+        };
+        assert!(picks.len() == 1 && *picks[0] == other);
+        let keep = run(Kind::Keep(2), Some(&glance(race)));
+        assert!(text(&keep, "Keeps").unwrap().starts_with("Claude Code"));
+        assert!(text(&keep, "Instead of").unwrap().starts_with("Codex"));
         // The number is the one its owner can leave it out by.
         assert!(text(&card, "Improvement 2").is_none());
         let card = results(1, 0, &[Some(night)], 1, 1);

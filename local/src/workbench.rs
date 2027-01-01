@@ -20,6 +20,7 @@ mod choose;
 mod choose_refusal_tests;
 mod consult;
 mod cycle;
+mod fetch;
 #[cfg(test)]
 mod fit_name_tests;
 mod gitbox;
@@ -36,6 +37,7 @@ mod own;
 mod parts;
 mod pull;
 mod queue;
+mod race;
 mod ready;
 mod remote;
 mod repeat;
@@ -233,6 +235,9 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE queue ADD COLUMN revises TEXT;
     PRAGMA user_version=12;",
+    // A goal may now be given to several models at once, which an older
+    // Formation cannot read.
+    "PRAGMA user_version=13;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -548,6 +553,7 @@ fn unlink(db: &Connection, project: i64, confirmed: bool) -> Result<()> {
     if db.execute("DELETE FROM links WHERE project=?", [project])? != 1 {
         return Err("This project has no linked repository.".into());
     }
+    fetch::forget(project);
     Ok(())
 }
 
@@ -593,6 +599,42 @@ fn so_far(run: &RunView) -> String {
         0 => String::new(),
         n => format!(", after {n} done"),
     }
+}
+
+/// Whose change was kept, and why.
+fn raced(run: &RunView) -> String {
+    match run.racers.iter().find(|r| r.kept) {
+        Some(r) => format!(
+            ". The change is by {}. {}",
+            r.by,
+            r.why.trim_end_matches('.')
+        ),
+        None => String::new(),
+    }
+}
+
+/// Who of a race has passed, who is out and who is not done. The fields of a
+/// status say what each one is doing.
+fn standing(run: &RunView) -> String {
+    let of = |wanted: fn(&Racer) -> bool| -> Vec<String> {
+        let those = run.racers.iter().filter(|r| wanted(r));
+        those.map(|r| r.by.clone()).collect()
+    };
+    let out = |r: &Racer| r.state == Some(RunState::Unverified);
+    let open = |r: &Racer| !matches!(r.state, Some(RunState::Verified | RunState::Unverified));
+    [
+        (of(Racer::stands), "passed", "passed"),
+        (of(out), "did not pass", "did not pass"),
+        (of(open), "is not done yet", "are not done yet"),
+    ]
+    .into_iter()
+    .filter(|(who, ..)| !who.is_empty())
+    .map(|(who, one, more)| {
+        let what = if who.len() == 1 { one } else { more };
+        format!("{} {what}", together(&who))
+    })
+    .collect::<Vec<_>>()
+    .join(". ")
 }
 
 /// Where a run stands, to follow its name in a sentence.
@@ -667,6 +709,18 @@ fn stands(run: &RunView) -> String {
             Some(part) => format!("is on part {number} of {of}, which {}", stands(part)),
             None => format!("is on part {number} of {of}"),
         },
+        (RunState::Waiting, Some(Ask::Race { .. })) => {
+            let spent = if run.consults >= run.policy.consults {
+                ". All of its model requests are used"
+            } else {
+                ""
+            };
+            format!(
+                "has {} models on it. {}{spent}",
+                run.racers.len(),
+                standing(run)
+            )
+        }
         (RunState::Waiting, None) => "is waiting".into(),
         (RunState::Working, _) if run.halting => {
             format!("is stopping after {}", run.stage.doing())
@@ -723,7 +777,11 @@ fn stands(run: &RunView) -> String {
                 1 => ". 1 check outside the criteria may be worse than before".into(),
                 n => format!(". {n} checks outside the criteria may be worse than before"),
             },
-            rewritten(run) + &searches(run)
+            rewritten(run) + &searches(run) + &raced(run)
+        ),
+        (RunState::Unverified, _) if !run.racers.is_empty() => format!(
+            "ended with nothing verified. None of its {} models made a change that stands",
+            run.racers.len()
         ),
         (RunState::Unverified, _) => {
             "ended with nothing verified. Its copy is back at the starting point".into()
@@ -868,14 +926,30 @@ fn say(view: &View) -> String {
                 latest.detail.reason
             ),
         },
+        View::Stopping { space, .. } if space.is_empty() => {
+            "Asked the download to stop. Nothing is kept from it.".into()
+        }
         View::Stopping {
             requested: true, ..
         } => "Asked the running check to stop. Read its result to learn what ended.".into(),
         View::Stopping { .. } => "No check is running in this copy.".into(),
         View::Run { run } => {
             let said = stands(run);
-            let asked = if !run.asking.is_empty() {
-                format!(" {} is answering.", run.asking)
+            let racing = matches!(run.ask.as_deref(), Some(Ask::Race { .. }));
+            let asked = if racing && !run.asking.is_empty() {
+                " Requests are out.".into()
+            } else if racing && !run.unconfirmed.is_empty() {
+                " Requests were interrupted. Whether they were sent or counted is not known.".into()
+            } else if !run.asking.is_empty() {
+                format!(
+                    " {} {} answering.",
+                    run.asking,
+                    if run.asking.contains(" and ") {
+                        "are"
+                    } else {
+                        "is"
+                    }
+                )
             } else if !run.unconfirmed.is_empty() {
                 format!(
                     " A request to {} was interrupted. Whether it was sent or counted is not known.",
@@ -1266,12 +1340,40 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             project_name(project)?;
             suggest::suggest(&db, project, prepare, &command)
         }
+        Action::Fetch {
+            project,
+            fetch,
+            command,
+        } => {
+            project_name(project)?;
+            suggest::fetched(
+                &db,
+                project,
+                &fetch,
+                &command,
+                &mut |kind, seconds, bytes| {
+                    emit(Event::Progress {
+                        v: VERSION,
+                        check: format!("download of {kind} packages"),
+                        seconds,
+                        output_bytes: bytes,
+                    })
+                },
+            )
+        }
         Action::LeaveOut {
             run,
             numbers,
             confirmed,
         } => Ok(View::Run {
             run: Box::new(parts::leave_out(&mut db, &run, &numbers, confirmed, emit)?),
+        }),
+        Action::Keep {
+            run,
+            number,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(race::keep(&mut db, &run, number, confirmed, emit)?),
         }),
         Action::StopChecks { project } => {
             project_name(project)?;
@@ -1591,7 +1693,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => queue::place(&db, item, machine, confirmed),
         Action::Halt { run } => Ok(View::Run {
             run: Box::new({
-                let view = cycle::halt(&mut db, &run, emit)?;
+                let view = cycle::stop(&mut db, &run, emit)?;
                 if view.state == RunState::Stopped {
                     queue::dropped(&db, &run)?;
                 }
@@ -2018,6 +2120,7 @@ mod tests {
             searching: vec![],
             journal: vec![],
             parts: vec![],
+            racers: vec![],
             current: None,
             whole: None,
             away: None,

@@ -102,6 +102,7 @@ fn request(action: wb::Action, then: Then) -> io::Result<Job> {
             ]
             .into_iter()
             .chain(wb::TOOL_FOLDERS)
+            .chain(wb::MIRRORS)
             .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")
@@ -268,6 +269,8 @@ struct Offer {
     revise: bool,
     /// Finished improvements of which some can still be left out.
     leave: bool,
+    /// Another change that stands after a race, which can be kept instead.
+    keep: bool,
     /// Parts the owner can approve, or change after a run stopped.
     parts: bool,
     /// The run needs a model and may not ask one again until its owner
@@ -291,6 +294,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             pull: false,
             revise: false,
             leave: false,
+            keep: false,
             parts: false,
             allow: None,
             consult: None,
@@ -302,7 +306,11 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
     let at = front(run);
     let approve = matches!(run.ask.as_deref(), Some(wb::Ask::Approve { .. }));
     // A part whose worker was lost needs a resume, not a reply.
-    let lost = at.id != run.id && at.state == wb::RunState::Working;
+    let lost = at.id != run.id && at.state == wb::RunState::Working
+        || run
+            .racers
+            .iter()
+            .any(|r| matches!(r.state, Some(wb::RunState::Working | wb::RunState::Stopped)));
     let open = waiting && !approve && !lost;
     let most = if run.policy.shift.is_some() {
         wb::MAX_SHIFT_CONSULTS
@@ -348,6 +356,10 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             && run.delivered.is_none()
             && run.policy.shift.is_some()
             && run.parts.iter().filter(|p| p.done).count() > 1,
+        keep: !busy
+            && run.state == wb::RunState::Verified
+            && run.delivered.is_none()
+            && run.racers.iter().any(|r| r.stands() && !r.kept),
         consult: (open && !run.simulated && left > 0)
             .then(|| Some((team.asked(at.ask.as_deref()?)?, left)))
             .flatten(),
@@ -357,6 +369,15 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
 /// Nothing more happens to this part: it joined, or a shift left it out.
 fn settled(part: &wb::Portion) -> bool {
     part.done || !part.left.is_empty()
+}
+
+/// This model has not ended yet.
+fn running(racer: &wb::Racer) -> bool {
+    !racer.run.is_empty()
+        && matches!(
+            racer.state,
+            Some(wb::RunState::Working | wb::RunState::Waiting)
+        )
 }
 
 /// What a waiting run needs, without source text or paths.
@@ -380,6 +401,9 @@ fn needs(ask: &wb::Ask) -> String {
             "Read the proposed parts. Nothing is written until you start them.".into()
         }
         wb::Ask::Part { number, of, .. } => format!("It is on part {number} of {of}."),
+        wb::Ask::Race { of } => {
+            format!("{of} models race for this goal. Those that are not done wait to be asked.")
+        }
     }
 }
 
@@ -403,6 +427,10 @@ enum Tap {
     /// Mark an improvement to be left out, or keep it after all.
     Leave(usize),
     ConfirmLeave,
+    /// Keep another model's change after a race.
+    Keep(usize),
+    /// Take a model out of a race that is on.
+    Withdraw(usize),
     Back,
     Stop,
     Resume,
@@ -441,6 +469,7 @@ enum Tap {
     LoadRunner,
     Command,
     Packages,
+    Download,
     SetAside,
     StopTrying,
     Grant,
@@ -456,6 +485,9 @@ enum Tap {
     Unfix(usize),
     Offers,
     Split,
+    /// Race several models, and which.
+    Race,
+    Racer(usize),
     Find,
     Most,
     Minutes,
@@ -796,6 +828,7 @@ impl Panel {
             | wb::Action::Reply { .. }
             | wb::Action::Consult { .. }
             | wb::Action::LeaveOut { .. }
+            | wb::Action::Keep { .. }
             | wb::Action::SendRun { .. }
             | wb::Action::FollowRun { .. }
             | wb::Action::ReclaimRun { .. }
@@ -1463,6 +1496,39 @@ impl Panel {
                 });
             }
             (Tap::Leave(_) | Tap::ConfirmLeave, ..) => {}
+            (Tap::Keep(_), Some(_), _) if working => self.status = BUSY.into(),
+            (Tap::Keep(i), Some(run), Some(Offer { keep: true, .. })) => {
+                let racer = self.run.as_ref().and_then(|r| r.racers.get(i));
+                match racer {
+                    Some(r) if r.kept => {
+                        self.status = "That change is the one that is kept.".into();
+                    }
+                    Some(r) if r.stands() => {
+                        self.status = format!("Keeping the change by {} instead…", r.by);
+                        (self.delivering, self.removing) = (false, false);
+                        self.drive(wb::Action::Keep {
+                            run,
+                            number: i as u32 + 1,
+                            confirmed: true,
+                        });
+                    }
+                    Some(_) => self.status = "Only a change that passed can be kept.".into(),
+                    None => {}
+                }
+            }
+            (Tap::Withdraw(i), Some(_), Some(Offer { stop: true, .. })) => {
+                let racer = self.run.as_ref().and_then(|r| r.racers.get(i));
+                let racer = racer.filter(|r| running(r)).map(|r| r.run.clone());
+                if let Some(run) = racer {
+                    // The answer is about that model's run. The next look at
+                    // this one shows it.
+                    self.ask(wb::Action::Halt { run }, true);
+                    self.status =
+                        "It leaves the race once its running step has ended. The others go on."
+                            .into();
+                }
+            }
+            (Tap::Keep(_) | Tap::Withdraw(_), ..) => {}
             (Tap::Revise, Some(run), Some(Offer { revise: true, .. })) => {
                 self.revising = !self.revising;
                 self.delivering = false;
@@ -1563,6 +1629,9 @@ impl Panel {
                 None,
                 _,
             ) => self.status = self.plan.tap(tap),
+            (Tap::Race | Tap::Racer(_), None, _) => {
+                self.status = self.plan.enter(tap, self.setup.team);
+            }
             (Tap::Parts, Some(_), Some(Offer { parts: true, .. })) => {
                 self.changing = !self.changing;
                 if self.changing {
@@ -1671,6 +1740,7 @@ impl Panel {
                 | Tap::LoadRunner
                 | Tap::Command
                 | Tap::Packages
+                | Tap::Download
                 | Tap::SetAside
                 | Tap::StopTrying
                 | Tap::Grant,
@@ -1768,6 +1838,8 @@ impl Panel {
                 "r" if self.run.is_none() && k.modifiers.shift => Tap::ConfirmMachine,
                 "r" => Tap::Resume,
                 "d" if self.setup.grant.is_some() && k.modifiers.shift => Tap::Command,
+                // The same keys copy packages when there is nothing to download.
+                "k" if k.modifiers.shift && self.run.is_none() && self.downloads() => Tap::Download,
                 "d" => Tap::Details,
                 "e" => {
                     self.advanced = !self.advanced;
@@ -1802,6 +1874,7 @@ impl Panel {
                 "f" if self.run.is_none() && k.modifiers.shift => Tap::Every,
                 "f" if self.run.is_none() => Tap::Find,
                 "s" if self.run.is_none() => Tap::Split,
+                "y" if self.run.is_none() => Tap::Race,
                 "s" if k.modifiers.shift => Tap::StartParts,
                 "s" => Tap::Parts,
                 "m" if k.modifiers.shift => Tap::Reviews,
@@ -1822,7 +1895,9 @@ impl Panel {
                 "x" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmLeave,
                 digit @ ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
                     let at = digit.parse::<usize>().unwrap_or(1) - 1;
-                    if self.run.is_some() {
+                    if self.run.as_ref().is_some_and(|r| !r.racers.is_empty()) {
+                        Tap::Keep(at)
+                    } else if self.run.is_some() {
                         Tap::Leave(at)
                     } else {
                         Tap::Open(at)
@@ -1935,6 +2010,7 @@ mod tests {
             pull: None,
             journal: Vec::new(),
             parts: vec![],
+            racers: vec![],
             current: None,
             whole: None,
             away: None,
@@ -2018,6 +2094,7 @@ mod tests {
             pull: false,
             revise: false,
             leave: false,
+            keep: false,
             parts: false,
             allow: None,
             consult: None,

@@ -5,6 +5,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 ## Not yet released
 
 * **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.
+* **Race several models on one goal.** Two to four models each make the whole change in a copy of their own, against the same tests. Formation keeps the best one that passes and says why, and you can keep another. It works in the window, in the terminal with `--race`, in the queue and headless. [How it works](docs/49-development-workbench.md#race-several-models)
 * **Use Formation from your phone or any browser.** See runs, start a goal, approve parts, read the change, put it on a branch, stop, and get alerts. Your own computer serves the page, with no account and no server in between. `formation phone on` sets it up, with Tailscale or your own HTTPS address. [Use Formation from your phone](docs/52-phone.md)
 * **Pull requests on GitHub.** `formation pull-request`, or Ctrl+H on a verified run, shows what would be sent and asks first. It then shows the checks and remarks there, and can answer them with a new change on the same pull request. It uses your own `gh` sign-in. [How it works](docs/49-development-workbench.md#open-a-pull-request)
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
@@ -12,6 +13,10 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 * **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.
 * **One unreadable file no longer refuses a model's whole reply.** Formation leaves that file out and says so in the journal.
 * **Names what CMake and Python did not find.**
+* **Downloads missing packages when you agree.** For Node.js, Rust, Go and Python projects with a lock file, Formation offers to fetch what the checks need, with `formation checks --download` or a button. It says how many and from where. Nothing in a package runs during the download, and your repository stays as it is.
+* **Vitest projects run.** Its settings files load in the sandbox, `/bin/bash` is there, and the folder whose packages are installed is suggested first.
+* **Claude Code stays connected after an update.** A connection made with Nix could stop working when the old version was cleaned up. `formation-claude setup` now keeps it, and refuses a `claude` command that signs in by itself.
+* **Models know where each check runs,** so they no longer choose faults that no check can reach.
 
 ## 0.1.1 · 2026-12-31
 

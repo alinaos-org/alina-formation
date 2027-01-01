@@ -27,7 +27,7 @@ from pathlib import Path
 from demo_self_development import Formation, git, scopes, state
 
 
-def attempt(worker, folder, aside, tail):
+def attempt(worker, folder, aside, tail, only=()):
     """One project in one disposable profile."""
     folder = Path(folder).resolve()
     names = git(folder, "ls-files", "-z").split("\0")
@@ -51,6 +51,11 @@ def attempt(worker, folder, aside, tail):
         out |= {"kinds": offer["kinds"], "notes": offer["notes"], "suggest_seconds": round(time.monotonic() - began, 1)}
         runner = offer.get("runner")
         out["checks"] = []
+        if runner and only:
+            # As an owner would, keep some of the suggested checks.
+            out["suggested"] = [c["name"] for c in runner["checks"]]
+            runner["checks"] = [c for c in runner["checks"] if c["name"] in only]
+            assert runner["checks"], f"none of {out['suggested']} was chosen"
         if runner:
             grant = formation.ask(action="save_runner", project=project, previous=0, runner=runner)
             space = formation.ask(action="open", project=project)["space"]["id"]
@@ -95,6 +100,7 @@ if __name__ == "__main__":
     parser.add_argument("folders", nargs="+", metavar="FOLDER")
     parser.add_argument("--out", required=True)
     parser.add_argument("--no-set-aside", action="store_true", help="do not try to leave out tests that already fail")
+    parser.add_argument("--only", action="append", default=[], metavar="CHECK", help="keep only this suggested check")
     parser.add_argument("--tail", type=int, default=3000, help="how much output of a failed check to keep")
     options = parser.parse_args()
     out = Path(options.out)
@@ -102,7 +108,7 @@ if __name__ == "__main__":
     for folder in options.folders:
         worker = str(Path(options.package).resolve() / "bin/formation-local")
         try:
-            found = attempt(worker, folder, not options.no_set_aside, options.tail)
+            found = attempt(worker, folder, not options.no_set_aside, options.tail, options.only)
         except AssertionError as error:
             found = {"project": Path(folder).resolve().name, "stopped": str(error)[:2000]}
         if granted := found.pop("runner", None):

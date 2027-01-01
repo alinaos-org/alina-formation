@@ -80,6 +80,53 @@ Without a display, set `parts` in the policy to the most parts you allow. Approv
 {"v": 1, "action": {"action": "approve", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "confirmed": true}}
 ```
 
+## Race several models
+
+Give one goal to two, three or four models at once. Each makes the whole change in a private copy of its own, and Formation keeps the best tested one. [ADR 106](adr/106-race-several-models.md) records the rules.
+
+1. Press **Ctrl+Y** before you start, so the window says **Race several models: on**. It begins with the two models that answer and review. Choose others if you like.
+2. Press **Ctrl+Enter** to start, or **Ctrl+Shift+Enter** to queue it. Confirm who is asked, as for any run.
+3. Formation reads the files, freezes one set of tests and measures your untouched code once. Then every model starts from that same point, and none is told about the others.
+4. Requests go out at the same time. Checks take turns, so they need no more memory than those of one run. Another model reviews each change.
+5. Formation keeps one change and says what decided it. Put it on a branch as usual.
+
+![A finished race with what each model did, which change was kept and why](previews/native-runs-race.png)
+
+In a terminal it is `formation improve --race claude,codex "GOAL"`. Name a model after a colon, such as `claude:claude-opus-5-6`.
+
+**What decides.** A change must first pass every check and its review. Of those that do, Formation prefers, in this order:
+
+1. Fewer checks outside the criteria that got worse
+2. Fewer of your earlier tests rewritten
+3. A reviewer's approval
+4. Fewer changed lines
+5. Your own order of the models
+
+No model judges the race.
+
+**You have the last word.** The list shows each change with its size, its description and who accepted it. Press **Ctrl** with a model's number to keep that change instead, or use `formation keep 2`. In a private voice or glasses session say `Keep the change by model two`, and confirm. You can change your mind until the result is on a branch. It asks no model. `formation show --model 2 --patch` prints one model's change.
+
+| Situation | What Formation does |
+|---|---|
+| A model fails its attempts | It is out. The others go on |
+| You take one out, with its button or `formation stop --model 2` | Its running step ends, and the others go on |
+| A stop, or a lost worker | Everyone stops. Resume continues each from its last recorded step |
+| The outcome of a request is unknown | It is never sent again by itself. The others go on. If nobody else can, you decide |
+| Requests run out | One ceiling covers everyone, divided equally. The window offers to raise it, up to 64 |
+| One change stands and another model cannot go on | The race ends with what stands |
+| No change stands | The run ends with nothing verified, and each attempt can be read |
+| Every model says the frozen tests are wrong | New tests are asked for once, and all start again |
+
+A race of two asks for about twice as many requests as one run. It does not work with a split goal, with work that Formation finds itself or with recorded replies, and Formation cannot pick the racers.
+
+```json
+{"v": 1, "action": {"action": "begin", "project": 7, "goal": "Add a triple function.", "policy": {"race": [{"client": "claude"}, {"client": "codex"}], "consults": 14}}}
+```
+
+```json
+{"v": 1, "action": {"action": "keep", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "number": 2, "confirmed": true}}
+```
+
 ## Let Formation find the work
 
 A shift needs no goal. Formation looks at the project, names what is most worth improving and does one improvement after another. [ADR 083](adr/083-shifts.md) records the design.
@@ -250,6 +297,8 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl Enter | Start a run, or the changes you described |
 | Ctrl S | Split the next goal into parts, or change the parts of a stopped run |
 | Ctrl Shift S | Start the parts shown |
+| Ctrl Y | Race several models on the next goal |
+| Ctrl 1 to 4 on a finished race | Keep that model's change instead |
 | Ctrl L, then Ctrl Shift L | Link a repository |
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
 | Ctrl P in the list of runs | Bring every finished result along that your project has moved on since |
@@ -262,7 +311,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
 | Ctrl H, then Ctrl Shift H | Show what a [pull request](#open-a-pull-request) would send, then send it. On one that is there, read its checks and remarks, then write an answer |
-| Ctrl Shift K | Copy the outside packages the suggested checks need |
+| Ctrl Shift K | Copy the outside packages the suggested checks need, or download the missing ones when that is offered |
 | Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
 | Ctrl B, then Ctrl Shift B | Show API accounts, then turn one on or save it |
@@ -312,6 +361,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `reply` | Answer the request a waiting run shows, with its step number |
 | `consult` | Ask one of the owner's subscription clients or API accounts for that answer |
 | `suggest` | Propose a runner from the files a repository already has. Nothing is granted. With `prepare`, first copy the outside packages this computer has into the Nix store. With `command`, propose that command of yours as the only check |
+| `fetch` | Download exactly the packages that `suggest` offered under `fetch`, then propose again. `stop_checks` also stops this |
 | `set_aside`, `stop_checks` | Try the granted tests on the untouched code and propose the grant without those that already fail. Stop such a trial |
 | `accounts`, `save_account` | Read or set an API account, its key file and its monthly ceiling |
 | `scorecard` | Compare how clients and models did in earlier runs |
@@ -322,6 +372,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `approve` | Start the proposed parts of a larger goal, or change those that are left. Needs `confirmed` |
 | `allow` | Raise the most requests an open run may make. Needs `confirmed` |
 | `leave_out` | Take improvements out of a finished shift by number, and check the others again. Needs `confirmed` |
+| `keep` | After a race, keep the change of another model by its `number`. Needs `confirmed` |
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
 | `undeliver` | Remove that branch while it is still as Formation made it and no worktree is on it. The change is kept. Needs `confirmed` |
 | `pull_request`, `pull_status` | Show or send a pull request on GitHub, read its checks and remarks |
@@ -367,6 +418,7 @@ A plan has windows of some hours and of a week. When one is used up, the run wai
 * The window and `formation status` say when it goes on. `formation limits` shows each client's pause.
 * The request that the plan refused is given back to the run.
 * With `auto`, another subscription that the run may use takes over at once. The run waits only when none is left.
+* In a [race](#race-several-models), the models with room go on. A change that stands does not wait for a model without room. The race waits only when none stands and nobody can go on.
 * If a client does not say when its window resets, Formation asks again after an hour.
 * Your own daily limit works the same way. It ends at midnight UTC.
 
@@ -422,6 +474,17 @@ On 2026-12-26 Claude Sonnet 5.6 also split two larger goals and proposed every c
 Every part passed on its first attempt, so these runs show nothing about recovery with a real model. The synthetic checks cover that. The script that stood in for the owner approved the parts unread. ALINA wrote the goals and the hidden tests, and the projects are small. Two runs cannot give a rate.
 
 The reviewer took two of Formation's internal record numbers for counts of tests. They are no longer sent.
+
+### A race, live
+
+On 2027-01-01 Claude Sonnet 5.6 and Claude Haiku 5.5 raced once, on a small made-up Python project whose goal asked for more units, strict errors and negative lengths. **Both changes passed the same frozen tests at the first attempt, and each was accepted by the other model.** Formation kept the one by Sonnet, with 109 changed lines against 130. The race took 65 seconds and 6 requests. Both changes then passed 20,000 random round trips and ten malformed texts that no model had seen. The [record](benchmarks/2027-01-01/live-race.json) holds both patches.
+
+| Model | Requests | Input tokens | Output tokens |
+|---|---:|---:|---:|
+| Claude Sonnet 5.6, evidence, tests, its change and a review | 4 | 20,449 | 4,375 |
+| Claude Haiku 5.5, its change and a review | 2 | 12,748 | 10,065 |
+
+One race says nothing about which model is better, or whether a race gives better results than one model. A race in which a live model failed has not been seen.
 
 ### Projects Formation had not seen
 
@@ -512,6 +575,40 @@ Then Claude Sonnet 5.6 looked for real faults in 7 of them and Claude Haiku 5.5 
 | lcms2 | Asking for the parts of a property gave the first name every time |
 
 Several of these took more than one shift, and Formation was corrected in between. Two improvements were lost because the model asked for a sound or data file as evidence, which refused its whole reply. The first shift on pyiceberg delivered nothing, because both new test files were broken themselves. Such tests can now be sent back once. In the next shift that happened for a correct reason, and the second tests could not run here either, so that goal still failed. Nothing was sent to any of these projects.
+
+#### The two that needed packages
+
+On 2026-12-31 the owner allowed 171 named npm packages, and two more projects were tried. Both use Vitest, and Formation first had to be corrected for it. The [record](benchmarks/2026-12-31/node-projects.json) has every check, request and patch.
+
+| Project | Result |
+|---|---|
+| cloakbrowser, its Node.js part | 559 of 637 tests pass. 5 fail and 73 are skipped. The check passes after Formation leaves out 4 files, which need a build or a browser |
+| crabbox, its Node.js worker | 5,268 of 5,318 tests pass. 40 fail and 10 are skipped. The check passes after Formation leaves out 9 files. Under load it once failed on a test with a limit of 5 seconds |
+
+Claude Sonnet 5.6 then looked for faults in both, and Claude Haiku 5.5 reviewed.
+
+* **cloakbrowser: one fix, verified.** A proxy password or name with a letter such as "ä", already percent-encoded, was decoded byte by byte and reached the browser wrong. Outside Formation all 16 new tests failed without the change, and all 58 proxy tests passed with it. Python's own `unquote`, which the code says it follows, gives the same results.
+* **crabbox: nothing found** that was worth changing.
+
+The first shift on cloakbrowser kept nothing. The model chose a fault in the project's Python part, where the granted check does not run. Models are now told in which folder each check runs and to leave out faults that no check could show. Nothing was sent to either project.
+
+### Download missing packages
+
+When a check needs packages that are not on this computer, Formation can download them. It says how many, for which folders and from where, and asks first. Choose **Download what it needs** in the window, answer the question of `formation checks --suggest`, or use `formation checks --download`. A general `--yes` does not include it. **Ctrl+.** stops a download in the window, and nothing is kept from it.
+
+| Kind | What it follows | Registry |
+|---|---|---|
+| Node.js | `package-lock.json`, version 2 or 3 | registry.npmjs.org |
+| Rust | `Cargo.lock` | crates.io |
+| Go | `go.sum` | proxy.golang.org |
+| Python | `uv.lock` with pytest in it, ready-made wheels only | pypi.org |
+
+* **Only what the lock file names.** Each package needs a checksum there and must come from the registry above. If one comes from Git, a web address or another registry, Formation names it and downloads nothing.
+* **Nothing in a package runs.** Install scripts are skipped and nothing is built. Some packages may then not work, and the offer says how many have such a script.
+* **The package tool is shut in.** It sees a copy of the commit, a folder of its own and the network, and not your home folder, your sign-ins or the project's own registry settings. It ends after 20 minutes or 6 GiB.
+* **The checks still have no network.** Your repository is not changed. The packages stay in Formation's own folder until the lock file changes or you unlink the project.
+
+A company's own mirror can take the place of a registry. Set `FORMATION_NPM_MIRROR`, `FORMATION_CRATES_MIRROR`, `FORMATION_GO_MIRROR` or `FORMATION_PYTHON_MIRROR` to an `https` address without a name or password in it. [ADR 112](adr/112-download-missing-packages.md) has the reasons.
 
 ### Checks outside the criteria, live
 
@@ -678,7 +775,9 @@ formation improve --answers ollama:MODEL --reviews ollama:OTHER "GOAL"
 * Small models are wrong more often. Your checks and the reviewer decide, as they do for any other model.
 * On [another computer](#run-on-another-computer), the Ollama there answers.
 
-**Tried with very small real models.** On 2026-12-29 a virtual machine without a graphics card or any sign-in was the other computer. The whole path worked, but models of about 0.6 billion parameters are too small for real use. In the last trial the writer solved one of three one-function tasks against the owner's tests, on its third attempt. That change then waited for a review. Where the model also wrote the tests, a pass says little, because the tests can be too weak. Paired with a second tiny model as reviewer, nothing was verified: it rejected every change that passed, the correct one too. No larger model has been tried. [Record](benchmarks/2026-12-29/own-model.json)
+**Tried with very small real models.** On 2026-12-29 a virtual machine without a graphics card or any sign-in was the other computer. The whole path worked, but models of about 0.6 billion parameters are too small for real use. In the last trial the writer solved one of three one-function tasks against the owner's tests, on its third attempt. That change then waited for a review. Where the model also wrote the tests, a pass says little, because the tests can be too weak. Paired with a second tiny model as reviewer, nothing was verified: it rejected every change that passed, the correct one too. [Record](benchmarks/2026-12-29/own-model.json)
+
+**Tried with a 7 billion parameter model.** On 2026-12-31 Qwen2.5-Coder 7B (4.7 GB) did the same three tasks on such a machine, at one to four minutes for each change. Every reply could be read. Two of three changes passed the owner's tests, each on the second attempt, and waited for a review. A repeat passed none of three. The model often writes a file with only the new function and loses the old one. In another try it replaced the old function and asked to rewrite its test. So protect the tests you have, name a second model or yourself as reviewer, and read the change. [Record](benchmarks/2026-12-31/own-model.json)
 
 ```json
 {"v": 1, "action": {"action": "consult", "run": "RUN", "step": 1, "rounds": 8,
@@ -895,7 +994,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Programs | Whole Nix store paths, `/usr`, or [one version of a language tool](adr/096-checks-with-the-systems-tools.md). No network, credentials, host home or user namespaces inside a check |
 | Ceilings | Time, memory, processes, processors and output are enforced as the check runs. Disk is polled about twice a second at apparent size |
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
-| Outside packages | Rust, Go, Python and Node.js packages already on this computer. C and C++ projects with CMake get libraries only from their own Nix development shell, which you have to enter once first. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
+| Outside packages | Rust, Go, Python and Node.js packages already on this computer, or [downloaded by Formation](#download-missing-packages) when you agree. C and C++ projects with CMake get libraries only from their own Nix development shell, which you have to enter once first. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
 | Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
 | Checks outside the criteria | Compared line by line on the last 64 KiB of output, only when the run tried the checks first. A line that changed for another reason also counts as new, and a fault that differs only in a number does not |
@@ -937,6 +1036,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_refresh.py`](../scripts/check_refresh.py) | A finished result on a newer commit: the same change, one that comes out different and goes to a reviewer, the same place changed on both sides, a check that fails there, a change the project already holds, a chain, a result in parts and a lost worker |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, a Rust library without a lock file, a Go project with a vendor folder and a C project with CMake, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |
+| [`check_fetch.py`](../scripts/check_fetch.py) | Node.js, Rust, Go and Python projects whose packages are missing. A server on this computer stands in for the registries. Nothing is asked of it before the owner agrees, the checks then pass without a network, and a wrong checksum, another source, a changed lock file, a stop and a second download are refused |
 | [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |

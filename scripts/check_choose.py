@@ -361,6 +361,9 @@ def test(home, port):
         settings=policy["settings"],
         clear_blocks=[True] * 3,
     )
+    # What Codex said about its full plan is old now.
+    forget()
+    choices(refresh=True)
 
     # ---- Named, a paid account answers, and the reason gives its price.
     daily(0, 0, 0)

@@ -10,7 +10,7 @@
 use super::{
     choose::{self, Chooser},
     cycle::{self, Spent},
-    own, parts,
+    own, parts, race,
 };
 use crate::{
     Result, api,
@@ -121,7 +121,7 @@ SHAPE
         .into(),
         Ask::Criteria { .. } => format!(
             "TASK
-Say how success will be measured, before any implementation exists. Use only checks named in `checks`. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. Every file your tests write is frozen, and the change that follows cannot touch it. So never put a test in a file that has to change to meet the goal, even where the project keeps its unit tests there. Write a file of its own and, in Rust, name it with `#[cfg(test)] mod` in the file of the parent module. A test must run the code and look at the result. Never read or search a source file from a test: that passes whatever the code does. The statement is one plain line of at most 2000 characters. Nobody can change your tests later, so their own setup must work here: use the project's own fixtures and helpers over stand-ins you write, and give a stand-in everything the code asks of it. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
+Say how success will be measured, before any implementation exists. Use only checks named in `checks`. A check runs its `argv` in its `folder`, or at the top without one, with no network and only the programs such a command needs. For each one say what it does before the change: \"passes\", \"fails\" or \"any\". Leave out a check that already fails on the untouched code for a reason the goal does not ask to have fixed. Every check you name must pass once the goal is met. At least one check must fail before the change, so add tests under `tests` that fail now and will pass once the goal is met. `now` says what a check does on the untouched code, and `output` why it does not pass. A check marked `must` is measured whether or not you name it. An edit is one of the shapes under EDITS. `protect` lists further paths that no later change may touch. Do not implement the goal. Every file your tests write is frozen, and the change that follows cannot touch it. So never put a test in a file that has to change to meet the goal, even where the project keeps its unit tests there. Write a file of its own and, in Rust, name it with `#[cfg(test)] mod` in the file of the parent module. A test must run the code and look at the result. Never read or search a source file from a test: that passes whatever the code does. The statement is one plain line of at most 2000 characters. Nobody can change your tests later, so their own setup must work here: use the project's own fixtures and helpers over stand-ins you write, and give a stand-in everything the code asks of it. Every check runs over your tests too, so a formatting or lint check judges how they are written. `feedback`, when present, says why your earlier criteria were refused or did not hold. `bounds`, when present, is where the owner lets you write. Tests outside `allow` or inside `deny` are refused.
 SHAPE
 {{\"answer\":\"criteria\",\"criteria\":{{\"schema\":\"{CRITERIA_SCHEMA}\",\"statement\":\"one plain sentence\",\"expect\":[{{\"check\":\"name\",\"before\":\"fails\"}}],\"tests\":[{{\"edit\":\"write\",\"path\":\"path\",\"text\":\"whole file\"}}],\"protect\":[]}}}}
 {EDITS}"
@@ -140,12 +140,12 @@ SHAPE
         ),
         Ask::Survey { most, .. } => format!(
             "TASK
-Say what is most worth improving in this project, at most {most} things, the most valuable first. Each is then built, tested and reviewed alone, on top of the ones before it, with nobody watching. Look for faults first: input that gives a wrong result, crashes or hangs, an error that is swallowed, something the documentation promises and the code does not do. Then a missing capability its users would plainly expect. `checks` shows what each check does now, and one that fails for a reason in the code is worth repairing. `signs` lists open tasks and skipped tests that the files mark. Name only what you can see in `evidence`, and only what a test can show: one that fails now and passes once the improvement is made. Do not propose renames, formatting, comments, new dependencies, larger rewrites, tests or documentation alone, or anything that changes behaviour its users rely on. Two sure improvements are better than five guesses, and an empty list is a good answer when nothing is worth the risk. `goal` is one plain line of at most 400 characters that says what must be true when it is done, naming the file and function. `why` is one plain line of at most 400 characters that says what is wrong or missing now. `bounds`, when present, is where the owner allows changes.
+Say what is most worth improving in this project, at most {most} things, the most valuable first. Each is then built, tested and reviewed alone, on top of the ones before it, with nobody watching. Look for faults first: input that gives a wrong result, crashes or hangs, an error that is swallowed, something the documentation promises and the code does not do. Then a missing capability its users would plainly expect. `checks` shows what each check does now, and one that fails for a reason in the code is worth repairing. A check runs its `argv` in its `folder`, or at the top without one, with no network and only the programs such a command needs. Name nothing that none of them could show, such as a fault in another language or in a folder their tests do not reach. `signs` lists open tasks and skipped tests that the files mark. Name only what you can see in `evidence`, and only what a test can show: one that fails now and passes once the improvement is made. Do not propose renames, formatting, comments, new dependencies, larger rewrites, tests or documentation alone, or anything that changes behaviour its users rely on. Two sure improvements are better than five guesses, and an empty list is a good answer when nothing is worth the risk. `goal` is one plain line of at most 400 characters that says what must be true when it is done, naming the file and function. `why` is one plain line of at most 400 characters that says what is wrong or missing now. `bounds`, when present, is where the owner allows changes.
 SHAPE
 {{\"answer\":\"survey\",\"ideas\":[{{\"goal\":\"one plain sentence\",\"why\":\"one plain sentence\"}}]}}
 "
         ),
-        Ask::Approve { .. } | Ask::Part { .. } => String::new(),
+        Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. } => String::new(),
         Ask::Review { .. } => "TASK
 Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. `beside`, when present, lists checks outside the criteria that may be worse than before the change. `added` holds lines they printed only after it, and numbers in them were ignored. Judge from the patch whether it caused them, and say so in a finding. `searching`, when present, names test files that search the code instead of running it. Their passing shows nothing about what the change does, so judge that from the patch alone, and reject a change you cannot judge that way. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
 SHAPE
@@ -222,7 +222,10 @@ pub(super) fn fit(
 
 /// The whole text a client receives for one request.
 fn brief(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
-    if matches!(ask, Ask::Approve { .. } | Ask::Part { .. }) {
+    if matches!(
+        ask,
+        Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. }
+    ) {
         return Err("Only the owner answers this. No model is asked.".into());
     }
     let missing = missing(unseen)?;
@@ -385,6 +388,7 @@ pub(super) fn run(
     for fixed in &whole.policy.choosing.fixed {
         check(&fixed.advisor)?;
     }
+    race::check(&whole.policy)?;
     cycle::awaken(db, id, emit)?;
     let mut chooser = None::<Chooser>;
     let shift = whole.policy.shift.is_some();
@@ -415,7 +419,28 @@ pub(super) fn run(
         }
         step = view.step;
     }
+    // Requests that went out to several models at once.
+    let mut raced = 0;
     for round in 0..rounds {
+        if round + raced >= rounds {
+            break;
+        }
+        if matches!(view.ask.as_deref(), Some(Ask::Race { .. })) {
+            if view.step != step {
+                return Err(cycle::NOT_WAITING.into());
+            }
+            let left = rounds - round - raced;
+            raced += race::ask(db, id, advisor, reviewer, left, go, emit)?;
+            view = front(db, id)?.0;
+            // It may need other criteria. Anything else waits for the owner.
+            if view.state != RunState::Waiting
+                || matches!(view.ask.as_deref(), Some(Ask::Race { .. }))
+            {
+                break;
+            }
+            step = view.step;
+            continue;
+        }
         // A part can use up its share before the whole has asked for all of
         // its requests. That is a place to wait, not a failure.
         if round > 0 && view.consults >= view.policy.consults {
@@ -694,6 +719,7 @@ mod tests {
                 number: 1,
                 of: 2,
             },
+            Ask::Race { of: 2 },
         ] {
             assert!(brief(&owners, "", &[]).is_err());
         }

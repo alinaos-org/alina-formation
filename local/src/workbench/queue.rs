@@ -7,8 +7,8 @@
 //! worker is recovered on the next start, and a request whose outcome is not
 //! known is left for the owner instead of being sent again.
 use super::{
-    background, consult, cycle, health, notice, now, parts, project_name, remote, repeat, runner,
-    space,
+    background, consult, cycle, health, notice, now, parts, project_name, race, remote, repeat,
+    runner, space,
 };
 use crate::{Result, Store, bench::*, native};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -475,6 +475,7 @@ pub(super) fn fit(
     for fixed in &policy.choosing.fixed {
         consult::check(&fixed.advisor)?;
     }
+    race::check(policy)?;
     need(db, project)?;
     let (_, checks) = runner::grant(db, project)?.ok_or(cycle::NO_GRANT)?;
     cycle::granting(policy, &checks)
@@ -723,6 +724,10 @@ pub(super) fn keep(
     }
     cycle::give_back(db, run, emit)?;
     let view = cycle::view(db, run)?;
+    if view.whole.is_some() {
+        // The run it belongs to has the place in the queue.
+        return Ok(());
+    }
     let advisor = serde_json::to_string(advisor)?;
     let reviewer = reviewer.map(serde_json::to_string).transpose()?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -896,7 +901,10 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
                 view = cycle::view(&db, run)?;
             }
             // A split run waits on its part, which may have lost its worker.
-            let on_part = matches!(view.ask.as_deref(), Some(Ask::Part { .. }));
+            let on_part = matches!(
+                view.ask.as_deref(),
+                Some(Ask::Part { .. } | Ask::Race { .. })
+            );
             if view.state == RunState::Working || on_part {
                 cycle::resume(&mut db, run, emit)?
             } else {
@@ -1057,6 +1065,8 @@ fn settle(db: &mut Connection, id: i64) -> Result<(QueueState, String)> {
             .as_ref()
             .is_some_and(|p| !p.unconfirmed.is_empty())
         && !parts::lost_last(db, &run)?;
+    // A race goes on with the models whose requests are not in doubt.
+    let race = race::can_go_on(db, &run)?;
     let losses = |v: &RunView| {
         v.journal
             .iter()
@@ -1064,11 +1074,14 @@ fn settle(db: &mut Connection, id: i64) -> Result<(QueueState, String)> {
             .take_while(|l| l.summary == cycle::RESUMED)
             .count()
     };
-    let stuck = losses(view.current.as_deref().unwrap_or(&view)) >= LOSSES;
+    let mut stuck = losses(view.current.as_deref().unwrap_or(&view)) >= LOSSES;
+    for racer in view.racers.iter().filter(|r| !r.run.is_empty()) {
+        stuck |= losses(&cycle::view(db, &racer.run)?) >= LOSSES;
+    }
     Ok(if view.active {
         // Someone else is advancing it by hand.
         (QueueState::Done, YIELDED.into())
-    } else if doubt && !shift {
+    } else if doubt && !shift && !race {
         (
             QueueState::Done,
             format!(

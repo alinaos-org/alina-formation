@@ -122,6 +122,7 @@ fn long(action: &wb::Action) -> bool {
             | wb::Action::RefreshAll { .. }
             | wb::Action::Resume { .. }
             | wb::Action::Consult { .. }
+            | wb::Action::Fetch { .. }
     )
 }
 
@@ -770,6 +771,52 @@ fn the_first_page_leads_to_the_project_with_nothing_allowed(cx: &mut TestAppCont
     // Asking again leaves the open card as it is.
     desk.with(|panel, window, cx| panel.visit(Visit::Checks, window, cx));
     assert!(desk.with(|panel, _, _| panel.setup.grant.is_some()));
+}
+
+#[gpui::test]
+fn packages_are_downloaded_only_after_the_owner_agrees(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let offer = wb::Fetch {
+        kind: "Node.js".into(),
+        folders: vec!["web".into()],
+        packages: 3,
+        scripts: 0,
+        from: "registry.npmjs.org".into(),
+        lock: "ab".into(),
+    };
+    let suggested = |fetch: Vec<wb::Fetch>| wb::View::Suggested {
+        project: 1,
+        kinds: vec![],
+        notes: vec!["Something is missing.".into()],
+        prepare: false,
+        runner: None,
+        fetch,
+    };
+    desk.with(|panel, _, _| {
+        panel.run = None;
+        panel.suggest(1);
+        assert!(
+            panel
+                .prepared("Read.", suggested(vec![offer.clone()]))
+                .is_none()
+        );
+        // Reading the offer starts nothing.
+        assert!(panel.downloads() && panel.driver.is_none());
+    });
+    desk.keys("ctrl-shift-k");
+    desk.with(|panel, _, _| {
+        assert!(panel.trying() && !panel.downloads());
+        assert_eq!(
+            panel.status,
+            "Downloading 3 Node.js packages from registry.npmjs.org."
+        );
+    });
+    SENT.with_borrow(|sent| {
+        let asked = |s: &&Sent| matches!(&s.action, wb::Action::Fetch { project: 1, fetch, .. } if *fetch == [offer.clone()]);
+        assert_eq!(sent.iter().filter(asked).count(), 1);
+    });
+    desk.keys("ctrl-.");
+    desk.take(|a| matches!(a, wb::Action::StopChecks { project: 1 }));
 }
 
 #[gpui::test]

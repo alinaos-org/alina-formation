@@ -19,6 +19,7 @@ A subscription client has windows of some hours and of a week. When Claude Code 
 * **Free news ends a wait early.** Codex and Gemini report their quota without a model request. A usage check that finds room ends their timed pause. Claude Code reports only during a request, so its pause lasts until the reset.
 * **A refused request is given back to the run.** No model answered it. It still counts in Formation's own daily count, because it was sent. A request that ended in any other way is never repeated.
 * **The run goes back into the queue and goes on by itself.** This holds for work from the queue, and for a run started directly if its owner agreed to all its remaining requests. The timer picks it up when it is on. Otherwise one worker stays for it until the computer is turned off.
+* **In a [race](106-race-several-models.md) the models with room go on.** A change that stands does not wait for a model without room. Otherwise the race waits for the first of its models that has room again.
 * **The owner's own daily limit ends the same way,** at midnight UTC, when the count starts again.
 * **Waiting never turns into paid use.** An API account is no substitute for a full plan. It answers only where the owner named it, as [ADR 006](006-provider-policy.md) and [automatic choice](../49-development-workbench.md#let-formation-choose-the-model) already say.
 
@@ -41,4 +42,4 @@ The reading of Claude Code and Codex comes from what the installed clients docum
 
 ## Evidence
 
-[`check_resume.py`](../../scripts/check_resume.py) uses synthetic clients only. It covers a known and an unknown reset, four signs of paid use, a nearly used plan, a lost worker, a stop, an owner who ends the wait early, another subscription that takes over, and a Codex plan that is full before and during a request.
+[`check_resume.py`](../../scripts/check_resume.py) uses synthetic clients only. It covers a known and an unknown reset, four signs of paid use, a nearly used plan, a lost worker, a stop, an owner who ends the wait early, another subscription that takes over, a Codex plan that is full before and during a request, and a race in which one model or nobody has room.
