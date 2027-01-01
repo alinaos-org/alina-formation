@@ -385,7 +385,7 @@ def test(home):
     # ---- Two models of one agent race, one of them named only by its agent.
     plan()
     for twice in ("agent:synth,agent:synth:lab/alpha-1", "agent:synth,agent:synth"):
-        assert "each once" in formation("improve", "--race", twice, GOAL, "--yes", code=1), twice
+        assert "each once" in formation("improve", "--race", twice, GOAL, "--yes", code=2), twice
     before = used()
     formation("improve", "--race", "agent:synth,agent:synth:lab/beta-2", "--answers", "agent:synth", GOAL, "--yes")
     run = ask(env, action="runs", project=project)["runs"][0]["id"]

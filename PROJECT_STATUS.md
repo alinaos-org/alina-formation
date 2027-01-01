@@ -25,7 +25,9 @@ API spending: none. The live trial used free models of OpenCode, six requests in
 | Clippy on the worker and the command, the 122 tests of the desktop | Clean, passed |
 | The 27 checks of development runs on the built package, at `be7ad90` | 26 passed. `check_phone` failed |
 | `check_phone`, repeated | It failed in 4 of 7 runs. Six of six passed on the package with a fix. The race below brought a fix of the same fault, and that one is kept |
-| `check_support`, `check_workbench` and `check_cleanup` on the built package | Passed |
+| `check_support`, `check_workbench` and `check_cleanup` on the package built from `be7ad90` | Passed |
+| The 32 checks of development runs on the package built from `48c3005`, with races, package downloads and the new providers merged in | 31 passed. `consult` and `choose` failed beside other checks and passed alone. `agents` stopped at a wrong exit code in its own new race test, and passed once that was corrected |
+| GitHub's five checks on `48c3005` | Passed |
 
 **Not done.** Agents are added and named on the command line and by JSON request, not in the window or by voice. Kimi Code and Hermes started, and have not answered a run. Agents work on Linux only. Next: the owner signs in to one of them and gives it a real goal.
 
