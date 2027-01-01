@@ -301,6 +301,18 @@ function parts(run, can) {
   ];
 }
 
+function racers(run) {
+  if (!run.racers?.length) return null;
+  return [
+    h("h2", {}, "Models in the race"),
+    h("ol", { class: "list" }, run.racers.map((r, i) => h("li", { class: "part" },
+      h("span", {}, r.kept ? "✓" : String(i + 1)),
+      h("div", {},
+        r.run ? h("a", { href: `#run/${r.run}` }, clean(r.by)) : clean(r.by),
+        h("p", { class: "small quiet" }, clean([r.kept ? "Kept" : "", r.why || r.doing].filter(Boolean).join(". "))))))),
+  ];
+}
+
 function runScreen(page) {
   const run = page.run;
   const can = page.can;
@@ -334,6 +346,7 @@ function runScreen(page) {
     run.revises && h("p", { class: "small quiet" }, "Comes from ", h("a", { href: `#run/${run.revises.run}` }, clean(run.revises.goals?.at(-1) || "an earlier result"))),
     may && plain.length > 0 && h("div", { class: "acts" }, plain.map((c, i) => actButton(c, { run: run.id }, { main: i === 0 && !GRAVE.has(c.do) }))),
     parts(run, can),
+    racers(run),
     ["verified", "unverified"].includes(run.state) && h("div", { class: "acts" },
       h("a", { class: "button", href: `#change/${run.id}` }, run.state === "verified" ? "Read the change" : "What was tried")),
     run.criteria && [h("h2", {}, "What success means"), h("p", {}, clean(run.criteria.statement))],
