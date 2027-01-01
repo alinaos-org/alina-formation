@@ -98,6 +98,9 @@ function confirm(title, text, label, { unsure = "", grave = false, more = null }
       h("div", { class: "acts" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), yes));
     dialog.replaceChildren(form);
     dialog.onclose = () => {
+      // The browser tells of a close later. By then the next question may be
+      // open, and the news of the one before must not empty it.
+      if (dialog.open) return;
       dialog.replaceChildren();
       done(agreed);
     };
