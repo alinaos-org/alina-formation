@@ -196,7 +196,7 @@ fn shape(ask: &Ask) -> Value {
             "ideas": list(object(json!({"goal": text(), "why": text()})), 0, *most as usize),
         })),
         // The owner answers these, and `fit` refuses them.
-        Ask::Approve { .. } | Ask::Part { .. } => json!({}),
+        Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. } => json!({}),
     }
 }
 

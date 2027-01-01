@@ -35,6 +35,7 @@ mod oversize_tests;
 mod own;
 mod parts;
 mod queue;
+mod race;
 mod ready;
 mod remote;
 mod repeat;
@@ -232,6 +233,9 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE queue ADD COLUMN revises TEXT;
     PRAGMA user_version=12;",
+    // A goal may now be given to several models at once, which an older
+    // Formation cannot read.
+    "PRAGMA user_version=13;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -594,6 +598,18 @@ fn so_far(run: &RunView) -> String {
     }
 }
 
+/// Whose change was kept, and why.
+fn raced(run: &RunView) -> String {
+    match run.racers.iter().find(|r| r.kept) {
+        Some(r) => format!(
+            ". The change is by {}. {}",
+            r.by,
+            r.why.trim_end_matches('.')
+        ),
+        None => String::new(),
+    }
+}
+
 /// Where a run stands, to follow its name in a sentence.
 fn stands(run: &RunView) -> String {
     if let Some(away) = &run.away {
@@ -659,6 +675,14 @@ fn stands(run: &RunView) -> String {
             Some(part) => format!("is on part {number} of {of}, which {}", stands(part)),
             None => format!("is on part {number} of {of}"),
         },
+        (RunState::Waiting, Some(Ask::Race { .. })) => {
+            let each = run.racers.iter().map(|r| format!("{} {}", r.by, r.doing));
+            format!(
+                "has {} models working on it. {}",
+                run.racers.len(),
+                each.collect::<Vec<_>>().join(". ")
+            )
+        }
         (RunState::Waiting, None) => "is waiting".into(),
         (RunState::Working, _) if run.halting => {
             format!("is stopping after {}", run.stage.doing())
@@ -715,7 +739,11 @@ fn stands(run: &RunView) -> String {
                 1 => ". 1 check outside the criteria may be worse than before".into(),
                 n => format!(". {n} checks outside the criteria may be worse than before"),
             },
-            rewritten(run) + &searches(run)
+            rewritten(run) + &searches(run) + &raced(run)
+        ),
+        (RunState::Unverified, _) if !run.racers.is_empty() => format!(
+            "ended with nothing verified. None of its {} models made a change that stands",
+            run.racers.len()
         ),
         (RunState::Unverified, _) => {
             "ended with nothing verified. Its copy is back at the starting point".into()
@@ -867,7 +895,15 @@ fn say(view: &View) -> String {
         View::Run { run } => {
             let said = stands(run);
             let asked = if !run.asking.is_empty() {
-                format!(" {} is answering.", run.asking)
+                format!(
+                    " {} {} answering.",
+                    run.asking,
+                    if run.asking.contains(" and ") {
+                        "are"
+                    } else {
+                        "is"
+                    }
+                )
             } else if !run.unconfirmed.is_empty() {
                 format!(
                     " A request to {} was interrupted. Whether it was sent or counted is not known.",
@@ -1229,6 +1265,13 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => Ok(View::Run {
             run: Box::new(parts::leave_out(&mut db, &run, &numbers, confirmed, emit)?),
         }),
+        Action::Keep {
+            run,
+            number,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(race::keep(&mut db, &run, number, confirmed, emit)?),
+        }),
         Action::StopChecks { project } => {
             project_name(project)?;
             aside::stop(&db, project)
@@ -1528,7 +1571,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             confirmed,
         } => queue::place(&db, item, machine, confirmed),
         Action::Halt { run } => Ok(View::Run {
-            run: Box::new(cycle::halt(&mut db, &run, emit)?),
+            run: Box::new(cycle::stop(&mut db, &run, emit)?),
         }),
         Action::Evidence { run } => Ok(View::Evidence {
             bundle: Box::new(cycle::evidence(&db, &run)?),
@@ -1931,6 +1974,7 @@ mod tests {
             searching: vec![],
             journal: vec![],
             parts: vec![],
+            racers: vec![],
             current: None,
             whole: None,
             away: None,

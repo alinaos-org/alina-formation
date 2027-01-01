@@ -337,7 +337,9 @@ fn ready(db: &mut Connection, r: &Repeated) -> Result<std::result::Result<String
     }
     tidy(db, r.id, r.project)?;
     // A shift needs a copy for itself and one for each improvement.
-    let (at_once, more) = r.policy.shift.map_or((1, 1), |s| (2, 1 + s.most as usize));
+    // A race needs one for itself and one for each model, all at once.
+    let racing = 1 + r.policy.race.len();
+    let (at_once, more) = (r.policy.shift).map_or((racing, racing), |s| (2, 1 + s.most as usize));
     space::rooms(db, r.project, at_once, more)?;
     Ok(Ok(at))
 }

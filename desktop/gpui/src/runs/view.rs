@@ -65,6 +65,11 @@ fn standing(run: &wb::RunView) -> (&'static str, Tone) {
         Some(wb::Ask::Part { .. }) if run.active && run.state == wb::RunState::Waiting => {
             ("Working", BLUE)
         }
+        Some(wb::Ask::Race { .. })
+            if (run.active || !run.asking.is_empty()) && run.state == wb::RunState::Waiting =>
+        {
+            ("Racing", BLUE)
+        }
         _ => state_name(run.state),
     }
 }
@@ -167,6 +172,92 @@ fn portions(
             .role(Role::ListItem),
         );
         if let Some(more) = also(i, p) {
+            list = list.child(more);
+        }
+    }
+    list
+}
+
+/// The models in a race, how far each one got and which change is kept.
+fn racers(
+    run: &wb::RunView,
+    mut also: impl FnMut(usize, &wb::Racer) -> Option<gpui::AnyElement>,
+) -> Div {
+    let over = run.racers.iter().any(|r| r.kept);
+    let about = if over {
+        "Each model worked in a copy of its own, against the same checks. The kept change is the result below. You can keep another one that passed, and change your mind until it is on a branch."
+    } else {
+        "Each model works in a copy of its own, against the same checks. Their checks take turns. Formation keeps the best change that passes."
+    };
+    let mut list = col()
+        .gap_1()
+        .child(heading("Models in this race", 17.))
+        .child(hint(about));
+    for (i, r) in run.racers.iter().enumerate() {
+        let (name, color) = match r.state {
+            _ if r.kept => ("Kept", GOOD),
+            Some(wb::RunState::Verified) => ("Passed", GOOD),
+            Some(wb::RunState::Unverified) => ("Out", MUTED),
+            Some(wb::RunState::Stopped) => ("Stopped", WARN),
+            Some(_) => ("In progress", BLUE),
+            None => ("Not started", MUTED),
+        };
+        let mut what = format!("It {}.", r.doing.trim_end_matches('.'));
+        if r.stands() {
+            what.push_str(&format!(
+                " {} changed {} in {} {}.",
+                r.lines,
+                if r.lines == 1 { "line" } else { "lines" },
+                r.files,
+                if r.files == 1 { "file" } else { "files" }
+            ));
+            if !r.accepted.is_empty() {
+                what.push_str(&format!(" Accepted by {}.", r.accepted));
+            }
+        }
+        if !r.summary.is_empty() {
+            what.push_str(&format!(" {}.", r.summary.trim_end_matches('.')));
+        }
+        if r.worse > 0 {
+            what.push_str(&format!(
+                " {} outside the criteria may be worse.",
+                if r.worse == 1 {
+                    "1 check".into()
+                } else {
+                    format!("{} checks", r.worse)
+                }
+            ));
+        }
+        if r.altered > 0 {
+            what.push_str(" It rewrites tests you already had.");
+        }
+        let why = if r.kept {
+            format!("Why it was kept: {}", r.why)
+        } else {
+            String::new()
+        };
+        list = list.child(
+            spoken(
+                row()
+                    .gap_3()
+                    .py_1()
+                    .items_start()
+                    .child(tag(format!("{}", i + 1), color))
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(label(&r.by, 14., INK))
+                            .child(hint(&what))
+                            .when(!why.is_empty(), |c| c.child(label(&why, 13., GOOD))),
+                    )
+                    .child(label(name, 13., color)),
+                gpui::SharedString::from(format!("racer-{i}")),
+                format!("Model {}. {}. {name}. {what} {why}", i + 1, r.by),
+            )
+            .role(Role::ListItem),
+        );
+        if let Some(more) = also(i, r) {
             list = list.child(more);
         }
     }
@@ -741,6 +832,32 @@ impl Panel {
         if offer.parts {
             body = body.child(self.parts_card(run, window, cx));
         }
+        if !run.racers.is_empty() {
+            body = body.child(racers(run, |i, r| {
+                let one = if offer.keep && r.stands() && !r.kept {
+                    button(
+                        cx,
+                        gpui::SharedString::from(format!("keep-{i}")),
+                        format!("Keep this one instead   Ctrl {}", i + 1),
+                        Tap::Keep(i),
+                        false,
+                    )
+                    .aria_label(format!("Keep the change by {} instead", r.by))
+                    .aria_keyshortcuts(format!("Control+{}", i + 1))
+                } else if offer.stop && running(r) {
+                    quiet(
+                        cx,
+                        gpui::SharedString::from(format!("withdraw-{i}")),
+                        "Take it out of the race",
+                        Tap::Withdraw(i),
+                    )
+                    .aria_label(format!("Take {} out of the race for good", r.by))
+                } else {
+                    return None;
+                };
+                Some(row().pb_1().pl(px(35.)).child(one).into_any_element())
+            }));
+        }
         if let Some(ask) = front(run).ask.as_deref().filter(|_| offer.reply) {
             const NO_MODEL: &str = "No model answers by itself. Nothing is sent until you ask one.";
             let mut lines = vec![needs(ask)];
@@ -810,6 +927,14 @@ impl Panel {
                     format!("{} reviews the change", choosing::whom(policy, &reviewer))
                 } else {
                     "The run waits at the review of the change".into()
+                };
+                let then = if run.policy.race.is_empty() {
+                    then
+                } else {
+                    format!(
+                        "{} each make the change, and another model reviews each one",
+                        run.policy.racing()
+                    )
                 };
                 let clients = choosing::clients(&advisors);
                 let price = self.accounts.price(&advisors);

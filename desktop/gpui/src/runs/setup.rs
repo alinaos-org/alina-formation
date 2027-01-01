@@ -70,6 +70,14 @@ impl Team {
         };
     }
 
+    /// The models that can race now, by their place in `CHOICES`.
+    pub(super) fn racers(self) -> Vec<(usize, wb::Advisor)> {
+        (0..AUTO)
+            .filter(|i| self.offered(*i))
+            .map(|i| (i, advisor(i)))
+            .collect()
+    }
+
     fn offered(self, i: usize) -> bool {
         match advisor(i).client.metered() {
             Some(p) => wb::Provider::ALL

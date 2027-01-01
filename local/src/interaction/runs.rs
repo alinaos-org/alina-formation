@@ -30,6 +30,8 @@ pub(super) enum Kind {
     Approve,
     /// Take this improvement out of finished work.
     Leave(u8),
+    /// Keep the change of this model in a race instead.
+    Keep(u8),
 }
 
 /// The exact run its owner was shown.
@@ -105,7 +107,12 @@ impl Listed {
 fn mark(kind: Kind, run: &RunView) -> Answer<String> {
     let place = matches!(
         kind,
-        Kind::Resume | Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_)
+        Kind::Resume
+            | Kind::Deliver
+            | Kind::Refresh
+            | Kind::Approve
+            | Kind::Leave(_)
+            | Kind::Keep(_)
     )
     .then(|| {
         (
@@ -126,9 +133,10 @@ fn mark(kind: Kind, run: &RunView) -> Answer<String> {
         Kind::Refresh => "refresh",
         Kind::Approve => "approve",
         Kind::Leave(_) => "leave",
+        Kind::Keep(_) => "keep",
     };
     let one = match kind {
-        Kind::Leave(n) => n,
+        Kind::Leave(n) | Kind::Keep(n) => n,
         _ => 0,
     };
     Ok(snapshot::hash(
@@ -143,7 +151,11 @@ fn resumable(run: &RunView) -> bool {
     run.state == RunState::Stopped
         || !run.active
             && (run.state == RunState::Working
-                || part.is_some_and(|p| p.state == RunState::Working))
+                || part.is_some_and(|p| p.state == RunState::Working)
+                || run
+                    .racers
+                    .iter()
+                    .any(|r| matches!(r.state, Some(RunState::Working | RunState::Stopped))))
 }
 
 /// Work a stop request can end: a run with a worker, or a request to a
@@ -172,6 +184,18 @@ pub(super) fn leavable(run: &RunView) -> bool {
 fn holds(run: &RunView, number: u8) -> bool {
     let at = usize::from(number).checked_sub(1);
     at.and_then(|i| run.parts.get(i)).is_some_and(|p| p.done)
+}
+
+/// A finished race in which another change stands.
+pub(super) fn exchangeable(run: &RunView) -> bool {
+    deliverable(run) && run.racers.iter().any(|r| r.stands() && !r.kept)
+}
+
+/// Whether this model's change can take the place of the kept one.
+fn stands(run: &RunView, number: u8) -> bool {
+    let at = usize::from(number).checked_sub(1);
+    at.and_then(|i| run.racers.get(i))
+        .is_some_and(|r| r.stands() && !r.kept)
 }
 
 /// Parts that wait for the owner's word.
@@ -209,6 +233,11 @@ fn request(kind: Kind, run: &str, step: i64) -> Answer<Vec<u8>> {
             Kind::Leave(number) => bench::Action::LeaveOut {
                 run: run.to_owned(),
                 numbers: vec![number.into()],
+                confirmed: true,
+            },
+            Kind::Keep(number) => bench::Action::Keep {
+                run: run.to_owned(),
+                number: number.into(),
                 confirmed: true,
             },
             Kind::Status | Kind::Read | Kind::Stop => return Err(Reason::Denied),
@@ -324,7 +353,11 @@ impl Control {
             Kind::Approve if run.is_some_and(approvable) => {}
             Kind::Leave(n) if run.is_some_and(|r| leavable(r) && holds(r, n)) => {}
             Kind::Leave(_) if run.is_some_and(leavable) => return Err(Reason::Missing),
-            Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_) if run.is_some() => {
+            Kind::Keep(n) if run.is_some_and(|r| exchangeable(r) && stands(r, n)) => {}
+            Kind::Keep(_) if run.is_some_and(exchangeable) => return Err(Reason::Missing),
+            Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_) | Kind::Keep(_)
+                if run.is_some() =>
+            {
                 return Err(Reason::Unchanged);
             }
             Kind::Resume
@@ -338,7 +371,8 @@ impl Control {
             | Kind::Deliver
             | Kind::Refresh
             | Kind::Approve
-            | Kind::Leave(_) => {
+            | Kind::Leave(_)
+            | Kind::Keep(_) => {
                 return Ok(None);
             }
         }
@@ -349,6 +383,9 @@ impl Control {
             prepare::beside(&mut card, number, more, keep, renew);
             if widest && let Some(run) = run.filter(|r| leavable(r)) {
                 prepare::choose(&mut card, run, number);
+            }
+            if widest && let Some(run) = run.filter(|r| exchangeable(r)) {
+                prepare::exchange(&mut card, run, number);
             }
         }
         // The same plain-text rule as every other card, whatever built it.
@@ -366,7 +403,8 @@ impl Control {
                 | Kind::Deliver
                 | Kind::Refresh
                 | Kind::Approve
-                | Kind::Leave(_),
+                | Kind::Leave(_)
+                | Kind::Keep(_),
                 Some(run),
             ) => {
                 let mark = mark(self.kind, run)?;
@@ -398,7 +436,8 @@ impl Control {
             | Kind::Deliver
             | Kind::Refresh
             | Kind::Approve
-            | Kind::Leave(_)) => {
+            | Kind::Leave(_)
+            | Kind::Keep(_)) => {
                 let now = workbench::glance(project, Some(&seen.run))
                     .available()?
                     .ok_or(Reason::Stale)?;
@@ -409,6 +448,10 @@ impl Control {
                     Kind::Leave(n) => (
                         leavable(&now.run) && holds(&now.run, n),
                         Reply::LeaveRequested,
+                    ),
+                    Kind::Keep(n) => (
+                        exchangeable(&now.run) && stands(&now.run, n),
+                        Reply::KeepRequested,
                     ),
                     _ => (deliverable(&now.run), Reply::DeliverRequested),
                 };
@@ -649,6 +692,7 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         searching: vec![],
         journal: vec![],
         parts: vec![],
+        racers: vec![],
         current: None,
         whole: None,
         away: None,

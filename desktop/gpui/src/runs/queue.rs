@@ -77,6 +77,9 @@ fn entry(i: &wb::QueueItem) -> String {
         ),
     };
     let mut line = format!("{state}. {}: {} {who}", i.name, closed(&i.goal));
+    if !i.policy.race.is_empty() {
+        line.push_str(&format!(" It races {}.", i.policy.racing()));
+    }
     if i.revises.is_some() {
         line.push_str(" It changes a finished result.");
     }

@@ -57,6 +57,7 @@ fn run(args: &[String]) -> Res<u8> {
         "resume" => runs::resume(&ctx),
         "stop" => runs::stop(&ctx),
         "leave-out" => runs::leave_out(&ctx),
+        "keep" => runs::keep(&ctx),
         "deliver" => runs::deliver(&ctx),
         "undo" => runs::undo(&ctx),
         "remove" => runs::remove(&ctx),

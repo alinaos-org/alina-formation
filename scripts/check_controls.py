@@ -1411,6 +1411,48 @@ def runs(home):
             reason(h.review("leave out improvement one"), "unchanged")
         fx.ask(env, action="discard", run=batch["id"], confirmed=True)
 
+        # Two models made the same change in a race. The owner hears what each
+        # did and why one was kept, and keeps the other one from here.
+        pair = [{"client": "claude"}, {"client": "codex"}]
+        race = fx.ask(
+            env, action="begin", project=project, goal=fx.GOAL, policy={"race": pair, "consults": 20, "review": "off"}
+        )
+        fx.reply(env, race["id"], race["step"], "someone", **fx.EVIDENCE)
+        step = fx.ask(env, action="run", run=race["id"])["step"]
+        fx.reply(env, race["id"], step, "someone", **fx.TRIPLE)
+        longer = fx.CALC + "\n\ndef triple(n):\n    result = n + n\n    return result + n\n"
+        for racer, text in zip(fx.ask(env, action="run", run=race["id"])["racers"], (longer, fx.GOOD), strict=True):
+            one = fx.ask(env, action="run", run=racer["run"])
+            did = fx.change(text, f"Added by {racer['by']}.")
+            fx.reply(env, one["id"], one["step"], racer["by"], **did)
+        fx.ask(env, action="resume", run=race["id"])
+        state = lambda: fx.ask(env, action="run", run=race["id"])
+        assert state()["state"] == "verified" and [r["kept"] for r in state()["racers"]] == [False, True], state()
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            h.review("results")
+            private(h.review("read result one"))
+            reason(h.review("keep the change by model one"), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            h.review("results")
+            read = h.review("read result one")
+            fields = private(read)
+            assert fields["Model 1"].startswith("Claude Code, ") and "smallest change" in fields["Why this one"], fields
+            reason(h.review("keep the change by model three"), "missing")
+            reason(h.review("keep the change by model two"), "unchanged")
+            item = h.pick(read, [name for name, _ in read.fields].index("Model 1"))
+            fields = dict(item.fields)
+            assert item.review and item.title == "Keep this model's change instead?", item
+            assert "Added by Claude Code." in fields["Keeps"] and "Added by Codex." in fields["Instead of"], fields
+            assert h.confirm(item) == {"kind": "keep_requested"}
+            fx.wait_for(lambda: state()["racers"][0]["kept"] and state()["state"] == "verified" and not workers(), "the other change")
+            item = h.review("keep the change by model two")
+            with closing(sqlite3.connect(ledger)) as db, db:
+                db.execute("UPDATE runs SET updated=updated+1 WHERE id=?", (race["id"],))
+            reason(h.confirm(item), "stale", end=True)
+        fx.ask(env, action="discard", run=race["id"], confirmed=True)
+
         # A session also ends the wait for a subscription client. The client
         # is synthetic and holds its answer until it is stopped.
         profile = ledger.parent

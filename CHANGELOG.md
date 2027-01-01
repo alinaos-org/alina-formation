@@ -4,6 +4,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
+* **Race several models on one goal.** Two to four models each make the whole change in a copy of their own, against the same tests. Formation keeps the best one that passes and says why, and you can keep another. It works in the window, in the terminal with `--race`, in the queue and headless. [How it works](docs/49-development-workbench.md#race-several-models)
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
 * **Leaves out failing Node.js tests** with Node's own test runner and vitest.
 * **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.

@@ -114,6 +114,8 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Let Formation find the work | `formation shift`, then `formation parts --start` |
 | Ask for changes to a finished result | `formation revise "WHAT TO CHANGE"` |
 | Bring a finished result to your newest commit | `formation refresh`, or `--all` for every one |
+| Give one goal to two models and keep the best tested change | `formation improve --race claude,codex "GOAL"` |
+| Keep the other model's change instead | `formation keep 2` |
 | Leave improvement 2 out of finished work | `formation leave-out 2` |
 | Go on with a run that stopped or waits | `formation resume` |
 | Leave several runs going | `formation improve --queue "GOAL"`, then `formation queue start` |
