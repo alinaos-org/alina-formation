@@ -33,6 +33,7 @@ Formation could [compare answers](../reference.md) from several assistants, and 
 * Fewer changed lines is a plain measure. It can prefer a terse change over a clearer one. The size, the description and the reviewer of each change are shown beside it, and the owner can keep another.
 * A ledger that holds a race cannot be opened by an older Formation. The ledger's version is raised for that.
 * `scripts/check_race.py` covers the choice, the owner's own choice, failure, a racer taken out, a stop, lost workers, uncertain requests, the ceiling, the queue and delivery with synthetic clients.
+* One [live race](../49-development-workbench.md#a-race-live) kept the smaller of two sound changes. It is too little to say whether the order picks well.
 
 ## Reversal trigger
 

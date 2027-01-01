@@ -457,6 +457,17 @@ Every part passed on its first attempt, so these runs show nothing about recover
 
 The reviewer took two of Formation's internal record numbers for counts of tests. They are no longer sent.
 
+### A race, live
+
+On 2027-01-01 Claude Sonnet 5.6 and Claude Haiku 5.5 raced once, on a small made-up Python project whose goal asked for more units, strict errors and negative lengths. **Both changes passed the same frozen tests at the first attempt, and each was accepted by the other model.** Formation kept the one by Sonnet, with 109 changed lines against 130. The race took 65 seconds and 6 requests. Both changes then passed 20,000 random round trips and ten malformed texts that no model had seen. The [record](benchmarks/2027-01-01/live-race.json) holds both patches.
+
+| Model | Requests | Input tokens | Output tokens |
+|---|---:|---:|---:|
+| Claude Sonnet 5.6, evidence, tests, its change and a review | 4 | 20,449 | 4,375 |
+| Claude Haiku 5.5, its change and a review | 2 | 12,748 | 10,065 |
+
+One race says nothing about which model is better, or whether a race gives better results than one model. A race in which a live model failed has not been seen.
+
 ### Projects Formation had not seen
 
 On 2026-12-27 the same two models worked on three published open-source libraries, copied from this computer's own package caches. **All three goals were verified in the end, and every delivered branch passed a test that no model had seen.** Two of them needed a change to Formation first. The [record](benchmarks/2026-12-27/live-unfamiliar-projects.json) includes the run that stopped.
