@@ -4,8 +4,8 @@
 use crate::{
     Res,
     board::{self, Queue, go_on},
-    wb::{self, Action, RunView},
     watch::Watch,
+    wb::{self, Action, RunView},
     worker::{self, Began},
 };
 use serde::Deserialize;
@@ -114,9 +114,9 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
         } => {
             let goal = goal(&text)?;
             let queue = Queue::read()?;
-            let a = queue
-                .allowed(project)
-                .ok_or("This project does not take goals from a phone. Allow it on the computer.")?;
+            let a = queue.allowed(project).ok_or(
+                "This project does not take goals from a phone. Allow it on the computer.",
+            )?;
             if board::arranged(a, queue.policy.paused, None) != mark {
                 return Err(STALE.into());
             }
@@ -158,7 +158,9 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
             });
             if let Some(parts) = &parts {
                 if parts.is_empty() {
-                    return Err("Keep at least one part. Ending without any is for the computer.".into());
+                    return Err(
+                        "Keep at least one part. Ending without any is for the computer.".into(),
+                    );
                 }
                 wb::validate_parts(parts, wb::MAX_PARTS)?;
             }

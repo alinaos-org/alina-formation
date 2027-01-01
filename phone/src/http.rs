@@ -233,14 +233,22 @@ mod tests {
         .unwrap();
         assert_eq!((r.path.as_str(), &r.body[..]), ("/api/act", &b"body"[..]));
         assert_eq!((r.word("run"), r.word("none")), ("ab", ""));
-        let twice = talk(&["GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n"]).ok().unwrap();
+        let twice = talk(&["GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n"])
+            .ok()
+            .unwrap();
         assert!(twice.header("host").is_none());
         for (bad, status) in [
             ("nonsense\r\n\r\n", 400),
             ("POST / HTTP/1.1\r\nContent-Length: 9999999\r\n\r\n", 413),
             ("POST / HTTP/1.1\r\nContent-Length: 5\r\n\r\nabc", 400),
-            ("POST / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab", 400),
-            ("POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", 400),
+            (
+                "POST / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab",
+                400,
+            ),
+            (
+                "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+                400,
+            ),
         ] {
             assert_eq!(talk(&[bad]).err(), Some(status), "{bad}");
         }

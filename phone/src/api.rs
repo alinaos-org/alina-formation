@@ -36,13 +36,41 @@ pub struct Api {
 struct File(&'static str, &'static str, &'static [u8]);
 
 const FILES: &[File] = &[
-    File("/", "text/html; charset=utf-8", include_bytes!("../page/index.html")),
-    File("/app.js", "text/javascript; charset=utf-8", include_bytes!("../page/app.js")),
-    File("/style.css", "text/css; charset=utf-8", include_bytes!("../page/style.css")),
-    File("/worker.js", "text/javascript; charset=utf-8", include_bytes!("../page/worker.js")),
-    File("/manifest.json", "application/manifest+json", include_bytes!("../page/manifest.json")),
-    File("/icon-180.png", "image/png", include_bytes!("../page/icon-180.png")),
-    File("/icon-512.png", "image/png", include_bytes!("../page/icon-512.png")),
+    File(
+        "/",
+        "text/html; charset=utf-8",
+        include_bytes!("../page/index.html"),
+    ),
+    File(
+        "/app.js",
+        "text/javascript; charset=utf-8",
+        include_bytes!("../page/app.js"),
+    ),
+    File(
+        "/style.css",
+        "text/css; charset=utf-8",
+        include_bytes!("../page/style.css"),
+    ),
+    File(
+        "/worker.js",
+        "text/javascript; charset=utf-8",
+        include_bytes!("../page/worker.js"),
+    ),
+    File(
+        "/manifest.json",
+        "application/manifest+json",
+        include_bytes!("../page/manifest.json"),
+    ),
+    File(
+        "/icon-180.png",
+        "image/png",
+        include_bytes!("../page/icon-180.png"),
+    ),
+    File(
+        "/icon-512.png",
+        "image/png",
+        include_bytes!("../page/icon-512.png"),
+    ),
 ];
 
 #[derive(Deserialize)]
@@ -85,7 +113,8 @@ fn computer() -> String {
 }
 
 fn body<T: serde::de::DeserializeOwned>(request: &Request) -> Result<T, Answer> {
-    serde_json::from_slice(&request.body).map_err(|_| refusal(400, "This request is not understood. Load the page again."))
+    serde_json::from_slice(&request.body)
+        .map_err(|_| refusal(400, "This request is not understood. Load the page again."))
 }
 
 impl Api {
@@ -101,7 +130,10 @@ impl Api {
     /// Whether the request names a place its owner uses. A page elsewhere
     /// that points its own name at this computer gets nothing.
     fn place(&self, request: &Request) -> Res<Option<String>> {
-        let host = request.header("host").unwrap_or_default().to_ascii_lowercase();
+        let host = request
+            .header("host")
+            .unwrap_or_default()
+            .to_ascii_lowercase();
         let near = ["localhost", "127.0.0.1", "[::1]"]
             .iter()
             .any(|h| host == format!("{h}:{}", self.port));
@@ -241,7 +273,10 @@ impl Api {
         let failed = |why: String| refusal(503, &why);
         let mine = |how: &dyn Fn(&mut Device)| {
             store::change(|s| {
-                s.devices.iter_mut().filter(|d| d.id == device.id).for_each(how);
+                s.devices
+                    .iter_mut()
+                    .filter(|d| d.id == device.id)
+                    .for_each(how);
                 Ok(())
             })
         };
@@ -283,8 +318,13 @@ impl Api {
                     "tag": "test", "open": "/"});
                 match deliver(&device.id, push, &text, true).map_err(failed)? {
                     push::Sent::Yes => good(&json!({"say": "Sent. It should arrive in a moment."})),
-                    push::Sent::Gone => refusal(409, "This browser took its alerts back. Turn them on again."),
-                    push::Sent::Not => refusal(503, "The push service did not take it. Try again later."),
+                    push::Sent::Gone => refusal(
+                        409,
+                        "This browser took its alerts back. Turn them on again.",
+                    ),
+                    push::Sent::Not => {
+                        refusal(503, "The push service did not take it. Try again later.")
+                    }
                 }
             }
             "/api/forget" => {

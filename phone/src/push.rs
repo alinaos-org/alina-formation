@@ -139,9 +139,8 @@ fn seal(
 
 fn encrypt(push: &Push, text: &[u8]) -> Res<Vec<u8>> {
     let random_source = SystemRandom::new();
-    let private =
-        agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, &random_source)
-            .map_err(|_| FAILED)?;
+    let private = agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, &random_source)
+        .map_err(|_| FAILED)?;
     let ours = private.compute_public_key().map_err(|_| FAILED)?;
     let theirs = bytes(&push.p256dh).ok_or(FAILED)?;
     let auth = bytes(&push.auth).ok_or(FAILED)?;
@@ -202,9 +201,13 @@ mod tests {
         let b = |t: &str| bytes(t).unwrap();
         let sealed = seal(
             &b("kyrL1jIIOHEzg3sM2ZWRHDRB62YACZhhSlknJ672kSs"),
-            &b("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"),
+            &b(
+                "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            ),
             &b("BTBZMqHH6r4Tts7J_aSIgg"),
-            &b("BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8"),
+            &b(
+                "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+            ),
             b("DGv6ra1nlYgDCS1FRnbzlw").try_into().unwrap(),
             b"When I grow up, I want to be a watermelon",
         );

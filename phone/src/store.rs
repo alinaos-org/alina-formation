@@ -19,8 +19,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const UNREADABLE: &str =
-    "The phone settings cannot be read. Formation left them alone: phone/state.json in its library.";
+const UNREADABLE: &str = "The phone settings cannot be read. Formation left them alone: phone/state.json in its library.";
 const DAY: i64 = 86_400;
 /// A device that has not been here for this long has to pair again.
 pub const IDLE: i64 = 30 * DAY;

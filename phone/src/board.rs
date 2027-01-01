@@ -120,8 +120,9 @@ impl Queue {
             all.push(Can {
                 act: "stop_queue",
                 label: "Stop the queue".into(),
-                text: "Pause the queue and ask every run it started to stop at the next safe point?"
-                    .into(),
+                text:
+                    "Pause the queue and ask every run it started to stop at the next safe point?"
+                        .into(),
                 mark: String::new(),
                 unsure: String::new(),
             });
@@ -184,21 +185,19 @@ impl Queue {
 
 /// Do saved work once now, in the words its owner confirms.
 pub fn repeat_now(r: &wb::Repeated) -> Can {
-    let place = (
-        r.id,
-        &r.goal,
-        &r.policy,
-        &r.advisor,
-        &r.reviewer,
-        r.project,
-    );
+    let place = (r.id, &r.goal, &r.policy, &r.advisor, &r.reviewer, r.project);
     Can {
         act: "repeat_now",
         label: "Do it now".into(),
         text: format!(
             "Do this once now in {}? {}",
             r.name,
-            asks(&r.policy, &r.advisor, r.reviewer.as_ref(), r.policy.consults)
+            asks(
+                &r.policy,
+                &r.advisor,
+                r.reviewer.as_ref(),
+                r.policy.consults
+            )
         ),
         mark: digest(&serde_json::to_vec(&("repeat_now", place)).unwrap_or_default()),
         unsure: String::new(),
@@ -486,10 +485,7 @@ pub fn can(run: &RunView, queue: &Queue, late: bool) -> Vec<Can> {
                 String::new(),
             );
         }
-        if let Some(a) = queue
-            .allowed(run.project)
-            .filter(|a| a.used < a.daily)
-        {
+        if let Some(a) = queue.allowed(run.project).filter(|a| a.used < a.daily) {
             let single = a.policy.single();
             all.push(Can {
                 act: "revise",
@@ -568,8 +564,10 @@ pub fn page(id: &str, name: &str, late: bool) -> Res<Value> {
     let allowed = queue.allowed(run.project).is_some();
     let mut view = serde_json::to_value(&run).map_err(|e| e.to_string())?;
     slim(&mut view);
-    Ok(json!({"say": say, "name": name, "stand": stand, "line": line, "late": late,
-        "allowed": allowed, "can": can, "run": view}))
+    Ok(
+        json!({"say": say, "name": name, "stand": stand, "line": line, "late": late,
+        "allowed": allowed, "can": can, "run": view}),
+    )
 }
 
 /// The most of a patch one page shows.
@@ -763,7 +761,10 @@ mod tests {
         let mark = |run: &RunView, queue: &Queue| can(run, queue, false)[0].mark.clone();
         let waits = run("waiting", json!({}));
         assert_eq!(mark(&waits, &open), mark(&waits, &queue(true)));
-        assert_ne!(mark(&waits, &open), mark(&run("waiting", json!({"step": 8})), &open));
+        assert_ne!(
+            mark(&waits, &open),
+            mark(&run("waiting", json!({"step": 8})), &open)
+        );
         let mut other = queue(true);
         other.allowed[0].advisor.model = "claude-other".into();
         assert_ne!(mark(&waits, &open), mark(&waits, &other));

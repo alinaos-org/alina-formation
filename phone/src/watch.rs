@@ -349,9 +349,18 @@ mod tests {
         let t = now();
         let mut look = |cards: &[Card]| news(&mut told, &mut waiting, cards).len();
         // What was there before is no news.
-        assert_eq!(look(&[card("a", Stand::Ready, t), card("b", Stand::Working, t)]), 0);
-        assert_eq!(look(&[card("a", Stand::Ready, t), card("b", Stand::Ready, t)]), 1);
-        assert_eq!(look(&[card("a", Stand::Ready, t), card("b", Stand::Ready, t)]), 0);
+        assert_eq!(
+            look(&[card("a", Stand::Ready, t), card("b", Stand::Working, t)]),
+            0
+        );
+        assert_eq!(
+            look(&[card("a", Stand::Ready, t), card("b", Stand::Ready, t)]),
+            1
+        );
+        assert_eq!(
+            look(&[card("a", Stand::Ready, t), card("b", Stand::Ready, t)]),
+            0
+        );
         // On a branch and back again says nothing.
         assert_eq!(look(&[card("b", Stand::Done, t)]), 0);
         assert_eq!(look(&[card("b", Stand::Ready, t)]), 0);

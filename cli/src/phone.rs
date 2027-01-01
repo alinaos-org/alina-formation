@@ -166,7 +166,10 @@ fn reach(term: &Term, now: Value) -> Res<Value> {
         // An address of the owner's own stays as it is.
         Err(_) if !text(&now, "address").is_empty() => return Ok(now),
         Err(why) => {
-            term.mark("·", &format!("No other device can reach it yet. {}", why.message));
+            term.mark(
+                "·",
+                &format!("No other device can reach it yet. {}", why.message),
+            );
             term.next(
                 "With your own HTTPS address that leads here",
                 "formation phone on --address https://NAME",
@@ -227,7 +230,10 @@ fn pair(ctx: &Ctx) -> Res<u8> {
     } else {
         term.line("Open this in a browser on this computer, or through an SSH tunnel.");
     }
-    term.next("Address", text(pair, "link").split("/#").next().unwrap_or_default());
+    term.next(
+        "Address",
+        text(pair, "link").split("/#").next().unwrap_or_default(),
+    );
     term.next("Code   ", text(pair, "code"));
     term.line(&format!(
         "The code works once, for {}.{}",

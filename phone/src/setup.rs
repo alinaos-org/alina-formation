@@ -355,7 +355,9 @@ fn leads(serve: &Value, name: &str, https: u16, port: u16) -> Leads {
     }
     let handlers = serve["Web"][&place]["Handlers"].as_object();
     let here = handlers.is_some_and(|h| {
-        h.len() == 1 && h.get("/").is_some_and(|r| r["Proxy"] == target(port).as_str())
+        h.len() == 1
+            && h.get("/")
+                .is_some_and(|r| r["Proxy"] == target(port).as_str())
     });
     if here { Leads::Here } else { Leads::Elsewhere }
 }
@@ -492,7 +494,10 @@ fn on(port: Option<u16>) -> Res<()> {
         let since = Instant::now();
         while !running(port) {
             if since.elapsed() > Duration::from_secs(10) {
-                return Err("The page did not start. 'journalctl --user -u formation-phone' says why.".into());
+                return Err(
+                    "The page did not start. 'journalctl --user -u formation-phone' says why."
+                        .into(),
+                );
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -577,7 +582,9 @@ pub fn ask(ask: Ask) -> Res<Answer> {
             let before = s.devices.len();
             s.devices.retain(|d| d.id != device);
             if s.devices.len() == before {
-                return Err("No paired device has that number. 'formation phone' lists them.".into());
+                return Err(
+                    "No paired device has that number. 'formation phone' lists them.".into(),
+                );
             }
             Ok(())
         })?,
@@ -633,8 +640,14 @@ mod tests {
 
     #[test]
     fn an_address_is_an_https_origin() {
-        assert_eq!(origin(" https://Me.Example:443/ ").unwrap(), "https://me.example");
-        assert_eq!(origin("https://me.example:8443").unwrap(), "https://me.example:8443");
+        assert_eq!(
+            origin(" https://Me.Example:443/ ").unwrap(),
+            "https://me.example"
+        );
+        assert_eq!(
+            origin("https://me.example:8443").unwrap(),
+            "https://me.example:8443"
+        );
         for bad in [
             "http://me.example",
             "me.example",
