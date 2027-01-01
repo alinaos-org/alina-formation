@@ -28,7 +28,7 @@ pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
         )
         .optional()?;
     row.map(|(policy, advisor, reviewer, daily, used)| {
-        Ok(Allowed {
+        let mut allowed = Allowed {
             project,
             name: project_name(project)?,
             policy: serde_json::from_str(&policy)?,
@@ -36,7 +36,10 @@ pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
             reviewer: serde_json::from_str(&reviewer)?,
             daily,
             used,
-        })
+            seen: String::new(),
+        };
+        allowed.seen = name(&allowed)?;
+        Ok(allowed)
     })
     .transpose()
 }
@@ -56,7 +59,7 @@ pub(super) fn list(db: &Connection) -> Result<Vec<Allowed>> {
 }
 
 /// What the owner heard. How many goals were started today is not part of it.
-pub(super) fn name(allowed: &Allowed) -> Result<String> {
+fn name(allowed: &Allowed) -> Result<String> {
     Ok(crate::snapshot::hash(&serde_json::to_vec(&(
         allowed.project,
         &allowed.policy,
@@ -120,7 +123,7 @@ pub(super) fn start(
         return Err("Confirm this goal, what it asks and what it may use first.".into());
     }
     let a = of(db, project)?.ok_or("Sessions cannot start new goals in this project.")?;
-    if name(&a)? != seen {
+    if a.seen != seen {
         return Err(
             "What sessions may start here changed since it was read. Hear it again.".into(),
         );

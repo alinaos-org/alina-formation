@@ -10,7 +10,7 @@ This page takes you from an installed Formation to a tested change on a branch o
 nix profile add .
 ```
 
-This gives you the **Formation by Alina** menu entry and these commands. `formation` does every step in a terminal. `formation-desktop` opens the window. `formation-claude` and `formation-codex` sign a subscription client in. `formation-local` is the headless worker behind all of them. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
+This gives you the **Formation by Alina** menu entry and these commands. `formation` does every step in a terminal. `formation-desktop` opens the window. `formation-claude` and `formation-codex` sign a subscription client in. `formation-phone` serves [the page for your phone](52-phone.md), once you turn it on. `formation-local` is the headless worker behind all of them. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
 
 To try it without installing, run `nix build .` and use the programs in `result/bin`.
 
@@ -72,7 +72,7 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 6. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
 7. When the run is verified, its page shows the change, file by file. **Review details** adds the criteria, every attempt and the journal. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
 8. Not quite right? Press **Ctrl+K**, say what should be different and press **Ctrl+Enter**. A new run starts [from this result](49-development-workbench.md#ask-for-changes-to-a-finished-result), and this one stays as it is.
-9. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
+9. Merge the branch yourself when you are satisfied. The window shows the command and can copy it. If the project is on GitHub, **Ctrl+H** offers [a pull request](49-development-workbench.md#open-a-pull-request) in its place. It shows everything it would send and asks first.
 
 **Verified** means the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. The [live trials](49-development-workbench.md#live-trials) show how often it was.
 
@@ -123,6 +123,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Use a model on this computer | `--answers ollama:MODEL --reviews ollama:OTHER` |
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
+| Use [your phone or a browser](52-phone.md) | `formation phone on`, then `formation phone pair` |
 | Read or change checks | `formation checks`, `formation checks --suggest`, or your own with `formation checks --command "make test"` |
 
 A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified, 5 when it stopped and 6 while it is still on another computer.

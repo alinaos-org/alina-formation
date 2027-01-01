@@ -9,7 +9,7 @@ id=dev.alina.formation.gpui
 umask 022
 mkdir -p "$dist" "$src/vendor" /patched
 
-install -Dm755 -t "$app/bin" /built/formation-desktop /built/formation-local /built/formation
+install -Dm755 -t "$app/bin" /built/formation-desktop /built/formation-local /built/formation /built/formation-phone
 install -Dm755 scripts/claude_profile.sh "$app/bin/formation-claude"
 install -Dm755 scripts/codex_profile.sh "$app/bin/formation-codex"
 install -Dm755 -t "$app/libexec/formation" /tools/libexec/bwrap /tools/libexec/unshare

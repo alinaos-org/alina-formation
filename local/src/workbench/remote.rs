@@ -1159,6 +1159,7 @@ fn keep_view(
     view.policy = own.policy;
     view.whole = None;
     view.delivered = None;
+    view.pull = None;
     db.execute(
         "UPDATE away SET view=?,seen=?,note='' WHERE run=?",
         params![serde_json::to_string(&view)?, now(), run],

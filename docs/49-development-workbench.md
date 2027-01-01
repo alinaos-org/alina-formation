@@ -170,6 +170,32 @@ Passing checks do not prove that the change still means the same in newer code. 
 {"v": 1, "action": {"action": "refresh", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e"}}
 ```
 
+### Open a pull request
+
+A verified change can go to GitHub as a pull request. Install GitHub's own command line, [`gh`](https://cli.github.com), and sign in once with `gh auth login`. Formation uses that sign-in and never reads it.
+
+Press **Ctrl+H** on the page of a verified run, or type `formation pull-request`. Formation shows the repository, whether anyone can read it, the base, the branch, the title and the text. **Nothing has been sent at that point.** **Ctrl+Shift+H** sends exactly what you read. In a terminal, `--base` names another base and `--draft` opens it as a draft.
+
+| Afterwards | In the window | In a terminal |
+|---|---|---|
+| See its checks and what people said | Ctrl+H | `formation pull-request` with the run, or `--status` for the latest one |
+| Answer them with a new change | Ctrl+Shift+H | `formation pull-request RUN --revise` |
+| Put that change on the same pull request | Ctrl+H on the new result | `formation pull-request` with the new run |
+
+* **You read every request before it starts.** It holds what people who belong to the repository said since the last change, and the names of failed checks. Words from anyone else are shown, and left out of it.
+* **Your unpushed work stays yours.** If a run started from a commit that is not in the base on GitHub, Formation refuses. Push that commit first, or name the branch that holds it.
+* **Nothing is overwritten or merged.** Commits that other people added to the branch stay, and Formation then leaves it alone.
+* **A lost connection is safe.** Ask again. Formation looks at what GitHub has before it sends anything.
+* **The project's hooks do not run** and its Git settings are not used.
+
+**Limits.** It works on github.com, for repositories your account may push to. Forks, other hosts, the logs of failed checks and a voice or glasses action are still missing. So far it was tested against a stand-in for GitHub only. [ADR 110](adr/110-pull-requests.md) has the reasons.
+
+```json
+{"v": 1, "action": {"action": "pull_request", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e"}}
+{"v": 1, "action": {"action": "pull_request", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "seal": "the seal of the offer", "confirmed": true}}
+{"v": 1, "action": {"action": "pull_status", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e"}}
+```
+
 ### Checks that must always pass
 
 `must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
@@ -235,6 +261,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl Shift Enter | Add the described improvement to the queue |
 | Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
+| Ctrl H, then Ctrl Shift H | Show what a [pull request](#open-a-pull-request) would send, then send it. On one that is there, read its checks and remarks, then write an answer |
 | Ctrl Shift K | Copy the outside packages the suggested checks need |
 | Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
@@ -297,6 +324,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `leave_out` | Take improvements out of a finished shift by number, and check the others again. Needs `confirmed` |
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
 | `undeliver` | Remove that branch while it is still as Formation made it and no worktree is on it. The change is kept. Needs `confirmed` |
+| `pull_request`, `pull_status` | Show or send a pull request on GitHub, read its checks and remarks |
 | `ready` | Say what is set up and what a run still needs |
 | `adopt` | Create a project named after a folder and link it |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
@@ -861,7 +889,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Gaming | A change can still alter build configuration outside the protected paths. Close those folders in policy and keep the independent review |
 | Identity | Reply labels are recorded and not authenticated |
 | Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. Checked against a separate Linux VM, not a second physical computer |
-| Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges or pushes |
+| Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges. It pushes only a [pull request](#open-a-pull-request) that the owner read and confirmed |
 | Models | [More than twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Weeks alone | Simulated only |
@@ -895,6 +923,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
+| [`check_phone.py`](../scripts/check_phone.py) | [The page for a phone](52-phone.md) in a private Chromium, with synthetic clients and stand-ins for Tailscale and the push service: pairing, a goal, parts, the change, a branch, a stop, a restart of the page, alerts, and what strangers, other origins, old pages and a device that only looks are refused |
 | [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |
 | [`second_computer.sh`](../scripts/second_computer.sh) | The same with a VM that has its own kernel, disk and Nix store: missing tools fetched, checks and a run there, a minute without a network, a power cut, and nothing kept after it is forgotten. Needs KVM and is run by hand |
 | [`check_machines_ui.py`](../scripts/check_machines_ui.py) | The same from the packaged window: the key compared first, checks there and back, a queued entry, a run stopped there and one that ended there |
