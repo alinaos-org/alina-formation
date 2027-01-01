@@ -115,12 +115,13 @@ fn advisor(text: &str) -> Res<Advisor> {
         "claude" => Client::Claude,
         "codex" => Client::Codex,
         "gemini" => Client::Gemini,
+        "grok" => Client::Grok,
         "anthropic-api" => Client::AnthropicApi,
         "openai-api" => Client::OpenaiApi,
         "ollama" => Client::Ollama,
         _ => {
             return Err(Fail::usage(format!(
-                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, anthropic-api, openai-api or ollama, with a model after a colon if you like."
+                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, grok, anthropic-api, openai-api or ollama, with a model after a colon if you like."
             )));
         }
     };
@@ -139,6 +140,42 @@ fn advisor(text: &str) -> Res<Advisor> {
     Ok(found)
 }
 
+/// What the owner allows and prefers when Formation picks the model.
+fn choosing(line: &crate::spec::Line, base: &wb::Choosing) -> Res<wb::Choosing> {
+    let mut choosing = base.clone();
+    if line.has("among") {
+        choosing.among = line
+            .all("among")
+            .iter()
+            .map(|name| match advisor(name) {
+                // The name alone, without a model.
+                Ok(a) if a.client != Client::Auto && a.model.is_empty() => Ok(a.client),
+                Err(_) if name == "anthropic-api" => Ok(Client::AnthropicApi),
+                Err(_) if name == "openai-api" => Ok(Client::OpenaiApi),
+                _ => Err(Fail::usage(
+                    "Name one client or account with each --among, without a model.",
+                )),
+            })
+            .collect::<Res<_>>()?;
+    }
+    if line.has("prefer") {
+        choosing.prefer = line
+            .all("prefer")
+            .iter()
+            .map(|text| {
+                let (request, model) = text.split_once('=').ok_or(Fail::usage(
+                    "Write it as REQUEST=MODEL, such as --prefer survey=grok-5.",
+                ))?;
+                Ok(wb::Preferred {
+                    request: request.into(),
+                    model: model.into(),
+                })
+            })
+            .collect::<Res<_>>()?;
+    }
+    Ok(choosing)
+}
+
 /// Who writes and who reviews. What the owner left open is filled with
 /// connected subscriptions. An API account is only used when it is named.
 #[derive(Clone)]
@@ -155,14 +192,23 @@ impl Team {
             Some(text) => Some(Some(advisor(text)?)),
             None => None,
         };
-        let ready = if answers.is_none() || reviews.is_none() {
+        let (ready, grok) = if answers.is_none() || reviews.is_none() {
             let found = project::needs()?.1;
             let on = |key: &str| found.iter().any(|n| n.key == key && n.done);
-            (on("claude"), on("codex"), on("ollama"))
+            ((on("claude"), on("codex"), on("ollama")), on("grok"))
         } else {
-            (false, false, false)
+            ((false, false, false), false)
         };
-        Self::fill(answers, reviews, ready, author)
+        // Grok Build has no model of its own to fall back on, so Formation
+        // picks one of those it offers.
+        let auto = advisor("auto")?;
+        let open = reviews.is_none();
+        let answers = answers.or((grok && !ready.0 && !ready.1).then(|| auto.clone()));
+        let mut team = Self::fill(answers, reviews, ready, author)?;
+        if open && grok && team.reviews.is_none() {
+            team.reviews = Some(auto);
+        }
+        Ok(team)
     }
 
     /// Who answers on another computer. Only Formation there knows who is
@@ -517,6 +563,7 @@ fn policy(ctx: &Ctx, base: wb::Policy) -> Res<wb::Policy> {
         allow: line.all("allow"),
         deny: line.all("deny"),
         must: line.all("must"),
+        choosing: choosing(line, &base.choosing)?,
         ..base
     };
     wb::validate_policy(&policy).map_err(Fail::usage)?;
@@ -676,6 +723,7 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
         allow: or("allow", &kept.allow),
         deny: or("deny", &kept.deny),
         must: or("must", &kept.must),
+        choosing: choosing(line, &kept.choosing)?,
         ..kept.clone()
     };
     wb::validate_policy(&policy).map_err(Fail::usage)?;

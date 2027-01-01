@@ -443,6 +443,8 @@ enum Tap {
     /// Give one kind of request to one model, by its place in `REQUESTS`.
     Fix(usize),
     Unfix(usize),
+    /// Use the typed model for this request whenever it is offered.
+    Prefer(usize),
     Offers,
     Split,
     Find,
@@ -1610,10 +1612,15 @@ impl Panel {
                 self.moving(tap)
             }
             (
-                Tap::AnyRoute | Tap::Route(_) | Tap::Fix(_) | Tap::Unfix(_) | Tap::Offers,
+                Tap::AnyRoute
+                | Tap::Route(_)
+                | Tap::Fix(_)
+                | Tap::Unfix(_)
+                | Tap::Prefer(_)
+                | Tap::Offers,
                 None,
                 _,
-            ) => self.choose(tap),
+            ) => self.choose(tap, cx),
             (
                 Tap::Linking
                 | Tap::Target(_)

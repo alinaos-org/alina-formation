@@ -307,7 +307,7 @@ A model must never send these actions itself. The host that connects people and 
 
 ## Ask a subscription client
 
-A waiting run shows one request. `consult` sends that request to Codex, Claude Code or Gemini through the native client you are signed in to, and treats the answer as a reply. Formation holds no credentials for these clients. An [API account](#use-an-api-account) is a separate choice.
+A waiting run shows one request. `consult` sends that request to Codex, Claude Code, Gemini or [Grok Build](#use-grok-build) through the native client you are signed in to, and treats the answer as a reply. Formation holds no credentials for these clients. An [API account](#use-an-api-account) is a separate choice.
 
 ```json
 {"v": 1, "action": {"action": "consult", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "advisor": {"client": "claude"}, "reviewer": {"client": "codex"}, "rounds": 6}}
@@ -653,13 +653,14 @@ On the runs page, press Ctrl I. Formation then picks a model for each request, a
 
 * **Routes.** "Signed-in subscriptions" allows any of them and no API account. Choose routes by name to allow only those. An API account appears only while it is on, and it says that it costs money.
 * **One model for one kind of request.** "Always this one" keeps the model shown, and "Next model" moves to another. Nothing stands in for it.
+* **A model you prefer.** Type its name, such as `grok-5`, and choose Prefer on a line. It is used there once an allowed route offers it. Until then Formation chooses.
 * **Afterwards.** The run's details give the reason for every choice.
 
 The choice applies to new runs, queued and repeated work, and goals from a private session. A run keeps the bounds it began with.
 
 ### From the command line
 
-`formation improve --answers auto "GOAL"` lets Formation pick a model for each request. Headless, give `auto` as the advisor, the reviewer or both. It works for single runs, split goals, shifts, queued and repeated work. [ADR 092](adr/092-automatic-model-choice.md) records the rules.
+`formation improve --answers auto "GOAL"` lets Formation pick a model for each request. `--among claude --among grok` allows only those routes, and `--prefer survey=grok-5` names a model you think is best at something. Headless, give `auto` as the advisor, the reviewer or both. It works for single runs, split goals, shifts, queued and repeated work. [ADR 092](adr/092-automatic-model-choice.md) records the rules.
 
 ```json
 {"v": 1, "action": {"action": "consult", "run": "RUN", "step": 1, "rounds": 8,
@@ -675,11 +676,22 @@ It takes the lightest model that fits the request. Finding files and reviewing n
 | no `choosing` | Any subscription client that is signed in. No API account and not Ollama |
 | `"choosing": {"among": ["ollama"]}` | Only [models on this computer](#use-a-model-on-this-computer) |
 | `"choosing": {"among": ["claude", "anthropic_api"]}` | Only these routes. The Anthropic API may be billed, under your ceilings, and only when no included model will do |
+| `"choosing": {"prefer": [{"request": "survey", "model": "grok-5"}]}` | A model whose name begins like this, for that request, whenever an allowed route offers it. An included model still comes before a paid one |
 | `"choosing": {"fixed": [{"request": "change", "advisor": {"client": "claude", "model": "claude-opus-5-6"}}]}` | This exact model for that request, and nothing in its place |
 
 If a client refuses before anything was sent, for example because it is signed out, another allowed route is asked, and that counts as one more request. A request that did leave is never moved. If nobody is left, the run waits and its journal says why.
 
-`choices` shows what each route offers. Claude Code and Codex are asked for their own lists, and an API account for its provider's list, at most once a day. No prompt is sent. Gemini uses the names built into Formation. A model whose family Formation does not know is listed and never picked.
+`choices` shows what each route offers. Claude Code, Codex and Grok Build are asked for their own lists, and an API account for its provider's list, at most once a day. No prompt is sent. Gemini uses the names built into Formation. A model whose family Formation does not know is listed, and picked only if you prefer it.
+
+## Use Grok Build
+
+A Grok plan reaches models of several makers through one client. Install Grok Build, then run `formation-grok connect` and sign in. Formation keeps this sign-in apart from your usual one. [ADR 103](adr/103-grok-build-and-preferred-models.md) records the rules.
+
+* Name a model with `--answers grok:grok-4.7`, or leave it to `auto`.
+* **Formation stops before pay-as-you-go could begin.** It reads your plan before every question. From 90 percent on it sends nothing while pay-as-you-go is on. With it off, the whole plan can be used. `formation-grok usage` shows both.
+* Claude Opus through Grok and through Claude Code is the same model, so one never reviews the other's change.
+* A model that your plan does not offer yet, such as Grok 5 during its beta, can be [preferred](#let-formation-choose-the-model) now and is used once it is listed.
+* Every tool of the client is denied. It only answers.
 
 ## Queue runs across projects
 

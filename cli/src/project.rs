@@ -267,6 +267,7 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
 fn sign_in(client: &str) -> Res<()> {
     let (program, word) = match client {
         "claude" => ("formation-claude", "connect"),
+        "grok" => ("formation-grok", "connect"),
         _ => ("formation-codex", "login"),
     };
     let done = Command::new(worker::beside(program)?)
@@ -282,9 +283,9 @@ fn sign_in(client: &str) -> Res<()> {
 
 pub fn connect(ctx: &Ctx) -> Res<u8> {
     let client = ctx.line.word().unwrap_or("claude");
-    if !["claude", "codex"].contains(&client) {
+    if !["claude", "codex", "grok"].contains(&client) {
         return Err(Fail::usage(
-            "Connect claude or codex. An API key goes to 'formation account'.",
+            "Connect claude, codex or grok. An API key goes to 'formation account'.",
         ));
     }
     if ctx.term.json {

@@ -67,6 +67,7 @@ const CLIENTS: Words = Words::These(&[
     "claude",
     "codex",
     "gemini",
+    "grok",
     "anthropic-api",
     "openai-api",
     "ollama",
@@ -77,6 +78,16 @@ const REVIEWERS: Words = Words::These(&[
     "claude",
     "codex",
     "gemini",
+    "grok",
+    "anthropic-api",
+    "openai-api",
+    "ollama",
+]);
+const ROUTES: Words = Words::These(&[
+    "claude",
+    "codex",
+    "gemini",
+    "grok",
     "anthropic-api",
     "openai-api",
     "ollama",
@@ -156,6 +167,20 @@ const LIMITS: &[Opt] = &[
         ON,
         "A check that must pass after every change. Can be repeated",
     ),
+    value(
+        "among",
+        None,
+        "CLIENT",
+        ROUTES,
+        "With auto, pick only from this client or account. Can be repeated. An API account is asked only when it is named here, and after the included ones",
+    ),
+    value(
+        "prefer",
+        None,
+        "REQUEST=MODEL",
+        ON,
+        "With auto, take this model for evidence, criteria, change, review, split or survey once a route offers it, such as survey=grok-5. Can be repeated",
+    ),
 ];
 
 const QUEUE: &[Opt] = &[flag(
@@ -189,8 +214,8 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "connect",
-        args: "[claude|codex]",
-        words: Words::These(&["claude", "codex"]),
+        args: "[claude|codex|grok]",
+        words: Words::These(&["claude", "codex", "grok"]),
         most: 1,
         summary: "Sign a subscription client in for Formation",
         detail: "Runs the client's own sign-in in a profile kept apart from your usual one. It prints an address that you can open on any device, so it works over SSH. Formation never sees the sign-in.",

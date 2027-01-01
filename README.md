@@ -70,7 +70,7 @@ formation-desktop --demo
   <img alt="Home, with a field for the next improvement, the open runs and what is ready" src="docs/previews/readme-home-light.png">
 </picture>
 
-1. **Connect a model.** `formation-claude connect` signs in Claude Code with your Claude subscription. Codex works too, and so do Anthropic and OpenAI API accounts under a monthly ceiling you set. With [Ollama](docs/49-development-workbench.md#use-a-model-on-this-computer), a model on your own computer can do it.
+1. **Connect a model.** `formation-claude connect` signs in Claude Code with your Claude subscription. Codex and [Grok Build](docs/49-development-workbench.md#use-grok-build) work too, and so do Anthropic and OpenAI API accounts under a monthly ceiling you set. With [Ollama](docs/49-development-workbench.md#use-a-model-on-this-computer), a model on your own computer can do it.
 2. **Open Formation** from your menu, or run `formation-desktop`.
 3. **Choose Improve a project,** pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects), for Rust, Go, Python, Node.js, and C and C++ with CMake. Another command of yours works too, and a Python or Node.js project needs no tests yet.
 4. **Say in plain words what should be better,** then **Start**.

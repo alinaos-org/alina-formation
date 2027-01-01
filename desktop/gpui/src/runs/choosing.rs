@@ -4,10 +4,11 @@
 use super::{view::*, *};
 
 /// Subscription clients first. An API account costs money for each request.
-const ROUTES: [wb::Client; 6] = [
+const ROUTES: [wb::Client; 7] = [
     wb::Client::Claude,
     wb::Client::Codex,
     wb::Client::Gemini,
+    wb::Client::Grok,
     wb::Client::AnthropicApi,
     wb::Client::OpenaiApi,
     wb::Client::Ollama,
@@ -117,6 +118,42 @@ impl Choosing {
         }
     }
 
+    fn preferred(&self, request: &str) -> Option<&str> {
+        let mut all = self.bounds.prefer.iter();
+        all.find(|p| p.request == request).map(|p| p.model.as_str())
+    }
+
+    /// Prefer a model for one request, or stop preferring one. It may be a
+    /// model that nobody offers yet.
+    fn prefer(&mut self, request: &str, model: &str) -> String {
+        let had = self.preferred(request).is_some();
+        self.bounds.prefer.retain(|p| p.request != request);
+        if had {
+            return format!("{}: no model is preferred.", doing(request));
+        }
+        let wish = wb::Preferred {
+            request: request.into(),
+            model: model.into(),
+        };
+        let bounds = wb::Choosing {
+            prefer: vec![wish.clone()],
+            ..wb::Choosing::default()
+        };
+        let policy = wb::Policy {
+            choosing: bounds,
+            ..wb::Policy::default()
+        };
+        if wb::validate_policy(&policy).is_err() {
+            return "Type the name of a model first, such as grok-5.".into();
+        }
+        self.set(request, None);
+        self.bounds.prefer.push(wish);
+        format!(
+            "{}: {model} whenever an allowed route offers it. Until then Formation chooses.",
+            doing(request)
+        )
+    }
+
     /// Give this request to the model that would be asked now, or to the next
     /// one when it already has a fixed model.
     fn next(&mut self, request: &str) -> Option<String> {
@@ -207,6 +244,10 @@ impl Panel {
                 .choosing
                 .fixed
                 .retain(|f| left.contains(&f.request.as_str()));
+            policy
+                .choosing
+                .prefer
+                .retain(|p| left.contains(&p.request.as_str()));
         }
         policy
     }
@@ -259,7 +300,7 @@ impl Panel {
     }
 
     /// Handle a control of an automatic choice. Anything else is ignored.
-    pub(super) fn choose(&mut self, tap: Tap) {
+    pub(super) fn choose(&mut self, tap: Tap, cx: &Context<Self>) {
         match tap {
             Tap::Itself => {
                 let on = self.setup.team.automatic() != (true, true);
@@ -296,6 +337,12 @@ impl Panel {
                     self.status = format!("{}: Formation chooses.", doing(request));
                 }
             }
+            Tap::Prefer(i) => {
+                if let Some(request) = wb::REQUESTS.get(i) {
+                    let typed = self.setup.prefer.read(cx).value().trim().to_owned();
+                    self.status = self.choosing.prefer(request, &typed);
+                }
+            }
             Tap::Offers => {
                 if let Some((project, policy)) = self.choosing.asked.clone() {
                     self.status =
@@ -315,7 +362,7 @@ impl Panel {
     }
 
     /// The bounds of an automatic choice and what it comes to now.
-    pub(super) fn choosing_card(&self, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn choosing_card(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
         let left = self.left();
         if left.is_empty() {
             return None;
@@ -388,6 +435,11 @@ impl Panel {
                 "choosing-may",
                 may.clone(),
             ));
+        body = body
+            .child(hint(
+                "A model you think is best at something can be preferred there. Type its name, then choose Prefer on a line. It may be one that is not offered yet.",
+            ))
+            .child(super::views::field(&self.setup.prefer, window, cx));
         for (i, request) in wb::REQUESTS.iter().enumerate() {
             if !left.contains(request) {
                 continue;
@@ -435,6 +487,23 @@ impl Panel {
                     .aria_label(format!("{}: let Formation choose", doing(request))),
                 );
             }
+            let wish = c.preferred(request);
+            let text = match wish {
+                Some(model) => format!("Stop preferring {model}"),
+                None => "Prefer".into(),
+            };
+            controls = controls.child(
+                quiet(
+                    cx,
+                    gpui::SharedString::from(format!("prefer-{i}")),
+                    text,
+                    Tap::Prefer(i),
+                )
+                .aria_label(match wish {
+                    Some(model) => format!("{}: stop preferring {model}", doing(request)),
+                    None => format!("{}: prefer the typed model", doing(request)),
+                }),
+            );
             body = body.child(separator()).child(
                 row()
                     .flex_wrap()

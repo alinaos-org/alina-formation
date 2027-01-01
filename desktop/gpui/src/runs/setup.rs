@@ -6,13 +6,14 @@ use super::{view::*, *};
 /// Clients and models the owner can name. An empty model is the client's own
 /// default. An API account's models are offered only while the owner has that
 /// account on. Nothing here is asked until the owner confirms a request.
-pub(super) const CHOICES: [(wb::Client, &str); 14] = [
+pub(super) const CHOICES: [(wb::Client, &str); 15] = [
     (wb::Client::Claude, ""),
     (wb::Client::Claude, "claude-haiku-5-5"),
     (wb::Client::Claude, "claude-sonnet-5-6"),
     (wb::Client::Claude, "claude-opus-5-6"),
     (wb::Client::Claude, "claude-fable-5-2"),
     (wb::Client::Codex, ""),
+    (wb::Client::Grok, "grok-4.7"),
     (wb::Client::AnthropicApi, "claude-haiku-5-5"),
     (wb::Client::AnthropicApi, "claude-sonnet-5-6"),
     (wb::Client::AnthropicApi, "claude-opus-5-6"),
@@ -174,6 +175,8 @@ pub(super) struct Setup {
     pub(super) root: Entity<Editor>,
     pub(super) runner: Entity<Editor>,
     pub(super) command: Entity<Editor>,
+    /// The name of a model the owner prefers.
+    pub(super) prefer: Entity<Editor>,
     pub(super) unlinked: Vec<wb::Unlinked>,
     target: Option<i64>,
     pub(super) linking: bool,
@@ -198,6 +201,7 @@ impl Setup {
             root: field("Full path of the repository folder…", "Repository folder"),
             runner: field("Full path of a runner file…", "Runner file"),
             command: field("Such as make test…", "Your own test command"),
+            prefer: field("Such as grok-5…", "A model you prefer"),
             unlinked: Vec::new(),
             target: None,
             linking: false,
@@ -897,6 +901,8 @@ mod tests {
         // The client's default could be any of its models.
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Codex);
+        team.next_reviews(None);
+        assert_eq!(team.reviews().unwrap().client, wb::Client::Grok);
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Ollama);
         team.next_reviews(None);

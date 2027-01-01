@@ -12,6 +12,7 @@ pub enum ProfileHandle {
     Codex,
     Claude,
     Antigravity,
+    Grok,
 }
 impl ProfileHandle {
     pub fn directory(self) -> Result<PathBuf> {
@@ -20,6 +21,7 @@ impl ProfileHandle {
             Self::Codex => "codex",
             Self::Claude => "claude",
             Self::Antigravity => "antigravity",
+            Self::Grok => "grok",
         };
         let path = root.join(name);
         if !matches!(self, Self::Claude) {

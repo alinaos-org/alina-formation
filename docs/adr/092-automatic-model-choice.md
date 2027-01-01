@@ -1,6 +1,6 @@
 # 092 · Automatic model choice
 
-**Date:** 2026-12-27 · **Status:** implemented in Linux preview, headless and in the command line
+**Date:** 2026-12-27 · **Status:** implemented in Linux preview, headless and in the command line. [ADR 103](103-grok-build-and-preferred-models.md) adds a route and preferences
 
 ## Context
 

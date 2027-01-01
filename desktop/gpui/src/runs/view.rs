@@ -458,7 +458,7 @@ impl Panel {
                     .child(hint(
                         "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your files are only read.",
                     ))
-                    .children(self.choosing_card(cx))
+                    .children(self.choosing_card(window, cx))
                     .children(self.advice_row(cx))
                     .child(self.plan_card(cx))
                     .child(
