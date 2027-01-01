@@ -96,8 +96,13 @@ function confirm(title, text, label, { unsure = "", grave = false, more = null }
       unsure && h("div", { class: "note" }, h("p", {}, clean(unsure)),
         h("label", { class: "tick" }, known, "I know that this may use one more request.")),
       h("div", { class: "acts" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), yes));
+    // A closed question is told so a moment later. Settle it now, or that late
+    // word would empty this one.
+    dialog.onclose?.();
     dialog.replaceChildren(form);
     dialog.onclose = () => {
+      if (dialog.open) return;
+      dialog.onclose = null;
       dialog.replaceChildren();
       done(agreed);
     };

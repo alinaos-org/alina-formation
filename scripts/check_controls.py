@@ -1442,6 +1442,7 @@ def runs(home):
             assert fields["Model 1"].startswith("Claude Code, ") and "smallest change" in fields["Why this one"], fields
             reason(h.review("keep the change by model three"), "missing")
             reason(h.review("keep the change by model two"), "unchanged")
+            read = h.review("read result one")
             item = h.pick(read, [name for name, _ in read.fields].index("Model 1"))
             fields = dict(item.fields)
             assert item.review and item.title == "Keep this model's change instead?", item
