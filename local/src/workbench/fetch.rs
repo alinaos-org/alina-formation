@@ -45,28 +45,28 @@ const TOOLS: [Tool; 4] = [
         lock: "package-lock.json",
         programs: &["npm", "node", "env", "sh"],
         from: "registry.npmjs.org",
-        mirror: "FORMATION_NPM_MIRROR",
+        mirror: MIRRORS[0],
     },
     Tool {
         kind: "Rust",
         lock: "Cargo.lock",
         programs: &["cargo", "rustc"],
         from: "crates.io",
-        mirror: "FORMATION_CRATES_MIRROR",
+        mirror: MIRRORS[1],
     },
     Tool {
         kind: "Go",
         lock: "go.sum",
         programs: &["go"],
         from: "proxy.golang.org",
-        mirror: "FORMATION_GO_MIRROR",
+        mirror: MIRRORS[2],
     },
     Tool {
         kind: "Python",
         lock: "uv.lock",
         programs: &["uv", "python3"],
         from: "files.pythonhosted.org",
-        mirror: "FORMATION_PYTHON_MIRROR",
+        mirror: MIRRORS[3],
     },
 ];
 

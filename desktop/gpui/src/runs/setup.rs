@@ -754,18 +754,20 @@ impl Panel {
                     .aria_keyshortcuts("Control+Shift+K"),
                 ),
             );
-        } else if grant.more {
-            body = body.child(
-                row().child(
-                    primary(
-                        cx,
-                        "packages",
-                        "Copy what it needs   Ctrl Shift K",
-                        Tap::Packages,
-                    )
-                    .aria_keyshortcuts("Control+Shift+K"),
-                ),
-            );
+        }
+        // Someone who wants no download can still copy what is here.
+        if grant.more {
+            let keys = grant.fetch.is_empty();
+            let text = if keys {
+                "Copy what it needs   Ctrl Shift K"
+            } else {
+                "Only copy what is already here"
+            };
+            let mut copy = primary(cx, "packages", text, Tap::Packages);
+            if keys {
+                copy = copy.aria_keyshortcuts("Control+Shift+K");
+            }
+            body = body.child(row().child(copy));
         }
         if self.trying() {
             let now = match &self.checking {

@@ -693,7 +693,11 @@ fn packages_are_downloaded_only_after_the_owner_agrees(cx: &mut TestAppContext) 
     desk.with(|panel, _, _| {
         panel.run = None;
         panel.suggest(1);
-        assert!(panel.prepared("Read.", suggested(vec![offer.clone()])).is_none());
+        assert!(
+            panel
+                .prepared("Read.", suggested(vec![offer.clone()]))
+                .is_none()
+        );
         // Reading the offer starts nothing.
         assert!(panel.downloads() && panel.driver.is_none());
     });
