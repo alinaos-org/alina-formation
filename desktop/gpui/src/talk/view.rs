@@ -31,6 +31,27 @@ fn files(n: usize) -> String {
     format!("{n} {}", if n == 1 { "file" } else { "files" })
 }
 
+/// One of the owner's messages in a few of its own words.
+fn named(i: &wb::TalkItem) -> String {
+    let wb::Said::Ask { text, remarks } = &i.said else {
+        return "your message".into();
+    };
+    let words = match (
+        text.split_whitespace().collect::<Vec<_>>().join(" "),
+        remarks.first(),
+    ) {
+        (text, Some(q)) if text.is_empty() => {
+            return format!("your comment on {}", q.remark.place());
+        }
+        (text, _) => text,
+    };
+    let mut short: String = words.chars().take(60).collect();
+    if short.len() < words.len() {
+        short.push('…');
+    }
+    format!("“{short}”")
+}
+
 impl Panel {
     fn status_line(&self) -> Stateful<Div> {
         let mut said = self.status.clone();
@@ -58,7 +79,7 @@ impl Panel {
                     wb::Fate::Unsent => "This was not sent.",
                     _ => "",
                 };
-                let mut aloud = format!("You: {text}");
+                let mut aloud = format!("You: {text}").trim_end().to_owned();
                 let mut body = card()
                     .bg(rgb(Tone::Raised))
                     .px_3()
@@ -101,7 +122,7 @@ impl Panel {
                             Look::Quiet,
                             Tap::Rewind(i.seq),
                         )
-                        .aria_label(format!("Go back to before message {}", i.seq)),
+                        .aria_label(format!("Go back to before {}", named(i))),
                     );
                 }
                 if idle || !stands.is_empty() {
@@ -172,7 +193,11 @@ impl Panel {
                 spoken(div().child(label(&said, 12., tone)), id, said.clone()).into_any_element()
             }
             wb::Said::Back { to, .. } => {
-                let said = format!("You went back to before message {to}.");
+                let to = talk.items.iter().find(|i| i.seq == *to);
+                let said = format!(
+                    "You went back to before {}.",
+                    to.map(named).unwrap_or_default()
+                );
                 spoken(
                     row().child(hint(&said)).when(talk.forward && idle, |r| {
                         let text = "Take it back   Ctrl Shift R";

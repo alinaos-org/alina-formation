@@ -195,7 +195,7 @@ def run():
             said("The files go back to what they were before this message")
             shot("back")
             p.shortcut("Return")
-            said("You went back to before message")
+            said("You went back to before your comment on src/helper.py, line 2.")
             wait(lambda: talk()["head"] != head, "the files to go back")
             unsaid("It multiplies now")
             shifted("r")
@@ -230,11 +230,11 @@ def run():
             # A narrow window shows one side at a time.
             p.call("swaymsg", "output", "HEADLESS-1", "mode", "480x800")
             sleep(0.6)
-            shot("narrow")
-            p.shortcut("j")
             said("Conversation   Ctrl J")
             shot("narrow-change")
             p.shortcut("j")
+            said("2 files   Ctrl J")
+            shot("narrow")
             p.call("swaymsg", "output", "HEADLESS-1", "mode", "1440x960")
             sleep(0.6)
 
