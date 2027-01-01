@@ -22,7 +22,7 @@ API spending and model requests: none. The checks use recorded replies.
 | `check_revise`, `check_parts`, `check_cycle` | Passed on a development build |
 | 131 workbench tests of the worker, 20 tests of the command, Clippy on both | Passed, clean |
 | `check_cli` | Not run to its end. It needs a whole package, and the development folder holds only the worker and the command |
-| Desktop: Clippy and the tests of Development runs, two of them new | Left to GitHub's checks when this was written |
+| GitHub's five checks, with Clippy and all 122 tests of the desktop, two of them new | Passed |
 | The window, accessibility and installer groups | Not run for this work |
 
 **Not done.** No pull request has been opened on GitHub itself by Formation. There is no voice or glasses action for it. Forks, other hosts and the logs of checks are not supported. Next: open one on a real repository that the owner picks.
