@@ -65,6 +65,8 @@ An earlier reply to this same request was not one JSON answer in the shape above
 enum Route<'a> {
     /// The owner's signed-in client.
     Subscription(Origin, &'a str),
+    /// A named model of the owner's Grok plan.
+    Grok(&'a str),
     /// The owner's API account, billed for each request.
     Metered(Provider, &'a str),
     /// A model Ollama serves on this computer. Empty for the only one.
@@ -91,11 +93,19 @@ fn route(advisor: &Advisor) -> Result<Route<'_>> {
         if model.is_empty() {
             return Err("Name the model for an API account.".into());
         }
-        meter::price(provider, model)?;
+        meter::known(provider, model)?;
         return Ok(Route::Metered(provider, model));
     }
     if advisor.client == Client::Ollama {
         return Ok(Route::Own(model));
+    }
+    if advisor.client == Client::Grok {
+        // Its own default can change to another maker's model.
+        return if model.is_empty() {
+            Err("Name the model for Grok Build, such as grok-4.7.".into())
+        } else {
+            Ok(Route::Grok(model))
+        };
     }
     let (origin, model) = match advisor.client {
         Client::Codex if model.is_empty() => (Origin::Codex, "ChatGPT default"),
@@ -304,8 +314,9 @@ fn put(
         Ok(ready) => ready,
         Err(e) => return (Err(e.to_string()), Exchange::default(), None),
     };
-    let (origin, model) = match route {
-        Route::Subscription(origin, model) => (origin, model),
+    let (text, receipt) = match route {
+        Route::Subscription(origin, model) => live::consult(origin, model, &brief, stop),
+        Route::Grok(model) => live::grok::consult(model, &brief, stop),
         Route::Agent => {
             let (asked, exchange) = match agent {
                 Some(place) => agents::ask(place, ask, last, stop),
@@ -341,7 +352,6 @@ fn put(
             return (asked, exchange, None);
         }
     };
-    let (text, receipt) = live::consult(origin, model, &brief, stop);
     let exchange = Exchange {
         served: receipt.model,
         sent: receipt.sent,
@@ -798,6 +808,19 @@ mod tests {
         assert!(api.independent("Claude Code claude-sonnet-5-6"));
         assert!(api.independent("Codex") && api.independent("Matt"));
         assert!(!ask(Client::Codex, "").independent("OpenAI API gpt-6-luna"));
+        // One plan reaches several makers, so the model's own name decides.
+        let grok = |model| ask(Client::Grok, model);
+        assert!(matches!(
+            route(&grok("grok-4.7")).unwrap(),
+            Route::Grok("grok-4.7")
+        ));
+        assert!(route(&grok("")).is_err());
+        assert!(!grok("claude-opus-5-6").independent("Claude Code claude-opus-5-6"));
+        assert!(!grok("claude-opus-5-6").independent("Claude Code"));
+        assert!(!grok("gpt-6.2-sol").independent("Codex"));
+        assert!(grok("grok-4.7").independent("Grok Build claude-opus-5-6"));
+        assert!(!grok("grok-4.7").independent("Grok Build grok-4.7"));
+        assert!(!grok("").independent("Grok Build grok-4.7"));
         assert!(route(&ask(Client::Gemini, GEMINI_MODELS[0])).is_ok());
         assert!(route(&ask(Client::Gemini, "")).is_err());
         assert!(matches!(

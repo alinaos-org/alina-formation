@@ -70,11 +70,8 @@ pub(super) fn connected(root: &Path, client: Client) -> bool {
         Client::Claude => claude(root).done,
         Client::Codex => on_path("codex") && root.join("codex/auth.json").is_file(),
         Client::Gemini => on_path("agy") && root.join("antigravity/.gemini").is_dir(),
-        Client::AnthropicApi
-        | Client::OpenaiApi
-        | Client::Ollama
-        | Client::Agent
-        | Client::Auto => false,
+        Client::Grok => on_path("grok") && root.join("grok/config/auth.json").is_file(),
+        _ => false,
     }
 }
 
@@ -116,11 +113,12 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
     let api = matches!(meter::accounts(), Ok(View::Accounts { accounts, .. })
         if accounts.iter().any(|a| a.enabled && a.blocked.is_empty()));
     let codex = connected(&root, Client::Codex);
+    let grok = connected(&root, Client::Grok);
     let claude = claude(&root);
     let own = own::models();
     let agents = agents::all(db)?;
     let agent = agents.iter().any(|a| a.here);
-    let answers = claude.done || codex || api || own.is_ok() || agent;
+    let answers = claude.done || codex || grok || api || own.is_ok() || agent;
     let mut needs = vec![
         item(
             "computer",
@@ -198,6 +196,23 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
         },
         if on_path("codex") {
             "formation-codex login"
+        } else {
+            ""
+        },
+    ));
+    needs.push(item(
+        "grok",
+        "Grok Build",
+        grok,
+        if grok {
+            "Grok Build is installed and has a sign-in for Formation. One plan offers models of several makers."
+        } else if on_path("grok") {
+            "Grok Build is installed and has no sign-in for Formation yet."
+        } else {
+            "Grok Build was not found."
+        },
+        if on_path("grok") {
+            "formation-grok connect"
         } else {
             ""
         },

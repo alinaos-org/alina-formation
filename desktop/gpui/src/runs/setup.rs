@@ -6,19 +6,24 @@ use super::{view::*, *};
 /// Clients and models the owner can name. An empty model is the client's own
 /// default. An API account's models are offered only while the owner has that
 /// account on. Nothing here is asked until the owner confirms a request.
-pub(super) const CHOICES: [(wb::Client, &str); 14] = [
+pub(super) const CHOICES: [(wb::Client, &str); 19] = [
     (wb::Client::Claude, ""),
     (wb::Client::Claude, "claude-haiku-5-5"),
     (wb::Client::Claude, "claude-sonnet-5-6"),
     (wb::Client::Claude, "claude-opus-5-6"),
     (wb::Client::Claude, "claude-fable-5-2"),
     (wb::Client::Codex, ""),
+    (wb::Client::Grok, "grok-4.7"),
     (wb::Client::AnthropicApi, "claude-haiku-5-5"),
     (wb::Client::AnthropicApi, "claude-sonnet-5-6"),
     (wb::Client::AnthropicApi, "claude-opus-5-6"),
     (wb::Client::OpenaiApi, "gpt-6-luna"),
     (wb::Client::OpenaiApi, "gpt-6.1-terra"),
     (wb::Client::OpenaiApi, "gpt-6.2-sol"),
+    (wb::Client::XaiApi, "grok-4.7"),
+    (wb::Client::GoogleApi, "gemini-4-hydrogen"),
+    (wb::Client::GoogleApi, "gemini-4-carbon"),
+    (wb::Client::Abliteration, "arlen-1"),
     // The one model Ollama has on this computer.
     (wb::Client::Ollama, ""),
     // Formation picks one for each request, within the owner's bounds.
@@ -41,7 +46,7 @@ pub(super) struct Team {
     answers: usize,
     reviews: Option<usize>,
     /// Which API accounts are on, in `Provider::ALL` order.
-    on: [bool; 2],
+    on: [bool; wb::Provider::ALL.len()],
 }
 
 impl Team {
@@ -51,7 +56,7 @@ impl Team {
         Self {
             answers: 2,
             reviews: Some(1),
-            on: [false; 2],
+            on: [false; wb::Provider::ALL.len()],
         }
     }
 
@@ -105,7 +110,7 @@ impl Team {
 
     /// Take which API accounts are on. A choice that is no longer offered
     /// falls back to the first one and to no reviewer, never to a paid route.
-    pub(super) fn allow(&mut self, on: [bool; 2]) {
+    pub(super) fn allow(&mut self, on: [bool; wb::Provider::ALL.len()]) {
         self.on = on;
         if !self.offered(self.answers) {
             self.answers = 0;
@@ -186,6 +191,8 @@ pub(super) struct Setup {
     pub(super) root: Entity<Editor>,
     pub(super) runner: Entity<Editor>,
     pub(super) command: Entity<Editor>,
+    /// The name of a model the owner prefers.
+    pub(super) prefer: Entity<Editor>,
     pub(super) unlinked: Vec<wb::Unlinked>,
     target: Option<i64>,
     pub(super) linking: bool,
@@ -210,6 +217,7 @@ impl Setup {
             root: field("Full path of the repository folder…", "Repository folder"),
             runner: field("Full path of a runner file…", "Runner file"),
             command: field("Such as make test…", "Your own test command"),
+            prefer: field("Such as grok-5…", "A model you prefer"),
             unlinked: Vec::new(),
             target: None,
             linking: false,
@@ -992,6 +1000,8 @@ mod tests {
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Codex);
         team.next_reviews(None);
+        assert_eq!(team.reviews().unwrap().client, wb::Client::Grok);
+        team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Ollama);
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Auto);
@@ -1009,7 +1019,7 @@ mod tests {
             );
             seen.push(r.label());
         }
-        assert_eq!(seen.len(), 6, "{seen:?}");
+        assert_eq!(seen.len(), 7, "{seen:?}");
         // Choosing the reviewer's model to answer clears the reviewer.
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().model, "claude-sonnet-5-6");
@@ -1021,7 +1031,7 @@ mod tests {
         assert_eq!(Team::default().place(&Team::default().answers()), None);
         // A paid model is offered only while its account is on.
         let mut paid = Team::default();
-        paid.allow([false, true]);
+        paid.allow(wb::Provider::ALL.map(|p| p == wb::Provider::Openai));
         assert_eq!(advisor(paid.place(&luna).unwrap()), luna);
         let mut offered = vec![];
         loop {
@@ -1029,12 +1039,14 @@ mod tests {
             let Some(r) = paid.reviews() else { break };
             offered.push(r.client);
         }
-        assert_eq!(offered.len(), 11);
+        assert_eq!(offered.len(), 12);
         assert!(!offered.contains(&wb::Client::AnthropicApi));
         paid.next_reviews(Some("Claude Code"));
         paid.next_reviews(Some("Claude Code"));
+        assert_eq!(paid.reviews().unwrap().label(), "Grok Build grok-4.7");
+        paid.next_reviews(Some("Claude Code"));
         assert_eq!(paid.reviews().unwrap().label(), "OpenAI API gpt-6-luna");
-        paid.allow([false, false]);
+        paid.allow([false; wb::Provider::ALL.len()]);
         assert_eq!(paid.reviews(), None);
         // The recorded author decides once there is one.
         team.next_reviews(Some("Matt"));

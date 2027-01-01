@@ -580,12 +580,12 @@ fn formation_chooses_only_within_what_the_owner_allows(cx: &mut TestAppContext) 
         assert!(auto(panel.setup.team.answers()));
         assert!(panel.setup.team.reviews().is_some_and(auto));
         // The Anthropic API, then a fixed model for the change.
-        panel.act(Tap::Route(3), window, cx);
+        panel.act(Tap::Route(4), window, cx);
         assert!(panel.status.contains("Every request costs money"));
         panel.act(Tap::Route(0), window, cx);
         assert!(panel.status.contains("Anthropic API costs money"));
         // The bounds changed, so what was shown no longer holds.
-        assert!(panel.choosing_card(cx).is_some());
+        assert!(panel.choosing_card(window, cx).is_some());
     });
     offers(&mut desk);
     desk.with(|panel, window, cx| {
@@ -605,6 +605,18 @@ fn formation_chooses_only_within_what_the_owner_allows(cx: &mut TestAppContext) 
         // not sent.
         panel.act(Tap::Fix(5), window, cx);
         assert_eq!(panel.policy().choosing.fixed.len(), 1);
+        // A preferred model may be one that nobody offers yet.
+        panel.act(Tap::Prefer(1), window, cx);
+        assert!(panel.status.contains("Type the name"));
+        panel.setup.prefer.update(cx, |e, cx| e.set("grok-5", cx));
+        panel.act(Tap::Prefer(1), window, cx);
+        panel.act(Tap::Prefer(5), window, cx);
+        let policy = panel.policy();
+        assert_eq!(policy.choosing.prefer.len(), 1);
+        assert_eq!(policy.choosing.prefer[0].model, "grok-5");
+        assert!(wb::validate_policy(&policy).is_ok());
+        panel.act(Tap::Prefer(1), window, cx);
+        assert!(panel.policy().choosing.prefer.is_empty());
     });
     desk.describe("Add a triple function.");
     desk.keys("ctrl-enter");

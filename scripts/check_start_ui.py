@@ -74,7 +74,7 @@ def run():
             # The headless answer is the same one.
             worker = {"HOME": str(home), "XDG_DATA_HOME": str(data), "LANG": "C.UTF-8", "PATH": env["PATH"]}
             ready = fx.ask(worker, action="ready")
-            assert [n["key"] for n in ready["needs"]] == ["computer", "repository", "checks", "model", "claude", "codex", "api", "ollama"]
+            assert [n["key"] for n in ready["needs"]] == ["computer", "repository", "checks", "model", "claude", "codex", "grok", "api", "ollama"]
             assert ready["next"].startswith("Choose the folder")
             for need in ready["needs"]:
                 said(f"{need['title']}. {'Ready' if need['done'] else 'Not set up'}. {need['detail']}")

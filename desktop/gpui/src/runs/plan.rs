@@ -541,13 +541,13 @@ mod tests {
         assert_eq!(wb::validate_policy(&plan.policy()), Ok(()));
         // An account that is off offers nobody, and takes its models along.
         let mut paid = team;
-        paid.allow([true, false]);
+        paid.allow(wb::Provider::ALL.map(|p| p == wb::Provider::Anthropic));
         plan.enter(Tap::Racer(5), paid);
-        plan.enter(Tap::Racer(6), paid);
+        plan.enter(Tap::Racer(7), paid);
         assert!(plan.entered().contains("costs money"));
         plan.only(team);
         assert_eq!(plan.policy().race.len(), 3);
-        plan.enter(Tap::Racer(6), team);
+        plan.enter(Tap::Racer(7), team);
         assert_eq!(plan.policy().race.len(), 3);
         // It is one change, so the other ways to work end it.
         plan.tap(Tap::Split);

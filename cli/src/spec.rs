@@ -67,8 +67,14 @@ const CLIENTS: Words = Words::These(&[
     "claude",
     "codex",
     "gemini",
+    "grok",
     "anthropic-api",
     "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
     "ollama",
     "agent:",
 ]);
@@ -78,8 +84,28 @@ const REVIEWERS: Words = Words::These(&[
     "claude",
     "codex",
     "gemini",
+    "grok",
     "anthropic-api",
     "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
+    "ollama",
+]);
+const ROUTES: Words = Words::These(&[
+    "claude",
+    "codex",
+    "gemini",
+    "grok",
+    "anthropic-api",
+    "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
     "ollama",
     "agent:",
 ]);
@@ -158,6 +184,20 @@ const LIMITS: &[Opt] = &[
         ON,
         "A check that must pass after every change. Can be repeated",
     ),
+    value(
+        "among",
+        None,
+        "CLIENT",
+        ROUTES,
+        "With auto, pick only from this client or account. Can be repeated. An API account is asked only when it is named here, and after the included ones",
+    ),
+    value(
+        "prefer",
+        None,
+        "REQUEST=MODEL",
+        ON,
+        "With auto, take this model for evidence, criteria, change, review, split or survey once a route offers it, such as survey=grok-5. Can be repeated",
+    ),
 ];
 
 const QUEUE: &[Opt] = &[flag(
@@ -191,8 +231,8 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "connect",
-        args: "[claude|codex]",
-        words: Words::These(&["claude", "codex"]),
+        args: "[claude|codex|grok]",
+        words: Words::These(&["claude", "codex", "grok"]),
         most: 1,
         summary: "Sign a subscription client in for Formation",
         detail: "Runs the client's own sign-in in a profile kept apart from your usual one. It prints an address that you can open on any device, so it works over SSH. Formation never sees the sign-in.",
@@ -201,11 +241,19 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "account",
-        args: "[anthropic|openai]",
-        words: Words::These(&["anthropic", "openai"]),
+        args: "[PROVIDER]",
+        words: Words::These(&[
+            "anthropic",
+            "openai",
+            "xai",
+            "google",
+            "orcarouter",
+            "abliteration",
+            "explabs",
+        ]),
         most: 1,
         summary: "Show API accounts, or turn one on or off",
-        detail: "An API account costs money for each request. Formation holds each request against your monthly ceiling before it sends it. The key stays in your own private file, and this command never reads it.",
+        detail: "PROVIDER is anthropic, openai, xai, google, orcarouter, abliteration or explabs. An API account costs money for each request. Formation holds each request against your monthly ceiling before it sends it. The key stays in your own private file, and this command never reads it.",
         options: &[&[
             value(
                 "key",
