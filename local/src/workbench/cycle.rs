@@ -375,10 +375,17 @@ pub(super) fn save(
             v: VERSION,
             run: run.id.clone(),
             stage,
-            say: summary.to_owned(),
+            say: aloud(summary),
         });
     }
     Ok(())
+}
+
+/// A step as it is read aloud. A router puts the maker before a model's name,
+/// as in `anthropic/claude-haiku-5.5`. The journal keeps the whole name.
+pub(super) fn aloud(summary: &str) -> String {
+    let own = |word| str::rsplit_once(word, '/').map_or(word, |(_, own)| own);
+    summary.split(' ').map(own).collect::<Vec<_>>().join(" ")
 }
 
 fn journal(db: &Connection, id: &str) -> Result<Vec<Step>> {
@@ -3713,6 +3720,18 @@ mod tests {
             None
         );
         assert!(objection(&open, &protect, &[write("tests/deep/file", 1)]).is_some());
+    }
+
+    #[test]
+    fn a_model_is_named_aloud_without_its_maker() {
+        assert_eq!(
+            aloud("Asked OrcaRouter anthropic/claude-haiku-5.5 for a change. Request 1 of 8."),
+            "Asked OrcaRouter claude-haiku-5.5 for a change. Request 1 of 8."
+        );
+        assert_eq!(
+            aloud("Read 2 files as evidence."),
+            "Read 2 files as evidence."
+        );
     }
 
     #[test]

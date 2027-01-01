@@ -1201,20 +1201,64 @@ fn none(n: &u32) -> bool {
 pub enum Provider {
     Anthropic,
     Openai,
+    Xai,
+    Google,
+    Orcarouter,
+    Abliteration,
+    Explabs,
 }
 
 impl Provider {
-    pub const ALL: [Self; 2] = [Self::Anthropic, Self::Openai];
+    pub const ALL: [Self; 7] = [
+        Self::Anthropic,
+        Self::Openai,
+        Self::Xai,
+        Self::Google,
+        Self::Orcarouter,
+        Self::Abliteration,
+        Self::Explabs,
+    ];
     pub fn code(self) -> &'static str {
         match self {
             Self::Anthropic => "anthropic",
             Self::Openai => "openai",
+            Self::Xai => "xai",
+            Self::Google => "google",
+            Self::Orcarouter => "orcarouter",
+            Self::Abliteration => "abliteration",
+            Self::Explabs => "explabs",
         }
     }
     pub fn name(self) -> &'static str {
         match self {
             Self::Anthropic => "Anthropic API",
             Self::Openai => "OpenAI API",
+            Self::Xai => "xAI API",
+            Self::Google => "Google API",
+            Self::Orcarouter => "OrcaRouter",
+            Self::Abliteration => "Abliteration.ai",
+            Self::Explabs => "Experiential Labs",
+        }
+    }
+
+    /// Whether it passes requests on to many makers' models. Its own list of
+    /// models then also gives their prices.
+    pub fn routes(self) -> bool {
+        matches!(self, Self::Orcarouter | Self::Explabs)
+    }
+
+    /// What the owner should know before sending project text there.
+    #[allow(dead_code, reason = "only the window and the command say it")]
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Orcarouter | Self::Explabs => {
+                "It passes project text on to the company that runs the chosen model. Some of them may keep it or train on it."
+            }
+            Self::Google => {
+                "With a key that has no billing, Google may use project text to improve its products."
+            }
+            Self::Abliteration => "Its models are changed so that they refuse less.",
+            Self::Anthropic | Self::Openai | Self::Xai => "",
         }
     }
 }
@@ -1398,9 +1442,10 @@ pub struct Score {
     pub cost: Option<String>,
 }
 
-/// Where a request goes. The first three are native clients signed in to the
-/// owner's subscriptions, whose credentials Formation never holds. The next two
-/// are metered API accounts. Ollama serves the owner's own models on the
+/// Where a request goes. The first four are native clients signed in to the
+/// owner's subscriptions, whose credentials Formation never holds. Grok Build
+/// offers several makers' models under one plan. The ones after it, up to
+/// Ollama, are metered API accounts. Ollama serves the owner's own models on the
 /// computer the run is on. No kind ever stands in for another.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -1408,23 +1453,74 @@ pub enum Client {
     Codex,
     Claude,
     Gemini,
+    Grok,
     AnthropicApi,
     OpenaiApi,
+    XaiApi,
+    GoogleApi,
+    Orcarouter,
+    Abliteration,
+    Explabs,
     Ollama,
     /// Not a route. Formation picks one for each request, within `Choosing`.
     Auto,
 }
 
 impl Client {
+    /// Every route, the included ones first.
+    pub const ROUTES: [Self; 12] = [
+        Self::Claude,
+        Self::Codex,
+        Self::Gemini,
+        Self::Grok,
+        Self::AnthropicApi,
+        Self::OpenaiApi,
+        Self::XaiApi,
+        Self::GoogleApi,
+        Self::Orcarouter,
+        Self::Abliteration,
+        Self::Explabs,
+        Self::Ollama,
+    ];
+
+    /// The word for it on the command line.
+    #[allow(dead_code, reason = "only the command takes it")]
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Codex => "codex",
+            Self::Claude => "claude",
+            Self::Gemini => "gemini",
+            Self::Grok => "grok",
+            Self::AnthropicApi => "anthropic-api",
+            Self::OpenaiApi => "openai-api",
+            Self::XaiApi => "xai-api",
+            Self::GoogleApi => "google-api",
+            Self::Orcarouter => "orcarouter",
+            Self::Abliteration => "abliteration",
+            Self::Explabs => "explabs",
+            Self::Ollama => "ollama",
+            Self::Auto => "auto",
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Codex => "Codex",
             Self::Claude => "Claude Code",
             Self::Gemini => "Gemini",
-            Self::AnthropicApi => Provider::Anthropic.name(),
-            Self::OpenaiApi => Provider::Openai.name(),
+            Self::Grok => "Grok Build",
             Self::Ollama => "Ollama",
             Self::Auto => "Automatic",
+            Self::AnthropicApi
+            | Self::OpenaiApi
+            | Self::XaiApi
+            | Self::GoogleApi
+            | Self::Orcarouter
+            | Self::Abliteration
+            | Self::Explabs => match self.metered() {
+                Some(provider) => provider.name(),
+                None => "",
+            },
         }
     }
 
@@ -1433,7 +1529,14 @@ impl Client {
         match self {
             Self::AnthropicApi => Some(Provider::Anthropic),
             Self::OpenaiApi => Some(Provider::Openai),
-            Self::Codex | Self::Claude | Self::Gemini | Self::Ollama | Self::Auto => None,
+            Self::XaiApi => Some(Provider::Xai),
+            Self::GoogleApi => Some(Provider::Google),
+            Self::Orcarouter => Some(Provider::Orcarouter),
+            Self::Abliteration => Some(Provider::Abliteration),
+            Self::Explabs => Some(Provider::Explabs),
+            Self::Codex | Self::Claude | Self::Gemini | Self::Grok | Self::Ollama | Self::Auto => {
+                None
+            }
         }
     }
 
@@ -1442,16 +1545,27 @@ impl Client {
         self.metered().is_none() && self != Self::Ollama
     }
 
-    /// Whose models answer, whichever way they are reached.
-    pub fn maker(self) -> u8 {
+    /// Whose models it serves when the model's own name does not say.
+    fn serves(self) -> &'static str {
         match self {
-            Self::Claude | Self::AnthropicApi => 0,
-            Self::Codex | Self::OpenaiApi => 1,
-            Self::Gemini => 2,
-            Self::Ollama => 3,
-            Self::Auto => 4,
+            Self::Claude | Self::AnthropicApi => "anthropic",
+            Self::Codex | Self::OpenaiApi => "openai",
+            Self::Gemini | Self::GoogleApi => "google",
+            Self::XaiApi => "xai",
+            Self::Abliteration => "abliteration",
+            Self::Grok | Self::Orcarouter | Self::Explabs => "",
+            Self::Ollama => "ollama",
+            Self::Auto => "auto",
         }
     }
+}
+
+/// A model's own name, without the maker a router puts before it and with one
+/// way to write a version, so `anthropic/claude-opus-5.6` is
+/// `claude-opus-5-6`.
+pub fn plain_model(model: &str) -> String {
+    let own = model.rsplit_once('/').map_or(model, |(_, own)| own);
+    own.to_ascii_lowercase().replace('.', "-")
 }
 
 /// One client and model to ask. An empty model means the client's default.
@@ -1483,16 +1597,7 @@ impl Advisor {
 
     /// The advisor a recorded name stands for, if it is one.
     pub fn parse(label: &str) -> Option<Self> {
-        [
-            Client::Codex,
-            Client::Claude,
-            Client::Gemini,
-            Client::AnthropicApi,
-            Client::OpenaiApi,
-            Client::Ollama,
-        ]
-        .into_iter()
-        .find_map(|client| {
+        Client::ROUTES.into_iter().find_map(|client| {
             let rest = label.strip_prefix(client.name())?;
             (rest.is_empty() || rest.starts_with(' ')).then(|| Self {
                 client,
@@ -1501,18 +1606,40 @@ impl Advisor {
         })
     }
 
+    /// Whose model answers, whichever way it is reached. Empty when nothing
+    /// says.
+    pub fn maker(&self) -> &'static str {
+        // The owner's own models may have any name.
+        if self.client != Client::Ollama {
+            let model = plain_model(&self.model);
+            for (start, maker) in [
+                ("claude-", "anthropic"),
+                ("gpt-", "openai"),
+                ("gemini-", "google"),
+                ("grok-", "xai"),
+            ] {
+                if model.starts_with(start) {
+                    return maker;
+                }
+            }
+        }
+        self.client.serves()
+    }
+
     /// Whether an opinion from this advisor on that author's change comes from
     /// someone else. A client's default could be any of its models, so it is
     /// never independent of a named one from the same maker. One model is one
-    /// opinion, whether a subscription or an API account reached it.
+    /// opinion, whichever plan or account reached it.
     pub fn independent(&self, author: &str) -> bool {
         // An automatic reviewer is picked among those who are.
         if self.client == Client::Auto {
             return true;
         }
         if let Some(known) = Self::parse(author)
-            && known.client.maker() == self.client.maker()
-            && (known.model.is_empty() || self.model.is_empty() || known.model == self.model)
+            && known.maker() == self.maker()
+            && (known.model.is_empty()
+                || self.model.is_empty()
+                || plain_model(&known.model) == plain_model(&self.model))
         {
             return false;
         }
@@ -1527,11 +1654,13 @@ impl Advisor {
 
     pub fn valid(&self) -> bool {
         // Ollama names a model like a path, with a tag after a colon.
-        let marks = match self.client {
-            Client::Ollama => "._-:/",
-            _ => "._-",
+        // A router puts the maker before it.
+        let (most, marks) = match self.client {
+            Client::Ollama => (48, "._-:/"),
+            _ if self.client.metered().is_some_and(Provider::routes) => (96, "._-/"),
+            _ => (48, "._-"),
         };
-        self.model.len() <= 48
+        self.model.len() <= most
             && self
                 .model
                 .chars()
@@ -1829,6 +1958,11 @@ pub struct Choosing {
     /// Requests the owner gave to one exact advisor. Nothing stands in for it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fixed: Vec<Fixed>,
+    /// Models the owner thinks best at a request. One is taken whenever an
+    /// allowed route offers it, and the usual choice is made when none does.
+    /// An included model still comes before one that costs money.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub prefer: Vec<Preferred>,
 }
 
 impl Choosing {
@@ -1843,6 +1977,26 @@ pub struct Fixed {
     /// One of `REQUESTS`.
     pub request: String,
     pub advisor: Advisor,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Preferred {
+    /// One of `REQUESTS`.
+    pub request: String,
+    /// A model's name or how it begins, such as `grok-5`. It may be one that
+    /// no route offers yet.
+    pub model: String,
+}
+
+impl Preferred {
+    /// A later part of the name must start at a mark, so `grok-5` is not
+    /// `grok-50`.
+    pub fn matches(&self, model: &str) -> bool {
+        plain_model(model)
+            .strip_prefix(&plain_model(&self.model))
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', ':']))
+    }
 }
 
 /// The requests a model can answer, by the name a run records them under.
@@ -3669,6 +3823,21 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
             && choosing.fixed[..i].iter().all(|g| g.request != f.request)
     }) {
         return Err("Fix one exact model for each kind of request, each once.");
+    }
+    let mut prefer = choosing.prefer.iter().enumerate();
+    if choosing.prefer.len() > 24
+        || !prefer.all(|(i, p)| {
+            let named = Advisor {
+                client: Client::Grok,
+                model: p.model.clone(),
+            };
+            REQUESTS.contains(&p.request.as_str())
+                && !p.model.is_empty()
+                && named.valid()
+                && !choosing.prefer[..i].contains(p)
+        })
+    {
+        return Err("Prefer a model for a kind of request by its plain name, each once.");
     }
     if !policy.race.is_empty() {
         let mut racers = policy.race.iter().enumerate();

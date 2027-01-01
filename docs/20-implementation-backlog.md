@@ -8,6 +8,8 @@
 
 **B11 and B14 · 2026-12-23.** [One-role suggestions](adr/069-role-suggestions.md) reuse saved preferences and current-project history. The [regression](43-role-advice.md) preserves the original reference behavior. Exclude manual routes from automatic selection until client identity, permission and payer checks can be established.
 
+**B15 update · 2027-01-01.** [ADR 103](adr/103-models-from-any-provider.md) adds Grok Build as an included route for development runs, and xAI, Google, OrcaRouter, Abliteration.ai and Experiential Labs as separate paid accounts. Live qualification of the five paid ones waits for the owner's word on spending. Conversations do not use them.
+
 **B14, B15 and B20 · 2026-12-23.** The [native workspace](42-develop.md) covers [searchable saved tasks](adr/066-project-tasks.md), [decision passages](adr/067-decision-handoff.md), [multiple reply passages](adr/070-reply-passages.md), editable handoffs, multiple selected subscriptions, [team templates](adr/071-team-templates.md), saved team versions, discovery by command name, unverified manual returns, [saved comparisons](adr/065-saved-role-comparisons.md), local Git review and checked patch export. Provider availability requires separate evidence. Connecting an arbitrary agent, running a test supplied by a model or writing to a checkout remains outside this slice.
 
 **B13 to B14 · 2026-12-23.** The owner ended the guided study. Continue from [the ten engineering decisions](41-engineering-review.md). Keep Phase 2 in preview with the human usefulness measure unverified. Develop supervised, editable handoffs between tools without relying on user participation in a benchmark.

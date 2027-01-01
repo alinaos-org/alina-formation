@@ -1487,6 +1487,7 @@ mod tests {
         assert!(able(&who(Client::Claude, "claude-x")).is_ok());
         assert!(able(&who(Client::Claude, "no such name")).is_err());
         assert!(able(&who(Client::Gemini, "")).is_err());
+        assert!(able(&who(Client::Grok, "")).is_err());
         assert!(able(&who(Client::Auto, "")).is_err());
     }
 }

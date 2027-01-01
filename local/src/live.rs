@@ -23,6 +23,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) mod grok;
+
 pub struct Route {
     pub(crate) origin: Origin,
     pub(crate) name: String,
@@ -547,6 +549,21 @@ fn settled(
     timeout: Duration,
     output: Output,
 ) -> (Result<String>, Receipt) {
+    quiet(stop, timeout, output, |s| match origin {
+        Origin::Codex => codex(s, prompt, model),
+        Origin::ClaudeCode => claude(s, prompt, model),
+        Origin::Gemini => gemini(s, prompt, model),
+        _ => Err("Choose a subscription reviewer".into()),
+    })
+}
+
+/// One piece of work with a client, outside any chat.
+fn quiet(
+    stop: &AtomicBool,
+    timeout: Duration,
+    output: Output,
+    work: impl FnOnce(&mut Session) -> Result<()>,
+) -> (Result<String>, Receipt) {
     let mut s = Session {
         turn: None,
         lane: 0,
@@ -559,13 +576,7 @@ fn settled(
         allowance: Default::default(),
         answer: String::new(),
     };
-    let done = match origin {
-        Origin::Codex => codex(&mut s, prompt, model),
-        Origin::ClaudeCode => claude(&mut s, prompt, model),
-        Origin::Gemini => gemini(&mut s, prompt, model),
-        _ => Err("Choose a subscription reviewer".into()),
-    }
-    .and_then(|()| s.active());
+    let done = work(&mut s).and_then(|()| s.active());
     s.receipt.allowance = s.allowance.get();
     (done.map(|()| s.answer), s.receipt)
 }

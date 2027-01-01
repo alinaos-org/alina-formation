@@ -12,6 +12,7 @@ pub enum ProfileHandle {
     Codex,
     Claude,
     Antigravity,
+    Grok,
 }
 impl ProfileHandle {
     pub fn directory(self) -> Result<PathBuf> {
@@ -20,6 +21,7 @@ impl ProfileHandle {
             Self::Codex => "codex",
             Self::Claude => "claude",
             Self::Antigravity => "antigravity",
+            Self::Grok => "grok",
         };
         let path = root.join(name);
         if !matches!(self, Self::Claude) {
@@ -76,6 +78,7 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("v30.sql"),
     include_str!("v31.sql"),
     include_str!("v32.sql"),
+    include_str!("v33.sql"),
 ];
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
 
