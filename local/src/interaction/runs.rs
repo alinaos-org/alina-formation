@@ -191,6 +191,12 @@ pub(super) fn exchangeable(run: &RunView) -> bool {
     deliverable(run) && run.racers.iter().any(|r| r.stands() && !r.kept)
 }
 
+/// The result already holds this racer's change.
+fn kept(run: &RunView, number: u8) -> bool {
+    let at = usize::from(number).checked_sub(1);
+    at.and_then(|i| run.racers.get(i)).is_some_and(|r| r.kept)
+}
+
 /// Whether this model's change can take the place of the kept one.
 fn stands(run: &RunView, number: u8) -> bool {
     let at = usize::from(number).checked_sub(1);
@@ -354,6 +360,7 @@ impl Control {
             Kind::Leave(n) if run.is_some_and(|r| leavable(r) && holds(r, n)) => {}
             Kind::Leave(_) if run.is_some_and(leavable) => return Err(Reason::Missing),
             Kind::Keep(n) if run.is_some_and(|r| exchangeable(r) && stands(r, n)) => {}
+            Kind::Keep(n) if run.is_some_and(|r| kept(r, n)) => return Err(Reason::Unchanged),
             Kind::Keep(_) if run.is_some_and(exchangeable) => return Err(Reason::Missing),
             Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_) | Kind::Keep(_)
                 if run.is_some() =>

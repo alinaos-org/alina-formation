@@ -1419,13 +1419,14 @@ def runs(home):
         )
         fx.reply(env, race["id"], race["step"], "someone", **fx.EVIDENCE)
         step = fx.ask(env, action="run", run=race["id"])["step"]
-        fx.reply(env, race["id"], step, "someone", **fx.TRIPLE)
+        # This project grants one check.
+        triple = fx.criteria([("unit", "fails")], tests=[fx.write("tests/test_triple.py", fx.TRIPLE_TEST)], protect=["tests"])
+        fx.reply(env, race["id"], step, "someone", answer="criteria", criteria=triple)
         longer = fx.CALC + "\n\ndef triple(n):\n    result = n + n\n    return result + n\n"
         for racer, text in zip(fx.ask(env, action="run", run=race["id"])["racers"], (longer, fx.GOOD), strict=True):
             one = fx.ask(env, action="run", run=racer["run"])
             did = fx.change(text, f"Added by {racer['by']}.")
             fx.reply(env, one["id"], one["step"], racer["by"], **did)
-        fx.ask(env, action="resume", run=race["id"])
         state = lambda: fx.ask(env, action="run", run=race["id"])
         assert state()["state"] == "verified" and [r["kept"] for r in state()["racers"]] == [False, True], state()
         with host(env) as h:
