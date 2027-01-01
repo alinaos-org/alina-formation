@@ -193,6 +193,8 @@ fn the_owner_steers_comments_and_goes_back(cx: &mut TestAppContext) {
     // Nothing is taken back under a working agent.
     desk.cx.simulate_keystrokes("ctrl-r");
     desk.with(|panel, _, _| assert!(panel.sure.is_none()));
+    let heard = said(ask(5, "Use the faster way", "read"));
+    more.say.send(heard).unwrap();
     drop(more);
     desk.tick();
     desk.look(talk(&items, false, "h1"));
@@ -226,7 +228,7 @@ fn the_owner_steers_comments_and_goes_back(cx: &mut TestAppContext) {
         wb::Action::TalkSay { text, seen, remarks, .. }
             if text.is_empty() && seen == "h1" && remarks.len() == 1
     ));
-    more.say.send(said(ask(5, "", "read"))).unwrap();
+    more.say.send(said(ask(6, "", "read"))).unwrap();
     drop(more);
     desk.tick();
     desk.with(|panel, _, _| assert!(panel.review.remarks.is_empty()));
