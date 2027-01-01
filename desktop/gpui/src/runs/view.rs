@@ -70,6 +70,7 @@ fn standing(run: &wb::RunView) -> (&'static str, Tone) {
         {
             ("Racing", BLUE)
         }
+        _ if run.resumes.is_some() => ("Waiting for its subscription", BLUE),
         _ => state_name(run.state),
     }
 }

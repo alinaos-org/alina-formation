@@ -8,7 +8,7 @@
 //! works in an empty folder and has one turn. An answer that took more is
 //! refused. What the question leaves in the profile is removed.
 use super::{Client, Output, Receipt, Session, Workspace, launch, quiet};
-use crate::{Result, store::ProfileHandle};
+use crate::{Result, native, store::ProfileHandle};
 use serde_json::Value;
 use std::{
     fs,
@@ -24,6 +24,8 @@ use std::{
 /// With pay-as-you-go on, one large question must still fit in the plan.
 const SPARE: f64 = 90.;
 const SIGN_IN: &str = "Grok Build is not signed in for Formation. Use formation-grok connect.";
+const FULL: &str = "Grok Build's plan is used up until it resets. Nothing was sent.";
+const NEARLY: &str = "Grok Build's plan is nearly used, and its pay-as-you-go is on. Formation stops before that could cost money. Nothing was sent.";
 const UNKNOWN: &str = "Grok Build did not say how much of its plan is left. Nothing was sent.";
 /// The agent's helpers, taken out of what the model is offered. The rule that
 /// denies every tool holds for any that this list does not name.
@@ -107,12 +109,10 @@ fn room(report: &Value) -> std::result::Result<u8, &'static str> {
         _ => return Err(UNKNOWN),
     };
     if used >= 100. {
-        return Err("Grok Build's plan is used up until it resets. Nothing was sent.");
+        return Err(FULL);
     }
     if may_bill && used >= SPARE {
-        return Err(
-            "Grok Build's plan is nearly used, and its pay-as-you-go is on. Formation stops before that could cost money. Nothing was sent.",
-        );
+        return Err(NEARLY);
     }
     Ok(used.ceil() as u8)
 }
@@ -122,7 +122,11 @@ fn plan(s: &Session, home: &Path) -> Result<()> {
     c.args(["usage", "--json"]);
     let (text, _) = whole(Client::open(&mut c, s)?, s)?;
     let report: Value = serde_json::from_str(&text).map_err(|_| UNKNOWN)?;
-    s.allowance.set(Some(room(&report)?));
+    let room = room(&report);
+    // Only a plan that fills up empties again by itself. Extra usage that was
+    // billed, and a report that cannot be read, are for the owner to look at.
+    native::rest_grok(matches!(room, Err(FULL | NEARLY)))?;
+    s.allowance.set(Some(room?));
     Ok(())
 }
 
@@ -145,17 +149,23 @@ fn names(text: &str) -> Vec<String> {
 pub(crate) fn models() -> Result<Vec<String>> {
     let stop = AtomicBool::new(false);
     let mut found = vec![];
-    quiet(&stop, Duration::from_secs(30), Output::List, |s| {
-        let home = ProfileHandle::Grok.directory()?;
-        let mut c = client(&home)?;
-        c.arg("models");
-        let (text, well) = whole(Client::open(&mut c, s)?, s)?;
-        found = names(&text);
-        if !well || found.is_empty() {
-            return Err("Grok Build gave no list of models.".into());
-        }
-        Ok(())
-    })
+    quiet(
+        &stop,
+        Duration::from_secs(30),
+        Output::List,
+        || None,
+        |s| {
+            let home = ProfileHandle::Grok.directory()?;
+            let mut c = client(&home)?;
+            c.arg("models");
+            let (text, well) = whole(Client::open(&mut c, s)?, s)?;
+            found = names(&text);
+            if !well || found.is_empty() {
+                return Err("Grok Build gave no list of models.".into());
+            }
+            Ok(())
+        },
+    )
     .0?;
     Ok(found)
 }
@@ -292,7 +302,8 @@ fn question(s: &mut Session, name: &str, prompt: &str) -> Result<()> {
 
 /// One reply for a development run from a model of the owner's Grok plan.
 pub(crate) fn consult(name: &str, prompt: &str, stop: &AtomicBool) -> (Result<String>, Receipt) {
-    quiet(stop, Duration::from_secs(600), Output::Quiet, |s| {
+    let until = || native::grok_rests().ok()?;
+    quiet(stop, Duration::from_secs(600), Output::Quiet, until, |s| {
         question(s, name, prompt)
     })
 }

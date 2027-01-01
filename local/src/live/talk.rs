@@ -444,7 +444,7 @@ fn codex(s: &mut Session, opening: &Opening, desk: &mut dyn Desk) -> Result<()> 
         json!({"clientInfo":{"name":"formation","title":"Formation","version":"0.1.0"},"capabilities":{"experimentalApi":true}}),
     )?;
     c.send(s, json!({"method":"initialized","params":{}}))?;
-    let allowance = codex_allowance(s, &mut c, reserve)?;
+    let plan = codex_allowance(s, &mut c, reserve, true)?;
     let tools: Vec<Value> = desk
         .tools()
         .into_iter()
@@ -456,7 +456,7 @@ fn codex(s: &mut Session, opening: &Opening, desk: &mut dyn Desk) -> Result<()> 
     let params = json!({"ephemeral":true,"modelProvider":"openai","cwd":work.0,"sandbox":"read-only",
         "approvalPolicy":"never","environments":[],"dynamicTools":tools,
         "developerInstructions":opening.rules});
-    let thread = codex_thread(s, &mut c, opening.model, allowance, params)?;
+    let thread = codex_thread(s, &mut c, opening.model, plan.room, params)?;
     let mut turn = String::new();
     let done = codex_work(
         s,

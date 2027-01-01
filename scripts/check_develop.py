@@ -410,7 +410,7 @@ def trial(home, server):
         is None
     )
     with sqlite3.connect(root / "chats.sqlite3") as db:
-        assert db.execute("pragma user_version").fetchone() == (33,)
+        assert db.execute("pragma user_version").fetchone() == (34,)
         assert db.execute("pragma integrity_check").fetchone() == ("ok",)
         assert not db.execute("pragma foreign_key_check").fetchall()
     snapshot = home / "saved.sqlite3"

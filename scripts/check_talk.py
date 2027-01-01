@@ -86,7 +86,7 @@ class Claude:
         names = ["mcp__formation__" + t["name"] for t in self.tools] + (["Bash"] if has("extra-tool") else [])
         emit(type="system", subtype="init", tools=names, apiKeySource="none",
              mcp_servers=[dict(name="formation", status="connected")])
-        emit(type="rate_limit_event", rate_limit_info=dict(status="rejected" if has("reject") else "allowed",
+        emit(type="rate_limit_event", rate_limit_info=dict(status="rejected" if has("reject") else "allowed_warning" if has("warn") else "allowed",
              isUsingOverage=False, rateLimitType="seven_day", utilization=0.2))
         self.message()
     def message(self):
@@ -616,6 +616,26 @@ def test(home):
     plays("claude", [["say", "Yes."]])
     view, _, _ = say(view, "And now?")
     assert "Anyone?" not in got("claude")[0], got("claude")
+
+    # ---- A full plan ends it with the time of the reset, and so does one that
+    # is nearly used. A conversation asks often, and more could then be paid for.
+    for sign in ("reject", "warn"):
+        (profile / "claude" / sign).touch()
+        plays("claude", [["tool", "write_file", {"path": "late.txt", "text": "x"}]])
+        view, _, _ = say(view, "One more.")
+        why = view["items"][-1]["said"]["why"]
+        assert "can be asked again" in why and "late.txt" not in files(view), why
+        (profile / "claude" / sign).unlink()
+        counted = starts()
+        view, _, _ = say(view, "And another.")
+        assert asks(view)[-1]["fate"] == "unsent" and starts() == counted, view["items"][-2:]
+        policy = main(op="subscriptions")["policy"]
+        main(
+            op="set_subscriptions",
+            revision=policy["revision"],
+            settings=policy["settings"],
+            clear_blocks=[False, True, False],
+        )
 
     # ---- A client that has or uses anything else is ended at once.
     (profile / "claude/extra-tool").touch()

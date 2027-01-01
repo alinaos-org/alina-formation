@@ -4,16 +4,18 @@ The client is a synthetic script. No model, account or outside network is used.
 The check covers the sign-in Formation needs, the list of models, a whole run
 with a reviewer of another maker, a model the owner prefers before and after it
 is offered, and every case in which nothing may be sent because the plan could
-go on into pay-as-you-go. It also covers an answer from another model, a tool
+go on into pay-as-you-go. A run waits for a full plan and goes on by itself. It also covers an answer from another model, a tool
 that was used, a stopped question and what a question leaves behind.
 """
 
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import check_cycle as cyc
@@ -198,6 +200,31 @@ def test(home):
     assert len(lines("asked")) == before, "A question left although the plan did not allow it."
     plan(used=95, mode="disabled")
     assert one()[0]["sent"], "Without pay-as-you-go the whole plan can be used."
+    plan()
+
+    # ---- A run waits for a full plan, and goes on by itself. Extra usage that
+    # was billed waits for the owner.
+    def until():
+        with sqlite3.connect(profile / "chats.sqlite3") as db:
+            return db.execute("SELECT grok FROM native_policy").fetchone()[0]
+
+    before = len(lines("asked"))
+    plan(used=92)
+    view, _, _ = consult(begin())
+    assert view["state"] == "waiting" and view["consults"] == 0 and view["resumes"] == until(), view
+    assert 3500 < until() - time.time() <= 3600 and len(lines("asked")) == before, until()
+    offer, _ = choices()
+    assert not offer["ready"] and "asked again after" in offer["note"], offer
+    plan()
+    with sqlite3.connect(profile / "chats.sqlite3") as db:
+        db.execute("UPDATE native_policy SET grok=1")
+    cyc.finish(start(env, action="attend"), seconds=90)
+    view = ask(env, action="run", run=view["id"])
+    assert view["state"] == "verified" and until() is None, view
+    plan(cents=1)
+    view, _, _ = consult(begin())
+    assert view["state"] == "waiting" and not view.get("resumes") and until() is None, view
+    ask(env, action="discard", run=view["id"], confirmed=True)
     plan()
 
     # ---- An answer that is not exactly what was asked for counts as sent.

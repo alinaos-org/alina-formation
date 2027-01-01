@@ -4,6 +4,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
+* **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.
 * **Edit live with an agent.** [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy of your project. Steer it while it works, comment on lines, go back to any message with its files, run your checks and put the result on a branch. In the window, with `formation chat`, and from a private voice or glasses session.
 * **Comment on lines of a finished change.** Press the lines, or use `formation revise --on`. Each comment reaches the model with the lines it is about.
 * **Takes other coding agents.** Any agent that speaks the Agent Client Protocol, such as OpenCode, Kimi Code or Gemini CLI, can write or review a change. It runs in a sandbox with a copy of the project and its own sign-in. Add one with [`formation agent`](docs/54-other-agents-and-apps.md).

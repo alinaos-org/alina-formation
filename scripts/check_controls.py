@@ -720,7 +720,7 @@ def history(home):
             "SELECT * FROM control_changes WHERE project=(SELECT project FROM selection)"
         ).fetchall()
         assert len(rows) == 32 and "Private" not in str(rows)
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 33
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 34
         assert db.execute("SELECT count(*) FROM turns").fetchone()[0] == 0
     support(env, True)
     archive = home / "archive"
@@ -750,7 +750,7 @@ def older(home, previous):
         with closing(sqlite3.connect(library(env))) as db:
             db.executescript("""
             DROP TRIGGER control_selection; DROP TRIGGER control_rename;
-            DROP TABLE api_prices; DROP TABLE api_charges; DROP TABLE api_accounts; DROP TABLE control_changes; DROP TABLE control_scope; PRAGMA user_version=30;
+            DROP TABLE api_prices; DROP TABLE api_charges; DROP TABLE api_accounts; DROP TABLE control_changes; DROP TABLE control_scope; ALTER TABLE native_limits DROP COLUMN resumes; ALTER TABLE native_policy DROP COLUMN grok; PRAGMA user_version=30;
             """)
         shutil.copy2(library(env), copy)
     with closing(sqlite3.connect(library(env))) as db:

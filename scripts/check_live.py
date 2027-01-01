@@ -134,6 +134,8 @@ if who=="codex":
     limits={"limitId":"codex","primary":{"usedPercent":12},"credits":{"hasCredits":(root/"credits").exists(),"unlimited":False}}
     if (root/"missing-credits").exists(): del limits["credits"]
     if (root/"low").exists():limits["secondary"]={"usedPercent":93}
+    if (root/"full").exists():limits["primary"]["usedPercent"]=100
+    if (root/"resets").exists():limits["primary"]["resetsAt"]=int((root/"resets").read_text())
     if (root/"malformed").exists():limits["secondary"]={"usedPercent":"unknown"}
     report={"rateLimits":limits,"ordinaryUsageAllowed":not (root/"deny").exists()}
     if (root/"conflict").exists():
@@ -156,6 +158,9 @@ if who=="codex":
     emit(id=5,result={"turn":{"id":"t"}})
     def event(method,**kw):
         emit(method=method,params=dict(threadId="th",turnId="t",**kw))
+    if (root/"exhausted").exists():
+        event("error",willRetry=False,error={"message":"PRIVATE_SENTINEL","codexErrorInfo":"usageLimitExceeded"})
+        sys.exit()
     event("item/started",item={"type":"reasoning","text":"PRIVATE_SENTINEL"})
     item=dict(type="agentMessage",phase="final_answer",id="a")
     event("item/started",item=item)
@@ -190,6 +195,7 @@ elif who=="claude":
     if (root/"paid-eligible").exists():limits["overageStatus"]="allowed"
     if (root/"paid-window").exists():limits["rateLimitType"]="overage"
     if (root/"warning").exists():limits["status"]="allowed_warning"
+    if (root/"resets").exists():limits["resetsAt"]=int((root/"resets").read_text())
     emit(type="rate_limit_event",rate_limit_info=limits)
     event("message_start",message={"model":"claude-example"})
     event("content_block_delta",delta={"type":"thinking_delta","thinking":"PRIVATE_SENTINEL"})
@@ -270,6 +276,19 @@ def setup(home, data):
         OPENAI_API_KEY="test",
         GEMINI_API_KEY="test",
     )
+
+
+def google_has_room(env):
+    """Gemini had no room and named no time. Its owner need not wait out the
+    pause: a look at the plan, which sends nothing, finds room and ends it."""
+
+    def paused():
+        return local.call(env, op="subscriptions")[0]["policy"]["blocked"]
+
+    assert paused() == [False, False, True], paused()
+    look = {"op": "check_usage", "codex": False, "claude": False, "gemini": True}
+    assert local.call(env, **look)[0]["status"]["available"]
+    assert paused() == [False] * 3
 
 
 def test_retry(env, root, server, h, denied, decision):
@@ -378,6 +397,7 @@ def test_retry(env, root, server, h, denied, decision):
         blocked = retry(h, i, False)
         assert blocked["turns"][i]["state"] == "interrupted"
         flag.unlink()
+    google_has_room(env)
     wrong = root / "antigravity/wrong"
     wrong.touch()
     assert retry(h, 3, False)["turns"][3]["state"] == "interrupted"
@@ -494,6 +514,7 @@ def exercise(home, server):
     for provider in ["codex", "claude", "antigravity"]:
         assert len((root / provider / "requests").read_text().splitlines()) == 1
         (root / provider / "deny").unlink()
+    google_has_room(env)
     key = h["id"]
     assert call(op="history", id=key)["turns"] == h["turns"]
     d = call(

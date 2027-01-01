@@ -330,7 +330,13 @@ pub fn stand(run: &RunView, queue: &Queue) -> (Stand, String) {
         _ if approvable(run).is_some() => {
             (Stand::You, "Its parts wait for you to read them.".into())
         }
-        _ if queue.carries(&run.id) => (Stand::Working, "Goes on from the queue".into()),
+        _ if queue.carries(&run.id) => {
+            let line = match run.resumes {
+                Some(at) => format!("Its subscription is full. Goes on in {}.", wb::wait(at)),
+                None => "Goes on from the queue".into(),
+            };
+            (Stand::Working, line)
+        }
         RunState::Stopped => (Stand::Stopped, "Stopped".into()),
         RunState::Working => (Stand::You, "Its worker was lost. It can go on.".into()),
         RunState::Waiting if left(run) == 0 => {
@@ -758,6 +764,20 @@ mod tests {
         assert_eq!(stand(&busy, &open).0, Stand::Working);
         assert_eq!(offers(&busy, &open), ["stop"]);
         assert!(offers(&run("verified", json!({"whole": "1".repeat(32)})), &open).is_empty());
+    }
+
+    #[test]
+    fn a_run_that_waits_for_its_subscription_asks_nothing_of_its_owner() {
+        let full = run("waiting", json!({"resumes": 4_000_000_000_i64}));
+        let mut open = queue(true);
+        let entry = json!({"id": 1, "project": 1, "name": "Calculator", "goal": "Add triple.",
+            "policy": {"consults": 12}, "advisor": {"client": "claude", "model": "claude-example"},
+            "state": "queued", "run": full.id});
+        open.items = vec![serde_json::from_value(entry).unwrap()];
+        let (place, line) = stand(&full, &open);
+        assert_eq!(place, Stand::Working);
+        assert!(line.starts_with("Its subscription is full. Goes on in "));
+        assert!(offers(&full, &open).is_empty());
     }
 
     #[test]

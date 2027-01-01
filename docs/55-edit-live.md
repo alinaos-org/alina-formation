@@ -73,6 +73,8 @@ It gets eight tools, all Formation's own: list, read and search files, edit, wri
 
 Each message starts a request on your subscription and counts toward [your limits](reference.md#set-subscription-limits). The client reads the files it asks for, so their text goes to its provider. Formation keeps the whole conversation on your computer and sends what still counts again each time the client starts.
 
+When your plan is full, the conversation ends and says when the client can be asked again. The same happens when Claude reports that the plan is nearly used and does not rule out paid use. Your message is not sent later by itself. Send another one after the reset.
+
 ## Limits
 
 * Claude Code and Codex only. API accounts, Gemini, Grok Build, [added agents](54-other-agents-and-apps.md) and local models cannot hold a conversation yet.

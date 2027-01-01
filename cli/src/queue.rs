@@ -50,6 +50,13 @@ impl Now {
     }
 }
 
+/// Whether somebody goes on with what waits in the queue.
+pub fn attended() -> bool {
+    Now::read().is_ok_and(|now| {
+        now.working() || matches!(&now.view, View::Queue { background, .. } if background.on)
+    })
+}
+
 /// How an entry stands, in a word or two.
 fn state(i: &wb::QueueItem) -> (&'static str, &'static str) {
     match (i.state, i.outcome) {

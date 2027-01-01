@@ -16,7 +16,7 @@ use super::{
 use crate::{
     Result, api,
     bench::*,
-    budget, live, meter,
+    budget, live, meter, native,
     protocol::{GEMINI_MODELS, Origin},
 };
 use rusqlite::Connection;
@@ -358,6 +358,7 @@ fn put(
         input_tokens: receipt.input,
         cached_tokens: receipt.cached,
         output_tokens: receipt.output,
+        until: receipt.until,
         unseen,
         ..Exchange::default()
     };
@@ -421,6 +422,7 @@ pub(super) fn run(
         check(&fixed.advisor)?;
     }
     race::check(&whole.policy)?;
+    cycle::awaken(db, id, emit)?;
     let mut chooser = None::<Chooser>;
     let shift = whole.policy.shift.is_some();
     let most = if shift {
@@ -532,7 +534,26 @@ pub(super) fn run(
             match picked {
                 Ok(picked) => picked,
                 Err(why) => {
-                    cycle::remark(db, &view.id, &why, emit)?;
+                    let until = choose::returning(&view);
+                    let why = match until {
+                        Some(at) => format!(
+                            "No subscription it may ask for this has room now. The first can be asked again after {}.{}",
+                            native::clock(at),
+                            if view
+                                .policy
+                                .choosing
+                                .among
+                                .iter()
+                                .any(|c| c.metered().is_some())
+                            {
+                                ""
+                            } else {
+                                " No API account was used in its place."
+                            }
+                        ),
+                        None => why,
+                    };
+                    cycle::remark(db, &view.id, &why, until, emit)?;
                     break;
                 }
             }
@@ -565,8 +586,9 @@ pub(super) fn run(
             break;
         }
         if view.id == asked && view.step == step {
-            // Nothing left this computer, so asking someone else repeats
-            // nothing. A request that did leave is never moved.
+            // Nothing left this computer, or a plan had no room for it, so
+            // asking someone else repeats nothing. Any other request that did
+            // leave is never moved.
             if let Some(chooser) = chooser.as_mut().filter(|_| auto)
                 && cycle::kept_back(db, &asked, step)?
             {

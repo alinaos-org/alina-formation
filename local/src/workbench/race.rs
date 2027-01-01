@@ -172,6 +172,8 @@ fn open(db: &mut Connection, run: &Run, at: usize, share: u32) -> Result<()> {
     memo.consults = 0;
     memo.ask = None;
     memo.step = 0;
+    // These name steps of the run that holds the race.
+    (memo.until, memo.unasked, memo.returned) = (None, None, None);
     memo.tidied = frozen.clone();
     memo.frozen = frozen;
     memo.entrant = racer.by.label();
@@ -766,6 +768,7 @@ fn leave_behind(db: &mut Connection, run: &Run, emit: &mut Emit) -> Result<()> {
                 _ if matches!(racer.memo.ask, Some(Ask::Review { .. })) => {
                     "Nobody independent could review it.".into()
                 }
+                _ if racer.until().is_some() => "Its subscription had no room.".into(),
                 _ => "It could not be asked.".into(),
             }
         };
@@ -882,6 +885,9 @@ fn doing(run: &Run, view: &RunView) -> String {
             "did not pass in {}",
             cycle::count(run.attempt as usize, "attempt", "attempts")
         ),
+        RunState::Waiting if run.until().is_some() => {
+            "waits for its subscription to have room".into()
+        }
         _ => super::stands(view),
     }
 }

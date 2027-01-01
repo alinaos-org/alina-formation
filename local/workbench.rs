@@ -466,6 +466,11 @@ pub enum Action {
     /// paused. Only a trusted host sends this. It asks the advisors the owner
     /// queued, and it outlives the window that started it.
     WorkQueue,
+    /// Go on with the runs that wait for a subscription to have room again,
+    /// and with whatever else the owner already started. Starts nothing that
+    /// merely waits in the queue. With Formation in the background this ends
+    /// at once, because the service manager does the same.
+    CarryOn,
     /// Pause the queue and ask every run it started to stop.
     StopQueue,
     /// Add work that repeats. Saving it sends nothing. Each time it is due it
@@ -2777,6 +2782,10 @@ pub struct RunView {
     /// The finished result this run was asked to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revises: Option<Revises>,
+    /// When it goes on by itself, because a subscription has room again. Set
+    /// only while it waits for that in the queue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resumes: Option<i64>,
 }
 
 /// How a refusal to bring a result up to date ends when both sides changed
@@ -3211,10 +3220,37 @@ pub struct Exchange {
     /// USD still held because a metered request's outcome is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held: Option<String>,
+    /// The subscription had no room for it, and this is when it can be asked
+    /// again. No model answered, so it counts as a request never made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<i64>,
     /// What an agent said the request cost, in its own words and unchecked.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub claimed: String,
     pub millis: u64,
+}
+
+/// How long until a time in seconds since 1970, in words. For the hosts: the
+/// worker itself writes the time of day.
+#[allow(dead_code)]
+pub fn wait(at: i64) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let plural = |n: i64, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+    match (at - now).max(0) {
+        s if s < 90 => "a minute".into(),
+        s if s < 90 * 60 => plural((s + 59) / 60, "minute"),
+        s if s < 48 * 3600 => plural((s + 1800) / 3600, "hour"),
+        s => plural((s + 43_200) / 86_400, "day"),
+    }
+}
+
+impl Exchange {
+    /// It left, and the plan had room for it. A model may have worked on it.
+    pub fn reached(&self) -> bool {
+        self.sent && self.until.is_none()
+    }
 }
 
 /// Ceilings for one check and everything it starts.

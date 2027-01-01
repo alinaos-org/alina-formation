@@ -15,6 +15,8 @@ pub(super) struct Queue {
     /// The headless worker's own sentence about the queue.
     say: String,
     read: Option<Instant>,
+    /// This window already started a worker for what waits by itself.
+    pub(super) carried: bool,
 }
 
 impl Queue {
@@ -305,6 +307,18 @@ impl Panel {
 
     fn start_queue(&mut self) {
         self.launch(wb::Action::WorkQueue);
+    }
+
+    /// Keep a worker for a run that waits for its subscription. It ends at
+    /// once when somebody works through the queue, or the service manager does.
+    pub(super) fn carry_on(&mut self) {
+        if self.lines.carried || self.lines.working || self.launched.is_some() {
+            return;
+        }
+        self.lines.carried = true;
+        if let Ok(job) = request(wb::Action::CarryOn, Then::Hush) {
+            self.launched = Some(job);
+        }
     }
 
     fn launch(&mut self, action: wb::Action) {

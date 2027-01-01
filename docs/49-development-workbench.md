@@ -402,7 +402,7 @@ A waiting run shows one request. `consult` sends that request to Codex, Claude C
 | What leaves the computer | The request and the project text it carries: file names, the excerpts you or a model chose, check output, or the patch. Nothing else |
 | Your limits come first | Each request passes the same subscription settings, daily limits and included-usage check as a blind review. A paused or limited client is not asked |
 | A cap for each run | The run's `consults` policy sets how many requests it may send in total. The default is 12 and 0 keeps models out |
-| Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one. Only when the queue tries again by itself is a request that never left given back |
+| Counted before sending | Each request is counted and journaled first. A provider's refusal, a stop or a failure still uses one. Given back are only a request that [the plan had no room for](#when-a-subscription-runs-out), and one that never left when the queue tries again by itself |
 | One answer or nothing | The reply must be one JSON answer. Text around it, a second answer or an unknown field refuses the whole reply |
 | Never repeated | A request that did not move the run is not sent again. `rounds` only continues after progress |
 | Says why the last reply was lost | When a reply was cut off at the output limit, or was not one JSON answer, the next request for the same thing says so |
@@ -415,6 +415,24 @@ A waiting run shows one request. `consult` sends that request to Codex, Claude C
 A recorded run never reaches a client. Neither does `resume`, including a resume confirmed from a voice or glasses session.
 
 To try it, sign the client in with its own profile first, for Claude Code with `formation-claude connect`. Check the client's usage page and your limits under Subscriptions. Then begin a run with a small `consults` cap on a project whose text you are willing to send.
+
+### When a subscription runs out
+
+A plan has windows of some hours and of a week. When one is used up, the run waits and goes on by itself after the reset. You do nothing.
+
+* The window and `formation status` say when it goes on. `formation limits` shows each client's pause.
+* The request that the plan refused is given back to the run.
+* With `auto`, another subscription that the run may use takes over at once. The run waits only when none is left.
+* In a [race](#race-several-models), the models with room go on. A change that stands does not wait for a model without room. The race waits only when none stands and nobody can go on.
+* If a client does not say when its window resets, Formation asks again after an hour.
+* Grok Build's plan is read again every hour, which is free. With pay-as-you-go on, it waits from 90 percent of the plan. Once extra usage was billed, it waits for you.
+* Your own daily limit works the same way. It ends at midnight UTC.
+
+The run stands in the [queue](#queue-runs-across-projects) meanwhile. If [going on by itself](#go-on-after-a-restart-and-repeat) is on, the timer continues it, also after a restart. If not, one worker stays for it, and after a restart the window starts another when you open the run. A run that you allowed only some of its requests waits for you instead.
+
+To ask sooner, resume the run, or clear the pause under **Subscriptions** or with `formation limits --unpause claude`. For Codex and Gemini, a usage check that finds room does the same. To end the wait, stop the run.
+
+**Waiting never costs money.** Formation does not use an API account in place of a full plan, unless you named that account for the run. If a client reports overage, credits or something Formation cannot read, it stays paused until you have looked at billing. [ADR 107](adr/107-waiting-for-a-subscription.md) has the rules.
 
 ### The first live run
 
@@ -1038,6 +1056,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_choose.py`](../scripts/check_choose.py) | An automatic choice with synthetic clients and a synthetic provider: lists of models, one choice and reason for each request, fixed models, a refusing client, no bill unless a paid route is named, a poor reply, a lost worker, a shift and the queue |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_tidy.py`](../scripts/check_tidy.py) | A real Rust library and recorded replies: tests and a change that only their formatting would have failed, code that does not parse, and tests in the file that has to change |
+| [`check_resume.py`](../scripts/check_resume.py) | Going on after a usage limit: known and unknown resets, signs of paid use, a lost worker, a stop, and a full Codex plan |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_week.py`](../scripts/check_week.py) | A simulated week with a clock it moves: eight nights, a worker ended after its durable writes, a full disk, sleep, a wrong clock, a lost network, an upgrade during a run, damaged files and the health report |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
