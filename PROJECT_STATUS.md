@@ -12,11 +12,30 @@ Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code o
 
 * **A run waits for its subscription and goes on by itself** after the reset, from the queue or started directly. [How it works](docs/49-development-workbench.md#when-a-subscription-runs-out), [ADR 107](docs/adr/107-waiting-for-a-subscription.md)
 * **Signs of paid use still pause a client until its owner clears it.** No API account stands in for a full plan.
-* The library moves to schema 33.
+* The library moves to schema 34.
 
 Checks are still running. Their results will stand here before this is merged.
 
 **Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
+## Models from any provider · 2027-01-01
+
+Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Grok Build is a fourth included route.** One Grok plan reaches models of xAI, Anthropic, OpenAI, Google and others. It has its own sign-in, made with `formation-grok connect`, and is not asked once the plan could start to bill. [How to use it](docs/49-development-workbench.md), [ADR 103](docs/adr/103-models-from-any-provider.md)
+* **Five paid providers are added** beside Anthropic and OpenAI: xAI, Google, OrcaRouter, Abliteration.ai and Experiential Labs. Each is off until the owner gives a key file and a monthly ceiling.
+* **Included routes come first.** A paid one is asked only when the owner named it for the run, and only after the included ones.
+* **The owner can prefer a model for a kind of request,** such as `grok-5` for finding work. It is used from the day an allowed route offers it.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the phone's program, with `main` merged in | Passed, clean |
+| GitHub's checks of the desktop, with Clippy and all its tests | Passed |
+| 38 checks of the package built from `a401c2e`, with the new `check_grok.py` and `check_providers.py`, the whole runner group and its windows | Passed. Three check scripts were corrected on the way: `providers` misread an empty list, and `start_ui` and `runs_ui` expected the shorter list of models. `cycle`, `runner`, `cli` and `controls_runs` failed beside other checks, because they count every check on the computer, and passed alone |
+| The other check groups | Not run for this work |
+
+Live use: four short questions to the real Grok Build client on the owner's plan, outside Formation. The plan reported no extra cost. API spending: none.
+
+**Not done.** No request has gone to any of the five new paid providers, because the owner has not allowed spending there. The Grok route has not been used live inside Formation, because it needs the owner's own sign-in. Grok 5 was not offered to this plan or on the public API on 2026-12-31. Next: after the owner's sign-in, one real run with a Grok model, and then a small paid trial of each provider that the owner allows.
 
 ## Race several models on one goal · 2027-01-01
 
@@ -92,6 +111,7 @@ Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code o
 | API spending | None |
 
 **Not done.** `try_own_model.py` now protects the old test and keeps the patch, but that version has not run: the host had too little memory and then no disk space. No run had a second larger model as reviewer, and none used a graphics card.
+
 
 ## Use Formation from a phone · 2027-01-01
 

@@ -13,6 +13,7 @@ A subscription client has windows of some hours and of a week. When Claude Code 
   * Claude Code: it refused the request over a 5-hour or weekly window, with nothing about overage.
   * Codex: a window is used up, or its reserve is reached. Credits are known to be absent and no spending limit was reached.
   * Gemini: a window has no more than the reserve left.
+  * Grok Build: its report, read before every question, says the plan is used up, or nearly used while pay-as-you-go is on ([ADR 103](103-models-from-any-provider.md)). Nothing was sent. Formation reads the report again after an hour, which is free. Extra usage that was billed still waits for the owner.
   * Overage in use or allowed, credits, a workspace limit and a report that Formation cannot read still wait for the owner.
 * **The time is the provider's own,** plus one minute for the difference between two clocks. Without one, the client is asked again after an hour. A time more than eight days away is not believed.
 * **A nearly used Claude plan keeps the answer that is arriving.** Formation then leaves it alone until the reset, unless Claude Code also says that overage is refused. In that case it goes on until the plan itself refuses.
@@ -34,7 +35,7 @@ With `auto`, another subscription that the run may use takes over at once. The r
 
 ## Consequences
 
-The library moves to schema 33 with one more column. An older Formation refuses it, as with every schema change. A run started directly can now appear in the queue. Stopping the run, or removing its entry, ends the wait.
+The library moves to schema 34 with two more columns. An older Formation refuses it, as with every schema change. A run started directly can now appear in the queue. Stopping the run, or removing its entry, ends the wait.
 
 The reading of Claude Code and Codex comes from what the installed clients document in their own types. No real limit was reached for this work, so the first real one is still a test. The reset time in Gemini's report was not seen in real output. If it is missing or written in another way, Formation asks again after an hour.
 

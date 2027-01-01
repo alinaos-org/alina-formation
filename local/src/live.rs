@@ -21,6 +21,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) mod grok;
+
 pub struct Route {
     pub(crate) origin: Origin,
     pub(crate) name: String,
@@ -552,6 +554,24 @@ fn settled(
     timeout: Duration,
     output: Output,
 ) -> (Result<String>, Receipt) {
+    let until = || crate::native::returns(origin);
+    quiet(stop, timeout, output, until, |s| match origin {
+        Origin::Codex => codex(s, prompt, model),
+        Origin::ClaudeCode => claude(s, prompt, model),
+        Origin::Gemini => gemini(s, prompt, model),
+        _ => Err("Choose a subscription reviewer".into()),
+    })
+}
+
+/// One piece of work with a client, outside any chat. `until` says when it may
+/// be asked again, if its plan had no room for this.
+fn quiet(
+    stop: &AtomicBool,
+    timeout: Duration,
+    output: Output,
+    until: impl FnOnce() -> Option<i64>,
+    work: impl FnOnce(&mut Session) -> Result<()>,
+) -> (Result<String>, Receipt) {
     let mut s = Session {
         turn: None,
         lane: 0,
@@ -564,16 +584,10 @@ fn settled(
         allowance: Default::default(),
         answer: String::new(),
     };
-    let done = match origin {
-        Origin::Codex => codex(&mut s, prompt, model),
-        Origin::ClaudeCode => claude(&mut s, prompt, model),
-        Origin::Gemini => gemini(&mut s, prompt, model),
-        _ => Err("Choose a subscription reviewer".into()),
-    }
-    .and_then(|()| s.active());
+    let done = work(&mut s).and_then(|()| s.active());
     s.receipt.allowance = s.allowance.get();
     if done.is_err() && !stop.load(Ordering::Acquire) && (s.receipt.refused || !s.receipt.sent) {
-        s.receipt.until = crate::native::returns(origin);
+        s.receipt.until = until();
     }
     (done.map(|()| s.answer), s.receipt)
 }

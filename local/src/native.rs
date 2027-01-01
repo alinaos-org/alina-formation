@@ -283,6 +283,28 @@ pub(crate) fn lift(origin: Origin) -> Result<()> {
     Ok(())
 }
 
+/// Grok Build says itself, before every question, whether its plan has room.
+/// When it has none, nothing was sent, and the report is read again later.
+/// Reading it is free. `false` notes that there is room.
+pub(crate) fn rest_grok(full: bool) -> Result<()> {
+    connection()?.execute(
+        "UPDATE native_policy SET grok=?",
+        [full.then(|| now() + UNKNOWN)],
+    )?;
+    Ok(())
+}
+
+/// Until when Grok Build is left alone.
+pub(crate) fn grok_rests() -> Result<Option<i64>> {
+    grok(&connection()?)
+}
+
+fn grok(db: &Connection) -> Result<Option<i64>> {
+    let until: Option<i64> = db.query_row("SELECT grok FROM native_policy", [], |r| r.get(0))?;
+    let now = now();
+    Ok(until.filter(|at| !over(*at, now)))
+}
+
 /// When each client that cannot be asked now may be asked again without its
 /// owner: once its plan resets, or once the owner's own daily limit does.
 fn waits(policy: &SubscriptionPolicy, now: i64) -> [Option<i64>; 3] {
@@ -309,7 +331,10 @@ pub(crate) fn returns(origin: Origin) -> Option<i64> {
 /// Whether a wait until then still holds. Its owner may have ended it, or
 /// raised the limit. Another computer's own limits are not known here.
 pub(crate) fn closed(until: i64, elsewhere: bool) -> bool {
-    !over(until, now()) && (elsewhere || returning().map_or(true, |all| all.contains(&Some(until))))
+    let holds = || -> Result<bool> {
+        Ok(returning()?.contains(&Some(until)) || grok_rests()? == Some(until))
+    };
+    !over(until, now()) && (elsewhere || holds().unwrap_or(true))
 }
 
 pub fn stage(db: &Connection, thread: i64, intent: &Intent) -> Result<()> {
@@ -441,7 +466,7 @@ mod pause_tests {
         for sql in [
             include_str!("v14.sql"),
             include_str!("v17.sql"),
-            include_str!("v33.sql"),
+            include_str!("v34.sql"),
         ] {
             db.execute_batch(sql).unwrap();
         }
@@ -487,6 +512,18 @@ mod pause_tests {
     }
 
     #[test]
+    fn groks_plan_is_looked_at_again_later() {
+        let db = setup();
+        assert_eq!(grok(&db).unwrap(), None);
+        let later = now() + 1000;
+        db.execute("UPDATE native_policy SET grok=?", [later])
+            .unwrap();
+        assert_eq!(grok(&db).unwrap(), Some(later));
+        db.execute("UPDATE native_policy SET grok=1", []).unwrap();
+        assert_eq!(grok(&db).unwrap(), None);
+    }
+
+    #[test]
     fn a_pause_from_before_this_version_still_waits_for_its_owner() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch("CREATE TABLE live_routes(turn INTEGER PRIMARY KEY)")
@@ -494,7 +531,7 @@ mod pause_tests {
         db.execute_batch(include_str!("v14.sql")).unwrap();
         db.execute("UPDATE native_limits SET blocked=1", [])
             .unwrap();
-        db.execute_batch(include_str!("v33.sql")).unwrap();
+        db.execute_batch(include_str!("v34.sql")).unwrap();
         assert_eq!(read(&db).unwrap().blocked, [true; 3]);
         assert_eq!(read(&db).unwrap().resumes, [None; 3]);
     }

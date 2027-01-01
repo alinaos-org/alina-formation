@@ -4,8 +4,8 @@
 //! and is never logged, stored or put in an error.
 use crate::{
     Result,
-    bench::Provider,
-    meter::{self, End, Tokens},
+    bench::{Provider, View, plain_model},
+    meter::{self, End, Listed, Tokens},
 };
 use serde_json::{Value, json};
 use std::{
@@ -23,6 +23,8 @@ const QUIET: Duration = Duration::from_secs(120);
 const MAX_LINE: u64 = 4 * 1024 * 1024;
 const MAX_TEXT: usize = 1024 * 1024;
 const LOST: &str = "The connection ended before the answer did. The full amount stays held, because its cost is not known.";
+/// A chat stream's last line, which is not JSON.
+const ENDED: Value = Value::Bool(true);
 const STOPPED: &str = "The request was stopped.";
 
 /// What the provider reported, whether or not the answer was usable.
@@ -72,7 +74,62 @@ fn body(provider: Provider, model: &str, prompt: &str) -> Value {
             "store": false,
             "stream": true,
         }),
+        Provider::Xai => json!({
+            "model": model,
+            "max_output_tokens": meter::MAX_OUTPUT,
+            "input": prompt,
+            "store": false,
+            "stream": true,
+        }),
+        // The chat request that the others all take.
+        Provider::Google | Provider::Orcarouter | Provider::Abliteration | Provider::Explabs => {
+            json!({
+                "model": model,
+                "max_tokens": meter::MAX_OUTPUT,
+                "messages": [{"role": "user", "content": prompt}],
+                "stream": true,
+                "stream_options": {"include_usage": true},
+            })
+        }
     }
+}
+
+/// How a provider's answer arrives.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Messages,
+    Responses,
+    Chat,
+}
+
+fn form(provider: Provider) -> Form {
+    match provider {
+        Provider::Anthropic => Form::Messages,
+        Provider::Openai | Provider::Xai => Form::Responses,
+        Provider::Google | Provider::Orcarouter | Provider::Abliteration | Provider::Explabs => {
+            Form::Chat
+        }
+    }
+}
+
+/// Where a provider keeps its requests, and its list of models.
+fn paths(provider: Provider) -> (&'static str, &'static str) {
+    match (provider, form(provider)) {
+        (Provider::Google, _) => ("/v1beta/openai/chat/completions", "/v1beta/openai/models"),
+        (Provider::Anthropic, _) => ("/v1/messages", "/v1/models?limit=1000"),
+        (_, Form::Chat) => ("/v1/chat/completions", "/v1/models"),
+        _ => ("/v1/responses", "/v1/models"),
+    }
+}
+
+/// Dollars as a number or as text, in whole units of which `units` make one.
+/// Rounded up, apart from what a fraction loses in a computer's numbers.
+fn dollars(v: &Value, units: f64) -> Option<u64> {
+    let n = v
+        .as_f64()
+        .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))?;
+    let n = (n * units - 1e-3).ceil().max(0.);
+    (n.is_finite() && n < 1e12).then_some(n as u64)
 }
 
 /// Where requests go and how long one may take. A check may point at its own
@@ -83,6 +140,11 @@ fn origin(provider: Provider, key: &str) -> Result<(String, Duration)> {
         let origin = match provider {
             Provider::Anthropic => "https://api.anthropic.com",
             Provider::Openai => "https://api.openai.com",
+            Provider::Xai => "https://api.grok.com",
+            Provider::Google => "https://generativelanguage.googleapis.com",
+            Provider::Orcarouter => "https://api.orcarouter.ai",
+            Provider::Abliteration => "https://api.abliteration.ai",
+            Provider::Explabs => "https://api.experientiallabs.ai",
         };
         return Ok((origin.into(), TIMEOUT));
     };
@@ -108,6 +170,8 @@ struct Reader {
     text: String,
     served: String,
     tokens: Tokens,
+    /// What the provider says it charged, in micro-dollars.
+    charged: Option<i64>,
     counted: bool,
     finished: Option<std::result::Result<(), &'static str>>,
 }
@@ -127,9 +191,13 @@ impl Reader {
 
     /// Take one event. None means it is not one this reader can trust.
     fn take(&mut self, provider: Provider, v: &Value) -> Option<()> {
+        let form = form(provider);
+        if form == Form::Chat {
+            return self.chat(provider, v);
+        }
         let kind = v["type"].as_str()?;
-        match (provider, kind) {
-            (Provider::Anthropic, "message_start") => {
+        match (form, kind) {
+            (Form::Messages, "message_start") => {
                 let m = &v["message"];
                 self.served = m["model"].as_str()?.into();
                 let u = &m["usage"];
@@ -139,10 +207,10 @@ impl Reader {
                     .checked_add(self.tokens.cached)?
                     .checked_add(self.tokens.written)?;
             }
-            (Provider::Anthropic, "content_block_delta") if v["delta"]["type"] == "text_delta" => {
+            (Form::Messages, "content_block_delta") if v["delta"]["type"] == "text_delta" => {
                 self.push(&v["delta"]["text"])?;
             }
-            (Provider::Anthropic, "message_delta") => {
+            (Form::Messages, "message_delta") => {
                 // Cumulative, so the last one is the total.
                 self.tokens.output = Self::count(&v["usage"]["output_tokens"])?;
                 self.finished = Some(match v["delta"]["stop_reason"].as_str() {
@@ -151,14 +219,11 @@ impl Reader {
                     _ => Err(DECLINED),
                 });
             }
-            (Provider::Anthropic, "message_stop") => {
+            (Form::Messages, "message_stop") => {
                 self.counted = !self.served.is_empty() && self.finished.is_some();
             }
-            (Provider::Openai, "response.output_text.delta") => self.push(&v["delta"])?,
-            (
-                Provider::Openai,
-                "response.completed" | "response.incomplete" | "response.failed",
-            ) => {
+            (Form::Responses, "response.output_text.delta") => self.push(&v["delta"])?,
+            (Form::Responses, "response.completed" | "response.incomplete" | "response.failed") => {
                 let r = &v["response"];
                 self.finished = Some(match kind {
                     "response.completed" => Ok(()),
@@ -175,18 +240,69 @@ impl Reader {
                     Self::count(&u["input_tokens"]),
                     Self::count(&u["output_tokens"]),
                 ) {
-                    let details = &u["input_tokens_details"];
-                    self.tokens = Tokens {
-                        input,
-                        cached: Self::count(&details["cached_tokens"]).unwrap_or(0),
-                        written: Self::count(&details["cache_write_tokens"]).unwrap_or(0),
-                        output,
-                    };
+                    self.total(input, output, u, &u["input_tokens_details"]);
+                    // A ten-thousandth of a micro-dollar.
+                    self.charged = (provider == Provider::Xai)
+                        .then(|| Self::count(&u["cost_in_usd_ticks"]))
+                        .flatten()
+                        .and_then(|ticks| i64::try_from(ticks.div_ceil(10_000)).ok());
                     self.counted = true;
                 }
             }
             (_, "error") => return None,
             _ => {}
+        }
+        Some(())
+    }
+
+    /// Some providers leave thinking out of the output and only in the total.
+    fn total(&mut self, input: u64, output: u64, usage: &Value, details: &Value) {
+        let rest = Self::count(&usage["total_tokens"]).map_or(0, |all| all.saturating_sub(input));
+        self.tokens = Tokens {
+            input,
+            cached: Self::count(&details["cached_tokens"]).unwrap_or(0),
+            written: Self::count(&details["cache_write_tokens"]).unwrap_or(0),
+            output: output.max(rest),
+        };
+    }
+
+    /// One piece of a chat answer. Usage may come with every piece and is
+    /// cumulative, so only the end of the stream makes the last one count.
+    fn chat(&mut self, provider: Provider, v: &Value) -> Option<()> {
+        if *v == ENDED {
+            // An end without a reason or a count is not one to trust.
+            self.counted = self.finished.is_some() && self.tokens != Tokens::default();
+            return self.counted.then_some(());
+        }
+        if !v["error"].is_null() {
+            return None;
+        }
+        if let Some(model) = v["model"].as_str().filter(|m| !m.is_empty()) {
+            self.served = model.into();
+        }
+        for choice in v["choices"].as_array().into_iter().flatten() {
+            if !choice["delta"]["content"].is_null() {
+                self.push(&choice["delta"]["content"])?;
+            }
+            match choice["finish_reason"].as_str() {
+                None | Some("") => {}
+                Some("stop") => self.finished = Some(Ok(())),
+                Some("length") => self.finished = Some(Err(CAPPED)),
+                Some(_) => self.finished = Some(Err(DECLINED)),
+            }
+        }
+        let u = &v["usage"];
+        if let (Some(input), Some(output)) = (
+            Self::count(&u["prompt_tokens"]),
+            Self::count(&u["completion_tokens"]),
+        ) {
+            self.total(input, output, u, &u["prompt_tokens_details"]);
+            let said = match provider {
+                Provider::Orcarouter => &u["cost_usd"],
+                Provider::Explabs => &u["cost"],
+                _ => &Value::Null,
+            };
+            self.charged = dollars(said, 1e6).and_then(|c| i64::try_from(c).ok());
         }
         Some(())
     }
@@ -222,6 +338,8 @@ fn refusal(provider: Provider, status: u16, body: &Value) -> Failure {
             "It reported no credit or quota left. The account is paused and nothing else was tried.",
             Some("It reported no credit or quota left."),
         ),
+        // A router also answers so for one model or one text.
+        403 if provider.routes() => ("It does not allow this request.", None),
         401 | 403 => (
             "It refused the key. The account is paused.",
             Some("It refused the key."),
@@ -260,20 +378,58 @@ fn signed(provider: Provider, key: &str) -> Vec<(&'static str, String)> {
             ("x-api-key", key.into()),
             ("anthropic-version", "2023-06-01".into()),
         ],
-        Provider::Openai => vec![("authorization", format!("Bearer {key}"))],
+        Provider::Orcarouter => vec![
+            ("authorization", format!("Bearer {key}")),
+            ("x-orcarouter-include-cost", "true".into()),
+        ],
+        _ => vec![("authorization", format!("Bearer {key}"))],
     }
 }
 
+/// A router's price for one of its models, when it can bound a request.
+fn listed(m: &Value) -> Option<Listed> {
+    let p = &m["pricing"];
+    // Each router has its own names and units. A million tokens, one token,
+    // and a billionth of a dollar for a million tokens.
+    let at = |million: &str, token: &str, nano: &str| {
+        dollars(&p[million], 1e6)
+            .or_else(|| dollars(&p[token], 1e12))
+            .or_else(|| dollars(&p[nano], 1e-3))
+    };
+    let listed = Listed {
+        model: m["id"].as_str()?.into(),
+        input: at(
+            "prompt_per_million",
+            "prompt",
+            "input_nano_usd_per_million_tokens",
+        )?,
+        write: at(
+            "cache_write_per_million",
+            "input_cache_write",
+            "cache_write_input_nano_usd_per_million_tokens",
+        ),
+        cached: at(
+            "cache_read_per_million",
+            "input_cache_read",
+            "cached_input_nano_usd_per_million_tokens",
+        ),
+        output: at(
+            "completion_per_million",
+            "completion",
+            "output_nano_usd_per_million_tokens",
+        )?,
+    };
+    (listed.input > 0 && listed.output > 0).then_some(listed)
+}
+
 /// The models an account's key may use, as the provider lists them. It
-/// carries no text and asks no model, so nothing is held for it.
+/// carries no text and asks no model, so nothing is held for it. A router's
+/// prices come with it and are kept.
 pub fn models(provider: Provider, key_file: &str) -> Result<Vec<String>> {
     const FAILED: &str = "The provider's list of models could not be read.";
     let key = meter::key(key_file)?;
     let (origin, limit) = origin(provider, &key)?;
-    let url = match provider {
-        Provider::Anthropic => format!("{origin}/v1/models?limit=1000"),
-        Provider::Openai => format!("{origin}/v1/models"),
-    };
+    let url = format!("{origin}{}", paths(provider).1);
     let mut request = agent(&url, limit.min(Duration::from_secs(15))).get(url);
     for (name, value) in signed(provider, &key) {
         request = request.header(name, value);
@@ -287,12 +443,23 @@ pub fn models(provider: Provider, key_file: &str) -> Result<Vec<String>> {
     }
     let body = response.into_body().into_reader().take(MAX_LINE);
     let list: Value = serde_json::from_reader(body).map_err(|_| FAILED)?;
-    Ok(list["data"]
-        .as_array()
-        .ok_or(FAILED)?
+    let all = list["data"].as_array().ok_or(FAILED)?;
+    if provider.routes() {
+        let priced: Vec<Listed> = all
+            .iter()
+            .filter_map(listed)
+            .filter(|l| meter::known(provider, &l.model).is_ok())
+            .collect();
+        if priced.is_empty() {
+            return Err("The provider listed no model with a price.".into());
+        }
+        meter::learn(provider, &priced)?;
+        return Ok(priced.into_iter().map(|l| l.model).collect());
+    }
+    Ok(all
         .iter()
         .filter_map(|m| m["id"].as_str())
-        .map(str::to_owned)
+        .map(|id| id.strip_prefix("models/").unwrap_or(id).to_owned())
         .collect())
 }
 
@@ -340,7 +507,12 @@ fn send(
             let Some(data) = line.strip_prefix(b"data:") else {
                 continue;
             };
-            let Ok(event) = serde_json::from_slice(data) else {
+            let event = if data.trim_ascii() == b"[DONE]" {
+                Ok(ENDED)
+            } else {
+                serde_json::from_slice(data)
+            };
+            let Ok(event) = event else {
                 break;
             };
             // Nobody is listening after a stop. Hanging up ends the stream.
@@ -383,7 +555,7 @@ fn listen(
         }
     }
     let end = if reader.counted {
-        End::Used(reader.tokens)
+        End::Used(reader.tokens, reader.charged)
     } else {
         End::Unknown
     };
@@ -395,9 +567,8 @@ fn listen(
         })
     };
     // A dated snapshot of the same model is that model.
-    let same = reader
-        .served
-        .strip_prefix(model)
+    let same = plain_model(&reader.served)
+        .strip_prefix(&plain_model(model))
         .is_some_and(|rest| rest.is_empty() || rest.starts_with("-20"));
     if !same && !reader.served.is_empty() {
         return fail(
@@ -426,6 +597,26 @@ pub fn ask(
     (text, bill)
 }
 
+/// The price a request is held at. A router's is read again when it is not
+/// from today or yesterday.
+fn priced(provider: Provider, model: &str) -> Result<meter::Price> {
+    let kept = meter::price(provider, model);
+    if !provider.routes() || kept.as_ref().is_ok_and(meter::recent) {
+        return kept;
+    }
+    meter::known(provider, model)?;
+    let View::Accounts { accounts, .. } = meter::accounts()? else {
+        return kept;
+    };
+    if let Some(a) = accounts
+        .iter()
+        .find(|a| a.provider == provider && a.enabled)
+    {
+        models(provider, &a.key_file)?;
+    }
+    meter::price(provider, model)
+}
+
 fn attempt(
     provider: Provider,
     model: &str,
@@ -434,38 +625,35 @@ fn attempt(
     stop: &AtomicBool,
     bill: &mut Bill,
 ) -> Result<String> {
-    let price = meter::price(provider, model)?;
+    let price = priced(provider, model)?;
     let body = serde_json::to_vec(&body(provider, model, prompt))?;
     if stop.load(Ordering::Acquire) {
         return Err(STOPPED.into());
     }
-    let hold = meter::hold(project, price, body.len())?;
+    let hold = meter::hold(project, &price, body.len())?;
     // Everything from here on closes the hold.
     let ready = meter::key(&hold.key_file).and_then(|key| Ok((origin(provider, &key)?, key)));
     let ((origin, limit), key) = match ready {
         Ok(ready) => ready,
         Err(e) => {
-            meter::close(&hold, price, End::Unbilled, None)?;
+            meter::close(&hold, &price, End::Unbilled, None)?;
             return Err(e);
         }
     };
-    let path = match provider {
-        Provider::Anthropic => "/v1/messages",
-        Provider::Openai => "/v1/responses",
-    };
+    let path = paths(provider).0;
     bill.sent = true;
     let heard = send(format!("{origin}{path}"), provider, key, body, limit);
     let mut reader = Reader::default();
     let done = listen(provider, model, &heard, limit, stop, &mut reader);
     drop(heard);
     let (end, block) = match &done {
-        Ok(()) => (End::Used(reader.tokens), None),
+        Ok(()) => (End::Used(reader.tokens, reader.charged), None),
         Err(f) => (f.end, f.block),
     };
     bill.served = reader.served;
     bill.tokens = reader.counted.then_some(reader.tokens);
     bill.held = Some(hold.maximum);
-    let settled = meter::close(&hold, price, end, block)?;
+    let settled = meter::close(&hold, &price, end, block)?;
     bill.cost = settled;
     if settled.is_some() {
         bill.held = None;
@@ -525,6 +713,78 @@ mod tests {
         assert!(ok && cut.counted && cut.finished == Some(Err(CAPPED)));
         assert!(!read(Provider::Anthropic, &[json!({"type":"error"})]).1);
         assert!(!read(Provider::Openai, &[json!({"no":"type"})]).1);
+    }
+
+    #[test]
+    fn a_chat_stream_counts_once_it_has_ended() {
+        let piece = |text: &str, done: Value, usage: Value| json!({"model":"grok-4.7","choices":[{"delta":{"content":text},"finish_reason":done}],"usage":usage});
+        let usage = json!({"prompt_tokens":15,"completion_tokens":4,"total_tokens":24,"prompt_tokens_details":{"cached_tokens":3},"cost_usd":0.0000121,"cost":"0.5"});
+        // Google sends usage with every piece. Only the last one is whole.
+        let events = [
+            piece(
+                "y",
+                Value::Null,
+                json!({"prompt_tokens":15,"completion_tokens":1}),
+            ),
+            piece("es", json!("stop"), Value::Null),
+            json!({"model":"grok-4.7","choices":[],"usage":usage}),
+        ];
+        let (early, ok) = read(Provider::Google, &events);
+        assert!(ok && !early.done());
+        let whole = [&events[..], &[ENDED]].concat();
+        let (r, ok) = read(Provider::Orcarouter, &whole);
+        assert!(ok && r.done() && r.text == "yes" && r.finished == Some(Ok(())));
+        // Thinking that is only in the total is paid for as output.
+        assert_eq!(
+            (r.tokens.input, r.tokens.cached, r.tokens.output),
+            (15, 3, 9)
+        );
+        assert_eq!(r.charged, Some(13));
+        assert_eq!(read(Provider::Explabs, &whole).0.charged, Some(500_000));
+        assert_eq!(read(Provider::Google, &whole).0.charged, None);
+        // An end that says nothing about use is not trusted.
+        assert!(
+            !read(
+                Provider::Google,
+                &[piece("y", json!("stop"), Value::Null), ENDED]
+            )
+            .1
+        );
+        assert!(!read(Provider::Google, &[json!({"error":{"code":500}})]).1);
+        let (x, ok) = read(
+            Provider::Xai,
+            &[
+                json!({"type":"response.completed","response":{"model":"grok-4.7","usage":{"input_tokens":15,"output_tokens":9,"cost_in_usd_ticks":120_001}}}),
+            ],
+        );
+        assert!(ok && x.counted && x.charged == Some(13));
+    }
+
+    #[test]
+    fn each_routers_prices_are_read_in_its_own_unit() {
+        let price = |pricing: Value| {
+            listed(&json!({"id":"m","pricing":pricing}))
+                .map(|l| (l.input, l.cached, l.write, l.output))
+        };
+        let want = Some((2_000_000, Some(200_000), None, 10_000_000));
+        for pricing in [
+            json!({"prompt":"0.000002","completion":0.00001,"input_cache_read":"0.0000002"}),
+            json!({"input_nano_usd_per_million_tokens":2_000_000_000u64,"cached_input_nano_usd_per_million_tokens":200_000_000u64,"output_nano_usd_per_million_tokens":10_000_000_000u64}),
+        ] {
+            assert_eq!(price(pricing), want);
+        }
+        assert_eq!(
+            price(json!({"prompt_per_million":2,"completion_per_million":"10"})),
+            Some((2_000_000, None, None, 10_000_000))
+        );
+        for bad in [
+            Value::Null,
+            json!({"prompt":"0","completion":"0"}),
+            json!({"prompt":"-1","completion":"1"}),
+            json!({"prompt":"0.000002"}),
+        ] {
+            assert_eq!(price(bad), None);
+        }
     }
 
     #[test]

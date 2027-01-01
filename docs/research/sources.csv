@@ -676,3 +676,8 @@ https://raw.githubusercontent.com/pingdotgg/t3code/main/docs/user/remote-access.
 https://www.rfc-editor.org/rfc/rfc8291,2026-12-31,docs/adr/108-a-page-for-the-phone.md
 https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go,2026-12-31,docs/adr/108-a-page-for-the-phone.md
 https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/,2026-12-31,docs/adr/108-a-page-for-the-phone.md
+https://docs.grok.com/docs/models,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://ai.google.dev/gemini-api/docs/openai,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.orcarouter.ai/operations/per-request-cost,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.abliteration.ai/capabilities/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.experientiallabs.ai/docs/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md

@@ -89,7 +89,17 @@ impl Home {
         let event: Value = serde_json::from_slice(&bytes).unwrap();
         let accounts = event["view"]["accounts"].clone();
         let mut rest = event["say"].as_str().unwrap().to_owned();
+        assert!(rest.len() < 300, "{rest:?} is too long to hear");
+        // A long line only counts the accounts that are off.
+        let off = |a: &&Value| a["enabled"] != true;
+        let count = accounts.as_array().unwrap().iter().filter(off).count();
+        let counted = format!("{count} are off.");
+        let short = rest.contains(&counted);
+        rest = rest.replacen(&counted, "", 1);
         for account in accounts.as_array().unwrap() {
+            if short && off(&account) {
+                continue;
+            }
             let usual = usual(account);
             assert!(rest.contains(&usual), "{usual:?} missing from {rest:?}");
             rest = rest.replacen(&usual, "", 1);
@@ -110,7 +120,13 @@ fn usual(account: &Value) -> String {
     let text = |key: &str| account[key].as_str().unwrap_or_default().to_owned();
     let name = match text("provider").as_str() {
         "anthropic" => ANTHROPIC,
-        _ => OPENAI,
+        "openai" => OPENAI,
+        "xai" => "xAI API",
+        "google" => "Google API",
+        "orcarouter" => "OrcaRouter",
+        "abliteration" => "Abliteration.ai",
+        "explabs" => "Experiential Labs",
+        other => panic!("{other} has no name here"),
     };
     if account["enabled"] != true {
         return format!("{name} is off.");
@@ -197,4 +213,38 @@ fn each_near_account_gets_its_own_sentence_even_when_paused() {
         WHERE provider='openai'";
     home.library().execute(sql, []).unwrap();
     warns(&home.heard().0, &[ANTHROPIC, OPENAI]);
+}
+
+#[test]
+fn many_accounts_stay_short_enough_to_hear() {
+    let home = Home::new("many");
+    let all = [
+        "anthropic",
+        "openai",
+        "xai",
+        "google",
+        "orcarouter",
+        "explabs",
+    ];
+    for provider in all {
+        home.account(provider, true, 2_000_000);
+    }
+    home.charge("explabs", 1_700_000, true);
+    let request = r#"{"v":1,"action":{"action":"accounts"}}"#;
+    let bytes = home.worker(&["--workbench"], request);
+    let event: Value = serde_json::from_slice(&bytes).unwrap();
+    let say = event["say"].as_str().unwrap();
+    assert!(say.len() < 300, "{say:?}");
+    // The one that needs attention comes first, and nobody is left out.
+    assert!(
+        say.starts_with("Experiential Labs has used $1.70"),
+        "{say:?}"
+    );
+    assert!(say.contains("Experiential Labs is close to its ceiling."));
+    let told = say.matches(" has used ").count();
+    assert!(
+        say.contains(&format!("{} more are on.", 6 - told)),
+        "{say:?}"
+    );
+    assert!(say.ends_with("One is off."), "{say:?}");
 }

@@ -50,7 +50,7 @@ impl Accounts {
             .any(|a| a.provider == provider && a.enabled && a.blocked.is_empty())
     }
 
-    pub(super) fn on(&self) -> [bool; 2] {
+    pub(super) fn on(&self) -> [bool; wb::Provider::ALL.len()] {
         wb::Provider::ALL.map(|p| self.ready(p))
     }
 
@@ -217,7 +217,15 @@ impl Panel {
             "These accounts cost money for each request, and a subscription never falls back to one. Give a private file that holds only the key. Formation reads it when it sends a request and never shows or copies it. Before sending, the most a request could cost is held against this ceiling and against the daily limits in the main window. Prices are from {}.",
             self.accounts.priced
         );
-        let models = format!("Models: {}.", chosen.models.join(", "));
+        let about = match chosen.provider.about() {
+            "" => about,
+            more => format!("{more} {about}"),
+        };
+        let models = match chosen.models.len() {
+            0 => "Its models and their prices are read when it is first used.".into(),
+            n if n > 12 => format!("{n} models, such as {}.", chosen.models[..12].join(", ")),
+            _ => format!("Models: {}.", chosen.models.join(", ")),
+        };
         body = body
             .child(picker)
             .child(spoken(

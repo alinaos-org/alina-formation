@@ -83,7 +83,7 @@ def migrate(home):
     history = local.call(env, op="history", id=1)[-1]
     assert [t["answer"] for t in history["turns"]] == ["old answer 0", "old answer 1"]
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (33,)
+        assert db.execute("PRAGMA user_version").fetchone() == (34,)
         assert db.execute("SELECT count(dispatch) FROM live_routes").fetchone() == (0,)
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
     assert counts(root) == [0] * 3

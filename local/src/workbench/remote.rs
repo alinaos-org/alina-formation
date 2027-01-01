@@ -1170,7 +1170,7 @@ fn keep_view(
             v: VERSION,
             run: run.to_owned(),
             stage: step.stage,
-            say: step.summary.clone(),
+            say: cycle::aloud(&step.summary),
         });
     }
     *from = view.journal.last().map_or(*from, |s| s.seq.max(*from));

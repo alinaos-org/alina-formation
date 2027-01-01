@@ -589,6 +589,59 @@ fn near_ceiling(account: &Account) -> bool {
     }
 }
 
+/// What one account has used, as a sentence.
+fn account_aloud(a: &Account) -> String {
+    let name = a.provider.name();
+    let line = if !a.enabled {
+        format!("{name} is off.")
+    } else if !a.blocked.is_empty() {
+        format!("{name} is paused. {}", a.blocked)
+    } else {
+        format!(
+            "{name} has used ${} of ${} this month, with ${} held.",
+            a.spent, a.monthly, a.held
+        )
+    };
+    if near_ceiling(a) {
+        format!("{line} {name} is close to its ceiling.")
+    } else {
+        line
+    }
+}
+
+/// Every account, or what matters most when that is too long to hear: those
+/// that are paused or near their ceiling, then the rest that are on.
+fn accounts_aloud(accounts: &[Account]) -> String {
+    let all: Vec<String> = accounts.iter().map(account_aloud).collect();
+    let all = all.join(" ");
+    if all.len() <= choose::SPOKEN {
+        return all;
+    }
+    let (on, off): (Vec<_>, Vec<_>) = accounts.iter().partition(|a| a.enabled);
+    let (first, then): (Vec<&Account>, Vec<_>) = on
+        .iter()
+        .partition(|a| !a.blocked.is_empty() || near_ceiling(a));
+    let end = match off.len() {
+        0 => String::new(),
+        1 => "One is off.".into(),
+        n => format!("{n} are off."),
+    };
+    let more = |n: usize| match n {
+        0 => String::new(),
+        1 => "One more is on. ".into(),
+        n => format!("{n} more are on. "),
+    };
+    let (mut say, mut left) = (String::new(), on.len());
+    for a in first.into_iter().chain(then) {
+        let line = account_aloud(a) + " ";
+        if say.len() + line.len() + more(left - 1).len() + end.len() <= choose::SPOKEN {
+            say.push_str(&line);
+            left -= 1;
+        }
+    }
+    (say + &more(left) + &end).trim_end().to_owned()
+}
+
 fn tally(n: usize) -> String {
     cycle::count(n, "improvement", "improvements")
 }
@@ -1161,28 +1214,7 @@ fn say(view: &View) -> String {
                 (None, _) => "Formation is well. Nothing needs you.".into(),
             }
         }
-        View::Accounts { accounts, .. } => accounts
-            .iter()
-            .map(|a| {
-                let name = a.provider.name();
-                let line = if !a.enabled {
-                    format!("{name} is off.")
-                } else if !a.blocked.is_empty() {
-                    format!("{name} is paused. {}", a.blocked)
-                } else {
-                    format!(
-                        "{name} has used ${} of ${} this month, with ${} held.",
-                        a.spent, a.monthly, a.held
-                    )
-                };
-                if near_ceiling(a) {
-                    format!("{line} {name} is close to its ceiling.")
-                } else {
-                    line
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(" "),
+        View::Accounts { accounts, .. } => accounts_aloud(accounts),
         View::Machines {
             machines,
             about: Some(about),
