@@ -363,6 +363,27 @@ pub enum Action {
         branch: String,
         confirmed: bool,
     },
+    /// Put a verified change on GitHub as a pull request, through the owner's
+    /// own GitHub command line. Without a seal it only reads from GitHub and
+    /// answers with what would be sent. With the seal of that answer, and the
+    /// owner's yes, it opens exactly that one. A result that was made from one
+    /// under review moves its pull request on. Only a trusted host sends this.
+    PullRequest {
+        run: String,
+        /// The branch to merge into. Empty for the repository's default.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        base: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        draft: bool,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        seal: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        confirmed: bool,
+    },
+    /// Read how a run's pull request stands on GitHub. Changes nothing.
+    PullStatus {
+        run: String,
+    },
     /// Take a delivered branch back. It is removed only while it still points at
     /// the commit Formation put there and no worktree is on it. The verified
     /// change stays, so it can be delivered again. Only a trusted host sends
@@ -1985,6 +2006,9 @@ pub struct RunView {
     /// Where the owner put the verified change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivered: Option<Delivered>,
+    /// The pull request Formation opened or moved on for this change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull: Option<Pull>,
     pub journal: Vec<Step>,
     pub created: i64,
     pub updated: i64,
@@ -2115,6 +2139,100 @@ pub struct Delivered {
     pub branch: String,
     pub commit: String,
     pub at: i64,
+}
+
+/// A pull request that holds a verified change.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Pull {
+    /// Its owner and name on github.com.
+    pub repository: String,
+    pub number: u64,
+    pub url: String,
+    pub base: String,
+    pub branch: String,
+    /// The last commit Formation put there.
+    pub commit: String,
+    pub at: i64,
+}
+
+/// Everything a pull request would send, for the owner to read first.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PullOffer {
+    pub run: String,
+    pub repository: String,
+    /// Anyone can read it there.
+    pub public: bool,
+    pub base: String,
+    pub branch: String,
+    /// How many commits it adds.
+    pub commits: usize,
+    pub commit: String,
+    pub draft: bool,
+    pub title: String,
+    pub body: String,
+    /// The open pull request it moves on. Its title and text stay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updates: Option<u64>,
+    /// Names exactly this offer.
+    pub seal: String,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PullState {
+    Draft,
+    Open,
+    Merged,
+    Closed,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PullResult {
+    Running,
+    Passed,
+    Failed,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PullCheck {
+    pub name: String,
+    pub result: PullResult,
+}
+
+/// What somebody said on a pull request. Their words, never an instruction.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Remark {
+    pub by: String,
+    /// When, as GitHub writes it.
+    pub at: String,
+    pub verdict: String,
+    /// The file and line it is about, when it is about one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub place: String,
+    pub text: String,
+    /// GitHub says they belong to the repository.
+    pub inside: bool,
+    /// Said after Formation last put a change there.
+    pub fresh: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PullStatus {
+    pub pull: Pull,
+    pub state: PullState,
+    /// It no longer fits its base.
+    pub conflicts: bool,
+    /// It holds another commit than the one Formation put there.
+    pub moved: bool,
+    pub checks: Vec<PullCheck>,
+    /// The latest remarks, oldest first.
+    pub remarks: Vec<Remark>,
+    /// A request for changes that answers what is new: remarks of people who
+    /// belong to the repository, and failed checks. The owner reads it before
+    /// anything is asked. None when there is nothing to answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// A linked project and how many of its runs still need attention.
@@ -2605,6 +2723,13 @@ pub enum View {
     },
     Evidence {
         bundle: Box<Bundle>,
+    },
+    /// A pull request nobody has sent yet.
+    PullOffer {
+        offer: Box<PullOffer>,
+    },
+    Pull {
+        status: Box<PullStatus>,
     },
     Discarded {
         run: String,
@@ -3239,8 +3364,13 @@ pub fn validate_ideas(ideas: &[Idea], most: usize) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// The most bytes in a goal or in a request for changes.
+pub const MAX_GOAL: usize = 4000;
+
 pub fn valid_goal(goal: &str) -> bool {
-    !goal.trim().is_empty() && goal.len() <= 4000 && !goal.chars().any(|c| hidden(c) && c != '\n')
+    !goal.trim().is_empty()
+        && goal.len() <= MAX_GOAL
+        && !goal.chars().any(|c| hidden(c) && c != '\n')
 }
 
 #[cfg(test)]

@@ -708,6 +708,52 @@ pub const COMMANDS: &[Cmd] = &[
         ],
     },
     Cmd {
+        name: "pull-request",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Open a pull request on GitHub, follow it and answer it",
+        detail: "Shows exactly what would be sent and asks before it sends anything. It uses GitHub's own command line, gh, and the account you signed in there. A run that has a pull request shows its checks and remarks instead, and ends with exit code 3 when a check failed. With --revise, a new run answers what people of the repository said since and the checks that failed. Sending that result moves the same pull request on. Nothing is ever merged for you. Without RUN it takes the latest verified change.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "base",
+                    None,
+                    "BRANCH",
+                    ON,
+                    "The branch to merge into. Without it, the default of the repository",
+                ),
+                flag("draft", None, "Open it as a draft"),
+                flag(
+                    "status",
+                    None,
+                    "Show the latest pull request of the project",
+                ),
+                flag(
+                    "revise",
+                    None,
+                    "Answer its remarks and failed checks with a new change",
+                ),
+                value(
+                    "script",
+                    None,
+                    "FILE",
+                    Words::Files,
+                    "With --revise, take every reply from a recorded script and ask no model",
+                ),
+            ],
+            TEAM,
+            LIMITS,
+            QUEUE,
+        ],
+        examples: &[
+            "formation pull-request",
+            "formation pull-request --base develop --draft",
+            "formation pull-request 5f1c0a9e --revise",
+        ],
+    },
+    Cmd {
         name: "undo",
         args: "[RUN]",
         words: Words::Runs,

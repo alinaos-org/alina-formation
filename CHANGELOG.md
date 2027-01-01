@@ -6,6 +6,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 * **Takes other coding agents.** Any agent that speaks the Agent Client Protocol, such as OpenCode, Kimi Code or Gemini CLI, can write or review a change. It runs in a sandbox with a copy of the project and its own sign-in. Add one with [`formation agent`](docs/54-other-agents-and-apps.md).
 * **Other AI apps can control it.** `formation mcp` lets an app read, start, follow and stop runs, within limits that you write on its command line.
+* **Pull requests on GitHub.** `formation pull-request`, or Ctrl+H on a verified run, shows what would be sent and asks first. It then shows the checks and remarks there, and can answer them with a new change on the same pull request. It uses your own `gh` sign-in. [How it works](docs/49-development-workbench.md#open-a-pull-request)
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
 * **Leaves out failing Node.js tests** with Node's own test runner and vitest.
 * **Broken new tests no longer use up every attempt.** The model that writes the change can send them back once and say why, and the reviewer is told.
