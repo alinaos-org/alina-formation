@@ -24,7 +24,7 @@ API spending: none.
 
 | Check | Result |
 |---|---|
-| The new `check_fetch.py`, with a stand-in for all four registries: a yes, a no, a changed lock file, a wrong checksum, a foreign source, a stop and a second download | Passed |
+| The new `check_fetch.py`, with a stand-in for all four registries: with and without a yes, a changed lock file, a wrong checksum, a foreign source, a stop and a second download | Passed |
 | `check_packages.py`, `check_runner.py`, `check_pull.py`, `check_consult.py`, `check_cycle.py`, `check_tidy.py`, `check_shift.py`, `check_parts.py`, `check_workbench.py`, `check_choose.py` and `check_cli.py`, on a development build | Passed. `check_runner` failed once on a busy computer, because its probe locked a folder too early. The probe now does that last |
 | All tests of the worker, 213 of them unit tests, 20 tests of the command, 28 of the phone page, 123 of the window, Clippy on all four | Passed, clean |
 | A real download of cloakbrowser's 120 npm packages, then its tests | 17 seconds, and the same result as with npm's own folder |
