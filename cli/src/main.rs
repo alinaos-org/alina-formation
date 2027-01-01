@@ -3,6 +3,7 @@
 //! program adds no rule of its own and holds no state.
 mod computers;
 mod generate;
+mod phone;
 mod project;
 mod queue;
 mod runs;
@@ -63,6 +64,7 @@ fn run(args: &[String]) -> Res<u8> {
         "remove" => runs::remove(&ctx),
         "queue" => queue::queue(&ctx),
         "health" => queue::health(&ctx),
+        "phone" => phone::phone(&ctx),
         "computer" => computers::computer(&ctx),
         "send" => computers::send(&ctx),
         "take-back" => computers::take_back(&ctx),
