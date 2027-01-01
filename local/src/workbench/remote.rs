@@ -18,7 +18,7 @@ mod wire;
 use super::{
     consult,
     cycle::{self, Emit, Run},
-    now, parts, project_name, queue,
+    now, parts, project_name, queue, race,
     runner::{self, Finish},
     space,
 };
@@ -1045,6 +1045,7 @@ fn follower(db: &Connection, run: &str) -> Result<Option<File>> {
 /// automatic choice counts as everyone its policy lets it ask.
 pub(super) fn fits(policy: &Policy, advisor: &Advisor) -> Result<()> {
     consult::check(advisor)?;
+    race::check(policy)?;
     if policy
         .reach(advisor)
         .iter()

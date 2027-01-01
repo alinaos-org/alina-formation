@@ -35,6 +35,8 @@ pub const MAX_EDITS: usize = 64;
 pub const MAX_PARTS: usize = 64;
 /// The most parts one larger goal is split into.
 pub const MAX_SPLIT: usize = 8;
+/// The most models that may work on one goal at the same time.
+pub const MAX_RACE: usize = 4;
 /// The most improvements one shift may try.
 pub const MAX_SHIFT: usize = 24;
 /// The longest a shift may go on starting new work.
@@ -231,6 +233,15 @@ pub enum Action {
     LeaveOut {
         run: String,
         numbers: Vec<u32>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Keep the verified change of this racer, by its number, instead of the
+    /// one Formation would keep or kept. While others still work, they stop.
+    /// A finished run that is on a branch stays as it is. No model is asked.
+    Keep {
+        run: String,
+        number: u32,
         #[serde(default)]
         confirmed: bool,
     },
@@ -1699,6 +1710,11 @@ pub struct Policy {
     /// What an automatic choice of model may use in this run.
     #[serde(skip_serializing_if = "Choosing::is_default")]
     pub choosing: Choosing,
+    /// Give the goal to each of these models at once. Each makes its change in
+    /// a copy of its own, against the same frozen criteria and checks, and the
+    /// best one that passes is kept. `consults` covers all of them together.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub race: Vec<Advisor>,
 }
 
 impl Policy {
@@ -1710,12 +1726,60 @@ impl Policy {
             policy.consults = policy.consults.min(Self::default().consults);
             (policy.parts, policy.shift, policy.preapproved) = (0, None, false);
         }
+        if !policy.race.is_empty() {
+            policy.consults = policy.consults.min(Self::default().consults);
+            policy.race.clear();
+        }
         policy
+    }
+
+    /// The fewest model requests a race between this many needs: the files and
+    /// the criteria once, then a change and its review for each.
+    pub fn race_needs(&self, racers: usize) -> u32 {
+        2 + racers as u32 * self.round()
+    }
+
+    /// Enough for every racer to use all its attempts, within the most a run
+    /// may have. What a window or a command proposes, so a worker never asks.
+    #[allow(dead_code)]
+    pub fn race_wants(&self, racers: usize) -> u32 {
+        (2 + racers as u32 * self.round() * self.attempts).min(MAX_CONSULTS)
+    }
+
+    /// Requests one attempt takes.
+    fn round(&self) -> u32 {
+        1 + u32::from(self.review != ReviewRule::Off)
+    }
+
+    /// Who races, for the owner to read. Empty for any other run.
+    pub fn racing(&self) -> String {
+        together(
+            &self
+                .race
+                .iter()
+                .map(|a| match a.client.metered() {
+                    Some(_) => format!("{} (costs money)", a.label()),
+                    None => a.label(),
+                })
+                .collect::<Vec<_>>(),
+        )
     }
 
     /// Everyone this advisor could turn out to be, once each, to warn about
     /// what is sent or billed. `Auto` stands for signed-in subscriptions.
     pub fn reach(&self, advisor: &Advisor) -> Vec<Advisor> {
+        let mut all = self.alone(advisor);
+        // A race asks every one of them, and they may review each other.
+        for racer in &self.race {
+            if !all.contains(racer) {
+                all.push(racer.clone());
+            }
+        }
+        all
+    }
+
+    /// The same without the models that race.
+    fn alone(&self, advisor: &Advisor) -> Vec<Advisor> {
         if advisor.client != Client::Auto {
             return vec![advisor.clone()];
         }
@@ -1742,7 +1806,7 @@ impl Policy {
             return advisor.label();
         }
         let names: Vec<String> = self
-            .reach(advisor)
+            .alone(advisor)
             .iter()
             .map(|a| match a.client.metered() {
                 Some(_) => format!("{} (costs money)", a.place()),
@@ -1844,7 +1908,17 @@ impl Default for Policy {
             must: vec![],
             shift: None,
             choosing: Choosing::default(),
+            race: vec![],
         }
+    }
+}
+
+/// Names in one phrase: "A", "A and B" or "A, B and C".
+pub fn together(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [first @ .., last] => format!("{} and {last}", first.join(", ")),
     }
 }
 
@@ -2049,6 +2123,9 @@ pub enum Ask {
     Approve { goal: String, parts: Vec<String> },
     /// The open request belongs to this part's own run.
     Part { run: String, number: u32, of: u32 },
+    /// Several models work on the goal, each in its own run. Their requests
+    /// are open there.
+    Race { of: u32 },
 }
 
 /// Where the owner lets a reply write, so nobody has to guess it.
@@ -2076,6 +2153,7 @@ impl Ask {
             Self::Survey { .. } => "survey",
             Self::Approve { .. } => "approve",
             Self::Part { .. } => "part",
+            Self::Race { .. } => "race",
         }
     }
     /// What the change is for. A part's own run has its goal.
@@ -2088,7 +2166,7 @@ impl Ask {
             | Self::Split { goal, .. }
             | Self::Survey { goal, .. }
             | Self::Approve { goal, .. } => goal,
-            Self::Part { .. } => "",
+            Self::Part { .. } | Self::Race { .. } => "",
         }
     }
     /// The project files it shows, where it shows any.
@@ -2246,6 +2324,9 @@ pub struct RunView {
     /// The part that is being worked on now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current: Option<Box<RunView>>,
+    /// The models that race for this goal, in the owner's order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub racers: Vec<Racer>,
     /// The run this one is a part of.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whole: Option<String>,
@@ -2349,6 +2430,51 @@ pub struct Portion {
     /// Earlier runs of this part that ended without a verified change.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub failed: Vec<String>,
+}
+
+/// One model in a race, and how far its change got. Its own run has the
+/// patch, the results and the journal.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Racer {
+    pub by: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub run: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<RunState>,
+    /// What it is doing, or how it ended, to follow its name in a sentence.
+    pub doing: String,
+    pub attempt: u32,
+    /// Model requests it used, with the reviews of its change.
+    pub consults: u32,
+    /// What its verified change did, in its own words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub summary: String,
+    /// Who accepted the change.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub accepted: String,
+    /// Files in its verified patch, and lines that patch adds or removes.
+    #[serde(default)]
+    pub files: u32,
+    #[serde(default)]
+    pub lines: u32,
+    /// Checks outside the criteria that may be worse after it.
+    #[serde(default, skip_serializing_if = "none")]
+    pub worse: u32,
+    /// Earlier tests it removes or rewrites lines in.
+    #[serde(default, skip_serializing_if = "none")]
+    pub altered: u32,
+    /// Its change is the run's result.
+    pub kept: bool,
+    /// Why it was kept, in Formation's own words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+}
+
+impl Racer {
+    /// Its change passed everything, so it can be the result.
+    pub fn stands(&self) -> bool {
+        self.state == Some(RunState::Verified)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -2544,6 +2670,10 @@ pub struct Bundle {
     /// The parts of a split goal. Each has evidence of its own by its run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<Portion>,
+    /// The models that raced for the goal. Each has evidence of its own by
+    /// its run, also when its change was not kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub racers: Vec<Racer>,
     /// The finished result this run was asked to change. The patch holds
     /// both.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3539,6 +3669,28 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
             && choosing.fixed[..i].iter().all(|g| g.request != f.request)
     }) {
         return Err("Fix one exact model for each kind of request, each once.");
+    }
+    if !policy.race.is_empty() {
+        let mut racers = policy.race.iter().enumerate();
+        if !(2..=MAX_RACE).contains(&policy.race.len())
+            || !racers.all(|(i, a)| {
+                a.client != Client::Auto && a.valid() && !policy.race[..i].contains(a)
+            })
+        {
+            return Err(
+                "Name 2 to 4 exact models for a race, each once. An automatic choice cannot race.",
+            );
+        }
+        if policy.parts > 0 || policy.shift.is_some() {
+            return Err(
+                "A race is for one change. Turn off splitting the goal and finding work first.",
+            );
+        }
+        if policy.consults < policy.race_needs(policy.race.len()) {
+            return Err(
+                "Allow more model requests. A race needs two, and one for each model's change and for its review.",
+            );
+        }
     }
     let Some(shift) = policy.shift else {
         if policy.consults > MAX_CONSULTS {

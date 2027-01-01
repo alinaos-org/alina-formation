@@ -152,6 +152,13 @@ impl Session {
                     None => runs::Control::new(kind),
                 })
             }
+            Intent::KeepChange { model, result } => {
+                let kind = runs::Kind::Keep(model);
+                Item::Run(match result {
+                    Some(number) => runs::Control::numbered(kind, number),
+                    None => runs::Control::new(kind),
+                })
+            }
             Intent::Results { page } => Item::Results { page },
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },

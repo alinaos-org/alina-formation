@@ -80,6 +80,53 @@ Without a display, set `parts` in the policy to the most parts you allow. Approv
 {"v": 1, "action": {"action": "approve", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "confirmed": true}}
 ```
 
+## Race several models
+
+Give one goal to two, three or four models at once. Each makes the whole change in a private copy of its own, and Formation keeps the best tested one. [ADR 106](adr/106-race-several-models.md) records the rules.
+
+1. Press **Ctrl+Y** before you start, so the window says **Race several models: on**. It begins with the two models that answer and review. Choose others if you like.
+2. Press **Ctrl+Enter** to start, or **Ctrl+Shift+Enter** to queue it. Confirm who is asked, as for any run.
+3. Formation reads the files, freezes one set of tests and measures your untouched code once. Then every model starts from that same point, and none is told about the others.
+4. Requests go out at the same time. Checks take turns, so they need no more memory than those of one run. Another model reviews each change.
+5. Formation keeps one change and says what decided it. Put it on a branch as usual.
+
+![A finished race with what each model did, which change was kept and why](previews/native-runs-race.png)
+
+In a terminal it is `formation improve --race claude,codex "GOAL"`. Name a model after a colon, such as `claude:claude-opus-5-6`.
+
+**What decides.** A change must first pass every check and its review. Of those that do, Formation prefers, in this order:
+
+1. Fewer checks outside the criteria that got worse
+2. Fewer of your earlier tests rewritten
+3. A reviewer's approval
+4. Fewer changed lines
+5. Your own order of the models
+
+No model judges the race.
+
+**You have the last word.** The list shows each change with its size, its description and who accepted it. Press **Ctrl** with a model's number to keep that change instead, or use `formation keep 2`. In a private voice or glasses session say `Keep the change by model two`, and confirm. You can change your mind until the result is on a branch. It asks no model. `formation show --model 2 --patch` prints one model's change.
+
+| Situation | What Formation does |
+|---|---|
+| A model fails its attempts | It is out. The others go on |
+| You take one out, with its button or `formation stop --model 2` | Its running step ends, and the others go on |
+| A stop, or a lost worker | Everyone stops. Resume continues each from its last recorded step |
+| The outcome of a request is unknown | It is never sent again by itself. The others go on. If nobody else can, you decide |
+| Requests run out | One ceiling covers everyone, divided equally. The window offers to raise it, up to 64 |
+| One change stands and another model cannot go on | The race ends with what stands |
+| No change stands | The run ends with nothing verified, and each attempt can be read |
+| Every model says the frozen tests are wrong | New tests are asked for once, and all start again |
+
+A race of two asks for about twice as many requests as one run. It does not work with a split goal, with work that Formation finds itself or with recorded replies, and Formation cannot pick the racers.
+
+```json
+{"v": 1, "action": {"action": "begin", "project": 7, "goal": "Add a triple function.", "policy": {"race": [{"client": "claude"}, {"client": "codex"}], "consults": 14}}}
+```
+
+```json
+{"v": 1, "action": {"action": "keep", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "number": 2, "confirmed": true}}
+```
+
 ## Let Formation find the work
 
 A shift needs no goal. Formation looks at the project, names what is most worth improving and does one improvement after another. [ADR 083](adr/083-shifts.md) records the design.
@@ -252,6 +299,8 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl Enter | Start a run, or the changes you described |
 | Ctrl S | Split the next goal into parts, or change the parts of a stopped run |
 | Ctrl Shift S | Start the parts shown |
+| Ctrl Y | Race several models on the next goal |
+| Ctrl 1 to 4 on a finished race | Keep that model's change instead |
 | Ctrl L, then Ctrl Shift L | Link a repository |
 | Ctrl U, then Ctrl Shift U | Show the suggested checks, then grant them |
 | Ctrl P in the list of runs | Bring every finished result along that your project has moved on since |
@@ -328,6 +377,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `approve` | Start the proposed parts of a larger goal, or change those that are left. Needs `confirmed` |
 | `allow` | Raise the most requests an open run may make. Needs `confirmed` |
 | `leave_out` | Take improvements out of a finished shift by number, and check the others again. Needs `confirmed` |
+| `keep` | After a race, keep the change of another model by its `number`. Needs `confirmed` |
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
 | `undeliver` | Remove that branch while it is still as Formation made it and no worktree is on it. The change is kept. Needs `confirmed` |
 | `pull_request`, `pull_status` | Show or send a pull request on GitHub, read its checks and remarks |
@@ -412,6 +462,17 @@ On 2026-12-26 Claude Sonnet 5.6 also split two larger goals and proposed every c
 Every part passed on its first attempt, so these runs show nothing about recovery with a real model. The synthetic checks cover that. The script that stood in for the owner approved the parts unread. ALINA wrote the goals and the hidden tests, and the projects are small. Two runs cannot give a rate.
 
 The reviewer took two of Formation's internal record numbers for counts of tests. They are no longer sent.
+
+### A race, live
+
+On 2027-01-01 Claude Sonnet 5.6 and Claude Haiku 5.5 raced once, on a small made-up Python project whose goal asked for more units, strict errors and negative lengths. **Both changes passed the same frozen tests at the first attempt, and each was accepted by the other model.** Formation kept the one by Sonnet, with 109 changed lines against 130. The race took 65 seconds and 6 requests. Both changes then passed 20,000 random round trips and ten malformed texts that no model had seen. The [record](benchmarks/2027-01-01/live-race.json) holds both patches.
+
+| Model | Requests | Input tokens | Output tokens |
+|---|---:|---:|---:|
+| Claude Sonnet 5.6, evidence, tests, its change and a review | 4 | 20,449 | 4,375 |
+| Claude Haiku 5.5, its change and a review | 2 | 12,748 | 10,065 |
+
+One race says nothing about which model is better, or whether a race gives better results than one model. A race in which a live model failed has not been seen.
 
 ### Projects Formation had not seen
 

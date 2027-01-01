@@ -228,8 +228,13 @@ fn asks(
         Some(r) => format!(" and {} reviews", who(policy, r)),
         None => String::new(),
     };
+    let change = if policy.race.is_empty() {
+        String::new()
+    } else {
+        format!(", {} each make the change", policy.racing())
+    };
     format!(
-        "{} answers{review}, with up to {}. They are sent the project's text.",
+        "{} answers{change}{review}, with up to {}. They are sent the project's text.",
         who(policy, advisor),
         count(most as usize, "request", "requests")
     )
@@ -753,6 +758,20 @@ mod tests {
         assert_eq!(stand(&busy, &open).0, Stand::Working);
         assert_eq!(offers(&busy, &open), ["stop"]);
         assert!(offers(&run("verified", json!({"whole": "1".repeat(32)})), &open).is_empty());
+    }
+
+    #[test]
+    fn a_race_names_every_model_before_it_goes_on() {
+        let race = json!({"policy": {"consults": 20, "race": [{"client": "claude"}, {"client": "codex"}]}});
+        let offered = can(&run("waiting", race), &queue(true), false);
+        let [resume] = offered.as_slice() else {
+            panic!("only going on fits a waiting race")
+        };
+        let said = serde_json::to_string(resume).unwrap();
+        assert!(
+            said.contains("Claude Code and Codex each make the change"),
+            "{said}"
+        );
     }
 
     #[test]

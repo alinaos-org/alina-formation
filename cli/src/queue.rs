@@ -87,7 +87,11 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
             i.id,
             i.name,
             brief(&i.goal, 80)
-        ) + match &i.revises {
+        ) + &if i.policy.race.is_empty() {
+            String::new()
+        } else {
+            format!("\nIt races {}.", i.policy.racing())
+        } + match &i.revises {
             Some(_) => "\nIt changes a finished result.",
             None => "",
         },

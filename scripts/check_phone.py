@@ -196,7 +196,7 @@ class Browser:
         return done["result"].get("value")
 
     def text(self):
-        return self.js("document.body.innerText")
+        return self.js("document.body?.innerText ?? ''")
 
     def until(self, needle, seconds=60):
         deadline = time.monotonic() + seconds

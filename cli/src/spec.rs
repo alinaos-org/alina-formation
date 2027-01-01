@@ -421,6 +421,13 @@ pub const COMMANDS: &[Cmd] = &[
                 ON,
                 "Split a larger goal into at most N parts, 1 to 8. You approve them first",
             )],
+            &[value(
+                "race",
+                None,
+                "CLIENT[:MODEL]",
+                CLIENTS,
+                "Give the goal to this model and the others you name, 2 to 4 in all. Repeat it, or put commas between them. Each works in its own copy, and the best change that passes is kept",
+            )],
             LIMITS,
             QUEUE,
             &[value(
@@ -434,6 +441,7 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &[
             "formation improve \"Refuse a negative amount with a clear error\"",
             "formation improve --split 4 --queue - < goal.txt",
+            "formation improve --race claude,codex \"Refuse a negative amount\"",
         ],
     },
     Cmd {
@@ -454,6 +462,13 @@ pub const COMMANDS: &[Cmd] = &[
             )],
             &[REMARK],
             TEAM,
+            &[value(
+                "race",
+                None,
+                "CLIENT[:MODEL]",
+                CLIENTS,
+                "Give the goal to this model and the others you name, 2 to 4 in all. Repeat it, or put commas between them. Each works in its own copy, and the best change that passes is kept",
+            )],
             LIMITS,
             QUEUE,
             &[value(
@@ -582,12 +597,20 @@ pub const COMMANDS: &[Cmd] = &[
                 flag("patch", None, "Write only the change"),
                 flag("journal", None, "Add every recorded step"),
                 value("part", None, "N", ON, "Read part or improvement N instead"),
+                value(
+                    "model",
+                    None,
+                    "N",
+                    ON,
+                    "Read the change by model N in a race",
+                ),
             ],
         ],
         examples: &[
             "formation show",
             "formation show 5f1c0a9e --patch | less",
             "formation show --part 2 --patch",
+            "formation show --model 2 --patch",
         ],
     },
     Cmd {
@@ -662,6 +685,13 @@ pub const COMMANDS: &[Cmd] = &[
             &[
                 flag("queue", None, "Stop the queue and every run it started"),
                 flag("checks", None, "Stop what 'checks --set-aside' is trying"),
+                value(
+                    "model",
+                    None,
+                    "N",
+                    ON,
+                    "Take model N out of a race, and let the others go on",
+                ),
             ],
         ],
         examples: &["formation stop"],
@@ -675,6 +705,16 @@ pub const COMMANDS: &[Cmd] = &[
         detail: "Formation puts the others together again and runs every check on them. It asks no model. If they do not pass, everything stays as it was. Leaving one out cannot be taken back.",
         options: &[PROJECT],
         examples: &["formation leave-out 2", "formation leave-out 5f1c0a9e 2 3"],
+    },
+    Cmd {
+        name: "keep",
+        args: "[RUN] N",
+        words: Words::Runs,
+        most: 2,
+        summary: "Keep another model's change after a race, by number",
+        detail: "Formation keeps the best change that passed and says why. This keeps another one that passed, until the result is on a branch, and you can change your mind again. While others still work, it ends their part in the race. It asks no model.",
+        options: &[PROJECT],
+        examples: &["formation keep 2", "formation keep 5f1c0a9e 1"],
     },
     Cmd {
         name: "deliver",

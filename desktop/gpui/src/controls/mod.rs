@@ -301,6 +301,7 @@ impl Panel {
             | Reply::RefreshRequested
             | Reply::ApproveRequested
             | Reply::LeaveRequested
+            | Reply::KeepRequested
             | Reply::RepeatRequested
             | Reply::WorkRequested
             | Reply::TalkRequested
@@ -325,6 +326,9 @@ impl Panel {
                     }
                     Reply::LeaveRequested => {
                         "Asked to leave that out. Ask for the run status, or read the result again, to see whether the others pass without it."
+                    }
+                    Reply::KeepRequested => {
+                        "Asked to keep that change instead. Ask for the run status, or read the result again, to see it."
                     }
                     Reply::ApproveRequested => {
                         "Parts approved. Ask for the run status to see the first one start."
@@ -497,6 +501,10 @@ impl Panel {
                         improvement,
                         result: Some(number),
                     } => format!("Leave improvement {improvement} out of result {number}"),
+                    Intent::KeepChange {
+                        model,
+                        result: Some(number),
+                    } => format!("Keep the change by model {model} of result {number}"),
                     Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. } => {
                         String::new()
                     }

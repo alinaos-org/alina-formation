@@ -13,7 +13,7 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, remote, runner, searching, space, steady, tidy};
+use super::{beside, now, parts, race, remote, runner, searching, space, steady, tidy};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -142,6 +142,18 @@ pub(super) struct Memo {
     /// The finished shift as it was before its owner left something out. It
     /// comes back if the rest does not pass.
     pub undo: Option<Box<Undo>>,
+    /// The models that race for this goal, and which change is kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub racers: Vec<race::Entry>,
+    /// The racer whose change the owner wants, before the race is over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wanted: Option<usize>,
+    /// The model whose change this run makes in a race.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub entrant: String,
+    /// Why this racer needs other tests, for whoever writes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plea: Vec<Feedback>,
     /// The finished result this run was asked to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revises: Option<Revision>,
@@ -493,7 +505,7 @@ fn losing(patch: &str) -> Vec<String> {
 }
 
 /// Test files from before this run that its kept change removes lines from.
-fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
+pub(super) fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
     let Some(kept) = &run.memo.kept else {
         return Ok(vec![]);
     };
@@ -569,8 +581,10 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
     let driven = (run.state == RunState::Working || !run.memo.consulting.is_empty())
         && drive_lock(&run.space)?.is_none();
     let current = parts::current(db, &run)?.map(Box::new);
-    let active =
-        (run.state == RunState::Working && driven) || current.as_ref().is_some_and(|c| c.active);
+    let (racers, racing) = race::views(db, &run)?;
+    let active = (run.state == RunState::Working && driven)
+        || current.as_ref().is_some_and(|c| c.active)
+        || racing.iter().any(|r| r.active);
     let (asking, unconfirmed) = if driven {
         (run.memo.consulting.clone(), String::new())
     } else {
@@ -583,13 +597,37 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         }
         _ => (asking, unconfirmed),
     };
+    let (asking, unconfirmed) = if racing.is_empty() {
+        (asking, unconfirmed)
+    } else {
+        let names = |of: fn(&RunView) -> &String| {
+            let mut all: Vec<String> = racing.iter().map(of).cloned().collect();
+            all.retain(|n| !n.is_empty());
+            all.sort();
+            all.dedup();
+            together(&all)
+        };
+        // An uncertain request holds the race up only when nobody else can go
+        // on and no change stands.
+        let stuck =
+            !racers.iter().any(Racer::stands) && racing.iter().all(|r| !r.unconfirmed.is_empty());
+        let unconfirmed = if stuck {
+            names(|r| &r.unconfirmed)
+        } else {
+            String::new()
+        };
+        (names(|r| &r.asking), unconfirmed)
+    };
     Ok(RunView {
         altered: altered(db, &run)?,
         searching: searches(db, &run)?,
         journal: journal(db, &run.id)?,
-        halting: halting(&run.space) || current.as_ref().is_some_and(|c| c.halting),
+        halting: halting(&run.space)
+            || current.as_ref().is_some_and(|c| c.halting)
+            || !racing.is_empty() && racing.iter().all(|r| r.halting),
         consults: run.memo.consults + parts::spent(db, &run.id)?,
         parts: parts::views(db, &run)?,
+        racers,
         current,
         asking,
         unconfirmed,
@@ -736,6 +774,7 @@ pub(super) fn open(
         return Err("Describe the goal in up to 4000 plain characters.".into());
     }
     startable(db, project, &policy, script.as_ref())?;
+    race::room(db, project, &policy)?;
     let copy = space::open(db, project, None)?;
     let id = nonce()?;
     enter(
@@ -752,6 +791,9 @@ fn startable(
     script: Option<&Script>,
 ) -> Result<()> {
     validate_policy(policy)?;
+    if script.is_some() && !policy.race.is_empty() {
+        return Err("A race asks models, so it cannot take recorded replies.".into());
+    }
     if let Some(script) = script
         && (script.schema != SCRIPT_SCHEMA
             || script.replies.len() > 64
@@ -1159,10 +1201,30 @@ pub(super) fn enter(
     memo: &str,
     part: Option<(&str, u32)>,
 ) -> Result<()> {
+    let first = Stage::Understand;
+    enter_at(
+        db, id, project, space, goal, policy, script, memo, part, first,
+    )
+}
+
+/// The same, for a run whose first stages were done by another.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn enter_at(
+    db: &mut Connection,
+    id: &str,
+    project: i64,
+    space: &str,
+    goal: &str,
+    policy: &Policy,
+    script: Option<Script>,
+    memo: &str,
+    part: Option<(&str, u32)>,
+    stage: Stage,
+) -> Result<()> {
     let saved = db.execute(
         "INSERT INTO runs(id,project,space,goal,policy,script,state,stage,memo,created,updated,
             whole,part)
-         VALUES(?1,?2,?3,?4,?5,?6,'working','understand',?7,?8,?8,?9,?10)",
+         VALUES(?1,?2,?3,?4,?5,?6,'working',?11,?7,?8,?8,?9,?10)",
         params![
             id,
             project,
@@ -1173,7 +1235,8 @@ pub(super) fn enter(
             memo,
             now(),
             part.map(|p| p.0),
-            part.map(|p| p.1)
+            part.map(|p| p.1),
+            stage.code()
         ],
     );
     if let Err(e) = saved {
@@ -1326,6 +1389,9 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
         .ask
         .clone()
         .ok_or("This run has no open request.")?;
+    if let Some(why) = race::stranger(run, &ask, &reply.by) {
+        return Err(why.into());
+    }
     let did = run.stage;
     let author = Author {
         step: reply.step,
@@ -1696,6 +1762,19 @@ fn faulty(run: &Run) -> bool {
             .is_some_and(|a| a.asked)
 }
 
+/// Ask for criteria again, with what was wrong with the last ones.
+pub(super) fn ask_criteria(db: &Connection, run: &mut Run, feedback: Vec<Feedback>) -> Result<()> {
+    let request = Ask::Criteria {
+        goal: run.aim(),
+        evidence: run.memo.evidence.clone(),
+        checks: granted(db, run)?,
+        feedback,
+        bounds: bounds(&run.policy),
+    };
+    ask(run, Stage::Criteria, request);
+    Ok(())
+}
+
 /// Put a request in front of whoever answers, and wait.
 fn ask(run: &mut Run, stage: Stage, ask: Ask) {
     run.memo.ask = Some(ask);
@@ -1778,7 +1857,7 @@ fn tried(db: &Connection, run: &Run) -> Option<Feedback> {
 }
 
 /// Give up the frozen criteria, so that another set can be asked for.
-fn unfreeze(db: &mut Connection, run: &mut Run) -> Result<()> {
+pub(super) fn unfreeze(db: &mut Connection, run: &mut Run) -> Result<()> {
     let copy = space::load(db, &run.space)?;
     space::rollback(db, &run.space, run.start(&copy))?;
     let memo = &mut run.memo;
@@ -1954,6 +2033,15 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
     if let Some(record) = runner::known(db, &run.space, name)? {
         return Ok(Measured::Done(Box::new(record)));
     }
+    // Racers measure one after another.
+    let _turn = if run.memo.entrant.is_empty() {
+        None
+    } else {
+        match race::turn(db, run)? {
+            Some(turn) => Some(turn),
+            None => return Ok(Measured::Halt(STOPPED.into())),
+        }
+    };
     let stop = space::dir(&run.space)?.join("stop");
     let record = runner::check(db, &run.space, name, &mut |seconds, output_bytes| {
         emit(Event::Progress {
@@ -2141,7 +2229,17 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
         }
         let did = run.stage;
         if halting(&space) {
+            // The last racer to end says so to the whole.
+            if race::busy(db, &run)? {
+                return Ok(());
+            }
             return park(db, &mut run, STOPPED, emit);
+        }
+        if race::on(&run) {
+            if race::tend(db, &mut run, emit)? {
+                continue;
+            }
+            return Ok(());
         }
         if run.memo.approved && !run.memo.together {
             if parts::tend(db, &mut run, emit)? {
@@ -2338,6 +2436,10 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     }
                 }
             }
+            Stage::Criteria if !run.policy.race.is_empty() => match race::fork(db, &mut run)? {
+                Ok(note) => note,
+                Err(why) => return park(db, &mut run, why, emit),
+            },
             Stage::Criteria => {
                 let request = change_request(&run)?;
                 ask(&mut run, Stage::Propose, request);
@@ -2609,22 +2711,21 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     "A change that meets the goal has to edit {}, where you put tests. Every file your tests write is frozen, so no change could be made. Put the tests in a file of their own.",
                     walls.join(" and ")
                 );
+                let feedback = vec![Feedback {
+                    kind: "refused".into(),
+                    name: "tests".into(),
+                    detail,
+                    output: String::new(),
+                }];
+                if !run.memo.entrant.is_empty() {
+                    let note = race::plead(&mut run, feedback);
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                }
                 unfreeze(db, &mut run)?;
                 run.memo.feedback.clear();
                 run.memo.blocked.clear();
-                let request = Ask::Criteria {
-                    goal: run.aim(),
-                    evidence: run.memo.evidence.clone(),
-                    checks: granted(db, &run)?,
-                    feedback: vec![Feedback {
-                        kind: "refused".into(),
-                        name: "tests".into(),
-                        detail,
-                        output: String::new(),
-                    }],
-                    bounds: bounds(&run.policy),
-                };
-                ask(&mut run, Stage::Criteria, request);
+                ask_criteria(db, &mut run, feedback)?;
                 "The change has to edit a file that holds the frozen tests. Asked once for tests in a file of their own."
                     .into()
             }
@@ -2637,16 +2738,14 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         run.memo.withdrawn
                     );
                 }
+                if !run.memo.entrant.is_empty() {
+                    let note = race::plead(&mut run, feedback);
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                }
                 unfreeze(db, &mut run)?;
                 run.memo.blocked.clear();
-                let request = Ask::Criteria {
-                    goal: run.aim(),
-                    evidence: run.memo.evidence.clone(),
-                    checks: granted(db, &run)?,
-                    feedback,
-                    bounds: bounds(&run.policy),
-                };
-                ask(&mut run, Stage::Criteria, request);
+                ask_criteria(db, &mut run, feedback)?;
                 "The proposer said that a test is at fault. Asked once for the criteria again."
                     .into()
             }
@@ -2739,7 +2838,11 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             Stage::Prepare => {
                 run.state = RunState::Verified;
                 if run.whole.is_some() {
-                    let note = "Verified. This part is ready to join the others.";
+                    let note = if run.memo.entrant.is_empty() {
+                        "Verified. This part is ready to join the others."
+                    } else {
+                        "Verified. This change can be kept."
+                    };
                     save(db, &mut run, Some((did, note)), emit)?;
                     continue;
                 }
@@ -2825,6 +2928,9 @@ pub(super) fn consult(
             .ask
             .clone()
             .ok_or("This run has no open request.")?;
+        if let Some(why) = race::stranger(&run, &request, by) {
+            return Err(why.into());
+        }
         // Refuse before spending a request the run would not accept.
         if matches!(request, Ask::Review { .. })
             && !parts::wrote(&run).all(|by| who.independent(by))
@@ -2841,6 +2947,9 @@ pub(super) fn consult(
         }
         if matches!(request, Ask::Part { .. }) {
             return Err("Ask about the part this run is on.".into());
+        }
+        if matches!(request, Ask::Race { .. }) {
+            return Err("Each model in this race has a run of its own.".into());
         }
         // The parts of a larger goal count toward its one ceiling.
         let used = run.memo.consults + parts::spent(db, id)?;
@@ -2882,7 +2991,7 @@ pub(super) fn consult(
                 Ask::Review { .. } => "an independent opinion",
                 Ask::Split { .. } => "a way to split the goal",
                 Ask::Survey { .. } => "what is worth improving",
-                Ask::Approve { .. } | Ask::Part { .. } => "nothing",
+                Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. } => "nothing",
             },
             used + 1,
             run.policy.consults
@@ -3032,13 +3141,24 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
 /// `None` when the last one left, or when its owner has to change something
 /// in the run itself.
 pub(super) fn unsent(db: &Connection, id: &str) -> Result<Option<(usize, i64)>> {
-    let run = front(db, id)?;
-    // An automatic choice can try several routes at once, so its turns count.
-    let times = match run.memo.unasked {
-        Some((at, turns)) if at == run.memo.step => turns,
-        _ => idle(&run),
-    };
-    Ok((times > 0 && run.state == RunState::Waiting).then_some((times, run.updated)))
+    // In a race every model that is left has to be kept back.
+    let mut least = None::<(usize, i64)>;
+    for run in fronts(db, id)? {
+        // An automatic choice can try several routes at once, so its turns
+        // count.
+        let times = match run.memo.unasked {
+            Some((at, turns)) if at == run.memo.step => turns,
+            _ => idle(&run),
+        };
+        if times == 0 || run.state != RunState::Waiting {
+            return Ok(None);
+        }
+        least = Some(match least {
+            Some((n, at)) => (n.min(times), at.max(run.updated)),
+            None => (times, run.updated),
+        });
+    }
+    Ok(least)
 }
 
 /// How many requests in a row for the open step never left this computer.
@@ -3053,44 +3173,49 @@ fn idle(run: &Run) -> usize {
         .count()
 }
 
-/// The run that holds the open request: this one, or the part it is on.
-fn front(db: &Connection, id: &str) -> Result<Run> {
+/// The runs that hold the open requests: this one, or the part it is on, or
+/// every model that is still in its race.
+fn fronts(db: &Connection, id: &str) -> Result<Vec<Run>> {
     let run = load(db, id)?;
-    Ok(match parts::current(db, &run)? {
-        Some(part) => load(db, &part.id)?,
-        None => run,
-    })
+    if let Some(part) = parts::current(db, &run)? {
+        return Ok(vec![load(db, &part.id)?]);
+    }
+    let racers = race::unfinished(db, &run)?;
+    Ok(if racers.is_empty() { vec![run] } else { racers })
 }
 
 /// Every request counts, also one that could not leave. When Formation itself
 /// tries again for days, those would use up the run, so they are given back.
 pub(super) fn give_back(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
-    let id = front(db, id)?.id;
-    let run = load(db, &id)?;
-    let Some(_driver) = take(&run.space)? else {
-        return Err(BUSY.into());
-    };
-    let mut run = load(db, &id)?;
-    let step = run.memo.step;
-    let all = idle(&run);
-    let done = run.memo.returned.filter(|(at, _)| *at == step);
-    let due = all.saturating_sub(done.map_or(0, |(_, n)| n));
-    if due == 0 {
-        return Ok(());
+    for run in fronts(db, id)? {
+        let Some(_driver) = take(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        let mut run = load(db, &run.id)?;
+        let step = run.memo.step;
+        let all = idle(&run);
+        let done = run.memo.returned.filter(|(at, _)| *at == step);
+        let due = all.saturating_sub(done.map_or(0, |(_, n)| n));
+        if due == 0 {
+            continue;
+        }
+        run.memo.consults = run.memo.consults.saturating_sub(due as u32);
+        run.memo.returned = Some((step, all));
+        save(db, &mut run, None, emit)?;
     }
-    run.memo.consults = run.memo.consults.saturating_sub(due as u32);
-    run.memo.returned = Some((step, all));
-    save(db, &mut run, None, emit)
+    Ok(())
 }
 
 /// Whether this run waits only because its last request did not get through.
 pub(super) fn cut(db: &Connection, id: &str) -> Result<bool> {
-    let run = front(db, id)?;
-    let last = run.memo.exchanges.last();
-    Ok(run.state == RunState::Waiting
-        && (!run.memo.consulting.is_empty()
-            || last
-                .is_some_and(|e| e.step == run.memo.step && !(e.answered || e.used || e.stopped))))
+    Ok(fronts(db, id)?.iter().any(|run| {
+        let last = run.memo.exchanges.last();
+        run.state == RunState::Waiting
+            && (!run.memo.consulting.is_empty()
+                || last.is_some_and(|e| {
+                    e.step == run.memo.step && !(e.answered || e.used || e.stopped)
+                }))
+    }))
 }
 
 pub(super) const RESUMED: &str = "Resumed after the worker was lost.";
@@ -3112,6 +3237,7 @@ pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<R
     {
         wake(db, &part.id, emit)?;
     }
+    race::wake(db, id, emit)?;
     drive(db, id, emit)?;
     parts::follow(db, id, emit)?;
     view(db, id)
@@ -3293,6 +3419,16 @@ pub(super) fn undeliver(
     view(db, id)
 }
 
+/// Ask a run to stop, as its owner does. One model in a race is taken out of
+/// it, and the others go on.
+pub(super) fn stop(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
+    let run = load(db, id)?;
+    if !run.memo.entrant.is_empty() && !remote::is_away(db, run.whole.as_deref().unwrap_or(id))? {
+        return race::withdraw(db, id, emit);
+    }
+    halt(db, id, emit)
+}
+
 /// Ask a run to stop. A run with no worker stops at once. A working run sees
 /// the request at its next step, and a check in progress is ended.
 pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
@@ -3303,13 +3439,24 @@ pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<Run
     }
     if matches!(run.state, RunState::Working | RunState::Waiting) {
         // The part first. The whole has stopped only once its part has.
-        let settled = match parts::current(db, &run)? {
+        let mut settled = match parts::current(db, &run)? {
             Some(part) => !matches!(
                 halt(db, &part.id, emit)?.state,
                 RunState::Working | RunState::Waiting
             ),
             None => true,
         };
+        let racers = race::unfinished(db, &run)?;
+        if !racers.is_empty() {
+            // The race sees that it is to stop, and not that a model failed.
+            touch(&halt_file(&run.space)?)?;
+        }
+        for racer in racers {
+            settled &= !matches!(
+                halt(db, &racer.id, emit)?.state,
+                RunState::Working | RunState::Waiting
+            );
+        }
         run = load(db, id)?;
         if matches!(run.state, RunState::Working | RunState::Waiting) {
             match drive_lock(&run.space)? {
@@ -3330,7 +3477,7 @@ pub(super) fn finished(db: &Connection, project: i64) -> Result<Vec<String>> {
     let held: Vec<String> = db
         .prepare(
             "SELECT j.value FROM runs, json_each(runs.memo,'$.revises.runs') j
-             WHERE project=? AND state='verified'",
+             WHERE project=? AND whole IS NULL AND state='verified'",
         )?
         .query_map([project], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
@@ -3387,6 +3534,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         }
     }
     let portions = parts::views(db, &run)?;
+    let (racers, _) = race::views(db, &run)?;
     let altered = altered(db, &run)?;
     let searching = searches(db, &run)?;
     let kept = run.memo.kept;
@@ -3396,6 +3544,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         schema: EVIDENCE_SCHEMA.into(),
         journal: journal(db, &run.id)?,
         parts: portions,
+        racers,
         moved: moved_past(db, run.project, &copy.base, run.memo.delivered.as_ref()),
         revises: run.memo.revises.as_ref().map(Revision::shown),
         run: run.id,
