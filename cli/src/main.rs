@@ -58,6 +58,7 @@ fn run(args: &[String]) -> Res<u8> {
         "stop" => runs::stop(&ctx),
         "leave-out" => runs::leave_out(&ctx),
         "deliver" => runs::deliver(&ctx),
+        "pull-request" => runs::pull_request(&ctx),
         "undo" => runs::undo(&ctx),
         "remove" => runs::remove(&ctx),
         "queue" => queue::queue(&ctx),

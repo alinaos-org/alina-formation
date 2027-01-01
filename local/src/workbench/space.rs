@@ -1359,10 +1359,67 @@ pub(super) struct Commit {
     pub at: i64,
 }
 
+/// Make the commits of a branch in the private copy, oldest first, on top of
+/// the commit it started from. The linked repository is only read. The dates
+/// come from the run, so repeating this names the same commits.
+pub(super) fn build(db: &Connection, id: &str, commits: &[Commit]) -> Result<Vec<String>> {
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    line_up(&dir, &root(db, space.project)?, &space.base, commits)
+}
+
+/// The linked checkout of a project.
+pub(super) fn root(db: &Connection, project: i64) -> Result<PathBuf> {
+    let root: String = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+        r.get(0)
+    })?;
+    Ok(root.into())
+}
+
+// The copy borrows the source's objects for these commands only.
+const BORROW: [(&str, &str); 3] = [
+    ("GIT_DIR", "/git"),
+    ("GIT_WORK_TREE", "/tree"),
+    ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/source/objects"),
+];
+
+fn line_up(dir: &Path, root: &Path, base: &str, commits: &[Commit]) -> Result<Vec<String>> {
+    let mut made: Vec<String> = vec![];
+    for Commit { head, message, at } in commits {
+        let date = format!("{at} +0000");
+        let dated = [
+            BORROW[0],
+            BORROW[1],
+            BORROW[2],
+            ("GIT_AUTHOR_DATE", date.as_str()),
+            ("GIT_COMMITTER_DATE", date.as_str()),
+        ];
+        let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
+            .space(dir)
+            .env(COPY)
+            .line()?;
+        let parent = made.last().map_or(base, String::as_str);
+        let next = commit(
+            &Call::new(&["commit-tree", &tree, "-p", parent, "-F", "-"])
+                .source(root)
+                .space(dir)
+                .env(&dated)
+                .input(message.as_bytes())
+                .line()
+                .map_err(
+                    |_| "The linked repository no longer holds the commit this run started from.",
+                )?,
+        )?;
+        made.push(next);
+    }
+    Ok(made)
+}
+
 /// Add one new branch to the linked repository, with one commit for each
 /// checkpoint and message, on top of the commit this copy started from.
-/// Nothing that exists there is changed. The dates come from the run, so
-/// repeating this names the same commits and finds the branch in place.
+/// Nothing that exists there is changed. Repeating this finds the branch in
+/// place.
 pub(super) fn deliver(
     db: &Connection,
     id: &str,
@@ -1373,45 +1430,11 @@ pub(super) fn deliver(
     let dir = dir(id)?;
     let _writer = lock(&dir)?;
     let space = load(db, id)?;
-    let root: String = db.query_row(
-        "SELECT root FROM links WHERE project=?",
-        [space.project],
-        |r| r.get(0),
-    )?;
-    let root = PathBuf::from(root);
+    let root = root(db, space.project)?;
     let wanted = format!("refs/heads/{branch}");
-    // The copy borrows the source's objects for these two commands only.
-    let borrow = [
-        ("GIT_DIR", "/git"),
-        ("GIT_WORK_TREE", "/tree"),
-        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/source/objects"),
-    ];
-    let mut made = space.base.clone();
-    for Commit { head, message, at } in commits {
-        let date = format!("{at} +0000");
-        let dated = [
-            borrow[0],
-            borrow[1],
-            borrow[2],
-            ("GIT_AUTHOR_DATE", date.as_str()),
-            ("GIT_COMMITTER_DATE", date.as_str()),
-        ];
-        let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
-            .space(&dir)
-            .env(COPY)
-            .line()?;
-        made = commit(
-            &Call::new(&["commit-tree", &tree, "-p", &made, "-F", "-"])
-                .source(&root)
-                .space(&dir)
-                .env(&dated)
-                .input(message.as_bytes())
-                .line()
-                .map_err(
-                    |_| "The linked repository no longer holds the commit this run started from.",
-                )?,
-        )?;
-    }
+    let made = line_up(&dir, &root, &space.base, commits)?
+        .pop()
+        .unwrap_or_else(|| space.base.clone());
     let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &wanted])
         .source(&root)
         .env(SOURCE)
@@ -1432,7 +1455,7 @@ pub(super) fn deliver(
     ])
     .source(&root)
     .space(&dir)
-    .env(&borrow)
+    .env(&BORROW)
     .input(format!("{made}\n^{}\n", space.base).as_bytes())
     .limit(64 * 1024 * 1024)
     .seconds(120)
