@@ -94,8 +94,8 @@ On 2027-01-01, with a made-up project of two files and OpenCode 2.7.0:
 * **A refusal.** Its first model met the provider's free limit. The run paused, said so in the agent's own words, and went on later with another of its models.
 * **Control from a real app.** Claude Code started `formation mcp` with `--may read`, found the paused run and said why it stood still.
 
-Kimi Code CLI 2.12.0 started in the sandbox and asked for a sign-in, as it should. HERMES
+Kimi Code CLI 2.12.0 started in the sandbox and asked for a sign-in, as it should. Hermes 1.1.2 started in the sandbox too. Neither has answered a run yet.
 
-Nobody has tried any other agent, or an agent with a large project.
+No other agent has been tried, and none with a large project.
 
 [`check_agents.py`](../scripts/check_agents.py) tests both directions with a synthetic agent that also tries to leave its sandbox.
