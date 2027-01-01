@@ -10,7 +10,7 @@ This page takes you from an installed Formation to a tested change on a branch o
 nix profile add .
 ```
 
-This gives you the **Formation by Alina** menu entry and these commands. `formation` does every step in a terminal. `formation-desktop` opens the window. `formation-claude`, `formation-codex` and `formation-grok` sign a subscription client in. `formation-local` is the headless worker behind all of them. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
+This gives you the **Formation by Alina** menu entry and these commands. `formation` does every step in a terminal. `formation-desktop` opens the window. `formation-claude`, `formation-codex` and `formation-grok` sign a subscription client in. `formation-phone` serves [the page for your phone](52-phone.md), once you turn it on. `formation-local` is the headless worker behind all of them. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
 
 To try it without installing, run `nix build .` and use the programs in `result/bin`.
 
@@ -125,6 +125,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
 | Prefer a model for one kind of work | `--prefer survey=grok-5`, with `auto` |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
+| Use [your phone or a browser](52-phone.md) | `formation phone on`, then `formation phone pair` |
 | Read or change checks | `formation checks`, `formation checks --suggest`, or your own with `formation checks --command "make test"` |
 
 A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified, 5 when it stopped and 6 while it is still on another computer.

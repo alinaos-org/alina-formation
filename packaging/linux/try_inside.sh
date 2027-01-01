@@ -29,6 +29,7 @@ grep -q '^Installed' install.log
 if grep -E 'needs|does not let|One more step' install.log; then exit 1; fi
 formation-desktop --version
 formation --version
+formation-phone --version
 formation --help | head -5
 [[ -s ~/.local/share/man/man1/formation.1 && -s ~/.local/share/bash-completion/completions/formation ]]
 echo '== headless'

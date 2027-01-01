@@ -180,7 +180,7 @@ pub struct Team {
 }
 
 impl Team {
-    fn of(ctx: &Ctx, author: Option<&str>) -> Res<Self> {
+    pub fn of(ctx: &Ctx, author: Option<&str>) -> Res<Self> {
         let answers = ctx.line.get("answers").map(advisor).transpose()?;
         let reviews = match ctx.line.get("reviews") {
             Some("none") => Some(None),
@@ -283,7 +283,7 @@ impl Team {
     }
 
     /// What asking them does, as the owner reads it before saying yes.
-    fn says(&self, most: u32, policy: &wb::Policy) -> Res<String> {
+    pub fn says(&self, most: u32, policy: &wb::Policy) -> Res<String> {
         let names = self.names(policy);
         let clients: Vec<&str> = names.iter().fold(vec![], |mut all, a| {
             let name = match a.client {
@@ -582,7 +582,7 @@ fn document<T: serde::de::DeserializeOwned>(path: &str) -> Res<T> {
         .map_err(|_| Fail::new(format!("{path} is not in the right format.")))
 }
 
-fn chosen(ctx: &Ctx) -> Res<wb::Linked> {
+pub fn chosen(ctx: &Ctx) -> Res<wb::Linked> {
     let p = project::choose(ctx.line.get("project"))?;
     if p.checks == 0 {
         return Err(Fail::new(format!(

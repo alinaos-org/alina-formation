@@ -26,7 +26,7 @@ id=dev.alina.formation.gpui
 lib=$prefix/lib/formation
 entry=$prefix/share/applications/$id.desktop
 icon=$prefix/share/icons/hicolor/128x128/apps/$id.png
-programs=(formation formation-desktop formation-local formation-claude formation-codex formation-grok)
+programs=(formation formation-desktop formation-local formation-phone formation-claude formation-codex formation-grok)
 help=(man/man1/formation.1 bash-completion/completions/formation zsh/site-functions/_formation fish/vendor_completions.d/formation.fish)
 
 check() {
