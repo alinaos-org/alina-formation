@@ -24,7 +24,7 @@ const COMMON: &[&str] = &[
 ];
 
 /// Said of a project whose first tests a run will write.
-const UNTESTED: &str = "The {} project has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.";
+const UNTESTED: &str = "{} has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.";
 
 /// Folders with their own build files that one grant covers.
 const SITES: usize = 6;
@@ -364,6 +364,12 @@ fn python_test(path: &str) -> bool {
             .is_some_and(|n| n.starts_with("test") && n.ends_with(".py"))
 }
 
+/// A file that shows or feeds something else, and says nothing of the project.
+fn sample(path: &str) -> bool {
+    path.split('/')
+        .any(|part| matches!(part, "example" | "examples" | "fixtures" | "testdata"))
+}
+
 /// CTest finds tests only when the top file turns it on. CMake reads the names
 /// of its commands without regard to case.
 fn declares_tests(text: &str) -> bool {
@@ -459,6 +465,7 @@ fn sites_with(
     installed: &dyn Fn(&str) -> bool,
 ) -> (Vec<Site>, Vec<String>) {
     let (mut found, mut notes): (Vec<Site>, Vec<String>) = (vec![], vec![]);
+    let mut untested: Vec<(String, &str)> = vec![];
     for folder in folders(files) {
         let at = |name: &str| under(&folder, name);
         let has = |name: &str| files.contains(&at(name).as_str());
@@ -506,10 +513,11 @@ fn sites_with(
             if declares_tests(&text) {
                 add(&CMAKE, Need::Nothing);
             } else {
-                notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Choose a runner file.".into());
+                notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Give the command that tests it, or choose a runner file.".into());
             }
         }
         let own: Vec<&str> = files.iter().filter_map(|f| within(&folder, f)).collect();
+        let compiled = has("Cargo.toml") || has("go.mod");
         let mut version = None;
         // A folder without its own Python settings belongs to the one above.
         let python = folder.is_empty() || has("pyproject.toml");
@@ -517,7 +525,7 @@ fn sites_with(
             let pytest = has("pytest.ini")
                 || own
                     .iter()
-                    .any(|f| matches!(*f, "conftest.py" | "tests/conftest.py"))
+                    .any(|f| f.rsplit('/').next() == Some("conftest.py") && !sample(f))
                 || [
                     "pyproject.toml",
                     "requirements.txt",
@@ -535,15 +543,38 @@ fn sites_with(
                                 && (n.starts_with("test_") || n.ends_with("_test.py"))
                         })
             });
-            if tests && pytest {
+            // The Python files of a C project drive its built program, and
+            // those of any other project are its helpers.
+            let package = [
+                "pyproject.toml",
+                "setup.py",
+                "setup.cfg",
+                "requirements.txt",
+            ]
+            .iter()
+            .any(|f| has(f));
+            let native = ["CMakeLists.txt", "configure.ac", "meson.build"]
+                .iter()
+                .any(|f| has(f));
+            if native && !package {
+                if tests {
+                    notes.push("The Python tests of this C or C++ project probably need its built program, so Formation has no check for them. Give the command that builds and tests it.".into());
+                }
+            } else if tests && pytest {
                 add(&PYTEST, Need::Python);
             } else if tests {
                 add(&PYTHON, Need::Nothing);
-            } else if !pytest && own.iter().any(|f| f.ends_with(".py")) {
-                notes.push(UNTESTED.replace("{}", "Python"));
+            } else if folder.is_empty()
+                && !pytest
+                && (package || !compiled)
+                && own.iter().any(|f| f.ends_with(".py"))
+            {
+                // The check at the top finds the tests of every folder.
+                untested.push((folder.clone(), "Python"));
                 add(&PYTHON_FIRST, Need::Imports);
             }
             if tests
+                && (package || !native)
                 && let Some(file) = read(&at("pyproject.toml"))
                     .as_deref()
                     .and_then(version_file)
@@ -572,7 +603,7 @@ fn sites_with(
                     .any(|f| [".js", ".mjs", ".cjs"].iter().any(|end| f.ends_with(end)))
             {
                 // Node.js passes when it finds no test file.
-                notes.push(UNTESTED.replace("{}", "Node.js"));
+                untested.push((folder.clone(), "Node.js"));
                 add(&NODE, need);
             }
         }
@@ -583,6 +614,25 @@ fn sites_with(
         {
             site.version = version;
         }
+    }
+    // A check without tests is a way to start. A project that has other checks
+    // can start with those.
+    let empty = |s: &Site| {
+        untested
+            .iter()
+            .any(|(f, n)| *f == s.folder && *n == s.kind.name)
+    };
+    if !found.iter().all(empty) {
+        found.retain(|s| !empty(s));
+        untested.clear();
+    }
+    for (folder, name) in untested {
+        let what = if folder.is_empty() {
+            format!("The {name} project")
+        } else {
+            format!("The {name} project in {folder}")
+        };
+        notes.push(UNTESTED.replace("{}", &what));
     }
     // One grant has one Python path and one node_modules folder. A folder
     // whose packages are here comes before one whose packages are not.
@@ -1140,6 +1190,39 @@ mod tests {
         assert_eq!(
             found(&["src/test_a.py", "conftest.py"], ""),
             (top("Python", Need::Python), 0)
+        );
+        assert_eq!(
+            found(&["tests/http/test_a.py", "tests/http/conftest.py"], ""),
+            (top("Python", Need::Python), 0)
+        );
+        assert_eq!(
+            found(&["tests/test_a.py", "examples/conftest.py"], ""),
+            (top("Python", Need::Nothing), 0)
+        );
+        // Tests that drive a built C program, and a helper beside Rust.
+        let curl = [
+            "CMakeLists.txt",
+            "tests/http/test_a.py",
+            "tests/http/conftest.py",
+        ];
+        assert_eq!(found(&curl, ""), (vec![], 2));
+        assert_eq!(found(&["CMakeLists.txt", "a.py"], ""), (vec![], 1));
+        assert_eq!(
+            found(&["Cargo.toml", "Cargo.lock", "tool.py"], lock),
+            (top("Rust", Need::Nothing), 0)
+        );
+        // Packages without tests beside one that has them add nothing.
+        let three = [
+            "tests/test_a.py",
+            "b/pyproject.toml",
+            "b/b.py",
+            "c/package.json",
+            "c/c.js",
+        ];
+        assert_eq!(found(&three, "{}"), (top("Python", Need::Nothing), 0));
+        assert_eq!(
+            found(&["b/pyproject.toml", "b/b.py"], ""),
+            (top("Python", Need::Imports), 1)
         );
         // The first tests are still to be written.
         assert_eq!(
