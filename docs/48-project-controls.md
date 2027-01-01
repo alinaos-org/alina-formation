@@ -95,6 +95,8 @@ The accessible result groups its heading, field labels, literal values and conse
 
 ## Development runs
 
+A [phone or browser](52-phone.md) shows the same runs with their changes, and uses the same arrangement for new goals.
+
 These commands reach the selected project's [development run](../local/workbench.rs) without a screen. They act on the most recently updated run that is working, waiting for a reply or stopped. With none, **Run status** shows the latest run or says the project has none. `Results` reaches every finished change by number. To act on any other run, use the development runs window.
 
 | Command | Permission | Review | Result |
@@ -130,7 +132,7 @@ A resumed run never asks a model. A session cannot choose a model or a limit for
 
 ### Edit live
 
-These reach the selected project's newest [conversation with an editing agent](52-edit-live.md). Its owner began it, and chose who answers, in the window or a terminal.
+These reach the selected project's newest [conversation with an editing agent](54-edit-live.md). Its owner began it, and chose who answers, in the window or a terminal.
 
 | Command | Permission | Review | Result |
 |---|---|---|---|

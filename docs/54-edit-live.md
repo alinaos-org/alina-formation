@@ -1,4 +1,4 @@
-# 52 · Edit live with an agent
+# 54 · Edit live with an agent
 
 Talk with Claude Code or Codex while it edits your project in a private copy. You see each step and the change as it grows. Say more while it works, comment on lines, and go back to any message with the files as they were then. Your repository changes only when you put the result on a branch.
 

@@ -4,8 +4,9 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
-* **Edit live with an agent.** [Talk with Claude Code or Codex](docs/52-edit-live.md) while it changes a private copy of your project. Steer it while it works, comment on lines, go back to any message with its files, run your checks and put the result on a branch. In the window, with `formation chat`, and from a private voice or glasses session.
+* **Edit live with an agent.** [Talk with Claude Code or Codex](docs/54-edit-live.md) while it changes a private copy of your project. Steer it while it works, comment on lines, go back to any message with its files, run your checks and put the result on a branch. In the window, with `formation chat`, and from a private voice or glasses session.
 * **Comment on lines of a finished change.** Press the lines, or use `formation revise --on`. Each comment reaches the model with the lines it is about.
+* **Use Formation from your phone or any browser.** See runs, start a goal, approve parts, read the change, put it on a branch, stop, and get alerts. Your own computer serves the page, with no account and no server in between. `formation phone on` sets it up, with Tailscale or your own HTTPS address. [Use Formation from your phone](docs/52-phone.md)
 * **Pull requests on GitHub.** `formation pull-request`, or Ctrl+H on a verified run, shows what would be sent and asks first. It then shows the checks and remarks there, and can answer them with a new change on the same pull request. It uses your own `gh` sign-in. [How it works](docs/49-development-workbench.md#open-a-pull-request)
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
 * **Leaves out failing Node.js tests** with Node's own test runner and vitest.

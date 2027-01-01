@@ -25,6 +25,8 @@ The last command opens the offline example. If your shell does not find it, use 
 
 You can also work [in a terminal](50-getting-started.md#in-a-terminal) with the `formation` command, which installs beside the window with its manual page and shell completions.
 
+To see and steer your runs away from the computer, [turn on the page for your phone](52-phone.md). It is off until you do.
+
 `install.sh` puts the programs in `~/.local/lib/formation`, links them in `~/.local/bin` and adds a menu entry. It then names what is missing. A desktop system usually has everything. A minimal one needs these packages.
 
 ```sh
@@ -41,7 +43,7 @@ To see what is missing without installing, run `./install.sh --check`.
 
 Close Formation first. To upgrade, unpack the new archive and run its `install.sh`. It replaces the old programs. Your library [is copied before its format changes](50-getting-started.md#upgrades-and-going-back).
 
-To remove Formation, run this. Your library stays in `~/.local/share/formation`.
+To remove Formation, run this. Your library stays in `~/.local/share/formation`. If you [use it from a phone](52-phone.md), run `formation phone off` first.
 
 ```sh
 ~/.local/lib/formation/*/install.sh --uninstall

@@ -592,7 +592,7 @@ unshare -Un --map-current-user --keep-caps bash -ec '
 
 | Interest | Documents |
 |---|---|
-| Use it | [Install](51-install.md) · [Getting started](50-getting-started.md) · [Development workbench](49-development-workbench.md) · [Edit live](52-edit-live.md) · [Voice and glasses](48-project-controls.md) |
+| Use it | [Install](51-install.md) · [Getting started](50-getting-started.md) · [Development workbench](49-development-workbench.md) · [Edit live](54-edit-live.md) · [Your phone](52-phone.md) · [Voice and glasses](48-project-controls.md) |
 | Product | [Vision](01-product-vision.md) · [Competition](02-competitive-research.md) · [Matrix](03-feature-comparison-matrix.md) · [Opportunities](04-market-opportunities.md) |
 | Requirements | [Functional](05-functional-requirements.md) · [Quality](06-nonfunctional-requirements.md) · [Testing](17-testing-and-evaluation.md) |
 | Design | [Technology](07-technology-evaluation.md) · [Architecture](08-system-architecture.md) · [Orchestration](09-agent-orchestration.md) · [Provider integrations](10-model-provider-integrations.md) |

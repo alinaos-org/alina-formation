@@ -94,13 +94,14 @@ formation deliver
 
 | | |
 |---|---|
-| **Edits with you** | [Talk with Claude Code or Codex](docs/52-edit-live.md) while it changes a private copy. Steer it while it works, comment on lines, and go back to any message |
+| **Edits with you** | [Talk with Claude Code or Codex](docs/54-edit-live.md) while it changes a private copy. Steer it while it works, comment on lines, and go back to any message |
 | **Finds the work** | Let it [look for improvements itself](docs/49-development-workbench.md#let-formation-find-the-work). It does the ones you approve, one at a time |
 | **Works through a queue** | Leave [several runs](docs/49-development-workbench.md#queue-runs-across-projects) for the night. `formation health` says whether you can leave it alone |
 | **Keeps results current** | [Ask for changes](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result) to a finished result, or [bring it to your newest commit](docs/49-development-workbench.md#bring-a-finished-result-up-to-date) after your project has moved on |
 | **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
 | **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |
 | **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Tried with a separate Linux VM, not yet with a second physical computer |
+| **Comes along on your phone** | See runs, start and approve them, read the change and get alerts on [a page your own computer serves](docs/52-phone.md). Tried in a browser the size of a phone, not yet on a real one |
 | **Works without a screen** | A private voice or glasses session can [start, change, read and stop runs](docs/48-project-controls.md#development-runs). No physical glasses or microphone has been tested |
 | **Looks the way you like** | 22 light and dark themes or your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks) |
 

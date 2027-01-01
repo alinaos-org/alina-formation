@@ -1892,7 +1892,7 @@ pub(crate) fn allowed(project: i64) -> Result<Option<(Allowed, String, bool)>> {
         return Ok(None);
     };
     spoken::of(&db, project)?
-        .map(|a| Ok((a.clone(), spoken::name(&a)?, queue::paused(&db)?)))
+        .map(|a| Ok((a.clone(), a.seen, queue::paused(&db)?)))
         .transpose()
 }
 

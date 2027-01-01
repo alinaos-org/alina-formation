@@ -12,6 +12,7 @@ These matter most:
 * Project text or a model's answer that gains a permission its owner did not give
 * A sign-in, key or private text that ends up in a prompt, a log or another project
 * A paid request that the owner did not allow
+* Anything that [the page for your phone](docs/52-phone.md#how-it-is-kept-safe) shows or does for a device that is not paired
 
 ## What to expect of it
 
