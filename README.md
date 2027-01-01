@@ -28,7 +28,7 @@ It is free software. Your library stays on your computer, and there is no Format
 </picture>
 
 * **The tests come first.** They are fixed before any change is written, and must fail on the old code where that makes sense.
-* **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so, and nothing is ever pushed.
+* **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so. Nothing is pushed either, unless you read and confirm a [pull request](docs/49-development-workbench.md#open-a-pull-request).
 * **Verified means** that the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. Read it before you merge it.
 
 In [14 live trials](docs/49-development-workbench.md#live-trials), mostly on small projects with precise goals, 13 were verified and one stopped for a good reason. That page also has harder projects, and what went wrong.

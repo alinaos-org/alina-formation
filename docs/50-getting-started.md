@@ -72,7 +72,7 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 6. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
 7. When the run is verified, its page shows the change, file by file. **Review details** adds the criteria, every attempt and the journal. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
 8. Not quite right? Press **Ctrl+K**, say what should be different and press **Ctrl+Enter**. A new run starts [from this result](49-development-workbench.md#ask-for-changes-to-a-finished-result), and this one stays as it is.
-9. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
+9. Merge the branch yourself when you are satisfied. The window shows the command and can copy it. If the project is on GitHub, **Ctrl+H** offers [a pull request](49-development-workbench.md#open-a-pull-request) in its place. It shows everything it would send and asks first.
 
 **Verified** means the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. The [live trials](49-development-workbench.md#live-trials) show how often it was.
 

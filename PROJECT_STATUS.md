@@ -18,14 +18,34 @@ Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code o
 
 | Check | Result |
 |---|---|
-| `check_phone.py` on an earlier build: a real browser, and raw requests that must be refused | Passed. Its pictures then showed proposed parts as "undefined", which is fixed and now checked |
-| `check_queue.py` and `check_workbench.py` | Passed. `check_queue` ran out of time once on a busy computer and passed alone |
+| On the finished package: `check_phone.py`, with a real browser and raw requests that must be refused, `check_cli.py` and both session checks, `controls` and `controls_runs` | Passed. An earlier build showed proposed parts as "undefined", which is fixed and now checked |
+| `check_queue.py` and `check_workbench.py`, on an earlier build | Passed. `check_queue` ran out of time once on a busy computer and passed alone |
+| 28 unit tests of the page's program, Clippy on it and on the command | Passed, clean |
 | The pairing QR code, read by ZXing | Right in all 5 sizes tried |
-| The finished package, `check_phone.py` again and `check_cli.py` | Still to run |
+| The other check groups | Not run for this work |
 
 API spending: none. The checks use stand-ins for the models, so they used no subscription either.
 
 **Not done.** No real iPhone or Android phone, no real tailnet and no real push service was used, and no AR glasses. The browser check uses Chromium at a phone's size. Talking to an agent while it works is not on the page. Next: pair a real iPhone and a real Android phone, and see an alert arrive on each.
+
+## Pull requests from a verified change · 2026-12-31
+
+Branch `claude/project-thread-bmjmva`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A verified result can become a pull request on GitHub,** with the owner's own `gh` and only after they saw the repository, the title, the text and the number of commits. It works from a JSON request, from `formation pull-request` and in the window. [How to use it](docs/49-development-workbench.md#open-a-pull-request), [ADR 110](docs/adr/110-pull-requests.md)
+* **Its checks and remarks can be read in Formation.** They can fill a request for changes, which the owner reads before it starts. The new result moves the same pull request on.
+* **T3 Code was compared with Formation from its source.** [Comparison](docs/53-t3-code-comparison.md)
+
+API spending and model requests: none. The checks use recorded replies.
+
+| Check | Result |
+|---|---|
+| All 25 checks of development runs on the built package, with the windows and the new `check_pull`, which has a stand-in for `gh` and GitHub | Passed. Eight first failed because this worktree linked no test tools or old ones |
+| 131 workbench tests of the worker, 20 tests of the command, Clippy on both | Passed, clean |
+| GitHub's five checks, with Clippy and all 122 tests of the desktop, two of them new | Passed |
+| The other check groups | Not run for this work |
+
+**Not done.** No pull request has been opened on GitHub itself by Formation. There is no voice or glasses action for it. Forks, other hosts and the logs of checks are not supported. Next: open one on a real repository that the owner picks.
 
 ## Version 0.1.1 published · 2026-12-31
 
