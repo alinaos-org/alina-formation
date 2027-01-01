@@ -6,6 +6,25 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Models from any provider · 2027-01-01
+
+Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Grok Build is a fourth included route.** One Grok plan reaches models of xAI, Anthropic, OpenAI, Google and others. It has its own sign-in, made with `formation-grok connect`, and is not asked once the plan could start to bill. [How to use it](docs/49-development-workbench.md), [ADR 103](docs/adr/103-models-from-any-provider.md)
+* **Five paid providers are added** beside Anthropic and OpenAI: xAI, Google, OrcaRouter, Abliteration.ai and Experiential Labs. Each is off until the owner gives a key file and a monthly ceiling.
+* **Included routes come first.** A paid one is asked only when the owner named it for the run, and only after the included ones.
+* **The owner can prefer a model for a kind of request,** such as `grok-5` for finding work. It is used from the day an allowed route offers it.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the phone's program, with `main` merged in | Passed, clean |
+| Clippy of the desktop | Clean |
+| Built package and its checks | Pending |
+
+Live use: four short questions to the real Grok Build client on the owner's plan, outside Formation. The plan reported no extra cost. API spending: none.
+
+**Not done.** No request has gone to any of the five new paid providers, because the owner has not allowed spending there. The Grok route has not been used live inside Formation, because it needs the owner's own sign-in. Grok 5 was not offered to this plan or on the public API on 2026-12-31. Next: after the owner's sign-in, one real run with a Grok model, and then a small paid trial of each provider that the owner allows.
+
 ## Use Formation from a phone · 2027-01-01
 
 Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
