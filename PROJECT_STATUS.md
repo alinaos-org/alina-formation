@@ -18,12 +18,10 @@ API spending and model requests: none. The checks use recorded replies.
 
 | Check | Result |
 |---|---|
-| `check_pull`, with a stand-in for `gh` and GitHub | Passed on a development build |
-| `check_revise`, `check_parts`, `check_cycle` | Passed on a development build |
+| All 25 checks of development runs on the built package, with the windows and the new `check_pull`, which has a stand-in for `gh` and GitHub | Passed. Eight first failed because this worktree linked no test tools or old ones |
 | 131 workbench tests of the worker, 20 tests of the command, Clippy on both | Passed, clean |
-| `check_cli` | Not run to its end. It needs a whole package, and the development folder holds only the worker and the command |
 | GitHub's five checks, with Clippy and all 122 tests of the desktop, two of them new | Passed |
-| The window, accessibility and installer groups | Not run for this work |
+| The other check groups | Not run for this work |
 
 **Not done.** No pull request has been opened on GitHub itself by Formation. There is no voice or glasses action for it. Forks, other hosts and the logs of checks are not supported. Next: open one on a real repository that the owner picks.
 
