@@ -422,9 +422,10 @@ fn a_pull_request_sends_only_what_was_shown(cx: &mut TestAppContext) {
     desk.keys("ctrl-h");
     let sent = desk.take(asks);
     assert!(matches!(
-        sent.action,
+        &sent.action,
         wb::Action::PullRequest { confirmed: false, seal, .. } if seal.is_empty()
     ));
+    drop(sent);
     // An answer about another run is not shown here.
     desk.with(|panel, _, cx| {
         panel.shown("Read it.".into(), offer(B), Then::Say, cx);
