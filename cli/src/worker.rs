@@ -61,6 +61,7 @@ fn start(args: &[&str], body: &[u8]) -> Res<(Child, BufReader<ChildStdout>)> {
             ]
             .into_iter()
             .chain(wb::TOOL_FOLDERS)
+            .chain(wb::MIRRORS)
             .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")

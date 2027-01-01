@@ -3,7 +3,7 @@
 //! When the owner asks, Formation runs the granted test checks on a private
 //! copy, reads which tests fail and proposes the same commands without them.
 //! It proposes only what then passed. The owner reads it and grants it.
-use super::{cycle, runner, space};
+use super::{cycle, fetch, runner, space};
 use crate::{Result, bench::*};
 use rusqlite::Connection;
 
@@ -461,12 +461,19 @@ pub(super) fn set_aside(
         notes,
         prepare: false,
         runner: changed.then(|| Box::new(saved.runner)),
+        fetch: vec![],
     })
 }
 
 /// Ask what is running in this project's copies to end. A development run has
 /// its own stop, and its checks are left alone.
 pub(super) fn stop(db: &Connection, project: i64) -> Result<View> {
+    if fetch::stop(project)? {
+        return Ok(View::Stopping {
+            space: String::new(),
+            requested: true,
+        });
+    }
     let running: Vec<String> = db
         .prepare(
             "SELECT DISTINCT s.id FROM spaces s JOIN checks c ON c.space=s.id

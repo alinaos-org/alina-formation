@@ -240,7 +240,7 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
                 term.mark("✓", &spelled(check));
             }
         }
-        None => offer(ctx, project, revision, false, "")?,
+        None => offer(ctx, project, revision, (false, false), "")?,
     }
 
     let (say, found, next) = needs()?;
@@ -587,8 +587,10 @@ pub fn checks(ctx: &Ctx) -> Res<u8> {
     if ctx.line.get("command").is_some_and(|c| c.trim().is_empty()) {
         return Err(Fail::new("Give the command that tests the project."));
     }
-    if ctx.line.has("suggest") || ctx.line.has("packages") || !command.is_empty() {
-        offer(ctx, p.project, revision, ctx.line.has("packages"), command)?;
+    let download = ctx.line.has("download");
+    let packages = ctx.line.has("packages") || download;
+    if ctx.line.has("suggest") || packages || !command.is_empty() {
+        offer(ctx, p.project, revision, (packages, download), command)?;
         return Ok(0);
     }
     if term.json {
@@ -631,7 +633,14 @@ pub fn progress(term: &Term, event: &wb::Event) {
 }
 
 /// Let Formation propose checks, with outside packages if the owner agrees.
-fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool, command: &str) -> Res<()> {
+/// A general yes does not cover a download. That has its own option.
+fn offer(
+    ctx: &Ctx,
+    project: i64,
+    revision: i64,
+    (packages, download): (bool, bool),
+    command: &str,
+) -> Res<()> {
     let term = &ctx.term;
     let suggest = |prepare| {
         term.live(if prepare {
@@ -661,6 +670,51 @@ fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool, command: &str) 
             && term.agreed("Copy what is needed, to the place named above?")?
         {
             answer = suggest(true)?;
+        }
+    }
+    // What one download makes readable can show that another is needed.
+    for _ in 0..4 {
+        let View::Suggested { notes, fetch, .. } = &answer.1 else {
+            break;
+        };
+        if fetch.is_empty() || (term.json && !download) {
+            break;
+        }
+        let fetch = fetch.clone();
+        let what: Vec<String> = fetch.iter().map(wb::Fetch::label).collect();
+        let what = clean(&what.join(", and "));
+        for note in notes {
+            term.mark("·", note);
+        }
+        let agreed =
+            download || (term.asks() && !term.yes && term.agreed(&format!("Download {what}?"))?);
+        if agreed {
+            answer = worker::follow(
+                Action::Fetch {
+                    project,
+                    fetch,
+                    command: command.into(),
+                },
+                &mut |e| {
+                    if let wb::Event::Progress {
+                        seconds,
+                        output_bytes,
+                        ..
+                    } = e
+                    {
+                        term.live(&format!(
+                            "Downloading {what}, {seconds} s, {} MiB on disk",
+                            output_bytes >> 20
+                        ));
+                    }
+                    term.event(e);
+                },
+            )?;
+        } else if !term.asks() || term.yes {
+            term.next("Download them with", "formation checks --download");
+            break;
+        } else {
+            break;
         }
     }
     proposed(term, project, revision, answer)
