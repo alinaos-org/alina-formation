@@ -90,6 +90,8 @@ Give one goal to two, three or four models at once. Each makes the whole change 
 4. Requests go out at the same time. Checks take turns, so they need no more memory than those of one run. Another model reviews each change.
 5. Formation keeps one change and says what decided it. Put it on a branch as usual.
 
+![A finished race with what each model did, which change was kept and why](previews/native-runs-race.png)
+
 In a terminal it is `formation improve --race claude,codex "GOAL"`. Name a model after a colon, such as `claude:claude-opus-5-6`.
 
 **What decides.** A change must first pass every check and its review. Of those that do, Formation prefers, in this order:

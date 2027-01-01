@@ -152,7 +152,6 @@ def run():
             wait(lambda: asked() == [SONNET], "the first request")
             hold[SONNET].unlink()
             wait(lambda: HAIKU in asked(), "the race")
-            said("Models in this race")
             said(f"Model 2. Claude Code {HAIKU}. In progress.")
             said(f"Take Claude Code {HAIKU} out of the race for good")
             shot("racing")
