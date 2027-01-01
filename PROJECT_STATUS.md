@@ -18,7 +18,7 @@ Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code o
 
 | Check | Result |
 |---|---|
-| On the finished package: `check_phone.py`, with a real browser and raw requests that must be refused, `check_cli.py` and both session checks, `controls` and `controls_runs` | Passed. An earlier build showed proposed parts as "undefined", which is fixed and now checked |
+| On the finished package, before pull requests were merged in: `check_phone.py`, with a real browser and raw requests that must be refused, `check_cli.py` and both session checks, `controls` and `controls_runs` | Passed. An earlier build showed proposed parts as "undefined", which is fixed and now checked |
 | `check_queue.py` and `check_workbench.py`, on an earlier build | Passed. `check_queue` ran out of time once on a busy computer and passed alone |
 | 28 unit tests of the page's program, Clippy on it and on the command | Passed, clean |
 | The pairing QR code, read by ZXing | Right in all 5 sizes tried |
