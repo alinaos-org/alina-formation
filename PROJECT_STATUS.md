@@ -12,11 +12,22 @@ Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code o
 
 * **A run waits for its subscription and goes on by itself** after the reset, from the queue or started directly. [How it works](docs/49-development-workbench.md#when-a-subscription-runs-out), [ADR 107](docs/adr/107-waiting-for-a-subscription.md)
 * **Signs of paid use still pause a client until its owner clears it.** No API account stands in for a full plan.
+* **A full Grok plan waits too.** Formation reads its free report again after an hour. Billed extra usage still waits for the owner.
+* **A live conversation ends on a full plan** and says when the client can be asked again. With Claude it also ends when the plan is nearly used and paid use is not ruled out.
 * The library moves to schema 34.
 
-Checks are still running. Their results will stand here before this is merged.
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the phone's program, and the window's unit tests in the package build | Passed, clean |
+| All 141 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `89df9f2`, with the new `check_resume` | 140 passed. `pilot` failed there and passed on the same package when run from another folder |
+| Why `pilot` failed | The checkout was inside `.claude`, and Formation refuses to read files in a private client folder |
+| GitHub's five checks of `89df9f2` | Passed |
+| The `replay` group, and any run with a real client | Not run |
 
 **Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
+
 ## Edit live with an agent · 2027-01-01
 
 Branch `claude/project-thread-irxz7r`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
