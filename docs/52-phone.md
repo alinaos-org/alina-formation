@@ -93,6 +93,6 @@ This ends the page, closes what Formation opened in Tailscale and forgets every 
 * **A phone sends one of a few named requests.** It cannot send a command of its own. The computer makes the real request, with the limits you set there.
 * **Goals, model answers and file names are shown as text only.** The page loads nothing from anywhere else.
 
-Whoever holds an unlocked, paired phone can do what the left column above says. Forget a lost phone at your computer. [ADR 103](adr/103-a-page-for-the-phone.md) has the reasons.
+Whoever holds an unlocked, paired phone can do what the left column above says. Forget a lost phone at your computer. [ADR 108](adr/108-a-page-for-the-phone.md) has the reasons.
 
 **Tested** in Chromium at the size of a phone, with stand-ins for Tailscale and the push service. Not yet tested on a real iPhone or Android phone.

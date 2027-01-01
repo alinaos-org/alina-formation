@@ -1,4 +1,4 @@
-# 103 · A page for the phone
+# 108 · A page for the phone
 
 **Date:** 2026-12-31 · **Status:** implemented in Linux preview. Follows [075](075-monitorless-computing.md), [085](085-new-goals-from-a-session.md), [091](091-command-line.md) and [094](094-another-computer.md)
 
