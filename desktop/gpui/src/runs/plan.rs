@@ -1,6 +1,9 @@
 //! How the next run works: one change, a goal split into parts, or a shift in
 //! which Formation finds the work itself. Also the checks its owner requires.
-use super::{view::hint, *};
+use super::{
+    view::{WARN, hint},
+    *,
+};
 
 const MOST: [u32; 5] = [3, 6, 12, 18, 24];
 const MINUTES: [u32; 5] = [60, 120, 240, 480, 0];

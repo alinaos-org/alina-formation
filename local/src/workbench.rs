@@ -610,6 +610,30 @@ fn raced(run: &RunView) -> String {
     }
 }
 
+/// Who of a race has passed, who is out and who is not done. The fields of a
+/// status say what each one is doing.
+fn standing(run: &RunView) -> String {
+    let of = |wanted: fn(&Racer) -> bool| -> Vec<String> {
+        let those = run.racers.iter().filter(|r| wanted(r));
+        those.map(|r| r.by.clone()).collect()
+    };
+    let out = |r: &Racer| r.state == Some(RunState::Unverified);
+    let open = |r: &Racer| !matches!(r.state, Some(RunState::Verified | RunState::Unverified));
+    [
+        (of(Racer::stands), "passed", "passed"),
+        (of(out), "did not pass", "did not pass"),
+        (of(open), "is not done yet", "are not done yet"),
+    ]
+    .into_iter()
+    .filter(|(who, ..)| !who.is_empty())
+    .map(|(who, one, more)| {
+        let what = if who.len() == 1 { one } else { more };
+        format!("{} {what}", together(&who))
+    })
+    .collect::<Vec<_>>()
+    .join(". ")
+}
+
 /// Where a run stands, to follow its name in a sentence.
 fn stands(run: &RunView) -> String {
     if let Some(away) = &run.away {
@@ -676,12 +700,7 @@ fn stands(run: &RunView) -> String {
             None => format!("is on part {number} of {of}"),
         },
         (RunState::Waiting, Some(Ask::Race { .. })) => {
-            let each = run.racers.iter().map(|r| format!("{} {}", r.by, r.doing));
-            format!(
-                "has {} models working on it. {}",
-                run.racers.len(),
-                each.collect::<Vec<_>>().join(". ")
-            )
+            format!("has {} models on it. {}", run.racers.len(), standing(run))
         }
         (RunState::Waiting, None) => "is waiting".into(),
         (RunState::Working, _) if run.halting => {
@@ -894,7 +913,12 @@ fn say(view: &View) -> String {
         View::Stopping { .. } => "No check is running in this copy.".into(),
         View::Run { run } => {
             let said = stands(run);
-            let asked = if !run.asking.is_empty() {
+            let racing = matches!(run.ask.as_deref(), Some(Ask::Race { .. }));
+            let asked = if racing && !run.asking.is_empty() {
+                " Requests are out.".into()
+            } else if racing && !run.unconfirmed.is_empty() {
+                " Requests were interrupted. Whether they were sent or counted is not known.".into()
+            } else if !run.asking.is_empty() {
                 format!(
                     " {} {} answering.",
                     run.asking,

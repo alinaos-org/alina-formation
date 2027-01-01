@@ -337,10 +337,10 @@ fn best(standing: &[(usize, Measure)], of: usize) -> (usize, String) {
     let Some((_, next)) = order.get(1) else {
         return (*at, format!("It is the only one of {of} that stands."));
     };
-    let all = if standing.len() == of {
-        format!("All {of} changes stand.")
-    } else {
-        format!("{} of {of} changes stand.", standing.len())
+    let all = match standing.len() {
+        2 if of == 2 => "Both changes stand.".into(),
+        n if n == of => format!("All {of} changes stand."),
+        n => format!("{n} of {of} changes stand."),
     };
     let why = if first.worse != next.worse {
         format!(

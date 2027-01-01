@@ -164,8 +164,8 @@ def test(home):
     assert claude["lines"] > codex["lines"] > 0 and claude["accepted"] == "Codex" and codex["accepted"] == "Claude Code", view["racers"]
     # The files and the criteria once, then a change and a review for each.
     assert view["consults"] == 6 == sent(), (view["consults"], sent())
-    assert sum("On the untouched code" in line for line in journal(run)) == 1
-    assert not any("On the untouched code" in line for r in view["racers"] for line in journal(r["run"])), "it was measured again"
+    assert sum("Before the change, check " in line for line in journal(run)) == len(checks)
+    assert not any("Before the change, check " in line for r in view["racers"] for line in journal(r["run"])), "it was measured again"
     assert [r["id"] for r in ask(env, action="runs", project=project)["runs"]] == [run], "a racer is not a run of its own in the list"
     assert "return 3 * n" in text(run) and text(run) == text(codex["run"]), "the kept patch is not the one that was tested"
     first_digest = evidence(run)["patch"]
