@@ -105,6 +105,21 @@ fn recognize(text: String) -> Answer<Intent> {
                     result: result.map(number).transpose()?,
                 });
             }
+            // "keep the change by model 2 of result 1", or "keep model 2".
+            let keep = command.strip_prefix("keep ").and_then(|s| {
+                let (s, result) = match s.split_once(" of result ") {
+                    Some((s, result)) => (s, Some(result)),
+                    None => (s, None),
+                };
+                let s = s.strip_prefix("the change by ").unwrap_or(s);
+                Some((s.strip_prefix("model ")?, result))
+            });
+            if let Some((one, result)) = keep {
+                return Ok(KeepChange {
+                    model: number(one)?,
+                    result: result.map(number).transpose()?,
+                });
+            }
             if let Some(s) = command.strip_prefix("read goal ") {
                 return Ok(GoalAt { number: number(s)? });
             }
@@ -252,6 +267,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | RefreshResult { .. }
         | RefreshAll
         | LeaveOut { .. }
+        | KeepChange { .. }
         | ApproveParts
         | RepeatNow
         | StartWork { .. }
@@ -279,6 +295,10 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | DeliverResult { number: 0 }
         | RefreshResult { number: 0 }
         | LeaveOut { improvement: 0, .. }
+        | KeepChange { model: 0, .. }
+        | KeepChange {
+            result: Some(0), ..
+        }
         | LeaveOut {
             result: Some(0), ..
         } => {
@@ -407,6 +427,20 @@ mod tests {
                     result: Some(1),
                 },
             ),
+            (
+                "Keep the change by model two.",
+                Intent::KeepChange {
+                    model: 2,
+                    result: None,
+                },
+            ),
+            (
+                "keep model 3 of result one",
+                Intent::KeepChange {
+                    model: 3,
+                    result: Some(1),
+                },
+            ),
             ("Queue status?", Intent::QueueStatus),
             ("stop the queue", Intent::StopQueue),
             ("Start the repeated work.", Intent::RepeatNow),
@@ -464,6 +498,10 @@ mod tests {
             "deliver result one and two",
             "read result thirteen",
             "push the run",
+            "keep",
+            "keep the change",
+            "keep model two and three",
+            "keep model 0",
         ] {
             assert!(hear(text).is_err(), "{text}");
         }
@@ -490,6 +528,14 @@ mod tests {
             (
                 Intent::LeaveOut {
                     improvement: 1,
+                    result: None,
+                },
+                Goals,
+                false,
+            ),
+            (
+                Intent::KeepChange {
+                    model: 1,
                     result: None,
                 },
                 Goals,

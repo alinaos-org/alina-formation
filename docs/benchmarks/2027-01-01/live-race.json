@@ -1,0 +1,642 @@
+{
+  "schema": "formation.live-run/1",
+  "label": "live",
+  "date_local": "2027-01-01",
+  "worker": "6hbkgvww00ji5pp4b73z0g498vnghm88-formation-local-0.1.1",
+  "runner_digest": "91f3068c789def77b9b9d4bfd7719c59046ba6ea9b05f08a1f7a94ec45f2be2f",
+  "base_commit": "c9d7d9833c14ba2601db00ecae9b7c9d41e73c0c",
+  "goal": "Let parse also accept days and weeks (\"2d\", \"1w\"), a text without spaces (\"1h30m\") and a leading minus for a negative length (\"-1h 30m\"). Every text it cannot read, including an empty one, a repeated unit and a unit out of order, must raise ValueError with a message that names the text. show must use the same units, write 0 as \"0s\" and negative lengths with one leading minus, so that parse(show(n)) == n for every whole number n.",
+  "state": "verified",
+  "stage": "prepare",
+  "simulated": false,
+  "ended": "The run finished.",
+  "models": {
+    "proposer": "claude-sonnet-5-6",
+    "reviewer": "claude-haiku-5-5",
+    "race": [
+      "claude-sonnet-5-6",
+      "claude-haiku-5-5"
+    ]
+  },
+  "routes": [
+    "claude"
+  ],
+  "accounts": [
+    {
+      "provider": "anthropic",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    },
+    {
+      "provider": "openai",
+      "monthly": "0.00",
+      "spent": "0.00",
+      "held": "0.00",
+      "requests": 0
+    }
+  ],
+  "requests_admitted": {
+    "claude_code": 6
+  },
+  "clients_paused_by_a_warning": [],
+  "parts_approved_by_this_script": [],
+  "parts": [],
+  "racers": [
+    {
+      "by": "Claude Code claude-sonnet-5-6",
+      "run": "fa7ef4be71fa8112eebd3f4d681642ef",
+      "state": "verified",
+      "doing": "passed its check on attempt 1",
+      "attempt": 1,
+      "consults": 2,
+      "summary": "parse and show now handle weeks, days, unspaced text and negative lengths, and parse rejects unreadable text with a ValueError naming it.",
+      "accepted": "Claude Code claude-haiku-5-5",
+      "files": 2,
+      "lines": 109,
+      "kept": true,
+      "why": "Both changes stand. It passes the same checks with the smallest change, 109 lines against 130 for the next.",
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "change",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 5688,
+          "cached_tokens": 2077,
+          "output_tokens": 1213,
+          "millis": 9852
+        },
+        {
+          "step": 2,
+          "request": "review",
+          "by": "Claude Code claude-haiku-5-5",
+          "served": "claude-haiku-5-5",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 6865,
+          "cached_tokens": 2253,
+          "output_tokens": 2464,
+          "millis": 13187
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "summary": "parse and show now handle weeks, days, unspaced text and negative lengths, and parse rejects unreadable text with a ValueError naming it.",
+          "checkpoint": "a47082e3e2c49cf8c766d8cc62f07c024510a810",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 671,
+              "after_millis": 759,
+              "before_result": 2,
+              "after_result": 3
+            }
+          ]
+        }
+      ],
+      "opinions": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-haiku-5-5",
+          "verdict": "accept",
+          "findings": [
+            "The pattern reads optional w, d, h, m, s units in that order with one optional leading minus, so unspaced text, weeks, days and negative lengths parse as the goal asks.",
+            "Empty text, a bare minus, bare numbers, repeated units and out-of-order units fail the fullmatch or the any() check and raise ValueError naming the text.",
+            "show writes 0 as \"0s\" and prefixes a single minus for negative values, and its output matches what parse reads back for every tested value.",
+            "The python-tests check went from failed to passed, and no beside or added checks were reported.",
+            "The error message uses repr, so text containing quotes or backslashes appears escaped rather than verbatim, which is a minor wording point.",
+            "Inputs parse used to accept, such as empty text returning 0 or repeated and out-of-order units, now raise. That matches the goal, but any caller relying on the old behavior would break, and the patch does not show whether such callers exist."
+          ]
+        }
+      ],
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 671,
+          "after_millis": 759,
+          "before_result": 2,
+          "after_result": 3
+        }
+      ],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "criteria",
+          "summary": "Asked for a change, attempt 1 of 3.",
+          "at": 1798802306
+        },
+        {
+          "seq": 2,
+          "stage": "propose",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for a change. Model request 1 of 7.",
+          "at": 1798802307
+        },
+        {
+          "seq": 3,
+          "stage": "propose",
+          "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+          "at": 1798802317
+        },
+        {
+          "seq": 4,
+          "stage": "apply",
+          "summary": "Applied attempt 1 as checkpoint 2.",
+          "at": 1798802317
+        },
+        {
+          "seq": 5,
+          "stage": "test",
+          "summary": "After the change, check python-tests passed.",
+          "at": 1798802318
+        },
+        {
+          "seq": 6,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798802318
+        },
+        {
+          "seq": 7,
+          "stage": "evaluate",
+          "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+          "at": 1798802318
+        },
+        {
+          "seq": 8,
+          "stage": "evaluate",
+          "summary": "Asked Claude Code claude-haiku-5-5 for an independent opinion. Model request 2 of 7.",
+          "at": 1798802318
+        },
+        {
+          "seq": 9,
+          "stage": "evaluate",
+          "summary": "An independent reviewer accepted the change.",
+          "at": 1798802331
+        },
+        {
+          "seq": 10,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798802331
+        },
+        {
+          "seq": 11,
+          "stage": "compare",
+          "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798802331
+        },
+        {
+          "seq": 12,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest 766b839fb960.",
+          "at": 1798802332
+        },
+        {
+          "seq": 13,
+          "stage": "prepare",
+          "summary": "Verified. This change can be kept.",
+          "at": 1798802332
+        }
+      ],
+      "patch": "diff --git a/spans/__init__.py b/spans/__init__.py\nindex 827cb2af03adbe4d961b5ad63b3a6ca6e6380784..9f777affb7c7c3af534f8a02b32122b84c400e95 100644\n--- a/spans/__init__.py\n+++ b/spans/__init__.py\n@@ -1,21 +1,34 @@\n \"\"\"Lengths of time as people write them.\"\"\"\n \n-UNITS = {\"h\": 3600, \"m\": 60, \"s\": 1}\n+import re\n+\n+# Largest first: this is the order the units must be written in.\n+UNITS = {\"w\": 604800, \"d\": 86400, \"h\": 3600, \"m\": 60, \"s\": 1}\n+\n+_LENGTH = re.compile(\"(-?)\" + \"\".join(rf\"(?:([0-9]+){unit}\\s*)?\" for unit in UNITS))\n \n \n def parse(text):\n-    \"\"\"Return the seconds in a text such as \"1h 30m\".\"\"\"\n-    total = 0\n-    for word in text.split():\n-        total += int(word[:-1]) * UNITS[word[-1]]\n-    return total\n+    \"\"\"Return the seconds in a text such as \"1h 30m\" or \"-1w2d\".\"\"\"\n+    error = f\"not a length of time: {text!r}\"\n+    match = _LENGTH.fullmatch(text.strip())\n+    if not match or not any(match.groups()[1:]):\n+        raise ValueError(error)\n+    sign, *counts = match.groups()\n+    try:\n+        total = sum(int(count or 0) * size for count, size in zip(counts, UNITS.values()))\n+    except ValueError:  # more digits than int() will convert\n+        raise ValueError(error) from None\n+    return -total if sign else total\n \n \n def show(seconds):\n     \"\"\"Write seconds the way `parse` reads them.\"\"\"\n+    sign = \"-\" if seconds < 0 else \"\"\n+    seconds = abs(seconds)\n     words = []\n     for unit, size in UNITS.items():\n         count, seconds = divmod(seconds, size)\n         if count:\n             words.append(f\"{count}{unit}\")\n-    return \" \".join(words)\n+    return sign + \" \".join(words) if words else \"0s\"\ndiff --git a/tests/test_spans_goal.py b/tests/test_spans_goal.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..ff3d1c82582be31a98e5224a153019a6386d1948\n--- /dev/null\n+++ b/tests/test_spans_goal.py\n@@ -0,0 +1,82 @@\n+import unittest\n+\n+from spans import parse, show\n+\n+\n+class ParseGoal(unittest.TestCase):\n+    def test_reads(self):\n+        cases = {\n+            \"2d\": 172800,\n+            \"1w\": 604800,\n+            \"1w 1d 1h 1m 1s\": 694861,\n+            \"1w1d1h1m1s\": 694861,\n+            \"1h30m\": 5400,\n+            \"1h 30m\": 5400,\n+            \"-1h 30m\": -5400,\n+            \"-1h30m\": -5400,\n+            \"-2d\": -172800,\n+            \"0s\": 0,\n+        }\n+        for text, seconds in cases.items():\n+            with self.subTest(text=text):\n+                self.assertEqual(parse(text), seconds)\n+\n+    def test_rejects_and_names_the_text(self):\n+        texts = [\n+            \"abc\",\n+            \"5x\",\n+            \"10\",\n+            \"h\",\n+            \"-\",\n+            \"1.5h\",\n+            \"1h 30\",\n+            \"1h junk\",\n+            \"--1h\",\n+            \"1h -30m\",\n+            \"1h-30m\",\n+            \"1h 2h\",\n+            \"1h2h\",\n+            \"1w 1w\",\n+            \"30m 1h\",\n+            \"30m1h\",\n+            \"1d 1w\",\n+            \"1s 1m\",\n+        ]\n+        for text in texts:\n+            with self.subTest(text=text):\n+                with self.assertRaises(ValueError) as caught:\n+                    parse(text)\n+                self.assertIn(text, str(caught.exception))\n+\n+    def test_rejects_empty(self):\n+        with self.assertRaises(ValueError) as caught:\n+            parse(\"\")\n+        self.assertTrue(str(caught.exception))\n+\n+\n+class ShowGoal(unittest.TestCase):\n+    def test_writes(self):\n+        cases = {\n+            0: \"0s\",\n+            1: \"1s\",\n+            5400: \"1h 30m\",\n+            -5400: \"-1h 30m\",\n+            172800: \"2d\",\n+            604800: \"1w\",\n+            694861: \"1w 1d 1h 1m 1s\",\n+            -694861: \"-1w 1d 1h 1m 1s\",\n+        }\n+        for seconds, text in cases.items():\n+            with self.subTest(seconds=seconds):\n+                self.assertEqual(show(seconds), text)\n+\n+    def test_round_trip(self):\n+        numbers = list(range(-4000, 4001))\n+        numbers += list(range(-2000000, 2000001, 997))\n+        numbers += [10**12 + 1, -(10**12) - 1, 10**30 + 7, -(10**30) - 7]\n+        for number in numbers:\n+            self.assertEqual(parse(show(number)), number)\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()\n"
+    },
+    {
+      "by": "Claude Code claude-haiku-5-5",
+      "run": "524d55a38ac1ef4da40c73df938599a7",
+      "state": "verified",
+      "doing": "passed its check on attempt 1",
+      "attempt": 1,
+      "consults": 2,
+      "summary": "parse now reads weeks, days, unspaced text and a leading minus, rejects unreadable or out-of-order text with a ValueError naming it, and show writes weeks, days and negatives so parse(show(n)) == n.",
+      "accepted": "Claude Code claude-sonnet-5-6",
+      "files": 2,
+      "lines": 130,
+      "kept": false,
+      "exchanges": [
+        {
+          "step": 1,
+          "request": "change",
+          "by": "Claude Code claude-haiku-5-5",
+          "served": "claude-haiku-5-5",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 5883,
+          "cached_tokens": 649,
+          "output_tokens": 7601,
+          "millis": 31233
+        },
+        {
+          "step": 2,
+          "request": "review",
+          "by": "Claude Code claude-sonnet-5-6",
+          "served": "claude-sonnet-5-6",
+          "sent": true,
+          "used": true,
+          "answered": true,
+          "input_tokens": 6870,
+          "cached_tokens": 2077,
+          "output_tokens": 1197,
+          "millis": 11480
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-haiku-5-5",
+          "summary": "parse now reads weeks, days, unspaced text and a leading minus, rejects unreadable or out-of-order text with a ValueError naming it, and show writes weeks, days and negatives so parse(show(n)) == n.",
+          "checkpoint": "8b8d05bc0e098d162b58f50de72f1d1407c7db7a",
+          "standing": "verified",
+          "reason": "Every frozen check passes.",
+          "table": [
+            {
+              "check": "python-tests",
+              "expected_before": "fails",
+              "before": "failed",
+              "after": "passed",
+              "before_millis": 671,
+              "after_millis": 787,
+              "before_result": 2,
+              "after_result": 4
+            }
+          ]
+        }
+      ],
+      "opinions": [
+        {
+          "attempt": 1,
+          "by": "Claude Code claude-sonnet-5-6",
+          "verdict": "accept",
+          "findings": [
+            "`parse` meets the goal for ordinary input: it reads w, d, h, m and s with or without spaces and one leading minus, and rejects empty text, unknown text, repeated units and out-of-order units with a ValueError that names the text.",
+            "`show` writes 0 as \"0s\" and puts a single minus before the magnitude in the same unit order `parse` requires, so the round trip holds for ordinary whole numbers.",
+            "The new tests call `parse` and `show` directly and cover the stated criteria, and `python-tests` went from failed to passed.",
+            "Behaviour change to be aware of: doubled, leading or trailing spaces, tabs and newlines (such as \"1h  30m\" or \"1h\\n\") were accepted by the old `split()` and now raise ValueError, so callers passing untrimmed input would need to normalise it first.",
+            "Extreme edge case: with Python's default integer digit limit (4300 digits), `int()` in `parse` raises a ValueError that does not name the text, and `show` fails for numbers large enough that a count exceeds that limit.",
+            "The switch from double to single quotes and the loss of backticks in the docstrings are unrelated style churn, harmless to behaviour."
+          ]
+        }
+      ],
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 671,
+          "after_millis": 787,
+          "before_result": 2,
+          "after_result": 4
+        }
+      ],
+      "journal": [
+        {
+          "seq": 1,
+          "stage": "criteria",
+          "summary": "Asked for a change, attempt 1 of 3.",
+          "at": 1798802307
+        },
+        {
+          "seq": 2,
+          "stage": "propose",
+          "summary": "Asked Claude Code claude-haiku-5-5 for a change. Model request 1 of 7.",
+          "at": 1798802307
+        },
+        {
+          "seq": 3,
+          "stage": "propose",
+          "summary": "Accepted attempt 1 for checking. It changes 1 file.",
+          "at": 1798802338
+        },
+        {
+          "seq": 4,
+          "stage": "apply",
+          "summary": "Applied attempt 1 as checkpoint 2.",
+          "at": 1798802338
+        },
+        {
+          "seq": 5,
+          "stage": "test",
+          "summary": "After the change, check python-tests passed.",
+          "at": 1798802339
+        },
+        {
+          "seq": 6,
+          "stage": "test",
+          "summary": "After the change, 1 of 1 checks passed.",
+          "at": 1798802339
+        },
+        {
+          "seq": 7,
+          "stage": "evaluate",
+          "summary": "Every check passes. Asked someone other than the proposer to review the change.",
+          "at": 1798802339
+        },
+        {
+          "seq": 8,
+          "stage": "evaluate",
+          "summary": "Asked Claude Code claude-sonnet-5-6 for an independent opinion. Model request 2 of 7.",
+          "at": 1798802339
+        },
+        {
+          "seq": 9,
+          "stage": "evaluate",
+          "summary": "An independent reviewer accepted the change.",
+          "at": 1798802351
+        },
+        {
+          "seq": 10,
+          "stage": "defects",
+          "summary": "Found no regressions or defects.",
+          "at": 1798802351
+        },
+        {
+          "seq": 11,
+          "stage": "compare",
+          "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+          "at": 1798802351
+        },
+        {
+          "seq": 12,
+          "stage": "preserve",
+          "summary": "Preserved a patch of 2 files, digest 6f3705ae3b92.",
+          "at": 1798802351
+        },
+        {
+          "seq": 13,
+          "stage": "prepare",
+          "summary": "Verified. This change can be kept.",
+          "at": 1798802351
+        }
+      ],
+      "patch": "diff --git a/spans/__init__.py b/spans/__init__.py\nindex 827cb2af03adbe4d961b5ad63b3a6ca6e6380784..beac3f97f49a16ac9408286c3aef12685021c1db 100644\n--- a/spans/__init__.py\n+++ b/spans/__init__.py\n@@ -1,21 +1,47 @@\n-\"\"\"Lengths of time as people write them.\"\"\"\n+'''Lengths of time as people write them.'''\n \n-UNITS = {\"h\": 3600, \"m\": 60, \"s\": 1}\n+import re\n+\n+UNITS = {'w': 604800, 'd': 86400, 'h': 3600, 'm': 60, 's': 1}\n+_RANK = {unit: rank for rank, unit in enumerate(UNITS)}\n+_PIECE = re.compile(r'(?:[0-9]+[wdhms])+')\n+_TERM = re.compile(r'([0-9]+)([wdhms])')\n \n \n def parse(text):\n-    \"\"\"Return the seconds in a text such as \"1h 30m\".\"\"\"\n-    total = 0\n-    for word in text.split():\n-        total += int(word[:-1]) * UNITS[word[-1]]\n-    return total\n+    '''Return the seconds in a text such as 1h 30m, 2d or -1h30m.'''\n+    sign = 1\n+    body = text\n+    if body.startswith('-'):\n+        sign = -1\n+        body = body[1:]\n+    pieces = body.split(' ')\n+    if not all(_PIECE.fullmatch(piece) for piece in pieces):\n+        raise ValueError(f'cannot read {text!r} as a length of time')\n+    terms = [\n+        (int(count), unit)\n+        for piece in pieces\n+        for count, unit in _TERM.findall(piece)\n+    ]\n+    last = -1\n+    for _, unit in terms:\n+        if _RANK[unit] <= last:\n+            raise ValueError(\n+                f'cannot read {text!r}: units must be in the order w, d, h, m, s, each at most once'\n+            )\n+        last = _RANK[unit]\n+    return sign * sum(count * UNITS[unit] for count, unit in terms)\n \n \n def show(seconds):\n-    \"\"\"Write seconds the way `parse` reads them.\"\"\"\n+    '''Write seconds the way parse reads them.'''\n+    if seconds == 0:\n+        return '0s'\n+    sign = '-' if seconds < 0 else ''\n+    rest = abs(seconds)\n     words = []\n     for unit, size in UNITS.items():\n-        count, seconds = divmod(seconds, size)\n+        count, rest = divmod(rest, size)\n         if count:\n-            words.append(f\"{count}{unit}\")\n-    return \" \".join(words)\n+            words.append(f'{count}{unit}')\n+    return sign + ' '.join(words)\ndiff --git a/tests/test_spans_goal.py b/tests/test_spans_goal.py\nnew file mode 100644\nindex 0000000000000000000000000000000000000000..ff3d1c82582be31a98e5224a153019a6386d1948\n--- /dev/null\n+++ b/tests/test_spans_goal.py\n@@ -0,0 +1,82 @@\n+import unittest\n+\n+from spans import parse, show\n+\n+\n+class ParseGoal(unittest.TestCase):\n+    def test_reads(self):\n+        cases = {\n+            \"2d\": 172800,\n+            \"1w\": 604800,\n+            \"1w 1d 1h 1m 1s\": 694861,\n+            \"1w1d1h1m1s\": 694861,\n+            \"1h30m\": 5400,\n+            \"1h 30m\": 5400,\n+            \"-1h 30m\": -5400,\n+            \"-1h30m\": -5400,\n+            \"-2d\": -172800,\n+            \"0s\": 0,\n+        }\n+        for text, seconds in cases.items():\n+            with self.subTest(text=text):\n+                self.assertEqual(parse(text), seconds)\n+\n+    def test_rejects_and_names_the_text(self):\n+        texts = [\n+            \"abc\",\n+            \"5x\",\n+            \"10\",\n+            \"h\",\n+            \"-\",\n+            \"1.5h\",\n+            \"1h 30\",\n+            \"1h junk\",\n+            \"--1h\",\n+            \"1h -30m\",\n+            \"1h-30m\",\n+            \"1h 2h\",\n+            \"1h2h\",\n+            \"1w 1w\",\n+            \"30m 1h\",\n+            \"30m1h\",\n+            \"1d 1w\",\n+            \"1s 1m\",\n+        ]\n+        for text in texts:\n+            with self.subTest(text=text):\n+                with self.assertRaises(ValueError) as caught:\n+                    parse(text)\n+                self.assertIn(text, str(caught.exception))\n+\n+    def test_rejects_empty(self):\n+        with self.assertRaises(ValueError) as caught:\n+            parse(\"\")\n+        self.assertTrue(str(caught.exception))\n+\n+\n+class ShowGoal(unittest.TestCase):\n+    def test_writes(self):\n+        cases = {\n+            0: \"0s\",\n+            1: \"1s\",\n+            5400: \"1h 30m\",\n+            -5400: \"-1h 30m\",\n+            172800: \"2d\",\n+            604800: \"1w\",\n+            694861: \"1w 1d 1h 1m 1s\",\n+            -694861: \"-1w 1d 1h 1m 1s\",\n+        }\n+        for seconds, text in cases.items():\n+            with self.subTest(seconds=seconds):\n+                self.assertEqual(show(seconds), text)\n+\n+    def test_round_trip(self):\n+        numbers = list(range(-4000, 4001))\n+        numbers += list(range(-2000000, 2000001, 997))\n+        numbers += [10**12 + 1, -(10**12) - 1, 10**30 + 7, -(10**30) - 7]\n+        for number in numbers:\n+            self.assertEqual(parse(show(number)), number)\n+\n+\n+if __name__ == \"__main__\":\n+    unittest.main()\n"
+    }
+  ],
+  "exchanges": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 3161,
+      "cached_tokens": 649,
+      "output_tokens": 58,
+      "millis": 2208
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "served": "claude-sonnet-5-6",
+      "sent": true,
+      "used": true,
+      "answered": true,
+      "input_tokens": 4730,
+      "cached_tokens": 2077,
+      "output_tokens": 1907,
+      "millis": 12558
+    }
+  ],
+  "authors": [
+    {
+      "step": 1,
+      "request": "evidence",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 2,
+      "request": "criteria",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 1,
+      "request": "change",
+      "by": "Claude Code claude-sonnet-5-6",
+      "asked": true
+    },
+    {
+      "step": 2,
+      "request": "review",
+      "by": "Claude Code claude-haiku-5-5",
+      "asked": true
+    }
+  ],
+  "criteria": {
+    "schema": "formation.criteria/1",
+    "statement": "New tests show that parse reads weeks, days, unspaced text and a leading minus, rejects unreadable text with a ValueError naming it, and that show writes these units so parse(show(n)) == n.",
+    "expect": [
+      {
+        "check": "python-tests",
+        "before": "fails"
+      }
+    ],
+    "tests": [
+      {
+        "edit": "write",
+        "path": "tests/test_spans_goal.py",
+        "text": "import unittest\n\nfrom spans import parse, show\n\n\nclass ParseGoal(unittest.TestCase):\n    def test_reads(self):\n        cases = {\n            \"2d\": 172800,\n            \"1w\": 604800,\n            \"1w 1d 1h 1m 1s\": 694861,\n            \"1w1d1h1m1s\": 694861,\n            \"1h30m\": 5400,\n            \"1h 30m\": 5400,\n            \"-1h 30m\": -5400,\n            \"-1h30m\": -5400,\n            \"-2d\": -172800,\n            \"0s\": 0,\n        }\n        for text, seconds in cases.items():\n            with self.subTest(text=text):\n                self.assertEqual(parse(text), seconds)\n\n    def test_rejects_and_names_the_text(self):\n        texts = [\n            \"abc\",\n            \"5x\",\n            \"10\",\n            \"h\",\n            \"-\",\n            \"1.5h\",\n            \"1h 30\",\n            \"1h junk\",\n            \"--1h\",\n            \"1h -30m\",\n            \"1h-30m\",\n            \"1h 2h\",\n            \"1h2h\",\n            \"1w 1w\",\n            \"30m 1h\",\n            \"30m1h\",\n            \"1d 1w\",\n            \"1s 1m\",\n        ]\n        for text in texts:\n            with self.subTest(text=text):\n                with self.assertRaises(ValueError) as caught:\n                    parse(text)\n                self.assertIn(text, str(caught.exception))\n\n    def test_rejects_empty(self):\n        with self.assertRaises(ValueError) as caught:\n            parse(\"\")\n        self.assertTrue(str(caught.exception))\n\n\nclass ShowGoal(unittest.TestCase):\n    def test_writes(self):\n        cases = {\n            0: \"0s\",\n            1: \"1s\",\n            5400: \"1h 30m\",\n            -5400: \"-1h 30m\",\n            172800: \"2d\",\n            604800: \"1w\",\n            694861: \"1w 1d 1h 1m 1s\",\n            -694861: \"-1w 1d 1h 1m 1s\",\n        }\n        for seconds, text in cases.items():\n            with self.subTest(seconds=seconds):\n                self.assertEqual(show(seconds), text)\n\n    def test_round_trip(self):\n        numbers = list(range(-4000, 4001))\n        numbers += list(range(-2000000, 2000001, 997))\n        numbers += [10**12 + 1, -(10**12) - 1, 10**30 + 7, -(10**30) - 7]\n        for number in numbers:\n            self.assertEqual(parse(show(number)), number)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+      }
+    ]
+  },
+  "criteria_digest": "8a7e49c45ca1db09fb31e1ab9afbc3f2c8acce4c5906c960871b897dbc02a0db",
+  "table": [
+    {
+      "check": "python-tests",
+      "expected_before": "fails",
+      "before": "failed",
+      "after": "passed",
+      "before_millis": 671,
+      "after_millis": 759,
+      "before_result": 2,
+      "after_result": 3
+    }
+  ],
+  "beside": [],
+  "altered": [],
+  "searching": [],
+  "attempts": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-sonnet-5-6",
+      "summary": "parse and show now handle weeks, days, unspaced text and negative lengths, and parse rejects unreadable text with a ValueError naming it.",
+      "checkpoint": "c0194e40e348e2c18bd6794cd275e83c29fa5f1d",
+      "standing": "verified",
+      "reason": "Every frozen check passes.",
+      "table": [
+        {
+          "check": "python-tests",
+          "expected_before": "fails",
+          "before": "failed",
+          "after": "passed",
+          "before_millis": 671,
+          "after_millis": 759,
+          "before_result": 2,
+          "after_result": 3
+        }
+      ]
+    }
+  ],
+  "opinions": [
+    {
+      "attempt": 1,
+      "by": "Claude Code claude-haiku-5-5",
+      "verdict": "accept",
+      "findings": [
+        "The pattern reads optional w, d, h, m, s units in that order with one optional leading minus, so unspaced text, weeks, days and negative lengths parse as the goal asks.",
+        "Empty text, a bare minus, bare numbers, repeated units and out-of-order units fail the fullmatch or the any() check and raise ValueError naming the text.",
+        "show writes 0 as \"0s\" and prefixes a single minus for negative values, and its output matches what parse reads back for every tested value.",
+        "The python-tests check went from failed to passed, and no beside or added checks were reported.",
+        "The error message uses repr, so text containing quotes or backslashes appears escaped rather than verbatim, which is a minor wording point.",
+        "Inputs parse used to accept, such as empty text returning 0 or repeated and out-of-order units, now raise. That matches the goal, but any caller relying on the old behavior would break, and the patch does not show whether such callers exist."
+      ]
+    }
+  ],
+  "journal": [
+    {
+      "seq": 1,
+      "stage": "understand",
+      "summary": "Recorded the goal.",
+      "at": 1798802288
+    },
+    {
+      "seq": 2,
+      "stage": "inspect",
+      "summary": "Opened a private copy of commit c9d7d9833c14 with 5 files. The owner's runner grants 1 check.",
+      "at": 1798802288
+    },
+    {
+      "seq": 3,
+      "stage": "inspect",
+      "summary": "On the untouched code, check python-tests passed.",
+      "at": 1798802289
+    },
+    {
+      "seq": 4,
+      "stage": "inspect",
+      "summary": "1 of 1 granted check passed on the untouched code.",
+      "at": 1798802289
+    },
+    {
+      "seq": 5,
+      "stage": "evidence",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for the files that matter. Model request 1 of 16.",
+      "at": 1798802289
+    },
+    {
+      "seq": 6,
+      "stage": "evidence",
+      "summary": "Read 5 files as evidence.",
+      "at": 1798802291
+    },
+    {
+      "seq": 7,
+      "stage": "criteria",
+      "summary": "Asked Claude Code claude-sonnet-5-6 for acceptance criteria. Model request 2 of 16.",
+      "at": 1798802291
+    },
+    {
+      "seq": 8,
+      "stage": "criteria",
+      "summary": "Froze the acceptance criteria, digest 8a7e49c45ca1.",
+      "at": 1798802304
+    },
+    {
+      "seq": 9,
+      "stage": "criteria",
+      "summary": "Before the change, check python-tests failed.",
+      "at": 1798802305
+    },
+    {
+      "seq": 10,
+      "stage": "criteria",
+      "summary": "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "at": 1798802305
+    },
+    {
+      "seq": 11,
+      "stage": "criteria",
+      "summary": "Gave the goal to Claude Code claude-sonnet-5-6 and Claude Code claude-haiku-5-5 at once. Each works in its own copy, against the same criteria and checks.",
+      "at": 1798802305
+    },
+    {
+      "seq": 12,
+      "stage": "compare",
+      "summary": "Kept the change by Claude Code claude-sonnet-5-6. Both changes stand. It passes the same checks with the smallest change, 109 lines against 130 for the next.",
+      "at": 1798802351
+    },
+    {
+      "seq": 13,
+      "stage": "compare",
+      "summary": "Before the change 0 of 1 checks passed. After it 1 of 1 passed.",
+      "at": 1798802351
+    },
+    {
+      "seq": 14,
+      "stage": "preserve",
+      "summary": "Preserved a patch of 2 files, digest 766b839fb960.",
+      "at": 1798802351
+    },
+    {
+      "seq": 15,
+      "stage": "prepare",
+      "summary": "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository. The repository is still at the commit this run started from.",
+      "at": 1798802351
+    }
+  ],
+  "results": [
+    {
+      "check": "python-tests",
+      "checkpoint": "1171ae09d53e",
+      "outcome": "failed",
+      "reason": "Failed with exit code 1 after under a second.",
+      "output_tail": "f.assertRaises(ValueError) as caught:\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^\nAssertionError: ValueError not raised\n\n======================================================================\nFAIL: test_writes (test_spans_goal.ShowGoal.test_writes) (seconds=0)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_spans_goal.py\", line 71, in test_writes\n    self.assertEqual(show(seconds), text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '' != '0s'\n+ 0s\n\n\n======================================================================\nFAIL: test_writes (test_spans_goal.ShowGoal.test_writes) (seconds=-5400)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_spans_goal.py\", line 71, in test_writes\n    self.assertEqual(show(seconds), text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '-2h 30m' != '-1h 30m'\n- -2h 30m\n?  ^\n+ -1h 30m\n?  ^\n\n\n======================================================================\nFAIL: test_writes (test_spans_goal.ShowGoal.test_writes) (seconds=172800)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_spans_goal.py\", line 71, in test_writes\n    self.assertEqual(show(seconds), text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '48h' != '2d'\n- 48h\n+ 2d\n\n\n======================================================================\nFAIL: test_writes (test_spans_goal.ShowGoal.test_writes) (seconds=604800)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_spans_goal.py\", line 71, in test_writes\n    self.assertEqual(show(seconds), text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '168h' != '1w'\n- 168h\n+ 1w\n\n\n======================================================================\nFAIL: test_writes (test_spans_goal.ShowGoal.test_writes) (seconds=694861)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_spans_goal.py\", line 71, in test_writes\n    self.assertEqual(show(seconds), text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '193h 1m 1s' != '1w 1d 1h 1m 1s'\n- 193h 1m 1s\n+ 1w 1d 1h 1m 1s\n\n\n======================================================================\nFAIL: test_writes (test_spans_goal.ShowGoal.test_writes) (seconds=-694861)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/work/tests/test_spans_goal.py\", line 71, in test_writes\n    self.assertEqual(show(seconds), text)\n    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^\nAssertionError: '-194h 58m 59s' != '-1w 1d 1h 1m 1s'\n- -194h 58m 59s\n+ -1w 1d 1h 1m 1s\n\n\n----------------------------------------------------------------------\nRan 7 tests in 0.120s\n\nFAILED (failures=20, errors=12)\n"
+    },
+    {
+      "check": "python-tests",
+      "checkpoint": "a47082e3e2c4",
+      "outcome": "passed",
+      "reason": "Passed in under a second.",
+      "output_tail": ""
+    }
+  ],
+  "patch_sha256": "766b839fb9602880c9c2b151c240724724febb35583f915c989e4a2128322e8a",
+  "branch": "formation/let-parse-also-accept-days-and-weeks-2d-a3b6f9df",
+  "files": [
+    {
+      "status": "M",
+      "path": "spans/__init__.py"
+    },
+    {
+      "status": "A",
+      "path": "tests/test_spans_goal.py"
+    }
+  ],
+  "wall_seconds": 65,
+  "preservation": {
+    "linked_clone_unchanged": true,
+    "this_repository_refs_unchanged": true,
+    "check_scopes_left": 0
+  },
+  "done_by_this_script": "Made the disposable profile and clone, linked it, granted the runner, set the limits, wrote the goal, chose the models and sent each consult. It supplied no reply. It approved proposed parts unread."
+}

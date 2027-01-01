@@ -14,7 +14,7 @@
 //! again, until nothing is left to do or a limit the owner set is reached.
 use super::{
     cycle::{self, BUSY, Emit, Memo, NOT_WAITING, Rehearsed, Run},
-    now, runner, space, steady,
+    now, race, runner, space, steady,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension};
@@ -114,7 +114,7 @@ pub(super) fn spent(db: &Connection, whole: &str) -> Result<u32> {
     )?)
 }
 
-fn exists(db: &Connection, id: &str) -> Result<bool> {
+pub(super) fn exists(db: &Connection, id: &str) -> Result<bool> {
     Ok(db.prepare("SELECT 1 FROM runs WHERE id=?")?.exists([id])?)
 }
 
@@ -253,7 +253,7 @@ pub(super) fn approve(
 }
 
 /// End a part's run that nobody will finish. Its record stays.
-fn set_aside(db: &mut Connection, id: &str, why: &str, emit: &mut Emit) -> Result<()> {
+pub(super) fn set_aside(db: &mut Connection, id: &str, why: &str, emit: &mut Emit) -> Result<()> {
     let mut run = cycle::load(db, id)?;
     let Some(_driver) = cycle::take(&run.space)? else {
         return Err(BUSY.into());
@@ -685,8 +685,12 @@ pub(super) fn allow(
         }
         None => None,
     };
+    let racers = race::shares(db, &run)?;
     let tx = db.transaction()?;
     let set = "UPDATE runs SET policy=? WHERE id=?";
+    for (racer, policy, _held) in &racers {
+        tx.execute(set, [&serde_json::to_string(policy)?, racer])?;
+    }
     tx.execute(set, [serde_json::to_string(&run.policy)?.as_str(), id])?;
     if let Some((part, policy, _held)) = &part {
         tx.execute(set, [&serde_json::to_string(policy)?, part])?;

@@ -56,7 +56,7 @@ Alerts travel through the push service of the browser's maker: Apple, Google, Mo
 
 | It can | It cannot |
 |---|---|
-| Read runs, checks, reviews, parts and changes | Allow checks, or link a project |
+| Read runs, checks, reviews, parts, racing models and changes | Allow checks, or link a project |
 | Start a goal and ask for changes, where you arranged that | Choose models, or raise a limit |
 | Change, leave out and start proposed parts | Turn on an API account or see a key |
 | Go on with a run, or stop it | Remove a run |

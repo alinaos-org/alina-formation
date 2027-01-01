@@ -10,7 +10,7 @@
 use super::{
     choose::{self, Chooser},
     cycle::{self, Spent},
-    own, parts,
+    own, parts, race,
 };
 use crate::{
     Result, api,
@@ -145,7 +145,7 @@ SHAPE
 {{\"answer\":\"survey\",\"ideas\":[{{\"goal\":\"one plain sentence\",\"why\":\"one plain sentence\"}}]}}
 "
         ),
-        Ask::Approve { .. } | Ask::Part { .. } => String::new(),
+        Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. } => String::new(),
         Ask::Review { .. } => "TASK
 Someone else wrote this change. Judge whether the patch meets the goal and the criteria and is safe to keep. The check results are measurements, not claims. `beside`, when present, lists checks outside the criteria that may be worse than before the change. `added` holds lines they printed only after it, and numbers in them were ignored. Judge from the patch whether it caused them, and say so in a finding. `searching`, when present, names test files that search the code instead of running it. Their passing shows nothing about what the change does, so judge that from the patch alone, and reject a change you cannot judge that way. Use the verdict \"reject\" when it should not be kept. Give 1 to 16 findings, each one plain line of at most 500 characters.
 SHAPE
@@ -222,7 +222,10 @@ pub(super) fn fit(
 
 /// The whole text a client receives for one request.
 fn brief(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
-    if matches!(ask, Ask::Approve { .. } | Ask::Part { .. }) {
+    if matches!(
+        ask,
+        Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. }
+    ) {
         return Err("Only the owner answers this. No model is asked.".into());
     }
     let missing = missing(unseen)?;
@@ -384,6 +387,7 @@ pub(super) fn run(
     for fixed in &whole.policy.choosing.fixed {
         check(&fixed.advisor)?;
     }
+    race::check(&whole.policy)?;
     let mut chooser = None::<Chooser>;
     let shift = whole.policy.shift.is_some();
     let most = if shift {
@@ -413,7 +417,28 @@ pub(super) fn run(
         }
         step = view.step;
     }
+    // Requests that went out to several models at once.
+    let mut raced = 0;
     for round in 0..rounds {
+        if round + raced >= rounds {
+            break;
+        }
+        if matches!(view.ask.as_deref(), Some(Ask::Race { .. })) {
+            if view.step != step {
+                return Err(cycle::NOT_WAITING.into());
+            }
+            let left = rounds - round - raced;
+            raced += race::ask(db, id, advisor, reviewer, left, go, emit)?;
+            view = front(db, id)?.0;
+            // It may need other criteria. Anything else waits for the owner.
+            if view.state != RunState::Waiting
+                || matches!(view.ask.as_deref(), Some(Ask::Race { .. }))
+            {
+                break;
+            }
+            step = view.step;
+            continue;
+        }
         // A part can use up its share before the whole has asked for all of
         // its requests. That is a place to wait, not a failure.
         if round > 0 && view.consults >= view.policy.consults {
@@ -672,6 +697,7 @@ mod tests {
                 number: 1,
                 of: 2,
             },
+            Ask::Race { of: 2 },
         ] {
             assert!(brief(&owners, "", &[]).is_err());
         }

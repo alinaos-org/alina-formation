@@ -163,6 +163,7 @@ impl Panel {
                     | Intent::RefreshAll,
                 ) => Some("Review"),
                 Some(Intent::LeaveOut { .. }) => Some("Leave out"),
+                Some(Intent::KeepChange { .. }) => Some("Keep this one"),
                 Some(Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. }) => {
                     Some("Browse")
                 }
