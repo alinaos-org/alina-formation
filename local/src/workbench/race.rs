@@ -619,6 +619,10 @@ pub(super) fn ask(
     if clear.is_empty() && !stands {
         clear = waiting.iter().collect();
     }
+    let spent = |r: &&Run| r.memo.consults >= r.policy.consults;
+    if !stands && !clear.is_empty() && clear.iter().all(spent) {
+        return Err("This race has used its model requests. Raise its ceiling to go on.".into());
+    }
     let (mut asked, mut held) = (0, false);
     let mut failed = vec![];
     std::thread::scope(|scope| {

@@ -289,8 +289,9 @@ def test(home):
     run = begin()
     call(env, **asking(run, rounds=2))
     hold("claude").touch()
-    worker = start(env, **asking(run))
-    wait_for(lambda: look(look(run)["racers"][CODEX]["run"])["state"] != "working" and look(look(run)["racers"][CODEX]["run"])["attempt"] == 1, "the change by Codex")
+    # Two requests may leave. Claude Code also reviews for Codex, and that one must not be lost as well.
+    worker = start(env, **asking(run, rounds=2))
+    wait_for(lambda: (look(look(run)["racers"][CODEX]["run"]).get("ask") or {}).get("ask") == "review", "the change by Codex")
     wait_for(lambda: "Claude Code" in look(run).get("asking", ""), "a request to lose")
     worker.send_signal(signal.SIGKILL)
     worker.wait()

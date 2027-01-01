@@ -700,7 +700,16 @@ fn stands(run: &RunView) -> String {
             None => format!("is on part {number} of {of}"),
         },
         (RunState::Waiting, Some(Ask::Race { .. })) => {
-            format!("has {} models on it. {}", run.racers.len(), standing(run))
+            let spent = if run.consults >= run.policy.consults {
+                ". All of its model requests are used"
+            } else {
+                ""
+            };
+            format!(
+                "has {} models on it. {}{spent}",
+                run.racers.len(),
+                standing(run)
+            )
         }
         (RunState::Waiting, None) => "is waiting".into(),
         (RunState::Working, _) if run.halting => {

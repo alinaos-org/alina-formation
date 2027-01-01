@@ -2993,7 +2993,9 @@ pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
                 a.client != Client::Auto && a.valid() && !policy.race[..i].contains(a)
             })
         {
-            return Err("Name 2 to 4 exact models for a race, each once.");
+            return Err(
+                "Name 2 to 4 exact models for a race, each once. An automatic choice cannot race.",
+            );
         }
         if policy.parts > 0 || policy.shift.is_some() {
             return Err(
