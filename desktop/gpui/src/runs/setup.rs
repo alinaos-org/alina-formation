@@ -925,7 +925,7 @@ mod tests {
             );
             seen.push(r.label());
         }
-        assert_eq!(seen.len(), 6, "{seen:?}");
+        assert_eq!(seen.len(), 7, "{seen:?}");
         // Choosing the reviewer's model to answer clears the reviewer.
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().model, "claude-sonnet-5-6");
@@ -945,9 +945,11 @@ mod tests {
             let Some(r) = paid.reviews() else { break };
             offered.push(r.client);
         }
-        assert_eq!(offered.len(), 11);
+        assert_eq!(offered.len(), 12);
         assert!(!offered.contains(&wb::Client::AnthropicApi));
         paid.next_reviews(Some("Claude Code"));
+        paid.next_reviews(Some("Claude Code"));
+        assert_eq!(paid.reviews().unwrap().label(), "Grok Build grok-4.7");
         paid.next_reviews(Some("Claude Code"));
         assert_eq!(paid.reviews().unwrap().label(), "OpenAI API gpt-6-luna");
         paid.allow([false; wb::Provider::ALL.len()]);
