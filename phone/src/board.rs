@@ -319,7 +319,7 @@ pub fn stand(run: &RunView, queue: &Queue) -> (Stand, String) {
     match run.state {
         RunState::Verified => match &run.delivered {
             Some(d) => (Stand::Done, format!("On branch {}", d.branch)),
-            None => (Stand::Ready, "Verified. Ready for you to look at.".into()),
+            None => (Stand::Ready, "Verified, and not on a branch yet.".into()),
         },
         RunState::Unverified => (Stand::Ended, "No verified change".into()),
         _ if approvable(run).is_some() => {

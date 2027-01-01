@@ -211,10 +211,13 @@ fn off(ctx: &Ctx) -> Res<u8> {
 fn pair(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let read_only = ctx.line.has("read-only");
-    if ask(&json!({"do": "status"}))?["running"] != true {
-        return Err(Fail::new(
-            "The page is not on. Run 'formation phone on' first.",
-        ));
+    let now = ask(&json!({"do": "status"}))?;
+    if now["running"] != true {
+        return Err(Fail::new(if now["on"] == true {
+            "The page is on and does not answer. 'journalctl --user -u formation-phone' says why."
+        } else {
+            "The page is not on. Run 'formation phone on' first."
+        }));
     }
     let now = ask(&json!({"do": "pair", "read_only": read_only}))?;
     let pair = &now["pair"];

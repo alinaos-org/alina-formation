@@ -275,7 +275,7 @@ function parts(run, can) {
         h("span", {}, String(i + 1)),
         h("div", {}, may
           ? [
-            h("textarea", { "aria-label": `Part ${i + 1}`, maxlength: "4000", value: undefined, oninput: (e) => (kept.all[i] = e.target.value) }, clean(goal)),
+            h("textarea", { "aria-label": `Part ${i + 1}`, maxlength: "4000", oninput: (e) => (kept.all[i] = e.target.value) }, clean(goal)),
             kept.all.length > 1 && h("button", { type: "button", class: "grave", "aria-label": `Leave out part ${i + 1}`, onclick: () => { kept.all.splice(i, 1); render(); } }, "Leave out"),
           ]
           : clean(goal))))),

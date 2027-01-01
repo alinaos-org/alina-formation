@@ -37,7 +37,7 @@ BIN = PACKAGE / "bin"
 TRIPLE = cli.TRIPLE
 QUADRUPLE = shift.IDEAS["quadruple"][0]
 # Text from a goal is only ever text, wherever the page shows it.
-TRAP = f"{TRIPLE} <img src=x onerror=\"document.title='broken'\"><b>bold</b>"
+TRAP = TRIPLE if PICTURES else f"{TRIPLE} <img src=x onerror=\"document.title='broken'\"><b>bold</b>"
 
 TAILSCALE = """#!{python}
 import json, pathlib, sys
@@ -203,6 +203,8 @@ class Browser:
         while needle not in (shown := self.text()):
             assert time.monotonic() < deadline, (f"{needle!r} was not shown", shown)
             time.sleep(0.1)
+        fields = self.js("[...document.querySelectorAll('input,textarea,select')].map(e => e.value).join()")
+        assert not any(w in shown + fields for w in ("undefined", "[object", "NaN")), (shown, fields)
         return shown
 
     def press(self, label, within="document", seconds=20):
@@ -236,6 +238,11 @@ class Browser:
         if PICTURES:
             PICTURES.mkdir(parents=True, exist_ok=True)
             time.sleep(0.3)
+            # This computer's name is nobody's business.
+            self.js(
+                "(() => { const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);"
+                f" while (all.nextNode()) all.currentNode.data = all.currentNode.data.replaceAll({json.dumps(socket.gethostname())}, 'my-computer'); }})()"
+            )
             (PICTURES / f"{name}.png").write_bytes(base64.b64decode(self.do("Page.captureScreenshot", format="png")["data"]))
 
 
@@ -444,7 +451,7 @@ def test(home):
     wait_for(lambda: sent() == 1, "the first request")
     shown = browser.until("Working")
     browser.until("Waiting for")
-    assert "<img src=x" in shown and browser.js("document.querySelectorAll('main img, main b').length") == 0
+    assert TRAP in shown and browser.js("document.querySelectorAll('main img, main b').length") == 0
     browser.picture("working")
 
     # ---- The page's own program restarts. Work goes on, and the page comes back.
@@ -468,7 +475,7 @@ def test(home):
     # ---- Read the result and its change.
     browser.go(f"#run/{run['id']}")
     shown = browser.until("What success means")
-    for part in ("Ready. Verified.", "python-tests", "Failed", "Passed", "4 requests of 12 used"):
+    for part in ("Ready. Verified", "python-tests", "Failed", "Passed", "4 requests of 12 used"):
         assert part in shown, (part, shown)
     browser.picture("result")
     browser.press("Read the change")
@@ -486,7 +493,7 @@ def test(home):
     assert git(source, "show", f"{branch}:src/calc.py") == GOOD and git(source, "rev-parse", "HEAD").strip() == first
     browser.press("Take the branch back")
     browser.confirm("Take the branch back", branch)
-    browser.until("Ready. Verified.")
+    browser.until("Ready. Verified")
     assert git(source, "branch", "--list", branch) == ""
 
     # ---- A request by hand: once for each name, never on an old page, and
@@ -520,14 +527,17 @@ def test(home):
     browser.go(need["open"][1:])
     shown = browser.until("Proposed parts")
     browser.picture("parts")
+    values = "[...document.querySelectorAll('.part textarea')].map(e => e.value)"
+    assert browser.js(values) == [TRIPLE, QUADRUPLE], browser.js(values)
     browser.press("Leave out part 2")
     wait_for(lambda: browser.js("document.querySelectorAll('.part textarea').length") == 1, "one part to be left")
+    browser.fill(".part textarea", TRIPLE + " It takes whole numbers.")
     before = sent()
     browser.press("Start these parts")
     browser.confirm("Start these parts", "claude-haiku-5-5 reviews")
-    browser.until("Ready. Verified.", 120)
+    browser.until("Ready. Verified", 120)
     whole = call(f"/api/run{need['open'][1:].replace('#run/', '?run=')}", cookie=viewer)[1]["run"]
-    assert [p["goal"] for p in whole["parts"]] == [TRIPLE] and whole["parts"][0]["done"] and sent() > before, whole["parts"]
+    assert [p["goal"] for p in whole["parts"]] == [TRIPLE + " It takes whole numbers."] and whole["parts"][0]["done"] and sent() > before, whole["parts"]
 
     # ---- Stop is said as asked, and as ended only once it has.
     hold.touch()
