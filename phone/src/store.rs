@@ -344,7 +344,7 @@ mod tests {
         for _ in 0..WRONG - 1 {
             assert!(s.pair("AAAA-AAAA", "x").unwrap().is_none());
         }
-        assert_eq!(s.open_codes(), 1);
+        assert_eq!(s.codes.len(), 1);
         assert!(s.pair("", "x").unwrap().is_none());
         assert!(s.pair(&code, "x").unwrap().is_none() && s.devices.is_empty());
         // A new code starts again.
