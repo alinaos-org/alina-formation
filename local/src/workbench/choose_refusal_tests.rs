@@ -27,6 +27,7 @@ fn waiting(policy: Policy) -> RunView {
         unconfirmed: String::new(),
         branch: String::new(),
         delivered: None,
+        pull: None,
         whole: None,
         id: RUN.into(),
         project: 1,

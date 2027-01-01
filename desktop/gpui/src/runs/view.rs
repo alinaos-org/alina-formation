@@ -1020,6 +1020,9 @@ impl Panel {
             };
             body = body.child(ask);
         }
+        if offer.pull {
+            body = body.child(self.pull_card(run, cx));
+        }
         if offer.revise && self.behind() {
             body = body.child(self.behind_card(cx));
         }

@@ -106,6 +106,9 @@ pub(super) struct Memo {
     pub attempts: Vec<Attempt>,
     pub kept: Option<Kept>,
     pub delivered: Option<Delivered>,
+    /// The pull request that holds this change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull: Option<Pull>,
     pub exchanges: Vec<Exchange>,
     /// Requests sent to a model. Counted before each one leaves.
     pub consults: u32,
@@ -603,6 +606,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
             String::new()
         },
         delivered: run.memo.delivered,
+        pull: run.memo.pull,
         whole: run.whole,
         id: run.id,
         project: run.project,
@@ -3191,7 +3195,7 @@ pub(super) fn wake(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()>
 /// The commits of a verified change, oldest first. What it was asked to
 /// change comes before it, exactly as that would have been delivered, so one
 /// branch can be moved forward to the other.
-fn commits(run: &Run) -> Result<Vec<space::Commit>> {
+pub(super) fn commits(run: &Run) -> Result<Vec<space::Commit>> {
     let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
     let opinions = run.memo.opinions.iter().rev();
     let opinion = opinions
@@ -3282,18 +3286,24 @@ pub(super) fn deliver(
         {
             return Err("This change is already on a branch of the linked repository.".into());
         }
-        let commit = space::deliver(db, &run.space, &commits(&run)?, branch)?;
-        if run.memo.delivered.is_none() {
-            run.memo.delivered = Some(Delivered {
-                branch: branch.to_owned(),
-                commit,
-                at: now(),
-            });
-            let note = "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.";
-            save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
-        }
+        put(db, &mut run, branch, emit)?;
     }
     view(db, id)
+}
+
+/// Add the branch and remember it. The caller holds the run.
+pub(super) fn put(db: &mut Connection, run: &mut Run, branch: &str, emit: &mut Emit) -> Result<()> {
+    let commit = space::deliver(db, &run.space, &commits(run)?, branch)?;
+    if run.memo.delivered.is_none() {
+        run.memo.delivered = Some(Delivered {
+            branch: branch.to_owned(),
+            commit,
+            at: now(),
+        });
+        let note = "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.";
+        save(db, run, Some((Stage::Prepare, note)), emit)?;
+    }
+    Ok(())
 }
 
 /// Take a delivered branch back and keep the change, so it can go on a branch

@@ -6,6 +6,7 @@ mod change;
 mod choosing;
 mod machines;
 mod plan;
+mod pull;
 mod queue;
 mod setup;
 mod view;
@@ -261,6 +262,8 @@ struct Offer {
     deliver: bool,
     /// A branch Formation added, which can be taken back.
     undeliver: bool,
+    /// A verified change that is or can become a pull request.
+    pull: bool,
     /// A verified change the owner can ask to have changed.
     revise: bool,
     /// Finished improvements of which some can still be left out.
@@ -285,6 +288,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             remove: false,
             deliver: false,
             undeliver: false,
+            pull: false,
             revise: false,
             leave: false,
             parts: false,
@@ -337,6 +341,7 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
         undeliver: !busy && run.delivered.is_some(),
+        pull: !busy && run.state == wb::RunState::Verified && run.whole.is_none(),
         revise: !busy && run.state == wb::RunState::Verified && run.whole.is_none(),
         leave: !busy
             && run.state == wb::RunState::Verified
@@ -412,6 +417,11 @@ enum Tap {
     ConfirmConsult,
     Deliver,
     ConfirmDeliver,
+    /// Show what a pull request would send, or how the one there stands.
+    Pull,
+    /// Send what was shown, or answer what was said there.
+    ConfirmPull,
+    CopyPull,
     /// Write what to change about a finished result, or close that again.
     Revise,
     ConfirmRevise,
@@ -543,6 +553,7 @@ pub(super) struct Panel {
     consulting: bool,
     /// The owner asked to add a branch and has not confirmed yet.
     delivering: bool,
+    pulls: pull::Pulls,
     /// Improvements marked to be left out of the finished work, by number.
     leaving: Vec<u32>,
     unasked: Unasked,
@@ -596,8 +607,8 @@ impl Panel {
             e
         });
         let note = cx.new(|cx| {
-            let mut e = Editor::new("Say what should be different…", 3, 2000, cx);
-            e.entry(3, "What to change");
+            let mut e = Editor::new("Say what should be different…", 4, wb::MAX_GOAL, cx);
+            e.entry(4, "What to change");
             e
         });
         cx.observe(&note, |_, _, cx| cx.notify()).detach();
@@ -652,6 +663,7 @@ impl Panel {
             removing: false,
             consulting: false,
             delivering: false,
+            pulls: pull::Pulls::default(),
             leaving: Vec::new(),
             unasked: Unasked::default(),
             described: None,
@@ -1145,6 +1157,20 @@ impl Panel {
                 self.status = say;
                 self.followed = results;
             }
+            wb::View::PullOffer { offer } => {
+                if self
+                    .pulls
+                    .offered(self.run.as_ref().map(|r| r.id.as_str()), offer)
+                {
+                    self.status = say;
+                }
+            }
+            wb::View::Pull { status } => {
+                let open = self.run.as_ref().and_then(|r| r.pull.as_ref());
+                if self.pulls.read(open, status) {
+                    self.status = say;
+                }
+            }
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 if self
                     .bundle
@@ -1169,6 +1195,7 @@ impl Panel {
     }
 
     fn forget(&mut self) {
+        self.pulls.clear();
         self.bundle = None;
         self.evidence = None;
         self.changed.clear();
@@ -1394,6 +1421,16 @@ impl Panel {
                     },
                     false,
                 );
+            }
+            (Tap::Pull, Some(run), Some(Offer { pull: true, .. })) => self.pull(run),
+            (Tap::ConfirmPull, Some(run), Some(Offer { pull: true, .. })) => {
+                self.confirm_pull(run, window, cx);
+            }
+            (Tap::CopyPull, Some(_), _) => {
+                if let Some(pull) = self.run.as_ref().and_then(|r| r.pull.as_ref()) {
+                    cx.write_to_clipboard(ClipboardItem::new_string(pull.url.clone()));
+                    self.status = "Copied the link.".into();
+                }
             }
             (Tap::Leave(i), Some(_), Some(Offer { leave: true, .. })) => {
                 let parts = self.run.as_ref().map_or(&[][..], |r| &r.parts);
@@ -1754,6 +1791,8 @@ impl Panel {
                 "p" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmDeliver,
                 "p" if self.run.is_some() => Tap::Deliver,
                 "p" if !k.modifiers.shift => Tap::UpdateAll,
+                "h" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmPull,
+                "h" if self.run.is_some() => Tap::Pull,
                 "l" if self.run.is_none() && k.modifiers.shift => Tap::Link,
                 "l" if self.run.is_none() => Tap::Linking,
                 "u" if self.run.is_none() && k.modifiers.shift => Tap::Grant,
@@ -1831,6 +1870,7 @@ impl Panel {
                 }
                 "escape" if self.consulting => Tap::Consult,
                 "escape" if self.delivering => Tap::Deliver,
+                "escape" if self.pulls.asking() => Tap::Pull,
                 "escape" if !self.leaving.is_empty() => {
                     self.leaving.clear();
                     self.status = "Every improvement stays.".into();
@@ -1892,6 +1932,7 @@ mod tests {
             searching: Vec::new(),
             branch: String::new(),
             delivered: None,
+            pull: None,
             journal: Vec::new(),
             parts: vec![],
             current: None,
@@ -1974,6 +2015,7 @@ mod tests {
             remove: false,
             deliver: false,
             undeliver: false,
+            pull: false,
             revise: false,
             leave: false,
             parts: false,
@@ -2012,6 +2054,7 @@ mod tests {
                 Offer {
                     remove: true,
                     deliver: done == wb::RunState::Verified,
+                    pull: done == wb::RunState::Verified,
                     revise: done == wb::RunState::Verified,
                     ..none.clone()
                 }
