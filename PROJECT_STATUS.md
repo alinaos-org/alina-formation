@@ -6,6 +6,27 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Use Formation from a phone · 2027-01-01
+
+Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A page for a phone or any browser** shows runs, parts, checks, reviews and changes. It starts a goal, asks for changes, approves parts, goes on with or stops a run, puts a result on a branch and steers the queue. [Guide](docs/52-phone.md)
+* **`formation phone on`** starts it, `formation phone pair` shows a QR code and a code to type, and `formation phone off` ends it and forgets every device. It is off until then.
+* **A phone starts work only in projects where you allowed it** at the computer, with the limits set there. It cannot allow checks, link a project, turn on an API account, raise a limit, push or merge.
+* **Alerts** tell a phone that something waits for you. They are encrypted for that phone and carry only counts, unless you ask for more.
+* **A separate program, `formation-phone`,** listens on this computer only. Tailscale Serve, your own HTTPS proxy or an SSH tunnel brings it to the phone. Requests from Tailscale Funnel are refused. [ADR 108](docs/adr/108-a-page-for-the-phone.md)
+
+| Check | Result |
+|---|---|
+| `check_phone.py` on an earlier build: a real browser, and raw requests that must be refused | Passed. Its pictures then showed proposed parts as "undefined", which is fixed and now checked |
+| `check_queue.py` and `check_workbench.py` | Passed. `check_queue` ran out of time once on a busy computer and passed alone |
+| The pairing QR code, read by ZXing | Right in all 5 sizes tried |
+| The finished package, `check_phone.py` again and `check_cli.py` | Still to run |
+
+API spending: none. The checks use stand-ins for the models, so they used no subscription either.
+
+**Not done.** No real iPhone or Android phone, no real tailnet and no real push service was used, and no AR glasses. The browser check uses Chromium at a phone's size. Talking to an agent while it works is not on the page. Next: pair a real iPhone and a real Android phone, and see an alert arrive on each.
+
 ## Version 0.1.1 published · 2026-12-31
 
 Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved it, and [the release](https://github.com/alinaos-org/alina-formation/releases/tag/v0.1.1) is public. "Large and imperfect projects" below came after its last tests, so it is on `main` and not in 0.1.1.
