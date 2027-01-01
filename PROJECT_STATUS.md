@@ -6,6 +6,30 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## A larger model on one's own computer · 2027-01-01
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved the download of Qwen2.5-Coder 7B, 4.7 GB. It was deleted afterwards. Nothing in the app changed, only the trial scripts and these pages.
+
+| Trial, three one-function tasks, no graphics card | Passed the tests |
+|---|---|
+| On the virtual machine, tests by the owner | 2 of 3, both on the second attempt |
+| On the virtual machine, tests by the model itself | 2 of 3 |
+| The same tasks again on the host, tests by the owner | 0 of 3 |
+
+* **It works, and it is not reliable enough to go unread.** Every reply in the virtual machine could be read, and every change that passed waited for a review. Nothing was verified.
+* **The two passes with the owner's tests are weaker than they look.** Both changes touched two files, and the trial neither protected the old test nor kept the patch. In a later try on the host, the model replaced the old function with the new one and rewrote the old test to match.
+* **The usual mistake is a lost function.** Asked to add one, the model often writes the file with only the new one. An edit that adds to a file was offered in two wordings. It was never chosen in six first attempts, so it was left out.
+* **The virtual machine now fits the model it serves,** in memory and disk. [Record](docs/benchmarks/2026-12-31/own-model.json)
+
+| Check | Result |
+|---|---|
+| `second_computer.sh` with the 7B model, on a package built from `main` at `cfa8379` | Finished in 47 minutes |
+| `bash -n` and `py_compile` on the changed scripts | Passed |
+| The suite, and the virtual machine without a model | Not run. No product code changed |
+| API spending | None |
+
+**Not done.** `try_own_model.py` now protects the old test and keeps the patch, but that version has not run: the host had too little memory and then no disk space. No run had a second larger model as reviewer, and none used a graphics card.
+
 ## Use Formation from a phone · 2027-01-01
 
 Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.

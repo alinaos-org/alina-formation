@@ -4,7 +4,8 @@ The other computer is the VM of scripts/second_computer.nix with Ollama. The
 models are GGUF files named on the command line. They are copied there, so
 nobody signs in, nothing is downloaded and no request leaves the VM. Each trial
 is a small synthetic project. Its owner writes the acceptance criteria, or
-leaves them to the model as well.
+leaves them to the model as well. The owner's also protect the project's old
+test: without that, a model once renamed the old function and its test to pass.
 
 This measures and reports. A model that fails its trial is a result, not an
 error. Only what must hold for any answer is asserted: the work happened
@@ -45,6 +46,11 @@ TRIALS = {
 }  # fmt: skip
 
 
+def digest(file):
+    with file.open("rb") as weights:
+        return hashlib.file_digest(weights, "sha256").hexdigest()
+
+
 def test(base, vm, files):
     home = base / "home"
     source = home / "projects/calculator"
@@ -81,8 +87,8 @@ def test(base, vm, files):
     for file in files:
         name = file.stem.lower().replace("_", "-") + ":file"
         with file.open("rb") as weights:
-            subprocess.run([*vm.line("root"), "cat > /tmp/model.gguf"], stdin=weights, check=True, timeout=900)
-        vm.ssh(f"cd /tmp && echo 'FROM ./model.gguf' > Modelfile && ollama create {name} -f Modelfile && rm model.gguf", user="root")
+            subprocess.run([*vm.line("root"), "cat > /tmp/model.gguf"], stdin=weights, check=True, timeout=1800)
+        vm.ssh(f"cd /tmp && echo 'FROM ./model.gguf' > Modelfile && ollama create {name} -f Modelfile && rm model.gguf", user="root", timeout=1800)
         names.append(name)
     say(f"Ollama there has {', '.join(names)}")
 
@@ -101,7 +107,7 @@ def test(base, vm, files):
             run = view["id"]
             if written == "owner":
                 view = reply(env, run, view["step"], "Owner", **EVIDENCE)[0]
-                answer = criteria([("python-tests", "fails")], tests=[write(f"tests/test_{title}.py", tested)], statement=goal)
+                answer = criteria([("python-tests", "fails")], tests=[write(f"tests/test_{title}.py", tested)], protect=["tests/test_calc.py"], statement=goal)
                 view = reply(env, run, view["step"], "Owner", answer="criteria", criteria=answer)[0]
                 assert view["ask"]["ask"] == "change", view
             # A reply of no use leaves the run waiting. Its owner asks again.
@@ -116,6 +122,7 @@ def test(base, vm, files):
             assert asked and all(e["by"].startswith("Ollama ") for e in asked), asked
             after = {row["check"]: row.get("after") for row in view["table"]}
             assert view["state"] != "verified" or set(after.values()) == {"passed"}, view
+            patch = bundle.get("patch") or (view.get("ask") or {}).get("patch", "")
             keep = ("request", "by", "sent", "used", "unusable", "declined", "unseen", "input_tokens", "output_tokens", "millis")
             rows.append({
                 "goal": goal,
@@ -124,7 +131,9 @@ def test(base, vm, files):
                 "waits_for": view["ask"]["ask"] if view["state"] == "waiting" else None,
                 "checks_after": after,
                 "requests": [{k: e[k] for k in keep if k in e} for e in asked],
-                "patch": bundle.get("patch", ""),
+                # A pass that rewrote the old test says little, so it is named.
+                "patch": patch,
+                "changed_the_old_test": "tests/test_calc.py" in patch,
                 "journal": [line["summary"] for line in view["journal"]],
             })  # fmt: skip
             say(f"{title}, criteria by the {written}: {view['state']} after {len(asked)} requests in {sum(e['millis'] for e in asked) / 1000:.0f}s")
@@ -132,7 +141,7 @@ def test(base, vm, files):
                 say(f"    {e['request']} from {e['by']}: {'used' if e['used'] else e.get('unusable') or e.get('declined')}")
     record = {
         "schema": "formation.own-model/1",
-        "models": [{"name": n, "file": f.name, "sha256": hashlib.sha256(f.read_bytes()).hexdigest()} for n, f in zip(names, files)],
+        "models": [{"name": n, "file": f.name, "sha256": digest(f)} for n, f in zip(names, files)],
         "simulated": False,
         "trials": rows,
     }
