@@ -44,6 +44,8 @@ Keep sensors off until deliberately enabled. Indicate active capture and provide
 
 ## What works today
 
+[A page for a phone or any browser](52-phone.md) shows runs and starts, approves, delivers and stops them by touch, with the computer's own screen off. Glasses that pair with a phone can show its alerts. That was not tried with any glasses.
+
 The [interaction layer](adr/076-project-controls.md) adds personal project creation, navigation, rename, goal changes, feedback, correction, readback and a scoped stop. An input adapter can propose one action. A trusted host separately requests private output and confirms the specific change. A [Linux example](48-project-controls.md#try-it-with-example-data) works without personal accounts. The desktop previews both formats. The [wearable host](../scripts/formation_controls/wearable_host.py) can also run without a display and deliver labeled segments to a local device integration. It depends on a trusted caller to establish device identity and private output. A physical link and hardware authentication remain open.
 
 ### Earlier goal briefing

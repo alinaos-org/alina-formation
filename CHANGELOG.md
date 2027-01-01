@@ -5,6 +5,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 ## Not yet released
 
 * **Race several models on one goal.** Two to four models each make the whole change in a copy of their own, against the same tests. Formation keeps the best one that passes and says why, and you can keep another. It works in the window, in the terminal with `--race`, in the queue and headless. [How it works](docs/49-development-workbench.md#race-several-models)
+* **Use Formation from your phone or any browser.** See runs, start a goal, approve parts, read the change, put it on a branch, stop, and get alerts. Your own computer serves the page, with no account and no server in between. `formation phone on` sets it up, with Tailscale or your own HTTPS address. [Use Formation from your phone](docs/52-phone.md)
 * **Pull requests on GitHub.** `formation pull-request`, or Ctrl+H on a verified run, shows what would be sent and asks first. It then shows the checks and remarks there, and can answer them with a new change on the same pull request. It uses your own `gh` sign-in. [How it works](docs/49-development-workbench.md#open-a-pull-request)
 * **Large Python projects can be used when some packages are missing.** Formation leaves out whole test files or folders, if far more tests pass without them. You see both numbers before you agree.
 * **Leaves out failing Node.js tests** with Node's own test runner and vitest.

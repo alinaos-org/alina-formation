@@ -743,6 +743,65 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &["formation health", "formation health --repair"],
     },
     Cmd {
+        name: "phone",
+        args: "[ACTION [DEVICE|on|off]]",
+        words: Words::These(&["on", "off", "pair", "forget", "goals"]),
+        most: 2,
+        summary: "See and steer runs from your phone or a browser",
+        detail: "Without ACTION it shows the page and the paired devices. 'on' starts the page on this computer only and offers to let your own tailnet reach it with Tailscale. 'pair' shows a code that works once. 'forget' takes a device back, and 'off' ends the page and forgets every device. 'goals on' lets a project take new goals from a phone, with whom they ask and how much they may use decided here.",
+        options: &[
+            PROJECT,
+            &[
+                flag(
+                    "read-only",
+                    None,
+                    "With pair: the device can look and change nothing",
+                ),
+                value(
+                    "address",
+                    None,
+                    "URL",
+                    ON,
+                    "With on: your own HTTPS address that leads to the page, instead of Tailscale",
+                ),
+                flag(
+                    "local",
+                    None,
+                    "With on: only for this computer, without asking about Tailscale",
+                ),
+                value(
+                    "port",
+                    None,
+                    "N",
+                    ON,
+                    "With on: the port on this computer. Without it, 4717 or the next free one",
+                ),
+            ],
+            TEAM,
+            &[
+                value(
+                    "requests",
+                    None,
+                    "N",
+                    ON,
+                    "With goals on: the most model requests one goal may make",
+                ),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "With goals on: goals in a day, 1 to 12. The default is 4",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation phone on",
+            "formation phone pair --read-only",
+            "formation phone goals on --project Calculator",
+        ],
+    },
+    Cmd {
         name: "computer",
         args: "[ACTION [COMPUTER]]",
         words: Words::These(&["add", "look", "prepare", "use", "remove"]),

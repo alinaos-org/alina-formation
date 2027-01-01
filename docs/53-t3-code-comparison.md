@@ -51,7 +51,7 @@ So the useful question is which T3 Code features help Formation finish tested wo
 | Programs of several steps that survive restarts | [Workflows](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/workflows.md) (Labs) | Fixed stages, parts, shifts and repeats | Missing, partly on purpose |
 | Keep the computer awake during work | [Setting](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/diagnostics.md) | [Goes on after it wakes](49-development-workbench.md#leave-it-alone-for-a-week). It does not hold sleep off | Weaker |
 | Health and diagnostics | [Diagnostics, traces, `t3 doctor`](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/diagnostics.md) | [`formation health`](49-development-workbench.md#leave-it-alone-for-a-week) and a [private support report](../local/src/support.rs) | Has |
-| Alerts on a phone | [Mobile notifications](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/remote-access.md) | [One desktop notice](49-development-workbench.md#go-on-after-a-restart-and-repeat) | In progress |
+| Alerts on a phone | [Mobile notifications](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/remote-access.md) | [Encrypted alerts](52-phone.md#alerts) since this comparison. Not yet seen on a real phone | Has |
 
 ### Proving a change
 
@@ -96,13 +96,13 @@ So the useful question is which T3 Code features help Formation finish tested wo
 
 | Feature | T3 Code | Formation today | Verdict |
 |---|---|---|---|
-| Use from a phone or browser | [Remote access](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/remote-access.md) | None | In progress |
+| Use from a phone or browser | [Remote access](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/remote-access.md) | [A page for the phone](52-phone.md) since this comparison. Not yet tried on a real phone | Has |
 | Work on another computer | [Linked machines, load balancing](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/remote-access.md) | [Send a run over SSH](49-development-workbench.md#run-on-another-computer) | Has, but the owner picks the computer |
 | Share with a guest | [Guest links](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/remote-access.md) | None | Missing, little value here |
 | Voice input | [Dictation, on the device or in a cloud](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/voice-input.md) | [Local English dictation with confirmation](48-project-controls.md) | Has |
 | Read answers aloud | [Device, local or paid voices](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/composer.md) | Every answer has a sentence to speak. A [connected host](48-project-controls.md) has to speak it | Weaker |
 | Use through glasses | Not found | [Private session with a reference host](48-project-controls.md), no device tested | Has, and T3 Code does not |
-| Home screen widgets | [Preview](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/home-screen-widgets.md) | None | Part of the phone work |
+| Home screen widgets | [Preview](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/home-screen-widgets.md) | None | Missing |
 | Terminal, file editor | [Terminal](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/terminal.md), [files](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/source-control.md) | None | Different |
 | Find old work | [Search by title, branch, message](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/thread-sidebar.md) | Runs are listed by project | Missing |
 | Import old conversations | [Claude Code, Codex and Pi](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/install.md) | None | Missing |

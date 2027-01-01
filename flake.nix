@@ -146,6 +146,20 @@
         '';
         meta.mainProgram = "formation";
       };
+      # The page for a phone or a browser. It serves only this computer, and
+      # desktopPackage copies it beside the worker and the command it uses.
+      phoneHost = pkgs.rustPlatform.buildRustPackage {
+        pname = "formation-phone";
+        inherit version;
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [ ./phone/Cargo.toml ./phone/Cargo.lock ./phone/src ./phone/page ./local/workbench.rs ];
+        };
+        cargoRoot = "phone";
+        buildAndTestSubdir = "phone";
+        cargoLock.lockFile = ./phone/Cargo.lock;
+        meta.mainProgram = "formation-phone";
+      };
       # The owner's grant for developing Formation's own worker inside the
       # workbench: the pinned toolchain's whole closure, the vendored crates
       # and the checks Formation may run on a private copy of this repository.
@@ -279,6 +293,7 @@
           patchShebangs "$out/bin/formation-claude" "$out/bin/formation-codex"
           # A copy, because the command looks for the worker beside itself.
           install -Dm755 ${commandLine}/bin/formation "$out/bin/formation"
+          install -Dm755 ${phoneHost}/bin/formation-phone "$out/bin/formation-phone"
           cp -r --no-preserve=mode ${commandLine}/share/. "$out/share/"
           # Use the same ID as the Wayland app. Absolute commands keep the
           # desktop and worker together even when another build is on PATH.
@@ -433,6 +448,7 @@
         source-bundle = sourceBundle;
         local-worker = localWorker;
         command-line = commandLine;
+        phone = phoneHost;
         self-runner = selfRunner;
         desktop-runner = desktopRunner;
         # Linux only. No Apple SDK, credentials, network or remote execution.
@@ -497,7 +513,7 @@
         place = package: { home.packages = [ package ]; };
       };
       checks.${system} = {
-        inherit engine renderer native localWorker commandLine;
+        inherit engine renderer native localWorker commandLine phoneHost;
         # A clean NixOS machine with the module, a Wayland session and no network.
         installed = import ./packaging/nix/test.nix { inherit pkgs; formation = self; };
       };
