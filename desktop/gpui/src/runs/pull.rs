@@ -115,7 +115,7 @@ impl Panel {
         let mut body = card()
             .p_4()
             .gap_3()
-            .child(heading(&format!("Pull request {}", pull.number), 17.));
+            .child(heading(format!("Pull request {}", pull.number), 17.));
         let status = self.pulls.status.as_ref().filter(|s| s.pull == *pull);
         let said = match status {
             None => format!("{} on GitHub holds this result.", pull.repository),
