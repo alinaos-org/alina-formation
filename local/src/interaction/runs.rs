@@ -686,6 +686,7 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         criteria_digest: String::new(),
         branch: String::new(),
         delivered: None,
+        pull: None,
         table: vec![],
         beside: vec![],
         altered: vec![],

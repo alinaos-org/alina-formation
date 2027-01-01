@@ -34,6 +34,7 @@ mod outside;
 mod oversize_tests;
 mod own;
 mod parts;
+mod pull;
 mod queue;
 mod race;
 mod ready;
@@ -1019,6 +1020,42 @@ fn say(view: &View) -> String {
                 ""
             }
         ),
+        View::PullOffer { offer } => format!(
+            "{} {} {}. Nothing was sent.",
+            match offer.updates {
+                Some(n) => format!("Would move pull request {n} on by"),
+                None if offer.public => "Would open a public pull request with".into(),
+                None => "Would open a pull request with".into(),
+            },
+            offer.commits,
+            if offer.commits == 1 { "commit" } else { "commits" },
+        ),
+        View::Pull { status } => {
+            let count = |r| status.checks.iter().filter(|c| c.result == r).count();
+            let (failed, running) = (count(PullResult::Failed), count(PullResult::Running));
+            format!(
+                "Pull request {} is {}.{} {}{}",
+                status.pull.number,
+                match status.state {
+                    PullState::Draft => "a draft",
+                    PullState::Open => "open",
+                    PullState::Merged => "merged",
+                    PullState::Closed => "closed without a merge",
+                },
+                if status.conflicts { " It conflicts with its base." } else { "" },
+                match (status.checks.len(), failed, running) {
+                    (0, ..) => "It has no checks.".into(),
+                    (_, 0, 0) => "Its checks passed.".into(),
+                    (_, 0, n) => format!("{n} of its checks still run."),
+                    (_, n, _) => format!("{n} of its checks failed."),
+                },
+                match status.remarks.len() {
+                    0 => String::new(),
+                    1 => " There is 1 remark.".into(),
+                    n => format!(" There are {n} remarks."),
+                }
+            )
+        }
         View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
         // The same checks without the tests that already fail.
         View::Suggested {
@@ -1616,6 +1653,24 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => Ok(View::Run {
             run: Box::new(cycle::deliver(&mut db, &run, &branch, confirmed, emit)?),
         }),
+        Action::PullRequest {
+            run,
+            base,
+            draft,
+            seal,
+            confirmed,
+        } => pull::request(
+            &mut db,
+            &run,
+            &pull::Wanted {
+                base,
+                draft,
+                seal,
+                confirmed,
+            },
+            emit,
+        ),
+        Action::PullStatus { run } => pull::look(&db, &run),
         Action::Undeliver { run, confirmed } => Ok(View::Run {
             run: Box::new(cycle::undeliver(&mut db, &run, confirmed, emit)?),
         }),
@@ -2001,6 +2056,7 @@ mod tests {
             criteria_digest: String::new(),
             branch: String::new(),
             delivered: None,
+            pull: None,
             table: vec![],
             beside: vec![],
             altered: vec![],
