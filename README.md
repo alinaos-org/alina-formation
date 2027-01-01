@@ -28,7 +28,7 @@ It is free software. Your library stays on your computer, and there is no Format
 </picture>
 
 * **The tests come first.** They are fixed before any change is written, and must fail on the old code where that makes sense.
-* **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so, and nothing is ever pushed.
+* **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so. Nothing is pushed either, unless you read and confirm a [pull request](docs/49-development-workbench.md#open-a-pull-request).
 * **Verified means** that the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. Read it before you merge it.
 
 In [14 live trials](docs/49-development-workbench.md#live-trials), mostly on small projects with precise goals, 13 were verified and one stopped for a good reason. That page also has harder projects, and what went wrong.
@@ -100,6 +100,7 @@ formation deliver
 | **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
 | **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |
 | **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Tried with a separate Linux VM, not yet with a second physical computer |
+| **Comes along on your phone** | See runs, start and approve them, read the change and get alerts on [a page your own computer serves](docs/52-phone.md). Tried in a browser the size of a phone, not yet on a real one |
 | **Works without a screen** | A private voice or glasses session can [start, change, read and stop runs](docs/48-project-controls.md#development-runs). No physical glasses or microphone has been tested |
 | **Looks the way you like** | 22 light and dark themes or your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks) |
 

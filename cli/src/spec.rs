@@ -608,6 +608,52 @@ pub const COMMANDS: &[Cmd] = &[
         ],
     },
     Cmd {
+        name: "pull-request",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Open a pull request on GitHub, follow it and answer it",
+        detail: "Shows exactly what would be sent and asks before it sends anything. It uses GitHub's own command line, gh, and the account you signed in there. A run that has a pull request shows its checks and remarks instead, and ends with exit code 3 when a check failed. With --revise, a new run answers what people of the repository said since and the checks that failed. Sending that result moves the same pull request on. Nothing is ever merged for you. Without RUN it takes the latest verified change.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "base",
+                    None,
+                    "BRANCH",
+                    ON,
+                    "The branch to merge into. Without it, the default of the repository",
+                ),
+                flag("draft", None, "Open it as a draft"),
+                flag(
+                    "status",
+                    None,
+                    "Show the latest pull request of the project",
+                ),
+                flag(
+                    "revise",
+                    None,
+                    "Answer its remarks and failed checks with a new change",
+                ),
+                value(
+                    "script",
+                    None,
+                    "FILE",
+                    Words::Files,
+                    "With --revise, take every reply from a recorded script and ask no model",
+                ),
+            ],
+            TEAM,
+            LIMITS,
+            QUEUE,
+        ],
+        examples: &[
+            "formation pull-request",
+            "formation pull-request --base develop --draft",
+            "formation pull-request 5f1c0a9e --revise",
+        ],
+    },
+    Cmd {
         name: "undo",
         args: "[RUN]",
         words: Words::Runs,
@@ -660,6 +706,65 @@ pub const COMMANDS: &[Cmd] = &[
             "Put the last daily copy in place of damaged saved work. The damaged file is kept for two weeks",
         )]],
         examples: &["formation health", "formation health --repair"],
+    },
+    Cmd {
+        name: "phone",
+        args: "[ACTION [DEVICE|on|off]]",
+        words: Words::These(&["on", "off", "pair", "forget", "goals"]),
+        most: 2,
+        summary: "See and steer runs from your phone or a browser",
+        detail: "Without ACTION it shows the page and the paired devices. 'on' starts the page on this computer only and offers to let your own tailnet reach it with Tailscale. 'pair' shows a code that works once. 'forget' takes a device back, and 'off' ends the page and forgets every device. 'goals on' lets a project take new goals from a phone, with whom they ask and how much they may use decided here.",
+        options: &[
+            PROJECT,
+            &[
+                flag(
+                    "read-only",
+                    None,
+                    "With pair: the device can look and change nothing",
+                ),
+                value(
+                    "address",
+                    None,
+                    "URL",
+                    ON,
+                    "With on: your own HTTPS address that leads to the page, instead of Tailscale",
+                ),
+                flag(
+                    "local",
+                    None,
+                    "With on: only for this computer, without asking about Tailscale",
+                ),
+                value(
+                    "port",
+                    None,
+                    "N",
+                    ON,
+                    "With on: the port on this computer. Without it, 4717 or the next free one",
+                ),
+            ],
+            TEAM,
+            &[
+                value(
+                    "requests",
+                    None,
+                    "N",
+                    ON,
+                    "With goals on: the most model requests one goal may make",
+                ),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "With goals on: goals in a day, 1 to 12. The default is 4",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation phone on",
+            "formation phone pair --read-only",
+            "formation phone goals on --project Calculator",
+        ],
     },
     Cmd {
         name: "computer",

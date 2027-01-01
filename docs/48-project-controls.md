@@ -95,6 +95,8 @@ The accessible result groups its heading, field labels, literal values and conse
 
 ## Development runs
 
+A [phone or browser](52-phone.md) shows the same runs with their changes, and uses the same arrangement for new goals.
+
 These commands reach the selected project's [development run](../local/workbench.rs) without a screen. They act on the most recently updated run that is working, waiting for a reply or stopped. With none, **Run status** shows the latest run or says the project has none. `Results` reaches every finished change by number. To act on any other run, use the development runs window.
 
 | Command | Permission | Review | Result |

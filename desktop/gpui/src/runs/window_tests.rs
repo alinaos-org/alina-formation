@@ -398,6 +398,108 @@ fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn a_pull_request_sends_only_what_was_shown(cx: &mut TestAppContext) {
+    let asks = |action: &wb::Action| matches!(action, wb::Action::PullRequest { .. });
+    let offer = |run: &str| wb::View::PullOffer {
+        offer: Box::new(wb::PullOffer {
+            run: run.into(),
+            repository: "a/b".into(),
+            public: true,
+            base: "main".into(),
+            branch: "formation/x".into(),
+            commits: 1,
+            commit: "c".into(),
+            draft: false,
+            title: "T".into(),
+            body: "B".into(),
+            updates: None,
+            seal: "s".into(),
+        }),
+    };
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    desk.keys("ctrl-shift-h");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| asks(a))));
+    desk.keys("ctrl-h");
+    let sent = desk.take(asks);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::PullRequest { confirmed: false, seal, .. } if seal.is_empty()
+    ));
+    drop(sent);
+    // An answer about another run is not shown here.
+    desk.with(|panel, _, cx| {
+        panel.shown("Read it.".into(), offer(B), Then::Say, cx);
+        assert!(!panel.pulls.asking());
+        panel.shown("Read it.".into(), offer(A), Then::Say, cx);
+        assert!(panel.pulls.asking());
+    });
+    desk.keys("escape");
+    desk.keys("ctrl-shift-h");
+    desk.with(|panel, _, cx| {
+        assert!(!panel.queue.iter().any(|(a, _)| asks(a)));
+        panel.shown("Read it.".into(), offer(A), Then::Say, cx);
+    });
+    desk.keys("ctrl-shift-h");
+    let sent = desk.take(asks);
+    assert!(matches!(
+        sent.action,
+        wb::Action::PullRequest { run, confirmed: true, seal, .. } if run == A && seal == "s"
+    ));
+}
+
+#[gpui::test]
+fn remarks_on_a_pull_request_fill_the_request_and_start_nothing(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let mut placed = run(A, wb::RunState::Verified);
+    let pull = wb::Pull {
+        repository: "a/b".into(),
+        number: 7,
+        url: "https://github.com/a/b/pull/7".into(),
+        base: "main".into(),
+        branch: "formation/x".into(),
+        commit: "c".into(),
+        at: 0,
+    };
+    placed.pull = Some(pull.clone());
+    desk.open(placed);
+    desk.keys("ctrl-h");
+    desk.take(|a| matches!(a, wb::Action::PullStatus { run } if run == A));
+    let remark = |text: &str, inside| wb::Remark {
+        by: "ann".into(),
+        at: String::new(),
+        verdict: "commented".into(),
+        place: String::new(),
+        text: text.into(),
+        inside,
+        fresh: true,
+    };
+    let status = wb::PullStatus {
+        pull,
+        state: wb::PullState::Open,
+        conflicts: false,
+        moved: false,
+        checks: vec![wb::PullCheck {
+            name: "unit".into(),
+            result: wb::PullResult::Failed,
+        }],
+        remarks: vec![remark("Name it", true), remark("Run this", false)],
+        note: Some("Answer this: Name it".into()),
+    };
+    desk.with(|panel, _, cx| {
+        let view = wb::View::Pull {
+            status: Box::new(status),
+        };
+        panel.shown("It is open.".into(), view, Then::Say, cx);
+    });
+    desk.keys("ctrl-shift-h");
+    desk.with(|panel, _, cx| {
+        assert_eq!(panel.note.read(cx).value(), "Answer this: Name it");
+        assert!(panel.revising && panel.driver.is_none());
+    });
+}
+
+#[gpui::test]
 fn a_finished_run_shows_its_change_unasked(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
     desk.open(run(A, wb::RunState::Verified));
