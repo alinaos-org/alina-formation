@@ -28,11 +28,15 @@ pub(super) const WORK: &str = "/work";
 /// Whether the owner can let an agent read a folder. It is never their whole
 /// home folder, a place with keys or Formation's own data.
 pub(super) fn shareable(folder: &Path) -> Result<()> {
+    may_share(folder, env::home_dir(), private()?)
+}
+
+fn may_share(folder: &Path, home: Option<PathBuf>, data: PathBuf) -> Result<()> {
     let real = fs::canonicalize(folder).map_err(|_| "That folder is not there.")?;
     let inside = |a: &Path, b: &Path| a.starts_with(b);
     let real_of = |p: PathBuf| fs::canonicalize(&p).unwrap_or(p);
-    let home = env::home_dir().map(real_of);
-    let data = real_of(private()?);
+    let home = home.map(real_of);
+    let data = real_of(data);
     let keys = [".ssh", ".gnupg", ".aws", ".config", ".local/share/keyrings"];
     let wide = home.as_deref().is_none_or(|h| {
         inside(h, &real)
@@ -58,6 +62,10 @@ fn system(path: &Path) -> bool {
 /// for one of the system's, the package folder for one installed with npm,
 /// and otherwise the file itself.
 pub(super) fn installed(program: &Path) -> Result<(PathBuf, Option<PathBuf>)> {
+    placed(program, shareable)
+}
+
+fn placed(program: &Path, may: impl Fn(&Path) -> Result<()>) -> Result<(PathBuf, Option<PathBuf>)> {
     let real = fs::canonicalize(program).map_err(|_| "The agent's program is not there.")?;
     if system(&real) {
         return Ok((real, None));
@@ -68,7 +76,7 @@ pub(super) fn installed(program: &Path) -> Result<(PathBuf, Option<PathBuf>)> {
         .last()
         .map(Path::to_owned);
     if let Some(folder) = &packages {
-        shareable(folder)?;
+        may(folder)?;
     }
     let shown = packages.unwrap_or_else(|| real.clone());
     Ok((real, Some(shown)))
@@ -553,15 +561,24 @@ mod tests {
         fs::write(root.join("bin/one"), "").unwrap();
         std::os::unix::fs::symlink(package.join("main.js"), root.join("bin/demo")).unwrap();
         let root = fs::canonicalize(&root).unwrap();
-        let (real, shown) = installed(&root.join("bin/demo")).unwrap();
+        // A home and a data folder of the test's own, never the person's.
+        let (home, data) = (root.join("home"), root.join("home/data"));
+        for folder in [data.join("agents"), home.join(".ssh"), home.join("work")] {
+            fs::create_dir_all(folder).unwrap();
+        }
+        let may = |folder: &Path| may_share(folder, Some(home.clone()), data.clone());
+        let (real, shown) = placed(&root.join("bin/demo"), may).unwrap();
         assert!(real.ends_with("inner/main.js"));
         assert_eq!(shown, Some(root.join("lib/node_modules")));
-        let (real, shown) = installed(&root.join("bin/one")).unwrap();
+        let (real, shown) = placed(&root.join("bin/one"), may).unwrap();
         assert_eq!(shown, Some(real));
-        assert!(installed(&root.join("bin/none")).is_err());
-        if let Some(home) = env::home_dir().filter(|h| h.is_dir()) {
-            assert!(shareable(&home).is_err());
-            assert!(shareable(Path::new("/")).is_err());
+        assert!(placed(&root.join("bin/none"), may).is_err());
+        assert!(may(&home.join("work")).is_ok());
+        for folder in [&home, &home.join(".ssh"), &data, &data.join("agents")] {
+            assert!(may(folder).is_err(), "{folder:?}");
+        }
+        for folder in ["/", "/run", "/proc"] {
+            assert!(may(Path::new(folder)).is_err(), "{folder}");
         }
         fs::remove_dir_all(&root).unwrap();
     }
