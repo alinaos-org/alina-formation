@@ -335,11 +335,11 @@ def test(home, port):
     later = int(time.time()) + 3600
     (profile / "claude/reject").touch()
     (profile / "claude/resets").write_text(str(later))
-    view, _, _ = consult(begin(), rounds=2)
-    assert [(e["by"].split()[0], e["sent"], e["used"], e.get("until")) for e in exchanges(view)] == [
+    moved, _, _ = consult(begin(), rounds=2)
+    assert [(e["by"].split()[0], e["sent"], e["used"], e.get("until")) for e in exchanges(moved)] == [
         ("Claude", True, False, later + 60),
         ("Codex", True, True, None),
-    ], exchanges(view)
+    ], exchanges(moved)
     (profile / "codex/full").touch()
     (profile / "codex/resets").write_text(str(later + 600))
     before = len(asked())
@@ -350,6 +350,8 @@ def test(home, port):
     assert "No API account was used in its place." in journal(view)[-1], journal(view)
     assert len(asked()) == before and not Provider.seen and not Provider.lists, Provider.seen
     ask(env, action="halt", run=view["id"])
+    for run in (moved, view):
+        ask(env, action="discard", run=run["id"], confirmed=True)
     for name in ("claude/reject", "claude/resets", "codex/full", "codex/resets"):
         (profile / name).unlink()
     policy = main(op="subscriptions")["policy"]

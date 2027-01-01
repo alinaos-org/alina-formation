@@ -62,14 +62,18 @@ pub(crate) fn clock(at: i64) -> String {
         .unwrap_or_else(|_| "the next reset".into())
 }
 
-fn full(origin: Origin, resumes: i64) -> String {
+fn full(origin: Origin, resumes: i64, reserve: u8) -> String {
     let name = match origin {
         Origin::ClaudeCode => "Claude",
         Origin::Codex => "Codex",
         _ => "Gemini",
     };
+    let kept = match reserve {
+        0 => String::new(),
+        n => format!(" beyond your {n}% reserve"),
+    };
     format!(
-        "{name} has no room left in its plan now. It can be asked again after {}.",
+        "{name} has no room left in its plan now{kept}. It can be asked again after {}.",
         clock(resumes)
     )
 }
@@ -166,7 +170,7 @@ pub(crate) fn check(policy: &SubscriptionPolicy, origin: Origin, count: u32) -> 
         .position(|o| *o == origin)
         .ok_or("Unknown subscription")?;
     if let Some(at) = policy.resumes[i] {
-        return Err(full(origin, at).into());
+        return Err(full(origin, at, policy.settings.reserve_pct).into());
     }
     if policy.blocked[i] {
         return Err("Provider paused after a usage warning. Verify billing before resuming in Subscriptions.".into());
@@ -252,8 +256,9 @@ pub fn block(origin: Origin) -> Result<()> {
 /// only for a limit of the plan itself, with no sign that more could be paid.
 pub(crate) fn pause(origin: Origin, reset: Option<i64>) -> Result<String> {
     let at = again(reset, now());
-    hold(&mut connection()?, origin, Some(at))?;
-    Ok(full(origin, at))
+    let mut db = connection()?;
+    hold(&mut db, origin, Some(at))?;
+    Ok(full(origin, at, read(&db)?.settings.reserve_pct))
 }
 
 fn hold(db: &mut Connection, origin: Origin, resumes: Option<i64>) -> Result<()> {

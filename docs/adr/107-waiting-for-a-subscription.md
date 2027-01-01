@@ -16,6 +16,7 @@ A subscription client has windows of some hours and of a week. When Claude Code 
   * Overage in use or allowed, credits, a workspace limit and a report that Formation cannot read still wait for the owner.
 * **The time is the provider's own,** plus one minute for the difference between two clocks. Without one, the client is asked again after an hour. A time more than eight days away is not believed.
 * **A nearly used Claude plan keeps the answer that is arriving.** Formation then leaves it alone until the reset, unless Claude Code also says that overage is refused. In that case it goes on until the plan itself refuses.
+* **Free news ends a wait early.** Codex and Gemini report their quota without a model request. A usage check that finds room ends their timed pause. Claude Code reports only during a request, so its pause lasts until the reset.
 * **A refused request is given back to the run.** No model answered it. It still counts in Formation's own daily count, because it was sent. A request that ended in any other way is never repeated.
 * **The run goes back into the queue and goes on by itself.** This holds for work from the queue, and for a run started directly if its owner agreed to all its remaining requests. The timer picks it up when it is on. Otherwise one worker stays for it until the computer is turned off.
 * **The owner's own daily limit ends the same way,** at midnight UTC, when the count starts again.

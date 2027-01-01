@@ -278,6 +278,19 @@ def setup(home, data):
     )
 
 
+def google_has_room(env):
+    """Gemini had no room and named no time. Its owner need not wait out the
+    pause: a look at the plan, which sends nothing, finds room and ends it."""
+
+    def paused():
+        return local.call(env, op="subscriptions")[0]["policy"]["blocked"]
+
+    assert paused() == [False, False, True], paused()
+    look = {"op": "check_usage", "codex": False, "claude": False, "gemini": True}
+    assert local.call(env, **look)[0]["status"]["available"]
+    assert paused() == [False] * 3
+
+
 def test_retry(env, root, server, h, denied, decision):
     def counts():
         return [sum(path == "/api/chat" for path, _ in server.seen)] + [
@@ -384,6 +397,7 @@ def test_retry(env, root, server, h, denied, decision):
         blocked = retry(h, i, False)
         assert blocked["turns"][i]["state"] == "interrupted"
         flag.unlink()
+    google_has_room(env)
     wrong = root / "antigravity/wrong"
     wrong.touch()
     assert retry(h, 3, False)["turns"][3]["state"] == "interrupted"
@@ -500,6 +514,7 @@ def exercise(home, server):
     for provider in ["codex", "claude", "antigravity"]:
         assert len((root / provider / "requests").read_text().splitlines()) == 1
         (root / provider / "deny").unlink()
+    google_has_room(env)
     key = h["id"]
     assert call(op="history", id=key)["turns"] == h["turns"]
     d = call(

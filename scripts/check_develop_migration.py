@@ -102,7 +102,7 @@ def catalog_matrix(home):
     """Recreate the published SQL migrations without using any owner backup."""
     with closing(sqlite3.connect(":memory:")) as db:
         db.execute("PRAGMA foreign_keys=ON")
-        for n in range(1, 33):
+        for n in range(1, 34):
             db.executescript((local.ROOT / f"local/src/v{n}.sql").read_text())
             assert version(db) == n
             base = home / f"schema-{n}"
@@ -123,7 +123,7 @@ def catalog_matrix(home):
                 assert not restored.execute("PRAGMA foreign_key_check").fetchall()
             assert counts(active.parent) == [0, 0, 0]
     print(
-        "All 32 original SQL catalogs restored into fresh profiles. No input migrated in place and no provider calls."
+        "All 33 original SQL catalogs restored into fresh profiles. No input migrated in place and no provider calls."
     )
 
 

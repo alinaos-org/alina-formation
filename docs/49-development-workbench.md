@@ -344,7 +344,7 @@ A plan has windows of some hours and of a week. When one is used up, the run wai
 
 The run stands in the [queue](#queue-runs-across-projects) meanwhile. If [going on by itself](#go-on-after-a-restart-and-repeat) is on, the timer continues it, also after a restart. If not, one worker stays for it, and after a restart the window starts another when you open the run. A run that you allowed only some of its requests waits for you instead.
 
-To ask sooner, resume the run, or clear the pause under **Subscriptions** or with `formation limits --unpause claude`. To end the wait, stop the run.
+To ask sooner, resume the run, or clear the pause under **Subscriptions** or with `formation limits --unpause claude`. For Codex and Gemini, a usage check that finds room does the same. To end the wait, stop the run.
 
 **Waiting never costs money.** Formation does not use an API account in place of a full plan, unless you named that account for the run. If a client reports overage, credits or something Formation cannot read, it stays paused until you have looked at billing. [ADR 107](adr/107-waiting-for-a-subscription.md) has the rules.
 
