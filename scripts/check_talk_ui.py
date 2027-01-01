@@ -47,7 +47,9 @@ def run():
 
     client = data / "formation/claude"
     (client / "config").mkdir(parents=True, mode=0o700)
-    client.chmod(0o700)
+    (client / "config/.credentials.json").write_text("{}")
+    for folder in (client, client.parent):
+        folder.chmod(0o700)
     (home / "claude").write_text(CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
     (home / "claude").chmod(0o700)
     (client / "claude").symlink_to(home / "claude")
@@ -129,6 +131,7 @@ def run():
             said("Edit live with an agent")
             said("Say what you want changed, and watch it happen.")
             said("Project calculator, selected")
+            unsaid("Nobody who can edit")
             shot("home")
 
             # The agent works, and the owner says more meanwhile.
@@ -167,7 +170,8 @@ def run():
             p.press("Tab")
             p.type_text("Multiply here too.")
             p.shortcut("Return")
-            said("Your comment on src/helper.py:2: Multiply here too.")
+            said("Your comment on src/helper.py, line 2: Multiply here too.")
+            said("1 comment goes along.")
             shot("comment")
             plays(
                 [
@@ -217,8 +221,8 @@ def run():
             said("Every check has passed on these files. This adds a branch to your repository.")
             assert fx.git(source, "branch") == branches
             shot("branch")
-            p.shortcut("Return")
             branch = talk()["branch"]
+            p.shortcut("Return")
             said(f"These files are on branch {branch}.")
             assert fx.git(source, "show", f"{branch}:src/helper.py") == "def triple(n):\n    return 3 * n\n"
             shot("delivered")

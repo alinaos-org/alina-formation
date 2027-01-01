@@ -381,21 +381,25 @@ pub(super) fn say(talk: &TalkView) -> String {
         0 => "No file is changed.".into(),
         _ => format!("{files} changed."),
     };
+    let (them, are) = match talk.files.len() {
+        1 => ("it", "It is"),
+        _ => ("them", "They are"),
+    };
     let passed = |c: &&TalkCheck| c.outcome == Some(Outcome::Passed);
     let ran = talk.checks.iter().filter(|c| c.outcome.is_some()).count();
     let checked = match (talk.files.len(), ran) {
         (0, _) => String::new(),
-        (_, 0) => " No check has run on them.".into(),
+        (_, 0) => format!(" No check has run on {them}."),
         _ => format!(
-            " {} of {} checks passed on them.",
+            " {} of {} checks passed on {them}.",
             talk.checks.iter().filter(passed).count(),
             talk.checks.len()
         ),
     };
     let branch = if talk.current {
-        " They are on a branch."
+        format!(" {are} on a branch.")
     } else {
-        ""
+        String::new()
     };
     format!("{stands} {changed}{checked}{branch}")
 }

@@ -104,11 +104,14 @@ impl Panel {
                         .aria_label(format!("Go back to before message {}", i.seq)),
                     );
                 }
-                body = body.child(foot);
+                if idle || !stands.is_empty() {
+                    body = body.child(foot);
+                }
                 if self.sure == Some(Sure::Rewind(i.seq)) {
                     body = body.child(self.question(cx));
                 }
-                spoken(body, id, format!("{aloud} {stands}")).into_any_element()
+                spoken(body, id, format!("{aloud} {stands}").trim_end().to_owned())
+                    .into_any_element()
             }
             wb::Said::Reply { text } => {
                 let cut = i.fate == wb::Fate::Cut;
@@ -402,17 +405,23 @@ impl Panel {
             .border_color(rgb(EDGE))
             .child(self.status_line())
             .when(self.nobody(), |c| {
-                c.child(label(
-                    "Nobody who can edit is signed in. Run formation connect claude, or formation connect codex, in a terminal.",
-                    13.,
-                    Tone::Warn,
+                let said = "Nobody who can edit is signed in. Run formation connect claude, or formation connect codex, in a terminal.";
+                c.child(spoken(
+                    div().child(label(said, 13., Tone::Warn)),
+                    "talk-nobody",
+                    said.into(),
                 ))
             })
             .when(remarks > 0, |c| {
-                c.child(hint(match remarks {
+                let said = match remarks {
                     1 => "1 comment goes along.".into(),
                     n => format!("{n} comments go along."),
-                }))
+                };
+                c.child(spoken(
+                    div().child(hint(&said)),
+                    "talk-along",
+                    said,
+                ))
             })
             .child(views::field(&self.text, window, cx))
             .child(
