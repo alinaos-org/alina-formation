@@ -14,7 +14,7 @@ Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code o
 * **Signs of paid use still pause a client until its owner clears it.** No API account stands in for a full plan.
 * The library moves to schema 33.
 
-CHECKS
+Checks are still running. Their results will stand here before this is merged.
 
 **Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
 
