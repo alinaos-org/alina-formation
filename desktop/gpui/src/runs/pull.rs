@@ -1,7 +1,7 @@
 //! A finished result as a pull request: what it would send, how it stands and
 //! what people said there.
 use super::{
-    view::{button, hint, primary, quiet, spoken},
+    view::{WARN, button, hint, primary, quiet, spoken},
     *,
 };
 
