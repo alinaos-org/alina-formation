@@ -6,6 +6,30 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## A project's own rules · 2027-01-01
+
+Branch `claude/project-thread-64owo6`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Every request carries the project's own rules files,** such as `AGENTS.md` and `CLAUDE.md`, after the owner has read and approved their exact words. Runs, parts, races, reviews and live conversations all get the same words. [How to use it](docs/49-development-workbench.md#follow-the-projects-own-rules), [ADR 117](docs/adr/117-project-rules.md)
+* **A file that changes waits for the owner again.** Until then the approved words stay in use. A file that is gone from the last commit is not sent.
+* **The owner can close folders to every change and require checks.** Rules can only narrow what a run may do.
+* **A project can keep its settings in `formation.json`.** The file only proposes. Nothing in it counts before the owner takes it.
+* **Each repository of a project has its own rules,** which count for its own folder. A repository that runs only read has no say.
+* **It works** in the window with Ctrl O, with `formation rules`, in the setup of a project and as JSON. A spoken question and the read-only tool for other AI apps tell how the rules stand.
+* **The run ledger is now version 21,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Formatting, Clippy and unit tests of the worker, the command, the phone's program and the window, with pull requests 24 to 28 merged in | Passed, clean |
+| The new `check_rules`: the rules in every request compared with the approved words, files that change, vanish, hide or link elsewhere, two repositories, a question about a result, and a run that edits a rules file | It found that equal rules files in two folders counted as one. That is fixed, and it passed |
+| The new `check_rules_ui`, in the window by keyboard | It found that the keyboard stopped working after "Stop following". That is fixed, and it passed |
+| All 149 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `61a097f` | 148 passed. `demo_ui` failed because its private message bus refused the connection before Formation opened, and passed when run again by itself |
+| The `replay` group | Not run |
+
+**Not done.** No real model has been asked with a project's rules yet. By voice the rules can be counted and not read or approved, and the phone page does not show them, so approval needs the window or a terminal. No physical glasses were used. Next: one real run with approved rules, after the owner's yes.
+
 ## Check what a page looks like · 2027-01-01
 
 Branch `claude/project-thread-ojo896`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
