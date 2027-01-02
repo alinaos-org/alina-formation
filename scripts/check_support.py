@@ -102,10 +102,10 @@ def test(home):
         db.execute("PRAGMA user_version=99")
     state("newer_schema")
     with sqlite3.connect(path) as db:
-        db.execute("PRAGMA user_version=15")
+        db.execute("PRAGMA user_version=16")
     state("older_schema")
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (15,)
+        assert db.execute("PRAGMA user_version").fetchone() == (16,)
         db.execute(f"PRAGMA user_version={before['expected_schema']}")
         db.execute("UPDATE native_limits SET queue_position=0")
     state("failed_checks")
