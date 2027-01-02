@@ -14,7 +14,8 @@
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
 use super::{
-    agents, beside, now, parts, questions, race, remote, repos, runner, searching, space, steady, tidy, used, looks,
+    agents, beside, looks, now, parts, questions, race, remote, repos, runner, searching, space,
+    steady, tidy, used,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
