@@ -1,17 +1,19 @@
 //! Development runs: start one, watch it, read it and decide what becomes of
 //! the result.
 use crate::{
-    Ctx, computers, project, queue,
+    Ctx, agents, computers, project, queue,
     term::{Term, brief, count},
     wb::{self, Action, Advisor, Ask, Client, Event, Outcome, RunState, RunView, View},
     worker::{self, Fail, Res},
 };
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     io::{Read, Write},
     os::unix::process::CommandExt,
     process::{Command, Stdio},
+    sync::{Mutex, MutexGuard, PoisonError},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -26,7 +28,7 @@ pub fn short(id: &str) -> &str {
 
 // ---- Which run a command is about.
 
-fn view(run: &str) -> Res<(String, RunView)> {
+pub fn view(run: &str) -> Res<(String, RunView)> {
     match worker::ask(Action::Run { run: run.into() })? {
         (say, View::Run { run }) => Ok((say, *run)),
         _ => project::unexpected(),
@@ -41,7 +43,7 @@ pub fn runs_of(project: i64) -> Res<(String, Vec<wb::RunBrief>)> {
 }
 
 /// A run by the start of its name, in any linked project.
-fn named(name: &str) -> Res<String> {
+pub fn named(name: &str) -> Res<String> {
     let name = name.to_ascii_lowercase();
     if name.len() < 4 || !name.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err(Fail::usage(
@@ -97,7 +99,7 @@ fn latest(ctx: &Ctx) -> Res<RunView> {
 
 // ---- Who is asked.
 
-fn advisor(text: &str) -> Res<Advisor> {
+pub fn advisor(text: &str) -> Res<Advisor> {
     let (client, model) = text.split_once(':').unwrap_or((text, ""));
     if client == "auto" {
         return if model.is_empty() && !text.contains(':') {
@@ -111,25 +113,30 @@ fn advisor(text: &str) -> Res<Advisor> {
             ))
         };
     }
-    let client = match client {
-        "claude" => Client::Claude,
-        "codex" => Client::Codex,
-        "gemini" => Client::Gemini,
-        "anthropic-api" => Client::AnthropicApi,
-        "openai-api" => Client::OpenaiApi,
-        "ollama" => Client::Ollama,
-        _ => {
-            return Err(Fail::usage(format!(
-                "Nobody is called {client:?}. Use auto, or claude, codex, gemini, anthropic-api, openai-api or ollama, with a model after a colon if you like."
-            )));
-        }
-    };
+    let client = Client::ROUTES
+        .into_iter()
+        .chain([Client::Agent])
+        .find(|c| c.word() == client)
+        .ok_or_else(|| {
+            let all: Vec<&str> = Client::ROUTES.iter().map(|c| c.word()).collect();
+            Fail::usage(format!(
+                "Nobody is called {client:?}. Use auto, or one of these with a model after a colon if you like: {}, or agent:NAME.",
+                all.join(", ")
+            ))
+        })?;
     let found = Advisor {
         client,
         model: model.into(),
     };
     if !found.valid() {
-        return Err(Fail::usage("That is not the name of a model."));
+        return Err(Fail::usage(if client == Client::Agent {
+            "Name an agent you added, such as agent:NAME or agent:NAME:MODEL. 'formation agent' lists them."
+        } else {
+            "That is not the name of a model."
+        }));
+    }
+    if client == Client::Agent {
+        return agents::full(found);
     }
     if found.client.metered().is_some() && found.model.is_empty() {
         return Err(Fail::usage(format!(
@@ -137,6 +144,41 @@ fn advisor(text: &str) -> Res<Advisor> {
         )));
     }
     Ok(found)
+}
+
+/// What the owner allows and prefers when Formation picks the model.
+fn choosing(line: &crate::spec::Line, base: &wb::Choosing) -> Res<wb::Choosing> {
+    let mut choosing = base.clone();
+    if line.has("among") {
+        choosing.among = line
+            .all("among")
+            .iter()
+            .map(|name| {
+                Client::ROUTES
+                    .into_iter()
+                    .find(|c| c.word() == name)
+                    .ok_or(Fail::usage(
+                        "Name one client or account with each --among, without a model.",
+                    ))
+            })
+            .collect::<Res<_>>()?;
+    }
+    if line.has("prefer") {
+        choosing.prefer = line
+            .all("prefer")
+            .iter()
+            .map(|text| {
+                let (request, model) = text.split_once('=').ok_or(Fail::usage(
+                    "Write it as REQUEST=MODEL, such as --prefer survey=grok-5.",
+                ))?;
+                Ok(wb::Preferred {
+                    request: request.into(),
+                    model: model.into(),
+                })
+            })
+            .collect::<Res<_>>()?;
+    }
+    Ok(choosing)
 }
 
 /// Who writes and who reviews. What the owner left open is filled with
@@ -148,21 +190,30 @@ pub struct Team {
 }
 
 impl Team {
-    fn of(ctx: &Ctx, author: Option<&str>) -> Res<Self> {
-        let answers = ctx.line.get("answers").map(advisor).transpose()?;
-        let reviews = match ctx.line.get("reviews") {
+    pub fn of(line: &crate::spec::Line, author: Option<&str>) -> Res<Self> {
+        let answers = line.get("answers").map(advisor).transpose()?;
+        let reviews = match line.get("reviews") {
             Some("none") => Some(None),
             Some(text) => Some(Some(advisor(text)?)),
             None => None,
         };
-        let ready = if answers.is_none() || reviews.is_none() {
+        let (ready, grok) = if answers.is_none() || reviews.is_none() {
             let found = project::needs()?.1;
             let on = |key: &str| found.iter().any(|n| n.key == key && n.done);
-            (on("claude"), on("codex"), on("ollama"))
+            ((on("claude"), on("codex"), on("ollama")), on("grok"))
         } else {
-            (false, false, false)
+            ((false, false, false), false)
         };
-        Self::fill(answers, reviews, ready, author)
+        // Grok Build has no model of its own to fall back on, so Formation
+        // picks one of those it offers.
+        let auto = advisor("auto")?;
+        let open = reviews.is_none();
+        let answers = answers.or((grok && !ready.0 && !ready.1).then(|| auto.clone()));
+        let mut team = Self::fill(answers, reviews, ready, author)?;
+        if open && grok && team.reviews.is_none() {
+            team.reviews = Some(auto);
+        }
+        Ok(team)
     }
 
     /// Who answers on another computer. Only Formation there knows who is
@@ -242,13 +293,14 @@ impl Team {
     }
 
     /// What asking them does, as the owner reads it before saying yes.
-    fn says(&self, most: u32, policy: &wb::Policy) -> Res<String> {
+    pub fn says(&self, most: u32, policy: &wb::Policy) -> Res<String> {
         let names = self.names(policy);
-        let clients: Vec<&str> = names.iter().fold(vec![], |mut all, a| {
+        let clients: Vec<String> = names.iter().fold(vec![], |mut all, a| {
             let name = match a.client {
-                Client::Auto => "your signed-in subscriptions",
-                Client::Ollama => "Ollama on this computer",
-                named => named.name(),
+                Client::Auto => "your signed-in subscriptions".into(),
+                Client::Ollama => "Ollama on this computer".into(),
+                Client::Agent => format!("the provider of {}", a.agent().map_or("", |(n, _)| n)),
+                named => named.name().into(),
             };
             if !all.contains(&name) {
                 all.push(name);
@@ -271,8 +323,29 @@ impl Team {
             Client::Auto => "Formation picks who".into(),
             _ => self.answers.label(),
         };
+        let (answers, review) = if policy.race.is_empty() {
+            (format!("{answers} answers"), review)
+        } else {
+            (
+                format!(
+                    "{answers} says what success means, and then {} each make the change",
+                    policy.racing()
+                ),
+                match &self.reviews {
+                    Some(r) => format!(
+                        "{} reviews each change, and another model does where that one wrote it.",
+                        if r.client == Client::Auto {
+                            "A model Formation picks".into()
+                        } else {
+                            r.label()
+                        }
+                    ),
+                    None => "They review each other's changes.".into(),
+                },
+            )
+        };
         Ok(format!(
-            "{answers} answers, with up to {}. {review} Each request sends project text to {}.{counts}{}",
+            "{answers}, with up to {}. {review} Each request sends project text to {}.{counts}{}",
             count(most as usize, "model request", "model requests"),
             clients.join(" and "),
             price(&names)?
@@ -283,22 +356,24 @@ impl Team {
 /// What asking these would cost, for a confirmation.
 pub fn price(names: &[Advisor]) -> Res<String> {
     let metered: Vec<_> = names.iter().filter_map(|a| a.client.metered()).collect();
+    let agents = agents::price(names)?;
     if metered.is_empty() {
-        return Ok(String::new());
+        return Ok(agents);
     }
     let all = project::accounts()?.1;
-    Ok(all
-        .iter()
-        .filter(|a| metered.contains(&a.provider))
-        .map(|a| {
-            format!(
-                " {} bills for each request. It has used ${} of its ${} ceiling this month.",
-                a.provider.name(),
-                a.spent,
-                a.monthly
-            )
-        })
-        .collect())
+    Ok(agents
+        + &all
+            .iter()
+            .filter(|a| metered.contains(&a.provider))
+            .map(|a| {
+                format!(
+                    " {} bills for each request. It has used ${} of its ${} ceiling this month.",
+                    a.provider.name(),
+                    a.spent,
+                    a.monthly
+                )
+            })
+            .collect::<String>())
 }
 
 // ---- Work that outlives this terminal.
@@ -332,7 +407,7 @@ pub fn busy(run: &RunView) -> bool {
             .is_some_and(|c| c.active || !c.asking.is_empty())
 }
 
-fn uncertain(run: &RunView) -> Option<&str> {
+pub fn uncertain(run: &RunView) -> Option<&str> {
     [&run.unconfirmed, &front(run).unconfirmed]
         .into_iter()
         .find(|u| !u.is_empty())
@@ -340,7 +415,7 @@ fn uncertain(run: &RunView) -> Option<&str> {
 }
 
 /// Requests a waiting run could still send to a model.
-fn left(run: &RunView) -> u32 {
+pub fn left(run: &RunView) -> u32 {
     let at = front(run);
     let asks = !matches!(at.ask.as_deref(), None | Some(Ask::Approve { .. }));
     if run.state != RunState::Waiting || run.simulated || !asks || busy(run) {
@@ -384,11 +459,26 @@ impl Drive {
             },
             on,
         )?;
+        let waits = match &view {
+            View::Run { run } if run.resumes.is_some() => Some(Event::Stage {
+                v: wb::VERSION,
+                run: run.id.clone(),
+                stage: run.stage,
+                say: say.clone(),
+            }),
+            _ => None,
+        };
         on(&Event::View {
             v: wb::VERSION,
             say,
             view: Box::new(view),
         });
+        if let Some(waits) = waits {
+            on(&waits);
+            // It stands in the queue now. With Formation in the background
+            // this ends at once, and the service manager goes on with it.
+            worker::follow(Action::CarryOn, on)?;
+        }
         Ok(())
     }
 }
@@ -448,6 +538,47 @@ fn hand_over(work: &Drive, on: &mut dyn FnMut(&Event)) -> Res<(String, View)> {
     answer
 }
 
+/// Runs that a copy started by `set_off` still works on.
+static AT_WORK: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+fn at_work() -> MutexGuard<'static, BTreeSet<String>> {
+    AT_WORK.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether somebody works on a run. Between two of its requests nothing shows
+/// in the run itself, so a copy that this program started counts as well.
+pub fn going(run: &RunView) -> bool {
+    busy(run) || at_work().contains(&run.id)
+}
+
+/// Start that copy and return once it has a run that is going on. The rest is
+/// read and left, so the copy never waits for this program.
+pub fn set_off(work: Drive) -> Res<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut run = work.run.clone();
+    thread::spawn(move || {
+        let done = hand_over(&work, &mut |event| {
+            if let Event::Stage { run: id, .. } = event {
+                run.get_or_insert_with(|| id.clone());
+            }
+            if let Some(run) = &run {
+                at_work().insert(run.clone());
+                let _ = tx.send(Ok(run.clone()));
+            }
+        });
+        if let Some(run) = &run {
+            at_work().remove(run);
+        }
+        let _ = tx.send(match done {
+            Ok((_, View::Run { run })) => Ok(run.id),
+            Ok(_) => Err(Fail::new("No run was started.")),
+            Err(fail) => Err(fail),
+        });
+    });
+    rx.recv()
+        .unwrap_or_else(|_| Err(Fail::new("The work could not be started.")))
+}
+
 /// The same, up to how the run stands.
 fn carry(term: &Term, work: Drive) -> Res<(String, RunView)> {
     let mut run = work.run.clone();
@@ -484,6 +615,8 @@ fn code(run: &RunView) -> u8 {
     }
     match run.state {
         RunState::Verified => 0,
+        // It needs nobody, like a run that is at work.
+        RunState::Waiting if run.resumes.is_some() => 0,
         RunState::Waiting => 3,
         RunState::Unverified => 4,
         RunState::Stopped => 5,
@@ -509,7 +642,7 @@ fn goal(ctx: &Ctx) -> Res<String> {
     Ok(text.trim().to_owned())
 }
 
-fn policy(ctx: &Ctx, base: wb::Policy) -> Res<wb::Policy> {
+pub fn policy(ctx: &Ctx, base: wb::Policy) -> Res<wb::Policy> {
     let line = &ctx.line;
     let policy = wb::Policy {
         attempts: line.number("attempts")?.unwrap_or(base.attempts),
@@ -517,10 +650,42 @@ fn policy(ctx: &Ctx, base: wb::Policy) -> Res<wb::Policy> {
         allow: line.all("allow"),
         deny: line.all("deny"),
         must: line.all("must"),
+        choosing: choosing(line, &base.choosing)?,
         ..base
     };
     wb::validate_policy(&policy).map_err(Fail::usage)?;
     Ok(policy)
+}
+
+/// The models that are to race, if the owner named any.
+fn race(ctx: &Ctx) -> Res<Vec<Advisor>> {
+    let named = ctx.line.all("race");
+    if named.is_empty() {
+        return Ok(vec![]);
+    }
+    let all = named.iter().flat_map(|n| n.split(','));
+    let all: Vec<Advisor> = all.map(|n| advisor(n.trim())).collect::<Res<_>>()?;
+    if !(2..=wb::MAX_RACE).contains(&all.len()) {
+        return Err(Fail::usage(
+            "Name 2 to 4 models for a race, such as: --race claude,codex",
+        ));
+    }
+    Ok(all)
+}
+
+/// Limits for a race, with enough requests for every attempt of each model
+/// unless the owner says otherwise.
+fn racing(ctx: &Ctx, base: wb::Policy, race: Vec<Advisor>) -> Res<wb::Policy> {
+    if race.is_empty() {
+        return Ok(base);
+    }
+    let attempts = ctx.line.number("attempts")?.unwrap_or(base.attempts);
+    let base = wb::Policy { attempts, ..base };
+    Ok(wb::Policy {
+        consults: base.race_wants(race.len()),
+        race,
+        ..base
+    })
 }
 
 fn document<T: serde::de::DeserializeOwned>(path: &str) -> Res<T> {
@@ -540,7 +705,7 @@ fn document<T: serde::de::DeserializeOwned>(path: &str) -> Res<T> {
         .map_err(|_| Fail::new(format!("{path} is not in the right format.")))
 }
 
-fn chosen(ctx: &Ctx) -> Res<wb::Linked> {
+pub fn chosen(ctx: &Ctx) -> Res<wb::Linked> {
     let p = project::choose(ctx.line.get("project"))?;
     if p.checks == 0 {
         return Err(Fail::new(format!(
@@ -552,19 +717,36 @@ fn chosen(ctx: &Ctx) -> Res<wb::Linked> {
 }
 
 /// Queue it, or start it now, once the owner has read what that means.
-fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str) -> Res<u8> {
+fn begin(
+    ctx: &Ctx,
+    p: &wb::Linked,
+    (goal, origin): (String, Option<wb::Origin>),
+    policy: wb::Policy,
+    what: &str,
+) -> Res<u8> {
     let term = &ctx.term;
     let script = ctx
         .line
         .get("script")
         .map(document::<wb::Script>)
         .transpose()?;
-    if ctx.line.has("queue") {
+    let start = queue::later(ctx)?;
+    if ctx.line.has("queue") || start.is_some() {
         if script.is_some() {
             return Err(Fail::usage("A recorded script cannot be queued."));
         }
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
+        // Other people may have written these words, so they are read first.
+        if let Some(origin) = &origin {
+            from(term, origin, &goal);
+        }
+        if let Some(start) = start {
+            term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
+            ahead(term, start, what, &team, &policy)?;
+        } else if origin.is_some() {
+            term.confirm("Put this in the queue? Other people may have written these words.")?;
+        }
         return queue::add(
             term,
             Action::Enqueue {
@@ -574,15 +756,21 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
                 advisor: team.answers,
                 reviewer: team.reviews,
                 revises: None,
+                remarks: vec![],
+                start,
+                origin,
             },
         );
     }
     let team = if script.is_some() {
         None
     } else {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
         term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
+        if let Some(origin) = &origin {
+            from(term, origin, &goal);
+        }
         term.confirm(&format!(
             "{what} {} Start?",
             team.says(policy.consults, &policy)?
@@ -597,12 +785,33 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
                 goal,
                 policy,
                 script: script.map(Box::new),
+                origin,
             }],
             run: None,
             team,
             again: false,
         },
     )
+}
+
+/// Nobody is asked again when the time comes, so the owner reads it all now.
+fn ahead(term: &Term, start: wb::Start, what: &str, team: &Team, policy: &wb::Policy) -> Res<()> {
+    term.confirm(&format!(
+        "{what} {} Start it by itself {}?",
+        team.says(policy.consults, policy)?,
+        start.say()
+    ))
+}
+
+/// The whole goal and where it came from, since others may have written it.
+fn from(term: &Term, origin: &wb::Origin, goal: &str) {
+    term.line(&format!(
+        "From {}. This is what the models get:",
+        origin.say()
+    ));
+    for line in goal.lines() {
+        term.line(&format!("  {line}"));
+    }
 }
 
 fn alone(policy: &wb::Policy, team: &Team) -> Res<()> {
@@ -615,7 +824,14 @@ fn alone(policy: &wb::Policy, team: &Team) -> Res<()> {
 }
 
 pub fn improve(ctx: &Ctx) -> Res<u8> {
-    let goal = goal(ctx)?;
+    let words = goal(ctx)?;
+    let (goal, origin) = match ctx.line.get("issue") {
+        Some(number) => {
+            let (goal, origin) = crate::issues::goal(ctx, number, &words)?;
+            (goal, Some(origin))
+        }
+        None => (words, None),
+    };
     if !wb::valid_goal(&goal) {
         return Err(Fail::usage(
             "Describe the improvement in plain words, such as: formation improve \"Refuse a negative amount\"",
@@ -631,22 +847,36 @@ pub fn improve(ctx: &Ctx) -> Res<u8> {
         },
         None => wb::Policy::default(),
     };
-    let policy = policy(ctx, base)?;
+    let race = race(ctx)?;
+    if split.is_some() && !race.is_empty() {
+        return Err(Fail::usage("Use --split or --race, not both."));
+    }
+    let policy = policy(ctx, racing(ctx, base, race)?)?;
     let p = chosen(ctx)?;
     let what = match split {
+        None if !policy.race.is_empty() => {
+            "Each model makes the change in a private copy of its own. Formation runs the same checks on each and keeps the best one that passes.".into()
+        }
         Some(n) => format!(
             "Formation proposes up to {} and waits for you before any starts.",
             count(n as usize, "part", "parts")
         ),
         None => "Formation makes the change in a private copy and tests it.".into(),
     };
-    begin(ctx, &p, goal, policy, &what)
+    begin(ctx, &p, (goal, origin), policy, &what)
 }
 
 /// Ask for changes to a finished result.
 pub fn revise(ctx: &Ctx) -> Res<u8> {
-    let note = goal(ctx)?;
-    if !wb::valid_goal(&note) {
+    let remarks = (ctx.line.all("on").iter())
+        .map(|r| crate::chat::remark(r))
+        .collect::<Res<Vec<_>>>()?;
+    let note = if ctx.line.words.is_empty() && !remarks.is_empty() {
+        String::new()
+    } else {
+        goal(ctx)?
+    };
+    if !wb::valid_goal(&note) && (remarks.is_empty() || !note.is_empty()) {
         return Err(Fail::usage(
             "Say what should be different, such as: formation revise \"Name the function in the error\"",
         ));
@@ -662,10 +892,14 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
             "Only a verified change can be changed further. Start a new run.",
         ));
     }
+    change(ctx, run, note, remarks)
+}
+
+fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Res<u8> {
     let term = &ctx.term;
     let line = &ctx.line;
     // What the owner set for the earlier run holds unless said otherwise.
-    let kept = run.policy.single();
+    let kept = racing(ctx, run.policy.single(), race(ctx)?)?;
     let or = |name: &str, before: &[String]| match line.all(name) {
         given if given.is_empty() => before.to_vec(),
         given => given,
@@ -676,15 +910,21 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
         allow: or("allow", &kept.allow),
         deny: or("deny", &kept.deny),
         must: or("must", &kept.must),
+        choosing: choosing(line, &kept.choosing)?,
         ..kept.clone()
     };
     wb::validate_policy(&policy).map_err(Fail::usage)?;
     let script = line.get("script").map(document::<wb::Script>).transpose()?;
-    if line.has("queue") {
+    let start = queue::later(ctx)?;
+    if line.has("queue") || start.is_some() {
         if script.is_some() {
             return Err(Fail::usage("A recorded script cannot be queued."));
         }
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
+        if let Some(start) = start {
+            let what = format!("This changes the result of run {}.", short(&run.id));
+            ahead(term, start, &what, &team, &policy)?;
+        }
         return queue::add(
             term,
             Action::Enqueue {
@@ -694,19 +934,27 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
                 advisor: team.answers,
                 reviewer: team.reviews,
                 revises: Some(run.id),
+                remarks,
+                start,
+                origin: None,
             },
         );
     }
     let team = if script.is_some() {
         None
     } else {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         term.heading(&format!(
             "Changes to run {}: {}",
             short(&run.id),
             brief(&run.goal, 100)
         ));
-        term.line(&format!("  {}", brief(&note, 200)));
+        if !note.is_empty() {
+            term.line(&format!("  {}", brief(&note, 200)));
+        }
+        for r in &remarks {
+            term.mark("›", &format!("{}: {}", r.place(), r.text));
+        }
         term.confirm(&format!(
             "Formation starts from that result in a private copy and tests both. The earlier run stays as it is. {} Start?",
             team.says(policy.consults, &policy)?
@@ -719,6 +967,7 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
             first: vec![Action::Revise {
                 run: run.id,
                 note,
+                remarks,
                 policy: Some(Box::new(policy)),
                 script: script.map(Box::new),
             }],
@@ -763,7 +1012,7 @@ pub fn refresh(ctx: &Ctx) -> Res<u8> {
     let team = if script.is_some() {
         None
     } else if redo {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         term.confirm(&format!(
             "Formation does this again on your newest commit in a private copy and shows the earlier change to the model. The earlier run stays as it is. {} Start?",
             team.says(policy.consults, &policy)?
@@ -906,8 +1155,13 @@ pub fn shift(ctx: &Ctx) -> Res<u8> {
     )?;
     let every = every(ctx)?;
     let p = chosen(ctx)?;
+    if every.is_some() && ctx.line.has("start") {
+        return Err(Fail::usage(
+            "Use --at with --every, and --start for something done once.",
+        ));
+    }
     if let Some(every) = every {
-        let team = Team::of(ctx, None)?;
+        let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
         let term = &ctx.term;
         term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
@@ -946,7 +1200,7 @@ pub fn shift(ctx: &Ctx) -> Res<u8> {
             "It waits for you to approve what it finds."
         }
     );
-    begin(ctx, &p, goal, policy, &what)
+    begin(ctx, &p, (goal, None), policy, &what)
 }
 
 pub fn parts(ctx: &Ctx) -> Res<u8> {
@@ -1074,7 +1328,7 @@ fn go_on(ctx: &Ctx, run: RunView, first: Vec<Action>, what: &str) -> Res<u8> {
         term.confirm(what)?;
         None
     } else {
-        let team = Team::of(ctx, author.as_deref())?;
+        let team = Team::of(&ctx.line, author.as_deref())?;
         if author.is_some() && team.reviews.is_none() {
             return Err(Fail::new(
                 "The run waits for a review by another model than the one that wrote the change. Name one with --reviews.",
@@ -1126,7 +1380,12 @@ pub fn resume(ctx: &Ctx) -> Res<u8> {
         });
     }
     // A part whose worker was lost needs a resume, and then a reply.
-    let lost = run.state == RunState::Waiting && front(&run).state == RunState::Working;
+    let lost = run.state == RunState::Waiting
+        && (front(&run).state == RunState::Working
+            || run
+                .racers
+                .iter()
+                .any(|r| matches!(r.state, Some(RunState::Working | RunState::Stopped))));
     if lost || run.state != RunState::Waiting {
         first.push(Action::Resume {
             run: run.id.clone(),
@@ -1168,6 +1427,24 @@ pub fn stop(ctx: &Ctx) -> Res<u8> {
     let run = pick(ctx, ctx.line.word(), "has no run that is going on.", &|r| {
         busy(r) || matches!(r.state, RunState::Working | RunState::Waiting)
     })?;
+    if let Some(n) = ctx.line.number("model")? {
+        let racer = racer(&run, n)?;
+        let (_, one) = view(&racer.run)?;
+        if matches!(one.state, RunState::Verified | RunState::Unverified) {
+            return Err(Fail::new(format!("{} has already finished.", racer.by)));
+        }
+        worker::ask(Action::Halt { run: one.id })?;
+        let (say, run) = view(&run.id)?;
+        term.line(&format!(
+            "{} is out of the race once its running step has ended.",
+            racer.by
+        ));
+        return Ok(match report(term, &say, run) {
+            // Waiting for the others is not for the owner to answer.
+            3 => 0,
+            code => code,
+        });
+    }
     let id = run.id;
     worker::ask(Action::Halt { run: id.clone() })?;
     let since = Instant::now();
@@ -1216,6 +1493,173 @@ fn mark(state: RunState) -> &'static str {
         RunState::Waiting | RunState::Stopped => "!",
         RunState::Working => "·",
     }
+}
+
+/// Runs of several projects, each with why it is here.
+fn listed(term: &Term, hits: &[wb::Hit]) {
+    for h in hits {
+        let branch = if h.branch.is_empty() {
+            String::new()
+        } else {
+            format!(" On branch {}.", h.branch)
+        };
+        term.mark(
+            mark(h.run.state),
+            &format!(
+                "{}  {}, {}. {}: {}\n{}{branch}",
+                short(&h.run.id),
+                h.run.state.code(),
+                ago(h.run.updated),
+                h.name,
+                brief(&h.run.goal, 60),
+                h.why
+            ),
+        );
+    }
+}
+
+pub fn find(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let text = ctx.line.words.join(" ");
+    if text.trim().is_empty() {
+        return Err(Fail::usage(
+            "Say what to look for, such as: formation find negative amount",
+        ));
+    }
+    let project = (ctx.line.get("project").map(Some).map(project::choose))
+        .transpose()?
+        .map(|p| p.project);
+    let (say, view) = worker::ask(Action::Find { project, text })?;
+    let View::Found { hits, .. } = &view else {
+        return project::unexpected();
+    };
+    listed(term, hits);
+    term.line(&say);
+    if !hits.is_empty() {
+        term.next("Read one with", "formation show RUN");
+    }
+    term.view(&say, view);
+    Ok(0)
+}
+
+pub fn clean(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let always = ctx.line.has("always");
+    let days = match ctx.line.word() {
+        Some("off") if always => return Err(Fail::usage("Say off or --always, not both.")),
+        Some("off") => {
+            let (say, view) = worker::ask(Action::SetClean {
+                days: 0,
+                confirmed: true,
+            })?;
+            term.line("Nothing is removed by itself any more.");
+            term.view(&say, view);
+            return Ok(0);
+        }
+        Some(days) => days.parse().map_err(|_| {
+            Fail::usage("Name an age in days, such as: formation clean 14. Or say off.")
+        })?,
+        None => wb::CLEAN_DAYS,
+    };
+    let (say, view) = worker::ask(Action::Clean {
+        days,
+        runs: vec![],
+        confirmed: false,
+    })?;
+    let View::Found { hits, .. } = &view else {
+        return project::unexpected();
+    };
+    listed(term, hits);
+    term.line(&say);
+    // Without a yes, a program gets the list and nothing goes.
+    if hits.is_empty() && !always || term.json && !term.yes {
+        term.view(&say, view);
+        return Ok(0);
+    }
+    let these: Vec<String> = hits.iter().map(|h| h.run.id.clone()).collect();
+    let now = match these.len() {
+        0 => String::new(),
+        n => format!(
+            "Remove {} for good, with their private copies and results? ",
+            count(n, "run", "runs")
+        ),
+    };
+    let later = if always {
+        format!(
+            "{now}From now on, remove finished runs older than {} once a day without asking again?",
+            count(days as usize, "day", "days")
+        )
+    } else {
+        now
+    };
+    term.confirm(later.trim_end())?;
+    if always {
+        worker::ask(Action::SetClean {
+            days,
+            confirmed: true,
+        })?;
+        term.line("The rule is set. End it with 'formation clean off'.");
+        if !queue::attended() {
+            term.next(
+                "It is followed while Formation works. Let it go on by itself with",
+                "formation queue background on",
+            );
+        }
+    }
+    let (say, view) = if these.is_empty() {
+        (say, view)
+    } else {
+        worker::ask(Action::Clean {
+            days,
+            runs: these,
+            confirmed: true,
+        })?
+    };
+    term.line(&say);
+    term.view(&say, view);
+    Ok(0)
+}
+
+pub fn usage(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let days = ctx.line.number("days")?.unwrap_or(30);
+    let (say, view) = worker::ask(Action::Used { days })?;
+    let View::Used { rows, .. } = &view else {
+        return project::unexpected();
+    };
+    let sums = |u: &wb::Use| {
+        let cost = match u.micros {
+            0 => String::new(),
+            n => format!(", {:.2} USD", n as f64 / 1e6),
+        };
+        format!(
+            "{}, {} in, {} out{cost}",
+            count(u.requests as usize, "request", "requests"),
+            wb::tokens(u.input_tokens),
+            wb::tokens(u.output_tokens)
+        )
+    };
+    let projects = wb::sum_use(rows, |u| u.project);
+    for (project, all) in &projects {
+        term.heading(&format!("{}: {}", all.name, sums(all)));
+        let own: Vec<_> = (rows.iter().filter(|u| u.project == *project))
+            .cloned()
+            .collect();
+        for (by, u) in wb::sum_use(&own, |u| u.by.clone()) {
+            term.mark("·", &format!("{by}: {}", sums(&u)));
+        }
+    }
+    if !rows.is_empty() {
+        term.heading("By day");
+        let mut by_day = wb::sum_use(rows, |u| u.day.clone());
+        by_day.sort_by(|a, b| b.0.cmp(&a.0));
+        for (day, u) in by_day {
+            term.mark("·", &format!("{day}: {}", sums(&u)));
+        }
+    }
+    term.line(&say);
+    term.view(&say, view);
+    Ok(0)
 }
 
 pub fn overview(term: &Term, only: Option<i64>) -> Res<u8> {
@@ -1325,7 +1769,15 @@ fn follow(term: &Term, mut first: RunView) -> Res<u8> {
     }
     let mut run = first;
     let mut quiet = 0;
+    let mut doing = vec![String::new(); run.racers.len()];
     loop {
+        for (i, r) in run.racers.iter().enumerate() {
+            // A second heat has the same models.
+            if doing.get(i) != Some(&r.doing) {
+                term.mark("·", &format!("{} {}", r.by, r.doing));
+            }
+        }
+        doing = run.racers.iter().map(|r| r.doing.clone()).collect();
         let mut news = vec![];
         for r in [Some(&run), run.current.as_deref()].into_iter().flatten() {
             for step in &r.journal {
@@ -1358,7 +1810,12 @@ fn follow(term: &Term, mut first: RunView) -> Res<u8> {
         term.live(&if at.asking.is_empty() {
             format!("Formation is {}", at.stage.doing())
         } else {
-            format!("{} is answering", at.asking)
+            let verb = if at.asking.contains(" and ") {
+                "are"
+            } else {
+                "is"
+            };
+            format!("{} {verb} answering", at.asking)
         });
         thread::sleep(Duration::from_secs(1));
         run = view(&id)?.1;
@@ -1396,6 +1853,61 @@ fn portions(term: &Term, run: &RunView) {
             term.mark("·", &format!("{}  {goal}", i + 1));
         }
     }
+}
+
+/// Each model in a race, how far its change got and which one is kept.
+fn racers(term: &Term, run: &RunView) {
+    for (i, r) in run.racers.iter().enumerate() {
+        let mark = match r.state {
+            _ if r.kept => "✓",
+            Some(RunState::Unverified) => "✗",
+            _ => "·",
+        };
+        let mut text = format!("{}  {} {}", i + 1, r.by, r.doing);
+        if r.stands() {
+            text.push_str(&format!(
+                "\n{} in {}",
+                count(r.lines as usize, "changed line", "changed lines"),
+                count(r.files as usize, "file", "files")
+            ));
+            if !r.accepted.is_empty() {
+                text.push_str(&format!(", accepted by {}", r.accepted));
+            }
+            for (n, one, more) in [
+                (
+                    r.worse,
+                    "check outside the criteria may be worse",
+                    "checks outside the criteria may be worse",
+                ),
+                (
+                    r.altered,
+                    "earlier test file is rewritten",
+                    "earlier test files are rewritten",
+                ),
+            ] {
+                if n > 0 {
+                    text.push_str(&format!("\n{}", count(n as usize, one, more)));
+                }
+            }
+        }
+        if !r.summary.is_empty() {
+            text.push_str(&format!("\nDid: {}", r.summary));
+        }
+        if r.kept {
+            text.push_str(&format!("\nKept: {}", r.why));
+        }
+        term.mark(mark, &text);
+    }
+}
+
+fn racer(run: &RunView, number: u32) -> Res<&wb::Racer> {
+    let found = (number as usize)
+        .checked_sub(1)
+        .and_then(|i| run.racers.get(i))
+        .filter(|r| !r.run.is_empty());
+    found.ok_or(Fail::new(
+        "There is no such model in this race, or it has not started.",
+    ))
 }
 
 fn table(term: &Term, run: &RunView) {
@@ -1446,6 +1958,69 @@ fn table(term: &Term, run: &RunView) {
     }
 }
 
+/// How each page looked before and after, in words.
+fn sights(term: &Term, all: &[wb::Sight]) {
+    for s in all {
+        let mark = match (s.fault.is_empty(), s.state) {
+            (false, _) => "✗",
+            (true, wb::Seeing::Same) => "✓",
+            (true, _) => "!",
+        };
+        let why = if s.fault.is_empty() { "" } else { "\n" };
+        term.mark(mark, &format!("{}{why}{}", s.say, s.fault));
+    }
+}
+
+/// Put the pictures of a run in a folder, without replacing anything there.
+fn save_pictures(term: &Term, run: &RunView, sights: &[wb::Sight], to: &str) -> Res<u8> {
+    let to = std::path::Path::new(to);
+    std::fs::create_dir_all(to).map_err(|_| Fail::new("That folder could not be made."))?;
+    let mut saved = 0;
+    for s in sights {
+        for (side, sha) in [("before", &s.before), ("after", &s.after)] {
+            if sha.is_empty() {
+                continue;
+            }
+            let answer = worker::ask(Action::Picture {
+                space: run.space.clone(),
+                sha256: sha.clone(),
+            });
+            let Ok((_, View::Picture { png, .. })) = answer else {
+                term.mark(
+                    "!",
+                    &format!("The picture {side} of {} is not kept any more.", s.page),
+                );
+                continue;
+            };
+            let png = base64::engine::general_purpose::STANDARD
+                .decode(png)
+                .map_err(|_| Fail::new("A picture could not be read."))?;
+            let name = format!("{}-{}-{}x{}-{side}.png", s.check, s.page, s.width, s.height);
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(to.join(&name))
+                .map_err(|_| {
+                    Fail::new(format!(
+                        "{name} is there already, or cannot be written. Name an empty folder."
+                    ))
+                })?;
+            std::io::Write::write_all(&mut file, &png)
+                .map_err(|_| Fail::new("A picture could not be written."))?;
+            saved += 1;
+        }
+    }
+    if saved == 0 {
+        return Err(Fail::new("This run holds no pictures."));
+    }
+    term.line(&format!(
+        "Saved {} in {}.",
+        count(saved, "picture", "pictures"),
+        to.display()
+    ));
+    Ok(0)
+}
+
 /// What the owner can do with a run now.
 fn next(term: &Term, run: &RunView) {
     let id = short(&run.id);
@@ -1464,10 +2039,52 @@ fn next(term: &Term, run: &RunView) {
         term.next("Follow it with", &format!("formation status {id} --follow"));
         return;
     }
-    match (run.state, run.ask.as_deref(), &run.delivered) {
-        (RunState::Verified, _, Some(there)) => {
+    if run.resumes.is_some() {
+        if !queue::attended() {
             term.next(
-                "Merge it yourself with",
+                "Nothing works through the queue now. Let it go on with",
+                "formation queue background on",
+            );
+        }
+        term.next("Ask again now with", &format!("formation resume {id}"));
+        term.next("Or stop it with", &format!("formation stop {id}"));
+        return;
+    }
+    if let Some(cut) = &run.unfinished {
+        term.mark("!", &cut.said());
+        term.next(
+            "Finish it with",
+            &format!("formation deliver {id} --branch {}", cut.branch),
+        );
+        term.next("Or take it back with", &format!("formation undo {id}"));
+        return;
+    }
+    match (run.state, run.ask.as_deref(), &run.delivered) {
+        (RunState::Verified, _, Some(_)) if run.pull.is_some() => {
+            term.next(
+                "See its checks and remarks with",
+                &format!("formation pull-request {id}"),
+            );
+            term.next(
+                "Answer them with a new change with",
+                &format!("formation pull-request {id} --revise"),
+            );
+        }
+        (RunState::Verified, _, Some(there)) => {
+            if there.places.len() > 1 {
+                term.mark("✓", &format!("The branch is in {}", there.whereabouts()));
+            } else {
+                term.next(
+                    "Open a pull request on GitHub with",
+                    &format!("formation pull-request {id}"),
+                );
+            }
+            term.next(
+                if there.places.len() > 1 {
+                    "Merge it in each of them with"
+                } else {
+                    "Merge it yourself with"
+                },
                 &format!("git merge {}", there.branch),
             );
             term.next(
@@ -1482,6 +2099,13 @@ fn next(term: &Term, run: &RunView) {
             );
             if run.policy.shift.is_some() && run.parts.iter().filter(|p| p.done).count() > 1 {
                 term.next("Leave one out with", &format!("formation leave-out {id} N"));
+            }
+            if run.racers.iter().any(|r| r.stands() && !r.kept) {
+                term.next(
+                    "Read another model's change with",
+                    &format!("formation show {id} --model N --patch"),
+                );
+                term.next("Keep that one with", &format!("formation keep {id} N"));
             }
             term.next(
                 "Ask for something different with",
@@ -1517,6 +2141,7 @@ fn report(term: &Term, say: &str, run: RunView) -> u8 {
             brief(&run.goal, 100)
         ));
         portions(term, &run);
+        racers(term, &run);
         table(term, &run);
         if let Some(earlier) = &run.revises {
             let from = short(&earlier.run);
@@ -1535,7 +2160,7 @@ fn report(term: &Term, say: &str, run: RunView) -> u8 {
     code
 }
 
-fn evidence(run: &str) -> Res<(String, wb::Bundle)> {
+pub fn evidence(run: &str) -> Res<(String, wb::Bundle)> {
     match worker::ask(Action::Evidence { run: run.into() })? {
         (say, View::Evidence { bundle }) => Ok((say, *bundle)),
         _ => project::unexpected(),
@@ -1551,7 +2176,13 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
         let part = part.ok_or(Fail::new("There is no such part, or it has not started."))?;
         run = view(&part.run)?.1;
     }
+    if let Some(n) = ctx.line.number("model")? {
+        run = view(&racer(&run, n)?.run)?.1;
+    }
     let (say, bundle) = evidence(&run.id)?;
+    if let Some(to) = ctx.line.get("pictures") {
+        return save_pictures(term, &run, &bundle.sights, to);
+    }
     if term.json {
         term.view(
             &say,
@@ -1580,6 +2211,23 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
             ""
         }
     ));
+    for rule in &run.rules {
+        term.mark(
+            "·",
+            &format!(
+                "Follows {}{}",
+                rule.path,
+                if rule.changed {
+                    ", in the words you approved before it changed"
+                } else {
+                    ""
+                }
+            ),
+        );
+    }
+    if let Some(origin) = &run.origin {
+        term.line(&format!("From {}: {}", origin.say(), origin.url()));
+    }
     if let Some(earlier) = &run.revises {
         let from = short(&earlier.run);
         term.heading(&match earlier.how {
@@ -1594,6 +2242,10 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
     if !run.parts.is_empty() {
         term.heading("Parts");
         portions(term, &run);
+    }
+    if !run.racers.is_empty() {
+        term.heading("Models");
+        racers(term, &run);
     }
     if let Some(criteria) = &bundle.criteria {
         term.heading("What success means");
@@ -1617,6 +2269,14 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
                 ),
             );
         }
+    }
+    if !bundle.sights.is_empty() {
+        term.heading("Pages before and after");
+        sights(term, &bundle.sights);
+        term.next(
+            "Save the pictures with",
+            &format!("formation show {} --pictures FOLDER", short(&run.id)),
+        );
     }
     if !bundle.attempts.is_empty() {
         term.heading("Changes tried");
@@ -1660,6 +2320,9 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
         for id in p.failed.iter().chain([&p.run]) {
             pieces.push(evidence(id)?.1);
         }
+    }
+    for r in run.racers.iter().filter(|r| !r.run.is_empty()) {
+        pieces.push(evidence(&r.run)?.1);
     }
     asked.extend(pieces.iter().flat_map(|b| &b.exchanges));
     requests(term, &asked);
@@ -1784,6 +2447,57 @@ pub fn leave_out(ctx: &Ctx) -> Res<u8> {
     )
 }
 
+/// Keep another change of a race than the one Formation kept.
+pub fn keep(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let (word, number) = match &ctx.line.words[..] {
+        [n] => (None, n),
+        [word, n] => (Some(word.as_str()), n),
+        _ => (None, &String::new()),
+    };
+    let number: u32 = number.parse().map_err(|_| {
+        Fail::usage("Name the model by its number in the race, such as: formation keep 2")
+    })?;
+    let run = pick(
+        ctx,
+        word,
+        "has no race whose change could be chosen.",
+        &|r| r.racers.iter().any(|one| one.stands() && !one.kept) && r.delivered.is_none(),
+    )?;
+    let chosen = racer(&run, number)?;
+    if !chosen.stands() {
+        return Err(Fail::new(format!(
+            "{} {}. Only a change that passed can be kept.",
+            chosen.by,
+            chosen.doing.trim_end_matches('.')
+        )));
+    }
+    racers(term, &run);
+    let others = run.state != RunState::Verified;
+    term.confirm(&format!(
+        "Keep the change by {}?{}",
+        chosen.by,
+        if others {
+            " This ends the race for the models that are still working."
+        } else {
+            " You can change your mind until it is on a branch."
+        }
+    ))?;
+    drive(
+        term,
+        Drive {
+            first: vec![Action::Keep {
+                run: run.id.clone(),
+                number,
+                confirmed: true,
+            }],
+            run: Some(run.id),
+            team: None,
+            again: false,
+        },
+    )
+}
+
 pub fn deliver(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let run = pick(
@@ -1813,10 +2527,13 @@ pub fn deliver(ctx: &Ctx) -> Res<u8> {
         brief(&run.goal, 100)
     ));
     portions(term, &run);
+    racers(term, &run);
     table(term, &run);
     term.confirm(&format!(
-        "Add branch {} to your repository? Your files, current branch and other branches stay as they are, and nothing is pushed.",
-        if branch.is_empty() { &run.branch } else { &branch }
+        "Add branch {} to {}?{} Your files, current branch and other branches stay as they are, and nothing is pushed.",
+        if branch.is_empty() { &run.branch } else { &branch },
+        run.target(),
+        wb::all_or_none(run.lands.len())
     ))?;
     settled(
         term,
@@ -1826,6 +2543,134 @@ pub fn deliver(ctx: &Ctx) -> Res<u8> {
             confirmed: true,
         },
     )
+}
+
+/// Open a pull request from a result, see how it stands, or answer what was
+/// said there.
+pub fn pull_request(ctx: &Ctx) -> Res<u8> {
+    let (term, line) = (&ctx.term, &ctx.line);
+    let revise = line.has("revise");
+    let run = if revise || line.has("status") {
+        pick(ctx, line.word(), "has no pull request.", &|r| {
+            r.pull.is_some()
+        })?
+    } else {
+        pick(ctx, line.word(), "has no verified change.", &|r| {
+            r.state == RunState::Verified
+        })?
+    };
+    if revise || run.pull.is_some() {
+        return stands(ctx, run, revise);
+    }
+    let ask = |seal: String| Action::PullRequest {
+        run: run.id.clone(),
+        base: line.get("base").unwrap_or_default().to_owned(),
+        draft: line.has("draft"),
+        confirmed: !seal.is_empty(),
+        seal,
+    };
+    let (say, view) = worker::ask(ask(String::new()))?;
+    let View::PullOffer { offer } = view else {
+        return project::unexpected();
+    };
+    term.heading(&match offer.updates {
+        Some(n) => format!("Move pull request {n} of {} on", offer.repository),
+        None => format!("Pull request to {}", offer.repository),
+    });
+    term.line(&format!(
+        "  {} on branch {}, to merge into {}",
+        count(offer.commits, "commit", "commits"),
+        offer.branch,
+        offer.base
+    ));
+    if offer.updates.is_none() {
+        term.line(&format!("  Title: {}\n", offer.title));
+        term.line(&offer.body);
+    }
+    if term.json && !term.yes {
+        term.view(&say, View::PullOffer { offer });
+        return Ok(0);
+    }
+    term.confirm(&format!(
+        "Send this to GitHub with the account that gh is signed in to? {} Your project's own Git hooks do not run.",
+        if offer.public {
+            "The repository is public, so anyone can read the change."
+        } else {
+            "People with access to the repository can read the change."
+        }
+    ))?;
+    let (say, view) = worker::ask(ask(offer.seal))?;
+    let View::Run { run } = view else {
+        return project::unexpected();
+    };
+    if let Some(step) = run.journal.last() {
+        term.line(&step.summary);
+    }
+    if let Some(pull) = &run.pull {
+        term.line(&pull.url);
+    }
+    next(term, &run);
+    term.view(&say, View::Run { run });
+    Ok(0)
+}
+
+fn stands(ctx: &Ctx, run: RunView, revise: bool) -> Res<u8> {
+    let term = &ctx.term;
+    let (say, view) = worker::ask(Action::PullStatus {
+        run: run.id.clone(),
+    })?;
+    let View::Pull { status } = view else {
+        return project::unexpected();
+    };
+    term.heading(&say);
+    term.line(&format!("  {}", status.pull.url));
+    if status.moved {
+        term.mark("!", "It holds commits that Formation did not put there.");
+    }
+    for check in &status.checks {
+        let mark = match check.result {
+            wb::PullResult::Passed => "✓",
+            wb::PullResult::Failed => "✗",
+            wb::PullResult::Running => "…",
+        };
+        term.mark(mark, &check.name);
+    }
+    for r in &status.remarks {
+        let place = if r.place.is_empty() {
+            String::new()
+        } else {
+            format!(" on {}", r.place)
+        };
+        let outside = if r.inside { "" } else { ", from outside" };
+        term.line(&format!("\n  {} {}{place}{outside}", r.by, r.verdict));
+        if !r.text.is_empty() {
+            term.line(&format!("    {}", r.text.replace('\n', "\n    ")));
+        }
+    }
+    if !revise {
+        let failed = status
+            .checks
+            .iter()
+            .any(|c| c.result == wb::PullResult::Failed);
+        if status.note.is_some() {
+            term.next(
+                "Answer with a new change with",
+                &format!("formation pull-request {} --revise", short(&run.id)),
+            );
+        }
+        term.view(&say, View::Pull { status });
+        return Ok(if failed { 3 } else { 0 });
+    }
+    if !matches!(status.state, wb::PullState::Open | wb::PullState::Draft) {
+        return Err(Fail::new("That pull request is no longer open."));
+    }
+    let note = status.note.ok_or(Fail::new(
+        "Nobody who belongs to the repository has said anything new there, and no check failed. To change something else, use formation revise.",
+    ))?;
+    term.line("");
+    term.heading("This is what the model gets");
+    term.line(&note);
+    change(ctx, run, note, vec![])
 }
 
 /// Do one thing to a run and show how it stands.
@@ -1844,18 +2689,19 @@ pub fn settled(term: &Term, action: Action) -> Res<u8> {
 
 pub fn undo(ctx: &Ctx) -> Res<u8> {
     let run = pick(ctx, ctx.line.word(), "has no change on a branch.", &|r| {
-        r.delivered.is_some()
+        r.placed().is_some()
     })?;
-    let there = run.delivered.as_ref();
-    let there = there.ok_or(Fail::new("This change is not on a branch."))?;
+    let there = run
+        .placed()
+        .ok_or(Fail::new("This change is not on a branch."))?;
     ctx.term.heading(&format!(
         "Run {}: {}",
         short(&run.id),
         brief(&run.goal, 100)
     ));
     ctx.term.confirm(&format!(
-        "Remove branch {} from your repository? The change is kept, so you can deliver it again.",
-        there.branch
+        "Remove branch {there} from {}? The change is kept, so you can deliver it again.",
+        run.target()
     ))?;
     settled(
         &ctx.term,

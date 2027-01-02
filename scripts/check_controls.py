@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import closing, contextmanager
 from pathlib import Path
 from time import monotonic, sleep
@@ -720,7 +721,7 @@ def history(home):
             "SELECT * FROM control_changes WHERE project=(SELECT project FROM selection)"
         ).fetchall()
         assert len(rows) == 32 and "Private" not in str(rows)
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 32
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 34
         assert db.execute("SELECT count(*) FROM turns").fetchone()[0] == 0
     support(env, True)
     archive = home / "archive"
@@ -750,7 +751,7 @@ def older(home, previous):
         with closing(sqlite3.connect(library(env))) as db:
             db.executescript("""
             DROP TRIGGER control_selection; DROP TRIGGER control_rename;
-            DROP TABLE api_charges; DROP TABLE api_accounts; DROP TABLE control_changes; DROP TABLE control_scope; PRAGMA user_version=30;
+            DROP TABLE api_prices; DROP TABLE api_charges; DROP TABLE api_accounts; DROP TABLE control_changes; DROP TABLE control_scope; ALTER TABLE native_limits DROP COLUMN resumes; ALTER TABLE native_policy DROP COLUMN grok; PRAGMA user_version=30;
             """)
         shutil.copy2(library(env), copy)
     with closing(sqlite3.connect(library(env))) as db:
@@ -1161,7 +1162,10 @@ def runs(home):
             assert card.title == "The queue is empty" and not card.review, card
             assert dict(card.fields) == {"Finished here": "1 not on a branch. Say Results"}, card
             assert h.review("stop the queue") == {"kind": "no_run"}
-            for attempt in ("start the queue", "merge the run", "push the run"):
+            card = h.review("which rules do we follow")
+            assert card.title == "The rules are settled" and not card.review, card
+            assert dict(card.fields) == {"Followed files": "0"}, card
+            for attempt in ("approve the rules", "start the queue", "merge the run", "push the run"):
                 reason(h.review(attempt), "ambiguous")
             # A verified change goes on one new local branch after the owner
             # confirms the card that names it.
@@ -1411,6 +1415,50 @@ def runs(home):
             reason(h.review("leave out improvement one"), "unchanged")
         fx.ask(env, action="discard", run=batch["id"], confirmed=True)
 
+        # Two models made the same change in a race. The owner hears what each
+        # did and why one was kept, and keeps the other one from here.
+        pair = [{"client": "claude"}, {"client": "codex"}]
+        race = fx.ask(
+            env, action="begin", project=project, goal=fx.GOAL, policy={"race": pair, "consults": 20, "review": "off"}
+        )
+        fx.reply(env, race["id"], race["step"], "someone", **fx.EVIDENCE)
+        step = fx.ask(env, action="run", run=race["id"])["step"]
+        # This project grants one check.
+        triple = fx.criteria([("unit", "fails")], tests=[fx.write("tests/test_triple.py", fx.TRIPLE_TEST)], protect=["tests"])
+        fx.reply(env, race["id"], step, "someone", answer="criteria", criteria=triple)
+        longer = fx.CALC + "\n\ndef triple(n):\n    result = n + n\n    return result + n\n"
+        for racer, text in zip(fx.ask(env, action="run", run=race["id"])["racers"], (longer, fx.GOOD), strict=True):
+            one = fx.ask(env, action="run", run=racer["run"])
+            did = fx.change(text, f"Added by {racer['by']}.")
+            fx.reply(env, one["id"], one["step"], racer["by"], **did)
+        state = lambda: fx.ask(env, action="run", run=race["id"])
+        assert state()["state"] == "verified" and [r["kept"] for r in state()["racers"]] == [False, True], state()
+        with host(env) as h:
+            start(h, "ai_glasses", "goals")
+            h.review("results")
+            private(h.review("read result one"))
+            reason(h.review("keep the change by model one"), "denied")
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            h.review("results")
+            read = h.review("read result one")
+            fields = private(read)
+            assert fields["Model 1"].startswith("Claude Code, ") and "smallest change" in fields["Why this one"], fields
+            reason(h.review("keep the change by model three"), "missing")
+            reason(h.review("keep the change by model two"), "unchanged")
+            read = h.review("read result one")
+            item = h.pick(read, [name for name, _ in read.fields].index("Model 1"))
+            fields = dict(item.fields)
+            assert item.review and item.title == "Keep this model's change instead?", item
+            assert "Added by Claude Code." in fields["Keeps"] and "Added by Codex." in fields["Instead of"], fields
+            assert h.confirm(item) == {"kind": "keep_requested"}
+            fx.wait_for(lambda: state()["racers"][0]["kept"] and state()["state"] == "verified" and not workers(), "the other change")
+            item = h.review("keep the change by model two")
+            with closing(sqlite3.connect(ledger)) as db, db:
+                db.execute("UPDATE runs SET updated=updated+1 WHERE id=?", (race["id"],))
+            reason(h.confirm(item), "stale", end=True)
+        fx.ask(env, action="discard", run=race["id"], confirmed=True)
+
         # A session also ends the wait for a subscription client. The client
         # is synthetic and holds its answer until it is stopped.
         profile = ledger.parent
@@ -1591,6 +1639,32 @@ def runs(home):
             assert h.confirm(h.review("stop the queue")) == {"kind": "stop_requested"}
         fx.wait_for(lambda: not workers(), "the queue to stop")
         fx.ask(env, action="discard", run=entry["run"], confirmed=True)
+        fx.ask(env, action="dequeue", item=entry["id"])
+
+        # The same for a time of day. It is read back with that time, a worker
+        # waits for it, and nobody is asked before. A stop takes it back.
+        fx.ask(env, **permit, daily=5)
+        already = len((profile / "claude/requests").read_text().splitlines())
+        soon = time.localtime(time.time() + 3 * 3600)
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            for text, why in (("start work at seven on ", "ambiguous"), ("start work at 25:00 on ", "ambiguous")):
+                reason(h.review(text + spoken), why)
+            item = h.review(f"start work at {time.strftime('%H:%M', soon)} on {spoken}")
+            assert item.review and time.strftime("%H:%M", soon) in dict(item.fields)["Starts"], item
+            assert "starts by itself if this computer is on" in item.note and not workers(), item
+            assert h.confirm(item) == {"kind": "work_requested"}
+        fx.wait_for(lambda: fx.ask(env, action="queue")["working"], "a worker that waits for the time")
+        [entry] = [i for i in fx.ask(env, action="queue")["items"] if i["state"] == "queued"]
+        assert entry["state"] == "queued" and entry["due"]["at"] > time.time() + 3600, entry
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            assert time.strftime("%H:%M", soon) in dict(h.review("queue status").fields)["Next start here"]
+            assert h.confirm(h.review("stop the queue")) == {"kind": "stop_requested"}
+        fx.wait_for(lambda: not workers(), "the queue to stop")
+        [entry] = [i for i in fx.ask(env, action="queue")["items"] if i["state"] == "queued"]
+        assert "due" not in entry and len((profile / "claude/requests").read_text().splitlines()) == already, entry
+        fx.ask(env, action="dequeue", item=entry["id"])
 
         # Asking for changes to a finished result is new work. It needs what its
         # owner allowed ahead of time, and it is read back with the result it
@@ -1611,7 +1685,7 @@ def runs(home):
         permit = dict(
             action="allow_spoken", project=project, policy={"consults": 60, "parts": 3}, advisor={"client": "claude"}, reviewer={"client": "codex"}
         )
-        fx.ask(env, **permit, daily=2)
+        fx.ask(env, **permit, daily=3)
         asked = lambda: len((profile / "claude/requests").read_text().splitlines())
         already = asked()
         gates = lambda: [r.parent for r in ledger.with_name("workbench").glob("*/cache/kept/ready") if not (r.parent / "go").exists()]
@@ -1619,9 +1693,17 @@ def runs(home):
         with host(env) as h:
             start(h, "ai_glasses", "projects")
             reason(h.review("ask for changes to result twelve: anything"), "missing")
+            # A search is numbered like the results, and reading goes on from it.
+            found = h.review("find results about version four")
+            assert [v for _, v in found.fields] == ["Triple a number, version four."] and not found.review, found
+            assert dict(h.review("read result one").fields)["Goal"] == "Triple a number, version four."
+            reason(h.review("read result two"), "missing")
+            assert h.review("find results about nowhere at all").title == "Nothing found"
+            used = h.review("how much have I used")
+            assert used.title == "Use in the last 7 days" and "Claude Code" in str(used.fields), used
             private(h.review("results"))
             stale = h.review(words)
-            fx.ask(env, **permit, daily=3)
+            fx.ask(env, **permit, daily=4)
             reason(h.confirm(stale), "stale", end=True)
         assert not workers() and asked() == already
         with host(env) as h:
@@ -1631,7 +1713,7 @@ def runs(home):
             fields = dict(item.fields)
             assert item.review and item.title == "Ask for these changes?", item
             assert fields["Change"] == note and fields["Finished result"] == "Triple a number, version four.", fields
-            assert fields["Today"] == "1 of 3 started" and fields["Answers"] == "Claude Code", fields
+            assert fields["Today"] == "2 of 4 started" and fields["Answers"] == "Claude Code", fields
             # It is one piece, so it gets no more requests than one piece does.
             assert fields["Limits"] == "At most 12 model requests.", fields
             assert h.confirm(item) == {"kind": "work_requested"}

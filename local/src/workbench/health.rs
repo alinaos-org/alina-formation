@@ -2,7 +2,7 @@
 //! work, its timer, the queue and the computer are, and what its owner should
 //! do. While it goes on by itself it keeps a daily copy of the ledger, so a
 //! damaged file does not end everything. Nothing here asks a model.
-use super::{cycle, now, queue, repeat};
+use super::{clean, cycle, news, now, queue, repeat, rules};
 use crate::{Result, Store, bench::*, meter, protocol::nonce};
 use rusqlite::{Connection, OpenFlags, backup::NO_PROGRESS, params};
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,9 @@ const FAILING: u32 = 4;
 pub(super) const EMPTY: &str = "Formation's saved development work is missing or empty. Read its health to bring back the last copy.";
 /// What brings the copy back. Only a report that has one names it.
 const MEND: &str = "formation health --repair";
+/// The line about new versions, and its title while there is one.
+pub(super) const NEWS: &str = "news";
+pub(super) const NEWER: &str = "New version";
 const DAMAGED: &str = "Formation's saved development work is damaged.";
 
 /// What each look by the timer leaves for the next report. It lives beside
@@ -284,6 +287,7 @@ pub(super) fn report() -> Result<View> {
                 },
             ));
             needs.extend(lines(&db, &kept)?);
+            needs.extend(ruled(&db)?);
         }
         Err(e) if broken(e.as_ref()) && there => needs.push(Need {
             command: MEND.into(),
@@ -311,6 +315,29 @@ pub(super) fn report() -> Result<View> {
     })
 }
 
+/// Rules files that are not what their owner approved any more. Work goes on
+/// with the approved words, so this waits for nobody and only says so.
+fn ruled(db: &Connection) -> Result<Option<Need>> {
+    let drifted = rules::drifted(db)?;
+    let Some((project, _)) = drifted.first() else {
+        return Ok(None);
+    };
+    let files: usize = drifted.iter().map(|d| d.1).sum();
+    Ok(Some(Need {
+        command: format!("formation rules --project {project}"),
+        ..line(
+            "rules",
+            "Project rules",
+            false,
+            format!(
+                "{} changed or went since you approved {}. Runs follow the words you approved until you read the new ones.",
+                cycle::count(files, "rules file", "rules files"),
+                if files == 1 { "it" } else { "them" },
+            ),
+        )
+    }))
+}
+
 /// How many things need the owner, for a compact card.
 pub(super) fn wants(db: &Connection) -> usize {
     Store::private_root()
@@ -324,6 +351,7 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
         policy,
         working,
         repeats,
+        watches,
         background,
         ..
     } = queue::list(db)?
@@ -338,10 +366,10 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
     };
     let (done, detail) = if !background.note.is_empty() {
         (false, background.note.clone())
-    } else if !background.on && !repeats.is_empty() {
+    } else if !background.on && !(repeats.is_empty() && watches.is_empty()) {
         (
             false,
-            "It is off, so repeated work does not start. Turn it on in the queue.".into(),
+            "It is off, so repeated work and work from GitHub do not start. Turn it on in the queue.".into(),
         )
     } else if !background.on {
         (
@@ -391,12 +419,23 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
         .iter()
         .find(|i| i.state == QueueState::Queued && !i.note.is_empty())
         .map_or_else(String::new, |i| format!(" {}", i.note));
+    // A time that nothing will act on.
+    let set = queue::soonest(&items);
+    let alone = set.is_some() && (policy.paused || !background.on && !working);
+    let set = set.map_or_else(String::new, |due| {
+        let (on, why) = (due.say.as_str(), "nothing is there to start it");
+        match alone {
+            true if policy.paused => format!(" One is set for {on}, but it is paused."),
+            true => format!(" One is set for {on}, and {why}."),
+            false => format!(" The next one starts at {on}."),
+        }
+    });
     needs.push(line(
         "queue",
         "Queue",
-        stuck == 0,
+        stuck == 0 && !alone,
         format!(
-            "{}{queued} waiting and {running} running.{}{held}",
+            "{}{queued} waiting and {running} running.{}{set}{held}",
             match stuck {
                 0 => String::new(),
                 1 => "1 entry stopped and needs you. ".into(),
@@ -425,6 +464,19 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
                     "{} on time.",
                     cycle::count(repeats.len(), "repeat is", "repeats are")
                 ),
+            },
+        ));
+    }
+
+    if !watches.is_empty() {
+        let stuck: Vec<_> = watches.iter().filter(|w| w.stuck).collect();
+        needs.push(line(
+            "watches",
+            "Work from GitHub",
+            stuck.is_empty(),
+            match stuck.first() {
+                Some(w) => w.note.clone(),
+                None => "Formation looks there on time.".into(),
             },
         ));
     }
@@ -465,6 +517,28 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
                 }
             ),
         ));
+    }
+
+    if let Some(rule) = clean::say(db)? {
+        needs.push(line("clean", "Cleaning up", true, rule));
+    }
+    if policy.news {
+        let own = env!("CARGO_PKG_VERSION");
+        // It can wait, so it is never counted as something that needs them.
+        needs.push(match news::newer(db)? {
+            Some(newest) => line(
+                NEWS,
+                NEWER,
+                true,
+                format!("Formation {newest} is out. You have {own}."),
+            ),
+            None => line(
+                NEWS,
+                "Version",
+                true,
+                format!("You have {own}, the newest known."),
+            ),
+        });
     }
 
     if let Ok(View::Accounts { accounts, .. }) = meter::accounts() {

@@ -108,8 +108,8 @@ class Vm:
             "-o", "LogLevel=ERROR", f"{user}@127.0.0.1",
         ]  # fmt: skip
 
-    def ssh(self, command, user="owner", check=True, **more):
-        run = subprocess.run([*self.line(user), command], capture_output=True, text=True, timeout=120, check=False, **more)
+    def ssh(self, command, user="owner", check=True, timeout=120, **more):
+        run = subprocess.run([*self.line(user), command], capture_output=True, text=True, timeout=timeout, check=False, **more)
         assert not check or run.returncode == 0, (command, run.stdout, run.stderr)
         return run if not check else run.stdout
 

@@ -30,6 +30,8 @@ pub(super) enum Kind {
     Approve,
     /// Take this improvement out of finished work.
     Leave(u8),
+    /// Keep the change of this model in a race instead.
+    Keep(u8),
 }
 
 /// The exact run its owner was shown.
@@ -54,31 +56,56 @@ const PAGE: usize = 3;
 pub(super) struct Listed {
     project: i64,
     runs: Vec<String>,
+    /// What was looked for, when a search made this list.
+    words: Option<String>,
 }
 
 impl Listed {
     /// A page of the list. The first page looks again. The others keep the
     /// numbers its owner has heard.
     pub fn show(&mut self, project: i64, page: u8, widest: bool) -> Answer<Card> {
-        let (all, runs) = if page == 1 || self.project != project || self.runs.is_empty() {
+        let all = if page == 1 || self.project != project || self.runs.is_empty() {
             let (all, runs) = workbench::finished(project, NUMBERED).available()?;
-            *self = Self { project, runs };
-            (all, &self.runs)
+            *self = Self {
+                project,
+                runs,
+                words: None,
+            };
+            all
         } else {
-            (self.runs.len(), &self.runs)
+            self.runs.len()
         };
+        let mut card = self.page(page, all)?;
+        if widest && self.words.is_none() {
+            prepare::behind(&mut card, workbench::late(project).available()?.len());
+        }
+        Ok(card)
+    }
+
+    /// The first page of what these words are found in. The list then stands
+    /// in place of the finished changes until those are asked for again.
+    pub fn find(&mut self, project: i64, words: &str) -> Answer<Card> {
+        let (all, runs) = workbench::found(project, words, NUMBERED).available()?;
+        *self = Self {
+            project,
+            runs,
+            words: Some(words.to_owned()),
+        };
+        self.page(1, all)
+    }
+
+    fn page(&self, page: u8, all: usize) -> Answer<Card> {
+        let runs = &self.runs;
         let first = (usize::from(page) - 1) * PAGE;
         if first > 0 && first >= runs.len() {
             return Err(Reason::Missing);
         }
         let mut shown = vec![];
         for id in runs.iter().skip(first).take(PAGE) {
-            shown.push(workbench::glance(project, Some(id)).available()?);
+            shown.push(workbench::glance(self.project, Some(id)).available()?);
         }
-        let mut card = prepare::results(page, first, &shown, runs.len(), all);
-        if widest {
-            prepare::behind(&mut card, workbench::late(project).available()?.len());
-        }
+        let words = self.words.as_deref();
+        let card = prepare::results(page, first, &shown, runs.len(), all, words);
         for part in &card.fields {
             plain(&part.text, 420, false)?;
         }
@@ -87,10 +114,14 @@ impl Listed {
 
     /// The change a number stands for. Without a list so far, the newest
     /// ones are numbered now.
-    fn at(&mut self, project: i64, number: u8) -> Answer<(&str, bool)> {
+    pub(super) fn at(&mut self, project: i64, number: u8) -> Answer<(&str, bool)> {
         if self.project != project || self.runs.is_empty() {
             let (_, runs) = workbench::finished(project, NUMBERED).available()?;
-            *self = Self { project, runs };
+            *self = Self {
+                project,
+                runs,
+                words: None,
+            };
         }
         let at = usize::from(number);
         let run = self.runs.get(at - 1).ok_or(Reason::Missing)?;
@@ -105,7 +136,12 @@ impl Listed {
 fn mark(kind: Kind, run: &RunView) -> Answer<String> {
     let place = matches!(
         kind,
-        Kind::Resume | Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_)
+        Kind::Resume
+            | Kind::Deliver
+            | Kind::Refresh
+            | Kind::Approve
+            | Kind::Leave(_)
+            | Kind::Keep(_)
     )
     .then(|| {
         (
@@ -126,9 +162,10 @@ fn mark(kind: Kind, run: &RunView) -> Answer<String> {
         Kind::Refresh => "refresh",
         Kind::Approve => "approve",
         Kind::Leave(_) => "leave",
+        Kind::Keep(_) => "keep",
     };
     let one = match kind {
-        Kind::Leave(n) => n,
+        Kind::Leave(n) | Kind::Keep(n) => n,
         _ => 0,
     };
     Ok(snapshot::hash(
@@ -143,7 +180,11 @@ fn resumable(run: &RunView) -> bool {
     run.state == RunState::Stopped
         || !run.active
             && (run.state == RunState::Working
-                || part.is_some_and(|p| p.state == RunState::Working))
+                || part.is_some_and(|p| p.state == RunState::Working)
+                || run
+                    .racers
+                    .iter()
+                    .any(|r| matches!(r.state, Some(RunState::Working | RunState::Stopped))))
 }
 
 /// Work a stop request can end: a run with a worker, or a request to a
@@ -172,6 +213,24 @@ pub(super) fn leavable(run: &RunView) -> bool {
 fn holds(run: &RunView, number: u8) -> bool {
     let at = usize::from(number).checked_sub(1);
     at.and_then(|i| run.parts.get(i)).is_some_and(|p| p.done)
+}
+
+/// A finished race in which another change stands.
+pub(super) fn exchangeable(run: &RunView) -> bool {
+    deliverable(run) && run.racers.iter().any(|r| r.stands() && !r.kept)
+}
+
+/// The result already holds this racer's change.
+fn kept(run: &RunView, number: u8) -> bool {
+    let at = usize::from(number).checked_sub(1);
+    at.and_then(|i| run.racers.get(i)).is_some_and(|r| r.kept)
+}
+
+/// Whether this model's change can take the place of the kept one.
+fn stands(run: &RunView, number: u8) -> bool {
+    let at = usize::from(number).checked_sub(1);
+    at.and_then(|i| run.racers.get(i))
+        .is_some_and(|r| r.stands() && !r.kept)
 }
 
 /// Parts that wait for the owner's word.
@@ -211,6 +270,11 @@ fn request(kind: Kind, run: &str, step: i64) -> Answer<Vec<u8>> {
                 numbers: vec![number.into()],
                 confirmed: true,
             },
+            Kind::Keep(number) => bench::Action::Keep {
+                run: run.to_owned(),
+                number: number.into(),
+                confirmed: true,
+            },
             Kind::Status | Kind::Read | Kind::Stop => return Err(Reason::Denied),
         },
     })
@@ -227,7 +291,7 @@ fn start(kind: Kind, run: &str, step: i64) -> Answer<()> {
     send(&request(kind, run, step)?)
 }
 
-fn send(line: &[u8]) -> Answer<()> {
+pub(super) fn send(line: &[u8]) -> Answer<()> {
     let mut worker = Command::new(std::env::current_exe().available()?);
     worker
         .arg("--workbench")
@@ -324,7 +388,12 @@ impl Control {
             Kind::Approve if run.is_some_and(approvable) => {}
             Kind::Leave(n) if run.is_some_and(|r| leavable(r) && holds(r, n)) => {}
             Kind::Leave(_) if run.is_some_and(leavable) => return Err(Reason::Missing),
-            Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_) if run.is_some() => {
+            Kind::Keep(n) if run.is_some_and(|r| exchangeable(r) && stands(r, n)) => {}
+            Kind::Keep(n) if run.is_some_and(|r| kept(r, n)) => return Err(Reason::Unchanged),
+            Kind::Keep(_) if run.is_some_and(exchangeable) => return Err(Reason::Missing),
+            Kind::Deliver | Kind::Refresh | Kind::Approve | Kind::Leave(_) | Kind::Keep(_)
+                if run.is_some() =>
+            {
                 return Err(Reason::Unchanged);
             }
             Kind::Resume
@@ -338,7 +407,8 @@ impl Control {
             | Kind::Deliver
             | Kind::Refresh
             | Kind::Approve
-            | Kind::Leave(_) => {
+            | Kind::Leave(_)
+            | Kind::Keep(_) => {
                 return Ok(None);
             }
         }
@@ -349,6 +419,9 @@ impl Control {
             prepare::beside(&mut card, number, more, keep, renew);
             if widest && let Some(run) = run.filter(|r| leavable(r)) {
                 prepare::choose(&mut card, run, number);
+            }
+            if widest && let Some(run) = run.filter(|r| exchangeable(r)) {
+                prepare::exchange(&mut card, run, number);
             }
         }
         // The same plain-text rule as every other card, whatever built it.
@@ -366,7 +439,8 @@ impl Control {
                 | Kind::Deliver
                 | Kind::Refresh
                 | Kind::Approve
-                | Kind::Leave(_),
+                | Kind::Leave(_)
+                | Kind::Keep(_),
                 Some(run),
             ) => {
                 let mark = mark(self.kind, run)?;
@@ -398,7 +472,8 @@ impl Control {
             | Kind::Deliver
             | Kind::Refresh
             | Kind::Approve
-            | Kind::Leave(_)) => {
+            | Kind::Leave(_)
+            | Kind::Keep(_)) => {
                 let now = workbench::glance(project, Some(&seen.run))
                     .available()?
                     .ok_or(Reason::Stale)?;
@@ -409,6 +484,10 @@ impl Control {
                     Kind::Leave(n) => (
                         leavable(&now.run) && holds(&now.run, n),
                         Reply::LeaveRequested,
+                    ),
+                    Kind::Keep(n) => (
+                        exchangeable(&now.run) && stands(&now.run, n),
+                        Reply::KeepRequested,
                     ),
                     _ => (deliverable(&now.run), Reply::DeliverRequested),
                 };
@@ -436,6 +515,25 @@ pub(super) fn queue(project: i64, stop: bool) -> Answer<Option<(Card, Option<Str
         prepare::queue(Some(&q), stop),
         stop.then(|| "stop queue".into()),
     )))
+}
+
+/// How the project's own rules stand, in counts that name no file.
+pub(super) fn rules(project: i64) -> Answer<Card> {
+    let glance = workbench::rules_glance(project).available()?;
+    Ok(prepare::rules(glance.as_ref()))
+}
+
+/// How far back a session hears of use.
+const WEEK: u32 = 7;
+
+/// What this project's work asked for in the last week, model by model.
+pub(super) fn used(project: i64) -> Answer<Card> {
+    let (say, rows) = workbench::used(project, WEEK).available()?;
+    let card = prepare::used(&say, &rows);
+    for part in &card.fields {
+        plain(&part.text, 420, false)?;
+    }
+    Ok(card)
 }
 
 /// The work this project repeats, read out in full before it starts. `None`
@@ -502,7 +600,7 @@ pub(super) fn repeat_now(project: i64, seen: &str, live: impl Fn() -> Answer<()>
     Ok(Reply::RepeatRequested)
 }
 
-fn one(action: bench::Action) -> Answer<Vec<u8>> {
+pub(super) fn one(action: bench::Action) -> Answer<Vec<u8>> {
     let mut line = serde_json::to_vec(&bench::Request {
         v: bench::VERSION,
         action,
@@ -516,6 +614,8 @@ fn one(action: bench::Action) -> Answer<Vec<u8>> {
 pub(super) struct Work {
     goal: String,
     changes: Option<Changes>,
+    /// Minutes after midnight, when it does not start now.
+    at: Option<u16>,
 }
 
 struct Changes {
@@ -536,10 +636,11 @@ fn arranged(name: &str, paused: bool, run: Option<&str>) -> String {
 }
 
 impl Work {
-    pub fn new(goal: String) -> Self {
+    pub fn new(goal: String, at: Option<u16>) -> Self {
         Self {
             goal,
             changes: None,
+            at,
         }
     }
 
@@ -547,6 +648,7 @@ impl Work {
         Self {
             goal: note,
             changes: Some(Changes { number, run: None }),
+            at: None,
         }
     }
 
@@ -583,7 +685,8 @@ impl Work {
         let run = earlier.as_ref().map(|r| r.id.as_str());
         let binding = ready.map(|(_, name, paused)| arranged(name, *paused, run));
         let known = found.as_ref().map(|(a, _, paused)| (a, *paused));
-        let card = prepare::work(&self.goal, earlier.as_ref(), known);
+        let begins = self.at.map(|at| workbench::begins(at.into()));
+        let card = prepare::work(&self.goal, earlier.as_ref(), known, begins.as_deref());
         for part in &card.fields {
             plain(&part.text, 420, false)?;
         }
@@ -613,6 +716,10 @@ impl Work {
             seen: name,
             confirmed: true,
             revises,
+            start: self.at.map(|at| bench::Start {
+                days: 0,
+                at: at.into(),
+            }),
         })?;
         live()?;
         send(&line)?;
@@ -623,6 +730,8 @@ impl Work {
 #[cfg(test)]
 pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
     RunView {
+        rules: vec![],
+        sights: vec![],
         id: "0123456789abcdef".repeat(2),
         project: 1,
         space: "a".repeat(32),
@@ -643,16 +752,22 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         criteria_digest: String::new(),
         branch: String::new(),
         delivered: None,
+        lands: vec![],
+        unfinished: None,
+        pull: None,
+        origin: None,
         table: vec![],
         beside: vec![],
         altered: vec![],
         searching: vec![],
         journal: vec![],
         parts: vec![],
+        racers: vec![],
         current: None,
         whole: None,
         away: None,
         revises: None,
+        resumes: None,
         created: 0,
         updated: 100,
     }
@@ -734,6 +849,7 @@ mod tests {
             branch: "formation/x".into(),
             commit: String::new(),
             at: 1,
+            places: vec![],
         });
         assert!(!deliverable(&done) && !deliverable(&run(RunState::Stopped, Stage::Test)));
         // Unreviewed controls cannot be confirmed.

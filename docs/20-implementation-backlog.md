@@ -8,6 +8,8 @@
 
 **B11 and B14 · 2026-12-23.** [One-role suggestions](adr/069-role-suggestions.md) reuse saved preferences and current-project history. The [regression](43-role-advice.md) preserves the original reference behavior. Exclude manual routes from automatic selection until client identity, permission and payer checks can be established.
 
+**B15 update · 2027-01-01.** [ADR 103](adr/103-models-from-any-provider.md) adds Grok Build as an included route for development runs, and xAI, Google, OrcaRouter, Abliteration.ai and Experiential Labs as separate paid accounts. Live qualification of the five paid ones waits for the owner's word on spending. Conversations do not use them.
+
 **B14, B15 and B20 · 2026-12-23.** The [native workspace](42-develop.md) covers [searchable saved tasks](adr/066-project-tasks.md), [decision passages](adr/067-decision-handoff.md), [multiple reply passages](adr/070-reply-passages.md), editable handoffs, multiple selected subscriptions, [team templates](adr/071-team-templates.md), saved team versions, discovery by command name, unverified manual returns, [saved comparisons](adr/065-saved-role-comparisons.md), local Git review and checked patch export. Provider availability requires separate evidence. Connecting an arbitrary agent, running a test supplied by a model or writing to a checkout remains outside this slice.
 
 **B13 to B14 · 2026-12-23.** The owner ended the guided study. Continue from [the ten engineering decisions](41-engineering-review.md). Keep Phase 2 in preview with the human usefulness measure unverified. Develop supervised, editable handoffs between tools without relying on user participation in a benchmark.
@@ -54,7 +56,7 @@
 | B16 | P4 · L | B14 | Compare scheduler against LangGraph and Microsoft Agent Framework on restart, approvals, usage and deletion. Record adoption decision. |
 | B17 | P4 · L | B16 | Implement typed graph, headless replay, bounded repair, approvals and optional council. Run equal-spend evaluation. |
 | B18 | P5 · L | B17 | Isolated worker, one writer per base, brokered patch and combined-tree testing. Prove isolation and rollback before enabling writes. |
-| B19 | P5 · L | B18 | Qualify ACP, Codex and MCP with fake then live managed processes. Verify approval replay, auth boundaries and descendant cleanup. |
+| B19 | P5 · L | B18 | ACP agents and an MCP server work since 2026-12-31, [with limits](54-other-agents-and-apps.md#limits). Qualify ACP, Codex and MCP with fake then live managed processes. Verify approval replay, auth boundaries and descendant cleanup. |
 | B20 | P5 · L | B18 | File and diff review, editor, PTY, preview, PR and CI surfaces. Show stale target rejection and explicit external-write grants. |
 | B21 | P6 · L | B17 | Graph canvas and keyboard editor with detached inspector. Confirm headless semantic equivalence. |
 | B22 | P7 · L | B14 | Compare lexical and semantic retrieval. Test corrections, deletion, permission changes and abstention on held-out data. |

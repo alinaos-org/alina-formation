@@ -11,7 +11,7 @@ in {
     dictation = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Include offline English dictation. Adds a speech model of about 75 MB.";
+      description = "Include offline English dictation and a local voice that can read results aloud. Both are off until you use them. Adds a speech model of about 75 MB.";
     };
     package = lib.mkOption {
       type = lib.types.package;

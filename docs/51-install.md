@@ -13,17 +13,19 @@ Formation runs on 64-bit x86 Linux with a Wayland session. The window needs a Vu
 Get it from [the releases page](https://github.com/alinaos-org/alina-formation/releases), check it, unpack it and install.
 
 ```sh
-curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/formation-0.1.0-x86_64-linux.tar.xz
-curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/SHA256SUMS
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.1/formation-0.1.1-x86_64-linux.tar.xz
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.1/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
-tar xf formation-0.1.0-x86_64-linux.tar.xz
-./formation-0.1.0-x86_64-linux/install.sh
+tar xf formation-0.1.1-x86_64-linux.tar.xz
+./formation-0.1.1-x86_64-linux/install.sh
 formation-desktop --demo
 ```
 
 The last command opens the offline example. If your shell does not find it, use `~/.local/bin/formation-desktop --demo`.
 
 You can also work [in a terminal](50-getting-started.md#in-a-terminal) with the `formation` command, which installs beside the window with its manual page and shell completions.
+
+To see and steer your runs away from the computer, [turn on the page for your phone](52-phone.md). It is off until you do.
 
 `install.sh` puts the programs in `~/.local/lib/formation`, links them in `~/.local/bin` and adds a menu entry. It then names what is missing. A desktop system usually has everything. A minimal one needs these packages.
 
@@ -41,7 +43,7 @@ To see what is missing without installing, run `./install.sh --check`.
 
 Close Formation first. To upgrade, unpack the new archive and run its `install.sh`. It replaces the old programs. Your library [is copied before its format changes](50-getting-started.md#upgrades-and-going-back).
 
-To remove Formation, run this. Your library stays in `~/.local/share/formation`.
+To remove Formation, run this. Your library stays in `~/.local/share/formation`. If you [use it from a phone](52-phone.md), run `formation phone off` first.
 
 ```sh
 ~/.local/lib/formation/*/install.sh --uninstall
@@ -54,7 +56,7 @@ Formation runs project checks, and even its own Git commands, in a Linux sandbox
 Ubuntu 24.04 and later allow them only to programs with an AppArmor profile. There, install for the whole system.
 
 ```sh
-sudo ./formation-0.1.0-x86_64-linux/install.sh --system
+sudo ./formation-0.1.1-x86_64-linux/install.sh --system
 ```
 
 If you already installed it for yourself, `install.sh` and `formation setup` print the one command that changes this. It replaces that copy and keeps your library.
@@ -110,7 +112,7 @@ You need Docker with BuildKit, Git and Python 3. The first build compiles the gr
 
 ```sh
 packaging/linux/build.sh dist
-packaging/linux/try.sh dist/formation-0.1.0-x86_64-linux.tar.xz
+packaging/linux/try.sh dist/formation-0.1.1-x86_64-linux.tar.xz
 ```
 
 The second command takes the archive from download to the offline example in new Debian, Fedora and Ubuntu containers, and leaves a picture from each in `dist/tried`. `dist` also holds the complete source: this repository, every Rust package and the source of Git, Bubblewrap and util-linux.

@@ -175,6 +175,7 @@ pub(crate) mod tests {
             },
             starts: [0; 3],
             blocked: [false; 3],
+            resumes: [None; 3],
         }
     }
     pub(crate) fn reports() -> [Option<PlanStatus>; 3] {

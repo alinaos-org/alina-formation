@@ -7,6 +7,7 @@ packages is not followed. Pass a worker to test another build.
 """
 
 import http.server
+import json
 import os
 import subprocess
 import sys
@@ -37,7 +38,7 @@ def moved(env, base, project):
             [fx.WORKER.with_name("formation"), "checks", "--suggest", "--packages", "--project", str(project), "--json"],
             env=env | more, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
         )  # fmt: skip
-        said.append("not on this computer" in done.stdout)
+        said.append("this computer does not have" in done.stdout)
     assert said == [True, False], (said, done.stdout, done.stderr)
 
 
@@ -163,6 +164,49 @@ def already(env, base):
     trial.join(60)
     assert said and not trial.is_alive(), "the trial did not stop"
     assert fx.ask(env, action="desk", project=project)["spaces"] == [], "the stopped copy was left"
+
+
+def scripted(env, base):
+    """Node.js tests that already fail are left out through the test script."""
+
+    def adopt(name, script, files):
+        root = base / name
+        manifest = json.dumps({"name": "app", "scripts": {"test": script}})
+        packages.commit(fx.git, root, {"package.json": manifest, **files})
+        project = fx.ask(env, action="adopt", root=str(root))["project"]
+        offer = fx.ask(env, action="suggest", project=project)
+        fx.ask(env, action="save_runner", project=project, previous=0, runner=offer["runner"])
+        return root, project
+
+    tests = (
+        "const { test } = require('node:test')\nconst same = require('node:assert').equal\n"
+        "test('adds', () => same(1 + 1, 2))\ntest('old (x)', () => same(1, 2))\n"
+        "test('outer', async (t) => { await t.test('inner', () => same(1, 2)) })\n"
+    )
+    root, project = adopt("scripted", "node --test", {"app.test.js": tests})
+    offer = fx.ask(env, action="set_aside", project=project)
+    [check] = offer["runner"]["checks"]
+    skip = "--test-skip-pattern="
+    assert check["argv"] == ["npm", "test", "--", f"{skip}/^old \\(x\\)$/", f"{skip}/^inner$/"], offer
+    assert "Without 2 tests that already fail" in offer["notes"][0], offer
+    # The proposal is read again as it is once it is granted.
+    fx.ask(env, action="save_runner", project=project, previous=1, runner=offer["runner"])
+    again = fx.ask(env, action="set_aside", project=project)
+    assert "The granted tests pass" in again["notes"][0], again
+    # A test that breaks later is still noticed.
+    space = fx.ask(env, action="open", project=project)["space"]
+    edit = {"edit": "write", "path": "app.test.js", "text": tests.replace("1 + 1", "1 + 2")}
+    change = {"schema": "formation.change/1", "parent": space["head"], "summary": "Break it", "edits": [edit]}
+    fx.ask(env, action="apply", space=space["id"], change=change)
+    done = fx.ask(env, action="check", space=space["id"], name="node-tests")
+    assert "'outcome': 'failed'" in str(done), done
+    fx.ask(env, action="close", space=space["id"], confirmed=True)
+    assert fx.git(root, "status", "--porcelain") == ""
+
+    # A script of the project's own takes no such words, so nothing is guessed.
+    _, project = adopt("own-runner", "node run.js", {"run.js": "process.exit(1)\n"})
+    offer = fx.ask(env, action="set_aside", project=project)
+    assert "runner" not in offer and "runs one of those directly" in offer["notes"][0], offer
 
 
 def vendored(env, base):
@@ -316,6 +360,11 @@ def main():
             library(env, base)
             already(env, base)
             tested.append("rust-tests")
+        if {"npm", "node"} & set(tools["missing"]):
+            print("SKIPPED Node.js test scripts: Node.js is not in this computer's Nix store")
+        else:
+            scripted(env, base)
+            tested.append("node-tests with a test script")
         compiled(env, base)
         tested.append("python-tests with a compiled package")
         if "go" not in tools["missing"]:

@@ -6,9 +6,10 @@
 //! and reviews the grant it leads to.
 use super::{
     gitbox::{self, Call, SOURCE},
-    runner, shared, space, system,
+    repos, runner, shared, space, system,
 };
 use crate::{Result, bench::*, protocol::nonce, tools::tools};
+use rusqlite::Connection;
 use std::{
     collections::BTreeMap,
     env, fs,
@@ -52,7 +53,7 @@ impl Drop for Stage {
     }
 }
 
-fn private(dir: &Path) -> Result<()> {
+pub(super) fn private(dir: &Path) -> Result<()> {
     Ok(fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -61,7 +62,7 @@ fn private(dir: &Path) -> Result<()> {
 
 impl Stage {
     /// Write out the linked commit. Ignored and unsaved files are not in it.
-    pub(super) fn open(project: i64, root: &Path) -> Result<Self> {
+    pub(super) fn open(db: &Connection, project: i64) -> Result<Self> {
         let home = space::home()?;
         let stage = Self {
             dir: home.join(format!("prepare-{}", nonce()?)),
@@ -70,11 +71,16 @@ impl Stage {
             project,
         };
         private(&stage.links)?;
-        for part in ["git", "tree", "out"] {
+        private(&stage.dir.join("out"))?;
+        if repos::several(db, project)? {
+            repos::sketch(db, project, &stage.dir)?;
+            return Ok(stage);
+        }
+        for part in ["git", "tree"] {
             private(&stage.dir.join(part))?;
         }
         Call::new(&["--work-tree=/tree", "read-tree", "--reset", "-u", "HEAD"])
-            .source(root)
+            .source(&space::root(db, project)?)
             .space(&stage.dir)
             .env(&[SOURCE[0], ("GIT_INDEX_FILE", "/tmp/index")])
             .seconds(120)
@@ -83,8 +89,15 @@ impl Stage {
         Ok(stage)
     }
 
-    fn tree(&self) -> PathBuf {
+    pub(super) fn tree(&self) -> PathBuf {
         self.dir.join("tree")
+    }
+
+    /// One more folder of this stage, for a step that is not kept.
+    pub(super) fn folder(&self, name: &str) -> Result<PathBuf> {
+        let at = self.dir.join(name);
+        private(&at)?;
+        Ok(at)
     }
 
     /// Add a gathered folder to the store and hold it there for this project.
@@ -156,20 +169,21 @@ impl Stage {
         folders: &[&'a str],
         roots: &[String],
         path: &[String],
+        fetched: Option<&Path>,
     ) -> Result<(Option<Gained>, Vec<&'a str>)> {
         let mut left = vec![];
-        let mut settings = self.vendor(folders, roots, path)?;
+        let mut settings = self.vendor(folders, roots, path, fetched)?;
         if settings.is_none() && folders.len() > 1 {
             let mut whole = vec![];
             for folder in folders {
-                if self.vendor(&[folder], roots, path)?.is_some() {
+                if self.vendor(&[folder], roots, path, fetched)?.is_some() {
                     whole.push(*folder);
                 } else {
                     left.push(*folder);
                 }
             }
             if !whole.is_empty() {
-                settings = self.vendor(&whole, roots, path)?;
+                settings = self.vendor(&whole, roots, path, fetched)?;
             }
         }
         let Some(settings) = settings else {
@@ -190,11 +204,16 @@ impl Stage {
     /// Write a lock file for a library that commits none, in this stage's own
     /// copy, from the versions already on this computer. Answers whether the
     /// project uses crates from outside, or nothing when one is missing.
-    pub(super) fn lock(&self, roots: &[String], path: &[String]) -> Result<Option<bool>> {
-        let mut cmd = self.cargo(roots, path, true)?;
+    pub(super) fn lock(
+        &self,
+        folder: &str,
+        roots: &[String],
+        path: &[String],
+    ) -> Result<Option<bool>> {
+        let mut cmd = self.cargo(roots, path, true, None)?;
         cmd.args(["generate-lockfile", "--offline", "--manifest-path"]);
         let child = cmd
-            .arg("/work/Cargo.toml")
+            .arg(Path::new("/work").join(folder).join("Cargo.toml"))
             .env_clear()
             .stdin(Stdio::null())
             .stderr(Stdio::null())
@@ -202,7 +221,7 @@ impl Stage {
             .spawn()?;
         let (ok, _) = gitbox::collect(child, 64 * 1024, 120)?;
         // The project chose what is in this folder, so a link is not followed.
-        let made = self.tree().join("Cargo.lock");
+        let made = self.tree().join(folder).join("Cargo.lock");
         if !ok || !fs::symlink_metadata(&made).is_ok_and(|m| m.is_file()) {
             return Ok(None);
         }
@@ -210,9 +229,18 @@ impl Stage {
     }
 
     /// Cargo with no network and no project settings. It sees this computer's
-    /// downloaded crates and this stage's copy of the commit.
-    fn cargo(&self, roots: &[String], path: &[String], write: bool) -> Result<Command> {
-        let cache = under("CARGO_HOME", ".cargo")?;
+    /// downloaded crates and this stage's copy of the commit. Crates downloaded for this project stand in for the computer's.
+    fn cargo(
+        &self,
+        roots: &[String],
+        path: &[String],
+        write: bool,
+        fetched: Option<&Path>,
+    ) -> Result<Command> {
+        let cache = match fetched {
+            Some(at) => at.to_owned(),
+            None => under("CARGO_HOME", ".cargo")?,
+        };
         let bwrap = &tools().ok_or(gitbox::UNAVAILABLE)?.bwrap;
         let out = self.dir.join("out/crates");
         let _ = runner::wipe(&out);
@@ -250,6 +278,13 @@ impl Stage {
                     .arg(format!("/tmp/cargo/{part}"));
             }
         }
+        // Formation wrote this one, to name the registry it downloaded from.
+        let settings = cache.join("config.toml");
+        if fetched.is_some() && settings.is_file() {
+            cmd.arg("--ro-bind")
+                .arg(settings)
+                .arg("/tmp/cargo/config.toml");
+        }
         cmd.arg(if write { "--bind" } else { "--ro-bind" })
             .arg(self.tree())
             .arg("/work");
@@ -274,8 +309,9 @@ impl Stage {
         folders: &[&str],
         roots: &[String],
         path: &[String],
+        fetched: Option<&Path>,
     ) -> Result<Option<String>> {
-        let mut cmd = self.cargo(roots, path, false)?;
+        let mut cmd = self.cargo(roots, path, false, fetched)?;
         let manifest = |folder: &str| {
             if folder.is_empty() {
                 "/work/Cargo.toml".to_owned()
@@ -290,6 +326,10 @@ impl Stage {
             "--manifest-path",
             &manifest(folders[0]),
         ]);
+        if fetched.is_some() {
+            // They are filed under the registry they came from.
+            cmd.arg("--respect-source-config");
+        }
         for folder in &folders[1..] {
             cmd.args(["--sync", &manifest(folder)]);
         }
@@ -307,9 +347,12 @@ impl Stage {
 
     /// The modules each go.sum names, from Go's own download cache. Go
     /// checks each one against go.sum again when it builds.
-    pub(super) fn modules(&mut self, sums: &[String]) -> Result<Gained> {
+    pub(super) fn modules(&mut self, sums: &[String], fetched: Option<&Path>) -> Result<Gained> {
         const MISSING: &str = "The Go project's modules are not on this computer yet. Run go mod download in it once, then read the build files again.";
-        let cache = match env::var_os("GOMODCACHE").map(PathBuf::from) {
+        let cache = match fetched
+            .map(Path::to_path_buf)
+            .or_else(|| env::var_os("GOMODCACHE").map(PathBuf::from))
+        {
             Some(dir) if dir.is_absolute() => dir,
             _ => under("GOPATH", "go")?.join("pkg/mod"),
         }
@@ -414,7 +457,7 @@ impl Stage {
     /// start-up script does not run. Nix still downloads a flake's inputs when
     /// it is told to be offline, so it runs where there is no network. It asks
     /// the Nix service to build nothing, because that service has one.
-    pub(super) fn shell(&self) -> Result<Shell> {
+    pub(super) fn shell(&self, folder: &str) -> Result<Shell> {
         const FAILED: &str = "The project's Nix development shell could not be read without the network. Run nix develop in it once, then read the build files again.";
         let nix = NIX
             .iter()
@@ -452,7 +495,7 @@ impl Stage {
                 "builders",
                 "",
             ])
-            .arg(format!("path:{}", self.tree().display()))
+            .arg(format!("path:{}", self.tree().join(folder).display()))
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .stdout(Stdio::piped())
@@ -605,41 +648,45 @@ fn editable(packages: &Path, root: &Path) -> Vec<String> {
     own
 }
 
-/// The environment in a folder of the linked checkout, if it has pytest.
+/// The environment in a folder of a linked checkout, if it has pytest.
 /// `pytest` says that only one with pytest will do.
 pub(super) fn site(root: &Path, folder: &Path, pytest: bool) -> Option<Site> {
-    [".venv", "venv"].iter().find_map(|name| {
-        let at = folder.join(name);
-        let version = fs::read_dir(at.join("lib"))
-            .ok()?
-            .flatten()
-            .filter_map(|e| e.file_name().into_string().ok())
-            .find(|n| n.starts_with("python3."))?;
-        let packages = at.join("lib").join(&version).join("site-packages");
-        (!pytest || packages.join("pytest").is_dir()).then_some(())?;
-        let home = fs::read_to_string(at.join("pyvenv.cfg"))
-            .ok()?
-            .lines()
-            .find_map(|l| {
-                Some(PathBuf::from(
-                    l.strip_prefix("home")?
-                        .trim_start()
-                        .strip_prefix('=')?
-                        .trim(),
-                ))
-            })
-            .and_then(|p| {
-                if p.starts_with("/nix/store") {
-                    return p.join("python3").exists().then_some(p);
-                }
-                Some(system::locate(&p, "python3")?.parent()?.to_path_buf())
-            });
-        Some(Site {
-            own: editable(&packages, root),
-            packages,
-            home,
-            version,
+    [".venv", "venv"]
+        .iter()
+        .find_map(|name| environment(root, &folder.join(name), pytest))
+}
+
+/// One Python environment, if it has what is asked for.
+pub(super) fn environment(root: &Path, at: &Path, pytest: bool) -> Option<Site> {
+    let version = fs::read_dir(at.join("lib"))
+        .ok()?
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .find(|n| n.starts_with("python3."))?;
+    let packages = at.join("lib").join(&version).join("site-packages");
+    (!pytest || packages.join("pytest").is_dir()).then_some(())?;
+    let home = fs::read_to_string(at.join("pyvenv.cfg"))
+        .ok()?
+        .lines()
+        .find_map(|l| {
+            Some(PathBuf::from(
+                l.strip_prefix("home")?
+                    .trim_start()
+                    .strip_prefix('=')?
+                    .trim(),
+            ))
         })
+        .and_then(|p| {
+            if p.starts_with("/nix/store") {
+                return p.join("python3").exists().then_some(p);
+            }
+            Some(system::locate(&p, "python3")?.parent()?.to_path_buf())
+        });
+    Some(Site {
+        own: editable(&packages, root),
+        packages,
+        home,
+        version,
     })
 }
 

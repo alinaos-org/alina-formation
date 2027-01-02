@@ -1,10 +1,17 @@
 //! `formation`: every step from a new project to a branch, from a terminal.
 //! Each command is one or more requests to the headless worker, so this
 //! program adds no rule of its own and holds no state.
+mod agents;
+mod ask;
+mod chat;
 mod computers;
 mod generate;
+mod issues;
+mod mcp;
+mod phone;
 mod project;
 mod queue;
+mod rules;
 mod runs;
 mod spec;
 mod term;
@@ -43,12 +50,18 @@ fn run(args: &[String]) -> Res<u8> {
         "setup" => project::setup(&ctx),
         "connect" => project::connect(&ctx),
         "account" => project::account(&ctx),
+        "agent" => agents::agent(&ctx),
+        "mcp" => mcp::mcp(ctx),
         "limits" => project::limits(&ctx),
         "link" => project::link(&ctx),
+        "repositories" => project::repositories(&ctx),
         "unlink" => project::unlink(&ctx),
         "checks" => project::checks(&ctx),
+        "rules" => rules::rules(&ctx),
+        "chat" => chat::chat(&ctx),
         "improve" => runs::improve(&ctx),
         "revise" => runs::revise(&ctx),
+        "ask" => ask::ask(&ctx),
         "refresh" => runs::refresh(&ctx),
         "shift" => runs::shift(&ctx),
         "status" => runs::status(&ctx),
@@ -57,11 +70,19 @@ fn run(args: &[String]) -> Res<u8> {
         "resume" => runs::resume(&ctx),
         "stop" => runs::stop(&ctx),
         "leave-out" => runs::leave_out(&ctx),
+        "keep" => runs::keep(&ctx),
         "deliver" => runs::deliver(&ctx),
+        "pull-request" => runs::pull_request(&ctx),
         "undo" => runs::undo(&ctx),
         "remove" => runs::remove(&ctx),
         "queue" => queue::queue(&ctx),
+        "find" => runs::find(&ctx),
+        "clean" => runs::clean(&ctx),
+        "usage" => runs::usage(&ctx),
+        "issues" => issues::issues(&ctx),
+        "watch" => issues::watch(&ctx),
         "health" => queue::health(&ctx),
+        "phone" => phone::phone(&ctx),
         "computer" => computers::computer(&ctx),
         "send" => computers::send(&ctx),
         "take-back" => computers::take_back(&ctx),

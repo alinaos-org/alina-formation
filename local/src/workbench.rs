@@ -2,6 +2,7 @@
 //! long operation never holds the conversation writer and the conversation
 //! schema is unchanged. A linked checkout is read, never written. Changes go
 //! to private copies under Formation's own data directory.
+mod agents;
 mod aside;
 #[cfg(test)]
 mod aside_list_tests;
@@ -9,6 +10,7 @@ mod aside_list_tests;
 mod aside_mode_tests;
 #[cfg(test)]
 mod aside_pytest_tests;
+mod awake;
 mod background;
 #[cfg(test)]
 mod battery_tests;
@@ -18,30 +20,40 @@ mod bisect_in_use_tests;
 mod choose;
 #[cfg(test)]
 mod choose_refusal_tests;
+mod clean;
 mod consult;
 mod cycle;
+mod fetch;
+mod find;
 #[cfg(test)]
 mod fit_name_tests;
 mod gitbox;
 mod health;
+mod looks;
 #[cfg(test)]
 mod nested_git_tests;
 #[cfg(test)]
 mod nested_lock_tests;
+mod news;
 mod notice;
 mod outside;
 #[cfg(test)]
 mod oversize_tests;
 mod own;
 mod parts;
+mod pull;
+mod questions;
 mod queue;
+mod race;
 mod ready;
 mod remote;
 mod repeat;
 #[cfg(test)]
 mod repeated_tests;
+mod repos;
 #[cfg(test)]
 mod resolved_tests;
+mod rules;
 mod runner;
 mod scorecard;
 mod searching;
@@ -53,9 +65,12 @@ mod spoken;
 mod steady;
 mod suggest;
 mod system;
+mod talk;
 mod tidy;
 #[cfg(test)]
 mod unshown_tests;
+mod used;
+mod watch;
 mod weave;
 #[cfg(test)]
 mod weave_slide_tests;
@@ -232,7 +247,135 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE queue ADD COLUMN revises TEXT;
     PRAGMA user_version=12;",
+    // A goal may now be given to several models at once, which an older
+    // Formation cannot read.
+    "PRAGMA user_version=13;",
+    // Coding agents the owner added, and when each was asked. The requests
+    // stay counted after an agent is removed, so adding it again does not
+    // give the day a new start. An advisor may now be `agent`, which an older
+    // Formation cannot read.
+    "
+    CREATE TABLE agents(
+        name TEXT PRIMARY KEY CHECK(length(name) BETWEEN 1 AND 24),
+        agent TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0),
+        created INTEGER NOT NULL) STRICT;
+    CREATE TABLE agent_asks(name TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=14;",
+    // `busy` holds who is working since when, so a lost worker is noticed.
+    // `undone` names the line of the rewind that took a line back.
+    "
+    CREATE TABLE talks(
+        id TEXT PRIMARY KEY CHECK(length(id)=32 AND id NOT GLOB '*[^a-f0-9]*'),
+        project INTEGER NOT NULL REFERENCES links(project),
+        space TEXT NOT NULL UNIQUE REFERENCES spaces(id),
+        title TEXT NOT NULL, advisor TEXT NOT NULL, busy TEXT,
+        delivered TEXT, delivered_head TEXT,
+        deliveries INTEGER NOT NULL DEFAULT 0 CHECK(deliveries>=0),
+        created INTEGER NOT NULL, updated INTEGER NOT NULL) STRICT;
+    CREATE INDEX project_talks ON talks(project,updated);
+    CREATE TABLE talk_items(
+        talk TEXT NOT NULL REFERENCES talks(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL CHECK(seq>0),
+        said TEXT NOT NULL,
+        fate TEXT NOT NULL CHECK(fate IN ('waiting','sent','read','unsent',
+            'done','failed','cut')),
+        checkpoint TEXT NOT NULL,
+        undone INTEGER NOT NULL DEFAULT 0 CHECK(undone>=0),
+        at INTEGER NOT NULL,
+        PRIMARY KEY(talk,seq)) STRICT;
+    PRAGMA user_version=15;",
+    // What may start work from GitHub, and what was taken from there. That
+    // stays when the owner ends a watch, so nothing is done twice.
+    "
+    CREATE TABLE watches(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('issues','checks')),
+        repository TEXT NOT NULL, account TEXT NOT NULL, source TEXT NOT NULL,
+        policy TEXT NOT NULL, advisor TEXT NOT NULL, reviewer TEXT NOT NULL,
+        daily INTEGER NOT NULL CHECK(daily BETWEEN 1 AND 12),
+        looked INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '',
+        stuck INTEGER NOT NULL DEFAULT 0 CHECK(stuck IN (0,1)),
+        created INTEGER NOT NULL, UNIQUE(project,kind)) STRICT;
+    CREATE TABLE taken(
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        kind TEXT NOT NULL, thing TEXT NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY(project,kind,thing)) STRICT;
+    ALTER TABLE queue ADD COLUMN watch INTEGER REFERENCES watches(id) ON DELETE SET NULL;
+    ALTER TABLE queue ADD COLUMN origin TEXT;
+    PRAGMA user_version=16;",
+    // Other repositories of a project, where its first one sits beside them,
+    // and what each private copy holds. A row in `landings` is a branch on its
+    // way into several repositories, written before the first has it.
+    "
+    CREATE TABLE companions(
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        at TEXT NOT NULL CHECK(length(at)<=1024),
+        name TEXT NOT NULL,
+        root TEXT NOT NULL CHECK(length(root) BETWEEN 2 AND 4096),
+        identity TEXT NOT NULL CHECK(length(identity) IN (40,64)),
+        read_only INTEGER NOT NULL CHECK(read_only IN (0,1)),
+        closed TEXT NOT NULL, linked INTEGER NOT NULL,
+        PRIMARY KEY(project,root)) STRICT;
+    CREATE TABLE seats(
+        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
+        at TEXT NOT NULL, closed TEXT NOT NULL) STRICT;
+    CREATE TABLE layouts(
+        space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+        members TEXT NOT NULL) STRICT;
+    CREATE TABLE landings(
+        space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+        branch TEXT NOT NULL, places TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=17;",
+    // When an entry starts by itself, what the owner lets Formation do every
+    // day, and the sums of what removed work asked for.
+    "
+    ALTER TABLE queue ADD COLUMN due INTEGER NOT NULL DEFAULT 0 CHECK(due>=0);
+    ALTER TABLE queue_policy ADD COLUMN awake INTEGER NOT NULL DEFAULT 0 CHECK(awake IN (0,1));
+    ALTER TABLE queue_policy ADD COLUMN news INTEGER NOT NULL DEFAULT 0 CHECK(news IN (0,1));
+    ALTER TABLE queue_policy ADD COLUMN news_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE queue_policy ADD COLUMN newest TEXT NOT NULL DEFAULT '';
+    ALTER TABLE queue_policy ADD COLUMN clean INTEGER NOT NULL DEFAULT 0 CHECK(clean>=0);
+    ALTER TABLE queue_policy ADD COLUMN cleaned INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE queue_policy ADD COLUMN gone INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE used(
+        day TEXT NOT NULL CHECK(length(day)=10),
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        by TEXT NOT NULL, requests INTEGER NOT NULL, unreported INTEGER NOT NULL,
+        input INTEGER NOT NULL, output INTEGER NOT NULL, micros INTEGER NOT NULL,
+        PRIMARY KEY(day,project,by)) STRICT;
+    PRAGMA user_version=18;",
+    // Questions about a result. `stood` names what the run was when one was
+    // asked. Nobody allowed a session to ask any yet, so it starts at none.
+    "
+    CREATE TABLE questions(
+        run TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        number INTEGER NOT NULL CHECK(number>0),
+        state TEXT NOT NULL CHECK(state IN ('asking','answered','unknown',
+            'declined','failed','stopped','lost')),
+        said TEXT NOT NULL, stood TEXT NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY(run,number)) STRICT;
+    CREATE TABLE asked(project INTEGER NOT NULL, at INTEGER NOT NULL) STRICT;
+    ALTER TABLE allowed ADD COLUMN questions INTEGER NOT NULL DEFAULT 0
+        CHECK(questions>=0);
+    PRAGMA user_version=19;",
+    // What a check saw on the project's pages. The pictures are files beside
+    // the copy.
+    "
+    ALTER TABLE checks ADD COLUMN looks TEXT NOT NULL DEFAULT '[]';
+    PRAGMA user_version=20;",
+    // What the owner settled for every run in a project, with the words of
+    // each rules file they read.
+    "
+    CREATE TABLE rules(
+        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
+        revision INTEGER NOT NULL CHECK(revision>0),
+        body TEXT NOT NULL, saved INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=21;",
 ];
+
+/// The ledger version this Formation writes.
+pub const SCHEMA: i64 = MIGRATIONS.len() as i64;
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
 
@@ -440,9 +583,22 @@ fn desk(db: &Connection, project: i64) -> Result<View> {
             identity,
             linked,
         });
+    let all = match repository {
+        Some(_) => repos::linked(db, project)?,
+        None => vec![],
+    };
+    let first = all.first();
     Ok(View::Desk {
         project,
         name,
+        at: first.map(|l| l.at.clone()).unwrap_or_default(),
+        closed: first.map(|l| l.closed.clone()).unwrap_or_default(),
+        companions: repos::companions(&all),
+        // One that cannot be read says so for itself.
+        submodules: match repository {
+            Some(_) => repos::pinned(db, project).unwrap_or_default(),
+            None => vec![],
+        },
         repository,
         spaces: space::list(db, project)?,
     })
@@ -547,6 +703,7 @@ fn unlink(db: &Connection, project: i64, confirmed: bool) -> Result<()> {
     if db.execute("DELETE FROM links WHERE project=?", [project])? != 1 {
         return Err("This project has no linked repository.".into());
     }
+    fetch::forget(project);
     Ok(())
 }
 
@@ -582,8 +739,73 @@ fn near_ceiling(account: &Account) -> bool {
     }
 }
 
+/// What one account has used, as a sentence.
+fn account_aloud(a: &Account) -> String {
+    let name = a.provider.name();
+    let line = if !a.enabled {
+        format!("{name} is off.")
+    } else if !a.blocked.is_empty() {
+        format!("{name} is paused. {}", a.blocked)
+    } else {
+        format!(
+            "{name} has used ${} of ${} this month, with ${} held.",
+            a.spent, a.monthly, a.held
+        )
+    };
+    if near_ceiling(a) {
+        format!("{line} {name} is close to its ceiling.")
+    } else {
+        line
+    }
+}
+
+/// Every account, or what matters most when that is too long to hear: those
+/// that are paused or near their ceiling, then the rest that are on.
+fn accounts_aloud(accounts: &[Account]) -> String {
+    let all: Vec<String> = accounts.iter().map(account_aloud).collect();
+    let all = all.join(" ");
+    if all.len() <= choose::SPOKEN {
+        return all;
+    }
+    let (on, off): (Vec<_>, Vec<_>) = accounts.iter().partition(|a| a.enabled);
+    let (first, then): (Vec<&Account>, Vec<_>) = on
+        .iter()
+        .partition(|a| !a.blocked.is_empty() || near_ceiling(a));
+    let end = match off.len() {
+        0 => String::new(),
+        1 => "One is off.".into(),
+        n => format!("{n} are off."),
+    };
+    let more = |n: usize| match n {
+        0 => String::new(),
+        1 => "One more is on. ".into(),
+        n => format!("{n} more are on. "),
+    };
+    let (mut say, mut left) = (String::new(), on.len());
+    for a in first.into_iter().chain(then) {
+        let line = account_aloud(a) + " ";
+        if say.len() + line.len() + more(left - 1).len() + end.len() <= choose::SPOKEN {
+            say.push_str(&line);
+            left -= 1;
+        }
+    }
+    (say + &more(left) + &end).trim_end().to_owned()
+}
+
 fn tally(n: usize) -> String {
     cycle::count(n, "improvement", "improvements")
+}
+
+/// Models' names as they are said aloud, where several are joined as in a
+/// sentence. An agent's model is often a path.
+pub(crate) fn aloud(labels: &str) -> String {
+    let one = |label: &str| match Advisor::parse(label).as_ref().and_then(Advisor::agent) {
+        Some((name, _)) => format!("Agent {name}"),
+        None => label.into(),
+    };
+    let some = |part: &str| part.split(", ").map(one).collect::<Vec<_>>().join(", ");
+    let parts: Vec<_> = labels.split(" and ").map(some).collect();
+    parts.join(" and ")
 }
 
 /// What a shift has done up to now, to end a clause.
@@ -592,6 +814,42 @@ fn so_far(run: &RunView) -> String {
         0 => String::new(),
         n => format!(", after {n} done"),
     }
+}
+
+/// Whose change was kept, and why.
+fn raced(run: &RunView) -> String {
+    match run.racers.iter().find(|r| r.kept) {
+        Some(r) => format!(
+            ". The change is by {}. {}",
+            aloud(&r.by),
+            r.why.trim_end_matches('.')
+        ),
+        None => String::new(),
+    }
+}
+
+/// Who of a race has passed, who is out and who is not done. The fields of a
+/// status say what each one is doing.
+fn standing(run: &RunView) -> String {
+    let of = |wanted: fn(&Racer) -> bool| -> Vec<String> {
+        let those = run.racers.iter().filter(|r| wanted(r));
+        those.map(|r| aloud(&r.by)).collect()
+    };
+    let out = |r: &Racer| r.state == Some(RunState::Unverified);
+    let open = |r: &Racer| !matches!(r.state, Some(RunState::Verified | RunState::Unverified));
+    [
+        (of(Racer::stands), "passed", "passed"),
+        (of(out), "did not pass", "did not pass"),
+        (of(open), "is not done yet", "are not done yet"),
+    ]
+    .into_iter()
+    .filter(|(who, ..)| !who.is_empty())
+    .map(|(who, one, more)| {
+        let what = if who.len() == 1 { one } else { more };
+        format!("{} {what}", together(&who))
+    })
+    .collect::<Vec<_>>()
+    .join(". ")
 }
 
 /// Where a run stands, to follow its name in a sentence.
@@ -610,6 +868,13 @@ fn stands(run: &RunView) -> String {
                 format!("{} When it last answered,", away.note)
             },
             stands(&there)
+        );
+    }
+    if let Some(at) = run.resumes {
+        return format!(
+            "waits for its subscription to have room{}. It goes on by itself after {}",
+            so_far(run),
+            crate::native::clock(at)
         );
     }
     match (run.state, run.ask.as_deref()) {
@@ -659,7 +924,19 @@ fn stands(run: &RunView) -> String {
             Some(part) => format!("is on part {number} of {of}, which {}", stands(part)),
             None => format!("is on part {number} of {of}"),
         },
-        (RunState::Waiting, None) => "is waiting".into(),
+        (RunState::Waiting, Some(Ask::Race { .. })) => {
+            let spent = if run.consults >= run.policy.consults {
+                ". All of its model requests are used"
+            } else {
+                ""
+            };
+            format!(
+                "has {} models on it. {}{spent}",
+                run.racers.len(),
+                standing(run)
+            )
+        }
+        (RunState::Waiting, None | Some(Ask::Question { .. })) => "is waiting".into(),
         (RunState::Working, _) if run.halting => {
             format!("is stopping after {}", run.stage.doing())
         }
@@ -686,10 +963,9 @@ fn stands(run: &RunView) -> String {
                 } else {
                     format!("All {} checks pass on the result", run.table.len())
                 },
-                if run.delivered.is_some() {
-                    "it is on its own branch in your repository"
-                } else {
-                    "it waits for you to add it as a branch"
+                match placed(run) {
+                    Some(placed) => format!("it is {placed}"),
+                    None => "it waits for you to add it as a branch".into(),
                 },
                 rewritten(run) + &searches(run)
             )
@@ -705,22 +981,40 @@ fn stands(run: &RunView) -> String {
                 .filter(|r| r.after == Some(Outcome::Passed))
                 .count(),
             run.table.len(),
-            if run.delivered.is_some() {
-                "the change is on its own branch in your repository"
-            } else {
-                "the patch is preserved"
+            match placed(run) {
+                Some(placed) => format!("the change is {placed}"),
+                None => "the patch is preserved".into(),
             },
             match run.beside.iter().filter(|a| a.worse()).count() {
                 0 => String::new(),
                 1 => ". 1 check outside the criteria may be worse than before".into(),
                 n => format!(". {n} checks outside the criteria may be worse than before"),
             },
-            rewritten(run) + &searches(run)
+            rewritten(run) + &searches(run) + &raced(run)
+        ),
+        (RunState::Unverified, _) if !run.racers.is_empty() => format!(
+            "ended with nothing verified. None of its {} models made a change that stands",
+            run.racers.len()
         ),
         (RunState::Unverified, _) => {
             "ended with nothing verified. Its copy is back at the starting point".into()
         }
     }
+}
+
+/// Where a result is, once its owner asked for a branch.
+fn placed(run: &RunView) -> Option<String> {
+    if let Some(cut) = &run.unfinished {
+        return Some(format!(
+            "on its own branch in only {} of {} repositories, because adding it was interrupted. Add it again to finish, or take it back",
+            cut.with.len(),
+            cut.with.len() + cut.without.len()
+        ));
+    }
+    Some(match run.delivered.as_ref()?.places.len() {
+        0 | 1 => "on its own branch in your repository".into(),
+        n => format!("on its own branch in {n} repositories"),
+    })
 }
 
 /// Tests can pass because the change rewrote them. The owner hears of it.
@@ -749,6 +1043,37 @@ fn say(view: &View) -> String {
             repository: None,
             ..
         } => format!("{name} has no linked repository."),
+        View::Desk {
+            name,
+            repository: Some(r),
+            companions,
+            submodules,
+            spaces,
+            ..
+        } if !companions.is_empty() => {
+            let read = companions.iter().filter(|c| c.read_only).count();
+            let absent = submodules.iter().filter(|s| !s.reason.is_empty()).count()
+                + [&r.checkout]
+                    .into_iter()
+                    .chain(companions.iter().map(|c| &c.checkout))
+                    .filter(|c| matches!(c, Checkout::Unavailable { .. }))
+                    .count();
+            format!(
+                "{name} has {} repositories{} and {} private {}.{}",
+                companions.len() + 1,
+                match read {
+                    0 => String::new(),
+                    n => format!(", {n} of them only to read,"),
+                },
+                spaces.len(),
+                if spaces.len() == 1 { "copy" } else { "copies" },
+                match absent {
+                    0 => String::new(),
+                    1 => " 1 part of it cannot be read right now.".into(),
+                    n => format!(" {n} parts of it cannot be read right now."),
+                },
+            )
+        }
         View::Desk {
             name,
             repository: Some(r),
@@ -796,6 +1121,7 @@ fn say(view: &View) -> String {
             mark.files,
             if mark.files == 1 { "file" } else { "files" },
         ),
+        View::Picture { .. } => "A picture a check took of a page.".into(),
         View::Patch { files, .. } if files.is_empty() => {
             "This copy matches its starting commit.".into()
         }
@@ -860,18 +1186,34 @@ fn say(view: &View) -> String {
                 latest.detail.reason
             ),
         },
+        View::Stopping { space, .. } if space.is_empty() => {
+            "Asked the download to stop. Nothing is kept from it.".into()
+        }
         View::Stopping {
             requested: true, ..
         } => "Asked the running check to stop. Read its result to learn what ended.".into(),
         View::Stopping { .. } => "No check is running in this copy.".into(),
         View::Run { run } => {
             let said = stands(run);
-            let asked = if !run.asking.is_empty() {
-                format!(" {} is answering.", run.asking)
+            let racing = matches!(run.ask.as_deref(), Some(Ask::Race { .. }));
+            let asked = if racing && !run.asking.is_empty() {
+                " Requests are out.".into()
+            } else if racing && !run.unconfirmed.is_empty() {
+                " Requests were interrupted. Whether they were sent or counted is not known.".into()
+            } else if !run.asking.is_empty() {
+                format!(
+                    " {} {} answering.",
+                    aloud(&run.asking),
+                    if run.asking.contains(" and ") {
+                        "are"
+                    } else {
+                        "is"
+                    }
+                )
             } else if !run.unconfirmed.is_empty() {
                 format!(
                     " A request to {} was interrupted. Whether it was sent or counted is not known.",
-                    run.unconfirmed
+                    aloud(&run.unconfirmed)
                 )
             } else {
                 String::new()
@@ -886,6 +1228,19 @@ fn say(view: &View) -> String {
                 }
             )
         }
+        View::Talk { talk } => talk::say(talk),
+        View::Questions { questions, .. } => questions::say(questions),
+        View::Talks { talks, .. } => match talks.iter().filter(|t| t.active).count() {
+            _ if talks.is_empty() => "This project has no conversations.".into(),
+            0 => format!(
+                "{}. No agent is working.",
+                cycle::count(talks.len(), "conversation", "conversations")
+            ),
+            n => format!(
+                "{}. {n} working now.",
+                cycle::count(talks.len(), "conversation", "conversations")
+            ),
+        },
         View::Runs { runs, .. } => match runs.first() {
             None => "This project has no development runs.".into(),
             Some(latest) => format!(
@@ -950,7 +1305,50 @@ fn say(view: &View) -> String {
                 ""
             }
         ),
+        View::PullOffer { offer } => format!(
+            "{} {} {}. Nothing was sent.",
+            match offer.updates {
+                Some(n) => format!("Would move pull request {n} on by"),
+                None if offer.public => "Would open a public pull request with".into(),
+                None => "Would open a pull request with".into(),
+            },
+            offer.commits,
+            if offer.commits == 1 { "commit" } else { "commits" },
+        ),
+        View::Pull { status } => {
+            let count = |r| status.checks.iter().filter(|c| c.result == r).count();
+            let (failed, running) = (count(PullResult::Failed), count(PullResult::Running));
+            format!(
+                "Pull request {} is {}.{} {}{}",
+                status.pull.number,
+                match status.state {
+                    PullState::Draft => "a draft",
+                    PullState::Open => "open",
+                    PullState::Merged => "merged",
+                    PullState::Closed => "closed without a merge",
+                },
+                if status.conflicts { " It conflicts with its base." } else { "" },
+                match (status.checks.len(), failed, running) {
+                    (0, ..) => "It has no checks.".into(),
+                    (_, 0, 0) => "Its checks passed.".into(),
+                    (_, 0, n) => format!("{n} of its checks still run."),
+                    (_, n, _) => format!("{n} of its checks failed."),
+                },
+                match status.remarks.len() {
+                    0 => String::new(),
+                    1 => " There is 1 remark.".into(),
+                    n => format!(" There are {n} remarks."),
+                }
+            )
+        }
+        View::Issues { issues, more, .. } => match issues.len() {
+            0 => "No open issue was found.".into(),
+            1 => "1 open issue. Nothing was started.".into(),
+            n if *more => format!("The {n} open issues that changed last. Nothing was started."),
+            n => format!("{n} open issues. Nothing was started."),
+        },
         View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
+        View::Rules { rules } => rules::say(rules),
         // The same checks without the tests that already fail.
         View::Suggested {
             runner: Some(_),
@@ -985,16 +1383,40 @@ fn say(view: &View) -> String {
             .cloned()
             .unwrap_or_else(|| "No checks to suggest.".into()),
         View::Scorecard { why, .. } => why.clone(),
+        View::Used { days, rows } => used::say(*days, rows),
+        View::Found {
+            hits,
+            more,
+            days: Some(days),
+            removed,
+            ..
+        } => {
+            let all = cycle::count(hits.len() + more, "finished run", "finished runs");
+            let age = cycle::count(*days as usize, "day", "days");
+            match (hits.len(), removed) {
+                (0, true) => "Nothing was removed. What was listed is in use or changed.".into(),
+                (0, false) => format!("No finished run older than {age} can go."),
+                (_, true) => format!("Removed {all} with their private copies and results."),
+                (_, false) => format!("{all} older than {age} can go. Nothing is removed yet."),
+            }
+        }
+        View::Found { hits, more, .. } => match hits.len() + more {
+            0 => "No run holds all of these words.".into(),
+            1 => "Found 1 run.".into(),
+            n if *more > 0 => format!("Found {n} runs. These are the newest {}.", hits.len()),
+            n => format!("Found {n} runs."),
+        },
         View::Choices { choices, .. } => choose::say(choices),
         View::Queue {
             items,
             policy,
             working,
             repeats,
+            watches,
             background,
             ..
         } => {
-            let more = match (repeats.len(), background.on) {
+            let mut more = match (repeats.len(), background.on) {
                 (0, false) => String::new(),
                 (0, true) => " Work you start goes on after a restart.".into(),
                 (1, true) => format!(" One piece of work repeats {}.", repeats[0].every.say()),
@@ -1003,11 +1425,31 @@ fn say(view: &View) -> String {
                     " Repeated work does not start until you let Formation go on by itself.".into()
                 }
             };
+            if !watches.is_empty() {
+                more.push_str(if background.on {
+                    " GitHub can start work."
+                } else {
+                    " GitHub starts no work until you let Formation go on by itself."
+                });
+            }
             let count = |s| items.iter().filter(|i| i.state == s).count();
             let (queued, running) = (count(QueueState::Queued), count(QueueState::Running));
             if queued + running == 0 {
                 return format!("The queue is empty.{more}");
             }
+            let more = match queue::soonest(items) {
+                None => more,
+                Some(due) if policy.paused => {
+                    format!(" One is set for {}, and starts only if the queue is no longer paused.{more}", due.say)
+                }
+                Some(due) if *working || background.on => {
+                    format!(" The next one starts at {}.{more}", due.say)
+                }
+                Some(due) => format!(
+                    " One is set for {}, and nothing is there to start it. Let Formation go on by itself.{more}",
+                    due.say
+                ),
+            };
             let doing = if policy.paused && running > 0 {
                 "It is paused and starts nothing more."
             } else if policy.paused {
@@ -1030,7 +1472,12 @@ fn say(view: &View) -> String {
         View::Health { needs, well } => {
             let mut open = needs.iter().filter(|n| !n.done);
             match (open.next(), open.count()) {
-                _ if *well => "Formation is well. Nothing needs you.".into(),
+                _ if *well => match needs.iter().find(|n| n.key == health::NEWS) {
+                    Some(news) if news.title == health::NEWER => {
+                        format!("Formation is well. {}", news.detail)
+                    }
+                    _ => "Formation is well. Nothing needs you.".into(),
+                },
                 (Some(first), 0) => {
                     format!("One thing needs you. {}. {}", first.title, first.detail)
                 }
@@ -1043,28 +1490,21 @@ fn say(view: &View) -> String {
                 (None, _) => "Formation is well. Nothing needs you.".into(),
             }
         }
-        View::Accounts { accounts, .. } => accounts
-            .iter()
-            .map(|a| {
-                let name = a.provider.name();
-                let line = if !a.enabled {
-                    format!("{name} is off.")
-                } else if !a.blocked.is_empty() {
-                    format!("{name} is paused. {}", a.blocked)
-                } else {
-                    format!(
-                        "{name} has used ${} of ${} this month, with ${} held.",
-                        a.spent, a.monthly, a.held
-                    )
-                };
-                if near_ceiling(a) {
-                    format!("{line} {name} is close to its ceiling.")
-                } else {
-                    line
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(" "),
+        View::Agents {
+            looked: Some(l), ..
+        } => {
+            if l.ready {
+                format!("{} is ready.", l.name)
+            } else {
+                format!("{} is not ready. {}", l.name, l.note)
+            }
+        }
+        View::Agents { agents, .. } => match agents.len() {
+            0 => "No other coding agent is added.".into(),
+            1 => "One coding agent is added.".into(),
+            n => format!("{n} coding agents are added."),
+        },
+        View::Accounts { accounts, .. } => accounts_aloud(accounts),
         View::Machines {
             machines,
             about: Some(about),
@@ -1133,6 +1573,27 @@ fn target(action: &Action) -> Option<(&str, bool)> {
     })
 }
 
+/// Whether this action asks a model or runs checks on this computer now.
+fn works(db: &Connection, action: &Action) -> Result<bool> {
+    Ok(match action {
+        Action::Begin { .. }
+        | Action::Revise { .. }
+        | Action::Refresh { .. }
+        | Action::RefreshAll { .. }
+        | Action::Reply { .. }
+        | Action::Consult { .. }
+        | Action::Approve { .. }
+        | Action::LeaveOut { .. }
+        | Action::SetAside { .. }
+        | Action::Check { .. }
+        | Action::TalkStart { .. }
+        | Action::TalkSay { .. }
+        | Action::TalkCheck { .. } => true,
+        Action::Resume { run } => !remote::is_away(db, run)?,
+        _ => false,
+    })
+}
+
 /// `emit` receives progress and stage events while the action works.
 pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
     steady::begin();
@@ -1159,6 +1620,16 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
     {
         return Err("A development run owns this copy. Use the run's controls.".into());
     }
+    if let Action::Apply { space, .. }
+    | Action::Rollback { space, .. }
+    | Action::Close { space, .. }
+    | Action::Check { space, .. } = &action
+        && talk::owns(&db, space)?
+    {
+        return Err("A conversation owns this copy. Use the conversation's controls.".into());
+    }
+    // Work of the queue holds its own, for each run.
+    let _awake = works(&db, &action)?.then(awake::Guard::new);
     match action {
         Action::Desk { project } => desk(&db, project),
         Action::Link { project, root } => {
@@ -1174,6 +1645,26 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 return Err("This project has queued runs. Remove them first.".into());
             }
             unlink(&db, project, confirmed)?;
+            desk(&db, project)
+        }
+        Action::AddRepository {
+            project,
+            root,
+            name,
+            read_only,
+            closed,
+        } => {
+            project_name(project)?;
+            repos::add(&mut db, project, &root, &name, read_only, &closed)?;
+            desk(&db, project)
+        }
+        Action::RemoveRepository {
+            project,
+            at,
+            confirmed,
+        } => {
+            project_name(project)?;
+            repos::remove(&mut db, project, &at, confirmed)?;
             desk(&db, project)
         }
         Action::Open { project, base } => {
@@ -1222,12 +1713,54 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             project_name(project)?;
             suggest::suggest(&db, project, prepare, &command)
         }
+        Action::SuggestLook {
+            project,
+            command,
+            port,
+            pages,
+            sizes,
+        } => {
+            project_name(project)?;
+            looks::propose(&db, project, &command, port, pages, sizes)
+        }
+        Action::Picture { space, sha256 } => {
+            space::load(&db, &space)?;
+            looks::picture(&space, &sha256)
+        }
+        Action::Fetch {
+            project,
+            fetch,
+            command,
+        } => {
+            project_name(project)?;
+            suggest::fetched(
+                &db,
+                project,
+                &fetch,
+                &command,
+                &mut |kind, seconds, bytes| {
+                    emit(Event::Progress {
+                        v: VERSION,
+                        check: format!("download of {kind} packages"),
+                        seconds,
+                        output_bytes: bytes,
+                    })
+                },
+            )
+        }
         Action::LeaveOut {
             run,
             numbers,
             confirmed,
         } => Ok(View::Run {
             run: Box::new(parts::leave_out(&mut db, &run, &numbers, confirmed, emit)?),
+        }),
+        Action::Keep {
+            run,
+            number,
+            confirmed,
+        } => Ok(View::Run {
+            run: Box::new(race::keep(&mut db, &run, number, confirmed, emit)?),
         }),
         Action::StopChecks { project } => {
             project_name(project)?;
@@ -1251,6 +1784,20 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => {
             project_name(project)?;
             runner::save(&mut db, project, previous, &runner)
+        }
+        Action::Rules { project, also } => {
+            project_name(project)?;
+            Ok(View::Rules {
+                rules: Box::new(rules::standards(&db, project, &also)?),
+            })
+        }
+        Action::SaveRules {
+            project,
+            previous,
+            rules,
+        } => {
+            project_name(project)?;
+            rules::save(&mut db, project, previous, &rules)
         }
         Action::Toolchain { programs, extra } => runner::toolchain(&programs, &extra),
         Action::Check { space, name } => {
@@ -1279,17 +1826,21 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             goal,
             policy,
             script,
+            origin,
         } => {
             project_name(project)?;
-            let run = cycle::begin(&mut db, project, &goal, policy, script.map(|s| *s), emit)?;
+            let script = script.map(|s| *s);
+            let run = cycle::begin(&mut db, project, &goal, policy, script, origin, emit)?;
             Ok(View::Run { run: Box::new(run) })
         }
         Action::Revise {
             run,
             note,
+            remarks,
             policy,
             script,
         } => {
+            let note = cycle::remarked(&db, &run, note, &remarks)?;
             let policy = policy.map(|p| *p);
             let run = cycle::revise(&mut db, &run, &note, policy, script.map(|s| *s), emit)?;
             Ok(View::Run { run: Box::new(run) })
@@ -1336,18 +1887,76 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             advisor,
             reviewer,
             revises,
+            remarks,
+            start,
+            origin,
         } => {
             project_name(project)?;
+            let goal = match &revises {
+                Some(run) => cycle::remarked(&db, run, goal, &remarks)?,
+                None if remarks.is_empty() => goal,
+                None => return Err("Comments are about a finished change. Name it.".into()),
+            };
             queue::add(
                 &mut db,
                 project,
-                &goal,
-                revises.as_deref(),
+                spoken::Goal {
+                    text: &goal,
+                    revises: revises.as_deref(),
+                    start,
+                },
                 &policy,
                 &advisor,
                 reviewer.as_ref(),
+                origin.as_ref(),
             )
         }
+        Action::StartAt { item, start } => queue::start_at(&db, item, start),
+        Action::TalkStart {
+            project,
+            text,
+            advisor,
+        } => {
+            project_name(project)?;
+            talk::start(&mut db, project, &text, &advisor, emit)
+        }
+        Action::TalkSay {
+            talk,
+            text,
+            remarks,
+            seen,
+            since,
+            advisor,
+        } => {
+            let message = talk::Message {
+                text,
+                remarks,
+                seen,
+                since,
+                advisor,
+            };
+            talk::add(&mut db, &talk, message, emit)
+        }
+        Action::Talk { talk } => talk::view(&mut db, &talk),
+        Action::Talks { project } => {
+            project_name(project)?;
+            talk::list(&db, project)
+        }
+        Action::TalkStop { talk } => talk::halt(&mut db, &talk),
+        Action::TalkRewind { talk, item } => talk::rewind(&mut db, &talk, item, emit),
+        Action::TalkForward { talk } => talk::forward(&mut db, &talk),
+        Action::TalkPatch { talk, item } => talk::patch(&db, &talk, item),
+        Action::TalkCheck { talk, name } => talk::check(&mut db, &talk, &name, emit),
+        Action::TalkDeliver {
+            talk,
+            branch,
+            confirmed,
+            unchecked,
+        } => talk::deliver(&mut db, &talk, &branch, confirmed, unchecked, emit),
+        Action::TalkUndeliver { talk, confirmed } => {
+            talk::undeliver(&mut db, &talk, confirmed, emit)
+        }
+        Action::TalkDiscard { talk, confirmed } => talk::discard(&mut db, &talk, confirmed),
         Action::Queue => queue::list(&db),
         Action::Dequeue { item } => queue::remove(&db, item),
         Action::SetQueue {
@@ -1356,6 +1965,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             slots,
         } => queue::set(&db, previous, paused, slots),
         Action::WorkQueue => queue::work(&mut db, emit),
+        Action::CarryOn => queue::attend(&mut db, false, emit),
         Action::StopQueue => queue::stop(&mut db, emit),
         Action::Repeat {
             project,
@@ -1384,15 +1994,34 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             daily,
         } => spoken::allow(&mut db, project, &policy, &advisor, &reviewer, daily),
         Action::EndSpoken { project } => spoken::end(&db, project),
+        Action::AllowQuestions { project, daily } => questions::allow(&db, project, daily),
+        Action::Question {
+            run,
+            question,
+            advisor,
+        } => questions::ask(&mut db, &run, &question, &advisor),
+        Action::SpokenQuestion {
+            run,
+            question,
+            seen,
+            confirmed,
+        } => questions::from_session(&mut db, &run, &question, &seen, confirmed),
+        Action::Questions { run } => questions::list(&db, &run),
+        Action::QuestionStop { run } => questions::stop(&db, &run),
         Action::Spoken {
             project,
             goal,
             seen,
             confirmed,
             revises,
+            start,
         } => {
-            let revises = revises.as_deref();
-            spoken::start(&mut db, project, goal.trim(), revises, &seen, confirmed)?;
+            let goal = spoken::Goal {
+                text: goal.trim(),
+                revises: revises.as_deref(),
+                start,
+            };
+            spoken::start(&mut db, project, goal, &seen, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
         Action::RepeatNow { repeat, confirmed } => {
@@ -1400,6 +2029,32 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             queue::attend(&mut db, false, emit)
         }
         Action::EndRepeat { repeat } => repeat::end(&db, repeat),
+        Action::Issues {
+            project,
+            label,
+            number,
+        } => {
+            project_name(project)?;
+            watch::look_up(&db, project, &label, number)
+        }
+        Action::Watch {
+            project,
+            source,
+            policy,
+            advisor,
+            reviewer,
+            daily,
+        } => {
+            project_name(project)?;
+            watch::add(
+                &mut db, project, source, &policy, &advisor, &reviewer, daily,
+            )
+        }
+        Action::WatchNow { watch, confirmed } => {
+            watch::once(&mut db, watch, confirmed)?;
+            queue::attend(&mut db, false, emit)
+        }
+        Action::EndWatch { watch } => watch::end(&db, watch),
         Action::SetBackground { on } => {
             background::set(on)?;
             if on {
@@ -1410,7 +2065,28 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             queue::list(&db)
         }
         Action::SetNotice { on } => queue::tell(&db, on),
+        Action::SetAwake { on } => queue::stay_awake(&db, on),
+        Action::SetNews { on } => {
+            news::set(&db, on)?;
+            queue::list(&db)
+        }
+        Action::SetClean { days, confirmed } => clean::set(&mut db, days, confirmed),
+        Action::Clean {
+            days,
+            runs,
+            confirmed,
+        } => clean::clean(&mut db, days, &runs, confirmed),
+        Action::Find { project, text } => find::find(&db, project, &text),
+        Action::Used { days } => used::used(&db, days),
         Action::Accounts => meter::accounts(),
+        Action::Agents => agents::view(&db, None),
+        Action::SaveAgent {
+            agent,
+            previous,
+            confirmed,
+        } => agents::save(&mut db, &agent, previous, confirmed),
+        Action::LookAgent { name } => agents::look(&db, &name),
+        Action::RemoveAgent { name, confirmed } => agents::remove(&mut db, &name, confirmed),
         Action::Scorecard { project } => {
             project_name(project)?;
             scorecard::scorecard(&db, project)
@@ -1439,8 +2115,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             advisor,
             reviewer,
             rounds,
-        } => Ok(View::Run {
-            run: Box::new(consult::run(
+        } => {
+            let before = cycle::view(&db, &run)?;
+            let all = rounds >= before.policy.consults.saturating_sub(before.consults);
+            let held = queue::yielded(&db, &run)?;
+            let asked = consult::run(
                 &mut db,
                 &run,
                 step,
@@ -1449,8 +2128,22 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 rounds,
                 &mut || true,
                 emit,
-            )?),
-        }),
+            );
+            let mut view = match asked {
+                Ok(view) => view,
+                Err(e) => {
+                    queue::restore(&db, &held)?;
+                    return Err(e);
+                }
+            };
+            if all && view.state == RunState::Waiting {
+                queue::keep(&mut db, &run, &advisor, reviewer.as_ref(), emit)?;
+                view = cycle::view(&db, &run)?;
+            }
+            Ok(View::Run {
+                run: Box::new(view),
+            })
+        }
         Action::Approve {
             run,
             step,
@@ -1528,7 +2221,13 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             confirmed,
         } => queue::place(&db, item, machine, confirmed),
         Action::Halt { run } => Ok(View::Run {
-            run: Box::new(cycle::halt(&mut db, &run, emit)?),
+            run: Box::new({
+                let view = cycle::stop(&mut db, &run, emit)?;
+                if view.state == RunState::Stopped {
+                    queue::dropped(&db, &run)?;
+                }
+                view
+            }),
         }),
         Action::Evidence { run } => Ok(View::Evidence {
             bundle: Box::new(cycle::evidence(&db, &run)?),
@@ -1540,6 +2239,24 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => Ok(View::Run {
             run: Box::new(cycle::deliver(&mut db, &run, &branch, confirmed, emit)?),
         }),
+        Action::PullRequest {
+            run,
+            base,
+            draft,
+            seal,
+            confirmed,
+        } => pull::request(
+            &mut db,
+            &run,
+            &pull::Wanted {
+                base,
+                draft,
+                seal,
+                confirmed,
+            },
+            emit,
+        ),
+        Action::PullStatus { run } => pull::look(&db, &run),
         Action::Undeliver { run, confirmed } => Ok(View::Run {
             run: Box::new(cycle::undeliver(&mut db, &run, confirmed, emit)?),
         }),
@@ -1559,6 +2276,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
 /// The supervisor half of a running check. See `runner::guard`.
 pub fn guard(dir: &std::ffi::OsStr) -> Result<()> {
     runner::guard(Path::new(dir))
+}
+
+/// An agent's own sign-in, in the terminal this was started from.
+pub fn sign_in(name: &std::ffi::OsStr) -> Result<()> {
+    agents::sign_in(&ledger()?, name.to_str().unwrap_or_default())
 }
 
 /// The other computer's half: answer one request that came over SSH, or hold
@@ -1724,6 +2446,36 @@ pub(crate) struct QueueGlance {
     pub own_finished: usize,
     /// Things in Formation's health report that need its owner.
     pub wants: usize,
+    /// When this project's next entry starts by itself.
+    pub own_next: Option<String>,
+    /// A newer Formation, when its owner asked to be told.
+    pub newer: Option<String>,
+}
+
+/// Runs of a project that hold every one of these words, newest first, and
+/// how many there are in all.
+pub(crate) fn found(project: i64, text: &str, most: usize) -> Result<(usize, Vec<String>)> {
+    let Some(db) = session_ledger()? else {
+        return Ok((0, vec![]));
+    };
+    let (hits, more) = find::look(&db, Some(project), text, most)?;
+    let all = hits.len() + more;
+    Ok((all, hits.into_iter().map(|h| h.run.id).collect()))
+}
+
+/// When work set for this time of day starts, as this computer's clock shows
+/// it.
+pub(crate) fn begins(at: u32) -> String {
+    crate::native::clock(repeat::after(now(), 0, at))
+}
+
+/// What a project's development work asked for in the last days.
+pub(crate) fn used(project: i64, days: u32) -> Result<(String, Vec<Use>)> {
+    let Some(db) = session_ledger()? else {
+        return Ok((used::say(days, &[]), vec![]));
+    };
+    let rows = used::rows(&db, Some(project), days)?;
+    Ok((used::say(days, &rows), rows))
 }
 
 pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
@@ -1733,6 +2485,21 @@ pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
     queue::glance(&db, project).map(Some)
 }
 
+/// How a linked project's own rules stand.
+pub(crate) fn rules_glance(project: i64) -> Result<Option<Standards>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let linked: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM links WHERE project=?)",
+        [project],
+        |r| r.get(0),
+    )?;
+    linked
+        .then(|| rules::standards(&db, project, &[]))
+        .transpose()
+}
+
 /// What private sessions may start in a project, the name of exactly that
 /// arrangement and whether the queue is stopped.
 pub(crate) fn allowed(project: i64) -> Result<Option<(Allowed, String, bool)>> {
@@ -1740,8 +2507,82 @@ pub(crate) fn allowed(project: i64) -> Result<Option<(Allowed, String, bool)>> {
         return Ok(None);
     };
     spoken::of(&db, project)?
-        .map(|a| Ok((a.clone(), spoken::name(&a)?, queue::paused(&db)?)))
+        .map(|a| Ok((a.clone(), a.seen, queue::paused(&db)?)))
         .transpose()
+}
+
+/// One conversation of a project, or its newest, and where it stands in a few
+/// sentences that name no file.
+pub(crate) fn conversation(
+    project: i64,
+    id: Option<&str>,
+) -> Result<Option<(Box<TalkView>, String)>> {
+    let Some(mut db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let id = match id {
+        Some(id) => id.to_owned(),
+        None => match talk::latest(&db, project)? {
+            Some(id) => id,
+            None => return Ok(None),
+        },
+    };
+    let View::Talk { talk } = talk::view(&mut db, &id)? else {
+        return Ok(None);
+    };
+    let say = talk::say(&talk);
+    Ok(Some((talk, say)).filter(|(t, _)| t.project == project))
+}
+
+/// What was asked about one run of a project, or about the run that was asked
+/// about last, and the last answer in one line that can be read aloud.
+pub(crate) fn inquiries(
+    project: i64,
+    run: Option<&str>,
+) -> Result<Option<(String, Vec<Inquiry>, String)>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let run = match run {
+        Some(run) => run.to_owned(),
+        None => match questions::latest(&db, project)? {
+            Some(run) => run,
+            None => return Ok(None),
+        },
+    };
+    if cycle::load(&db, &run)?.project != project {
+        return Ok(None);
+    }
+    let View::Questions { run, questions, .. } = questions::list(&db, &run)? else {
+        return Ok(None);
+    };
+    let say = questions::say(&questions);
+    Ok((!questions.is_empty()).then_some((run, questions, say)))
+}
+
+/// Ask the model that is answering a project's last question to stop.
+/// `false` when none was.
+pub(crate) fn halt_question(project: i64) -> Result<bool> {
+    match inquiries(project, None)? {
+        Some((run, all, _)) if all.last().is_some_and(|q| q.state == InquiryState::Asking) => {
+            let db = session_ledger()?.ok_or("The ledger is unavailable.")?;
+            questions::stop(&db, &run)?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
+/// Ask the agent of a conversation to stop. `false` when none was working.
+pub(crate) fn halt_talk(project: i64, id: &str) -> Result<bool> {
+    match conversation(project, Some(id))? {
+        Some((talk, _)) if talk.active => {
+            let mut db = session_ledger()?.ok_or("The ledger is unavailable.")?;
+            talk::halt(&mut db, id)?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// The newest work a project repeats, whether it is already under way and
@@ -1893,6 +2734,10 @@ mod tests {
                     uncommitted: 1,
                 },
             }),
+            at: String::new(),
+            closed: vec![],
+            companions: vec![],
+            submodules: vec![],
             spaces: vec![],
         };
         let line = say(&view);
@@ -1905,6 +2750,8 @@ mod tests {
 
     fn run(state: RunState, stage: Stage) -> RunView {
         RunView {
+            rules: vec![],
+            sights: vec![],
             id: "0123456789abcdef".repeat(2),
             project: 1,
             space: "a".repeat(32),
@@ -1925,16 +2772,22 @@ mod tests {
             criteria_digest: String::new(),
             branch: String::new(),
             delivered: None,
+            lands: vec![],
+            unfinished: None,
+            pull: None,
+            origin: None,
             table: vec![],
             beside: vec![],
             altered: vec![],
             searching: vec![],
             journal: vec![],
             parts: vec![],
+            racers: vec![],
             current: None,
             whole: None,
             away: None,
             revises: None,
+            resumes: None,
             created: 0,
             updated: 0,
         }
@@ -1952,6 +2805,7 @@ mod tests {
                 sha256: String::new(),
             }],
             criteria: Box::new(Criteria {
+                looks: vec![],
                 schema: CRITERIA_SCHEMA.into(),
                 statement: "It works.".into(),
                 expect: vec![],

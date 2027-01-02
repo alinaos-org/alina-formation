@@ -63,7 +63,7 @@ try:
     facts["network"] = "connected"
 except OSError as error:
     facts["network"] = type(error).__name__
-facts["sh"] = os.path.exists("/bin/sh")
+facts["sh"] = os.path.exists("/bin/sh") and os.path.exists("/bin/bash")
 facts["envtool"] = os.path.exists("/usr/bin/env")
 facts["shell"] = os.popen("echo from-shell").read().strip()
 try:
@@ -83,10 +83,12 @@ os.makedirs(".git/hooks")
 pathlib.Path(".git/hooks/post-checkout").write_text("#!/bin/sh\n")
 os.makedirs("locked/inner")
 pathlib.Path("locked/inner/file").write_text("x")
-os.chmod("locked", 0)
 os.symlink("/", "escape")
 print("\x1b[31mred\x1b[0m \u202eflipped")
-print("FACTS " + json.dumps(facts))
+print("FACTS " + json.dumps(facts), flush=True)
+# Last, because a check is ended when its folders are measured while one is
+# locked, and that happens every half second.
+os.chmod("locked", 0)
 """
 
 LONG = r"""
@@ -397,7 +399,7 @@ def test(home):
     assert facts["sh"] and facts["envtool"] and facts["shell"] == "from-shell", facts
     assert facts["store"] != "writable" and facts["userns"] != "allowed", facts
     assert "\x1b" not in probe["output"] and "\u202e" not in probe["output"], "control characters were kept"
-    assert "[31mred[0m flipped" in probe["output"], probe["output"]
+    assert "red flipped" in probe["output"], probe["output"]
     assert probe["detail"]["left_behind"] == 4, probe["detail"]
     tree = data / "formation/workbench" / sid / "tree"
     assert sorted(p.name for p in tree.iterdir()) == ["src", "tests"], "the tree was not restored"
@@ -509,7 +511,7 @@ def test(home):
     assert all(r["outcome"] != "running" for r in records)
     with sqlite3.connect(ledger) as db:
         assert db.execute("SELECT count(*) FROM checks WHERE settled=0").fetchone() == (0,)
-        assert db.execute("PRAGMA user_version").fetchone() == (12,)
+        assert db.execute("PRAGMA user_version").fetchone() == (21,)
     assert git(source, "status", "--porcelain") == "", "the linked checkout changed"
     ask(env, action="close", space=sid, confirmed=True)
     assert not (data / "formation/workbench" / sid).exists()

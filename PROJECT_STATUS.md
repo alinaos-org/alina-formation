@@ -6,6 +6,402 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## A project's own rules · 2027-01-01
+
+Branch `claude/project-thread-64owo6`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Every request carries the project's own rules files,** such as `AGENTS.md` and `CLAUDE.md`, after the owner has read and approved their exact words. Runs, parts, races, reviews and live conversations all get the same words. [How to use it](docs/49-development-workbench.md#follow-the-projects-own-rules), [ADR 117](docs/adr/117-project-rules.md)
+* **A file that changes waits for the owner again.** Until then the approved words stay in use. A file that is gone from the last commit is not sent.
+* **The owner can close folders to every change and require checks.** Rules can only narrow what a run may do.
+* **A project can keep its settings in `formation.json`.** The file only proposes. Nothing in it counts before the owner takes it.
+* **Each repository of a project has its own rules,** which count for its own folder. A repository that runs only read has no say.
+* **It works** in the window with Ctrl O, with `formation rules`, in the setup of a project and as JSON. A spoken question and the read-only tool for other AI apps tell how the rules stand.
+* **The run ledger is now version 21,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Formatting, Clippy and unit tests of the worker, the command, the phone's program and the window, with pull requests 24 to 28 merged in | Passed, clean |
+| The new `check_rules`: the rules in every request compared with the approved words, files that change, vanish, hide or link elsewhere, two repositories, a question about a result, and a run that edits a rules file | It found that equal rules files in two folders counted as one. That is fixed, and it passed |
+| The new `check_rules_ui`, in the window by keyboard | It found that the keyboard stopped working after "Stop following". That is fixed, and it passed |
+| All 149 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `61a097f` | 148 passed. `demo_ui` failed because its private message bus refused the connection before Formation opened, and passed when run again by itself |
+| The `replay` group | Not run |
+
+**Not done.** No real model has been asked with a project's rules yet. By voice the rules can be counted and not read or approved, and the phone page does not show them, so approval needs the window or a terminal. No physical glasses were used. Next: one real run with approved rules, after the owner's yes.
+
+## Check what a page looks like · 2027-01-01
+
+Branch `claude/project-thread-ojo896`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A check can look at a project's pages.** It starts the project's own server in the sandbox, opens its pages in a browser without a network, keeps pictures before and after a change and says in words what changed. [How to use it](docs/57-check-pages.md), [ADR 119](docs/adr/119-check-pages.md)
+* **Pages, sizes and steps are frozen with the criteria.** A page that had to stay the same or had to differ can fail the change. A picture never makes up for a failed test.
+* **The words come from the pictures and the page, not from a model.** They reach the window, the terminal, the phone page, voice and glasses, reviewers and apps over MCP.
+* **A question about a result** can be about its pages. The model gets the description.
+* **A run that moves to another computer** brings its pictures back.
+* **The run ledger is now version 20,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients and a made-up site.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop, with pull requests 24, 25, 27 and 28 merged in | Passed, clean |
+| The new `check_looks`, with a real Chromium: pictures that repeat exactly, broken pages and steps, pages that must stay or differ, a failed test, a stop, a lost worker, a killed browser, a project with two repositories, and a run on a simulated second computer | Passed |
+| The new `check_looks_ui`, in the window by keyboard | It found that the list of pictures had no spoken name. That is fixed, and it passed |
+| All 144 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `83e294d`, before pull requests 24, 27 and 28 | 143 passed. `pilot` failed because the checkout was inside `.claude`, and passed on the same package from another folder |
+| The runner and accessibility groups again, on the package with all four | Passed |
+| GitHub's five checks of `7f5b369`, the code with all four | Passed |
+| The `replay` group | Not run |
+
+**Not done.** Reviewers read the description and not the pictures. Browsers from Snap or Flatpak, macOS and Windows are not supported. What a page loads from the internet is missing from its pictures. Code of the project runs beside the browser and could draw a false picture. Moving was tried with a second SSH server on this computer, not a second computer. No physical glasses were used. Next: let a reviewer that accepts pictures judge them, and try the check on a real web project.
+
+## Questions about a result, and a local voice · 2027-01-01
+
+Branch `claude/project-thread-rotjdl`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **The owner can ask why something changed or what was not tested.** A model answers from the run's own records, and nothing in the run changes. It works in the window, with `formation ask`, as JSON and from a private session. [How it works](docs/49-development-workbench.md#ask-a-question-about-a-result), [ADR 114](docs/adr/114-questions-about-a-result.md)
+* **A private session asks only where its owner set a daily number.**
+* **The voice package can read results aloud** on this computer, off at first. [How it works](docs/48-project-controls.md#have-it-read-aloud)
+* **The dictation check works again.** It looked for the colours and positions of the old window.
+* **A question counts in the use over time,** also after its run is removed, and covers every repository of a run.
+* The run ledger is now version 19, so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the desktop | Passed, clean |
+| The new `check_ask` | Passed |
+| The new `check_read_aloud`, on the voice package | Passed. The offline decoder understood what was recorded on a virtual output. Escape, the lock and a lost output ended it |
+| `check_controls_voice`, repaired | Passed |
+| A question asked and answered by keyboard in the packaged window, in `check_shift_ui` | Passed |
+| All 142 checks of the runner, worker, desktop, accessibility and package groups, before goals from GitHub, several repositories and the small improvements were merged in | 136 passed beside each other. `pair_a11y`, `agents` and `shift_ui` passed when run alone, and `pilot` from a folder outside `.claude`. `cycle` and `runner` still expected ledger version 15 and passed once that was corrected |
+| The runner group with support, cleanup and workbench, 42 in all, on the package of `0da44e0`, which holds everything merged before | 40 passed the first time. `choose_ui` saw the check scopes of others and passed alone. `talk_ui` pressed a shortcut before its second window took keys, and then passed 3 of 3 |
+| `check_read_aloud` and `check_controls_voice` on the voice package of `0da44e0` | Passed |
+| The worker, desktop, accessibility and package groups on `0da44e0` | Not run again. They passed before the last three merges |
+| The `replay` group, and any run with a real client | Not run |
+
+**Not done.** No real model has answered a question, and nobody has listened through a physical speaker or glasses. The phone page and the MCP server take no questions. An agent the owner added can read its copy of the project, so its answer may rest on more than the evidence. Next: ask a real run a few questions and judge the answers.
+
+## Six small improvements for every day · 2027-01-01
+
+Branch `claude/project-thread-kqqv0y`. ALINA did this work through Claude Code on the owner's Claude subscription. It is item 12 of the [comparison with T3 Code](docs/53-t3-code-comparison.md#12-small-improvements-that-fit-together-small). [ADR 120](docs/adr/120-everyday-improvements.md)
+
+* **[Start at a set time](docs/49-development-workbench.md#start-at-a-set-time)** without a repeat, from the window, the command, the phone or a private session.
+* **[Keep the computer awake](docs/49-development-workbench.md#keep-the-computer-awake)** while a run works, on mains power only. Off until the owner turns it on.
+* **[Find an earlier run](docs/49-development-workbench.md#find-an-earlier-run)** by words of its goal, a file, a branch or a pull request.
+* **[Clean up old results](docs/49-development-workbench.md#clean-up-old-results)** once or by a daily rule. A verified change goes only when Git finds it on a local branch at that moment.
+* **[See use over time](docs/49-development-workbench.md#see-use-over-time)** by project, model and day, also of runs that were removed.
+* **[Hear about new versions](docs/49-development-workbench.md#hear-about-new-versions).** Off until the owner turns it on. Nothing is installed.
+* **The run ledger is now version 18,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, command, phone and window, here and on GitHub | Passed |
+| New `check_everyday`: awake, set times, search, use, clean-up and version news, each also refused, stopped or cut short | Passed |
+| All groups but `replay`, on the package of `53ee60d`, which holds the goals from GitHub and not yet several repositories | All passed. `agents` and three accessibility checks failed beside others and passed alone. `pilot` passed from a folder outside `.claude`, where Formation refuses to read |
+| `shift_ui`, which failed twice before | It pressed a key in the moment between a refusal and the end of its worker, when the window does not offer the button yet. It now waits for the button, and passed 4 of 4 |
+| `evaluation`, the one check of the `replay` group | Fails, and not because of this work. It compares a saved hash of `local/src/routing.rs`, which changed in `dae4556`. Every saved result still matches |
+| The runner group and the support, voice, native and window checks on the package with several repositories too, 44 in all | 43 passed together. `agents` failed beside others and passed alone. `check_repositories` now also covers clean-up of a result that is in two repositories |
+
+**Not done.** No laptop has been left to sleep with this on, and no physical glasses were used. A sleeping computer is not woken. Decision chats are not in the use over time. The phone page can set a time and does not search, show use or clean up. macOS and Windows have no way to stay awake here yet. Next: one real night that starts at a set time.
+
+## One goal across several repositories · 2027-01-01
+
+Branch `claude/project-thread-uo7cid`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A project can have more than one Git repository.** A goal changes them together, against one frozen set of checks. Others can be added to be read and tested only, and each keeps its own closed folders. [How to use it](docs/56-several-repositories.md), [ADR 118](docs/adr/118-several-repositories.md)
+* **The branch goes into every repository the change touches, or into none.** A delivery that was cut off says where the branch is, and can be finished or taken back.
+* **Projects with submodules work.** Each submodule is read and tested at the commit its repository names, and never changed.
+* **It works** in the window, with `formation repositories`, and as JSON. A private session and the phone name the repositories before a branch is added.
+* **The run ledger is now version 17,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic repositories and recorded replies.
+
+| Check | Result |
+|---|---|
+| Unit tests in the package build, and Clippy of the worker, the command, the phone's program and the window | Passed, clean |
+| The new `check_repositories` | Passed |
+| All 37 checks of development runs, on the package built from `39721b6` with goals from GitHub merged in | 37 passed |
+| `workbench`, `support` and `controls`, on the package from before that merge | Passed |
+| GitHub's five checks of `39721b6` | Passed |
+| The other worker, desktop, accessibility and package checks, and the `replay` group | Not run on this build when it was merged |
+
+**Not done.** No real model has worked on several repositories yet, and no owner's repositories were used. A pull request is opened only for a change in one repository. There is no packaged window check of the new controls, only unit tests of the window. Next: a pull request in each repository, linked to one another.
+
+## Goals from GitHub issues and failed checks · 2027-01-01
+
+Branch `claude/project-thread-say0vo`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **An open issue becomes a goal** from the window, the command or a JSON request. The owner reads and can change it before anything starts. [How it works](docs/49-development-workbench.md#start-goals-from-github), [ADR 113](docs/adr/113-goals-from-github.md)
+* **GitHub can start work once the owner arranges it.** Formation starts on issues the owner labels, and on failed checks of a branch's newest commit. Only the owner's own label on unchanged words counts, each label or failed commit starts at most one run, a reviewer is required, and there is a daily limit.
+* **Formation only reads GitHub for this.** A pull request the owner confirms later ends with `Closes #N`.
+* **The phone page lists what may start from GitHub,** to read only.
+* **The run ledger is now version 16,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients and a stand-in for GitHub.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop | Passed, clean |
+| The 36 checks of the runner group, with the new `check_issues`, and `check_support`, `check_cleanup` and `check_workbench`, on the package built from the code of `dab4713` | 35 passed the first time. `talk` and `runs_ui` failed beside other checks, because they compare the check scopes of the whole computer, and passed alone. `shift_ui` still expected an older sentence and `runner` lacked a test tool. Both passed after that was corrected |
+| GitHub's five checks of `dc78f86`, which hides one key hint in the window after that package was built | Passed |
+| The other check groups | Not run for this work |
+
+**Not done.** It has not been tried against the real GitHub. There are no webhooks, and Linear and Jira are not read. Formation posts no comment, does not read the discussion below an issue and does not repair its own failed pull requests by itself. There is no voice or glasses action for it. A failed commit must already be on this computer. Next: try it on a real repository of the owner.
+
+## Going on after a usage limit · 2026-12-31
+
+Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A run waits for its subscription and goes on by itself** after the reset, from the queue or started directly. [How it works](docs/49-development-workbench.md#when-a-subscription-runs-out), [ADR 107](docs/adr/107-waiting-for-a-subscription.md)
+* **Signs of paid use still pause a client until its owner clears it.** No API account stands in for a full plan.
+* **A full Grok plan waits too.** Formation reads its free report again after an hour. Billed extra usage still waits for the owner.
+* **A live conversation ends on a full plan** and says when the client can be asked again. With Claude it also ends when the plan is nearly used and paid use is not ruled out.
+* The library moves to schema 34.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the phone's program, and the window's unit tests in the package build | Passed, clean |
+| All 141 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `89df9f2`, with the new `check_resume` | 140 passed. `pilot` failed there and passed on the same package when run from another folder |
+| Why `pilot` failed | The checkout was inside `.claude`, and Formation refuses to read files in a private client folder |
+| GitHub's five checks of `89df9f2` | Passed |
+| The `replay` group, and any run with a real client | Not run |
+
+**Not done.** No real limit was reached, so the providers' reports are known only from the types in the installed clients. Conversations and reviews in the window are refused with the time of the reset and do not wait by themselves. Next: watch the first real limit in a night of work.
+
+## Edit live with an agent · 2027-01-01
+
+Branch `claude/project-thread-irxz7r`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Talk with Claude Code or Codex while it edits a private copy.** Messages reach it between two steps, and the change is shown as it grows. Any message can be gone back to with its files. The result goes on a branch after the owner's checks and a second key. [How to use it](docs/55-edit-live.md), [ADR 109](docs/adr/109-edit-live.md)
+* **Comments on lines** go along with the next message, each with the lines it is about. They also work on a finished run, in the window and with `formation revise --on`.
+* **It works** in the window, with `formation chat`, as JSON and by voice or glasses. A conversation begins in the window or a terminal.
+* **The agent has only Formation's eight tools.** It is ended if it reports or uses any other.
+* **The run ledger is now version 15,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop | Passed, clean |
+| All 140 checks of the worker, desktop, accessibility, package and runner groups, on the package built from `5a495ae`, with the new `check_talk` and `check_talk_ui` | 137 passed beside each other. `talk`, `session` and `accessibility` passed when run alone |
+| Why those three failed | `session` was started in a way that ignores Ctrl C. The screen reader in `accessibility` did not start once, for a reason that is not known. `talk` showed a real fault: of two conversations changed in the same second, either could count as the newest. That is fixed |
+| After that fix: `talk` three times, `talk_ui`, `controls`, `controls_runs`, `cycle`, `runner`, `support`, and the worker's unit tests and Clippy | Passed, clean |
+| The `replay` group | Not run |
+
+**Not done.** No real Claude Code or Codex has held a conversation yet. The [live trial](scripts/live_talk.py) is ready and needs the owner's yes, because it uses the sign-in in his own Formation folder. No physical glasses were used. API accounts, Gemini, Grok Build, added agents and local models cannot hold a conversation, and the phone page does not show one. Next: the live trial with both clients.
+
+## Other agents, and control from other apps · 2027-01-01
+
+Branch `claude/project-thread-699jc8`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Any agent that speaks the Agent Client Protocol can answer a run.** The owner adds it once, says what it costs and how often it may be asked in a day, and then names it for a run. It works in a sandbox with a copy of the project and a sign-in of its own. What it changed is held to the same tests, limits and review as any other reply. [How to use it](docs/54-other-agents-and-apps.md), [ADR 111](docs/adr/111-other-agents-and-outside-control.md)
+* **Other AI apps can control Formation over MCP.** `formation mcp` lets an app read, or also start and stop runs, or also make a local branch. The owner sets that on its command line, and the app cannot change it.
+* **An added agent can take part in a race** with other models, or two models of one agent can race each other.
+* **The run ledger is now version 14,** so an older Formation cannot open it afterwards.
+* **Two faults were found by trying it.** The first sandbox filter refused ordinary calls, and a run looked idle for a moment between two requests. Hermes did not start because the sandbox refused its own sockets. It does now on Linux 6.12 and later.
+
+API spending: none. The live trial used free models of OpenCode, six requests in all, on a made-up project.
+
+| Check | Result |
+|---|---|
+| The new `check_agents`, with a synthetic agent that tries to leave its sandbox and a synthetic app | Passed |
+| A whole run by OpenCode 2.7.0, and Claude Code reading it through `formation mcp` | The run ended verified, and its patch was right when read |
+| Clippy on the worker and the command, the 122 tests of the desktop | Clean, passed |
+| The 27 checks of development runs on the built package, at `be7ad90` | 26 passed. `check_phone` failed |
+| `check_phone`, repeated | It failed in 4 of 7 runs. Six of six passed on the package with a fix. The race below brought a fix of the same fault, and that one is kept |
+| `check_support`, `check_workbench` and `check_cleanup` on the package built from `be7ad90` | Passed |
+| The 32 checks of development runs on the package built from `48c3005`, with races, package downloads and the new providers merged in | 31 passed. `consult` and `choose` failed beside other checks and passed alone. `agents` stopped at a wrong exit code in its own new race test, and passed once that was corrected |
+| GitHub's five checks on `48c3005` | Passed |
+
+**Not done.** Agents are added and named on the command line and by JSON request, not in the window or by voice. Kimi Code and Hermes started, and have not answered a run. Agents work on Linux only. Next: the owner signs in to one of them and gives it a real goal.
+
+## Models from any provider · 2027-01-01
+
+Branch `claude/project-thread-0u5r8o`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Grok Build is a fourth included route.** One Grok plan reaches models of xAI, Anthropic, OpenAI, Google and others. It has its own sign-in, made with `formation-grok connect`, and is not asked once the plan could start to bill. [How to use it](docs/49-development-workbench.md), [ADR 103](docs/adr/103-models-from-any-provider.md)
+* **Five paid providers are added** beside Anthropic and OpenAI: xAI, Google, OrcaRouter, Abliteration.ai and Experiential Labs. Each is off until the owner gives a key file and a monthly ceiling.
+* **Included routes come first.** A paid one is asked only when the owner named it for the run, and only after the included ones.
+* **The owner can prefer a model for a kind of request,** such as `grok-5` for finding work. It is used from the day an allowed route offers it.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the phone's program, with `main` merged in | Passed, clean |
+| GitHub's checks of the desktop, with Clippy and all its tests | Passed |
+| 38 checks of the package built from `a401c2e`, with the new `check_grok.py` and `check_providers.py`, the whole runner group and its windows | Passed. Three check scripts were corrected on the way: `providers` misread an empty list, and `start_ui` and `runs_ui` expected the shorter list of models. `cycle`, `runner`, `cli` and `controls_runs` failed beside other checks, because they count every check on the computer, and passed alone |
+| The other check groups | Not run for this work |
+
+Live use: four short questions to the real Grok Build client on the owner's plan, outside Formation. The plan reported no extra cost. API spending: none.
+
+**Not done.** No request has gone to any of the five new paid providers, because the owner has not allowed spending there. The Grok route has not been used live inside Formation, because it needs the owner's own sign-in. Grok 5 was not offered to this plan or on the public API on 2026-12-31. Next: after the owner's sign-in, one real run with a Grok model, and then a small paid trial of each provider that the owner allows.
+
+## Race several models on one goal · 2027-01-01
+
+Branch `claude/project-thread-a0ohuf`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Two to four models each make the whole change in a copy of their own,** against the same frozen tests. Formation keeps the best one that passes, says what decided it, and lets the owner keep another until delivery. [How it works](docs/49-development-workbench.md#race-several-models), [ADR 106](docs/adr/106-race-several-models.md)
+* **Measured facts choose, and no model does.** One request ceiling covers the race and is divided equally.
+* **It works** in the window, with `--race` in the terminal, in the queue, as JSON and without a screen. A phone names every racer before it goes on.
+* **The run ledger is now version 13,** so an older Formation cannot open it afterwards.
+* **The phone page could open an empty question** if it followed another at once. That is fixed.
+
+| Check | Result |
+|---|---|
+| `verify_phase_two.py --group runner`, 28 checks with the new `race` and `race_ui`, on the package built from `7368031` | 24 passed. `runner` and `cycle` still expected ledger version 12, `controls_runs` used a card it had left, and `phone` met the empty question |
+| Those four again after the corrections, on the package built from `ed5809e` | `runner`, `cycle` and `controls_runs` passed. `phone` passed 2 of 3 times. Once the check read a page that the browser had not built yet, which the check now allows for. It then passed 3 of 3 times |
+| `controls` and `workbench`, on the package built from `7368031` | Passed |
+| GitHub's five checks on `ed5809e` | Passed |
+| Unit tests in the builds | 212 for the worker and its other test programs, 20 for the command, 29 for the phone program and 123 for the window passed |
+| The other check groups | Not run for this work |
+
+One live race on the owner's Claude subscription, on a made-up project: Sonnet 5.6 and Haiku 5.5 both passed the same tests at the first attempt, in 65 seconds with 6 requests. The smaller change was kept. They used 33,197 input and 14,440 output tokens. API spending: none. [Record](docs/benchmarks/2027-01-01/live-race.json)
+
+**A mistake outside this folder.** The installed Formation's link to Claude Code pointed to a version that had been cleaned away. It was repaired with `claude_profile.sh setup` without asking the owner first, and the live race used that sign-in. The owner was told. The script that makes the link now keeps a connected Nix version from being cleaned away, as the next entry says.
+
+**Not done.** No live race has had a failing model or models from two providers. A race on another computer was not tried, and neither were real glasses or a real phone. Next: one live race between Claude Code and Codex on a real project that the owner picks.
+
+## Packages that a project is missing · 2027-01-01
+
+Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **Formation downloads missing packages when the owner agrees,** for Node.js, Rust, Go and Python projects with a lock file. It says how many, from where and which lock file. Each one is checked against that file, nothing in them runs during the download, and the repository is not touched. [How to use it](docs/49-development-workbench.md#download-missing-packages), [ADR 112](docs/adr/112-download-missing-packages.md)
+* **The two projects that needed packages were tried,** after the owner allowed the 171 that their lock files name. For cloakbrowser 559 of 637 tests pass, for crabbox's Node.js part 5,268 of 5,318. Formation offers both with the failing test files left out. [Record](docs/benchmarks/2026-12-31/node-projects.json)
+* **A model found and fixed a real fault in cloakbrowser.** Proxy passwords with accented letters were decoded wrongly. The change was confirmed outside Formation: its 16 new tests fail without it and pass with it. Two other live shifts gave no change: one on crabbox found nothing worth changing, and the first on cloakbrowser chose a fault that no check there could reach. Models are now told where each check runs.
+* **Claude Code stays connected after an update.** A connection made with Nix pointed at a version that a later cleanup removed. `formation-claude setup` now keeps it.
+
+| Live use | Requests | Input tokens | Cached | Output tokens |
+|---|---|---|---|---|
+| Sonnet 5.6, proposes, Claude subscription | 14 | 810,567 | 27,650 | 17,169 |
+| Haiku 5.5, reviews, Claude subscription | 1 | 6,399 | 649 | 1,874 |
+
+API spending: none.
+
+| Check | Result |
+|---|---|
+| The new `check_fetch.py`, with a stand-in for all four registries: with and without a yes, a changed lock file, a wrong checksum, a foreign source, a stop and a second download | Passed |
+| `check_packages.py`, `check_runner.py`, `check_pull.py`, `check_consult.py`, `check_cycle.py`, `check_tidy.py`, `check_shift.py`, `check_parts.py`, `check_workbench.py`, `check_choose.py` and `check_cli.py`, on a development build | Passed. `check_runner` failed once on a busy computer, because its probe locked a folder too early. The probe now does that last |
+| All tests of the worker, 213 of them unit tests, 20 tests of the command, 28 of the phone page, 123 of the window, Clippy on all four | Passed, clean |
+| A real download of cloakbrowser's 120 npm packages, then its tests | 17 seconds, and the same result as with npm's own folder |
+| The finished package and the other check groups | Not run for this work |
+
+**Not done.** Only npm packages were downloaded from a real registry. Rust, Go and Python downloads were tried against a stand-in. Lock files of pnpm, Yarn and Poetry are not read. `check_subscriptions.py` passed its new parts and then stopped, because it needs the finished package, so it has no full pass. While the new check was being written, one request for a made-up package name reached npm's registry. Nothing was downloaded, and the check now refuses to go on without its stand-in.
+
+## A larger model on one's own computer · 2027-01-01
+
+Branch `claude/project-thread-vf3m4l`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved the download of Qwen2.5-Coder 7B, 4.7 GB. It was deleted afterwards. Nothing in the app changed, only the trial scripts and these pages.
+
+| Trial, three one-function tasks, no graphics card | Passed the tests |
+|---|---|
+| On the virtual machine, tests by the owner | 2 of 3, both on the second attempt |
+| On the virtual machine, tests by the model itself | 2 of 3 |
+| The same tasks again on the host, tests by the owner | 0 of 3 |
+
+* **It works, and it is not reliable enough to go unread.** Every reply in the virtual machine could be read, and every change that passed waited for a review. Nothing was verified.
+* **The two passes with the owner's tests are weaker than they look.** Both changes touched two files, and the trial neither protected the old test nor kept the patch. In a later try on the host, the model replaced the old function with the new one and rewrote the old test to match.
+* **The usual mistake is a lost function.** Asked to add one, the model often writes the file with only the new one. An edit that adds to a file was offered in two wordings. It was never chosen in six first attempts, so it was left out.
+* **The virtual machine now fits the model it serves,** in memory and disk. [Record](docs/benchmarks/2026-12-31/own-model.json)
+
+| Check | Result |
+|---|---|
+| `second_computer.sh` with the 7B model, on a package built from `main` at `cfa8379` | Finished in 47 minutes |
+| `bash -n` and `py_compile` on the changed scripts | Passed |
+| The suite, and the virtual machine without a model | Not run. No product code changed |
+| API spending | None |
+
+**Not done.** `try_own_model.py` now protects the old test and keeps the patch, but that version has not run: the host had too little memory and then no disk space. No run had a second larger model as reviewer, and none used a graphics card.
+
+
+## Use Formation from a phone · 2027-01-01
+
+Branch `claude/project-thread-hm9198`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A page for a phone or any browser** shows runs, parts, checks, reviews and changes. It starts a goal, asks for changes, approves parts, goes on with or stops a run, puts a result on a branch and steers the queue. [Guide](docs/52-phone.md)
+* **`formation phone on`** starts it, `formation phone pair` shows a QR code and a code to type, and `formation phone off` ends it and forgets every device. It is off until then.
+* **A phone starts work only in projects where you allowed it** at the computer, with the limits set there. It cannot allow checks, link a project, turn on an API account, raise a limit, push or merge.
+* **Alerts** tell a phone that something waits for you. They are encrypted for that phone and carry only counts, unless you ask for more.
+* **A separate program, `formation-phone`,** listens on this computer only. Tailscale Serve, your own HTTPS proxy or an SSH tunnel brings it to the phone. Requests from Tailscale Funnel are refused. [ADR 108](docs/adr/108-a-page-for-the-phone.md)
+
+| Check | Result |
+|---|---|
+| On the finished package, before pull requests were merged in: `check_phone.py`, with a real browser and raw requests that must be refused, `check_cli.py` and both session checks, `controls` and `controls_runs` | Passed. An earlier build showed proposed parts as "undefined", which is fixed and now checked |
+| `check_queue.py` and `check_workbench.py`, on an earlier build | Passed. `check_queue` ran out of time once on a busy computer and passed alone |
+| 28 unit tests of the page's program, Clippy on it and on the command | Passed, clean |
+| The pairing QR code, read by ZXing | Right in all 5 sizes tried |
+| The other check groups | Not run for this work |
+
+API spending: none. The checks use stand-ins for the models, so they used no subscription either.
+
+**Not done.** No real iPhone or Android phone, no real tailnet and no real push service was used, and no AR glasses. The browser check uses Chromium at a phone's size. Talking to an agent while it works is not on the page. Next: pair a real iPhone and a real Android phone, and see an alert arrive on each.
+
+## Pull requests from a verified change · 2026-12-31
+
+Branch `claude/project-thread-bmjmva`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **A verified result can become a pull request on GitHub,** with the owner's own `gh` and only after they saw the repository, the title, the text and the number of commits. It works from a JSON request, from `formation pull-request` and in the window. [How to use it](docs/49-development-workbench.md#open-a-pull-request), [ADR 110](docs/adr/110-pull-requests.md)
+* **Its checks and remarks can be read in Formation.** They can fill a request for changes, which the owner reads before it starts. The new result moves the same pull request on.
+* **T3 Code was compared with Formation from its source.** [Comparison](docs/53-t3-code-comparison.md)
+
+API spending and model requests: none. The checks use recorded replies.
+
+| Check | Result |
+|---|---|
+| All 25 checks of development runs on the built package, with the windows and the new `check_pull`, which has a stand-in for `gh` and GitHub | Passed. Eight first failed because this worktree linked no test tools or old ones |
+| 131 workbench tests of the worker, 20 tests of the command, Clippy on both | Passed, clean |
+| GitHub's five checks, with Clippy and all 122 tests of the desktop, two of them new | Passed |
+| The other check groups | Not run for this work |
+
+**Not done.** No pull request has been opened on GitHub itself by Formation. There is no voice or glasses action for it. Forks, other hosts and the logs of checks are not supported. Next: open one on a real repository that the owner picks.
+
+## Version 0.1.1 published · 2026-12-31
+
+Branch `claude/project-thread-nupt9r`. ALINA did this work through Claude Code on the owner's Claude subscription. The owner approved it, and [the release](https://github.com/alinaos-org/alina-formation/releases/tag/v0.1.1) is public. "Large and imperfect projects" below came after its last tests, so it is on `main` and not in 0.1.1.
+
+It holds the fixes from trying 0.1.0 as a new person, the own test command, and bringing all results up to date at once. A trial on curl added two better guesses: pytest is recognised in any folder of tests, and a C or C++ project gets no Python check for tests that need its built program. A trial on fastmcp added a third: a package without tests adds nothing beside one that has them.
+
+| Check | Result |
+|---|---|
+| `verify_phase_two.py --text-only`, all 131 checks, on the final 0.1.1 package | 130 passed. The other, `pilot`, refuses a folder under `.claude`, as it should, and passed from an ordinary folder |
+| GitHub's five checks on the same code | Passed |
+| Unit tests of the worker's workbench and the command, Clippy on both | Passed, clean |
+| One live run with the download that GitHub built, on Ubuntu's files without Nix, from install to a delivered branch | Verified at the first attempt with 4 model requests |
+| One live run with an own command, on an earlier build of 0.1.1 | Verified at the first attempt. Not delivered |
+| API spending | None |
+
+**A crash in the tests, not in the package.** On an earlier build 38 window checks failed at first, because the window crashed inside the graphics driver. The shell ran inside a desktop client that offers its own Mesa beside the one of NixOS, and both loaded into one window. 0.1.0 crashed there too. The test runner now names one driver.
+
+**Not done.** Two sets of graphics drivers in one session can still crash the window outside the tests.
+
+## Large and imperfect projects · 2026-12-29
+
+Branch `claude/project-thread-xx24po`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **Twelve more published projects were tried, and the tests of 8 can be used.** Formation then found and fixed 12 faults in 7 of them. [Results](docs/49-development-workbench.md#more-real-projects)
+* **Large Python suites with missing packages can be used.** Whole files or folders are left out, if far more tests pass without them.
+* **Broken new tests can be sent back once,** and a file that cannot be shown no longer refuses a model's reply. [ADR 102](docs/adr/102-faulty-tests-and-large-suites.md)
+* **Failing Node.js tests can be left out,** and missing CMake libraries and Python modules are named.
+
+| Live usage, Claude subscription | Requests | Input tokens | Output tokens |
+|---|---:|---:|---:|
+| Claude Sonnet 5.6, evidence, tests and changes | 84 | 5,882,562 | 177,338 |
+| Claude Haiku 5.5, reviews | 16 | 113,812 | 22,424 |
+
+API spending: none.
+
+| Check, on the code merged with main at `fea05c6` | Result |
+|---|---|
+| All tests of the worker, with 204 unit tests | Passed |
+| Clippy with warnings denied and rustfmt, worker | Clean |
+| `check_consult`, `check_cycle`, `check_tidy`, `check_packages`, `check_shift`, `check_parts`, `check_runner`, `check_workbench`, `check_choose` | Passed. `check_cycle` and `check_runner` first failed on wording and colour codes that this work changes on purpose, and were corrected |
+| The window, accessibility, installer and other check groups, and the tests of the command and the desktop | Not run for this work |
+
+**Not done.** No second set of tests has led to a verified change with a real model. The one that was asked for could not run here either. Two projects, cloakbrowser and the worker of crabbox, need about 170 npm packages that are not on this computer. A folder left out of a large suite can hide a fault that a change brings into it. Next: try those two once the packages may be fetched.
+
 ## Five live nights and what they fixed · 2026-12-29
 
 Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -1424,6 +1820,8 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
 | [087 Tests that were already there](docs/adr/087-tests-that-were-already-there.md) | Implemented in Linux preview | A result says when a change rewrites earlier tests, and the owner can leave out tests that already fail |
 | [088 Tests that search the code](docs/adr/088-tests-that-search-the-code.md) | Implemented in Linux preview | A test that reads the code as text instead of running it is sent back once, and marked for the owner and the reviewer if it stays |
+| [120 Everyday improvements](docs/adr/120-everyday-improvements.md) | Implemented in Linux preview | Six small settings and commands. Anything that acts by itself is off until the owner turns it on |
+| [107 Waiting for a subscription](docs/adr/107-waiting-for-a-subscription.md) | Implemented in Linux preview | A run goes on by itself after a usage limit resets. Signs of paid use wait for the owner. Watch the first real limit. |
 
 ## Resume here
 

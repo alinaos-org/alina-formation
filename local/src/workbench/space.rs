@@ -3,8 +3,8 @@
 //! an interrupted write or anything a check left behind cannot carry forward.
 //! The host process never opens a file inside a copy. Only sandboxed Git does.
 use super::{
-    gitbox::{COPY, Call, SOURCE},
-    now,
+    gitbox::{COPY, Call},
+    now, repos,
     runner::wipe,
     weave,
 };
@@ -27,7 +27,7 @@ pub(super) const BUSY: &str =
 /// A refusal that is the change's own fault. Anything else is a fault in
 /// the workbench, and a development run does not charge it to an attempt.
 #[derive(Debug)]
-pub(super) struct Unfit(String);
+pub(super) struct Unfit(pub(super) String);
 
 impl std::fmt::Display for Unfit {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -107,11 +107,18 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Space> {
                 head: r.get(5)?,
                 created: r.get(6)?,
                 changes: r.get::<_, i64>(7)? as usize,
+                members: vec![],
             })
         },
     )
     .optional()?
     .ok_or_else(|| MISSING.into())
+    .and_then(|space| {
+        Ok(Space {
+            members: repos::members(db, id)?,
+            ..space
+        })
+    })
 }
 
 pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<Space>> {
@@ -262,8 +269,10 @@ fn room(db: &Connection, project: i64) -> Result<()> {
 pub(super) fn rooms(db: &Connection, project: i64, at_once: usize, more: usize) -> Result<()> {
     // A finished run keeps its copy as evidence and does no more work in it.
     let (open, kept): (i64, i64) = db.query_row(
-        "SELECT count(*) FILTER (WHERE r.id IS NULL OR r.state NOT IN ('verified','unverified')),
-           count(*) FROM spaces s LEFT JOIN runs r ON r.space=s.id WHERE s.project=?",
+        "SELECT count(*) FILTER (WHERE t.delivered IS NULL
+             AND (r.id IS NULL OR r.state NOT IN ('verified','unverified'))),
+           count(*) FROM spaces s LEFT JOIN runs r ON r.space=s.id
+             LEFT JOIN talks t ON t.space=s.id WHERE s.project=?",
         [project],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
@@ -286,6 +295,7 @@ pub(super) fn sweep(db: &mut Connection, project: i64, since: i64) -> Result<()>
         .prepare(
             "SELECT id FROM spaces s WHERE project=? AND created>=? AND head=origin
                 AND NOT EXISTS(SELECT 1 FROM runs WHERE space=s.id)
+                AND NOT EXISTS(SELECT 1 FROM talks WHERE space=s.id)
                 AND NOT EXISTS(SELECT 1 FROM marks WHERE space=s.id)
                 AND NOT EXISTS(SELECT 1 FROM checks WHERE space=s.id)",
         )?
@@ -318,44 +328,26 @@ pub(super) fn sweep(db: &mut Connection, project: i64, since: i64) -> Result<()>
 }
 
 pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> Result<Space> {
-    let root: String = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .optional()?
-        .ok_or("Link a repository to this project first.")?;
-    let root = PathBuf::from(root);
+    let root = root(db, project)?;
     room(db, project)?;
     if base.as_deref().is_some_and(|b| !hex(b, &[40, 64])) {
         return Err("Name the starting commit by its full identifier.".into());
     }
-    let wanted = format!("{}^{{commit}}", base.as_deref().unwrap_or("HEAD"));
-    let source = Call::new(&["rev-parse", "--verify", "--end-of-options", &wanted])
-        .source(&root)
-        .env(SOURCE)
-        .line()
-        .map_err(|_| "That commit is not in the linked repository.")?;
-    let source = commit(&source)?;
-    // Only a copy of the current commit belongs to the current branch.
-    let branch = if base.is_none() {
-        let (ok, name) = Call::new(&["symbolic-ref", "-q", "--short", "HEAD"])
-            .source(&root)
-            .env(SOURCE)
-            .status()?;
-        ok.then(|| String::from_utf8_lossy(&name).trim().to_owned())
-            .filter(|b| !b.is_empty() && b.len() <= 255)
-    } else {
-        None
-    };
     let id = nonce()?;
-    copy(
+    let made = repos::open(db, &id, project, base.as_deref())?;
+    let Some((origin, members)) = made.layout else {
+        let source = commit(&made.commit)?;
+        let from = Held::Checkout(&root);
+        return copy(db, &id, project, from, &source, &source, made.branch, &[]);
+    };
+    enter(
         db,
         &id,
         project,
-        Held::Checkout(&root),
-        &source,
-        &source,
-        branch,
+        &made.commit,
+        made.branch,
+        &origin,
+        &members,
     )
 }
 
@@ -410,6 +402,7 @@ fn beside_at(db: &mut Connection, id: &str, new: &str, at: &str) -> Result<Space
         at,
         &from.base,
         None,
+        &from.members,
     )
 }
 
@@ -435,6 +428,7 @@ impl<'a> Held<'a> {
 }
 
 /// A new private copy of one commit, with that commit's files as its origin.
+#[allow(clippy::too_many_arguments)]
 fn copy(
     db: &mut Connection,
     id: &str,
@@ -443,7 +437,165 @@ fn copy(
     commit_id: &str,
     base: &str,
     branch: Option<String>,
+    members: &[Member],
 ) -> Result<Space> {
+    let origin = fill(&dir(id)?, from, commit_id, base)?;
+    enter(db, id, project, base, branch, &origin, members)
+}
+
+/// Write down a copy that is filled. It goes again when that fails.
+fn enter(
+    db: &mut Connection,
+    id: &str,
+    project: i64,
+    base: &str,
+    branch: Option<String>,
+    origin: &str,
+    members: &[Member],
+) -> Result<Space> {
+    let saved = (|| -> Result<()> {
+        let tx = db.transaction()?;
+        tx.execute(
+            "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
+            params![id, project, base, branch, origin, origin, now()],
+        )?;
+        repos::keep(&tx, id, members)?;
+        tx.commit()?;
+        Ok(())
+    })();
+    if let Err(e) = saved {
+        let _ = wipe(&dir(id)?);
+        return Err(e);
+    }
+    load(db, id)
+}
+
+/// Another copy of a checkpoint, in a folder of its own, that no ledger knows.
+/// An agent changes its files, and `taken` then says what it changed.
+pub(super) fn scratch(from: &Path, head: &str, to: &Path) -> Result<String> {
+    wipe(to)?;
+    fill(to, Held::Copy(from), head, head)
+}
+
+/// What a build leaves behind. An agent may run one, and none of it is part
+/// of its change.
+const LEFTOVERS: &str = "__pycache__/\n*.pyc\n.pytest_cache/\n.mypy_cache/\n.ruff_cache/\nnode_modules/\n/target/\n.DS_Store\n";
+
+/// The edits that lead from a scratch copy's origin to its files as they are
+/// now. Nothing in the folder can steer this: its Git directory was out of
+/// reach of whoever changed the files.
+pub(super) fn taken(dir: &Path, origin: &str) -> Result<Vec<Edit>> {
+    unlock(&dir.join("tree"));
+    unplant(&dir.join("tree"))?;
+    fs::create_dir_all(dir.join("git/info"))?;
+    fs::write(dir.join("git/info/exclude"), LEFTOVERS)?;
+    let git = |args: &[&str], limit| {
+        Call::new(args)
+            .space(dir)
+            .env(COPY)
+            .limit(limit)
+            .seconds(120)
+            .run()
+    };
+    git(&["add", "-A", "."], 64 * 1024)?;
+    let raw = git(
+        &[
+            "diff-index",
+            "--cached",
+            "--raw",
+            "-z",
+            "--no-renames",
+            "--no-abbrev",
+            origin,
+            "--",
+        ],
+        1024 * 1024,
+    )?;
+    let mut parts = raw.split(|c| *c == 0).filter(|i| !i.is_empty());
+    let mut edits = vec![];
+    while let (Some(meta), Some(path)) = (parts.next(), parts.next()) {
+        let (meta, path) = (std::str::from_utf8(meta)?, std::str::from_utf8(path));
+        let path = path.map_err(|_| Unfit("It changed a file whose name is not text.".into()))?;
+        let fields: Vec<&str> = meta.trim_start_matches(':').split(' ').collect();
+        let [old_mode, mode, old, new, status] = fields[..] else {
+            return Err("Unsupported Git listing.".into());
+        };
+        if edits.len() == MAX_EDITS {
+            return Err(Unfit(format!("It changed more than {MAX_EDITS} files.")).into());
+        }
+        if status == "D" {
+            edits.push(Edit::Delete { path: path.into() });
+            continue;
+        }
+        if !["100644", "100755"].contains(&mode) {
+            return Err(Unfit(format!("It made {path} something other than a file.")).into());
+        }
+        let text = |id: &str| -> Result<String> {
+            let blob = git(&["cat-file", "blob", id], MAX_FILE_BYTES + 1)
+                .map_err(|_| Unfit(format!("{path} is too large.")))?;
+            Ok(String::from_utf8(blob)
+                .map_err(|_| Unfit(format!("It wrote {path}, which is not text.")))?)
+        };
+        let now = text(new)?;
+        let same = old_mode == mode;
+        // A large file is given as the passage that changed, so the limits
+        // count what was written and not what was there.
+        let part = if status == "M" && same && now.len() > 8 * 1024 {
+            text(old).ok().and_then(|was| passage(&was, &now))
+        } else {
+            None
+        };
+        edits.push(match part {
+            Some(part) => Edit::Replace {
+                path: path.into(),
+                parts: vec![part],
+            },
+            None => Edit::Write {
+                path: path.into(),
+                text: now,
+                executable: (!same).then_some(mode == "100755"),
+            },
+        });
+    }
+    Ok(edits)
+}
+
+/// The one passage that turns a text into another, with enough lines around
+/// it to occur once. `None` when that saves nothing.
+fn passage(was: &str, now: &str) -> Option<Part> {
+    let (a, b): (Vec<&str>, Vec<&str>) = (
+        was.split_inclusive('\n').collect(),
+        now.split_inclusive('\n').collect(),
+    );
+    let mut first = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let most = a.len().min(b.len()) - first;
+    let mut last = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take(most)
+        .take_while(|(x, y)| x == y)
+        .count();
+    loop {
+        let find = a[first..a.len() - last].concat();
+        let with = b[first..b.len() - last].concat();
+        if (find.len() + with.len()) * 2 > now.len() {
+            return None;
+        }
+        if !find.is_empty() && was.match_indices(&find).count() == 1 {
+            return Some(Part { find, with });
+        }
+        if first == 0 && last == 0 {
+            return None;
+        }
+        first = first.saturating_sub(1);
+        last = last.saturating_sub(1);
+    }
+}
+
+/// Fill a new folder with one commit and its files. Returns the commit it
+/// starts from.
+fn fill(dir: &Path, from: Held<'_>, commit_id: &str, base: &str) -> Result<String> {
     let there = [("GIT_DIR", from.git())];
     let tree = from
         .mount(Call::new(&[
@@ -453,7 +605,6 @@ fn copy(
         ]))
         .env(&there)
         .line()?;
-    let dir = dir(id)?;
     for part in ["git", "tree", "cache"] {
         fs::DirBuilder::new()
             .recursive(true)
@@ -461,9 +612,9 @@ fn copy(
             .create(dir.join(part))?;
     }
     let made = (|| -> Result<String> {
-        let _writer = lock(&dir)?;
+        let _writer = lock(dir)?;
         Call::new(&["init", "-q", "--template="])
-            .space(&dir)
+            .space(dir)
             .env(COPY)
             .run()?;
         // Read the source objects through a throwaway index kept beside the
@@ -474,57 +625,45 @@ fn copy(
             ("GIT_INDEX_FILE", "/git/export.index"),
         ];
         from.mount(Call::new(&["read-tree", commit_id]))
-            .space(&dir)
+            .space(dir)
             .env(&export)
             .seconds(120)
             .run()?;
         from.mount(Call::new(&["checkout-index", "-a"]))
-            .space(&dir)
+            .space(dir)
             .env(&export)
             .seconds(300)
             .run()?;
         fs::remove_file(dir.join("git/export.index"))?;
         Call::new(&["add", "-A", "-f", "."])
-            .space(&dir)
+            .space(dir)
             .env(COPY)
             .seconds(300)
             .run()?;
-        let copied = Call::new(&["write-tree"]).space(&dir).env(COPY).line()?;
+        let copied = Call::new(&["write-tree"]).space(dir).env(COPY).line()?;
         if copied != tree {
             return Err(
-                "The copy differs from the commit. Content filters and submodules are not supported yet."
+                "The copy differs from the commit. Content filters are not supported yet, and every submodule has to be named in .gitmodules."
                     .into(),
             );
         }
         let origin = commit(
             &Call::new(&["commit-tree", &tree, "-m", &format!("Base {base}")])
-                .space(&dir)
+                .space(dir)
                 .env(COPY)
                 .line()?,
         )?;
         Call::new(&["update-ref", "HEAD", &origin])
-            .space(&dir)
+            .space(dir)
             .env(COPY)
             .run()?;
-        restore(&dir, &origin)?;
+        restore(dir, &origin)?;
         Ok(origin)
     })();
-    let origin = match made {
-        Ok(origin) => origin,
-        Err(e) => {
-            let _ = wipe(&dir);
-            return Err(e);
-        }
-    };
-    let saved = db.execute(
-        "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
-        params![id, project, base, branch, origin, origin, now()],
-    );
-    if let Err(e) = saved {
-        let _ = wipe(&dir);
-        return Err(e.into());
+    if made.is_err() {
+        let _ = wipe(dir);
     }
-    load(db, id)
+    made
 }
 
 struct Entry {
@@ -708,6 +847,7 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
     if change.parent != space.head {
         return Err(STALE.into());
     }
+    repos::fits(&space.members, &change.edits)?;
     restore(&dir, &space.head)?;
     let mut wanted: Vec<&str> = vec![];
     for edit in &change.edits {
@@ -1168,9 +1308,10 @@ pub(super) enum Moved {
 /// commit alone.
 pub(super) fn onto(db: &mut Connection, other: &str, steps: &[(String, String)]) -> Result<Moved> {
     let from = load(db, other)?;
+    repos::current(db, &from)?;
     let new = open(db, from.project, None)?;
     let made = (|| {
-        if new.base == from.base {
+        if repos::alike(&new, &from) {
             return Ok(Moved::Still);
         }
         let (dir, near) = (dir(&new.id)?, dir(other)?);
@@ -1292,7 +1433,7 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
 }
 
 /// The files that differ between two checkpoints of one copy.
-fn changed(dir: &Path, from: &str, to: &str) -> Result<Vec<Touched>> {
+pub(super) fn changed(dir: &Path, from: &str, to: &str) -> Result<Vec<Touched>> {
     let names = Call::new(&["diff", "--name-status", "-z", "--no-renames", from, to])
         .space(dir)
         .env(COPY)
@@ -1343,6 +1484,105 @@ fn difference(dir: &Path, from: &str, to: &str) -> Result<Vec<u8>> {
     .run()
 }
 
+/// Refuse a checkpoint that this copy never had.
+fn own(db: &Connection, space: &Space, checkpoint: &str) -> Result<()> {
+    if checkpoint == space.origin
+        || db
+            .prepare("SELECT 1 FROM marks WHERE space=? AND checkpoint=?")?
+            .exists(params![space.id, checkpoint])?
+    {
+        return Ok(());
+    }
+    Err("That checkpoint does not belong to this private copy.".into())
+}
+
+/// The change between two of a copy's checkpoints. It reads saved objects and
+/// never the tree, so it does not wait for a check that is running there.
+pub(super) fn between(db: &Connection, id: &str, from: &str, to: &str) -> Result<View> {
+    let dir = dir(id)?;
+    let space = load(db, id)?;
+    own(db, &space, from)?;
+    own(db, &space, to)?;
+    let bytes = difference(&dir, from, to)?;
+    Ok(View::Patch {
+        space: space.id,
+        base: space.base,
+        head: to.to_owned(),
+        files: changed(&dir, from, to)?,
+        sha256: snapshot::hash(&bytes),
+        patch: diff_text(bytes)?,
+    })
+}
+
+/// The files that differ from the starting commit, without waiting either.
+pub(super) fn differing(space: &Space) -> Result<Vec<Touched>> {
+    changed(&dir(&space.id)?, &space.origin, &space.head)
+}
+
+/// Lines that hold a text or match a pattern, as `path:line: text`, and
+/// whether there were more than are given.
+pub(super) fn search(
+    db: &Connection,
+    id: &str,
+    what: &str,
+    pattern: bool,
+    folder: &str,
+) -> Result<(Vec<String>, bool)> {
+    const MOST: usize = 200;
+    valid_folder(folder)?;
+    if what.is_empty() || what.len() > 500 || what.chars().any(|c| hidden(c) && c != '\t') {
+        return Err("Search for one line of up to 500 characters.".into());
+    }
+    let dir = dir(id)?;
+    let _writer = lock(&dir)?;
+    let space = load(db, id)?;
+    let how = if pattern { "-E" } else { "-F" };
+    let mut args = vec![
+        "grep",
+        "-n",
+        "-I",
+        "-z",
+        "-m",
+        "50",
+        how,
+        "-e",
+        what,
+        &space.head,
+    ];
+    if !folder.is_empty() {
+        args.extend(["--", folder]);
+    }
+    let (found, out) = Call::new(&args)
+        .space(&dir)
+        .env(COPY)
+        .limit(8 * 1024 * 1024)
+        .status()
+        .map_err(|_| "That search took too long or found too much. Narrow it.")?;
+    if !found {
+        return Ok((vec![], false));
+    }
+    let text = String::from_utf8_lossy(&out);
+    let mut lines = text.split('\n').filter_map(|line| {
+        let mut fields = line.splitn(3, '\0');
+        let path = fields.next()?.split_once(':')?.1;
+        let (at, said) = (fields.next()?, fields.next()?);
+        let said: String = said.chars().take(300).collect();
+        valid_path(path).ok()?;
+        Some(format!("{path}:{at}: {said}"))
+    });
+    let first: Vec<_> = lines.by_ref().take(MOST).collect();
+    Ok((first, lines.next().is_some()))
+}
+
+/// When a copy reached a checkpoint last.
+pub(super) fn reached(db: &Connection, space: &Space) -> Result<i64> {
+    Ok(db.query_row(
+        "SELECT coalesce(max(at),?) FROM marks WHERE space=? AND checkpoint=? AND kind='change'",
+        params![space.created, space.id, space.head],
+        |r| r.get(0),
+    )?)
+}
+
 /// What a copy holds now that it did not hold at one of its checkpoints.
 pub(super) fn since(db: &Connection, id: &str, checkpoint: &str) -> Result<String> {
     let dir = dir(id)?;
@@ -1359,176 +1599,16 @@ pub(super) struct Commit {
     pub at: i64,
 }
 
-/// Add one new branch to the linked repository, with one commit for each
-/// checkpoint and message, on top of the commit this copy started from.
-/// Nothing that exists there is changed. The dates come from the run, so
-/// repeating this names the same commits and finds the branch in place.
-pub(super) fn deliver(
-    db: &Connection,
-    id: &str,
-    commits: &[Commit],
-    branch: &str,
-) -> Result<String> {
-    const LARGE: &str = "The linked repository did not take this change. Export the patch instead.";
-    let dir = dir(id)?;
-    let _writer = lock(&dir)?;
-    let space = load(db, id)?;
-    let root: String = db.query_row(
-        "SELECT root FROM links WHERE project=?",
-        [space.project],
-        |r| r.get(0),
-    )?;
-    let root = PathBuf::from(root);
-    let wanted = format!("refs/heads/{branch}");
-    // The copy borrows the source's objects for these two commands only.
-    let borrow = [
-        ("GIT_DIR", "/git"),
-        ("GIT_WORK_TREE", "/tree"),
-        ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/source/objects"),
-    ];
-    let mut made = space.base.clone();
-    for Commit { head, message, at } in commits {
-        let date = format!("{at} +0000");
-        let dated = [
-            borrow[0],
-            borrow[1],
-            borrow[2],
-            ("GIT_AUTHOR_DATE", date.as_str()),
-            ("GIT_COMMITTER_DATE", date.as_str()),
-        ];
-        let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
-            .space(&dir)
-            .env(COPY)
-            .line()?;
-        made = commit(
-            &Call::new(&["commit-tree", &tree, "-p", &made, "-F", "-"])
-                .source(&root)
-                .space(&dir)
-                .env(&dated)
-                .input(message.as_bytes())
-                .line()
-                .map_err(
-                    |_| "The linked repository no longer holds the commit this run started from.",
-                )?,
-        )?;
-    }
-    let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &wanted])
-        .source(&root)
-        .env(SOURCE)
-        .status()?;
-    if there {
-        return if String::from_utf8_lossy(&at).trim() == made {
-            Ok(made)
-        } else {
-            Err("The linked repository already has a branch with that name. Choose another.".into())
-        };
-    }
-    let pack = Call::new(&[
-        "pack-objects",
-        "--stdout",
-        "--revs",
-        "-q",
-        "--no-reuse-delta",
-    ])
-    .source(&root)
-    .space(&dir)
-    .env(&borrow)
-    .input(format!("{made}\n^{}\n", space.base).as_bytes())
-    .limit(64 * 1024 * 1024)
-    .seconds(120)
-    .run()
-    .map_err(|_| LARGE)?;
-    Call::new(&["unpack-objects", "-q", "--strict"])
-        .source(&root)
-        .adding()
-        .env(SOURCE)
-        .input(&pack)
-        .seconds(120)
-        .run()
-        .map_err(|_| LARGE)?;
-    // An all-zero old value makes Git refuse a branch that appeared since.
-    let none = "0".repeat(made.len());
-    Call::new(&["update-ref", "--no-deref", &wanted, &made, &none])
-        .source(&root)
-        .adding()
-        .env(SOURCE)
-        .run()
-        .map_err(|_| "Git refused that branch. Choose another name.")?;
-    let now = Call::new(&["rev-parse", "--verify", &format!("{wanted}^{{commit}}")])
-        .source(&root)
-        .env(SOURCE)
-        .line()?;
-    if now != made {
-        return Err("The new branch could not be confirmed. Look at it before you use it.".into());
-    }
-    Ok(made)
-}
-
-/// Whether the linked checkout's current commit holds this one.
-pub(super) fn holding(db: &Connection, project: i64, commit: &str) -> bool {
-    let root = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-        r.get::<_, String>(0)
-    });
-    root.is_ok_and(|root| {
-        let asked = Call::new(&["merge-base", "--is-ancestor", commit, "HEAD"])
-            .source(Path::new(&root))
-            .env(SOURCE)
-            .status();
-        asked.is_ok_and(|(held, _)| held)
-    })
-}
-
-/// Remove a delivered branch while it still points at `commit`. False when it
-/// is already gone.
-pub(super) fn undeliver(db: &Connection, id: &str, branch: &str, commit: &str) -> Result<bool> {
-    let space = load(db, id)?;
-    let root: String = db.query_row(
-        "SELECT root FROM links WHERE project=?",
-        [space.project],
-        |r| r.get(0),
-    )?;
-    let root = PathBuf::from(root);
-    let name = format!("refs/heads/{branch}");
-    let read = || -> Result<Option<String>> {
-        let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &name])
-            .source(&root)
-            .env(SOURCE)
-            .status()?;
-        Ok(there.then(|| String::from_utf8_lossy(&at).trim().to_owned()))
-    };
-    match read()? {
-        // An unreadable repository must not look like a missing branch.
-        None => {
-            Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
-                .source(&root)
-                .env(SOURCE)
-                .run()
-                .map_err(|_| "The linked repository could not be read.")?;
-            return Ok(false);
-        }
-        Some(at) if at != commit => {
-            return Err("That branch has moved since Formation made it, so it was left alone. Remove it yourself if you no longer want it.".into());
-        }
-        Some(_) => {}
-    }
-    if in_use(&root.join(".git"), &name)? {
-        return Err(
-            "A worktree is on that branch. Switch it to another branch first. Nothing was removed."
-                .into(),
-        );
-    }
-    // Git compares the old commit as it removes the branch, so one that moves
-    // in between is refused and never lost.
-    Call::new(&["update-ref", "--no-deref", "-d", &name, commit])
-        .source(&root)
-        .adding()
-        .env(SOURCE)
-        .run()
-        .map_err(|_| "Git did not remove that branch. It may have moved or been packed. Nothing was removed. You can use git branch -D.")?;
-    if read()?.is_some() {
-        return Err("The branch is still there. Look at it before you use it.".into());
-    }
-    Ok(true)
+/// The first linked checkout of a project.
+pub(super) fn root(db: &Connection, project: i64) -> Result<PathBuf> {
+    let root: Option<String> = db
+        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(root
+        .ok_or("Link a repository to this project first.")?
+        .into())
 }
 
 /// Whether the checkout or one of its worktrees is on a branch, or is in the
@@ -1634,14 +1714,13 @@ pub(super) fn inventory(db: &Connection, id: &str) -> Result<(Vec<String>, usize
     let mut total = 0;
     for item in out.split(|c| *c == 0).filter(|i| !i.is_empty()) {
         total += 1;
-        if names.len() < MAX_INVENTORY
-            && let Ok(name) = std::str::from_utf8(item)
+        if let Ok(name) = std::str::from_utf8(item)
             && valid_path(name).is_ok()
         {
             names.push(name.to_owned());
         }
     }
-    Ok((names, total))
+    Ok((repos::share(&space.members, names, MAX_INVENTORY), total))
 }
 
 /// Open tasks and skipped tests the project's own files mark, as
@@ -1680,6 +1759,9 @@ pub(super) fn signs(db: &Connection, id: &str) -> Result<Vec<String>> {
         .collect())
 }
 
+pub(super) const ABSENT: &str = "That file is not in the copy or is larger than 1 MiB.";
+pub(super) const NOT_TEXT: &str = "That file is not UTF-8 text.";
+
 pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {
     valid_path(&path)?;
     let dir = dir(id)?;
@@ -1690,9 +1772,9 @@ pub(super) fn read(db: &Connection, id: &str, path: String) -> Result<View> {
         .env(COPY)
         .limit(MAX_FILE_BYTES)
         .run()
-        .map_err(|_| "That file is not in the copy or is larger than 1 MiB.")?;
+        .map_err(|_| ABSENT)?;
     let sha256 = snapshot::hash(&bytes);
-    let text = String::from_utf8(bytes).map_err(|_| "That file is not UTF-8 text.")?;
+    let text = String::from_utf8(bytes).map_err(|_| NOT_TEXT)?;
     Ok(View::Source {
         space: space.id,
         checkpoint: space.head,
@@ -1710,6 +1792,7 @@ pub(super) fn close(db: &mut Connection, id: &str, confirmed: bool) -> Result<()
     load(db, id)?;
     {
         let _writer = lock(&dir)?;
+        repos::whole(db, id)?;
         super::remote::outdated(db, id)?;
         db.execute("DELETE FROM spaces WHERE id=?", [id])?;
     }

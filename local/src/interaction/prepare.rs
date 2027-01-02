@@ -7,13 +7,13 @@ use super::{
     *,
 };
 use crate::{
-    bench::{Ask, CLASHES, Outcome, RunState},
+    bench::{Ask, CLASHES, Outcome, RunState, sum_use, tokens},
     protocol::{Command, develop::Goal as GoalRecord},
-    workbench::{AS_IT_WAS, Glance},
+    workbench::{AS_IT_WAS, Glance, aloud},
 };
 use rusqlite::{Connection, OptionalExtension};
 
-fn part(label: &str, text: &str) -> Part {
+pub(super) fn part(label: &str, text: &str) -> Part {
     Part {
         label: label.to_owned(),
         text: text.to_owned(),
@@ -416,7 +416,15 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         RunState::Waiting if run.active && run.policy.shift.is_some() => {
             "Working on an improvement"
         }
+        RunState::Waiting if matches!(run.ask.as_deref(), Some(Ask::Race { .. })) => {
+            if run.active || !run.asking.is_empty() {
+                "Several models at work"
+            } else {
+                "Waiting for its models"
+            }
+        }
         RunState::Waiting if run.active => "Working on a part",
+        RunState::Waiting if run.resumes.is_some() => "Waiting for its subscription",
         RunState::Waiting => "Waiting for a reply",
         RunState::Stopped => "Stopped",
         RunState::Verified => "Verified",
@@ -445,6 +453,20 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
                 "Improvements",
                 &format!("{done} done, {left} left out"),
             ));
+        }
+        if let Kind::Keep(n) = kind {
+            let now = run.racers.iter().find(|r| r.kept);
+            let new = &run.racers[usize::from(n) - 1];
+            fields.push(part("Keeps", &entered(new)));
+            if let Some(old) = now {
+                fields.push(part("Instead of", &entered(old)));
+            }
+        } else {
+            for (i, racer) in run.racers.iter().enumerate() {
+                let name = format!("Model {}", i + 1);
+                let text = format!("{} {}", aloud(&racer.by), racer.doing);
+                fields.push(part(&name, &cut(&text, 240)));
+            }
         }
         if let Kind::Leave(n) = kind {
             let at = usize::from(n) - 1;
@@ -499,6 +521,7 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         if worse > 0 {
             fields.push(part("Outside the criteria", &worsened(worse)));
         }
+        fields.extend(looked(&run.sights));
         if !run.altered.is_empty() {
             fields.push(part("Earlier tests", &rewritten(run.altered.len())));
         }
@@ -515,6 +538,14 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             let safe = plain(branch, 420, true).is_ok();
             let text = if safe { branch } else { "Named after the goal" };
             fields.push(part(name, text));
+        }
+        // A repository is named by its folder, so the same rule holds.
+        if run.lands.len() > 1 {
+            let names = run.lands.join(", ");
+            let all = format!("{}: {names}", run.lands.len());
+            let few = format!("{} of this project's repositories", run.lands.len());
+            let safe = plain(&names, 420, true).is_ok();
+            fields.push(part("Repositories", if safe { &all } else { &few }));
         }
         fields.push(part("Updated (UTC)", changed));
     }
@@ -544,9 +575,17 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             "Leave this improvement out?",
             "Puts the others together again in the private copy and runs every check on them. It asks no model. If they do not pass, everything stays as it is. If they do, this cannot be taken back.",
         ),
+        Kind::Keep(_) => (
+            "Keep this model's change instead?",
+            "Both changes passed the same checks. This makes the other one the result, in the private copy. It asks no model, and you can change your mind until the result is on a branch.",
+        ),
         Kind::Refresh => (
             "Bring this change up to date?",
             "Makes the same change on the commit your project is at now, in a new private copy, and runs your granted checks there. It asks no model. If the change comes out different it may wait for a review. This result stays as it is.",
+        ),
+        Kind::Deliver if run.lands.len() > 1 => (
+            "Put this change on a new branch in each repository?",
+            "Adds the same branch to every linked repository this change touches, in all of them or in none. Your files, current branches and other branches stay as they are. Nothing is pushed.",
         ),
         Kind::Deliver if run.parts.iter().filter(|p| p.done).count() > 1 => (
             "Put this change on a new branch?",
@@ -586,6 +625,41 @@ fn worsened(count: usize) -> String {
     )
 }
 
+/// How the pages look now, for someone who sees no picture. Each page is told
+/// once, at the first size where it differs. The words were made from the
+/// pictures, and what they quote from a page is held to the rule of `cut`.
+fn looked(sights: &[crate::bench::Sight]) -> Vec<Part> {
+    use crate::bench::Seeing;
+    if sights.is_empty() {
+        return vec![];
+    }
+    let changed: Vec<_> = sights
+        .iter()
+        .filter(|s| s.state != Seeing::Same || !s.fault.is_empty())
+        .collect();
+    let mut told: Vec<&crate::bench::Sight> = vec![];
+    for s in &changed {
+        if !told.iter().any(|t| t.check == s.check && t.page == s.page) {
+            told.push(s);
+        }
+    }
+    let mut out = vec![part(
+        "Pages",
+        &match changed.len() {
+            0 => format!("Look the same as before in all pictures, {}.", sights.len()),
+            n => format!("Look different in {n} of {} pictures.", sights.len()),
+        },
+    )];
+    for s in told.iter().take(3) {
+        let text = if s.fault.is_empty() { &s.say } else { &s.fault };
+        out.push(part("Page", &cut(text, 400)));
+    }
+    if told.len() > 3 {
+        out.push(part("Page", &format!("{} more changed.", told.len() - 3)));
+    }
+    out
+}
+
 /// By number only, for the same reason.
 fn rewritten(count: usize) -> String {
     format!(
@@ -609,7 +683,7 @@ fn searching(count: usize) -> String {
 }
 
 /// Text of up to `most` characters, or that it is withheld.
-fn cut(text: &str, most: usize) -> String {
+pub(super) fn cut(text: &str, most: usize) -> String {
     let text = text.trim();
     let mut shown: String = text.chars().take(most).collect();
     if shown.len() < text.len() {
@@ -647,6 +721,40 @@ pub(super) fn choose(card: &mut Card, run: &crate::bench::RunView, result: u8) {
     }
 }
 
+/// A model's finished change in a race, as it is read out.
+fn entered(racer: &crate::bench::Racer) -> String {
+    let did = if racer.summary.is_empty() {
+        "It gave no description."
+    } else {
+        &racer.summary
+    };
+    cut(
+        &format!(
+            "{}, {} changed {}. {did}",
+            aloud(&racer.by),
+            racer.lines,
+            if racer.lines == 1 { "line" } else { "lines" }
+        ),
+        320,
+    )
+}
+
+/// Let each other change that stands be kept from its own line.
+pub(super) fn exchange(card: &mut Card, run: &crate::bench::RunView, result: u8) {
+    for (i, racer) in run.racers.iter().enumerate() {
+        let name = format!("Model {}", i + 1);
+        if racer.stands()
+            && !racer.kept
+            && let Some(field) = card.fields.iter_mut().find(|f| f.label == name)
+        {
+            field.pick = Some(Intent::KeepChange {
+                model: i as u8 + 1,
+                result: Some(result),
+            });
+        }
+    }
+}
+
 /// What a finished change does, how much it touches and who accepted it.
 fn read(fields: &mut Vec<Part>, glance: &Glance) {
     let run = &glance.run;
@@ -672,6 +780,15 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
             fields.push(part(&format!("{name} {}", i + 1), &told(piece)));
         }
     }
+    // Each change that stands, and why this one was kept.
+    for (i, racer) in run.racers.iter().enumerate() {
+        if racer.stands() {
+            fields.push(part(&format!("Model {}", i + 1), &entered(racer)));
+        }
+        if racer.kept {
+            fields.push(part("Why this one", &cut(&racer.why, 240)));
+        }
+    }
     let files = glance.told.files;
     fields.push(part(
         "Size",
@@ -690,6 +807,7 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
     if worse > 0 {
         fields.push(part("Outside the criteria", &worsened(worse)));
     }
+    fields.extend(looked(&run.sights));
     if !run.altered.is_empty() {
         fields.push(part("Earlier tests", &rewritten(run.altered.len())));
     }
@@ -744,7 +862,15 @@ pub(super) fn results(
     shown: &[Option<Glance>],
     numbered: usize,
     all: usize,
+    words: Option<&str>,
 ) -> Card {
+    if shown.is_empty() && words.is_some() {
+        return Card {
+            title: "Nothing found".into(),
+            fields: vec![],
+            note: "No run of this project holds all of these words.".into(),
+        };
+    }
     if shown.is_empty() {
         return Card {
             title: "Nothing is waiting for you".into(),
@@ -768,22 +894,26 @@ pub(super) fn results(
             }
             Some(g) => cut(&g.run.goal, 240),
         };
-        let kept = glance.as_ref().is_some_and(|g| g.run.delivered.is_some());
+        // A search also finds runs that have no finished change.
+        let stands = glance.as_ref().map_or("", |g| match g.run.state {
+            _ if g.run.delivered.is_some() => " · On a branch",
+            RunState::Verified => "",
+            RunState::Unverified => " · Not verified",
+            RunState::Stopped => " · Stopped",
+            RunState::Working | RunState::Waiting => " · Not finished",
+        });
         fields.push(Part {
             pick: glance.as_ref().map(|_| Intent::ReadResult { number }),
-            ..part(
-                &format!(
-                    "Result {number}{}",
-                    if kept { " · On a branch" } else { "" }
-                ),
-                &text,
-            )
+            ..part(&format!("Result {number}{stands}"), &text)
         });
     }
     let more = first + shown.len() < numbered;
     pages(
         &mut fields,
-        (page > 1).then(|| Intent::Results { page: page - 1 }),
+        (page > 1).then(|| match words {
+            Some(words) if page == 2 => Intent::Find { text: words.into() },
+            _ => Intent::Results { page: page - 1 },
+        }),
         more.then(|| Intent::Results { page: page + 1 }),
     );
     let hidden = all.saturating_sub(numbered);
@@ -792,7 +922,10 @@ pub(super) fn results(
         note.push_str(&format!(" {hidden} older on your computer."));
     }
     Card {
-        title: format!("Finished changes · Page {page}"),
+        title: match words {
+            Some(_) => format!("Runs found · Page {page}"),
+            None => format!("Finished changes · Page {page}"),
+        },
         fields,
         note,
     }
@@ -879,6 +1012,7 @@ pub(super) fn work(
     goal: &str,
     earlier: Option<&crate::bench::RunView>,
     known: Option<(&crate::bench::Allowed, bool)>,
+    begins: Option<&str>,
 ) -> Card {
     let Some((a, paused)) = known else {
         return Card {
@@ -897,7 +1031,7 @@ pub(super) fn work(
             note: "Try again later, or allow more in Development runs on your computer.".into(),
         };
     }
-    let (title, begins, policy) = match earlier {
+    let (title, first, policy) = match earlier {
         Some(run) => (
             "Ask for these changes?",
             vec![
@@ -912,7 +1046,10 @@ pub(super) fn work(
             a.policy.clone(),
         ),
     };
-    let mut fields = begins;
+    let mut fields = first;
+    if let Some(begins) = begins {
+        fields.push(part("Starts", &format!("At {begins}")));
+    }
     fields.extend([
         part("Answers", &policy.asks(&a.advisor)),
         part("Reviews", &policy.asks(&a.reviewer)),
@@ -936,13 +1073,97 @@ pub(super) fn work(
         title: title.into(),
         fields,
         note: format!(
-            "Sends this goal and this project's text to the models named. It works in a private copy. Nothing goes on a branch until you ask.{}",
+            "Sends this goal and this project's text to the models named. It works in a private copy. Nothing goes on a branch until you ask.{}{}",
+            if begins.is_some() {
+                " It starts by itself if this computer is on then, or soon after."
+            } else {
+                ""
+            },
             if paused { STOPPED } else { "" }
         ),
     }
 }
 
+/// What the last week asked for. Only the models with the most requests are
+/// named, because the whole list could not be listened to.
+pub(super) fn used(say: &str, rows: &[crate::bench::Use]) -> Card {
+    const NAMED: usize = 4;
+    let count = |u: &crate::bench::Use| {
+        let requests = if u.requests == 1 {
+            "request"
+        } else {
+            "requests"
+        };
+        format!(
+            "{} {requests}, {} tokens in, {} out",
+            u.requests,
+            tokens(u.input_tokens),
+            tokens(u.output_tokens)
+        )
+    };
+    let by = sum_use(rows, |u| u.by.clone());
+    let mut fields: Vec<_> = (by.iter().take(NAMED))
+        .map(|(by, u)| part(&cut(&aloud(by), 120), &count(u)))
+        .collect();
+    if by.len() > NAMED {
+        fields.push(part("More models", &(by.len() - NAMED).to_string()));
+    }
+    Card {
+        title: "Use in the last 7 days".into(),
+        fields,
+        note: format!(
+            "{} Counted by Formation in this project only.",
+            cut(say, 420)
+        ),
+    }
+}
+
 /// The queue, in counts.
+/// Counts of the project's rules. Reading and approving one takes a screen or
+/// the command, because its exact words are what counts.
+pub(super) fn rules(seen: Option<&crate::bench::Standards>) -> Card {
+    use crate::bench::RulesState;
+    let Some(r) = seen else {
+        return Card {
+            title: "No rules are settled".into(),
+            fields: vec![],
+            note: "Link this project to a repository first.".into(),
+        };
+    };
+    let of = |state| r.files.iter().filter(|f| f.state == state).count();
+    let (closed, must) = r.news();
+    let held = r.files.iter().filter(|f| !f.approved.is_empty()).count();
+    let mut fields = vec![part("Followed files", &held.to_string())];
+    for (name, n) in [
+        ("Changed since approved", of(RulesState::Changed)),
+        ("No longer there", of(RulesState::Gone)),
+        ("Waiting for you", of(RulesState::Waiting)),
+        ("Closed paths", r.closed.len()),
+        ("Required checks", r.must.len()),
+        ("Proposed by the project", closed.len() + must.len()),
+    ] {
+        if n > 0 {
+            fields.push(part(name, &n.to_string()));
+        }
+    }
+    let waits = r.waiting().next().is_some();
+    Card {
+        title: if waits {
+            "Some rules wait for you"
+        } else {
+            "The rules are settled"
+        }
+        .into(),
+        fields,
+        note: if waits {
+            "Nothing that waits is followed. Read and approve it in the window or with the command formation rules."
+        } else {
+            "Every run here follows the words you approved."
+        }
+        .into(),
+    }
+}
+
 pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) -> Card {
     let finished = seen.map_or(0, |q| q.own_finished);
     let finished = (finished > 0 && !stop).then(|| {
@@ -975,11 +1196,17 @@ pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) ->
         part("This project", &count(q.own_queued, q.own_running)),
         part("All projects", &count(q.queued, q.running)),
     ];
+    if let Some(next) = &q.own_next {
+        fields.push(part("Next start here", next));
+    }
     if q.own_repeats > 0 {
         fields.push(part("Repeats here", &q.own_repeats.to_string()));
     }
     if q.wants > 0 && !stop {
         fields.push(part("Health", &format!("{} to look at", q.wants)));
+    }
+    if let Some(newer) = q.newer.as_ref().filter(|_| !stop) {
+        fields.push(part("New version", &format!("{newer} is out")));
     }
     fields.extend(finished);
     let (title, note) = if stop {
@@ -1026,9 +1253,47 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_told_once_and_in_words_these_controls_allow() {
+        let sight = |page: &str, width, state, say: &str| crate::bench::Sight {
+            check: "pages".into(),
+            page: page.into(),
+            width,
+            height: 800,
+            state,
+            part: 40,
+            area: [0; 4],
+            before: String::new(),
+            after: String::new(),
+            say: say.into(),
+            fault: String::new(),
+        };
+        use crate::bench::Seeing::{Changed, Same};
+        assert!(looked(&[]).is_empty());
+        let same = looked(&[sight("home", 800, Same, "Home looks the same.")]);
+        assert_eq!(same.len(), 1);
+        assert_eq!(same[0].text, "Look the same as before in all pictures, 1.");
+        let got: Vec<String> = looked(&[
+            sight("home", 800, Same, "Home looks the same."),
+            sight("dark", 800, Changed, "Dark changed."),
+            sight("dark", 390, Changed, "Dark changed here too."),
+            sight("odd", 390, Changed, "Odd \u{202e} changed."),
+        ])
+        .into_iter()
+        .map(|p| p.text)
+        .collect();
+        assert_eq!(
+            got[..2],
+            ["Look different in 3 of 4 pictures.", "Dark changed."]
+        );
+        assert_eq!(got.len(), 3);
+        assert!(got[2].starts_with("Not shown."));
+    }
+
+    #[test]
     fn a_run_card_never_carries_source_paths_patches_or_output() {
         let mut stopped = runs::fixture(RunState::Stopped, Stage::Test);
         let criteria = Criteria {
+            looks: vec![],
             schema: CRITERIA_SCHEMA.into(),
             statement: "SECRET statement".into(),
             expect: vec![],
@@ -1041,6 +1306,7 @@ mod tests {
         };
         stopped.criteria = Some(Box::new(criteria.clone()));
         stopped.ask = Some(Box::new(Ask::Review {
+            sights: vec![],
             goal: stopped.goal.clone(),
             criteria: Box::new(criteria),
             patch: "diff --git a/src/secret.rs b/src/secret.rs\n+SECRET line\n".into(),
@@ -1130,8 +1396,10 @@ mod tests {
     fn a_finished_change_is_told_without_its_source() {
         let mut done = runs::fixture(RunState::Verified, Stage::Prepare);
         done.ask = Some(Box::new(Ask::Review {
+            sights: vec![],
             goal: done.goal.clone(),
             criteria: Box::new(Criteria {
+                looks: vec![],
                 schema: CRITERIA_SCHEMA.into(),
                 statement: "SECRET".into(),
                 expect: vec![],
@@ -1197,18 +1465,55 @@ mod tests {
             "Counts the last row."
         );
         assert_eq!(text(&card, "Improvement 3").unwrap(), "Close the file.");
+        let racer = |by: &str, kept| crate::bench::Racer {
+            by: by.into(),
+            run: "b".repeat(32),
+            state: Some(RunState::Verified),
+            doing: "passed its check on attempt 1".into(),
+            attempt: 1,
+            consults: 2,
+            summary: "Adds the function.".into(),
+            accepted: String::new(),
+            files: 1,
+            lines: 3,
+            worse: 0,
+            altered: 0,
+            kept,
+            why: if kept { "You chose it." } else { "" }.into(),
+        };
+        let mut race = runs::fixture(RunState::Verified, Stage::Prepare);
+        race.racers = vec![racer("Codex", true), racer("Claude Code", false)];
+        let read = run(Kind::Read, Some(&glance(race.clone())));
+        assert_eq!(text(&read, "Why this one").unwrap(), "You chose it.");
+        assert!(
+            text(&read, "Model 2")
+                .unwrap()
+                .starts_with("Claude Code, 3 changed lines.")
+        );
+        let mut offered = read;
+        exchange(&mut offered, &race, 1);
+        let picks = offered.fields.iter().filter_map(|f| f.pick.as_ref());
+        let picks: Vec<_> = picks.collect();
+        let other = Intent::KeepChange {
+            model: 2,
+            result: Some(1),
+        };
+        assert!(picks.len() == 1 && *picks[0] == other);
+        let keep = run(Kind::Keep(2), Some(&glance(race)));
+        assert!(text(&keep, "Keeps").unwrap().starts_with("Claude Code"));
+        assert!(text(&keep, "Instead of").unwrap().starts_with("Codex"));
         // The number is the one its owner can leave it out by.
         assert!(text(&card, "Improvement 2").is_none());
-        let card = results(1, 0, &[Some(night)], 1, 1);
+        let card = results(1, 0, &[Some(night)], 1, 1, None);
         let found = text(&card, "Result 1").unwrap();
         assert_eq!(found, "2 improvements Formation found");
         // A list names what each one was for, and says what it leaves out.
-        let card = results(1, 0, &[Some(seen), None], 4, 6);
+        let card = results(1, 0, &[Some(seen), None], 4, 6, None);
         assert_eq!(text(&card, "Result 1").unwrap(), "Add a triple function.");
         assert_eq!(text(&card, "Result 2").unwrap(), "Discarded");
         assert_eq!(text(&card, "Browse").unwrap(), "Next page");
         assert!(card.note.ends_with("2 older on your computer."));
-        assert!(results(1, 0, &[], 0, 0).fields.is_empty());
+        assert!(results(1, 0, &[], 0, 0, None).fields.is_empty());
     }
 
     #[test]

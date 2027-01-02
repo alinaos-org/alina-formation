@@ -24,14 +24,7 @@ const RULES: usize = 8 * 1024;
 /// Reading this much is harder than the request itself.
 const LARGE: usize = 150 * 1024;
 
-pub(super) const CLIENTS: [Client; 6] = [
-    Client::Claude,
-    Client::Codex,
-    Client::Gemini,
-    Client::AnthropicApi,
-    Client::OpenaiApi,
-    Client::Ollama,
-];
+pub(super) const CLIENTS: [Client; 12] = Client::ROUTES;
 
 /// How much a model is trusted with before this project has results of its
 /// own. A starting assumption from its maker's own line-up, not a measurement.
@@ -49,19 +42,35 @@ fn level(client: Client, model: &str) -> Option<Level> {
     if client == Client::Ollama {
         return Some(Level::Small);
     }
+    // Its models have names of their own, and the list is short.
+    if client == Client::Abliteration {
+        return Some(if model.starts_with("arlen-") {
+            Level::Large
+        } else {
+            Level::Middle
+        });
+    }
+    let model = &plain_model(model);
     let family = |names: &[&str]| names.iter().any(|n| model.contains(n));
-    if !["claude-", "gpt-", "gemini-"]
+    if !["claude-", "gpt-", "gemini-", "grok-"]
         .iter()
         .any(|maker| model.starts_with(maker))
     {
         None
-    } else if family(&["-haiku", "-luna", "-hydrogen-low"]) {
+    } else if family(&["-haiku", "-luna", "-hydrogen-low", "-flash"]) {
         Some(Level::Small)
-    } else if family(&["-sonnet", "-terra", "-hydrogen-medium"]) {
+    } else if family(&["-sonnet", "-terra", "-hydrogen-medium"]) || model.ends_with("-hydrogen") {
         Some(Level::Middle)
-    } else if family(&["-opus", "-sol", "-hydrogen-high", "-hydrogen-xhigh"]) {
+    } else if family(&[
+        "-opus",
+        "-sol",
+        "-hydrogen-high",
+        "-hydrogen-xhigh",
+        "-neon",
+        "grok-4-",
+    ]) {
         Some(Level::Large)
-    } else if family(&["-fable"]) {
+    } else if family(&["-fable", "-astra", "-carbon", "grok-5"]) {
         Some(Level::Largest)
     } else {
         None
@@ -80,12 +89,20 @@ struct Need<'a> {
     reviewer: Option<Advisor>,
     /// Someone must be left to review what is written.
     reviewed: bool,
+    /// What the owner thinks best at this request.
+    prefer: Vec<&'a Preferred>,
 }
 
 impl Need<'_> {
+    /// Whether the owner asked for this model here. After a try that did not
+    /// work it has to fit like any other.
+    fn prefers(&self, model: &str) -> bool {
+        self.prefer.iter().any(|p| p.matches(model))
+    }
+
     fn level(&self) -> Level {
         let base = match self.request {
-            "evidence" | "review" if self.bytes <= LARGE => Level::Small,
+            "evidence" | "review" | "question" if self.bytes <= LARGE => Level::Small,
             _ => Level::Middle,
         };
         match (base, self.harder) {
@@ -108,6 +125,7 @@ fn named(request: &str) -> &str {
         "review" => "a review",
         "split" => "splitting the goal",
         "survey" => "finding work",
+        "question" => "a question",
         _ => "a request",
     }
 }
@@ -155,6 +173,37 @@ impl Candidate {
     }
 }
 
+/// How long a line that may be read aloud can be.
+pub(super) const SPOKEN: usize = 299;
+
+/// Why routes cannot be asked, each reason once with everyone it holds for.
+/// Reasons that do not fit in `room` are only counted.
+fn not_ready(offers: &[Offer], room: usize) -> String {
+    let mut why: Vec<(&str, Vec<&str>)> = vec![];
+    for o in offers.iter().filter(|o| !o.ready) {
+        match why.iter_mut().find(|(note, _)| *note == o.note) {
+            Some((_, who)) => who.push(o.client.name()),
+            None => why.push((&o.note, vec![o.client.name()])),
+        }
+    }
+    let total: usize = why.iter().map(|(_, who)| who.len()).sum();
+    let rest = |n: usize| match n {
+        0 => String::new(),
+        1 => " One more is not ready.".into(),
+        n => format!(" {n} more are not ready."),
+    };
+    let (mut say, mut told) = (String::new(), 0);
+    for (note, who) in why {
+        let line = format!(" {}: {note}", who.join(", "));
+        let left = rest(total - told - who.len());
+        if say.len() + line.len() + left.len() <= room {
+            say.push_str(&line);
+            told += who.len();
+        }
+    }
+    say + &rest(total - told)
+}
+
 /// The best of these for a request, and why. `lead` is whoever this project's
 /// results put clearly ahead for changes.
 fn best(
@@ -190,13 +239,14 @@ fn best(
         }
     }
     let wants = need.level();
-    let fits = |c: &Candidate| c.earned(need.request) >= wants;
+    let liked = |c: &Candidate| need.prefers(&c.advisor.model);
+    let fits = |c: &Candidate| c.earned(need.request) >= wants || liked(c) && !need.harder;
     let tight = |c: &Candidate| c.used.is_some_and(|u| u >= TIGHT);
     let near = |c: &Candidate| {
         need.authors
             .iter()
             .filter_map(|by| Advisor::parse(by))
-            .any(|a| a.client.maker() == c.advisor.client.maker())
+            .any(|a| !a.maker().is_empty() && a.maker() == c.advisor.maker())
     };
     let led = lead.filter(|_| need.request == "change" && !need.harder);
     let picked = match led.and_then(|(who, _)| all.iter().find(|c| c.advisor == *who)) {
@@ -205,8 +255,9 @@ fn best(
             .iter()
             .min_by_key(|c| {
                 // What fits first, then the strongest of the rest. Among those
-                // that fit: an allowance with room, no bill, another company
-                // than the author's, the lightest, then the most room.
+                // that fit: an allowance with room, no bill, what the owner
+                // prefers, another company than the author's, the lightest,
+                // then the most room.
                 let short = if fits(c) {
                     Reverse(None)
                 } else {
@@ -217,6 +268,7 @@ fn best(
                     short,
                     tight(c),
                     c.most.is_some(),
+                    !liked(c),
                     near(c),
                     c.weight(),
                     c.used.unwrap_or(0),
@@ -232,6 +284,8 @@ fn best(
             "Chosen as the strongest there is. Nothing available is rated for {}.",
             need.name()
         )
+    } else if liked(picked) {
+        format!("Chosen because you prefer it for {}.", need.name())
     } else {
         match all.iter().filter(|c| fits(c)).count() {
             1 => format!(
@@ -288,7 +342,7 @@ fn origin(client: Client) -> Option<Origin> {
         Client::Codex => Some(Origin::Codex),
         Client::Claude => Some(Origin::ClaudeCode),
         Client::Gemini => Some(Origin::Gemini),
-        Client::AnthropicApi | Client::OpenaiApi | Client::Ollama | Client::Auto => None,
+        _ => None,
     }
 }
 
@@ -309,13 +363,22 @@ fn open(client: Client, accounts: &[Account]) -> std::result::Result<Option<u32>
     if client == Client::Ollama {
         return own::models().map(|_| None).map_err(|e| e.to_string());
     }
-    let Some(origin) = origin(client) else {
-        return off("It is not a route.");
-    };
     if !Store::private_root().is_ok_and(|root| ready::connected(&root, client)) {
         return off("It is not signed in for Formation.");
     }
-    native::left(origin).map_err(|e| e.to_string())
+    match origin(client) {
+        Some(origin) => native::left(origin).map_err(|e| e.to_string()),
+        // Grok Build reports its plan itself before every question.
+        None if client == Client::Grok => match native::grok_rests() {
+            Ok(Some(at)) => Err(format!(
+                "Its plan has no room now. It can be asked again after {}.",
+                native::clock(at)
+            )),
+            Ok(None) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        },
+        None => off("It is not a route."),
+    }
 }
 
 type Saved = (Vec<String>, String, Option<i64>, i64, Option<u8>, i64);
@@ -350,6 +413,7 @@ fn saved(db: &Connection, client: Client) -> Result<Saved> {
 fn read(db: &Connection, client: Client, accounts: &[Account]) -> Result<()> {
     let found = match (origin(client), client.metered()) {
         _ if client == Client::Ollama => own::models(),
+        _ if client == Client::Grok => live::grok::models(),
         (Some(origin), _) => live::models(origin),
         (_, Some(provider)) => accounts
             .iter()
@@ -370,7 +434,8 @@ fn read(db: &Connection, client: Client, accounts: &[Account]) -> Result<()> {
                 };
                 !m.is_empty() && consult::check(&named).is_ok()
             })
-            .take(64)
+            // A router lists the models of every maker.
+            .take(512)
             .collect();
         if kept.is_empty() {
             return Err("It listed no model Formation can ask for.".into());
@@ -504,6 +569,10 @@ impl Chooser {
     }
 
     fn candidates(&self, project: i64, need: &Need, offers: &[Offer]) -> Vec<Candidate> {
+        // One the owner prefers needs no family this version knows.
+        let known = |client, model: &str| {
+            level(client, model).or_else(|| need.prefers(model).then_some(Level::Middle))
+        };
         let mut all = vec![];
         for o in offers.iter().filter(|o| o.ready) {
             for model in &o.models {
@@ -511,23 +580,29 @@ impl Chooser {
                     client: o.client,
                     model: model.clone(),
                 };
-                let Some(level) = level(o.client, model).filter(|_| !self.out(&advisor)) else {
+                let Some(level) = known(o.client, model).filter(|_| !self.out(&advisor)) else {
                     continue;
                 };
+                let mut likely = meter::likely(model, need.bytes);
                 let most = match o.client.metered() {
                     None => None,
                     // One that does not fit under a ceiling is no candidate.
-                    Some(provider) => match meter::price(provider, model)
-                        .and_then(|price| meter::fits(project, price, need.bytes))
-                    {
-                        Ok(most) => Some(most),
-                        Err(_) => continue,
-                    },
+                    Some(provider) => {
+                        let fits = meter::price(provider, model).and_then(|price| {
+                            let most = meter::fits(project, &price, need.bytes)?;
+                            Ok((price.likely(need.bytes), most))
+                        });
+                        let Ok((listed, most)) = fits else {
+                            continue;
+                        };
+                        likely = listed.or(likely);
+                        Some(most)
+                    }
                 };
                 let label = advisor.label();
                 all.push(Candidate {
                     level,
-                    likely: meter::likely(model, need.bytes),
+                    likely,
                     most,
                     used: o.used,
                     score: self.scores.iter().find(|s| s.by == label).cloned(),
@@ -562,14 +637,21 @@ impl Chooser {
             .map(|(c, why)| (c.advisor, why))
             .map_err(|why| {
                 let mut say = format!("Nobody can be chosen for {}. {why}", need.name());
-                for o in offers.iter().filter(|o| !o.ready) {
-                    say.push_str(&format!(" {}: {}", o.client.name(), o.note));
-                }
+                let mut end = String::new();
                 if !offers.iter().any(|o| o.client.metered().is_some()) {
-                    say.push_str(" No API account was used in its place.");
+                    end.push_str(" No API account was used in its place.");
                 }
-                say.push_str(" Name someone, or reply yourself.");
-                say
+                end.push_str(" Name someone");
+                end.push_str(if need.request == "question" {
+                    "."
+                } else {
+                    ", or reply yourself."
+                });
+                say.push_str(&not_ready(
+                    offers,
+                    SPOKEN.saturating_sub(say.len() + end.len()),
+                ));
+                say + &end
             })
     }
 
@@ -589,7 +671,7 @@ impl Chooser {
             .memo
             .exchanges
             .iter()
-            .any(|e| e.step == view.step && e.sent && !e.used && !e.stopped);
+            .any(|e| e.step == view.step && e.reached() && !e.used && !e.stopped);
         let need = Need {
             request: ask.code(),
             bytes: serde_json::to_string(ask)?.len() + RULES,
@@ -604,6 +686,7 @@ impl Chooser {
             },
             reviewer: named_reviewer(policy, reviewer),
             reviewed: policy.review != ReviewRule::Off,
+            prefer: preferred(policy, ask.code()),
         };
         let accounts = accounts();
         let offers = CLIENTS
@@ -613,6 +696,70 @@ impl Chooser {
             .collect::<Result<Vec<_>>>()?;
         Ok(self.choose(run.project, policy, &need, &offers))
     }
+}
+
+impl Chooser {
+    /// Whom to ask about a result: someone who did not write it, or else a
+    /// writer, which the answer then says.
+    pub(super) fn answerer(
+        &self,
+        db: &Connection,
+        run: &cycle::Run,
+        policy: &Policy,
+        ask: &Ask,
+    ) -> Result<Picked> {
+        let mut need = Need {
+            request: ask.code(),
+            bytes: serde_json::to_string(ask)?.len() + RULES,
+            harder: false,
+            authors: parts::wrote(run).map(str::to_owned).collect(),
+            reviewer: None,
+            reviewed: false,
+            prefer: vec![],
+        };
+        let accounts = accounts();
+        let offers = CLIENTS
+            .into_iter()
+            .filter(|c| allowed(policy, *c))
+            .map(|c| offer(db, c, &accounts, Look::WhenOld))
+            .collect::<Result<Vec<_>>>()?;
+        let apart = self.choose(run.project, policy, &need, &offers);
+        if apart.is_ok() || need.authors.is_empty() {
+            return Ok(apart);
+        }
+        need.authors.clear();
+        Ok(self.choose(run.project, policy, &need, &offers))
+    }
+}
+
+/// When one client's plan has room again, if that is what it waits for.
+fn returns(client: Client) -> Option<i64> {
+    match origin(client) {
+        Some(origin) => native::returns(origin),
+        None if client == Client::Grok => native::grok_rests().ok()?,
+        None => None,
+    }
+}
+
+/// When the first route that may answer a run's open request has room in its
+/// plan again, if one waits for that. An API account is never waited for.
+pub(super) fn returning(view: &RunView) -> Option<i64> {
+    let asks = view.ask.as_deref().map_or("", Ask::code);
+    let fixed = view.policy.choosing.fixed.iter();
+    if let Some(f) = fixed.clone().find(|f| f.request == asks) {
+        return returns(f.advisor.client);
+    }
+    let root = Store::private_root().ok()?;
+    CLIENTS
+        .into_iter()
+        .filter(|c| allowed(&view.policy, *c) && c.subscribed() && ready::connected(&root, *c))
+        .filter_map(returns)
+        .min()
+}
+
+fn preferred<'a>(policy: &'a Policy, request: &str) -> Vec<&'a Preferred> {
+    let all = policy.choosing.prefer.iter();
+    all.filter(|p| p.request == request).collect()
 }
 
 /// The exact reviewer the owner decided on, if there is one.
@@ -674,6 +821,7 @@ pub(super) fn choices(
             },
             reviewer: named_reviewer(policy, None),
             reviewed: policy.review != ReviewRule::Off,
+            prefer: preferred(policy, request),
         };
         let (advisor, why) = match chooser.choose(project, policy, &need, &may) {
             Ok((who, why)) => (Some(who), why),
@@ -726,6 +874,7 @@ mod tests {
             authors: vec![],
             reviewer: None,
             reviewed: true,
+            prefer: vec![],
         }
     }
 
@@ -758,6 +907,84 @@ mod tests {
         let (c, why) = best(need, all, None).unwrap();
         assert!(cycle::plain(&why, 400), "{why}");
         (c.advisor.model, why)
+    }
+
+    #[test]
+    fn what_the_owner_prefers_is_taken_when_it_is_offered() {
+        let wish = Preferred {
+            request: "change".into(),
+            model: "grok-5".into(),
+        };
+        assert!(wish.matches("grok-5") && wish.matches("grok-5-beta"));
+        assert!(!wish.matches("grok-50") && !wish.matches("grok-4.7"));
+        let want = || Need {
+            prefer: vec![&wish],
+            ..need("change")
+        };
+        // Nobody offers it yet, so the usual choice is made.
+        let mut all = claude();
+        all.push(may(Client::Grok, "grok-4.7"));
+        assert_eq!(pick(&want(), all.clone()).0, "claude-sonnet-5-6");
+        // It needs no other change once it is there.
+        all.push(may(Client::Grok, "grok-5-beta"));
+        let (who, why) = pick(&want(), all.clone());
+        assert!(who == "grok-5-beta" && why.contains("you prefer"), "{why}");
+        // Preferring a model is no leave to pay for it.
+        let mut paid = claude();
+        let mut dear = may(Client::OpenaiApi, "gpt-6.2-sol");
+        dear.most = Some(1);
+        paid.push(dear);
+        let sol = Preferred {
+            request: "change".into(),
+            model: "gpt-6.2-sol".into(),
+        };
+        let want = Need {
+            prefer: vec![&sol],
+            ..need("change")
+        };
+        assert_eq!(pick(&want, paid).0, "claude-sonnet-5-6");
+    }
+
+    #[test]
+    fn one_plan_with_several_makers_still_finds_another_reviewer() {
+        let all = ["claude-opus-5-6", "gpt-6.2-sol", "grok-4.7"]
+            .map(|m| may(Client::Grok, m))
+            .to_vec();
+        let review = Need {
+            authors: vec!["Claude Code claude-opus-5-6".into()],
+            ..need("review")
+        };
+        // Both others would do, and this one costs less.
+        assert_eq!(pick(&review, all).0, "grok-4.7");
+        assert_eq!(level(Client::Grok, "gpt-6.3-astra"), Some(Level::Largest));
+        assert_eq!(level(Client::Grok, "gemini-3.8-flash"), Some(Level::Small));
+        assert_eq!(level(Client::Grok, "composer-2.5"), None);
+        // A router writes the same model in its own way.
+        let orca = "anthropic/claude-opus-5.6";
+        assert_eq!(level(Client::Orcarouter, orca), Some(Level::Large));
+        assert_eq!(level(Client::Orcarouter, "qwen/qwen4-max"), None);
+        let routed = Advisor {
+            client: Client::Orcarouter,
+            model: orca.into(),
+        };
+        assert!(routed.valid() && !routed.independent("Claude Code claude-opus-5-6"));
+        assert!(routed.independent("OrcaRouter grok/grok-4.7"));
+        // An agent can reach any maker's model, and so can a plan or a router
+        // of several makers when nobody named the model.
+        let agent = |model: &str| Advisor {
+            client: Client::Agent,
+            model: model.into(),
+        };
+        let claude = agent("mine:anthropic/claude-opus-5.6");
+        assert!(!claude.independent("Claude Code claude-opus-5-6"));
+        assert!(!claude.independent("OrcaRouter anthropic/claude-opus-5.6"));
+        assert!(!claude.independent("Grok Build") && !claude.independent("Claude Code"));
+        assert!(claude.independent("Codex") && claude.independent("Grok Build grok-4.7"));
+        assert!(!agent("mine:xai/grok-4.7").independent("Grok Build grok-4.7"));
+        assert!(!agent("mine").independent("Codex"));
+        assert_eq!(claude.maker(), "anthropic");
+        assert_eq!(agent("mine:lab/alpha").maker(), "");
+        assert_eq!(Advisor::parse(&routed.label()), Some(routed));
     }
 
     fn scored(mut c: Candidate, first: u32, runs: u32) -> Candidate {
@@ -939,6 +1166,57 @@ mod tests {
             advisor: auto,
         }];
         assert!(validate_policy(&policy).is_err());
+    }
+
+    #[test]
+    fn a_refusal_stays_short_enough_to_hear() {
+        let offer = |client, note: &str| Offer {
+            client,
+            ready: false,
+            note: note.into(),
+            models: vec![],
+            read: None,
+            used: None,
+            left: None,
+        };
+        let paused = "Provider paused in Subscriptions.";
+        let mut offers = vec![
+            offer(Client::Claude, paused),
+            offer(Client::Codex, paused),
+            offer(Client::Gemini, "It is not signed in for Formation."),
+        ];
+        assert_eq!(
+            not_ready(&offers, 200),
+            " Claude Code, Codex: Provider paused in Subscriptions. \
+             Gemini: It is not signed in for Formation."
+        );
+        assert_eq!(
+            not_ready(&offers, 90),
+            " Claude Code, Codex: Provider paused in Subscriptions. One more is not ready."
+        );
+        // Every route with a reason of its own still fits.
+        offers = Client::ROUTES
+            .iter()
+            .map(|c| {
+                offer(
+                    *c,
+                    &format!("{} did not say when it can be asked.", c.name()),
+                )
+            })
+            .collect();
+        let chooser = Chooser {
+            scores: vec![],
+            lead: None,
+            tried: vec![],
+        };
+        let why = chooser
+            .choose(1, &Policy::default(), &need("criteria"), &offers)
+            .unwrap_err();
+        assert!(
+            why.len() < 300 && why.contains("more are not ready."),
+            "{why}"
+        );
+        assert!(why.ends_with("Name someone, or reply yourself."), "{why}");
     }
 
     #[test]

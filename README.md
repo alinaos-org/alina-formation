@@ -18,7 +18,7 @@ Formation is a desktop app and a command line for Linux. It improves software wi
 
 It is free software. Your library stays on your computer, and there is no Formation account and no telemetry. The models you choose receive the parts of your project that a request needs, and Formation shows you who will get them before you start.
 
-> **Developer preview.** Formats and options still change between versions. Version 0.1.0 is the first release, and [its notes](CHANGELOG.md) list the known limits.
+> **Developer preview.** Formats and options still change between versions. The [release notes](CHANGELOG.md) list the changes and the known limits.
 
 ## How it works
 
@@ -28,7 +28,7 @@ It is free software. Your library stays on your computer, and there is no Format
 </picture>
 
 * **The tests come first.** They are fixed before any change is written, and must fail on the old code where that makes sense.
-* **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so, and nothing is ever pushed.
+* **Your files stay as they are.** Work happens in a private copy. Nothing reaches your repository until you say so. Nothing is pushed either, unless you read and confirm a [pull request](docs/49-development-workbench.md#open-a-pull-request).
 * **Verified means** that the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. Read it before you merge it.
 
 In [14 live trials](docs/49-development-workbench.md#live-trials), mostly on small projects with precise goals, 13 were verified and one stopped for a good reason. That page also has harder projects, and what went wrong.
@@ -40,14 +40,14 @@ You need 64-bit x86 Linux and a Wayland session, which GNOME, KDE Plasma, Sway a
 **Ubuntu, Debian, Fedora and others** with glibc 2.35 or newer:
 
 ```sh
-curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/formation-0.1.0-x86_64-linux.tar.xz
-curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.0/SHA256SUMS
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.1/formation-0.1.1-x86_64-linux.tar.xz
+curl -LO https://github.com/alinaos-org/alina-formation/releases/download/v0.1.1/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
-tar xf formation-0.1.0-x86_64-linux.tar.xz
-./formation-0.1.0-x86_64-linux/install.sh
+tar xf formation-0.1.1-x86_64-linux.tar.xz
+./formation-0.1.1-x86_64-linux/install.sh
 ```
 
-This installs for you alone in `~/.local` and names any library that is missing. **On Ubuntu 24.04 and later,** run `sudo ./formation-0.1.0-x86_64-linux/install.sh --system` instead. Ubuntu [allows the sandbox](docs/51-install.md#the-sandbox) only then, and Formation needs it to work on your own projects.
+This installs for you alone in `~/.local` and names any library that is missing. **On Ubuntu 24.04 and later,** run `sudo ./formation-0.1.1-x86_64-linux/install.sh --system` instead. Ubuntu [allows the sandbox](docs/51-install.md#the-sandbox) only then, and Formation needs it to work on your own projects.
 
 **With Nix:**
 
@@ -70,9 +70,9 @@ formation-desktop --demo
   <img alt="Home, with a field for the next improvement, the open runs and what is ready" src="docs/previews/readme-home-light.png">
 </picture>
 
-1. **Connect a model.** `formation-claude connect` signs in Claude Code with your Claude subscription. Codex works too, and so do Anthropic and OpenAI API accounts under a monthly ceiling you set. With [Ollama](docs/49-development-workbench.md#use-a-model-on-this-computer), a model on your own computer can do it.
+1. **Connect a model.** `formation-claude connect` signs in Claude Code with your Claude subscription. Codex and [Grok Build](docs/49-development-workbench.md#use-grok-build) work too, and so do [API accounts](docs/49-development-workbench.md#use-an-api-account) of Anthropic, OpenAI, xAI, Google and three routers, each under a monthly ceiling you set. With [Ollama](docs/49-development-workbench.md#use-a-model-on-this-computer), a model on your own computer can do it.
 2. **Open Formation** from your menu, or run `formation-desktop`.
-3. **Choose Improve a project,** pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects), for Rust, Go, Python, Node.js, and C and C++ with CMake.
+3. **Choose Improve a project,** pick a Git repository and allow the checks it suggests. It uses [the compilers and test tools you already have](docs/51-install.md#checks-for-your-own-projects), for Rust, Go, Python, Node.js, and C and C++ with CMake. Another command of yours works too, and a Python or Node.js project needs no tests yet.
 4. **Say in plain words what should be better,** then **Start**.
 5. **Read the change.** [Ask for something different](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result), or put it on a branch and merge it yourself.
 
@@ -94,12 +94,22 @@ formation deliver
 
 | | |
 |---|---|
+| **Works across repositories** | [One goal can change several](docs/56-several-repositories.md), tested together. The branch goes into every one it touches, or into none. Submodules are read and tested |
+| **Edits with you** | [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy. Steer it while it works, comment on lines, and go back to any message |
+| **Follows your rules** | Approve files such as `AGENTS.md`, and [every request carries them](docs/49-development-workbench.md#follow-the-projects-own-rules) in the words you read. Close folders and require checks for every run |
 | **Finds the work** | Let it [look for improvements itself](docs/49-development-workbench.md#let-formation-find-the-work). It does the ones you approve, one at a time |
 | **Works through a queue** | Leave [several runs](docs/49-development-workbench.md#queue-runs-across-projects) for the night. `formation health` says whether you can leave it alone |
+| **Starts when you say** | Give work [a time of day](docs/49-development-workbench.md#start-at-a-set-time), and let the computer [stay awake](docs/49-development-workbench.md#keep-the-computer-awake) for it on mains power |
+| **Looks back** | [Find an earlier run](docs/49-development-workbench.md#find-an-earlier-run), [see use over time](docs/49-development-workbench.md#see-use-over-time) and [clean up old results](docs/49-development-workbench.md#clean-up-old-results) |
 | **Keeps results current** | [Ask for changes](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result) to a finished result, or [bring it to your newest commit](docs/49-development-workbench.md#bring-a-finished-result-up-to-date) after your project has moved on |
+| **Answers your questions** | Ask [why something changed or what was not tested](docs/49-development-workbench.md#ask-a-question-about-a-result), and have the answer [read aloud on your computer](docs/48-project-controls.md#have-it-read-aloud) |
 | **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
 | **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |
+| **Looks at your pages** | [Open a web project's pages before and after a change](docs/57-check-pages.md) in a browser without a network. See the pictures side by side, or hear in words what changed |
+| **Takes other agents** | Have [any agent that speaks the Agent Client Protocol](docs/54-other-agents-and-apps.md), such as OpenCode or Kimi Code, write or review a change in a sandbox |
+| **Answers to other apps** | Let an AI app [start, follow and stop runs](docs/54-other-agents-and-apps.md#control-formation-from-another-app) over MCP, within limits you set |
 | **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Tried with a separate Linux VM, not yet with a second physical computer |
+| **Comes along on your phone** | See runs, start and approve them, read the change and get alerts on [a page your own computer serves](docs/52-phone.md). Tried in a browser the size of a phone, not yet on a real one |
 | **Works without a screen** | A private voice or glasses session can [start, change, read and stop runs](docs/48-project-controls.md#development-runs). No physical glasses or microphone has been tested |
 | **Looks the way you like** | 22 light and dark themes or your own colours, with [text from 90 to 175%, fonts and spacing](docs/50-getting-started.md#choose-how-it-looks) |
 

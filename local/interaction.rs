@@ -174,11 +174,22 @@ pub enum Intent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         result: Option<u8>,
     },
+    /// Propose keeping another model's change after a race: in the project's
+    /// latest run, or in a result this session was shown. Only the host can
+    /// confirm it. No model is asked.
+    KeepChange {
+        model: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        result: Option<u8>,
+    },
     /// Propose starting the parts a run suggested for its goal, as they
     /// stand. Only the host can confirm it.
     ApproveParts,
     /// The queue of development runs, as counts.
     QueueStatus,
+    /// The rules every run in this project follows, as counts. No intent
+    /// approves one.
+    RulesStatus,
     /// Propose that the queue starts nothing more and its runs stop. Only the
     /// host can confirm it. No intent adds to the queue or starts it.
     StopQueue,
@@ -187,7 +198,18 @@ pub enum Intent {
     /// Start one new goal, with what its owner allowed ahead of time.
     StartWork {
         goal: String,
+        /// Minutes after midnight, for work that begins the next time the
+        /// computer's clock shows this. Without it, now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<u16>,
     },
+    /// Earlier runs of this project that hold all of these words, numbered
+    /// as its results are.
+    Find {
+        text: String,
+    },
+    /// What this project's development work asked of models lately.
+    Used,
     /// Ask for changes to a finished result: the project's latest run, or a
     /// result this session was shown. It starts as new work does.
     AskChanges {
@@ -195,6 +217,39 @@ pub enum Intent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         result: Option<u8>,
     },
+    /// Propose one question about a finished change: the project's latest run,
+    /// or a result this session was shown. Only the host can confirm it. It is
+    /// answered from the recorded evidence and changes nothing.
+    AskAbout {
+        question: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        result: Option<u8>,
+    },
+    /// The last answer to such a question, a page at a time.
+    ReadAnswer {
+        page: u8,
+    },
+    /// Propose a stop request for whoever is answering it.
+    StopAsking,
+    /// Where the project's newest conversation with an editing agent stands,
+    /// and the agent's latest words.
+    TalkStatus,
+    /// Propose one message to that agent, also while it works. Only the host
+    /// can confirm it. The owner began that conversation and chose who answers
+    /// on a trusted screen.
+    TalkSay {
+        text: String,
+    },
+    /// Propose a stop request for that agent.
+    TalkStop,
+    /// Propose going back to before the owner's last message there, files and
+    /// all.
+    TalkBack,
+    /// Propose running the granted checks on that conversation's files.
+    TalkCheck,
+    /// Propose putting those files on a new branch. Every check must have
+    /// passed on exactly them.
+    TalkDeliver,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -275,6 +330,7 @@ pub enum Reply {
     /// A separate worker was started to leave one improvement out and check the
     /// others again. Read the run's status for how it ended.
     LeaveRequested,
+    KeepRequested,
     /// A separate worker was started to open the first approved part.
     ApproveRequested,
     /// A separate worker was started for work its owner had saved to repeat.
@@ -282,6 +338,12 @@ pub enum Reply {
     RepeatRequested,
     /// A separate worker was started for a new goal its owner confirmed.
     WorkRequested,
+    /// A separate worker was started for the conversation its owner was shown.
+    /// Read its status for how far it gets.
+    TalkRequested,
+    /// A separate worker was started to ask one question. Read the answer to
+    /// learn what came of it.
+    QuestionRequested,
     NoRun,
     Rejected {
         reason: Reason,

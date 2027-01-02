@@ -73,6 +73,19 @@ A compatible authenticated host may also pipe 0.25–8 seconds of 16 kHz mono si
 
 ![The local voice controls with the microphone off](previews/native-controls-voice.png)
 
+### Have it read aloud
+
+The same package can read on this computer. The ordinary one cannot, and shows no button for it.
+
+* **In a private session,** press **Ctrl+S** or **Read aloud**. It is off at first. It reads what is on screen, and then each new result.
+* **On a run's page,** **Ctrl+Shift+J** reads the newest [answer about the result](49-development-workbench.md#ask-a-question-about-a-result).
+* **In a terminal,** `formation ask --aloud` does the same. Ctrl C ends it. It does not know when your screen locks.
+* **To stop it,** press **Escape**. Locking the session or losing the output also stops it at once, and it stays off until you turn it on again. A run's page stops reading when its window is no longer the active one.
+
+The sound goes to the output your computer uses when reading starts, and never moves to another one. Check that it is a private one first. The [voice](../desktop/gpui/src/controls/speech.rs) is espeak-ng, which is small and sounds mechanical. It runs without a network, your home folder or a file on disk, and sends no text anywhere.
+
+A host can also pipe up to 12 KB of text into `formation-desktop --speak`. It ends with 0 when everything was said, 2 when the package has no voice, and 1 otherwise.
+
 ## Keyboard and accessibility
 
 | Action | Shortcut |
@@ -80,6 +93,7 @@ A compatible authenticated host may also pipe 0.25–8 seconds of 16 kHz mono si
 | Choose Desktop, Voice, AI glasses or AR glasses while locked | F2, F3, F4 or F5 |
 | Choose read only, edit goals or manage projects while locked | Ctrl+1, Ctrl+2 or Ctrl+3 |
 | Start a private session or review a command | Ctrl+Enter |
+| Turn reading aloud on or off, in the voice package | Ctrl+S |
 | Move between controls and activate a focused button | Tab, Shift+Tab, Enter |
 | Focus the command or the private result | Ctrl+K or F6 |
 | Read goal, feedback, goals list or projects list | F7, F8, F9 or F10 within the grant |
@@ -94,6 +108,8 @@ The accessible result groups its heading, field labels, literal values and conse
 ![A private outcome in the silent AI glasses preview](previews/native-controls-audio.png)
 
 ## Development runs
+
+A [phone or browser](52-phone.md) shows the same runs with their changes, and uses the same arrangement for new goals.
 
 These commands reach the selected project's [development run](../local/workbench.rs) without a screen. They act on the most recently updated run that is working, waiting for a reply or stopped. With none, **Run status** shows the latest run or says the project has none. `Results` reaches every finished change by number. To act on any other run, use the development runs window.
 
@@ -110,15 +126,23 @@ These commands reach the selected project's [development run](../local/workbench
 | `Bring the run up to date`, or `Bring result two up to date` | Manage projects | The fields of the status. The owner confirms that run at the step and time shown | `refresh_requested`. One separate worker makes [the same change on the project's newest commit](49-development-workbench.md#bring-a-finished-result-up-to-date), as a new run. No model is asked. `unchanged` when the project has not moved on. If both changed the same place, **Run status** says so |
 | `Bring everything up to date` or `Bring the results up to date` | Manage projects | Every finished change that the project has moved on since, by its goal. The owner confirms exactly those | `refresh_requested`. One separate worker does the same for each of them, oldest first. One that cannot come along is left as it is. `unchanged` when there is none |
 | `Leave out improvement two`, or `Leave improvement two out of result one` | Manage projects | For work that Formation found itself: what goes, what stays and the fields of the status. The owner confirms that run at the step and time shown | `leave_requested`. One separate worker puts the others together again and runs every check on them. No model is asked. If they do not pass, everything stays as it was and **Run status** says why. `missing` when the result has no such improvement, `unchanged` when only one is left or it is already on a branch |
+| `Keep the change by model two`, or `Keep model two of result one` | Manage projects | For a finished [race](49-development-workbench.md#race-several-models): the change to keep and the one it replaces, each with its model, size and description, and the fields of the status. The owner confirms that run at the step and time shown | `keep_requested`. One separate worker makes that change the result. No model is asked. `missing` when that change did not pass, and `unchanged` when there is nothing to choose |
 | `Queue status` | Read only | None. The card is the answer | How many runs wait and how many are running, for this project and in total. Other projects are never named. It also counts the finished changes here that are not on a branch |
+| `Project rules` | Read only | None. The card is the answer | How many [rules files](49-development-workbench.md#follow-the-projects-own-rules) are followed, changed or waiting, and how many folders are closed. It names none. Approving one needs the window or a terminal, because its exact words count |
 | `Start the repeated work` or `Repeat the work now` | Manage projects | The work this project [repeats](49-development-workbench.md#go-on-after-a-restart-and-repeat) (the one saved last): its goal, who answers, who reviews, the most requests, improvements and time it may use. The owner confirms | `repeat_requested`. One separate worker does it once, as it was saved. This sends the project's text to the models named. `no_run` when the project repeats nothing, `unchanged` while it is under way |
 | `Ask for changes` and then what should be different, or `Ask for changes to result two` and then that | Manage projects | The change, the finished result it starts from, who answers, who reviews, the most requests and how many goals started today. The owner confirms. It needs the same permission as a new goal | `work_requested`. One separate worker starts [a new run from that result](49-development-workbench.md#ask-for-changes-to-a-finished-result) |
+| `Ask about the result` and then a question, or `Ask about result two` and then that | Manage projects | The question as it was understood, the change, who answers and how many were asked today. The owner confirms. They must have [set a daily number](49-development-workbench.md#ask-a-question-about-a-result) on a trusted screen | `question_requested`. One separate worker asks one model. The run stays as it is |
+| `Read the answer about the result` | Read only | None. The card is the answer | The newest question about the latest run, the answer, whose opinion it is and anything to be careful about |
+| `Stop the question` | Edit goals | The question. The owner confirms | `stop_requested`. Whether the request was used is then not known |
 | `Start work on` and then a goal | Manage projects | The goal as it was understood, who answers, who reviews, the most requests and how many goals started today. The owner confirms. The owner must have [allowed this for the project](49-development-workbench.md#start-a-new-goal-from-a-private-session) on a trusted screen | `work_requested`. One separate worker starts the goal as one run. This sends the goal and the project's text to the models named. Without the owner's permission, or once the day's goals are used, the card says so and nothing can be confirmed |
+| `Start work at 22:30 on` and then a goal | Manage projects | The same, with the time. `10:30 pm` and `6 am` work too | The same. It [starts by itself](49-development-workbench.md#start-at-a-set-time) the next time the computer's clock shows that time. `Queue status` names the next start |
+| `Find results about` and then a few words | Read only | None. The card is the answer | This project's runs that hold every one of the words, three to a page, numbered like `Results`. Runs without a finished change are listed too, and say so |
+| `How much have I used?` | Read only | None. The card is the answer | What this project asked of each model in the last 7 days: requests and tokens, from Formation's own records |
 | `Stop the queue` | Edit goals | The same counts. The owner confirms | `stop_requested`. The queue starts nothing more and asks its running runs, in every project, to stop. `no_run` when nothing is working |
 
 Each command is the whole phrase. `Stop`, `Resume`, `Yes`, `Confirm` and longer sentences containing a command are refused. Numbers belong to the list a session last read, so a change that finishes meanwhile does not move them. Ask for `Results` again to see new ones.
 
-Apart from the owner's own goal text and a model's short description of a part or a finished change, a card never contains source text, file names, patch text or check output. A goal or a description that holds a home directory path, credential material or hidden characters is replaced by a notice.
+Apart from the owner's own goal text, a model's short description of a part or a finished change, and its answer to a question, a card never contains source text, file names, patch text or check output. An answer can name files or quote code. A goal or a description that holds a home directory path, credential material or hidden characters is replaced by a notice.
 
 A stop is a request. The session returns before the run's worker has ended its check, and it reports nothing about what ended. Ask for **Run status** afterwards. A run that lost its worker is recorded as stopped at once.
 
@@ -127,6 +151,21 @@ Resume applies to a stopped run, or to a working run whose worker is gone. The r
 These commands write no change receipt. **Last change** stays as it was. The run's own journal records the stop, the resume, the approval and the branch.
 
 A resumed run never asks a model. A session cannot choose a model or a limit for a request. Saved work and new goals have the ones the owner chose on a trusted screen, and the owner hears them before confirming. For anything else, only a trusted host can [ask a subscription client](49-development-workbench.md#ask-a-subscription-client) for a run's reply. A session can stop such a request while it is out. Formation then says the request was stopped and that its usage is not known.
+
+### Edit live
+
+These reach the selected project's newest [conversation with an editing agent](55-edit-live.md). Its owner began it, and chose who answers, in the window or a terminal.
+
+| Command | Permission | Review | Result |
+|---|---|---|---|
+| `What is the agent doing?`, `Agent status` or `Read the answer` | Read only | None. The card is the answer | The conversation's title, the agent's latest words, whether it works, and how many files changed and checks passed |
+| `Tell the agent` and then what | Manage projects | The message as it was understood, the conversation and who gets it. The owner confirms | `talk_requested`. One separate worker sends it. An agent that is working gets it between two steps |
+| `Stop the agent` | Edit goals | The conversation. The owner confirms | `stop_requested`. What it changed is kept |
+| `Take back my last message` or `Undo my last message` | Manage projects | That message. The owner confirms | `talk_requested`. The files go back to what they were before it |
+| `Check the edit` | Manage projects | The conversation. The owner confirms | `talk_requested`. The granted checks run on the files as they are. No model is asked |
+| `Put the edit on a branch` or `Deliver the edit` | Manage projects | The branch's name. The owner confirms | `talk_requested`. Only when every check passed on exactly these files. Otherwise `unchanged` |
+
+The review is bound to the conversation. Going back, checking and delivering are also bound to its files, so a change in between closes the session as stale. The agent's words can name files or quote code. A long answer is cut, and one with a home directory path, credential material or hidden characters is replaced by a notice.
 
 ## Three different stops
 
@@ -180,6 +219,7 @@ python3 -B scripts/check_controls_expiry.py --worker ./result/bin/formation-loca
 python3 -B scripts/check_controls.py --runs
 nix build .#voice-test-tools -o result-voice-tools
 python3 -IB scripts/check_controls_voice.py ./result-controls ./result-voice-tools
+python3 -IB scripts/check_read_aloud.py ./result-controls ./result-voice-tools
 ```
 
 The [contention test](../scripts/check_controls_contention.py) confirms two different proposed edits against the same revision at once. It checks the surviving value and receipt after each race. The separate [ten-minute expiry test](../scripts/check_controls_expiry.py) uses the real boot clock and production timeouts. It covers an edit delayed across expiry, untrusted input during idle and an active owner at the absolute deadline. The [broker and simulated wearable tests](../scripts/check_controls.py) include malformed packets, privilege limits, interrupted output, revocation, replay, changes from another window, older databases, deletion and a stopped fixture stream. With `--runs` the same script reads, stops and resumes a scripted run on a synthetic repository. That part places checks in systemd user scopes, so it runs outside the offline namespace in the suite's `runner` group. To check an actual previous build, pass `--previous /path/to/version-30/bin/formation-local` and `--worker /path/to/new/bin/formation-local` to that script in an isolated environment. The [desktop](../scripts/check_controls_ui.py) and [AT-SPI](../scripts/check_controls_a11y.py) use disposable profiles. The separate [voice check](../scripts/check_controls_voice.py) uses a pinned public speech excerpt, a virtual input and a device-free namespace. It exercises both headless hosts, the disposable example with and without microphone access, a button-only desktop save and keyboard controls for recording and discarding. See the [run record](benchmarks/2026-12-24/controls-verification.json) for results and limitations.

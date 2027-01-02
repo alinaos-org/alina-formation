@@ -1,7 +1,10 @@
 //! One local, opt-in session. No dispatch, shell, client credentials, budget,
 //! remote input, arbitrary queries or access to the general worker protocol.
 //! A development run can be read, asked to stop, resumed and put on a branch.
-//! The queue can be read and asked to stop. See `runs`.
+//! The queue can be read and asked to stop. See `runs`. A conversation with an
+//! editing agent can be read and steered. See `talks`. A finished change can be
+//! asked about. See `asks`.
+mod asks;
 mod intent;
 #[cfg(test)]
 mod intent_tests;
@@ -9,6 +12,7 @@ mod library;
 mod prepare;
 mod runs;
 pub(crate) mod stop;
+mod talks;
 mod transport;
 
 use crate::{control::*, control_socket as wire};
@@ -24,10 +28,15 @@ enum Item {
     Stop(stop::Target),
     Run(runs::Control),
     Queue { stop: bool },
+    Rules,
     Results { page: u8 },
+    Find { text: String },
+    Used,
     Repeat,
     Refresh(Vec<String>),
     Work(runs::Work),
+    Talk(talks::Control),
+    Ask(asks::Control),
 }
 struct Pending {
     ticket: String,
@@ -149,13 +158,37 @@ impl Session {
                     None => runs::Control::new(kind),
                 })
             }
+            Intent::KeepChange { model, result } => {
+                let kind = runs::Kind::Keep(model);
+                Item::Run(match result {
+                    Some(number) => runs::Control::numbered(kind, number),
+                    None => runs::Control::new(kind),
+                })
+            }
             Intent::Results { page } => Item::Results { page },
+            Intent::Find { text } => Item::Find { text },
+            Intent::Used => Item::Used,
             Intent::QueueStatus => Item::Queue { stop: false },
+            Intent::RulesStatus => Item::Rules,
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
             Intent::RefreshAll => Item::Refresh(vec![]),
-            Intent::StartWork { goal } => Item::Work(runs::Work::new(goal)),
+            Intent::StartWork { goal, at } => Item::Work(runs::Work::new(goal, at)),
             Intent::AskChanges { note, result } => Item::Work(runs::Work::changing(note, result)),
+            Intent::AskAbout { question, result } => {
+                Item::Ask(asks::Control::new(asks::Kind::Ask {
+                    question,
+                    number: result,
+                }))
+            }
+            Intent::ReadAnswer { page } => Item::Ask(asks::Control::new(asks::Kind::Read { page })),
+            Intent::StopAsking => Item::Ask(asks::Control::new(asks::Kind::Stop)),
+            Intent::TalkStatus => Item::Talk(talks::Control::new(talks::Kind::Status)),
+            Intent::TalkSay { text } => Item::Talk(talks::Control::new(talks::Kind::Say(text))),
+            Intent::TalkStop => Item::Talk(talks::Control::new(talks::Kind::Stop)),
+            Intent::TalkBack => Item::Talk(talks::Control::new(talks::Kind::Back)),
+            Intent::TalkCheck => Item::Talk(talks::Control::new(talks::Kind::Check)),
+            Intent::TalkDeliver => Item::Talk(talks::Control::new(talks::Kind::Deliver)),
             _ => Item::Text(intent),
         };
         let ticket = nonce()?;
@@ -224,12 +257,18 @@ impl Session {
                         let target = self.library.target()?;
                         (self.results.show(target, *page, widest)?, None)
                     }
+                    Item::Find { text } => {
+                        let target = self.library.target()?;
+                        (self.results.find(target, text)?, None)
+                    }
+                    Item::Used => (runs::used(self.library.target()?)?, None),
                     Item::Queue { stop } => {
                         let Some(shown) = runs::queue(self.library.target()?, *stop)? else {
                             return Ok(Reply::NoRun);
                         };
                         shown
                     }
+                    Item::Rules => (runs::rules(self.library.target()?)?, None),
                     Item::Repeat => {
                         let Some(shown) = runs::repeat(self.library.target()?)? else {
                             return Ok(Reply::NoRun);
@@ -245,6 +284,20 @@ impl Session {
                     Item::Work(work) => {
                         let Some(shown) =
                             work.present(self.library.target()?, &mut self.results)?
+                        else {
+                            return Ok(Reply::NoRun);
+                        };
+                        shown
+                    }
+                    Item::Talk(control) => {
+                        let Some(shown) = control.present(self.library.target()?)? else {
+                            return Ok(Reply::NoRun);
+                        };
+                        shown
+                    }
+                    Item::Ask(control) => {
+                        let Some(shown) =
+                            control.present(self.library.target()?, &mut self.results)?
                         else {
                             return Ok(Reply::NoRun);
                         };
@@ -300,8 +353,16 @@ impl Session {
                     Item::Work(work) => {
                         work.confirm(self.library.target()?, &reviewed.binding, guard)
                     }
+                    Item::Talk(control) => {
+                        control.confirm(self.library.target()?, &reviewed.binding, guard)
+                    }
+                    Item::Ask(control) => {
+                        control.confirm(self.library.target()?, &reviewed.binding, guard)
+                    }
                     // A list asks for nothing, so there is nothing to confirm.
-                    Item::Results { .. } => Err(Reason::Stale),
+                    Item::Results { .. } | Item::Rules | Item::Find { .. } | Item::Used => {
+                        Err(Reason::Stale)
+                    }
                     Item::Queue { .. } => {
                         self.library.target()?;
                         guard()?;

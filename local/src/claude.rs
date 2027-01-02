@@ -11,6 +11,7 @@ use std::{
 };
 
 const SETUP: &str = "Set up the personal Claude Code client with formation-claude connect first";
+const MOVED: &str = "Claude Code moved, as it does after an update. Run formation-claude connect to connect the installed one. Your sign-in is kept.";
 const LOGIN: &str = "Use formation-claude login with a personal Claude subscription";
 const INVALID: &str = "Choose one finished, text-only Claude Code session with this exact question and no tool actions";
 
@@ -46,6 +47,9 @@ pub fn check_account(require_plan: bool) -> Result<Account> {
     let cli = home.join("claude");
     if !cli.is_symlink() || !fs::read_link(&cli)?.is_absolute() {
         return Err(SETUP.into());
+    }
+    if !cli.exists() {
+        return Err(MOVED.into());
     }
     let path = env::var_os("PATH").ok_or(SETUP)?;
     let mut child = Command::new(crate::native::TIMEOUT)

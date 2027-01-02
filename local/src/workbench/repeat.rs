@@ -2,11 +2,7 @@
 //! much it may use, and every so many days it joins the queue by itself. It
 //! waits while the project is as it was the last time, so work nobody took up
 //! yet is not done twice.
-use super::{
-    cycle,
-    gitbox::{Call, SOURCE},
-    now, queue, space,
-};
+use super::{clean, cycle, now, queue, repos, space};
 use crate::{Result, bench::*};
 use rusqlite::{Connection, params};
 
@@ -28,7 +24,7 @@ pub(super) fn patient(note: &str) -> bool {
 
 /// The next moment after `from` with this time of day, `days` later at least.
 /// The clock may change in between. This follows the time the owner reads.
-fn after(from: i64, days: u32, at: u32) -> i64 {
+pub(super) fn after(from: i64, days: u32, at: u32) -> i64 {
     // SAFETY: both calls only read and write the values they are given.
     unsafe {
         let mut day: libc::tm = std::mem::zeroed();
@@ -191,14 +187,7 @@ pub(super) fn end(db: &Connection, repeat: i64) -> Result<View> {
 }
 
 fn head(db: &Connection, project: i64) -> Result<String> {
-    let root: String = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-        r.get(0)
-    })?;
-    Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
-        .source(std::path::Path::new(&root))
-        .env(SOURCE)
-        .line()
-        .map_err(|_| "Its repository could not be read.".into())
+    repos::at(db, project)
 }
 
 /// Whether its last entry is still waiting or running.
@@ -273,11 +262,7 @@ fn tidy(db: &mut Connection, repeat: i64, project: i64) -> Result<()> {
         if copies <= CROWDED && !queue::disk().1 {
             break;
         }
-        let view = cycle::view(db, &run)?;
-        let done = match view.state {
-            RunState::Verified => view.delivered.is_some(),
-            state => state == RunState::Unverified,
-        };
+        let done = clean::spare(db, &run)?.is_some();
         // One that cannot be removed now is tried again the next time.
         if done && cycle::discard(db, &run, true).is_ok() {
             db.execute(
@@ -337,7 +322,9 @@ fn ready(db: &mut Connection, r: &Repeated) -> Result<std::result::Result<String
     }
     tidy(db, r.id, r.project)?;
     // A shift needs a copy for itself and one for each improvement.
-    let (at_once, more) = r.policy.shift.map_or((1, 1), |s| (2, 1 + s.most as usize));
+    // A race needs one for itself and one for each model, all at once.
+    let racing = 1 + r.policy.race.len();
+    let (at_once, more) = (r.policy.shift).map_or((racing, racing), |s| (2, 1 + s.most as usize));
     space::rooms(db, r.project, at_once, more)?;
     Ok(Ok(at))
 }

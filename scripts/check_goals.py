@@ -438,7 +438,7 @@ def previous_worker(home, previous):
         original = preview(env, DRAFT)
         cli(env, "--backup", archive)
         assert schema(db) == schema(archive) == 29
-    assert get(env)["revision"] == 0 and schema(db) == 32
+    assert get(env)["revision"] == 0 and schema(db) == 34
     assert op(env, "read_task", project=1, key=key)["data"] == DOC
     assert preview(env, DRAFT)["text"] == original["text"]
     save(env, BOOK)
@@ -460,7 +460,7 @@ def previous_worker(home, previous):
         assert op(old, "read_task", project=1, key=key)["data"] == DOC
         assert preview(old, DRAFT)["text"] == original["text"]
         assert schema(archive) == schema(rolled / "data/formation/chats.sqlite3") == 29
-    assert get(env)["plan"] == BOOK and schema(db) == 32
+    assert get(env)["plan"] == BOOK and schema(db) == 34
     assert counts(profile) == counts(rolled / "data/formation") == [0] * 3
     print(
         "Real v29 worker retained the pre-upgrade task, refused v31 and restored its original backup."

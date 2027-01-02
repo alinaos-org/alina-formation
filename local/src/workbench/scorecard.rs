@@ -38,7 +38,7 @@ pub(super) fn tally(histories: &[History]) -> Vec<Score> {
     for h in histories {
         let mut tried = false;
         // A stop is the owner's choice and says nothing about the advisor.
-        for e in h.exchanges.iter().filter(|e| e.sent && !e.stopped) {
+        for e in h.exchanges.iter().filter(|e| e.reached() && !e.stopped) {
             let t = all.entry(e.by.clone()).or_default();
             t.score.by.clone_from(&e.by);
             t.score.requests += 1;

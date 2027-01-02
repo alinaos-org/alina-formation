@@ -1,6 +1,6 @@
 //! Getting ready: who answers, which repository and which checks.
 use crate::{
-    Ctx, computers, runs,
+    Ctx, computers, rules, runs,
     term::{Term, clean, count},
     wb::{self, Action, View},
     worker::{self, Fail, Res},
@@ -52,21 +52,50 @@ pub fn linked() -> Res<(String, Vec<wb::Linked>, Vec<wb::Unlinked>)> {
     }
 }
 
-fn root_of(project: i64) -> Res<Option<String>> {
+/// The folders of every repository of a project, its first one first.
+fn roots_of(project: i64) -> Res<Vec<String>> {
     match worker::ask(Action::Desk { project })? {
-        (_, View::Desk { repository, .. }) => Ok(repository.map(|r| r.root)),
+        (
+            _,
+            View::Desk {
+                repository,
+                companions,
+                ..
+            },
+        ) => Ok(repository
+            .map(|r| r.root)
+            .into_iter()
+            .chain(companions.into_iter().map(|c| c.root))
+            .collect()),
         _ => unexpected(),
     }
 }
 
-/// The linked project a root belongs to.
+/// The linked project a root belongs to. A project that starts there comes
+/// before one that has it beside its first repository. A root that is beside
+/// several belongs to none of them in particular.
 fn at(projects: &[wb::Linked], root: &Path) -> Res<Option<wb::Linked>> {
+    let mut beside = vec![];
     for p in projects {
-        if root_of(p.project)?.is_some_and(|r| Path::new(&r) == root) {
-            return Ok(Some(p.clone()));
+        let roots = roots_of(p.project)?;
+        match roots.iter().position(|r| Path::new(r) == root) {
+            Some(0) => return Ok(Some(p.clone())),
+            Some(_) => beside.push(p),
+            None => {}
         }
     }
-    Ok(None)
+    match beside[..] {
+        [] => Ok(None),
+        [only] => Ok(Some(only.clone())),
+        _ => Err(Fail::new(format!(
+            "This repository belongs to more than one project. Name one with --project: {}.",
+            beside
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))),
+    }
 }
 
 /// The project a command is about: the one that was named, the one this
@@ -181,7 +210,9 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
     term.heading("2  Someone to answer");
     if done(&found, "model") {
         for need in &found {
-            if ["claude", "codex", "api", "ollama"].contains(&need.key.as_str()) && need.done {
+            if ["claude", "codex", "api", "ollama", "agent"].contains(&need.key.as_str())
+                && need.done
+            {
                 term.mark("✓", &format!("{}. {}", need.title, need.detail));
             }
         }
@@ -240,8 +271,10 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
                 term.mark("✓", &spelled(check));
             }
         }
-        None => offer(ctx, project, revision, false, "")?,
+        None => offer(ctx, project, revision, (false, false), "")?,
     }
+
+    rules::step(term, project)?;
 
     let (say, found, next) = needs()?;
     let ready = next.is_none();
@@ -267,6 +300,7 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
 fn sign_in(client: &str) -> Res<()> {
     let (program, word) = match client {
         "claude" => ("formation-claude", "connect"),
+        "grok" => ("formation-grok", "connect"),
         _ => ("formation-codex", "login"),
     };
     let done = Command::new(worker::beside(program)?)
@@ -282,9 +316,9 @@ fn sign_in(client: &str) -> Res<()> {
 
 pub fn connect(ctx: &Ctx) -> Res<u8> {
     let client = ctx.line.word().unwrap_or("claude");
-    if !["claude", "codex"].contains(&client) {
+    if !["claude", "codex", "grok"].contains(&client) {
         return Err(Fail::usage(
-            "Connect claude or codex. An API key goes to 'formation account'.",
+            "Connect claude, codex or grok. An API key goes to 'formation account'.",
         ));
     }
     if ctx.term.json {
@@ -299,6 +333,9 @@ pub fn connect(ctx: &Ctx) -> Res<u8> {
     Ok(0)
 }
 
+const PROVIDERS: &str =
+    "Name the account: anthropic, openai, xai, google, orcarouter, abliteration or explabs.";
+
 pub fn account(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let (say, all, priced) = accounts()?;
@@ -307,7 +344,7 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
         wb::Provider::ALL
             .into_iter()
             .find(|p| p.code() == name)
-            .ok_or(Fail::usage("Name anthropic or openai."))
+            .ok_or(Fail::usage(PROVIDERS))
     });
     let provider = provider.transpose()?;
     if !changes {
@@ -330,7 +367,7 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
         term.line(&format!("Prices were read on {priced}."));
         return Ok(0);
     }
-    let provider = provider.ok_or(Fail::usage("Name the account: anthropic or openai."))?;
+    let provider = provider.ok_or(Fail::usage(PROVIDERS))?;
     let now = all.iter().find(|a| a.provider == provider);
     let now = now.ok_or(Fail::new(UNEXPECTED))?;
     let enabled = !ctx.line.has("off");
@@ -344,8 +381,10 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
             return Err(Fail::usage("Give the key file with --key FILE."));
         }
         term.confirm(&format!(
-            "Turn on {}? Requests you send to it cost money, up to ${monthly} in a calendar month.",
-            provider.name()
+            "Turn on {}? Requests you send to it cost money, up to ${monthly} in a calendar month.{}{}",
+            provider.name(),
+            if provider.about().is_empty() { "" } else { " " },
+            provider.about()
         ))?;
     }
     let (say, view) = worker::ask(Action::SaveAccount {
@@ -362,6 +401,18 @@ pub fn account(ctx: &Ctx) -> Res<u8> {
     }
     term.view(&say, view);
     Ok(0)
+}
+
+fn models(a: &wb::Account) -> String {
+    const SOME: usize = 12;
+    if a.models.is_empty() {
+        return "read when the account is first used".into();
+    }
+    let mut say = a.models[..a.models.len().min(SOME)].join(", ");
+    if a.models.len() > SOME {
+        say.push_str(&format!(" and {} more", a.models.len() - SOME));
+    }
+    say
 }
 
 fn standing(term: &Term, a: &wb::Account) {
@@ -385,7 +436,7 @@ fn standing(term: &Term, a: &wb::Account) {
             a.monthly,
             count(a.requests.max(0) as usize, "request", "requests"),
             a.held,
-            a.models.join(", ")
+            models(a)
         ),
     );
 }
@@ -453,10 +504,14 @@ pub fn limits(ctx: &Ctx) -> Res<u8> {
             &format!(
                 "{name}: {} sent today. {most}{}",
                 count(sent, "request", "requests"),
-                if paused {
-                    " Paused after a warning from the client."
-                } else {
-                    ""
+                match policy["resumes"][i].as_i64() {
+                    Some(at) if paused => format!(
+                        " Its plan has no room left. Formation asks it again in {}.",
+                        wb::wait(at)
+                    ),
+                    _ if paused =>
+                        " Paused after a warning from the client. Check its billing.".into(),
+                    _ => String::new(),
                 }
             ),
         );
@@ -504,6 +559,89 @@ pub fn link(ctx: &Ctx) -> Res<u8> {
     ctx.term.view(&say, view);
     ctx.term
         .next("Choose its checks with", "formation checks --suggest");
+    Ok(0)
+}
+
+/// The repositories of a project and what a goal may do with each.
+pub fn repositories(ctx: &Ctx) -> Res<u8> {
+    let (term, line) = (&ctx.term, &ctx.line);
+    let remove = line.get("remove");
+    let changes = line.has("name") || line.has("read-only") || line.has("closed");
+    if line.word().is_some() && remove.is_some() {
+        return Err(Fail::usage("Add a repository or remove one, not both."));
+    }
+    if line.word().is_none() && changes {
+        return Err(Fail::usage(
+            "Name the folder of the repository these options are about.",
+        ));
+    }
+    let named = line.get("project");
+    let action = if let Some(at) = remove {
+        let p = choose(named)?;
+        term.confirm(&format!(
+            "Take {at} out of {}? The repository stays as it is.",
+            p.name
+        ))?;
+        Action::RemoveRepository {
+            project: p.project,
+            at: at.to_owned(),
+            confirmed: true,
+        }
+    } else if line.word().is_some() {
+        let root = repository(line.word())?;
+        Action::AddRepository {
+            project: choose(named)?.project,
+            root,
+            name: line.get("name").unwrap_or_default().to_owned(),
+            read_only: line.has("read-only"),
+            closed: line.all("closed"),
+        }
+    } else {
+        Action::Desk {
+            project: choose(named)?.project,
+        }
+    };
+    let changed = !matches!(action, Action::Desk { .. });
+    let (say, view) = worker::ask(action)?;
+    term.line(&say);
+    if let View::Desk {
+        repository: Some(first),
+        at,
+        closed,
+        companions,
+        submodules,
+        ..
+    } = &view
+    {
+        let one = |at: &str, root: &str, closed: &[String], read_only: bool| {
+            let name = if at.is_empty() { "the top" } else { at };
+            let mut text = format!("{name}: {root}");
+            if read_only {
+                text.push_str("\nRead and tested, never changed");
+            }
+            if !closed.is_empty() {
+                text.push_str(&format!("\nClosed to every goal: {}", closed.join(", ")));
+            }
+            term.mark("·", &text);
+        };
+        one(at, &first.root, closed, false);
+        for c in companions {
+            one(&c.at, &c.root, &c.closed, c.read_only);
+        }
+        for s in submodules {
+            if s.reason.is_empty() {
+                term.mark("·", &format!("{}: a submodule, read and tested", s.at));
+            } else {
+                term.mark("!", &s.reason);
+            }
+        }
+    }
+    term.view(&say, view);
+    if changed {
+        term.next("Look at its checks with", "formation checks --suggest");
+    } else {
+        term.next("Add another with", "formation repositories FOLDER");
+    }
     Ok(0)
 }
 
@@ -560,13 +698,81 @@ fn spelled(check: &wb::Check) -> String {
         l.seconds,
         l.memory_mib,
         count(l.cpus as usize, "processor", "processors"),
-    )
+    ) + &check.look.as_ref().map_or_else(String::new, |look| {
+        let mut text = format!("\nThen opens in {} at {}", look.browser, look.measured());
+        for page in &look.pages {
+            text.push_str(&format!("\n· {}", page.said()));
+        }
+        text
+    })
+}
+
+/// What the owner asked a page check to open, if they asked for one.
+fn pages(line: &crate::spec::Line, project: i64) -> Res<Option<Action>> {
+    let (open, still) = (line.all("page"), line.all("still"));
+    let more = !open.is_empty() || !still.is_empty();
+    if !line.has("pages") {
+        return if more || line.has("size") || line.has("port") {
+            Err(Fail::usage(
+                "--page, --still, --size and --port go with --pages.",
+            ))
+        } else {
+            Ok(None)
+        };
+    }
+    for other in ["suggest", "packages", "download", "set-aside", "file"] {
+        if line.has(other) {
+            return Err(Fail::usage(format!(
+                "--pages and --{other} do not go together."
+            )));
+        }
+    }
+    let both = open.iter().map(|p| (p, false));
+    let pages = both
+        .chain(still.iter().map(|p| (p, true)))
+        .map(|(path, still)| wb::Page {
+            name: wb::page_name(path),
+            path: path.clone(),
+            steps: vec![],
+            still,
+        })
+        .collect();
+    let sizes = line
+        .all("size")
+        .iter()
+        .map(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some(wb::Size {
+                width: w.trim().parse().ok()?,
+                height: h.trim().parse().ok()?,
+            })
+        })
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| Fail::usage("Give a size as WIDTHxHEIGHT, such as 1280x800."))?;
+    let port = match line.number("port")? {
+        Some(n) => Some(
+            n.try_into()
+                .map_err(|_| Fail::usage("--port takes a number up to 65535."))?,
+        ),
+        None => None,
+    };
+    Ok(Some(Action::SuggestLook {
+        project,
+        command: line.get("command").unwrap_or_default().into(),
+        port,
+        pages,
+        sizes,
+    }))
 }
 
 pub fn checks(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let p = choose(ctx.line.get("project"))?;
     let (revision, runner) = granted(p.project)?;
+    if let Some(action) = pages(&ctx.line, p.project)? {
+        proposed(term, p.project, revision, worker::ask(action)?)?;
+        return Ok(0);
+    }
     if let Some(path) = ctx.line.get("file") {
         let text = std::fs::read(path).map_err(|_| Fail::new("That file could not be read."))?;
         let runner: wb::Runner = serde_json::from_slice(&text)
@@ -587,8 +793,10 @@ pub fn checks(ctx: &Ctx) -> Res<u8> {
     if ctx.line.get("command").is_some_and(|c| c.trim().is_empty()) {
         return Err(Fail::new("Give the command that tests the project."));
     }
-    if ctx.line.has("suggest") || ctx.line.has("packages") || !command.is_empty() {
-        offer(ctx, p.project, revision, ctx.line.has("packages"), command)?;
+    let download = ctx.line.has("download");
+    let packages = ctx.line.has("packages") || download;
+    if ctx.line.has("suggest") || packages || !command.is_empty() {
+        offer(ctx, p.project, revision, (packages, download), command)?;
         return Ok(0);
     }
     if term.json {
@@ -631,7 +839,14 @@ pub fn progress(term: &Term, event: &wb::Event) {
 }
 
 /// Let Formation propose checks, with outside packages if the owner agrees.
-fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool, command: &str) -> Res<()> {
+/// A general yes does not cover a download. That has its own option.
+fn offer(
+    ctx: &Ctx,
+    project: i64,
+    revision: i64,
+    (packages, download): (bool, bool),
+    command: &str,
+) -> Res<()> {
     let term = &ctx.term;
     let suggest = |prepare| {
         term.live(if prepare {
@@ -661,6 +876,51 @@ fn offer(ctx: &Ctx, project: i64, revision: i64, packages: bool, command: &str) 
             && term.agreed("Copy what is needed, to the place named above?")?
         {
             answer = suggest(true)?;
+        }
+    }
+    // What one download makes readable can show that another is needed.
+    for _ in 0..4 {
+        let View::Suggested { notes, fetch, .. } = &answer.1 else {
+            break;
+        };
+        if fetch.is_empty() || (term.json && !download) {
+            break;
+        }
+        let fetch = fetch.clone();
+        let what: Vec<String> = fetch.iter().map(wb::Fetch::label).collect();
+        let what = clean(&what.join(", and "));
+        for note in notes {
+            term.mark("·", note);
+        }
+        let agreed =
+            download || (term.asks() && !term.yes && term.agreed(&format!("Download {what}?"))?);
+        if agreed {
+            answer = worker::follow(
+                Action::Fetch {
+                    project,
+                    fetch,
+                    command: command.into(),
+                },
+                &mut |e| {
+                    if let wb::Event::Progress {
+                        seconds,
+                        output_bytes,
+                        ..
+                    } = e
+                    {
+                        term.live(&format!(
+                            "Downloading {what}, {seconds} s, {} MiB on disk",
+                            output_bytes >> 20
+                        ));
+                    }
+                    term.event(e);
+                },
+            )?;
+        } else if !term.asks() || term.yes {
+            term.next("Download them with", "formation checks --download");
+            break;
+        } else {
+            break;
         }
     }
     proposed(term, project, revision, answer)

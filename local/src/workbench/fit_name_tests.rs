@@ -70,6 +70,7 @@ fn the_criteria_name_a_file_the_same_way() {
         goal: "Mend the fault.".into(),
         evidence: vec![file("a.rs"), file("src/schema.rs")],
         criteria: Box::new(Criteria {
+            looks: vec![],
             schema: CRITERIA_SCHEMA.into(),
             statement: "It holds.\nschema.rs is mended.".into(),
             expect: vec![],

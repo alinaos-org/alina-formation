@@ -468,7 +468,7 @@ def test(home):
     bad("no longer waiting", step + 1, "owner", **EVIDENCE)
     bad("does not answer the open request", step, "owner", **change(GOOD))
     bad("80 plain characters", step, " owner", **EVIDENCE)
-    bad("not in the copy", step, "owner", answer="evidence", paths=["src/missing.py"])
+    bad("None of those files can be shown", step, "owner", answer="evidence", paths=["src/missing.py"])
     bad("at most 24 files", step, "owner", answer="evidence", paths=["src/calc.py"] * 25)
     bad("Invalid workbench request", step, "owner", answer="evidence", paths=[], extra=True)
     waiting(step)
@@ -929,7 +929,7 @@ sys.exit(len(pathlib.Path("src/calc.py").read_text().splitlines()) > 8)
     assert len(listed) == 10 and {r["id"] for r in listed} >= {done, live, pinned}, listed
     assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 7, listed
     assert sum(r["simulated"] for r in listed) == 9
-    assert rows("PRAGMA user_version") == [(12,)]
+    assert rows("PRAGMA user_version") == [(21,)]
     assert rows("SELECT count(*) FROM checks WHERE settled=0") == [(0,)]
     refuse(env, "private copies", action="unlink", project=project, confirmed=True)
     refuse(env, "Confirm removal", action="discard", run=done, confirmed=False)

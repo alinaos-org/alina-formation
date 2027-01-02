@@ -10,7 +10,7 @@ This page takes you from an installed Formation to a tested change on a branch o
 nix profile add .
 ```
 
-This gives you the **Formation by Alina** menu entry and these commands. `formation` does every step in a terminal. `formation-desktop` opens the window. `formation-claude` and `formation-codex` sign a subscription client in. `formation-local` is the headless worker behind all of them. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
+This gives you the **Formation by Alina** menu entry and these commands. `formation` does every step in a terminal. `formation-desktop` opens the window. `formation-claude`, `formation-codex` and `formation-grok` sign a subscription client in. `formation-phone` serves [the page for your phone](52-phone.md), once you turn it on. `formation-local` is the headless worker behind all of them. On NixOS you can instead add this flake's `packages.x86_64-linux.default` to your own packages.
 
 To try it without installing, run `nix build .` and use the programs in `result/bin`.
 
@@ -24,7 +24,8 @@ Formation does not include a model. It asks one you already have, and only after
 |---|---|---|
 | Claude Code | Run `formation-claude connect` and sign in. Formation keeps this sign-in apart from your usual one | Your subscription's included use, inside [daily limits you set](reference.md#set-subscription-limits) |
 | Codex | Run `formation-codex login` and sign in | The same |
-| Anthropic or OpenAI API | Open **API accounts** on the **Runs** page, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
+| Grok Build | Run `formation-grok connect` and sign in. One plan offers models of several makers | Your plan's included use. Formation stops before [pay-as-you-go could begin](49-development-workbench.md#use-grok-build) |
+| An API of Anthropic, OpenAI, xAI or Google, or a router | Open **API accounts** on the **Runs** page, or use `formation account`. Give the full path of a private key file and a monthly ceiling | Money for each request, held against your ceiling first |
 | Ollama, on this computer | Start it with `OLLAMA_NO_CLOUD=1` and a model in it. [Use a model on this computer](49-development-workbench.md#use-a-model-on-this-computer) | Nothing, and no project text leaves the computer. Small models fail more often |
 
 One route is enough. Two different models are better, because the reviewer must not be the model that wrote the change.
@@ -65,14 +66,14 @@ Your own theme is a file in `~/.config/formation/themes/`. It gives ten colours.
 ## Improve a project
 
 1. Choose **+ Improve a project** and give the folder of a Git repository. **New project** names it after the folder. Commit your work first, because a run starts from the current commit.
-2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and for C and C++ tests that CMake runs from the top, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store, or into Formation's own folder if you have no Nix. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. Fetch missing ones yourself first, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
+2. Read the suggested checks. Formation looks for Rust, Go, Python and Node.js tests in the folder and two levels below it, and for C and C++ tests that CMake runs from the top, and uses tools already on this computer. If a project needs outside packages, **Copy what it needs** (**Ctrl+Shift+K**) puts the ones you already downloaded into the Nix store, or into Formation's own folder if you have no Nix. Nothing is downloaded. The same button chooses versions for a Rust library that commits no `Cargo.lock`. If some are not on this computer, **Download what it needs** (the same keys) offers to [download them](49-development-workbench.md#download-missing-packages) and says how many and from where. Nothing is downloaded before you choose it. You can also fetch them yourself, for example with `cargo fetch`, `go mod download`, `npm ci` or a `.venv`.
 3. No tests yet? For Python and Node.js that is fine. A run begins by writing the first tests for its goal, and the suggested check runs them from then on.
 4. Allow the checks. They will run in a sandbox with no network, under limits of time and memory.
 5. Describe one improvement in plain words. Say what should be true afterwards, including what must be refused or stay the same.
 6. Choose **Start**, read what will be sent and to whom, and confirm. A run usually asks four to eight times. **Ctrl+.** stops it and **Ctrl+R** resumes it.
 7. When the run is verified, its page shows the change, file by file. **Review details** adds the criteria, every attempt and the journal. **Ctrl+P** offers to put it on a new branch, and **Ctrl+Shift+P** confirms. Your files, current branch and other branches stay as they are, and nothing is pushed. The same keys take the branch back while it is as Formation made it.
 8. Not quite right? Press **Ctrl+K**, say what should be different and press **Ctrl+Enter**. A new run starts [from this result](49-development-workbench.md#ask-for-changes-to-a-finished-result), and this one stays as it is.
-9. Merge the branch yourself when you are satisfied. The window shows the command and can copy it.
+9. Merge the branch yourself when you are satisfied. The window shows the command and can copy it. If the project is on GitHub, **Ctrl+H** offers [a pull request](49-development-workbench.md#open-a-pull-request) in its place. It shows everything it would send and asks first.
 
 **Verified** means the checks you allowed passed and the reviewer did not object. It does not mean that the change is right. The [live trials](49-development-workbench.md#live-trials) show how often it was.
 
@@ -112,8 +113,13 @@ git merge BRANCH          # the command it prints, when you are satisfied
 |---|---|
 | Split a larger goal, read the parts and start them | `formation improve --split 4 "GOAL"`, `formation parts`, `formation parts --start` |
 | Let Formation find the work | `formation shift`, then `formation parts --start` |
-| Ask for changes to a finished result | `formation revise "WHAT TO CHANGE"` |
+| [Let one goal change another repository too](56-several-repositories.md) | `formation repositories ../web` |
+| [Talk with an agent while it edits](55-edit-live.md) | `formation chat "WHAT YOU WANT"` |
+| Ask why something changed, or what was not tested | `formation ask "WHAT WAS NOT TESTED?"` |
+| Ask for changes to a finished result | `formation revise "WHAT TO CHANGE"`, or `--on FILE:LINE="COMMENT"` |
 | Bring a finished result to your newest commit | `formation refresh`, or `--all` for every one |
+| Give one goal to two models and keep the best tested change | `formation improve --race claude,codex "GOAL"` |
+| Keep the other model's change instead | `formation keep 2` |
 | Leave improvement 2 out of finished work | `formation leave-out 2` |
 | Go on with a run that stopped or waits | `formation resume` |
 | Leave several runs going | `formation improve --queue "GOAL"`, then `formation queue start` |
@@ -122,8 +128,12 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Choose who answers and reviews | `--answers claude:MODEL --reviews codex` |
 | Use a model on this computer | `--answers ollama:MODEL --reviews ollama:OTHER` |
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
+| Prefer a model for one kind of work | `--prefer survey=grok-5`, with `auto` |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
-| Read or change checks | `formation checks`, `formation checks --suggest`, or your own with `formation checks --command "make test"` |
+| See [what a page looks like](57-check-pages.md) before and after a change | `formation checks --pages` |
+| Use [your phone or a browser](52-phone.md) | `formation phone on`, then `formation phone pair` |
+| Follow the project's own rules | `formation rules` shows files such as `AGENTS.md`, and `--approve` follows them after you read them. [More](49-development-workbench.md#follow-the-projects-own-rules) |
+| Read or change checks | `formation checks`, `formation checks --suggest`, with missing packages `formation checks --download`, or your own with `formation checks --command "make test"` |
 
 A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified, 5 when it stopped and 6 while it is still on another computer.
 

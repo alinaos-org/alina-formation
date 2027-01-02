@@ -2,11 +2,17 @@
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
-mod change;
+mod ask;
+pub(super) mod change;
 mod choosing;
+mod issues;
 mod machines;
+mod pages;
+mod past;
 mod plan;
+mod pull;
 mod queue;
+mod rules;
 mod setup;
 mod view;
 pub(super) use view::state_name;
@@ -21,7 +27,7 @@ use std::{
     time::Instant,
 };
 
-const UNAVAILABLE: &str = "The local worker is unavailable. Check the installation.";
+pub(super) const UNAVAILABLE: &str = "The local worker is unavailable. Check the installation.";
 const BUSY: &str = "Formation is still working on the last request.";
 /// A recorded script or reply is a small document. Refuse anything larger.
 const MAX_FILE: u64 = 4 * 1024 * 1024;
@@ -45,7 +51,7 @@ pub(super) enum Visit {
 /// What the answer to one request does. It travels with the request, so no
 /// other answer can do it instead.
 #[derive(Clone, Copy, PartialEq)]
-enum Then {
+pub(super) enum Then {
     /// Its sentence is shown.
     Say,
     /// It was only a read, and the status line stays.
@@ -58,6 +64,8 @@ enum Then {
     Start,
     /// A read after a refusal. The open run's sentence does not replace it.
     Keep,
+    /// A picture of a page. Without it the words still say what changed.
+    Picture,
 }
 
 impl Then {
@@ -74,12 +82,12 @@ impl Then {
 
 /// One workbench request. The worker is never ended from here. A run keeps
 /// going when this window closes, and the next window finds it in the ledger.
-struct Job {
-    events: mpsc::Receiver<wb::Event>,
+pub(super) struct Job {
+    pub(super) events: mpsc::Receiver<wb::Event>,
     then: Then,
 }
 
-fn request(action: wb::Action, then: Then) -> io::Result<Job> {
+pub(super) fn request(action: wb::Action, then: Then) -> io::Result<Job> {
     #[cfg(test)]
     if cfg!(test) {
         let events = window_tests::answered(&action);
@@ -101,6 +109,7 @@ fn request(action: wb::Action, then: Then) -> io::Result<Job> {
             ]
             .into_iter()
             .chain(wb::TOOL_FOLDERS)
+            .chain(wb::MIRRORS)
             .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
         )
         .current_dir("/")
@@ -261,10 +270,14 @@ struct Offer {
     deliver: bool,
     /// A branch Formation added, which can be taken back.
     undeliver: bool,
+    /// A verified change that is or can become a pull request.
+    pull: bool,
     /// A verified change the owner can ask to have changed.
     revise: bool,
     /// Finished improvements of which some can still be left out.
     leave: bool,
+    /// Another change that stands after a race, which can be kept instead.
+    keep: bool,
     /// Parts the owner can approve, or change after a run stopped.
     parts: bool,
     /// The run needs a model and may not ask one again until its owner
@@ -285,8 +298,10 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             remove: false,
             deliver: false,
             undeliver: false,
+            pull: false,
             revise: false,
             leave: false,
+            keep: false,
             parts: false,
             allow: None,
             consult: None,
@@ -298,7 +313,11 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
     let at = front(run);
     let approve = matches!(run.ask.as_deref(), Some(wb::Ask::Approve { .. }));
     // A part whose worker was lost needs a resume, not a reply.
-    let lost = at.id != run.id && at.state == wb::RunState::Working;
+    let lost = at.id != run.id && at.state == wb::RunState::Working
+        || run
+            .racers
+            .iter()
+            .any(|r| matches!(r.state, Some(wb::RunState::Working | wb::RunState::Stopped)));
     let open = waiting && !approve && !lost;
     let most = if run.policy.shift.is_some() {
         wb::MAX_SHIFT_CONSULTS
@@ -315,8 +334,9 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
                 0
             });
     Offer {
-        // A working run, or a wait for a client or for a reply being checked.
-        stop: busy
+        // A working run, or a wait for a client, for a reply being checked or
+        // for a subscription to have room.
+        stop: (busy || run.resumes.is_some())
             && matches!(run.state, wb::RunState::Working | wb::RunState::Waiting)
             && !run.halting,
         resume: !busy
@@ -335,13 +355,21 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             .then(|| (run.policy.consults + 12).min(most)),
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
-        undeliver: !busy && run.delivered.is_some(),
+        undeliver: !busy && run.placed().is_some(),
+        pull: !busy
+            && run.state == wb::RunState::Verified
+            && run.whole.is_none()
+            && run.lands.len() < 2,
         revise: !busy && run.state == wb::RunState::Verified && run.whole.is_none(),
         leave: !busy
             && run.state == wb::RunState::Verified
             && run.delivered.is_none()
             && run.policy.shift.is_some()
             && run.parts.iter().filter(|p| p.done).count() > 1,
+        keep: !busy
+            && run.state == wb::RunState::Verified
+            && run.delivered.is_none()
+            && run.racers.iter().any(|r| r.stands() && !r.kept),
         consult: (open && !run.simulated && left > 0)
             .then(|| Some((team.asked(at.ask.as_deref()?)?, left)))
             .flatten(),
@@ -351,6 +379,15 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
 /// Nothing more happens to this part: it joined, or a shift left it out.
 fn settled(part: &wb::Portion) -> bool {
     part.done || !part.left.is_empty()
+}
+
+/// This model has not ended yet.
+fn running(racer: &wb::Racer) -> bool {
+    !racer.run.is_empty()
+        && matches!(
+            racer.state,
+            Some(wb::RunState::Working | wb::RunState::Waiting)
+        )
 }
 
 /// What a waiting run needs, without source text or paths.
@@ -374,6 +411,11 @@ fn needs(ask: &wb::Ask) -> String {
             "Read the proposed parts. Nothing is written until you start them.".into()
         }
         wb::Ask::Part { number, of, .. } => format!("It is on part {number} of {of}."),
+        wb::Ask::Race { of } => {
+            format!("{of} models race for this goal. Those that are not done wait to be asked.")
+        }
+        // No run waits for an answer to its owner's question.
+        wb::Ask::Question { .. } => String::new(),
     }
 }
 
@@ -397,12 +439,14 @@ enum Tap {
     /// Mark an improvement to be left out, or keep it after all.
     Leave(usize),
     ConfirmLeave,
+    /// Keep another model's change after a race.
+    Keep(usize),
+    /// Take a model out of a race that is on.
+    Withdraw(usize),
     Back,
     Stop,
     Resume,
     Details,
-    /// Open or close one file of the change.
-    File(usize),
     Advanced,
     Reply,
     Remove,
@@ -411,6 +455,13 @@ enum Tap {
     ConfirmConsult,
     Deliver,
     ConfirmDeliver,
+    /// Remove a branch whose delivery was cut off.
+    TakeBack,
+    /// Show what a pull request would send, or how the one there stands.
+    Pull,
+    /// Send what was shown, or answer what was said there.
+    ConfirmPull,
+    CopyPull,
     /// Write what to change about a finished result, or close that again.
     Revise,
     ConfirmRevise,
@@ -424,15 +475,33 @@ enum Tap {
     Read,
     Linking,
     Target(usize),
+    /// Add the folder to the open project, beside its first repository.
+    Beside,
+    ReadOnly,
+    /// Take a repository out of the open project, once asked and once sure.
+    Detach(usize),
     Pick,
     Link,
     Suggest,
     LoadRunner,
     Command,
+    /// Propose a check that looks at the project's pages.
+    Pages,
     Packages,
+    Download,
     SetAside,
     StopTrying,
     Grant,
+    /// The rules every run here follows, and one file or check of them.
+    Rules,
+    RulesRead(usize),
+    /// Approve the words on screen, or show the next ones that wait.
+    RulesFollow,
+    RulesDrop(usize),
+    RulesMust(usize),
+    RulesOpen(usize),
+    RulesClose,
+    RulesTake,
     Answers,
     Reviews,
     Suggested,
@@ -443,8 +512,13 @@ enum Tap {
     /// Give one kind of request to one model, by its place in `REQUESTS`.
     Fix(usize),
     Unfix(usize),
+    /// Use the typed model for this request whenever it is offered.
+    Prefer(usize),
     Offers,
     Split,
+    /// Race several models, and which.
+    Race,
+    Racer(usize),
     Find,
     Most,
     Minutes,
@@ -490,6 +564,39 @@ enum Tap {
     Daily,
     Background,
     Notice,
+    /// Write a question about the open run, or close that again.
+    Question,
+    SendQuestion,
+    StopQuestion,
+    EarlierQuestions,
+    /// Read this answer aloud, or the latest one.
+    Aloud(Option<i64>),
+    /// How many questions private sessions may ask in a day.
+    Asks,
+    Awake,
+    News,
+    /// Write a time at which queued work starts by itself.
+    Later,
+    /// Give an entry that time, or take its time back.
+    StartAt(usize),
+    /// Earlier runs, use over time and old results.
+    Past,
+    Seek,
+    Hit(usize),
+    Usage,
+    Old,
+    RemoveOld,
+    CleanDaily,
+    /// List the open issues on GitHub, use one, or let go of it.
+    Issues,
+    Issue(usize),
+    NoIssue,
+    /// Let issues or failed checks of this project start work, or end that.
+    Labels,
+    Failures,
+    WatchNow(usize),
+    WatchDaily(usize),
+    EndWatch(usize),
 }
 
 pub(super) struct Panel {
@@ -515,8 +622,14 @@ pub(super) struct Panel {
     setup: setup::Setup,
     choosing: choosing::Choosing,
     accounts: accounts::Accounts,
+    rules: rules::Rules,
     machines: machines::Machines,
     lines: queue::Queue,
+    past: past::Past,
+    /// When the next queued work starts by itself, and whether that shows.
+    begins: Entity<Editor>,
+    later: bool,
+    issues: issues::Issues,
     projects: Vec<wb::Linked>,
     project: Option<i64>,
     runs: Vec<wb::RunBrief>,
@@ -529,12 +642,12 @@ pub(super) struct Panel {
     opening: Option<String>,
     run: Option<Box<wb::RunView>>,
     bundle: Option<Box<wb::Bundle>>,
+    /// Pictures of the open run's pages.
+    pictures: pages::Pictures,
     /// The run, and when it last changed, whose evidence was asked for.
     evidence: Option<(String, i64)>,
-    /// The change in that evidence, by file.
-    changed: Vec<change::File>,
-    /// Files of it the owner opened or closed.
-    turned: Vec<usize>,
+    /// The change in that evidence, and comments on its lines.
+    review: change::Review,
     details: bool,
     advanced: bool,
     removing: bool,
@@ -542,6 +655,8 @@ pub(super) struct Panel {
     consulting: bool,
     /// The owner asked to add a branch and has not confirmed yet.
     delivering: bool,
+    pulls: pull::Pulls,
+    questions: ask::Questions,
     /// Improvements marked to be left out of the finished work, by number.
     leaving: Vec<u32>,
     unasked: Unasked,
@@ -580,7 +695,12 @@ impl Panel {
         let root = cx.focus_handle();
         root.focus(window, cx);
         let goal = cx.new(|cx| {
-            let mut e = Editor::new("Describe one improvement to this project…", 3, 2000, cx);
+            let mut e = Editor::new(
+                "Describe one improvement to this project…",
+                3,
+                wb::MAX_GOAL,
+                cx,
+            );
             e.entry(3, "Improvement");
             e
         });
@@ -595,10 +715,16 @@ impl Panel {
             e
         });
         let note = cx.new(|cx| {
-            let mut e = Editor::new("Say what should be different…", 3, 2000, cx);
-            e.entry(3, "What to change");
+            let mut e = Editor::new("Say what should be different…", 4, wb::MAX_GOAL, cx);
+            e.entry(4, "What to change");
             e
         });
+        let begins = cx.new(|cx| {
+            let mut e = Editor::new("22:30, tomorrow 06:00 or 3d 06:00", 1, 40, cx);
+            e.entry(1, "Start at this time");
+            e
+        });
+        cx.observe(&begins, |_, _, cx| cx.notify()).detach();
         cx.observe(&note, |_, _, cx| cx.notify()).detach();
         cx.observe(&goal, |_, _, cx| cx.notify()).detach();
         cx.observe(&parts, |_, _, cx| cx.notify()).detach();
@@ -632,8 +758,13 @@ impl Panel {
             setup: setup::Setup::new(cx),
             choosing: choosing::Choosing::default(),
             accounts: accounts::Accounts::new(cx),
+            rules: rules::Rules::new(cx),
             machines: machines::Machines::new(cx),
             lines: queue::Queue::default(),
+            past: past::Past::new(cx),
+            begins,
+            later: false,
+            issues: issues::Issues::default(),
             projects: Vec::new(),
             project,
             runs: Vec::new(),
@@ -643,14 +774,16 @@ impl Panel {
             opening: None,
             run: None,
             bundle: None,
+            pictures: pages::Pictures::default(),
             evidence: None,
-            changed: vec![],
-            turned: vec![],
+            review: change::Review::new(cx),
             details: false,
             advanced: false,
             removing: false,
             consulting: false,
             delivering: false,
+            pulls: pull::Pulls::default(),
+            questions: ask::Questions::new(cx),
             leaving: Vec::new(),
             unasked: Unasked::default(),
             described: None,
@@ -760,6 +893,7 @@ impl Panel {
     pub(super) fn describe(&mut self, goal: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.visit(Visit::Describe, window, cx);
         if !goal.is_empty() {
+            self.issues.forget();
             self.goal.update(cx, |e, cx| e.set(goal, cx));
         }
     }
@@ -783,6 +917,7 @@ impl Panel {
             | wb::Action::Reply { .. }
             | wb::Action::Consult { .. }
             | wb::Action::LeaveOut { .. }
+            | wb::Action::Keep { .. }
             | wb::Action::SendRun { .. }
             | wb::Action::FollowRun { .. }
             | wb::Action::ReclaimRun { .. }
@@ -797,6 +932,7 @@ impl Panel {
                 self.described = None;
                 self.revised = None;
                 self.driver = Some(job);
+                self.lines.carried = false;
             }
             Err(_) => self.status = UNAVAILABLE.into(),
         }
@@ -819,21 +955,26 @@ impl Panel {
     }
 
     /// What is open. A change can take the focused field off the screen.
-    fn screen(&self) -> [bool; 7] {
+    fn screen(&self) -> [bool; 11] {
         [
             self.run.is_some(),
             self.revising,
+            self.questions.open,
             self.setup.linking,
             self.setup.grant.is_some(),
             self.accounts.open,
+            self.rules.open,
             self.lines.open,
             self.machines.form(),
+            self.past.open,
+            self.later,
         ]
     }
 
     /// Drain both workers. Returns the delay before the next look.
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> u64 {
-        let mut changed = false;
+        // An emptied field is no longer about an issue.
+        let mut changed = self.goal.read(cx).value().is_empty() && self.issues.forget();
         let screen = self.screen();
         for driving in [true, false] {
             let slot = if driving {
@@ -878,6 +1019,7 @@ impl Panel {
                 }
             }
         }
+        changed |= self.listen(window, cx);
         if let Some(job) = self.launched.take() {
             let ended = loop {
                 match job.events.try_recv() {
@@ -898,11 +1040,16 @@ impl Panel {
         let watched = self
             .run
             .as_ref()
-            .is_some_and(|r| r.active || self.driver.is_some());
+            .is_some_and(|r| r.active || self.driver.is_some() || r.resumes.is_some());
+        let every = match &self.run {
+            // It changes when its subscription has room again.
+            Some(r) if r.resumes.is_some() => 10,
+            _ => 1,
+        };
         if watched
             && self.quick.is_none()
             && self.queue.is_empty()
-            && self.refreshed.elapsed() >= Duration::from_secs(1)
+            && self.refreshed.elapsed() >= Duration::from_secs(every)
             && let Some(run) = self.open_run().map(str::to_owned)
         {
             self.ask(wb::Action::Run { run }, true);
@@ -931,7 +1078,7 @@ impl Panel {
         if changed {
             cx.notify();
         }
-        if self.driver.is_some() || self.quick.is_some() {
+        if self.driver.is_some() || self.quick.is_some() || self.questions.busy() {
             30
         } else {
             150
@@ -940,6 +1087,7 @@ impl Panel {
 
     fn heard(&mut self, event: wb::Event, driving: bool, then: Then, cx: &mut Context<Self>) {
         match event {
+            wb::Event::Error { .. } if then == Then::Picture => {}
             wb::Event::Error { message } => {
                 // Before the first project there is nothing more to read, and
                 // the page already says what to do.
@@ -951,6 +1099,7 @@ impl Panel {
                 self.opening = None;
                 self.unprepared();
                 self.unaccounted();
+                self.unruled();
             }
             wb::Event::Progress { check, seconds, .. } => self.checking = Some((check, seconds)),
             wb::Event::Stage {
@@ -969,6 +1118,9 @@ impl Panel {
                     };
                     if from.read(cx).value() == sent {
                         from.update(cx, |e, cx| e.set("", cx));
+                    }
+                    if self.revised.is_some() {
+                        self.review.sent();
                     }
                 }
                 if driving && self.following && self.driven.as_ref() != Some(&run) {
@@ -1001,6 +1153,8 @@ impl Panel {
                     self.shown(say, view, then, cx);
                 }
             }
+            // The conversation page reads its own worker.
+            wb::Event::Said { .. } | wb::Event::Typing { .. } => {}
         }
     }
 
@@ -1022,6 +1176,7 @@ impl Panel {
                         self.ask(wb::Action::Runs { project }, true);
                         self.ask(wb::Action::Runner { project }, true);
                         self.ask(wb::Action::Scorecard { project }, true);
+                        self.reread();
                     }
                     None => self.runs.clear(),
                 }
@@ -1072,6 +1227,14 @@ impl Panel {
                         self.consulting = offer(&run, false, self.setup.team).consult.is_some();
                     }
                     self.unshown.seen(&run.id);
+                    if opening {
+                        self.ask(
+                            wb::Action::Questions {
+                                run: run.id.clone(),
+                            },
+                            true,
+                        );
+                    }
                     // A finished run shows its change without being asked.
                     let now = (run.id.clone(), run.updated);
                     if matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified)
@@ -1080,7 +1243,14 @@ impl Panel {
                         self.ask(wb::Action::Evidence { run: now.0.clone() }, true);
                         self.evidence = Some(now);
                     }
+                    let waits = run.resumes.is_some();
+                    for action in self.pictures.missing(&run) {
+                        self.ask_for(action, Then::Picture);
+                    }
                     self.run = Some(run);
+                    if waits {
+                        self.carry_on();
+                    }
                 }
             }
             wb::View::Runner {
@@ -1096,14 +1266,17 @@ impl Panel {
                 why,
                 ..
             } if Some(project) == self.project => self.setup.advice = Some((suggested, why)),
+            wb::View::Rules { rules } => self.ruled(say, rules),
             wb::View::Queue {
                 items,
                 policy,
                 working,
                 repeats,
                 allowed,
+                watches,
                 background,
             } => {
+                self.lines.watches = watches;
                 self.lines.repeats = repeats;
                 self.lines.allowed = allowed;
                 self.lines.background = background;
@@ -1130,9 +1303,45 @@ impl Panel {
                 self.machines_listed(machines, about, note);
             }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
+            wb::View::Found {
+                hits,
+                days,
+                removed,
+                ..
+            } => {
+                self.status = say.clone();
+                self.past.found(say, hits, days.map(|d| (d, removed)));
+            }
+            wb::View::Used { days, rows } => {
+                self.status = say.clone();
+                self.past.used(say, days, rows);
+            }
             wb::View::Followed { results, .. } => {
                 self.status = say;
                 self.followed = results;
+            }
+            wb::View::PullOffer { offer } => {
+                if self
+                    .pulls
+                    .offered(self.run.as_ref().map(|r| r.id.as_str()), offer)
+                {
+                    self.status = say;
+                }
+            }
+            wb::View::Pull { status } => {
+                let open = self.run.as_ref().and_then(|r| r.pull.as_ref());
+                if self.pulls.read(open, status) {
+                    self.status = say;
+                }
+            }
+            wb::View::Issues {
+                project,
+                repository,
+                issues,
+                ..
+            } if Some(project) == self.project => {
+                self.status.clone_from(&say);
+                self.issues.listed(project, repository, issues, say);
             }
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 if self
@@ -1140,10 +1349,16 @@ impl Panel {
                     .as_ref()
                     .is_none_or(|b| b.patch_sha256 != bundle.patch_sha256)
                 {
-                    self.changed = change::read(&bundle.patch);
-                    self.turned.clear();
+                    self.review.set(&bundle.patch);
                 }
                 self.bundle = Some(bundle);
+            }
+            wb::View::Picture { sha256, png, .. } => self.pictures.add(sha256, &png),
+            wb::View::Questions { run, questions, .. } => {
+                if then != Then::Hush {
+                    self.status = say;
+                }
+                self.questioned(&run, questions);
             }
             wb::View::Discarded { run } => {
                 if self.open_run() == Some(run.as_str()) {
@@ -1157,11 +1372,18 @@ impl Panel {
         }
     }
 
+    /// Whether the owner said what to change, in words or on lines.
+    fn asked(&self, note: &str) -> bool {
+        wb::valid_goal(note) || (note.is_empty() && !self.review.remarks.is_empty())
+    }
+
     fn forget(&mut self) {
+        self.pulls.clear();
+        self.questions.clear();
         self.bundle = None;
+        self.pictures.clear();
         self.evidence = None;
-        self.changed.clear();
-        self.turned.clear();
+        self.review.clear();
     }
 
     fn close(&mut self) {
@@ -1215,6 +1437,7 @@ impl Panel {
             (Tap::Project(i), None, _) if !working => {
                 if let Some(p) = self.projects.get(i) {
                     self.project = Some(p.project);
+                    self.issues.leave();
                     self.setup.grant = None;
                     self.runs.clear();
                     self.late.clear();
@@ -1225,6 +1448,7 @@ impl Panel {
                     self.ask(wb::Action::Scorecard { project }, true);
                     self.plan.checks(vec![]);
                     self.ask(wb::Action::Runner { project }, true);
+                    self.reread();
                 }
             }
             (Tap::Begin, None, _) => self.begin(cx),
@@ -1274,13 +1498,6 @@ impl Panel {
                 self.details = !self.details;
                 if self.details {
                     self.ask(wb::Action::Evidence { run }, true);
-                }
-            }
-            (Tap::File(i), ..) => {
-                if let Some(at) = self.turned.iter().position(|t| *t == i) {
-                    self.turned.remove(at);
-                } else {
-                    self.turned.push(i);
                 }
             }
             (Tap::Advanced, ..) => self.advanced = !self.advanced,
@@ -1357,7 +1574,12 @@ impl Panel {
                 if self.delivering =>
             {
                 self.delivering = false;
-                self.status = "Adding a branch to your repository…".into();
+                self.status = match &self.run {
+                    Some(r) if r.lands.len() > 1 => {
+                        format!("Adding a branch to {}…", r.target())
+                    }
+                    _ => "Adding a branch to your repository…".into(),
+                };
                 self.ask(
                     wb::Action::Deliver {
                         run,
@@ -1383,6 +1605,32 @@ impl Panel {
                     },
                     false,
                 );
+            }
+            (
+                Tap::TakeBack,
+                Some(run),
+                Some(Offer {
+                    undeliver: true, ..
+                }),
+            ) => {
+                self.status = "Taking the branch back…".into();
+                self.ask(
+                    wb::Action::Undeliver {
+                        run,
+                        confirmed: true,
+                    },
+                    false,
+                );
+            }
+            (Tap::Pull, Some(run), Some(Offer { pull: true, .. })) => self.pull(run),
+            (Tap::ConfirmPull, Some(run), Some(Offer { pull: true, .. })) => {
+                self.confirm_pull(run, window, cx);
+            }
+            (Tap::CopyPull, Some(_), _) => {
+                if let Some(pull) = self.run.as_ref().and_then(|r| r.pull.as_ref()) {
+                    cx.write_to_clipboard(ClipboardItem::new_string(pull.url.clone()));
+                    self.status = "Copied the link.".into();
+                }
             }
             (Tap::Leave(i), Some(_), Some(Offer { leave: true, .. })) => {
                 let parts = self.run.as_ref().map_or(&[][..], |r| &r.parts);
@@ -1415,11 +1663,45 @@ impl Panel {
                 });
             }
             (Tap::Leave(_) | Tap::ConfirmLeave, ..) => {}
+            (Tap::Keep(_), Some(_), _) if working => self.status = BUSY.into(),
+            (Tap::Keep(i), Some(run), Some(Offer { keep: true, .. })) => {
+                let racer = self.run.as_ref().and_then(|r| r.racers.get(i));
+                match racer {
+                    Some(r) if r.kept => {
+                        self.status = "That change is the one that is kept.".into();
+                    }
+                    Some(r) if r.stands() => {
+                        self.status = format!("Keeping the change by {} instead…", r.by);
+                        (self.delivering, self.removing) = (false, false);
+                        self.drive(wb::Action::Keep {
+                            run,
+                            number: i as u32 + 1,
+                            confirmed: true,
+                        });
+                    }
+                    Some(_) => self.status = "Only a change that passed can be kept.".into(),
+                    None => {}
+                }
+            }
+            (Tap::Withdraw(i), Some(_), Some(Offer { stop: true, .. })) => {
+                let racer = self.run.as_ref().and_then(|r| r.racers.get(i));
+                let racer = racer.filter(|r| running(r)).map(|r| r.run.clone());
+                if let Some(run) = racer {
+                    // The answer is about that model's run. The next look at
+                    // this one shows it.
+                    self.ask(wb::Action::Halt { run }, true);
+                    self.status =
+                        "It leaves the race once its running step has ended. The others go on."
+                            .into();
+                }
+            }
+            (Tap::Keep(_) | Tap::Withdraw(_), ..) => {}
             (Tap::Revise, Some(run), Some(Offer { revise: true, .. })) => {
                 self.revising = !self.revising;
                 self.delivering = false;
                 self.removing = false;
                 self.leaving.clear();
+                self.questions.open = false;
                 if self.revising {
                     if self.noted.as_ref() != Some(&run) {
                         self.note.update(cx, |e, cx| e.set("", cx));
@@ -1435,13 +1717,14 @@ impl Panel {
             }
             (Tap::ConfirmRevise, Some(run), Some(Offer { revise: true, .. })) if self.revising => {
                 let note = self.note.read(cx).value().to_owned();
-                if !wb::valid_goal(note.trim()) {
+                if !self.asked(note.trim()) {
                     self.status = "Say what should be different in a sentence or two first.".into();
                 } else {
                     self.status = "Formation is opening a private copy of this result…".into();
                     self.drive(wb::Action::Revise {
                         run: run.clone(),
                         note: note.trim().to_owned(),
+                        remarks: self.review.remarks.clone(),
                         policy: None,
                         script: None,
                     });
@@ -1477,7 +1760,7 @@ impl Panel {
                 let Some(open) = self.run.as_ref() else {
                     return;
                 };
-                if !wb::valid_goal(&goal) {
+                if !self.asked(&goal) {
                     self.status = "Say what should be different in a sentence or two first.".into();
                     return;
                 }
@@ -1489,6 +1772,9 @@ impl Panel {
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                         revises: Some(run),
+                        remarks: self.review.remarks.clone(),
+                        start: None,
+                        origin: None,
                     },
                     Then::Change,
                 );
@@ -1499,7 +1785,13 @@ impl Panel {
                         "git merge {}",
                         there.branch
                     )));
-                    self.status = "Copied. Run it in your repository when you are ready.".into();
+                    self.status = match there.places.len() {
+                        0 | 1 => "Copied. Run it in your repository when you are ready.".into(),
+                        _ => format!(
+                            "Copied. Run it in {} when you are ready.",
+                            there.whereabouts()
+                        ),
+                    };
                 }
             }
             (Tap::Read, ..) => self.result.focus(window, cx),
@@ -1515,6 +1807,9 @@ impl Panel {
                 None,
                 _,
             ) => self.status = self.plan.tap(tap),
+            (Tap::Race | Tap::Racer(_), None, _) => {
+                self.status = self.plan.enter(tap, self.setup.team);
+            }
             (Tap::Parts, Some(_), Some(Offer { parts: true, .. })) => {
                 self.changing = !self.changing;
                 if self.changing {
@@ -1583,15 +1878,58 @@ impl Panel {
                 | Tap::RepeatNow(_)
                 | Tap::Spoken
                 | Tap::Daily
+                | Tap::Asks
                 | Tap::Background
-                | Tap::Notice,
+                | Tap::Notice
+                | Tap::Awake
+                | Tap::News
+                | Tap::Later
+                | Tap::StartAt(_)
+                | Tap::Labels
+                | Tap::Failures
+                | Tap::WatchNow(_)
+                | Tap::WatchDaily(_)
+                | Tap::EndWatch(_),
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
+            (
+                Tap::Question
+                | Tap::SendQuestion
+                | Tap::StopQuestion
+                | Tap::EarlierQuestions
+                | Tap::Aloud(_),
+                Some(_),
+                _,
+            ) => self.questioning(tap, window, cx),
+            (
+                Tap::Past
+                | Tap::Seek
+                | Tap::Hit(_)
+                | Tap::Usage
+                | Tap::Old
+                | Tap::RemoveOld
+                | Tap::CleanDaily,
+                None,
+                _,
+            ) => self.recall(tap, window, cx),
+            (Tap::Issues | Tap::Issue(_) | Tap::NoIssue, None, _) => self.issue(tap, window, cx),
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
-            (Tap::Itself, ..) if !working => self.choose(tap),
+            (Tap::Itself, ..) if !working => self.choose(tap, cx),
+            (
+                Tap::Rules
+                | Tap::RulesRead(_)
+                | Tap::RulesFollow
+                | Tap::RulesDrop(_)
+                | Tap::RulesMust(_)
+                | Tap::RulesOpen(_)
+                | Tap::RulesClose
+                | Tap::RulesTake,
+                None,
+                _,
+            ) => self.rule(tap, window, cx),
             (
                 Tap::Machines
                 | Tap::Machine(_)
@@ -1610,19 +1948,29 @@ impl Panel {
                 self.moving(tap)
             }
             (
-                Tap::AnyRoute | Tap::Route(_) | Tap::Fix(_) | Tap::Unfix(_) | Tap::Offers,
+                Tap::AnyRoute
+                | Tap::Route(_)
+                | Tap::Fix(_)
+                | Tap::Unfix(_)
+                | Tap::Prefer(_)
+                | Tap::Offers,
                 None,
                 _,
-            ) => self.choose(tap),
+            ) => self.choose(tap, cx),
             (
                 Tap::Linking
                 | Tap::Target(_)
+                | Tap::Beside
+                | Tap::ReadOnly
+                | Tap::Detach(_)
                 | Tap::Pick
                 | Tap::Link
                 | Tap::Suggest
                 | Tap::LoadRunner
                 | Tap::Command
+                | Tap::Pages
                 | Tap::Packages
+                | Tap::Download
                 | Tap::SetAside
                 | Tap::StopTrying
                 | Tap::Grant,
@@ -1687,6 +2035,7 @@ impl Panel {
             goal,
             policy: self.policy(),
             script,
+            origin: self.issues.origin(project),
         });
         if self.driver.is_some() {
             self.described = Some(self.goal.read(cx).value().to_owned());
@@ -1698,12 +2047,24 @@ impl Panel {
         if e.is_held || k.modifiers.alt || e.prefer_character_input {
             return;
         }
+        if let Some(what) = self.review.key(e).filter(|_| self.run.is_some()) {
+            change::mark(self, what, window, cx);
+            // One that could not be added is still being written.
+            if !self.review.writing {
+                self.root.focus(window, cx);
+            }
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         let tap = if k.modifiers.control || k.modifiers.platform {
             match k.key.as_str() {
                 "enter" if self.run.is_none() && k.modifiers.shift => Tap::Enqueue,
                 "enter" if self.run.is_none() => Tap::Begin,
                 "j" if self.run.is_none() && k.modifiers.shift => Tap::WorkQueue,
                 "j" if self.run.is_none() => Tap::Lines,
+                "j" if k.modifiers.shift => Tap::Aloud(None),
+                "j" => Tap::Question,
                 "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
                 "t" if self.run.is_none() && k.modifiers.shift => Tap::Notice,
                 "t" if self.run.is_none() => Tap::Machines,
@@ -1711,6 +2072,7 @@ impl Panel {
                 "t" if self.run.as_ref().is_some_and(|r| r.away.is_some()) => Tap::Follow,
                 "t" => Tap::Send,
                 "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
+                "enter" if self.questions.open => Tap::SendQuestion,
                 "enter" if self.revising && k.modifiers.shift => Tap::QueueRevise,
                 "enter" if self.revising => Tap::ConfirmRevise,
                 "." if self.trying() => Tap::StopTrying,
@@ -1720,7 +2082,10 @@ impl Panel {
                 "r" if self.run.is_none() && k.modifiers.shift => Tap::ConfirmMachine,
                 "r" => Tap::Resume,
                 "d" if self.setup.grant.is_some() && k.modifiers.shift => Tap::Command,
+                // The same keys copy packages when there is nothing to download.
+                "k" if k.modifiers.shift && self.run.is_none() && self.downloads() => Tap::Download,
                 "d" => Tap::Details,
+                "e" if self.run.is_none() && k.modifiers.shift => Tap::Later,
                 "e" => {
                     self.advanced = !self.advanced;
                     if self.advanced {
@@ -1738,11 +2103,14 @@ impl Panel {
                 }
                 "delete" if k.modifiers.shift => Tap::ConfirmRemove,
                 "delete" => Tap::Remove,
+                "g" if self.run.is_none() && !k.modifiers.shift => Tap::Issues,
                 "g" if k.modifiers.shift => Tap::ConfirmConsult,
                 "g" => Tap::Consult,
                 "p" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmDeliver,
                 "p" if self.run.is_some() => Tap::Deliver,
                 "p" if !k.modifiers.shift => Tap::UpdateAll,
+                "h" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmPull,
+                "h" if self.run.is_some() => Tap::Pull,
                 "l" if self.run.is_none() && k.modifiers.shift => Tap::Link,
                 "l" if self.run.is_none() => Tap::Linking,
                 "u" if self.run.is_none() && k.modifiers.shift => Tap::Grant,
@@ -1751,7 +2119,11 @@ impl Panel {
                 "b" if self.run.is_none() => Tap::Accounts,
                 "f" if self.run.is_none() && k.modifiers.shift => Tap::Every,
                 "f" if self.run.is_none() => Tap::Find,
+                "s" if self.run.is_none() && k.modifiers.shift => Tap::Past,
                 "s" if self.run.is_none() => Tap::Split,
+                "y" if self.run.is_none() && k.modifiers.shift => Tap::Usage,
+                "x" if self.run.is_none() && k.modifiers.shift => Tap::Pages,
+                "y" if self.run.is_none() => Tap::Race,
                 "s" if k.modifiers.shift => Tap::StartParts,
                 "s" => Tap::Parts,
                 "m" if k.modifiers.shift => Tap::Reviews,
@@ -1759,7 +2131,11 @@ impl Panel {
                 "i" if self.run.is_none() && k.modifiers.shift => Tap::Offers,
                 "i" if !k.modifiers.shift => Tap::Itself,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
+                "o" if self.run.is_none() && k.modifiers.shift && self.rules.open => {
+                    Tap::RulesFollow
+                }
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
+                "o" if self.run.is_none() => Tap::Rules,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
                     window.prevent_default();
@@ -1772,8 +2148,12 @@ impl Panel {
                 "x" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmLeave,
                 digit @ ("1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
                     let at = digit.parse::<usize>().unwrap_or(1) - 1;
-                    if self.run.is_some() {
+                    if self.run.as_ref().is_some_and(|r| !r.racers.is_empty()) {
+                        Tap::Keep(at)
+                    } else if self.run.is_some() {
                         Tap::Leave(at)
+                    } else if self.issues.open {
+                        Tap::Issue(at)
                     } else {
                         Tap::Open(at)
                     }
@@ -1808,6 +2188,13 @@ impl Panel {
                     cx.stop_propagation();
                     return;
                 }
+                "enter"
+                    if self.run.is_none()
+                        && self.past.open
+                        && self.past.words.read(cx).focus.is_focused(window) =>
+                {
+                    Tap::Seek
+                }
                 "escape" if self.removing => Tap::Remove,
                 "escape" if self.run.is_some() && self.machines.sending => Tap::Send,
                 "escape" if self.run.is_none() && self.machines.asking() => {
@@ -1820,6 +2207,7 @@ impl Panel {
                 }
                 "escape" if self.consulting => Tap::Consult,
                 "escape" if self.delivering => Tap::Deliver,
+                "escape" if self.pulls.asking() => Tap::Pull,
                 "escape" if !self.leaving.is_empty() => {
                     self.leaving.clear();
                     self.status = "Every improvement stays.".into();
@@ -1829,13 +2217,24 @@ impl Panel {
                     cx.stop_propagation();
                     return;
                 }
+                "escape" if self.questions.hush() => {
+                    self.status = "Reading stopped.".into();
+                    cx.notify();
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
+                "escape" if self.questions.open => Tap::Question,
                 "escape" if self.changing => Tap::Parts,
                 "escape" if self.revising => Tap::Revise,
                 "escape" if self.run.is_some() => Tap::Back,
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
+                "escape" if self.rules.open => Tap::Rules,
                 "escape" if self.setup.linking => Tap::Linking,
                 "escape" if self.accounts.open => Tap::Accounts,
                 "escape" if self.machines.open => Tap::Machines,
+                "escape" if self.past.open => Tap::Past,
+                "escape" if self.later => Tap::Later,
                 "escape" if self.lines.open => Tap::Lines,
                 "f5" => Tap::Refresh,
                 "f6" => Tap::Read,
@@ -1849,7 +2248,7 @@ impl Panel {
 }
 
 #[cfg(test)]
-mod window_tests;
+pub(super) mod window_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1861,6 +2260,7 @@ mod tests {
             project: 1,
             space: "fedcba9876543210fedcba9876543210".into(),
             goal: "Add a triple function.".into(),
+            rules: vec![],
             state,
             stage: wb::Stage::Test,
             attempt: 1,
@@ -1877,16 +2277,23 @@ mod tests {
             criteria_digest: String::new(),
             table: Vec::new(),
             beside: Vec::new(),
+            sights: Vec::new(),
             altered: Vec::new(),
             searching: Vec::new(),
             branch: String::new(),
             delivered: None,
+            lands: vec![],
+            unfinished: None,
+            pull: None,
             journal: Vec::new(),
             parts: vec![],
+            racers: vec![],
             current: None,
             whole: None,
             away: None,
             revises: None,
+            origin: None,
+            resumes: None,
             created: 0,
             updated: 0,
         }
@@ -1935,10 +2342,12 @@ mod tests {
                 expect: vec![],
                 tests: vec![],
                 protect: vec![],
+                looks: vec![],
             }),
             patch: String::new(),
             results: vec![],
             beside: vec![],
+            sights: vec![],
             searching: vec![],
             author: author.into(),
         };
@@ -1962,8 +2371,10 @@ mod tests {
             remove: false,
             deliver: false,
             undeliver: false,
+            pull: false,
             revise: false,
             leave: false,
+            keep: false,
             parts: false,
             allow: None,
             consult: None,
@@ -2000,6 +2411,7 @@ mod tests {
                 Offer {
                     remove: true,
                     deliver: done == wb::RunState::Verified,
+                    pull: done == wb::RunState::Verified,
                     revise: done == wb::RunState::Verified,
                     ..none.clone()
                 }
@@ -2011,6 +2423,7 @@ mod tests {
             branch: "formation/x".into(),
             commit: String::new(),
             at: 0,
+            places: vec![],
         });
         let after = offer(&placed, false, setup::Team::default());
         assert!(!after.deliver && after.undeliver && after.revise);
@@ -2113,6 +2526,7 @@ mod tests {
                 sha256: String::new(),
             }],
             criteria: Box::new(wb::Criteria {
+                looks: vec![],
                 schema: wb::CRITERIA_SCHEMA.into(),
                 statement: "It triples.".into(),
                 expect: Vec::new(),

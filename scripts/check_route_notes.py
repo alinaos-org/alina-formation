@@ -154,7 +154,7 @@ def exercise(home, server):
     assert "routes" not in scores(env)
     with sqlite3.connect(path) as db:
         assert db.execute("select count(*) from route_notes").fetchone() == (0,)
-        assert db.execute("pragma user_version").fetchone() == (32,)
+        assert db.execute("pragma user_version").fetchone() == (34,)
         assert not db.execute("pragma foreign_key_check").fetchall()
     print(
         "Daily cap held, unsent distinguished, project isolation and cascading deletion passed."

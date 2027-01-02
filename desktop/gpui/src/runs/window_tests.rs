@@ -5,9 +5,9 @@ use gpui::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
 
 /// One request the window sent. Dropping `say` ends the stand-in worker.
-struct Sent {
-    action: wb::Action,
-    say: mpsc::Sender<wb::Event>,
+pub(crate) struct Sent {
+    pub(crate) action: wb::Action,
+    pub(crate) say: mpsc::Sender<wb::Event>,
 }
 
 thread_local! {
@@ -21,6 +21,11 @@ pub(super) fn answered(action: &wb::Action) -> mpsc::Receiver<wb::Event> {
     let action = serde_json::from_value(action).unwrap();
     SENT.with_borrow_mut(|sent| sent.push(Sent { action, say }));
     events
+}
+
+/// Every request no test has answered yet.
+pub(crate) fn sent<R>(f: impl FnOnce(&mut Vec<Sent>) -> R) -> R {
+    SENT.with_borrow_mut(f)
 }
 
 const A: &str = "0123456789abcdef0123456789abcdef";
@@ -122,6 +127,8 @@ fn long(action: &wb::Action) -> bool {
             | wb::Action::RefreshAll { .. }
             | wb::Action::Resume { .. }
             | wb::Action::Consult { .. }
+            | wb::Action::Question { .. }
+            | wb::Action::Fetch { .. }
     )
 }
 
@@ -287,10 +294,14 @@ fn an_earlier_look_at_the_queue_is_not_the_answer(cx: &mut TestAppContext) {
                 paused,
                 slots: 1,
                 tell: false,
+                awake: false,
+                news: false,
+                clean: 0,
             },
             working: false,
             repeats: vec![],
             allowed: vec![],
+            watches: vec![],
             background: Default::default(),
         }),
     };
@@ -379,6 +390,7 @@ fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppCont
         branch: "formation/x".into(),
         commit: String::new(),
         at: 0,
+        places: vec![],
     });
     desk.open(placed);
     desk.keys("ctrl-shift-p");
@@ -397,12 +409,115 @@ fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn a_pull_request_sends_only_what_was_shown(cx: &mut TestAppContext) {
+    let asks = |action: &wb::Action| matches!(action, wb::Action::PullRequest { .. });
+    let offer = |run: &str| wb::View::PullOffer {
+        offer: Box::new(wb::PullOffer {
+            run: run.into(),
+            repository: "a/b".into(),
+            public: true,
+            base: "main".into(),
+            branch: "formation/x".into(),
+            commits: 1,
+            commit: "c".into(),
+            draft: false,
+            title: "T".into(),
+            body: "B".into(),
+            updates: None,
+            seal: "s".into(),
+        }),
+    };
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    desk.keys("ctrl-shift-h");
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| asks(a))));
+    desk.keys("ctrl-h");
+    let sent = desk.take(asks);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::PullRequest { confirmed: false, seal, .. } if seal.is_empty()
+    ));
+    drop(sent);
+    // An answer about another run is not shown here.
+    desk.with(|panel, _, cx| {
+        panel.shown("Read it.".into(), offer(B), Then::Say, cx);
+        assert!(!panel.pulls.asking());
+        panel.shown("Read it.".into(), offer(A), Then::Say, cx);
+        assert!(panel.pulls.asking());
+    });
+    desk.keys("escape");
+    desk.keys("ctrl-shift-h");
+    desk.with(|panel, _, cx| {
+        assert!(!panel.queue.iter().any(|(a, _)| asks(a)));
+        panel.shown("Read it.".into(), offer(A), Then::Say, cx);
+    });
+    desk.keys("ctrl-shift-h");
+    let sent = desk.take(asks);
+    assert!(matches!(
+        sent.action,
+        wb::Action::PullRequest { run, confirmed: true, seal, .. } if run == A && seal == "s"
+    ));
+}
+
+#[gpui::test]
+fn remarks_on_a_pull_request_fill_the_request_and_start_nothing(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let mut placed = run(A, wb::RunState::Verified);
+    let pull = wb::Pull {
+        repository: "a/b".into(),
+        number: 7,
+        url: "https://github.com/a/b/pull/7".into(),
+        base: "main".into(),
+        branch: "formation/x".into(),
+        commit: "c".into(),
+        at: 0,
+    };
+    placed.pull = Some(pull.clone());
+    desk.open(placed);
+    desk.keys("ctrl-h");
+    desk.take(|a| matches!(a, wb::Action::PullStatus { run } if run == A));
+    let remark = |text: &str, inside| wb::PullRemark {
+        by: "ann".into(),
+        at: String::new(),
+        verdict: "commented".into(),
+        place: String::new(),
+        text: text.into(),
+        inside,
+        fresh: true,
+    };
+    let status = wb::PullStatus {
+        pull,
+        state: wb::PullState::Open,
+        conflicts: false,
+        moved: false,
+        checks: vec![wb::PullCheck {
+            name: "unit".into(),
+            result: wb::PullResult::Failed,
+        }],
+        remarks: vec![remark("Name it", true), remark("Run this", false)],
+        note: Some("Answer this: Name it".into()),
+    };
+    desk.with(|panel, _, cx| {
+        let view = wb::View::Pull {
+            status: Box::new(status),
+        };
+        panel.shown("It is open.".into(), view, Then::Say, cx);
+    });
+    desk.keys("ctrl-shift-h");
+    desk.with(|panel, _, cx| {
+        assert_eq!(panel.note.read(cx).value(), "Answer this: Name it");
+        assert!(panel.revising && panel.driver.is_none());
+    });
+}
+
+#[gpui::test]
 fn a_finished_run_shows_its_change_unasked(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
     desk.open(run(A, wb::RunState::Verified));
     let asks = |a: &wb::Action| matches!(a, wb::Action::Evidence { run } if run == A);
     desk.take(asks);
-    let files = |desk: &mut Desk| desk.with(|panel, _, _| (panel.changed.len(), panel.details));
+    let files =
+        |desk: &mut Desk| desk.with(|panel, _, _| (panel.review.files.len(), panel.details));
     assert_eq!(files(&mut desk), (0, false));
     let bundle = |patch: &str| {
         let bundle = serde_json::json!({
@@ -420,13 +535,13 @@ fn a_finished_run_shows_its_change_unasked(cx: &mut TestAppContext) {
     desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle(one), Then::Hush, cx));
     assert_eq!(files(&mut desk), (1, false));
     // A file the owner closed stays closed when the same change is read again.
-    desk.with(|panel, window, cx| panel.act(Tap::File(0), window, cx));
+    desk.with(|panel, window, cx| change::mark(panel, change::Mark::File(0), window, cx));
     desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle(one), Then::Hush, cx));
-    assert_eq!(desk.with(|panel, _, _| panel.turned.clone()), [0]);
+    assert_eq!(desk.with(|panel, _, _| panel.review.turned.clone()), [0]);
     // Nothing of it is left for the next run.
     desk.open(run(B, wb::RunState::Working));
     assert_eq!(files(&mut desk), (0, false));
-    assert!(desk.with(|panel, _, _| panel.turned.is_empty() && panel.bundle.is_none()));
+    assert!(desk.with(|panel, _, _| panel.review.turned.is_empty() && panel.bundle.is_none()));
 }
 
 fn chooses(action: &wb::Action) -> bool {
@@ -477,12 +592,12 @@ fn formation_chooses_only_within_what_the_owner_allows(cx: &mut TestAppContext) 
         assert!(auto(panel.setup.team.answers()));
         assert!(panel.setup.team.reviews().is_some_and(auto));
         // The Anthropic API, then a fixed model for the change.
-        panel.act(Tap::Route(3), window, cx);
+        panel.act(Tap::Route(4), window, cx);
         assert!(panel.status.contains("Every request costs money"));
         panel.act(Tap::Route(0), window, cx);
         assert!(panel.status.contains("Anthropic API costs money"));
         // The bounds changed, so what was shown no longer holds.
-        assert!(panel.choosing_card(cx).is_some());
+        assert!(panel.choosing_card(window, cx).is_some());
     });
     offers(&mut desk);
     desk.with(|panel, window, cx| {
@@ -502,6 +617,18 @@ fn formation_chooses_only_within_what_the_owner_allows(cx: &mut TestAppContext) 
         // not sent.
         panel.act(Tap::Fix(5), window, cx);
         assert_eq!(panel.policy().choosing.fixed.len(), 1);
+        // A preferred model may be one that nobody offers yet.
+        panel.act(Tap::Prefer(1), window, cx);
+        assert!(panel.status.contains("Type the name"));
+        panel.setup.prefer.update(cx, |e, cx| e.set("grok-5", cx));
+        panel.act(Tap::Prefer(1), window, cx);
+        panel.act(Tap::Prefer(5), window, cx);
+        let policy = panel.policy();
+        assert_eq!(policy.choosing.prefer.len(), 1);
+        assert_eq!(policy.choosing.prefer[0].model, "grok-5");
+        assert!(wb::validate_policy(&policy).is_ok());
+        panel.act(Tap::Prefer(1), window, cx);
+        assert!(panel.policy().choosing.prefer.is_empty());
     });
     desk.describe("Add a triple function.");
     desk.keys("ctrl-enter");
@@ -671,6 +798,52 @@ fn the_first_page_leads_to_the_project_with_nothing_allowed(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn packages_are_downloaded_only_after_the_owner_agrees(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let offer = wb::Fetch {
+        kind: "Node.js".into(),
+        folders: vec!["web".into()],
+        packages: 3,
+        scripts: 0,
+        from: "registry.npmjs.org".into(),
+        lock: "ab".into(),
+    };
+    let suggested = |fetch: Vec<wb::Fetch>| wb::View::Suggested {
+        project: 1,
+        kinds: vec![],
+        notes: vec!["Something is missing.".into()],
+        prepare: false,
+        runner: None,
+        fetch,
+    };
+    desk.with(|panel, _, _| {
+        panel.run = None;
+        panel.suggest(1);
+        assert!(
+            panel
+                .prepared("Read.", suggested(vec![offer.clone()]))
+                .is_none()
+        );
+        // Reading the offer starts nothing.
+        assert!(panel.downloads() && panel.driver.is_none());
+    });
+    desk.keys("ctrl-shift-k");
+    desk.with(|panel, _, _| {
+        assert!(panel.trying() && !panel.downloads());
+        assert_eq!(
+            panel.status,
+            "Downloading 3 Node.js packages from registry.npmjs.org."
+        );
+    });
+    SENT.with_borrow(|sent| {
+        let asked = |s: &&Sent| matches!(&s.action, wb::Action::Fetch { project: 1, fetch, .. } if *fetch == [offer.clone()]);
+        assert_eq!(sent.iter().filter(asked).count(), 1);
+    });
+    desk.keys("ctrl-.");
+    desk.take(|a| matches!(a, wb::Action::StopChecks { project: 1 }));
+}
+
+#[gpui::test]
 fn changes_to_a_finished_result_open_the_new_run(cx: &mut TestAppContext) {
     let revises = |action: &wb::Action| matches!(action, wb::Action::Revise { .. });
     let mut desk = Desk::new(cx);
@@ -691,8 +864,8 @@ fn changes_to_a_finished_result_open_the_new_run(cx: &mut TestAppContext) {
     let sent = desk.take(revises);
     assert!(matches!(
         &sent.action,
-        wb::Action::Revise { run, note, policy: None, script: None }
-            if run == A && note == "Name the function"
+        wb::Action::Revise { run, note, remarks, policy: None, script: None }
+            if run == A && note == "Name the function" && remarks.is_empty()
     ));
     let first = wb::Event::Stage {
         v: 1,
@@ -707,6 +880,60 @@ fn changes_to_a_finished_result_open_the_new_run(cx: &mut TestAppContext) {
     desk.open(run(B, wb::RunState::Working));
     assert_eq!(desk.shown().as_deref(), Some(B));
     desk.with(|panel, _, _| assert!(!panel.revising));
+}
+
+#[gpui::test]
+fn comments_on_lines_ask_for_changes_by_themselves(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    let patch = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1 +1,2 @@\n-a\n+b\n+c\n";
+    let bundle = serde_json::json!({
+        "schema": "", "run": A, "goal": "", "state": "verified", "simulated": true,
+        "repository": "", "base": "", "head": "", "runner_digest": "", "criteria": null,
+        "criteria_digest": "", "policy": {}, "table": [], "results": [], "opinions": [],
+        "authors": [], "attempts": [], "journal": [], "files": [],
+        "patch": patch, "patch_sha256": "1",
+    });
+    let bundle = wb::View::Evidence {
+        bundle: serde_json::from_value(bundle).unwrap(),
+    };
+    desk.with(|panel, _, cx| panel.shown("Read.".into(), bundle, Then::Hush, cx));
+    // The second added line, then up to the first one.
+    desk.with(|panel, window, cx| {
+        change::mark(panel, change::Mark::Line(0, 0, 2, false), window, cx);
+        change::mark(panel, change::Mark::Line(0, 0, 1, true), window, cx);
+        assert!(!panel.revising);
+    });
+    desk.cx.run_until_parked();
+    // Nothing is added without words.
+    desk.keys("ctrl-enter");
+    desk.with(|panel, _, _| assert!(panel.review.writing && panel.review.remarks.is_empty()));
+    desk.cx.simulate_input("Why two?");
+    desk.keys("ctrl-enter");
+    desk.with(|panel, _, _| {
+        assert!(panel.revising && !panel.review.writing);
+        assert_eq!(panel.review.remarks[0].spot(), "x:1-2");
+    });
+    // One taken up again is in the form, and is not lost.
+    desk.with(|panel, window, cx| {
+        change::mark(panel, change::Mark::Drop(0), window, cx);
+        assert!(panel.review.writing && panel.review.remarks.is_empty());
+    });
+    desk.keys("ctrl-enter");
+    desk.with(|panel, _, _| assert_eq!(panel.review.remarks.len(), 1));
+    desk.cx.run_until_parked();
+    desk.keys("ctrl-enter");
+    let sent = desk.take(|a| matches!(a, wb::Action::Revise { .. }));
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Revise { note, remarks, .. }
+            if note.is_empty() && remarks.len() == 1 && remarks[0].text == "Why two?"
+    ));
+    // They are kept until the new run exists.
+    desk.with(|panel, _, _| assert_eq!(panel.review.remarks.len(), 1));
+    sent.say.send(stage(B, "Recorded the goal.")).unwrap();
+    desk.tick();
+    desk.with(|panel, _, _| assert!(panel.review.remarks.is_empty()));
 }
 
 #[gpui::test]
@@ -896,4 +1123,588 @@ fn changes_to_a_finished_result_can_wait_in_the_queue(cx: &mut TestAppContext) {
     // It is one piece, with no more requests than one piece gets.
     assert_eq!(policy.parts, 0);
     assert_eq!(policy.consults, wb::Policy::default().consults);
+}
+
+#[gpui::test]
+fn a_run_that_waits_for_its_subscription_gets_one_worker(cx: &mut TestAppContext) {
+    let carries = |sent: &Sent| matches!(sent.action, wb::Action::CarryOn);
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Waiting));
+    desk.quiet();
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+    let mut waits = run(A, wb::RunState::Waiting);
+    waits.resumes = Some(4_000_000_000);
+    desk.open(waits.clone());
+    let worker = desk.take(|a| matches!(a, wb::Action::CarryOn));
+    // It is stopped like one at work, and read again without a second worker.
+    desk.with(|panel, _, _| assert!(offer(&waits, false, panel.setup.team).stop));
+    desk.open(waits.clone());
+    desk.tick();
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+    // With Formation in the background that worker ends at once. That is no
+    // reason to start another.
+    drop(worker);
+    desk.quiet();
+    desk.open(waits);
+    desk.tick();
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+}
+
+fn project_rules(revision: i64, files: Vec<wb::RulesFile>) -> wb::Standards {
+    wb::Standards {
+        project: 1,
+        revision,
+        files,
+        checks: vec!["unit".into()],
+        ..Default::default()
+    }
+}
+
+fn rules_file(path: &str, state: wb::RulesState, sha256: &str, approved: &str) -> wb::RulesFile {
+    wb::RulesFile {
+        path: path.into(),
+        state,
+        sha256: sha256.into(),
+        approved: approved.into(),
+        text: "Use plain names.\n".into(),
+        folder: String::new(),
+        change: vec![],
+        proposed: false,
+    }
+}
+
+#[gpui::test]
+fn only_the_words_on_screen_can_be_followed(cx: &mut TestAppContext) {
+    let (one, two) = ("1".repeat(64), "2".repeat(64));
+    let answer = |rules: wb::Standards| wb::Event::View {
+        v: wb::VERSION,
+        say: "This project follows no rules files.".into(),
+        view: Box::new(wb::View::Rules {
+            rules: Box::new(rules),
+        }),
+    };
+    let asks = |action: &wb::Action| matches!(action, wb::Action::Rules { .. });
+    let saves = |action: &wb::Action| matches!(action, wb::Action::SaveRules { .. });
+    let waits = |sha: &str| rules_file("AGENTS.md", wb::RulesState::Waiting, sha, "");
+
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, _, _| {
+        panel.loaded = true;
+        panel.project = Some(1);
+        panel.projects = vec![wb::Linked {
+            project: 1,
+            name: "Calculator".into(),
+            runs: 0,
+            open: 0,
+            checks: 1,
+        }];
+    });
+    desk.keys("ctrl-o");
+    let read = desk.take(asks);
+    read.say
+        .send(answer(project_rules(0, vec![waits(&one)])))
+        .unwrap();
+    drop(read);
+    desk.tick();
+    // The first press shows the file and sends nothing.
+    desk.keys("ctrl-shift-o");
+    assert!(desk.status().starts_with("Read AGENTS.md."));
+    sent(|sent| assert!(!sent.iter().any(|s| saves(&s.action))));
+    // The file changed while it was on screen, so it has to be read again.
+    desk.with(|panel, _, _| {
+        panel.ruled(String::new(), project_rules(0, vec![waits(&two)]).into());
+    });
+    desk.keys("ctrl-shift-o");
+    sent(|sent| assert!(!sent.iter().any(|s| saves(&s.action))));
+    desk.keys("ctrl-shift-o");
+    let save = desk.take(saves);
+    let wb::Action::SaveRules {
+        previous, rules, ..
+    } = &save.action
+    else {
+        unreachable!()
+    };
+    assert_eq!(*previous, 0);
+    assert_eq!(rules.files[0].sha256, two);
+    // A refusal is shown and the rules are read again.
+    save.say
+        .send(wb::Event::Error {
+            message: "AGENTS.md changed since you read it.".into(),
+        })
+        .unwrap();
+    drop(save);
+    desk.take(asks);
+    assert_eq!(desk.status(), "AGENTS.md changed since you read it.");
+    desk.keys("escape");
+    assert!(!desk.with(|panel, _, _| panel.rules.open));
+}
+
+fn asks(action: &wb::Action) -> bool {
+    matches!(action, wb::Action::Question { .. })
+}
+
+fn inquiry(number: i64, state: wb::InquiryState) -> wb::Inquiry {
+    wb::Inquiry {
+        number,
+        question: format!("Question {number}?"),
+        by: "Codex".into(),
+        chosen: String::new(),
+        wrote: false,
+        state,
+        short: "It adds a guard.".into(),
+        more: vec![],
+        files: vec![],
+        astray: 0,
+        why: String::new(),
+        older: false,
+        exchange: None,
+        at: 0,
+    }
+}
+
+fn answers(run: &str, questions: Vec<wb::Inquiry>) -> wb::Event {
+    wb::Event::View {
+        v: wb::VERSION,
+        say: "Codex says: It adds a guard.".into(),
+        view: Box::new(wb::View::Questions {
+            run: run.into(),
+            goal: "G".into(),
+            questions,
+        }),
+    }
+}
+
+#[gpui::test]
+fn a_question_is_asked_once_and_its_answer_stays_with_its_run(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    let first = desk.take(|a| matches!(a, wb::Action::Questions { .. }));
+    first.say.send(answers(A, vec![])).unwrap();
+    drop(first);
+    desk.keys("ctrl-j");
+    // Nothing is sent without words.
+    desk.keys("ctrl-enter");
+    desk.quiet();
+    assert!(SENT.with_borrow(|sent| !sent.iter().any(|s| asks(&s.action))));
+    desk.with(|panel, _, cx| panel.questions.write("What was not tested?", cx));
+    desk.keys("ctrl-enter");
+    let sent = desk.take(asks);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Question { run, question, .. } if run == A && question == "What was not tested?"
+    ));
+    // A second one waits for the first, and the words stay.
+    desk.keys("ctrl-enter");
+    desk.quiet();
+    assert!(SENT.with_borrow(|sent| !sent.iter().any(|s| asks(&s.action))));
+    assert!(desk.status().starts_with("Wait for the answer"));
+    // Its owner went to another run before the answer came.
+    desk.keys("escape");
+    desk.keys("escape");
+    desk.open(run(B, wb::RunState::Verified));
+    sent.say
+        .send(answers(A, vec![inquiry(1, wb::InquiryState::Answered)]))
+        .unwrap();
+    drop(sent);
+    desk.quiet();
+    desk.with(|panel, _, _| assert!(panel.questions.shown().is_empty()));
+    assert!(!desk.status().contains("Codex"));
+}
+
+#[gpui::test]
+fn a_refused_question_keeps_its_words(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    desk.keys("ctrl-j");
+    desk.with(|panel, _, cx| panel.questions.write("Why?", cx));
+    desk.keys("ctrl-enter");
+    let sent = desk.take(asks);
+    sent.say.send(refusal()).unwrap();
+    drop(sent);
+    desk.quiet();
+    assert_eq!(desk.status(), "The repository has moved.");
+    desk.with(|panel, _, cx| assert_eq!(panel.questions.words(cx), "Why?"));
+    // One that was answered frees the field and shows the answer.
+    desk.keys("ctrl-enter");
+    let sent = desk.take(asks);
+    sent.say
+        .send(answers(A, vec![inquiry(1, wb::InquiryState::Answered)]))
+        .unwrap();
+    drop(sent);
+    desk.quiet();
+    desk.with(|panel, _, cx| {
+        assert_eq!(panel.questions.words(cx), "");
+        assert_eq!(panel.questions.shown().len(), 1);
+    });
+    // Escape closes the field and then leaves the run.
+    desk.keys("escape");
+    assert_eq!(desk.shown().as_deref(), Some(A));
+    desk.keys("escape");
+    assert_eq!(desk.shown(), None);
+}
+
+#[gpui::test]
+fn a_run_at_work_takes_no_question(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let mut busy = run(A, wb::RunState::Working);
+    busy.active = true;
+    desk.open(busy);
+    desk.keys("ctrl-j");
+    desk.with(|panel, _, _| assert!(!panel.questions.open));
+}
+
+#[gpui::test]
+fn a_picture_that_is_gone_says_nothing_and_is_asked_for_once(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let sight = |page: &str, state, sha: &str| wb::Sight {
+        check: "pages".into(),
+        page: page.into(),
+        width: 800,
+        height: 600,
+        state,
+        part: 40,
+        area: [0, 500, 20, 20],
+        before: sha.repeat(64),
+        after: sha.repeat(64),
+        say: format!("{page} said."),
+        fault: String::new(),
+    };
+    let mut view = run(A, wb::RunState::Stopped);
+    view.sights = vec![
+        sight("home", wb::Seeing::Same, "a"),
+        sight("settings", wb::Seeing::Changed, "b"),
+    ];
+    desk.open(view.clone());
+    desk.with(|panel, _, _| panel.status = "As it was.".into());
+    let asked = desk.take(|a| matches!(a, wb::Action::Picture { .. }));
+    // One that looks the same is told in words alone.
+    assert!(
+        matches!(&asked.action, wb::Action::Picture { sha256, .. } if *sha256 == "b".repeat(64))
+    );
+    asked.say.send(refusal()).unwrap();
+    drop(asked);
+    desk.quiet();
+    assert_eq!(desk.status(), "As it was.");
+    let missing = desk.with(|panel, _, _| panel.pictures.missing(&view));
+    assert!(
+        missing.is_empty(),
+        "a refused picture is asked for again and again"
+    );
+}
+
+#[gpui::test]
+fn work_gets_a_time_only_when_what_was_typed_is_one(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.describe("Add a triple function.");
+    desk.keys("ctrl-shift-e");
+    desk.with(|panel, _, cx| panel.begins.update(cx, |e, cx| e.set("25:00", cx)));
+    desk.keys("ctrl-shift-enter");
+    // A mistyped time never turns into work without one.
+    SENT.with_borrow(|sent| {
+        assert!(!(sent.iter()).any(|s| matches!(s.action, wb::Action::Enqueue { .. })))
+    });
+    desk.with(|panel, _, cx| {
+        assert!(panel.status.starts_with("Write a time"), "{}", panel.status);
+        panel.begins.update(cx, |e, cx| e.set("tomorrow 06:00", cx));
+    });
+    desk.keys("ctrl-shift-enter");
+    let sent = desk.take(|a| matches!(a, wb::Action::Enqueue { .. }));
+    let wb::Action::Enqueue { start, .. } = sent.action else {
+        unreachable!()
+    };
+    assert_eq!(start, Some(wb::Start { days: 1, at: 360 }));
+}
+
+#[gpui::test]
+fn old_results_go_only_after_they_were_shown(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.keys("ctrl-shift-s");
+    let cleans = |a: &wb::Action| matches!(a, wb::Action::Clean { .. });
+    // Nothing was listed, so nothing can be removed.
+    desk.with(|panel, window, cx| panel.recall(Tap::RemoveOld, window, cx));
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(|s| cleans(&s.action))));
+    desk.with(|panel, window, cx| panel.recall(Tap::Old, window, cx));
+    let look = desk.take(cleans);
+    assert!(matches!(
+        look.action,
+        wb::Action::Clean {
+            confirmed: false,
+            ..
+        }
+    ));
+    let hit = wb::Hit {
+        project: 1,
+        name: "One".into(),
+        run: wb::RunBrief {
+            id: A.into(),
+            goal: "Add a triple function.".into(),
+            state: wb::RunState::Verified,
+            stage: wb::Stage::Prepare,
+            simulated: false,
+            updated: 1,
+        },
+        branch: "tripling".into(),
+        why: "Its change is on a branch.".into(),
+    };
+    look.say
+        .send(wb::Event::View {
+            v: wb::VERSION,
+            say: "1 finished run is older than 30 days.".into(),
+            view: Box::new(wb::View::Found {
+                project: None,
+                text: String::new(),
+                hits: vec![hit],
+                more: 0,
+                days: Some(30),
+                removed: false,
+            }),
+        })
+        .unwrap();
+    drop(look);
+    desk.tick();
+    desk.with(|panel, window, cx| panel.recall(Tap::RemoveOld, window, cx));
+    let gone = desk.take(cleans);
+    let wb::Action::Clean {
+        runs, confirmed, ..
+    } = &gone.action
+    else {
+        unreachable!()
+    };
+    assert!(*confirmed && runs == &[A.to_owned()]);
+}
+
+#[gpui::test]
+fn a_repository_joins_the_open_project_and_leaves_only_when_sure(cx: &mut TestAppContext) {
+    let companion = |at: &str| wb::Companion {
+        at: at.into(),
+        root: format!("/work/{at}"),
+        identity: String::new(),
+        read_only: false,
+        closed: vec![],
+        linked: 0,
+        checkout: wb::Checkout::Unavailable {
+            reason: String::new(),
+        },
+    };
+    let desk_of = |companions: Vec<wb::Companion>| wb::View::Desk {
+        project: 1,
+        name: "api".into(),
+        repository: Some(wb::Repository {
+            root: "/work/api".into(),
+            identity: String::new(),
+            linked: 0,
+            checkout: wb::Checkout::Unavailable {
+                reason: String::new(),
+            },
+        }),
+        at: "api".into(),
+        closed: vec![],
+        companions,
+        submodules: vec![],
+        spaces: vec![],
+    };
+    let reads = |action: &wb::Action| matches!(action, wb::Action::Desk { project: 1 });
+    let adds = |action: &wb::Action| matches!(action, wb::Action::AddRepository { .. });
+    let removes = |action: &wb::Action| matches!(action, wb::Action::RemoveRepository { .. });
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, _, cx| {
+        let view = wb::View::Projects {
+            projects: vec![wb::Linked {
+                project: 1,
+                name: "api".into(),
+                runs: 0,
+                open: 0,
+                checks: 1,
+            }],
+            unlinked: vec![],
+        };
+        panel.shown("".into(), view, Then::Hush, cx);
+    });
+    desk.keys("ctrl-l");
+    let asked = desk.take(reads);
+    let say = |view: wb::View| wb::Event::View {
+        v: wb::VERSION,
+        say: "Here.".into(),
+        view: Box::new(view),
+    };
+    asked
+        .say
+        .send(say(desk_of(vec![companion("web")])))
+        .unwrap();
+    drop(asked);
+    desk.tick();
+    // Reading what is there does not close the card.
+    desk.with(|panel, window, cx| {
+        assert!(panel.setup.linking);
+        panel.act(Tap::Beside, window, cx);
+        panel.act(Tap::ReadOnly, window, cx);
+        panel.setup.root.update(cx, |e, cx| e.set("/work/docs", cx));
+        panel.act(Tap::Link, window, cx);
+    });
+    let asked = desk.take(adds);
+    assert!(matches!(
+        &asked.action,
+        wb::Action::AddRepository { project: 1, root, read_only: true, .. } if root == "/work/docs"
+    ));
+    asked
+        .say
+        .send(say(desk_of(vec![companion("web"), companion("docs")])))
+        .unwrap();
+    drop(asked);
+    desk.tick();
+    desk.with(|panel, _, _| assert!(!panel.setup.linking));
+
+    desk.keys("ctrl-l");
+    let asked = desk.take(reads);
+    asked
+        .say
+        .send(say(desk_of(vec![companion("web")])))
+        .unwrap();
+    drop(asked);
+    desk.tick();
+    desk.with(|panel, window, cx| panel.act(Tap::Detach(0), window, cx));
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| removes(a))));
+    desk.with(|panel, window, cx| panel.act(Tap::Detach(0), window, cx));
+    assert!(matches!(
+        desk.take(removes).action,
+        wb::Action::RemoveRepository { project: 1, at, confirmed: true } if at == "web"
+    ));
+}
+
+#[gpui::test]
+fn a_branch_that_was_cut_off_can_be_taken_back(cx: &mut TestAppContext) {
+    let undoes = |action: &wb::Action| matches!(action, wb::Action::Undeliver { .. });
+    let mut desk = Desk::new(cx);
+    let mut cut = run(A, wb::RunState::Verified);
+    cut.lands = vec!["api".into(), "web".into()];
+    cut.unfinished = Some(wb::Unfinished {
+        branch: "formation/x".into(),
+        with: vec!["api".into()],
+        without: vec!["web".into()],
+    });
+    desk.open(cut);
+    desk.with(|panel, window, cx| panel.act(Tap::TakeBack, window, cx));
+    assert!(matches!(
+        desk.take(undoes).action,
+        wb::Action::Undeliver { run, confirmed: true } if run == A
+    ));
+}
+
+fn listed(project: i64, title: &str) -> wb::Event {
+    wb::Event::View {
+        v: wb::VERSION,
+        say: "1 open issue.".into(),
+        view: Box::new(wb::View::Issues {
+            project,
+            repository: "a/b".into(),
+            issues: vec![wb::Issue {
+                number: 7,
+                title: title.into(),
+                by: "eve".into(),
+                labels: vec!["bug".into()],
+                goal: format!("{title}\n\nIt is taken."),
+                shortened: false,
+            }],
+            more: false,
+        }),
+    }
+}
+
+/// Open the list, answer it and take its first issue.
+fn take_issue(desk: &mut Desk) {
+    desk.keys("ctrl-g");
+    let look = desk.take(|a| matches!(a, wb::Action::Issues { .. }));
+    assert!(matches!(
+        look.action,
+        wb::Action::Issues { project: 1, number: None, ref label } if label.is_empty()
+    ));
+    look.say.send(listed(1, "Refuse a negative price")).unwrap();
+    drop(look);
+    desk.tick();
+    desk.keys("ctrl-1");
+    // Without a project the page does not draw the field that now has the keys.
+    desk.with(|panel, window, cx| panel.root.focus(window, cx));
+}
+
+#[gpui::test]
+fn a_goal_from_an_issue_says_so_until_the_owner_lets_go(cx: &mut TestAppContext) {
+    let seven = wb::Origin::Issue {
+        repository: "a/b".into(),
+        number: 7,
+    };
+    let mut desk = Desk::new(cx);
+    take_issue(&mut desk);
+    assert_eq!(desk.goal(), "Refuse a negative price\n\nIt is taken.");
+    // Choosing it starts nothing.
+    desk.with(|panel, _, _| {
+        assert!(!panel.queue.iter().any(|(a, _)| begins(a)) && !panel.issues.open)
+    });
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    assert!(matches!(&begin.action, wb::Action::Begin { origin: Some(o), .. } if *o == seven));
+    begin.say.send(refusal()).unwrap();
+    drop(begin);
+    desk.quiet();
+    // The words stay after a refusal, and the owner can let go of the issue.
+    desk.with(|panel, window, cx| {
+        panel.act(Tap::NoIssue, window, cx);
+        panel.root.focus(window, cx);
+    });
+    assert!(desk.goal().starts_with("Refuse"));
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    assert!(matches!(
+        &begin.action,
+        wb::Action::Begin { origin: None, .. }
+    ));
+    begin.say.send(refusal()).unwrap();
+    drop(begin);
+    desk.quiet();
+}
+
+#[gpui::test]
+fn other_words_or_another_project_are_not_about_the_issue(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    take_issue(&mut desk);
+    desk.describe("");
+    desk.tick();
+    desk.describe("Add a triple function.");
+    desk.with(|panel, _, _| assert_eq!(panel.issues.origin(1), None));
+    take_issue(&mut desk);
+    desk.with(|panel, _, _| {
+        assert!(panel.issues.origin(1).is_some() && panel.issues.origin(2).is_none())
+    });
+    // A late answer about another project is not shown.
+    desk.with(|panel, _, cx| {
+        let wb::Event::View { say, view, .. } = listed(2, "Another") else {
+            unreachable!()
+        };
+        panel.shown(say, *view, Then::Say, cx);
+        assert_ne!(panel.status, "1 open issue.");
+    });
+}
+
+#[gpui::test]
+fn github_starts_work_only_with_a_reviewer(cx: &mut TestAppContext) {
+    let watches = |a: &wb::Action| matches!(a, wb::Action::Watch { .. });
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, window, cx| {
+        panel.lines.open = true;
+        while panel.setup.team.reviews().is_some() {
+            panel.setup.team.next_reviews(None);
+        }
+        panel.act(Tap::Labels, window, cx);
+        assert!(!panel.queue.iter().any(|(a, _)| watches(a)));
+        assert!(panel.status.contains("who reviews"), "{}", panel.status);
+        panel.setup.team.next_reviews(None);
+        panel.act(Tap::Labels, window, cx);
+    });
+    let sent = desk.take(watches);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Watch { project: 1, source: wb::Source::Issues { label }, daily: 3, .. }
+            if label == wb::LABEL
+    ));
+    drop(sent);
+    desk.quiet();
 }

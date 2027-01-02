@@ -6,19 +6,24 @@ use super::{view::*, *};
 /// Clients and models the owner can name. An empty model is the client's own
 /// default. An API account's models are offered only while the owner has that
 /// account on. Nothing here is asked until the owner confirms a request.
-pub(super) const CHOICES: [(wb::Client, &str); 14] = [
+pub(super) const CHOICES: [(wb::Client, &str); 19] = [
     (wb::Client::Claude, ""),
     (wb::Client::Claude, "claude-haiku-5-5"),
     (wb::Client::Claude, "claude-sonnet-5-6"),
     (wb::Client::Claude, "claude-opus-5-6"),
     (wb::Client::Claude, "claude-fable-5-2"),
     (wb::Client::Codex, ""),
+    (wb::Client::Grok, "grok-4.7"),
     (wb::Client::AnthropicApi, "claude-haiku-5-5"),
     (wb::Client::AnthropicApi, "claude-sonnet-5-6"),
     (wb::Client::AnthropicApi, "claude-opus-5-6"),
     (wb::Client::OpenaiApi, "gpt-6-luna"),
     (wb::Client::OpenaiApi, "gpt-6.1-terra"),
     (wb::Client::OpenaiApi, "gpt-6.2-sol"),
+    (wb::Client::XaiApi, "grok-4.7"),
+    (wb::Client::GoogleApi, "gemini-4-hydrogen"),
+    (wb::Client::GoogleApi, "gemini-4-carbon"),
+    (wb::Client::Abliteration, "arlen-1"),
     // The one model Ollama has on this computer.
     (wb::Client::Ollama, ""),
     // Formation picks one for each request, within the owner's bounds.
@@ -41,7 +46,7 @@ pub(super) struct Team {
     answers: usize,
     reviews: Option<usize>,
     /// Which API accounts are on, in `Provider::ALL` order.
-    on: [bool; 2],
+    on: [bool; wb::Provider::ALL.len()],
 }
 
 impl Team {
@@ -51,7 +56,7 @@ impl Team {
         Self {
             answers: 2,
             reviews: Some(1),
-            on: [false; 2],
+            on: [false; wb::Provider::ALL.len()],
         }
     }
 
@@ -68,6 +73,14 @@ impl Team {
         } else {
             (named.answers, named.reviews)
         };
+    }
+
+    /// The models that can race now, by their place in `CHOICES`.
+    pub(super) fn racers(self) -> Vec<(usize, wb::Advisor)> {
+        (0..AUTO)
+            .filter(|i| self.offered(*i))
+            .map(|i| (i, advisor(i)))
+            .collect()
     }
 
     fn offered(self, i: usize) -> bool {
@@ -97,7 +110,7 @@ impl Team {
 
     /// Take which API accounts are on. A choice that is no longer offered
     /// falls back to the first one and to no reviewer, never to a paid route.
-    pub(super) fn allow(&mut self, on: [bool; 2]) {
+    pub(super) fn allow(&mut self, on: [bool; wb::Provider::ALL.len()]) {
         self.on = on;
         if !self.offered(self.answers) {
             self.answers = 0;
@@ -149,8 +162,12 @@ pub(super) struct Grant {
     notes: Vec<String>,
     /// Copying outside packages from this computer could add more checks.
     more: bool,
+    /// Packages that could be downloaded for more checks.
+    fetch: Vec<wb::Fetch>,
     /// That copy is being made.
     copying: bool,
+    /// The download is running.
+    fetching: bool,
     /// The granted tests are being tried, to see which already fail.
     trying: bool,
     /// The first suggestion has arrived. Until then nothing else is tried,
@@ -174,8 +191,19 @@ pub(super) struct Setup {
     pub(super) root: Entity<Editor>,
     pub(super) runner: Entity<Editor>,
     pub(super) command: Entity<Editor>,
+    /// The name of a model the owner prefers.
+    pub(super) prefer: Entity<Editor>,
     pub(super) unlinked: Vec<wb::Unlinked>,
     target: Option<i64>,
+    /// The folder joins the open project instead of starting one.
+    beside: bool,
+    read_only: bool,
+    /// The repositories of the open project, as last read.
+    repos: Option<(i64, Repos)>,
+    /// The one its owner asked to take out.
+    dropping: Option<usize>,
+    /// A link was asked for, and its answer has not arrived.
+    joining: bool,
     pub(super) linking: bool,
     pub(super) grant: Option<Grant>,
     pub(super) team: Team,
@@ -198,8 +226,14 @@ impl Setup {
             root: field("Full path of the repository folder…", "Repository folder"),
             runner: field("Full path of a runner file…", "Runner file"),
             command: field("Such as make test…", "Your own test command"),
+            prefer: field("Such as grok-5…", "A model you prefer"),
             unlinked: Vec::new(),
             target: None,
+            beside: false,
+            read_only: false,
+            repos: None,
+            dropping: None,
+            joining: false,
             linking: false,
             grant: None,
             team: Team::complete(),
@@ -212,6 +246,41 @@ impl Setup {
             .iter()
             .find(|p| Some(p.project) == self.target)
     }
+}
+
+/// What a project has beside its first repository.
+struct Repos {
+    /// The first one: its name in private copies and its folder.
+    first: (String, String),
+    companions: Vec<wb::Companion>,
+    submodules: Vec<wb::Submodule>,
+}
+
+/// One repository as the owner reads it.
+fn placed(at: &str, root: &str, read_only: bool, closed: &[String]) -> String {
+    let mut text = if at.is_empty() {
+        root.to_owned()
+    } else {
+        format!("{at}, from {root}")
+    };
+    text.push_str(if read_only {
+        ". Read and tested, never changed."
+    } else {
+        ". A goal may change it."
+    });
+    if !closed.is_empty() {
+        text.push_str(&format!(" Closed to every goal: {}.", closed.join(", ")));
+    }
+    text
+}
+
+/// The downloads on offer, in words.
+fn told(fetch: &[wb::Fetch]) -> String {
+    fetch
+        .iter()
+        .map(wb::Fetch::label)
+        .collect::<Vec<_>>()
+        .join(", and ")
 }
 
 /// One check as the owner reads it before granting it.
@@ -240,7 +309,15 @@ fn spelled(check: &wb::Check) -> String {
         l.seconds,
         l.memory_mib,
         l.cpus
-    )
+    ) + &check.look.as_ref().map_or_else(String::new, |look| {
+        let pages: Vec<String> = look.pages.iter().map(wb::Page::said).collect();
+        format!(
+            " Then opens in {} at {}: {}.",
+            look.browser,
+            look.measured(),
+            pages.join("; ")
+        )
+    })
 }
 
 impl Panel {
@@ -251,7 +328,9 @@ impl Panel {
             previous: None,
             notes: Vec::new(),
             more: false,
+            fetch: Vec::new(),
             copying: false,
+            fetching: false,
             trying: false,
             offered: false,
             runner: None,
@@ -275,6 +354,10 @@ impl Panel {
             Tap::Linking => {
                 // With nothing linked yet the card is always open.
                 self.setup.linking = !self.setup.linking || self.projects.is_empty();
+                (self.setup.joining, self.setup.dropping) = (false, None);
+                if let Some(project) = self.project.filter(|_| self.setup.linking) {
+                    self.ask(wb::Action::Desk { project }, true);
+                }
                 if self.setup.linking {
                     self.setup.grant = None;
                     self.accounts.open = false;
@@ -285,7 +368,29 @@ impl Panel {
                     self.root.focus(window, cx);
                 }
             }
+            Tap::Beside => self.setup.beside = true,
+            Tap::ReadOnly => self.setup.read_only = !self.setup.read_only,
+            Tap::Detach(i) => {
+                if self.setup.dropping != Some(i) {
+                    self.setup.dropping = Some(i);
+                    self.status = "Press again to take that repository out of the project. The repository stays as it is.".into();
+                } else if let Some((project, repos)) = &self.setup.repos
+                    && let Some(one) = repos.companions.get(i)
+                {
+                    let (project, at) = (*project, one.at.clone());
+                    (self.setup.dropping, self.setup.joining) = (None, true);
+                    self.ask(
+                        wb::Action::RemoveRepository {
+                            project,
+                            at,
+                            confirmed: true,
+                        },
+                        false,
+                    );
+                }
+            }
             Tap::Target(i) => {
+                self.setup.beside = false;
                 // The first choice is a new project.
                 self.setup.target = i
                     .checked_sub(1)
@@ -299,11 +404,23 @@ impl Panel {
                     self.status = "Give the full path of the repository folder first.".into();
                 } else {
                     self.setup.linking = true;
+                    self.setup.joining = true;
                     self.status = "Reading that repository…".into();
+                    let joined = self.project.filter(|_| self.setup.beside);
+                    let read_only = self.setup.read_only;
                     self.ask(
-                        match self.setup.target().map(|p| p.project) {
-                            Some(project) => wb::Action::Link { project, root },
-                            None => wb::Action::Adopt { root },
+                        match joined {
+                            Some(project) => wb::Action::AddRepository {
+                                project,
+                                root,
+                                name: String::new(),
+                                read_only,
+                                closed: vec![],
+                            },
+                            None => match self.setup.target().map(|p| p.project) {
+                                Some(project) => wb::Action::Link { project, root },
+                                None => wb::Action::Adopt { root },
+                            },
                         },
                         false,
                     );
@@ -321,6 +438,7 @@ impl Panel {
                 (None, Some(project)) => {
                     self.setup.linking = false;
                     self.accounts.open = false;
+                    self.rules.open = false;
                     self.status = "Reading the project's build files…".into();
                     self.suggest(project);
                 }
@@ -339,6 +457,7 @@ impl Panel {
                     .filter(|g| g.offered && !g.copying && !g.sent)
                 {
                     grant.more = false;
+                    grant.fetch.clear();
                     grant.copying = true;
                     grant.runner = None;
                     grant.notes.clear();
@@ -357,9 +476,41 @@ impl Panel {
                     self.status = "Formation is still working on the last request.".into();
                 }
             }
+            // The command in the field starts the project's server here. An
+            // empty field leaves that to Formation.
+            Tap::Pages => {
+                let command = self.setup.command.read(cx).value().trim().to_owned();
+                if let Some(grant) = self
+                    .setup
+                    .grant
+                    .as_mut()
+                    .filter(|g| g.offered && !g.copying && !g.sent)
+                {
+                    grant.more = false;
+                    grant.fetch.clear();
+                    grant.copying = true;
+                    grant.runner = None;
+                    grant.notes.clear();
+                    let project = grant.project;
+                    self.status = "Looking for the project's pages and a browser…".into();
+                    self.ask(
+                        wb::Action::SuggestLook {
+                            project,
+                            command,
+                            port: None,
+                            pages: vec![],
+                            sizes: vec![],
+                        },
+                        false,
+                    );
+                } else {
+                    self.status = "Formation is still working on the last request.".into();
+                }
+            }
             Tap::Packages => {
                 if let Some(grant) = self.setup.grant.as_mut().filter(|g| g.more && !g.sent) {
                     grant.more = false;
+                    grant.fetch.clear();
                     grant.copying = true;
                     grant.runner = None;
                     grant.notes.clear();
@@ -377,12 +528,39 @@ impl Panel {
                     );
                 }
             }
+            Tap::Download if self.driver.is_some() => {
+                self.status = "Formation is still working on the last request.".into();
+            }
+            Tap::Download => {
+                if let Some(grant) = self
+                    .setup
+                    .grant
+                    .as_mut()
+                    .filter(|g| !g.fetch.is_empty() && !g.sent && !g.copying)
+                {
+                    let fetch = std::mem::take(&mut grant.fetch);
+                    grant.more = false;
+                    grant.copying = true;
+                    grant.fetching = true;
+                    grant.runner = None;
+                    grant.notes.clear();
+                    let project = grant.project;
+                    let command = grant.command.clone();
+                    self.status = format!("Downloading {}.", told(&fetch));
+                    self.drive(wb::Action::Fetch {
+                        project,
+                        fetch,
+                        command,
+                    });
+                }
+            }
             Tap::SetAside if self.driver.is_some() => {
                 self.status = "Formation is still working on the last request.".into();
             }
             Tap::SetAside => {
                 if let Some(grant) = self.setup.grant.as_mut().filter(|g| g.untried()) {
                     grant.more = false;
+                    grant.fetch.clear();
                     grant.copying = true;
                     grant.trying = true;
                     grant.runner = None;
@@ -399,6 +577,7 @@ impl Panel {
                         Some(runner) => {
                             grant.notes.clear();
                             grant.more = false;
+                            grant.fetch.clear();
                             grant.runner = Some(Box::new(runner));
                             self.status = "Read that runner file. Review each command, then grant them. Nothing is granted yet.".into();
                         }
@@ -522,11 +701,32 @@ impl Panel {
         match view {
             wb::View::Desk {
                 project,
+                repository: Some(first),
+                at,
+                companions,
+                submodules,
+                ..
+            } if self.setup.linking && !self.setup.joining => {
+                let first = (at, first.root);
+                let repos = Repos {
+                    first,
+                    companions,
+                    submodules,
+                };
+                self.setup.repos = Some((project, repos));
+                None
+            }
+            wb::View::Desk {
+                project,
                 repository: Some(_),
                 ..
             } if self.setup.linking => {
                 self.setup.linking = false;
+                self.setup.joining = false;
+                (self.setup.beside, self.setup.read_only) = (false, false);
+                self.setup.repos = None;
                 self.project = Some(project);
+                self.issues.leave();
                 self.runs.clear();
                 self.status = say.to_owned();
                 self.ask(wb::Action::Projects, true);
@@ -555,6 +755,7 @@ impl Panel {
                 notes,
                 runner,
                 prepare,
+                fetch,
                 ..
             } => {
                 if let Some(grant) = &mut self.setup.grant
@@ -563,6 +764,8 @@ impl Panel {
                 {
                     grant.notes = notes;
                     grant.more = prepare;
+                    grant.fetch = fetch;
+                    grant.fetching = false;
                     grant.copying = false;
                     grant.trying = false;
                     grant.offered = true;
@@ -575,12 +778,27 @@ impl Panel {
         }
     }
 
+    /// Something long is running for the open card, and can be stopped.
     pub(super) fn trying(&self) -> bool {
-        self.driver.is_some() && self.setup.grant.as_ref().is_some_and(|g| g.trying)
+        self.driver.is_some()
+            && self
+                .setup
+                .grant
+                .as_ref()
+                .is_some_and(|g| g.trying || g.fetching)
+    }
+
+    /// Whether the open card offers a download.
+    pub(super) fn downloads(&self) -> bool {
+        self.setup
+            .grant
+            .as_ref()
+            .is_some_and(|g| !g.fetch.is_empty())
     }
 
     /// A refused grant is reviewed again from the start.
     pub(super) fn unprepared(&mut self) {
+        self.setup.joining = false;
         if self
             .setup
             .grant
@@ -598,7 +816,13 @@ impl Panel {
             .p_4()
             .gap_3()
             .child(heading("Link a repository", 17.));
-        let target = self.setup.target();
+        let open = self
+            .projects
+            .iter()
+            .find(|p| Some(p.project) == self.project);
+        let open = open.filter(|_| self.setup.linking);
+        let beside = open.filter(|_| self.setup.beside);
+        let target = self.setup.target().filter(|_| beside.is_none());
         let named = |i: usize, name: &str, chosen: bool| {
             button(
                 cx,
@@ -617,10 +841,27 @@ impl Panel {
                 if chosen { ", selected" } else { "" }
             ))
         };
-        let mut picker = row()
-            .flex_wrap()
-            .gap_2()
-            .child(named(0, "New project", target.is_none()));
+        let mut picker = row().flex_wrap().gap_2().child(named(
+            0,
+            "New project",
+            target.is_none() && beside.is_none(),
+        ));
+        if let Some(open) = open {
+            picker = picker.child(
+                button(
+                    cx,
+                    "target-beside",
+                    format!("Add to {}", open.name),
+                    Tap::Beside,
+                    beside.is_some(),
+                )
+                .aria_label(format!(
+                    "Add to project {}, beside its first repository{}",
+                    open.name,
+                    if beside.is_some() { ", selected" } else { "" }
+                )),
+            );
+        }
         for (i, p) in self.setup.unlinked.iter().enumerate() {
             let chosen = target.is_some_and(|t| t.project == p.project);
             picker = picker.child(named(i + 1, &p.name, chosen));
@@ -636,6 +877,11 @@ impl Panel {
                 kept.clone(),
             ));
         }
+        if let Some((_, repos)) =
+            (self.setup.repos.as_ref()).filter(|(p, _)| open.is_some_and(|open| open.project == *p))
+        {
+            body = body.child(self.repositories(repos, cx));
+        }
         body = body
             .child(picker)
             .child(spoken(
@@ -643,6 +889,26 @@ impl Panel {
                 "runs-link-reads",
                 READS.into(),
             ))
+            .when(beside.is_some(), |body| {
+                const MANY: &str = "In a private copy each repository has its own folder. One goal can change several of them. Its branch goes into every repository it changes, or into none.";
+                let on = self.setup.read_only;
+                body.child(spoken(div().child(hint(MANY)), "runs-link-many", MANY.into()))
+                    .child(
+                        row().child(
+                            button(
+                                cx,
+                                "read-only",
+                                "Only read and test it",
+                                Tap::ReadOnly,
+                                on,
+                            )
+                            .aria_label(format!(
+                                "Only read and test this repository, never change it. {}",
+                                if on { "On" } else { "Off" }
+                            )),
+                        ),
+                    )
+            })
             .child(views::field(&self.setup.root, window, cx))
             .child(
                 row()
@@ -653,6 +919,9 @@ impl Panel {
                             cx,
                             "link",
                             match target {
+                                _ if beside.is_some() => {
+                                    "Add this repository   Ctrl Shift L".into()
+                                }
                                 Some(t) => format!("Link to {}   Ctrl Shift L", t.name),
                                 None => "Link this folder   Ctrl Shift L".into(),
                             },
@@ -663,6 +932,73 @@ impl Panel {
                     .child(button(cx, "pick", "Choose folder…", Tap::Pick, false)),
             );
         body
+    }
+
+    /// The repositories and submodules of the open project.
+    fn repositories(&self, repos: &Repos, cx: &Context<Self>) -> Div {
+        let mut list = col().gap_2();
+        let first = placed(&repos.first.0, &repos.first.1, false, &[]);
+        list = list.child(
+            spoken(
+                div().child(label(&first, 14., INK)),
+                "repository-first",
+                format!("Repository {first}"),
+            )
+            .role(Role::ListItem),
+        );
+        for (i, c) in repos.companions.iter().enumerate() {
+            let text = placed(&c.at, &c.root, c.read_only, &c.closed);
+            let sure = self.setup.dropping == Some(i);
+            list = list.child(
+                row()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        spoken(
+                            div().child(label(&text, 14., INK)),
+                            gpui::SharedString::from(format!("repository-{i}")),
+                            format!("Repository {text}"),
+                        )
+                        .role(Role::ListItem),
+                    )
+                    .child(
+                        quiet(
+                            cx,
+                            gpui::SharedString::from(format!("detach-{i}")),
+                            if sure {
+                                "Yes, take it out"
+                            } else {
+                                "Take it out…"
+                            },
+                            Tap::Detach(i),
+                        )
+                        .aria_label(format!(
+                            "{} {} out of this project",
+                            if sure { "Yes, take" } else { "Take" },
+                            c.at
+                        )),
+                    ),
+            );
+        }
+        for (i, s) in repos.submodules.iter().enumerate() {
+            let (text, tone) = if s.reason.is_empty() {
+                (
+                    format!("{}. A submodule, read and tested, never changed.", s.at),
+                    INK,
+                )
+            } else {
+                (s.reason.clone(), WARN)
+            };
+            list = list.child(
+                spoken(
+                    div().child(label(&text, 14., tone)),
+                    gpui::SharedString::from(format!("submodule-{i}")),
+                    text.clone(),
+                )
+                .role(Role::ListItem),
+            );
+        }
+        list
     }
 
     pub(super) fn grant_card(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
@@ -678,21 +1014,41 @@ impl Panel {
                 note.clone(),
             ));
         }
-        if grant.more {
+        if !grant.fetch.is_empty() {
+            let what = told(&grant.fetch);
             body = body.child(
                 row().child(
                     primary(
                         cx,
-                        "packages",
-                        "Copy what it needs   Ctrl Shift K",
-                        Tap::Packages,
+                        "download",
+                        "Download what it needs   Ctrl Shift K",
+                        Tap::Download,
                     )
+                    .aria_label(format!("Download {what}. Nothing is granted by this"))
                     .aria_keyshortcuts("Control+Shift+K"),
                 ),
             );
         }
+        // Someone who wants no download can still copy what is here.
+        if grant.more {
+            let keys = grant.fetch.is_empty();
+            let text = if keys {
+                "Copy what it needs   Ctrl Shift K"
+            } else {
+                "Only copy what is already here"
+            };
+            let mut copy = primary(cx, "packages", text, Tap::Packages);
+            if keys {
+                copy = copy.aria_keyshortcuts("Control+Shift+K");
+            }
+            body = body.child(row().child(copy));
+        }
         if self.trying() {
             let now = match &self.checking {
+                Some((what, seconds)) if grant.fetching => {
+                    format!("The {what} has run for {seconds} s.")
+                }
+                None if grant.fetching => "Downloading packages.".into(),
                 Some((check, seconds)) => {
                     format!(
                         "Trying the check {check} on the untouched code. This try has run for {seconds} s."
@@ -711,7 +1067,11 @@ impl Panel {
                         button(
                             cx,
                             "stop-trying",
-                            "Stop trying   Ctrl .",
+                            if grant.fetching {
+                                "Stop the download   Ctrl ."
+                            } else {
+                                "Stop trying   Ctrl ."
+                            },
                             Tap::StopTrying,
                             false,
                         )
@@ -813,6 +1173,19 @@ impl Panel {
                         .aria_keyshortcuts("Control+Shift+D"),
                     ),
                 )
+                .child(hint("Or add a check that opens the project's pages in a browser, with no network, and compares pictures before and after a change. A command above then starts the project's server. Leave it empty to let Formation find one."))
+                .child(
+                    row().child(
+                        button(
+                            cx,
+                            "pages",
+                            "Look at the pages too   Ctrl Shift X",
+                            Tap::Pages,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+Shift+X"),
+                    ),
+                )
                 .child(hint("Or grant the checks a runner file describes."))
                 .child(views::field(&self.setup.runner, window, cx))
                 .child(
@@ -898,6 +1271,8 @@ mod tests {
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Codex);
         team.next_reviews(None);
+        assert_eq!(team.reviews().unwrap().client, wb::Client::Grok);
+        team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Ollama);
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().client, wb::Client::Auto);
@@ -915,7 +1290,7 @@ mod tests {
             );
             seen.push(r.label());
         }
-        assert_eq!(seen.len(), 6, "{seen:?}");
+        assert_eq!(seen.len(), 7, "{seen:?}");
         // Choosing the reviewer's model to answer clears the reviewer.
         team.next_reviews(None);
         assert_eq!(team.reviews().unwrap().model, "claude-sonnet-5-6");
@@ -927,7 +1302,7 @@ mod tests {
         assert_eq!(Team::default().place(&Team::default().answers()), None);
         // A paid model is offered only while its account is on.
         let mut paid = Team::default();
-        paid.allow([false, true]);
+        paid.allow(wb::Provider::ALL.map(|p| p == wb::Provider::Openai));
         assert_eq!(advisor(paid.place(&luna).unwrap()), luna);
         let mut offered = vec![];
         loop {
@@ -935,12 +1310,14 @@ mod tests {
             let Some(r) = paid.reviews() else { break };
             offered.push(r.client);
         }
-        assert_eq!(offered.len(), 11);
+        assert_eq!(offered.len(), 12);
         assert!(!offered.contains(&wb::Client::AnthropicApi));
         paid.next_reviews(Some("Claude Code"));
         paid.next_reviews(Some("Claude Code"));
+        assert_eq!(paid.reviews().unwrap().label(), "Grok Build grok-4.7");
+        paid.next_reviews(Some("Claude Code"));
         assert_eq!(paid.reviews().unwrap().label(), "OpenAI API gpt-6-luna");
-        paid.allow([false, false]);
+        paid.allow([false; wb::Provider::ALL.len()]);
         assert_eq!(paid.reviews(), None);
         // The recorded author decides once there is one.
         team.next_reviews(Some("Matt"));
@@ -950,6 +1327,7 @@ mod tests {
     #[test]
     fn a_check_is_spelled_out_before_it_is_granted() {
         let check = wb::Check {
+            look: None,
             name: "unit".into(),
             argv: vec!["sh".into(), "-c".into(), "a b".into()],
             folder: "local".into(),

@@ -13,12 +13,16 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{beside, now, parts, remote, runner, searching, space, steady, tidy};
+use super::{
+    agents, beside, looks, now, parts, questions, race, remote, repos,
+    rules::{self, Rule},
+    runner, searching, space, steady, tidy, used,
+};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::HashMap,
     fs::{self, File},
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
@@ -88,10 +92,16 @@ pub(super) struct Memo {
     pub table: Vec<Row>,
     /// Granted checks outside the criteria, after the change being judged.
     pub beside: Vec<Aside>,
+    /// How each page looked before and after the change being judged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sights: Vec<Sight>,
     /// Test files in the criteria that search the code instead of running it.
     pub searching: Vec<String>,
     /// Better tests were asked for once.
     pub urged: bool,
+    /// Why the first tests were withdrawn, in the proposer's words. Once a run.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub withdrawn: String,
     /// The checkpoint whose files were already formatted.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tidied: String,
@@ -103,6 +113,12 @@ pub(super) struct Memo {
     pub attempts: Vec<Attempt>,
     pub kept: Option<Kept>,
     pub delivered: Option<Delivered>,
+    /// The pull request that holds this change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull: Option<Pull>,
+    /// What on GitHub the goal came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
     pub exchanges: Vec<Exchange>,
     /// Requests sent to a model. Counted before each one leaves.
     pub consults: u32,
@@ -115,9 +131,15 @@ pub(super) struct Memo {
     /// The step whose unsent requests were given back, and how many were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub returned: Option<(i64, usize)>,
+    /// The step that waits for a subscription to have room, and until when.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<(i64, i64)>,
     /// What a part should know about the goal it belongs to, or a whole
     /// about its finished parts. It follows the goal in every request.
     pub context: String,
+    /// What the folders of its copy are, when it holds several repositories.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub places: String,
     /// The parts of a split goal, in order.
     pub portions: Vec<parts::Piece>,
     /// The owner agreed to the parts, now or in the policy.
@@ -136,12 +158,35 @@ pub(super) struct Memo {
     /// The finished shift as it was before its owner left something out. It
     /// comes back if the rest does not pass.
     pub undo: Option<Box<Undo>>,
+    /// The models that race for this goal, and which change is kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub racers: Vec<race::Entry>,
+    /// The racer whose change the owner wants, before the race is over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wanted: Option<usize>,
+    /// The model whose change this run makes in a race.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub entrant: String,
+    /// Why this racer needs other tests, for whoever writes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plea: Vec<Feedback>,
     /// The finished result this run was asked to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revises: Option<Revision>,
     /// The finished result this run brings up to date.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moving: Option<Moving>,
+    /// The owner's rules files, as approved when this run began. Only a whole
+    /// run holds them. Its parts and racers look here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Rule>,
+    /// Approved files that its commit no longer has.
+    #[serde(default, skip_serializing_if = "none")]
+    pub unruled: usize,
+}
+
+fn none(n: &usize) -> bool {
+    *n == 0
 }
 
 /// A finished change on its way to a newer commit.
@@ -223,11 +268,20 @@ pub(super) struct Run {
 impl Run {
     /// The goal as a request states it.
     pub(super) fn aim(&self) -> String {
-        if self.memo.context.is_empty() {
-            self.goal.clone()
-        } else {
-            format!("{}\n\n{}", self.goal, self.memo.context)
+        let mut aim = self.goal.clone();
+        for more in [&self.memo.context, &self.memo.places] {
+            if !more.is_empty() {
+                aim.push_str("\n\n");
+                aim.push_str(more);
+            }
         }
+        aim
+    }
+
+    /// Until when its open request waits for a subscription to have room.
+    pub(super) fn until(&self) -> Option<i64> {
+        let (step, at) = self.memo.until?;
+        (step == self.memo.step).then_some(at)
     }
 
     /// The checkpoint where this run's own work begins.
@@ -258,6 +312,16 @@ impl Run {
         } else {
             "On the untouched code"
         }
+    }
+}
+
+/// The rules a run follows. A part and a racer take those of the run they
+/// belong to, which were settled when it began.
+pub(super) fn rules(db: &Connection, id: &str) -> Result<Vec<Rule>> {
+    let run = load(db, id)?;
+    match &run.whole {
+        Some(whole) => rules(db, whole),
+        None => Ok(run.memo.rules),
     }
 }
 
@@ -357,10 +421,17 @@ pub(super) fn save(
             v: VERSION,
             run: run.id.clone(),
             stage,
-            say: summary.to_owned(),
+            say: aloud(summary),
         });
     }
     Ok(())
+}
+
+/// A step as it is read aloud. A router puts the maker before a model's name,
+/// as in `anthropic/claude-haiku-5.5`. The journal keeps the whole name.
+pub(super) fn aloud(summary: &str) -> String {
+    let own = |word| str::rsplit_once(word, '/').map_or(word, |(_, own)| own);
+    summary.split(' ').map(own).collect::<Vec<_>>().join(" ")
 }
 
 fn journal(db: &Connection, id: &str) -> Result<Vec<Step>> {
@@ -436,7 +507,7 @@ pub(super) fn halting(space: &str) -> bool {
     halt_file(space).is_ok_and(|p| p.symlink_metadata().is_ok())
 }
 
-fn touch(path: &Path) -> std::io::Result<()> {
+pub(super) fn touch(path: &Path) -> std::io::Result<()> {
     File::options()
         .write(true)
         .create(true)
@@ -487,7 +558,7 @@ fn losing(patch: &str) -> Vec<String> {
 }
 
 /// Test files from before this run that its kept change removes lines from.
-fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
+pub(super) fn altered(db: &Connection, run: &Run) -> Result<Vec<String>> {
     let Some(kept) = &run.memo.kept else {
         return Ok(vec![]);
     };
@@ -563,8 +634,10 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
     let driven = (run.state == RunState::Working || !run.memo.consulting.is_empty())
         && drive_lock(&run.space)?.is_none();
     let current = parts::current(db, &run)?.map(Box::new);
-    let active =
-        (run.state == RunState::Working && driven) || current.as_ref().is_some_and(|c| c.active);
+    let (racers, racing) = race::views(db, &run)?;
+    let active = (run.state == RunState::Working && driven)
+        || current.as_ref().is_some_and(|c| c.active)
+        || racing.iter().any(|r| r.active);
     let (asking, unconfirmed) = if driven {
         (run.memo.consulting.clone(), String::new())
     } else {
@@ -577,22 +650,60 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         }
         _ => (asking, unconfirmed),
     };
+    let (asking, unconfirmed) = if racing.is_empty() {
+        (asking, unconfirmed)
+    } else {
+        let names = |of: fn(&RunView) -> &String| {
+            let mut all: Vec<String> = racing.iter().map(of).cloned().collect();
+            all.retain(|n| !n.is_empty());
+            all.sort();
+            all.dedup();
+            together(&all)
+        };
+        // An uncertain request holds the race up only when nobody else can go
+        // on and no change stands.
+        let stuck =
+            !racers.iter().any(Racer::stands) && racing.iter().all(|r| !r.unconfirmed.is_empty());
+        let unconfirmed = if stuck {
+            names(|r| &r.unconfirmed)
+        } else {
+            String::new()
+        };
+        (names(|r| &r.asking), unconfirmed)
+    };
+    let unfinished = repos::unfinished(db, &run.space, run.memo.delivered.as_ref())?;
     Ok(RunView {
+        resumes: match run.state {
+            RunState::Waiting if run.whole.is_none() => super::queue::resumes(db, &run.id)?,
+            _ => None,
+        },
         altered: altered(db, &run)?,
         searching: searches(db, &run)?,
         journal: journal(db, &run.id)?,
-        halting: halting(&run.space) || current.as_ref().is_some_and(|c| c.halting),
+        halting: halting(&run.space)
+            || current.as_ref().is_some_and(|c| c.halting)
+            || !racing.is_empty() && racing.iter().all(|r| r.halting),
         consults: run.memo.consults + parts::spent(db, &run.id)?,
         parts: parts::views(db, &run)?,
+        racers,
         current,
         asking,
         unconfirmed,
-        branch: if run.state == RunState::Verified && run.whole.is_none() {
+        branch: if let Some(cut) = &unfinished {
+            cut.branch.clone()
+        } else if run.state == RunState::Verified && run.whole.is_none() {
             branch_for(&run.goal, &run.id)
         } else {
             String::new()
         },
+        lands: match &run.memo.kept {
+            Some(kept) => repos::lands(&repos::members(db, &run.space)?, &kept.files),
+            None => vec![],
+        },
+        unfinished,
         delivered: run.memo.delivered,
+        pull: run.memo.pull,
+        origin: run.memo.origin,
         whole: run.whole,
         id: run.id,
         project: run.project,
@@ -613,10 +724,12 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         criteria_digest: run.memo.criteria_digest,
         table: run.memo.table,
         beside: run.memo.beside,
+        sights: run.memo.sights,
         created: run.created,
         updated: run.updated,
         away: away.map(|(away, _)| away),
         revises: run.memo.revises.as_ref().map(Revision::shown),
+        rules: run.memo.rules.iter().map(Rule::shown).collect(),
     })
 }
 
@@ -653,6 +766,25 @@ pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<RunBrief>> {
             })
         })
         .collect()
+}
+
+/// One run for a list that spans projects.
+pub(super) fn hit(db: &Connection, id: &str) -> Result<Hit> {
+    let run = load(db, id)?;
+    Ok(Hit {
+        project: run.project,
+        name: super::queue::named(run.project),
+        branch: run.memo.delivered.map_or_else(String::new, |d| d.branch),
+        why: String::new(),
+        run: RunBrief {
+            id: run.id,
+            goal: run.goal,
+            state: run.state,
+            stage: run.stage,
+            simulated: run.script.is_some(),
+            updated: run.updated,
+        },
+    })
 }
 
 /// What was asked and how it ended, for runs that asked a real model.
@@ -705,9 +837,10 @@ pub(super) fn begin(
     goal: &str,
     policy: Policy,
     script: Option<Script>,
+    origin: Option<Origin>,
     emit: &mut Emit,
 ) -> Result<RunView> {
-    let id = open(db, project, goal, policy, script)?;
+    let id = open(db, project, goal, policy, script, origin)?;
     start(db, &id, emit)
 }
 
@@ -722,17 +855,38 @@ pub(super) fn open(
     db: &mut Connection,
     project: i64,
     goal: &str,
-    policy: Policy,
+    mut policy: Policy,
     script: Option<Script>,
+    origin: Option<Origin>,
 ) -> Result<String> {
     if !valid_goal(goal) {
         return Err("Describe the goal in up to 4000 plain characters.".into());
     }
+    if origin.as_ref().is_some_and(|o| !o.valid()) {
+        return Err("Formation cannot use what this goal says it came from.".into());
+    }
+    // A racer is known by the exact name that will be on its replies.
+    for racer in &mut policy.race {
+        *racer = agents::full(db, racer)?;
+    }
     startable(db, project, &policy, script.as_ref())?;
-    let copy = space::open(db, project, None)?;
+    race::room(db, project, &policy)?;
+    // Checks that failed are mended where they failed.
+    let base = match &origin {
+        Some(Origin::Checks { commit, .. }) => Some(commit.clone()),
+        _ => None,
+    };
+    let memo = match origin {
+        None => "{}".to_owned(),
+        origin => serde_json::to_string(&Memo {
+            origin,
+            ..Memo::default()
+        })?,
+    };
+    let copy = space::open(db, project, base)?;
     let id = nonce()?;
     enter(
-        db, &id, project, &copy.id, goal, &policy, script, "{}", None,
+        db, &id, project, &copy.id, goal, &policy, script, &memo, None,
     )?;
     Ok(id)
 }
@@ -745,6 +899,11 @@ fn startable(
     script: Option<&Script>,
 ) -> Result<()> {
     validate_policy(policy)?;
+    let policy = &rules::bounded(db, project, policy)?;
+    validate_policy(policy)?;
+    if script.is_some() && !policy.race.is_empty() {
+        return Err("A race asks models, so it cannot take recorded replies.".into());
+    }
     if let Some(script) = script
         && (script.schema != SCRIPT_SCHEMA
             || script.replies.len() > 64
@@ -796,6 +955,7 @@ pub(super) fn revisable(db: &Connection, id: &str, policy: Option<&Policy>) -> R
     if policy.is_some_and(|p| p.parts > 0 || p.shift.is_some()) {
         return Err("Changes to a finished result are made in one piece.".into());
     }
+    repos::current(db, &space::load(db, &run.space)?)?;
     Ok(run.project)
 }
 
@@ -873,6 +1033,7 @@ pub(super) fn reopen(
                 commits,
                 ..revision
             }),
+            origin: run.memo.origin.clone(),
             ..Memo::default()
         };
         let memo = serde_json::to_string(&memo)?;
@@ -1000,6 +1161,7 @@ pub(super) fn refresh(db: &mut Connection, id: &str) -> Result<String> {
         authors,
     };
     let memo = Memo {
+        origin: run.memo.origin.clone(),
         evidence: run.memo.evidence.clone(),
         criteria: run.memo.criteria.clone(),
         criteria_digest: run.memo.criteria_digest.clone(),
@@ -1109,6 +1271,7 @@ pub(super) fn redo(
     let memo = serde_json::to_string(&Memo {
         context,
         revises: Some(revision),
+        origin: run.memo.origin.clone(),
         ..Memo::default()
     })?;
     let copy = space::open(db, run.project, None)?;
@@ -1152,21 +1315,67 @@ pub(super) fn enter(
     memo: &str,
     part: Option<(&str, u32)>,
 ) -> Result<()> {
+    let first = Stage::Understand;
+    enter_at(
+        db, id, project, space, goal, policy, script, memo, part, first,
+    )
+}
+
+/// The same, for a run whose first stages were done by another.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn enter_at(
+    db: &mut Connection,
+    id: &str,
+    project: i64,
+    space: &str,
+    goal: &str,
+    policy: &Policy,
+    script: Option<Script>,
+    memo: &str,
+    part: Option<(&str, u32)>,
+    stage: Stage,
+) -> Result<()> {
+    let ready = (|| -> Result<(String, String)> {
+        let copy = space::load(db, space)?;
+        let mut memo: Memo = serde_json::from_str(memo)?;
+        let mut policy = policy.clone();
+        // What the whole run has, its parts were given.
+        if part.is_none() {
+            policy = rules::bounded(db, project, &policy)?;
+            validate_policy(&policy)?;
+            (memo.rules, memo.unruled) = rules::at(db, &copy)?;
+        }
+        let policy = serde_json::to_string(&repos::bound(&copy.members, &policy)?)?;
+        memo.places = match part.filter(|_| copy.members.is_empty()) {
+            // On another computer only the whole knows what its folders are.
+            Some((whole, _)) => load(db, whole)?.memo.places,
+            None => repos::told(&copy.members),
+        };
+        Ok((policy, serde_json::to_string(&memo)?))
+    })();
+    let (policy, memo) = match ready {
+        Ok(ready) => ready,
+        Err(e) => {
+            let _ = space::close(db, space, true);
+            return Err(e);
+        }
+    };
     let saved = db.execute(
         "INSERT INTO runs(id,project,space,goal,policy,script,state,stage,memo,created,updated,
             whole,part)
-         VALUES(?1,?2,?3,?4,?5,?6,'working','understand',?7,?8,?8,?9,?10)",
+         VALUES(?1,?2,?3,?4,?5,?6,'working',?11,?7,?8,?8,?9,?10)",
         params![
             id,
             project,
             space,
             goal,
-            serde_json::to_string(policy)?,
+            policy,
             script.map(|s| serde_json::to_string(&s)).transpose()?,
             memo,
             now(),
             part.map(|p| p.0),
-            part.map(|p| p.1)
+            part.map(|p| p.1),
+            stage.code()
         ],
     );
     if let Err(e) = saved {
@@ -1279,30 +1488,30 @@ pub(super) fn plain(text: &str, limit: usize) -> bool {
 }
 
 /// The evidence for the named files, each read and counted once, in the
-/// order first named, and how many were left out. Whoever chose them saw no
-/// sizes, so one that does not fit is left out and the others are kept.
+/// order first named, and the files that could not be shown. One sound file
+/// or picture among them must not cost the reply. `read` gives nothing for
+/// such a file.
 pub(super) fn gather(
     paths: Vec<String>,
-    mut read: impl FnMut(String) -> Result<Excerpt>,
-) -> Result<(Vec<Excerpt>, usize)> {
-    let (mut evidence, mut total) = (Vec::<Excerpt>::new(), 0);
-    let mut large = BTreeSet::new();
+    mut read: impl FnMut(String) -> Result<Option<Excerpt>>,
+) -> Result<(Vec<Excerpt>, Vec<String>)> {
+    let (mut evidence, mut without, mut total) = (Vec::<Excerpt>::new(), vec![], 0);
     for path in paths {
-        if large.contains(&path) || evidence.iter().any(|e| e.path == path) {
+        if evidence.iter().any(|e| e.path == path) || without.contains(&path) {
             continue;
         }
-        let excerpt = read(path)?;
-        if total + excerpt.text.len() > MAX_EVIDENCE_BYTES {
-            large.insert(excerpt.path);
-            continue;
+        match read(path.clone())? {
+            Some(excerpt) if total + excerpt.text.len() <= MAX_EVIDENCE_BYTES => {
+                total += excerpt.text.len();
+                evidence.push(excerpt);
+            }
+            _ => without.push(path),
         }
-        total += excerpt.text.len();
-        evidence.push(excerpt);
     }
-    if evidence.is_empty() && !large.is_empty() {
-        return Err("That evidence is larger than 512 KiB in total.".into());
+    if evidence.is_empty() && !without.is_empty() {
+        return Err("None of those files can be shown. Each is missing, larger than 512 KiB or not UTF-8 text.".into());
     }
-    Ok((evidence, large.len()))
+    Ok((evidence, without))
 }
 
 /// Accept one reply to the waiting request. An error leaves the stored run
@@ -1319,6 +1528,9 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
         .ask
         .clone()
         .ok_or("This run has no open request.")?;
+    if let Some(why) = race::stranger(run, &ask, &reply.by) {
+        return Err(why.into());
+    }
     let did = run.stage;
     let author = Author {
         step: reply.step,
@@ -1333,25 +1545,35 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             if paths.len() > MAX_EVIDENCE_FILES {
                 return Err("Choose at most 24 files as evidence.".into());
             }
-            let (evidence, large) = gather(paths, |path| {
-                let View::Source {
-                    path, text, sha256, ..
-                } = space::read(db, &run.space, path)?
-                else {
-                    return Err("That file could not be read.".into());
-                };
-                Ok(Excerpt { path, text, sha256 })
-            })?;
+            let (evidence, without) =
+                gather(paths, |path| match space::read(db, &run.space, path) {
+                    Ok(View::Source {
+                        path, text, sha256, ..
+                    }) => Ok(Some(Excerpt { path, text, sha256 })),
+                    Ok(_) => Ok(None),
+                    Err(e)
+                        if [space::ABSENT, space::NOT_TEXT].contains(&e.to_string().as_str()) =>
+                    {
+                        Ok(None)
+                    }
+                    Err(e) => Err(e),
+                })?;
             let checks = granted(db, run)?;
             let mut note = format!(
                 "Read {} as evidence.",
                 count(evidence.len(), "file", "files")
             );
-            if large > 0 {
-                note.push_str(&format!(
-                    " Left out {} that did not fit in 512 KiB.",
-                    count(large, "file", "files")
-                ));
+            if !without.is_empty() {
+                let shown: Vec<String> = without.iter().take(3).map(|p| shown(p)).collect();
+                note += &format!(
+                    " Left out {}{}, which {} missing, too large or not text.",
+                    shown.join(", "),
+                    match without.len().saturating_sub(3) {
+                        0 => String::new(),
+                        n => format!(" and {n} more"),
+                    },
+                    if without.len() == 1 { "is" } else { "are" }
+                );
             }
             run.memo.evidence = evidence.clone();
             run.memo.ask = Some(if run.policy.shift.is_some() {
@@ -1413,6 +1635,20 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 );
             }
             granting(&run.policy, &checks)?;
+            if !criteria.looks.is_empty() {
+                runner::saved(db, run.project)?
+                    .ok_or(NO_GRANT)?
+                    .looking(&criteria.looks)?;
+            }
+            // Pages that are named are also looked at.
+            for views in &criteria.looks {
+                if !criteria.expect.iter().any(|e| e.check == views.check) {
+                    criteria.expect.push(Expect {
+                        check: views.check.clone(),
+                        before: Before::Any,
+                    });
+                }
+            }
             // What the owner requires is measured whatever the reply names.
             for check in &run.policy.must {
                 if !criteria.expect.iter().any(|e| e.check == *check) {
@@ -1597,7 +1833,15 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
             run.memo.author = reply.by.clone();
             run.memo.summary = String::new();
             run.state = RunState::Working;
+            let earlier = std::mem::take(&mut run.memo.feedback);
             refuse(run, format!("{DECLINED} {reason}"));
+            if faulty(run) {
+                run.memo.withdrawn = reason;
+                // What the last change printed helps to mend the tests.
+                run.memo
+                    .feedback
+                    .extend(earlier.into_iter().filter(|f| f.kind == "check"));
+            }
             format!("Attempt {} was declined.", run.attempt)
         }
         (Ask::Review { .. }, Answer::Review { verdict, findings }) => {
@@ -1655,6 +1899,35 @@ fn known(db: &Connection, run: &Run, seen: &[Rehearsed], under: &str) -> Result<
     Ok(checks)
 }
 
+/// Whether a declined change may send the tests back. Nobody may touch frozen
+/// tests, so a mistake in them would cost every attempt that is left. A second
+/// set is asked for once a run, whatever the reason, and criteria that
+/// Formation did not ask a model for stay as they are.
+fn faulty(run: &Run) -> bool {
+    let memo = &run.memo;
+    memo.criteria_tries == 0
+        && run.attempt < run.policy.attempts
+        && memo.criteria.as_ref().is_some_and(|c| !c.tests.is_empty())
+        && memo
+            .authors
+            .iter()
+            .rfind(|a| a.request == "criteria")
+            .is_some_and(|a| a.asked)
+}
+
+/// Ask for criteria again, with what was wrong with the last ones.
+pub(super) fn ask_criteria(db: &Connection, run: &mut Run, feedback: Vec<Feedback>) -> Result<()> {
+    let request = Ask::Criteria {
+        goal: run.aim(),
+        evidence: run.memo.evidence.clone(),
+        checks: granted(db, run)?,
+        feedback,
+        bounds: bounds(&run.policy),
+    };
+    ask(run, Stage::Criteria, request);
+    Ok(())
+}
+
 /// Put a request in front of whoever answers, and wait.
 fn ask(run: &mut Run, stage: Stage, ask: Ask) {
     run.memo.ask = Some(ask);
@@ -1682,6 +1955,7 @@ pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
             seen.join(", ")
         ));
     }
+    goal.push_str(&reach(&granted(db, run)?));
     let request = Ask::Evidence {
         goal,
         truncated: files.len() < total,
@@ -1689,6 +1963,20 @@ pub(super) fn look(db: &Connection, run: &mut Run) -> Result<()> {
     };
     ask(run, Stage::Evidence, request);
     Ok(())
+}
+
+/// Where the checks run, for a project that has none at its top. Nothing they
+/// cannot reach can be shown to work.
+fn reach(checks: &[Granted]) -> String {
+    if checks.is_empty() || checks.iter().any(|c| c.folder.is_empty()) {
+        return String::new();
+    }
+    let folders: std::collections::BTreeSet<&str> =
+        checks.iter().map(|c| c.folder.as_str()).collect();
+    format!(
+        "\nEvery check runs in {}, so prefer files that the tests there can reach.",
+        folders.into_iter().collect::<Vec<_>>().join(" or ")
+    )
 }
 
 /// What the next proposer hears. A model remembers nothing between requests,
@@ -1722,7 +2010,7 @@ fn tried(db: &Connection, run: &Run) -> Option<Feedback> {
 }
 
 /// Give up the frozen criteria, so that another set can be asked for.
-fn unfreeze(db: &mut Connection, run: &mut Run) -> Result<()> {
+pub(super) fn unfreeze(db: &mut Connection, run: &mut Run) -> Result<()> {
     let copy = space::load(db, &run.space)?;
     space::rollback(db, &run.space, run.start(&copy))?;
     let memo = &mut run.memo;
@@ -1837,7 +2125,7 @@ fn change_request(run: &Run) -> Result<Ask> {
     })
 }
 
-fn tail(text: &str, limit: usize) -> String {
+pub(super) fn tail(text: &str, limit: usize) -> String {
     let mut start = text.len().saturating_sub(limit);
     while !text.is_char_boundary(start) {
         start += 1;
@@ -1858,6 +2146,7 @@ pub(super) fn count(n: usize, one: &str, many: &str) -> String {
 
 fn clear_after(memo: &mut Memo) {
     memo.beside.clear();
+    memo.sights.clear();
     for row in &mut memo.table {
         (row.after, row.after_millis, row.after_result) = (None, None, None);
     }
@@ -1885,6 +2174,51 @@ enum Measured {
     Halt(String),
 }
 
+/// The grant with the pages the frozen criteria add to its checks.
+fn frozen_grant(db: &Connection, run: &Run) -> Result<runner::Saved> {
+    let saved = runner::saved(db, run.project)?.ok_or(NO_GRANT)?;
+    match &run.memo.criteria {
+        Some(criteria) => saved.looking(&criteria.looks),
+        None => Ok(saved),
+    }
+}
+
+/// Compare the pages a check opened with how they looked before the change,
+/// and add what was found. Returns why that counts against the change, if it
+/// does, and a line for the journal.
+fn sights(
+    db: &Connection,
+    run: &mut Run,
+    before: Option<i64>,
+    after: &Record,
+) -> Result<(Option<String>, String)> {
+    let (Some(before), false) = (before, after.looks.is_empty()) else {
+        return Ok((None, String::new()));
+    };
+    let saved = frozen_grant(db, run)?;
+    let Some(look) = saved.look(&after.name) else {
+        return Ok((None, String::new()));
+    };
+    let must = run
+        .memo
+        .criteria
+        .iter()
+        .flat_map(|c| &c.looks)
+        .find(|v| v.check == after.name)
+        .map_or(&[][..], |v| &v.differ);
+    let dir = space::dir(&run.space)?;
+    let found = looks::compare(&dir, look, must, &runner::record(db, before)?, after);
+    let faults: Vec<String> = found
+        .iter()
+        .filter(|s| !s.fault.is_empty())
+        .map(|s| format!("{} {}", s.fault, s.say))
+        .collect();
+    let said = format!(" {}", looks::said(&found));
+    run.memo.sights.retain(|s| s.check != after.name);
+    run.memo.sights.extend(found);
+    Ok(((!faults.is_empty()).then(|| faults.join("\n")), said))
+}
+
 /// Run one frozen check at the current checkpoint, or reuse its finished
 /// result there after a lost worker.
 fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Result<Measured> {
@@ -1895,22 +2229,38 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
         }
         Some(_) => {}
     }
-    if let Some(record) = runner::known(db, &run.space, name)? {
+    let saved = frozen_grant(db, run)?;
+    if let Some(record) = runner::known_with(db, &run.space, &saved, name)? {
         return Ok(Measured::Done(Box::new(record)));
     }
-    let stop = space::dir(&run.space)?.join("stop");
-    let record = runner::check(db, &run.space, name, &mut |seconds, output_bytes| {
-        emit(Event::Progress {
-            v: VERSION,
-            check: name.to_owned(),
-            seconds,
-            output_bytes,
-        });
-        // A stop request for the run also ends the check in progress.
-        if halting(&run.space) {
-            let _ = touch(&stop);
+    // Racers measure one after another.
+    let _turn = if run.memo.entrant.is_empty() {
+        None
+    } else {
+        match race::turn(db, run)? {
+            Some(turn) => Some(turn),
+            None => return Ok(Measured::Halt(STOPPED.into())),
         }
-    })?;
+    };
+    let stop = space::dir(&run.space)?.join("stop");
+    let record = runner::check_with(
+        db,
+        &run.space,
+        &saved,
+        name,
+        &mut |seconds, output_bytes| {
+            emit(Event::Progress {
+                v: VERSION,
+                check: name.to_owned(),
+                seconds,
+                output_bytes,
+            });
+            // A stop request for the run also ends the check in progress.
+            if halting(&run.space) {
+                let _ = touch(&stop);
+            }
+        },
+    )?;
     Ok(match record.outcome {
         Outcome::Stopped => Measured::Halt(format!(
             "Check {name} was stopped before it finished. Resume runs it again."
@@ -1930,49 +2280,31 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
     })
 }
 
-/// Whether the linked checkout has left the commit this run started from.
-fn moved(db: &Connection, project: i64, base: &str) -> Option<bool> {
-    let root: String = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .ok()?;
-    match super::checkout(Path::new(&root)) {
-        Checkout::Ready { head, .. } => Some(head != base),
-        Checkout::Unavailable { .. } => None,
-    }
+/// Whether a linked checkout has left the commit this run started from.
+fn moved(db: &Connection, copy: &Space) -> Option<bool> {
+    repos::left(&repos::heads(db, copy.project)?, copy)
 }
 
 /// The same for a finished change. A project that holds its delivered branch
 /// has what it needs.
-fn moved_past(
-    db: &Connection,
-    project: i64,
-    base: &str,
-    delivered: Option<&Delivered>,
-) -> Option<bool> {
-    let moved = moved(db, project, base)?;
-    let held = |there: &Delivered| space::holding(db, project, &there.commit);
-    Some(moved && !delivered.is_some_and(held))
+fn moved_past(db: &Connection, copy: &Space, delivered: Option<&Delivered>) -> Option<bool> {
+    let held = |there: &Delivered| repos::holding(db, copy.project, there);
+    Some(moved(db, copy)? && !delivered.is_some_and(held))
 }
 
 /// Whether the project has moved on since this verified change.
 pub(super) fn behind(db: &Connection, run: &RunView) -> bool {
     run.state == RunState::Verified
         && run.whole.is_none()
-        && space::load(db, &run.space).is_ok_and(|copy| {
-            moved_past(db, run.project, &copy.base, run.delivered.as_ref()) == Some(true)
-        })
+        && space::load(db, &run.space)
+            .is_ok_and(|copy| moved_past(db, &copy, run.delivered.as_ref()) == Some(true))
 }
 
 /// Finished results the project has moved on since, oldest first. One on a
 /// branch, or inside a later result, needs nothing. Beside each is a run that
 /// already tried it on this commit without coming out verified.
 pub(super) fn late(db: &Connection, project: i64) -> Result<Vec<(String, Option<String>)>> {
-    let root: String = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-        r.get(0)
-    })?;
-    let Checkout::Ready { head, .. } = super::checkout(Path::new(&root)) else {
+    let Some(heads) = repos::heads(db, project) else {
         return Ok(vec![]);
     };
     let ids = db
@@ -1984,14 +2316,15 @@ pub(super) fn late(db: &Connection, project: i64) -> Result<Vec<(String, Option<
         let run = load(db, &id)?;
         let from = run.memo.revises.as_ref();
         let from = from.and_then(|r| Some((r.runs.last()?.clone(), r.how)));
-        let base = || space::load(db, &run.space).map(|copy| copy.base);
+        // One made from other repositories than today's cannot follow them.
+        let left = || space::load(db, &run.space).map(|copy| repos::left(&heads, &copy));
         if run.state == RunState::Verified {
             within.extend(from.map(|(earlier, _)| earlier));
-            if run.memo.delivered.is_none() && run.memo.kept.is_some() && base()? != head {
+            if run.memo.delivered.is_none() && run.memo.kept.is_some() && left()? == Some(true) {
                 found.push(id);
             }
         } else if let Some((earlier, From::Move)) = from
-            && base()? == head
+            && left()? == Some(false)
         {
             tried.insert(earlier, id);
         }
@@ -2085,7 +2418,17 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
         }
         let did = run.stage;
         if halting(&space) {
+            // The last racer to end says so to the whole.
+            if race::busy(db, &run)? {
+                return Ok(());
+            }
             return park(db, &mut run, STOPPED, emit);
+        }
+        if race::on(&run) {
+            if race::tend(db, &mut run, emit)? {
+                continue;
+            }
+            return Ok(());
         }
         if run.memo.approved && !run.memo.together {
             if parts::tend(db, &mut run, emit)? {
@@ -2132,7 +2475,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 };
                 let (_, total) = space::inventory(db, &space)?;
                 let opened = format!(
-                    "Opened a private copy of {}commit {} with {}. The owner's runner grants {}.",
+                    "Opened a private copy of {}commit {} with {}. The owner's runner grants {}.{}",
                     if run.further() {
                         "the finished result on "
                     } else {
@@ -2141,6 +2484,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     &copy.base[..12.min(copy.base.len())],
                     count(total, "file", "files"),
                     count(checks.len(), "check", "checks"),
+                    rules::told(&run.memo.rules, run.memo.unruled),
                 );
                 // Try the grant before anyone is asked. A grant that changed
                 // while the run was stopped is tried again from the start.
@@ -2282,10 +2626,18 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     }
                 }
             }
+            Stage::Criteria if !run.policy.race.is_empty() => match race::fork(db, &mut run)? {
+                Ok(note) => note,
+                Err(why) => return park(db, &mut run, why, emit),
+            },
             Stage::Criteria => {
                 let request = change_request(&run)?;
                 ask(&mut run, Stage::Propose, request);
-                format!("Asked for a change, attempt 1 of {}.", run.policy.attempts)
+                format!(
+                    "Asked for a change, attempt {} of {}.",
+                    run.attempt + 1,
+                    run.policy.attempts
+                )
             }
             Stage::Evidence | Stage::Propose => {
                 return Err("This run has no open request. Discard it.".into());
@@ -2350,11 +2702,19 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         Measured::Done(record) => record,
                         Measured::Halt(why) => return park(db, &mut run, &why, emit),
                     };
+                    let before = run.memo.table[at].before_result;
+                    let (fault, seen) = sights(db, &mut run, before, &record)?;
+                    // A picture can fail a check that passed. It never makes
+                    // one that failed pass.
+                    let outcome = match fault {
+                        Some(_) if record.outcome == Outcome::Passed => Outcome::Failed,
+                        _ => record.outcome,
+                    };
                     let row = &mut run.memo.table[at];
-                    row.after = Some(record.outcome);
+                    row.after = Some(outcome);
                     row.after_millis = Some(record.detail.millis);
                     row.after_result = Some(record.id);
-                    format!("After the change, check {name} {}.", record.outcome.said())
+                    format!("After the change, check {name} {}.{seen}", outcome.said())
                 } else {
                     run.stage = Stage::Evaluate;
                     format!(
@@ -2371,8 +2731,12 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         Measured::Done(record) => record,
                         Measured::Halt(why) => return park(db, &mut run, &why, emit),
                     };
-                    let aside = beside::compare(&runner::record(db, seen.result)?, &after);
-                    let note = beside::said(&aside);
+                    let mut aside = beside::compare(&runner::record(db, seen.result)?, &after);
+                    let (fault, pictures) = sights(db, &mut run, Some(seen.result), &after)?;
+                    if let Some(fault) = fault {
+                        beside::worsen(&mut aside, &fault);
+                    }
+                    let note = beside::said(&aside) + &pictures;
                     run.memo.beside.push(aside);
                     note
                 } else if all && run.memo.together && run.attempt == 1 && run.policy.shift.is_some()
@@ -2399,8 +2763,15 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         save(db, &mut run, Some((did, note)), emit)?;
                         continue;
                     }
+                    let mut goal = run.aim();
+                    if !run.memo.withdrawn.is_empty() {
+                        goal.push_str(&format!(
+                            "\nThe tests in these criteria are a second set. The first was withdrawn after an attempt was declined with this reason: {}\nJudge whether these tests still show that the goal is met.",
+                            run.memo.withdrawn
+                        ));
+                    }
                     let request = Ask::Review {
-                        goal: run.aim(),
+                        goal,
                         criteria: Box::new(run.memo.criteria.clone().ok_or("No frozen criteria.")?),
                         patch,
                         // Without ledger row numbers, which a reviewer once
@@ -2426,6 +2797,16 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                                 ..a.clone()
                             })
                             .collect(),
+                        sights: run
+                            .memo
+                            .sights
+                            .iter()
+                            .map(|s| Sight {
+                                before: String::new(),
+                                after: String::new(),
+                                ..s.clone()
+                            })
+                            .collect(),
                         searching: run.memo.searching.clone(),
                         author: run.memo.author.clone(),
                     };
@@ -2448,6 +2829,16 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         continue;
                     }
                     let record = row.after_result.and_then(|id| runner::record(db, id).ok());
+                    let mut output = record
+                        .as_ref()
+                        .map(|r| tail(&r.output, 4096))
+                        .unwrap_or_default();
+                    // The reason comes last, where it is read first.
+                    for sight in run.memo.sights.iter().filter(|s| s.check == row.check) {
+                        if !sight.fault.is_empty() {
+                            output.push_str(&format!("{} {}\n", sight.fault, sight.say));
+                        }
+                    }
                     feedback.push(Feedback {
                         kind: "check".into(),
                         name: row.check.clone(),
@@ -2456,7 +2847,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         } else {
                             "This check must pass and does not.".into()
                         },
-                        output: record.map(|r| tail(&r.output, 4096)).unwrap_or_default(),
+                        output,
                     });
                 }
                 if !feedback.is_empty()
@@ -2542,23 +2933,42 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     "A change that meets the goal has to edit {}, where you put tests. Every file your tests write is frozen, so no change could be made. Put the tests in a file of their own.",
                     walls.join(" and ")
                 );
+                let feedback = vec![Feedback {
+                    kind: "refused".into(),
+                    name: "tests".into(),
+                    detail,
+                    output: String::new(),
+                }];
+                if !run.memo.entrant.is_empty() {
+                    let note = race::plead(&mut run, feedback);
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                }
                 unfreeze(db, &mut run)?;
                 run.memo.feedback.clear();
                 run.memo.blocked.clear();
-                let request = Ask::Criteria {
-                    goal: run.aim(),
-                    evidence: run.memo.evidence.clone(),
-                    checks: granted(db, &run)?,
-                    feedback: vec![Feedback {
-                        kind: "refused".into(),
-                        name: "tests".into(),
-                        detail,
-                        output: String::new(),
-                    }],
-                    bounds: bounds(&run.policy),
-                };
-                ask(&mut run, Stage::Criteria, request);
+                ask_criteria(db, &mut run, feedback)?;
                 "The change has to edit a file that holds the frozen tests. Asked once for tests in a file of their own."
+                    .into()
+            }
+            Stage::Correct if !run.memo.withdrawn.is_empty() && run.memo.criteria_tries == 0 => {
+                let mut feedback = std::mem::take(&mut run.memo.feedback);
+                if let Some(first) = feedback.first_mut() {
+                    first.name = "tests".into();
+                    first.detail = format!(
+                        "Whoever was to make the change declined, and gave this reason, which may be wrong: {}",
+                        run.memo.withdrawn
+                    );
+                }
+                if !run.memo.entrant.is_empty() {
+                    let note = race::plead(&mut run, feedback);
+                    save(db, &mut run, Some((did, &note)), emit)?;
+                    continue;
+                }
+                unfreeze(db, &mut run)?;
+                run.memo.blocked.clear();
+                ask_criteria(db, &mut run, feedback)?;
+                "The proposer said that a test is at fault. Asked once for the criteria again."
                     .into()
             }
             Stage::Correct => {
@@ -2650,14 +3060,18 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
             Stage::Prepare => {
                 run.state = RunState::Verified;
                 if run.whole.is_some() {
-                    let note = "Verified. This part is ready to join the others.";
+                    let note = if run.memo.entrant.is_empty() {
+                        "Verified. This part is ready to join the others."
+                    } else {
+                        "Verified. This change can be kept."
+                    };
                     save(db, &mut run, Some((did, note)), emit)?;
                     continue;
                 }
-                let base = space::load(db, &space)?.base;
+                let copy = space::load(db, &space)?;
                 format!(
                     "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository.{}",
-                    match moved(db, run.project, &base) {
+                    match moved(db, &copy) {
                         Some(true) => {
                             " The repository has other commits since this run began. If the branch does not merge, bring the result up to date first."
                         }
@@ -2736,6 +3150,9 @@ pub(super) fn consult(
             .ask
             .clone()
             .ok_or("This run has no open request.")?;
+        if let Some(why) = race::stranger(&run, &request, by) {
+            return Err(why.into());
+        }
         // Refuse before spending a request the run would not accept.
         if matches!(request, Ask::Review { .. })
             && !parts::wrote(&run).all(|by| who.independent(by))
@@ -2752,6 +3169,9 @@ pub(super) fn consult(
         }
         if matches!(request, Ask::Part { .. }) {
             return Err("Ask about the part this run is on.".into());
+        }
+        if matches!(request, Ask::Race { .. }) {
+            return Err("Each model in this race has a run of its own.".into());
         }
         // The parts of a larger goal count toward its one ceiling.
         let used = run.memo.consults + parts::spent(db, id)?;
@@ -2770,7 +3190,7 @@ pub(super) fn consult(
         let earlier = run.memo.exchanges.iter().rev();
         let last = earlier
             .take_while(|e| e.step == step && !e.used)
-            .find(|e| e.sent)
+            .find(|e| e.reached())
             .map_or_else(String::new, |e| e.unusable.clone());
         let did = run.stage;
         if !run.memo.consulting.is_empty() {
@@ -2782,6 +3202,7 @@ pub(super) fn consult(
         }
         // A stop request nobody was left to honour must not end this one.
         let _ = fs::remove_file(halt_file(&run.space)?);
+        run.memo.until = None;
         run.memo.consults += 1;
         run.memo.consulting = by.to_owned();
         let mut note = format!(
@@ -2793,7 +3214,10 @@ pub(super) fn consult(
                 Ask::Review { .. } => "an independent opinion",
                 Ask::Split { .. } => "a way to split the goal",
                 Ask::Survey { .. } => "what is worth improving",
-                Ask::Approve { .. } | Ask::Part { .. } => "nothing",
+                Ask::Approve { .. }
+                | Ask::Part { .. }
+                | Ask::Race { .. }
+                | Ask::Question { .. } => "nothing",
             },
             used + 1,
             run.policy.consults
@@ -2828,6 +3252,7 @@ pub(super) fn consult(
             by: by.to_owned(),
             chosen: chosen.to_owned(),
             millis: started.elapsed().as_millis() as u64,
+            at: now(),
             used: false,
             ..exchange
         };
@@ -2881,6 +3306,7 @@ pub(super) fn consult(
             run = load(db, id)?;
             run.memo.consulting.clear();
             exchange.stopped = halted;
+            run.memo.until = exchange.until.filter(|_| !halted).map(|at| (step, at));
             run.memo.exchanges.push(exchange);
             save(db, &mut run, Some((did, &note)), emit)?;
         }
@@ -2895,8 +3321,15 @@ pub(super) fn consult(
     view(db, id)
 }
 
-/// Say in the journal why a waiting run goes no further by itself.
-pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit) -> Result<()> {
+/// Say in the journal why a waiting run goes no further by itself, or until
+/// when.
+pub(super) fn remark(
+    db: &mut Connection,
+    id: &str,
+    note: &str,
+    until: Option<i64>,
+    emit: &mut Emit,
+) -> Result<()> {
     let mut run = load(db, id)?;
     let Some(_driver) = take(&run.space)? else {
         return Err(BUSY.into());
@@ -2905,7 +3338,61 @@ pub(super) fn remark(db: &mut Connection, id: &str, note: &str, emit: &mut Emit)
     let step = run.memo.step;
     let before = run.memo.unasked.filter(|(at, _)| *at == step);
     run.memo.unasked = Some((step, before.map_or(0, |(_, times)| times) + 1));
+    run.memo.until = until.map(|at| (step, at));
     save(db, &mut run, Some((stage, note)), emit)
+}
+
+/// Until when a run waits for a subscription to have room for its open
+/// request. That time may be over. A race waits for the first of its models
+/// that has room again, unless one waits for something that may pass sooner.
+pub(super) fn until(db: &Connection, id: &str) -> Result<Option<i64>> {
+    let mut first = None::<i64>;
+    for run in fronts(db, id)? {
+        if run.state != RunState::Waiting {
+            continue;
+        }
+        match run.until() {
+            Some(at) => first = Some(first.map_or(at, |f| f.min(at))),
+            None if idle(&run) > 0 => return Ok(None),
+            None => {}
+        }
+    }
+    Ok(first)
+}
+
+/// Somebody asks for this run again, so its wait is over. A shift did not
+/// work in that time.
+pub(super) fn awaken(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
+    // Each model in a race ends its own wait when it is asked.
+    let Some(held) = fronts(db, id)?
+        .into_iter()
+        .find(|run| run.memo.until.is_some())
+        .filter(|run| run.id == id || run.memo.entrant.is_empty())
+    else {
+        return Ok(());
+    };
+    let Some(_driver) = take(&held.space)? else {
+        return Err(BUSY.into());
+    };
+    let mut run = load(db, &held.id)?;
+    if run.memo.until.take().is_none() {
+        return Ok(());
+    }
+    let slept = (now() - run.updated).max(0);
+    if run.id == id {
+        parts::waited(&mut run);
+        return save(db, &mut run, None, emit);
+    }
+    let mut whole = load(db, id)?;
+    let Some(_whole) = take(&whole.space)? else {
+        return Err(BUSY.into());
+    };
+    save(db, &mut run, None, emit)?;
+    if whole.memo.began > 0 {
+        parts::slept(&mut whole, slept);
+        save(db, &mut whole, None, emit)?;
+    }
+    Ok(())
 }
 
 /// What became of the last request a run made for its open step.
@@ -2931,10 +3418,10 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
         Some(e) if e.stopped => Spent::Unsent,
         Some(e) if !e.declined.is_empty() => Spent::Declined,
         // Nothing left, and asking again would build the same request.
-        Some(e) if e.unusable == super::consult::TOO_LARGE => Spent::Useless,
+        Some(e) if super::consult::oversized(&e.unusable) => Spent::Useless,
         Some(e) if e.answered && whole < 2 => Spent::Poor,
         Some(e) if e.answered => Spent::Useless,
-        Some(e) if e.sent => Spent::Lost,
+        Some(e) if e.reached() => Spent::Lost,
         _ => Spent::Unsent,
     })
 }
@@ -2943,13 +3430,24 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
 /// `None` when the last one left, or when its owner has to change something
 /// in the run itself.
 pub(super) fn unsent(db: &Connection, id: &str) -> Result<Option<(usize, i64)>> {
-    let run = front(db, id)?;
-    // An automatic choice can try several routes at once, so its turns count.
-    let times = match run.memo.unasked {
-        Some((at, turns)) if at == run.memo.step => turns,
-        _ => idle(&run),
-    };
-    Ok((times > 0 && run.state == RunState::Waiting).then_some((times, run.updated)))
+    // In a race every model that is left has to be kept back.
+    let mut least = None::<(usize, i64)>;
+    for run in fronts(db, id)? {
+        // An automatic choice can try several routes at once, so its turns
+        // count.
+        let times = match run.memo.unasked {
+            Some((at, turns)) if at == run.memo.step => turns,
+            _ => idle(&run),
+        };
+        if times == 0 || run.state != RunState::Waiting {
+            return Ok(None);
+        }
+        least = Some(match least {
+            Some((n, at)) => (n.min(times), at.max(run.updated)),
+            None => (times, run.updated),
+        });
+    }
+    Ok(least)
 }
 
 /// How many requests in a row for the open step never left this computer.
@@ -2958,61 +3456,66 @@ fn idle(run: &Run) -> usize {
     tries
         .take_while(|e| {
             e.step == run.memo.step
-                && !(e.sent || e.used || e.stopped)
-                && e.unusable != super::consult::TOO_LARGE
+                && !(e.reached() || e.used || e.stopped)
+                && !super::consult::oversized(&e.unusable)
         })
         .count()
 }
 
-/// The run that holds the open request: this one, or the part it is on.
-fn front(db: &Connection, id: &str) -> Result<Run> {
+/// The runs that hold the open requests: this one, or the part it is on, or
+/// every model that is still in its race.
+fn fronts(db: &Connection, id: &str) -> Result<Vec<Run>> {
     let run = load(db, id)?;
-    Ok(match parts::current(db, &run)? {
-        Some(part) => load(db, &part.id)?,
-        None => run,
-    })
+    if let Some(part) = parts::current(db, &run)? {
+        return Ok(vec![load(db, &part.id)?]);
+    }
+    let racers = race::unfinished(db, &run)?;
+    Ok(if racers.is_empty() { vec![run] } else { racers })
 }
 
 /// Every request counts, also one that could not leave. When Formation itself
 /// tries again for days, those would use up the run, so they are given back.
 pub(super) fn give_back(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
-    let id = front(db, id)?.id;
-    let run = load(db, &id)?;
-    let Some(_driver) = take(&run.space)? else {
-        return Err(BUSY.into());
-    };
-    let mut run = load(db, &id)?;
-    let step = run.memo.step;
-    let all = idle(&run);
-    let done = run.memo.returned.filter(|(at, _)| *at == step);
-    let due = all.saturating_sub(done.map_or(0, |(_, n)| n));
-    if due == 0 {
-        return Ok(());
+    for run in fronts(db, id)? {
+        let Some(_driver) = take(&run.space)? else {
+            return Err(BUSY.into());
+        };
+        let mut run = load(db, &run.id)?;
+        let step = run.memo.step;
+        let all = idle(&run);
+        let done = run.memo.returned.filter(|(at, _)| *at == step);
+        let due = all.saturating_sub(done.map_or(0, |(_, n)| n));
+        if due == 0 {
+            continue;
+        }
+        run.memo.consults = run.memo.consults.saturating_sub(due as u32);
+        run.memo.returned = Some((step, all));
+        save(db, &mut run, None, emit)?;
     }
-    run.memo.consults = run.memo.consults.saturating_sub(due as u32);
-    run.memo.returned = Some((step, all));
-    save(db, &mut run, None, emit)
+    Ok(())
 }
 
 /// Whether this run waits only because its last request did not get through.
 pub(super) fn cut(db: &Connection, id: &str) -> Result<bool> {
-    let run = front(db, id)?;
-    let last = run.memo.exchanges.last();
-    Ok(run.state == RunState::Waiting
-        && (!run.memo.consulting.is_empty()
-            || last
-                .is_some_and(|e| e.step == run.memo.step && !(e.answered || e.used || e.stopped))))
+    Ok(fronts(db, id)?.iter().any(|run| {
+        let last = run.memo.exchanges.last();
+        run.state == RunState::Waiting
+            && (!run.memo.consulting.is_empty()
+                || last.is_some_and(|e| {
+                    e.step == run.memo.step && !(e.answered || e.used || e.stopped)
+                }))
+    }))
 }
 
 pub(super) const RESUMED: &str = "Resumed after the worker was lost.";
 
 /// Whether the last request for this step was refused before anything left
-/// this computer, for a reason that belongs to its route.
+/// this computer, or by a plan without room, and not because of the run.
 pub(super) fn kept_back(db: &Connection, id: &str, step: i64) -> Result<bool> {
     let memo = load(db, id)?.memo;
     let last = memo.exchanges.iter().rfind(|e| e.step == step);
     Ok(last.is_some_and(|e| {
-        !e.sent && !e.used && !e.stopped && e.unusable != super::consult::TOO_LARGE
+        !e.reached() && !e.used && !e.stopped && !super::consult::oversized(&e.unusable)
     }))
 }
 
@@ -3023,6 +3526,7 @@ pub(super) fn resume(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<R
     {
         wake(db, &part.id, emit)?;
     }
+    race::wake(db, id, emit)?;
     drive(db, id, emit)?;
     parts::follow(db, id, emit)?;
     view(db, id)
@@ -3062,7 +3566,7 @@ pub(super) fn wake(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()>
 /// The commits of a verified change, oldest first. What it was asked to
 /// change comes before it, exactly as that would have been delivered, so one
 /// branch can be moved forward to the other.
-fn commits(run: &Run) -> Result<Vec<space::Commit>> {
+pub(super) fn commits(run: &Run) -> Result<Vec<space::Commit>> {
     let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
     let opinions = run.memo.opinions.iter().rev();
     let opinion = opinions
@@ -3139,7 +3643,11 @@ pub(super) fn deliver(
         if run.state != RunState::Verified {
             return Err("Only a verified change can be put on a branch.".into());
         }
-        let suggested = branch_for(&run.goal, &run.id);
+        let suggested = match &run.memo.delivered {
+            None => repos::begun(db, &run.space)?.map(|cut| cut.branch),
+            Some(_) => None,
+        }
+        .unwrap_or_else(|| branch_for(&run.goal, &run.id));
         let branch = if branch.is_empty() {
             &suggested
         } else {
@@ -3153,18 +3661,28 @@ pub(super) fn deliver(
         {
             return Err("This change is already on a branch of the linked repository.".into());
         }
-        let commit = space::deliver(db, &run.space, &commits(&run)?, branch)?;
-        if run.memo.delivered.is_none() {
-            run.memo.delivered = Some(Delivered {
-                branch: branch.to_owned(),
-                commit,
-                at: now(),
-            });
-            let note = "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.";
-            save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
-        }
+        put(db, &mut run, branch, emit)?;
     }
     view(db, id)
+}
+
+/// Add the branch and remember it. The caller holds the run.
+pub(super) fn put(db: &mut Connection, run: &mut Run, branch: &str, emit: &mut Emit) -> Result<()> {
+    let landed = repos::deliver(db, &run.space, &commits(run)?, branch)?;
+    if run.memo.delivered.is_none() {
+        let note = match landed.places.len() {
+            0 | 1 => "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.".into(),
+            n => format!("Put the verified change on a new branch in each of {n} repositories. Their checkouts and files are as they were."),
+        };
+        run.memo.delivered = Some(Delivered {
+            branch: branch.to_owned(),
+            commit: landed.commit,
+            at: now(),
+            places: landed.places,
+        });
+        save(db, run, Some((Stage::Prepare, &note)), emit)?;
+    }
+    repos::settled(db, &run.space)
 }
 
 /// Take a delivered branch back and keep the change, so it can go on a branch
@@ -3184,18 +3702,35 @@ pub(super) fn undeliver(
             return Err(BUSY.into());
         };
         run = load(db, id)?;
-        let Some(there) = run.memo.delivered.clone() else {
-            return Err("This change is not on a branch.".into());
+        // A delivery that was cut off is taken back in the same way.
+        let there = match run.memo.delivered.clone() {
+            Some(there) => there,
+            None => repos::begun(db, &run.space)?.ok_or("This change is not on a branch.")?,
         };
-        let note = if space::undeliver(db, &run.space, &there.branch, &there.commit)? {
-            "Removed the branch from the linked repository. The verified change is kept."
+        let note = if repos::undeliver(db, &run.space, &there)? {
+            if there.places.len() > 1 {
+                "Removed the branch from every repository. The verified change is kept."
+            } else {
+                "Removed the branch from the linked repository. The verified change is kept."
+            }
         } else {
             "The branch was already gone from the linked repository. The verified change is kept."
         };
         run.memo.delivered = None;
         save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
+        repos::settled(db, &run.space)?;
     }
     view(db, id)
+}
+
+/// Ask a run to stop, as its owner does. One model in a race is taken out of
+/// it, and the others go on.
+pub(super) fn stop(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<RunView> {
+    let run = load(db, id)?;
+    if !run.memo.entrant.is_empty() && !remote::is_away(db, run.whole.as_deref().unwrap_or(id))? {
+        return race::withdraw(db, id, emit);
+    }
+    halt(db, id, emit)
 }
 
 /// Ask a run to stop. A run with no worker stops at once. A working run sees
@@ -3208,13 +3743,24 @@ pub(super) fn halt(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<Run
     }
     if matches!(run.state, RunState::Working | RunState::Waiting) {
         // The part first. The whole has stopped only once its part has.
-        let settled = match parts::current(db, &run)? {
+        let mut settled = match parts::current(db, &run)? {
             Some(part) => !matches!(
                 halt(db, &part.id, emit)?.state,
                 RunState::Working | RunState::Waiting
             ),
             None => true,
         };
+        let racers = race::unfinished(db, &run)?;
+        if !racers.is_empty() {
+            // The race sees that it is to stop, and not that a model failed.
+            touch(&halt_file(&run.space)?)?;
+        }
+        for racer in racers {
+            settled &= !matches!(
+                halt(db, &racer.id, emit)?.state,
+                RunState::Working | RunState::Waiting
+            );
+        }
         run = load(db, id)?;
         if matches!(run.state, RunState::Working | RunState::Waiting) {
             match drive_lock(&run.space)? {
@@ -3235,7 +3781,7 @@ pub(super) fn finished(db: &Connection, project: i64) -> Result<Vec<String>> {
     let held: Vec<String> = db
         .prepare(
             "SELECT j.value FROM runs, json_each(runs.memo,'$.revises.runs') j
-             WHERE project=? AND state='verified'",
+             WHERE project=? AND whole IS NULL AND state='verified'",
         )?
         .query_map([project], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
@@ -3292,6 +3838,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         }
     }
     let portions = parts::views(db, &run)?;
+    let (racers, _) = race::views(db, &run)?;
     let altered = altered(db, &run)?;
     let searching = searches(db, &run)?;
     let kept = run.memo.kept;
@@ -3301,13 +3848,16 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         schema: EVIDENCE_SCHEMA.into(),
         journal: journal(db, &run.id)?,
         parts: portions,
-        moved: moved_past(db, run.project, &copy.base, run.memo.delivered.as_ref()),
+        racers,
+        moved: moved_past(db, &copy, run.memo.delivered.as_ref()),
         revises: run.memo.revises.as_ref().map(Revision::shown),
+        rules: run.memo.rules.iter().map(Rule::shown).collect(),
         run: run.id,
         goal: run.goal,
         state: run.state,
         simulated: run.script.is_some(),
         repository,
+        members: copy.members,
         base: copy.base,
         head: kept.as_ref().map_or(copy.head, |k| k.head.clone()),
         runner_digest: run.memo.runner_digest,
@@ -3316,6 +3866,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         policy: run.policy,
         table: run.memo.table,
         beside: run.memo.beside,
+        sights: run.memo.sights,
         results,
         opinions: run.memo.opinions,
         authors: run.memo.authors,
@@ -3327,6 +3878,25 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
     })
 }
 
+/// The owner's note with what they said about lines of this run's result.
+pub(super) fn remarked(
+    db: &Connection,
+    id: &str,
+    note: String,
+    remarks: &[Remark],
+) -> Result<String> {
+    if remarks.is_empty() {
+        return Ok(note);
+    }
+    let run = load(db, id)?;
+    let kept = run.memo.kept.as_ref().ok_or("No change was kept.")?;
+    let note = with_remarks(&note, &quote(&kept.patch, remarks)?);
+    if !valid_goal(&note) {
+        return Err("Your note and comments are too long together. Keep them under 4000 characters with the lines they are about, or send some of them later.".into());
+    }
+    Ok(note)
+}
+
 pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<()> {
     if !confirmed {
         return Err("Confirm removal of this run, its private copy and its results.".into());
@@ -3335,17 +3905,23 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
     if run.whole.is_some() {
         return Err("This is one part of a larger goal. Remove the whole instead.".into());
     }
+    repos::whole(db, &run.space)?;
     let mut spaces = vec![];
     {
         // Nothing may be working in any of them. The locks are held together
         // until every record is gone.
         let mut held = vec![];
-        for id in parts::ids(db, id)?.into_iter().chain([id.to_owned()]) {
-            let space = load(db, &id)?.space;
+        let ids: Vec<_> = (parts::ids(db, id)?.into_iter())
+            .chain([id.to_owned()])
+            .collect();
+        for id in &ids {
+            let space = load(db, id)?.space;
             held.push(take(&space)?.ok_or(BUSY)?);
+            held.push(questions::hold(&space)?.ok_or(questions::BUSY)?);
             spaces.push(space);
         }
         let tx = db.transaction()?;
+        used::runs_go(&tx, &ids)?;
         // An unfinished entry left without its run would begin the goal again.
         tx.execute(
             "DELETE FROM queue WHERE state IN ('queued','running')
@@ -3450,6 +4026,18 @@ mod tests {
             None
         );
         assert!(objection(&open, &protect, &[write("tests/deep/file", 1)]).is_some());
+    }
+
+    #[test]
+    fn a_model_is_named_aloud_without_its_maker() {
+        assert_eq!(
+            aloud("Asked OrcaRouter anthropic/claude-haiku-5.5 for a change. Request 1 of 8."),
+            "Asked OrcaRouter claude-haiku-5.5 for a change. Request 1 of 8."
+        );
+        assert_eq!(
+            aloud("Read 2 files as evidence."),
+            "Read 2 files as evidence."
+        );
     }
 
     #[test]

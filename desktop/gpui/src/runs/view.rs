@@ -65,6 +65,12 @@ fn standing(run: &wb::RunView) -> (&'static str, Tone) {
         Some(wb::Ask::Part { .. }) if run.active && run.state == wb::RunState::Waiting => {
             ("Working", BLUE)
         }
+        Some(wb::Ask::Race { .. })
+            if (run.active || !run.asking.is_empty()) && run.state == wb::RunState::Waiting =>
+        {
+            ("Racing", BLUE)
+        }
+        _ if run.resumes.is_some() => ("Waiting for its subscription", BLUE),
         _ => state_name(run.state),
     }
 }
@@ -167,6 +173,92 @@ fn portions(
             .role(Role::ListItem),
         );
         if let Some(more) = also(i, p) {
+            list = list.child(more);
+        }
+    }
+    list
+}
+
+/// The models in a race, how far each one got and which change is kept.
+fn racers(
+    run: &wb::RunView,
+    mut also: impl FnMut(usize, &wb::Racer) -> Option<gpui::AnyElement>,
+) -> Div {
+    let over = run.racers.iter().any(|r| r.kept);
+    let about = if over {
+        "Each model worked in a copy of its own, against the same checks. The kept change is the result below. You can keep another one that passed, and change your mind until it is on a branch."
+    } else {
+        "Each model works in a copy of its own, against the same checks. Their checks take turns. Formation keeps the best change that passes."
+    };
+    let mut list = col()
+        .gap_1()
+        .child(heading("Models in this race", 17.))
+        .child(hint(about));
+    for (i, r) in run.racers.iter().enumerate() {
+        let (name, color) = match r.state {
+            _ if r.kept => ("Kept", GOOD),
+            Some(wb::RunState::Verified) => ("Passed", GOOD),
+            Some(wb::RunState::Unverified) => ("Out", MUTED),
+            Some(wb::RunState::Stopped) => ("Stopped", WARN),
+            Some(_) => ("In progress", BLUE),
+            None => ("Not started", MUTED),
+        };
+        let mut what = format!("It {}.", r.doing.trim_end_matches('.'));
+        if r.stands() {
+            what.push_str(&format!(
+                " {} changed {} in {} {}.",
+                r.lines,
+                if r.lines == 1 { "line" } else { "lines" },
+                r.files,
+                if r.files == 1 { "file" } else { "files" }
+            ));
+            if !r.accepted.is_empty() {
+                what.push_str(&format!(" Accepted by {}.", r.accepted));
+            }
+        }
+        if !r.summary.is_empty() {
+            what.push_str(&format!(" {}.", r.summary.trim_end_matches('.')));
+        }
+        if r.worse > 0 {
+            what.push_str(&format!(
+                " {} outside the criteria may be worse.",
+                if r.worse == 1 {
+                    "1 check".into()
+                } else {
+                    format!("{} checks", r.worse)
+                }
+            ));
+        }
+        if r.altered > 0 {
+            what.push_str(" It rewrites tests you already had.");
+        }
+        let why = if r.kept {
+            format!("Why it was kept: {}", r.why)
+        } else {
+            String::new()
+        };
+        list = list.child(
+            spoken(
+                row()
+                    .gap_3()
+                    .py_1()
+                    .items_start()
+                    .child(tag(format!("{}", i + 1), color))
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .child(label(&r.by, 14., INK))
+                            .child(hint(&what))
+                            .when(!why.is_empty(), |c| c.child(label(&why, 13., GOOD))),
+                    )
+                    .child(label(name, 13., color)),
+                gpui::SharedString::from(format!("racer-{i}")),
+                format!("Model {}. {}. {name}. {what} {why}", i + 1, r.by),
+            )
+            .role(Role::ListItem),
+        );
+        if let Some(more) = also(i, r) {
             list = list.child(more);
         }
     }
@@ -374,7 +466,24 @@ impl Panel {
             )
             .aria_keyshortcuts("Control+T"),
         );
+        picker = picker.child(
+            quiet(
+                cx,
+                "past",
+                if self.past.open {
+                    "Close past work   Ctrl Shift S"
+                } else {
+                    "Past work…   Ctrl Shift S"
+                },
+                Tap::Past,
+            )
+            .aria_label("Past work. Find an earlier run, see use over time and remove old results")
+            .aria_keyshortcuts("Control+Shift+S"),
+        );
         body = body.child(picker);
+        if self.past.open {
+            body = body.child(self.past_card(window, cx));
+        }
         if self.machines.open {
             body = body.child(self.machines_card(window, cx));
         }
@@ -430,6 +539,10 @@ impl Panel {
                     ),
             );
         }
+        body = match self.rules_card(window, cx) {
+            Some(card) => body.child(card),
+            None => body.children(self.rules_row(cx)),
+        };
         let focus = self.goal.read(cx).focus.clone();
         let typing = focus.is_focused(window);
         body = body
@@ -448,6 +561,7 @@ impl Panel {
                             .p_3()
                             .gap_3()
                             .child(self.goal.clone())
+                            .children(self.origin_row(cx))
                             .child(
                                 self.team_row(cx).child(spacer()).child(
                                     primary(cx, "begin", "Start   Ctrl Enter", Tap::Begin)
@@ -455,10 +569,11 @@ impl Panel {
                                 ),
                             ),
                     )
+                    .children(self.later_row(window, cx))
                     .child(hint(
                         "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your files are only read.",
                     ))
-                    .children(self.choosing_card(cx))
+                    .children(self.choosing_card(window, cx))
                     .children(self.advice_row(cx))
                     .child(self.plan_card(cx))
                     .child(
@@ -469,15 +584,32 @@ impl Panel {
                                 quiet(
                                     cx,
                                     "enqueue",
-                                    if self.plan.every().is_some() {
-                                        "Repeat it   Ctrl Shift Enter"
-                                    } else {
-                                        "Add to queue   Ctrl Shift Enter"
+                                    match self.start_time(cx) {
+                                        _ if self.plan.every().is_some() => {
+                                            "Repeat it   Ctrl Shift Enter".into()
+                                        }
+                                        Ok(Some(start)) => {
+                                            format!("Start it {}   Ctrl Shift Enter", start.say())
+                                        }
+                                        _ => "Add to queue   Ctrl Shift Enter".to_owned(),
                                     },
                                     Tap::Enqueue,
                                 )
                                 .aria_keyshortcuts("Control+Shift+Enter"),
                             )
+                            .children(self.plan.every().is_none().then(|| {
+                                quiet(
+                                    cx,
+                                    "later",
+                                    if self.later {
+                                        "No set time   Ctrl Shift E"
+                                    } else {
+                                        "Start at a set time…   Ctrl Shift E"
+                                    },
+                                    Tap::Later,
+                                )
+                                .aria_keyshortcuts("Control+Shift+E")
+                            }))
                             .child(
                                 quiet(
                                     cx,
@@ -491,6 +623,19 @@ impl Panel {
                                 )
                                 .aria_keyshortcuts("Control+J"),
                             )
+                            .child(
+                                quiet(
+                                    cx,
+                                    "issues",
+                                    if self.issues.open {
+                                        "Hide issues   Ctrl G"
+                                    } else {
+                                        "From an issue   Ctrl G"
+                                    },
+                                    Tap::Issues,
+                                )
+                                .aria_keyshortcuts("Control+G"),
+                            )
                             .child(quiet(
                                 cx,
                                 "advanced",
@@ -503,6 +648,7 @@ impl Panel {
                             )),
                     ),
             );
+        body = body.children(self.issues_card(cx));
         if self.advanced {
             body = body.child(
                 card()
@@ -520,7 +666,8 @@ impl Panel {
                 .pb_2()
                 .child(caption("Runs"))
                 .child(spacer())
-                .child(hint("Ctrl 1–9 to open")),
+                // The open list of issues has these keys.
+                .when(!self.issues.open, |r| r.child(hint("Ctrl 1–9 to open"))),
         );
         if self.runs.is_empty() {
             list = list.child(hint("This project has no development runs yet."));
@@ -631,6 +778,14 @@ impl Panel {
                     .when(run.simulated, |r| r.child(tag("Simulated replies", MUTED))),
             )
             .child(heading(&run.goal, 20.))
+            .when_some(run.origin.as_ref(), |b, origin| {
+                let said = format!("From {}.", origin.say());
+                b.child(spoken(
+                    div().child(hint(&said)),
+                    "runs-origin",
+                    said.clone(),
+                ))
+            })
             .when_some(run.revises.as_ref(), |b, earlier| {
                 let said = match earlier.how {
                     wb::From::Change => format!(
@@ -741,6 +896,32 @@ impl Panel {
         if offer.parts {
             body = body.child(self.parts_card(run, window, cx));
         }
+        if !run.racers.is_empty() {
+            body = body.child(racers(run, |i, r| {
+                let one = if offer.keep && r.stands() && !r.kept {
+                    button(
+                        cx,
+                        gpui::SharedString::from(format!("keep-{i}")),
+                        format!("Keep this one instead   Ctrl {}", i + 1),
+                        Tap::Keep(i),
+                        false,
+                    )
+                    .aria_label(format!("Keep the change by {} instead", r.by))
+                    .aria_keyshortcuts(format!("Control+{}", i + 1))
+                } else if offer.stop && running(r) {
+                    quiet(
+                        cx,
+                        gpui::SharedString::from(format!("withdraw-{i}")),
+                        "Take it out of the race",
+                        Tap::Withdraw(i),
+                    )
+                    .aria_label(format!("Take {} out of the race for good", r.by))
+                } else {
+                    return None;
+                };
+                Some(row().pb_1().pl(px(35.)).child(one).into_any_element())
+            }));
+        }
         if let Some(ask) = front(run).ask.as_deref().filter(|_| offer.reply) {
             const NO_MODEL: &str = "No model answers by itself. Nothing is sent until you ask one.";
             let mut lines = vec![needs(ask)];
@@ -810,6 +991,14 @@ impl Panel {
                     format!("{} reviews the change", choosing::whom(policy, &reviewer))
                 } else {
                     "The run waits at the review of the change".into()
+                };
+                let then = if run.policy.race.is_empty() {
+                    then
+                } else {
+                    format!(
+                        "{} each make the change, and another model reviews each one",
+                        run.policy.racing()
+                    )
                 };
                 let clients = choosing::clients(&advisors);
                 let price = self.accounts.price(&advisors);
@@ -890,6 +1079,9 @@ impl Panel {
                     .child(checks(&run.table)),
             );
         }
+        if !run.sights.is_empty() {
+            body = body.child(self.pictures.card(&run.sights));
+        }
         if !run.altered.is_empty() {
             let said = format!(
                 "This change removes or rewrites lines in tests you already had: {}. The checks pass with the new versions. Read what the old ones expected before you keep it.",
@@ -924,10 +1116,19 @@ impl Panel {
             );
         }
         if let Some(there) = &run.delivered {
-            let said = format!(
-                "The change is on branch {} in your repository, on top of the commit this run started from. Your files and current branch are as they were.",
-                there.branch
-            );
+            let said = if there.places.len() > 1 {
+                format!(
+                    "The change is on branch {} in {}, in each on top of the commit this run started from. Your files and current branches are as they were.",
+                    there.branch,
+                    there.whereabouts()
+                )
+            } else {
+                format!(
+                    "The change is on branch {} in {}, on top of the commit this run started from. Your files and current branch are as they were.",
+                    there.branch,
+                    there.whereabouts()
+                )
+            };
             body = body.child(spoken(
                 card()
                     .p_4()
@@ -977,10 +1178,33 @@ impl Panel {
                 );
             }
         } else if offer.deliver {
+            if let Some(cut) = &run.unfinished {
+                let said = cut.said();
+                body = body.child(
+                    card()
+                        .p_4()
+                        .gap_2()
+                        .child(heading("The branch is not everywhere yet", 17.))
+                        .child(spoken(
+                            div().child(label(&said, 14., WARN)),
+                            "runs-unfinished",
+                            said.clone(),
+                        ))
+                        .child(row().child(button(
+                            cx,
+                            "takeback",
+                            "Take the branch back",
+                            Tap::TakeBack,
+                            false,
+                        ))),
+                );
+            }
             let ask = if self.delivering {
                 let said = format!(
-                    "Add branch {} to your repository? It adds {} on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
+                    "Add branch {} to {}?{} It adds {} on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
                     run.branch,
+                    run.target(),
+                    wb::all_or_none(run.lands.len()),
                     if run.policy.shift.is_some() {
                         "one commit for each improvement,"
                     } else if run.parts.len() > 1 {
@@ -1019,12 +1243,16 @@ impl Panel {
             };
             body = body.child(ask);
         }
+        if offer.pull {
+            body = body.child(self.pull_card(run, cx));
+        }
         if offer.revise && self.behind() {
             body = body.child(self.behind_card(cx));
         }
         if offer.revise {
             body = body.child(self.revise_card(window, cx));
         }
+        body = body.children(self.questions_card(run, window, cx));
         let mut controls = row().flex_wrap().gap_2();
         if offer.stop {
             controls = controls.child(
@@ -1085,7 +1313,7 @@ impl Panel {
         body = body.child(controls);
         let finished = matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified);
         if let Some(bundle) = self.bundle.as_ref().filter(|_| finished || self.details) {
-            body = body.child(self.change(bundle, cx));
+            body = body.child(self.change(bundle, offer.revise, window, cx));
         }
         if self.details {
             body = body.child(self.detail(run));
@@ -1239,6 +1467,12 @@ impl Panel {
                 SAID.into(),
             ))
             .child(views::field(&self.note, window, cx))
+            .when(!self.review.remarks.is_empty(), |c| {
+                c.child(hint(match self.review.remarks.len() {
+                    1 => "Your comment on the change below goes along.".into(),
+                    n => format!("Your {n} comments on the change below go along."),
+                }))
+            })
             .child(
                 row()
                     .child(

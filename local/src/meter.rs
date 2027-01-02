@@ -3,8 +3,11 @@
 //! leaves. The provider's own token report settles it. A request whose
 //! outcome is unknown keeps its whole hold.
 use crate::{Result, Store, bench::*, budget};
-use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior, params};
+use rusqlite::{
+    Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior, params,
+};
 use std::{
+    borrow::Cow,
     fs,
     io::Read,
     os::unix::fs::{MetadataExt, OpenOptionsExt},
@@ -16,6 +19,11 @@ use std::{
 /// platform.claude.com/docs/en/about-claude/pricing and
 /// developers.openai.com/api/docs/pricing.
 pub const PRICED: &str = "2026-12-25";
+/// The same for the providers added later: docs.grok.com/docs/models,
+/// ai.google.dev/gemini-api/docs/pricing and docs.abliteration.ai/pricing.
+const LATER: &str = "2026-12-31";
+/// A router's prices come with its list of models and change with it.
+const ROUTER_DAYS: i64 = 3;
 /// An old list cannot bound a request, so metered requests stop after this.
 const PRICE_DAYS: i64 = 90;
 /// The most output, reasoning included, one request may produce.
@@ -24,7 +32,7 @@ pub const MAX_OUTPUT: u64 = 32_000;
 const OVERHEAD: u64 = 2048;
 
 /// Micro-dollars for a million tokens.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct Rate {
     input: u64,
     write: u64,
@@ -32,9 +40,12 @@ struct Rate {
     output: u64,
 }
 
+#[derive(Clone, Debug)]
 pub struct Price {
     pub provider: Provider,
-    pub model: &'static str,
+    pub model: Cow<'static, str>,
+    /// When it was read.
+    day: Cow<'static, str>,
     base: Rate,
     /// Rates for the whole request once its input passes this many tokens.
     long: Option<(u64, Rate)>,
@@ -49,65 +60,263 @@ const fn rate(input: u64, write: u64, cached: u64, output: u64) -> Rate {
     }
 }
 
-pub const PRICES: [Price; 7] = [
+/// xAI's newest model is priced as after its beta. Google's tokens are priced
+/// as if each was written to a cache, which it may bill from 2027-01-12 and
+/// does not report.
+pub const PRICES: [Price; 20] = [
     Price {
         provider: Provider::Anthropic,
-        model: "claude-haiku-5-5",
+        model: Cow::Borrowed("claude-haiku-5-5"),
+        day: Cow::Borrowed(PRICED),
         base: rate(100_000, 125_000, 10_000, 500_000),
         long: Some((100_000, rate(500_000, 625_000, 50_000, 2_500_000))),
     },
     Price {
         provider: Provider::Anthropic,
-        model: "claude-sonnet-5-6",
+        model: Cow::Borrowed("claude-sonnet-5-6"),
+        day: Cow::Borrowed(PRICED),
         base: rate(2_000_000, 2_500_000, 100_000, 10_000_000),
         long: None,
     },
     Price {
         provider: Provider::Anthropic,
-        model: "claude-opus-5-6",
+        model: Cow::Borrowed("claude-opus-5-6"),
+        day: Cow::Borrowed(PRICED),
         base: rate(4_000_000, 5_000_000, 200_000, 20_000_000),
         long: None,
     },
     Price {
         provider: Provider::Anthropic,
-        model: "claude-fable-5-2",
+        model: Cow::Borrowed("claude-fable-5-2"),
+        day: Cow::Borrowed(PRICED),
         base: rate(8_000_000, 10_000_000, 200_000, 40_000_000),
         long: None,
     },
     Price {
         provider: Provider::Openai,
-        model: "gpt-6-luna",
+        model: Cow::Borrowed("gpt-6-luna"),
+        day: Cow::Borrowed(PRICED),
         base: rate(100_000, 125_000, 10_000, 500_000),
         long: Some((272_000, rate(200_000, 250_000, 20_000, 750_000))),
     },
     Price {
         provider: Provider::Openai,
-        model: "gpt-6.1-terra",
+        model: Cow::Borrowed("gpt-6.1-terra"),
+        day: Cow::Borrowed(PRICED),
         base: rate(1_000_000, 1_250_000, 50_000, 5_000_000),
         long: Some((272_000, rate(2_000_000, 2_500_000, 100_000, 7_500_000))),
     },
     Price {
         provider: Provider::Openai,
-        model: "gpt-6.2-sol",
+        model: Cow::Borrowed("gpt-6.2-sol"),
+        day: Cow::Borrowed(PRICED),
         base: rate(2_000_000, 2_500_000, 100_000, 10_000_000),
         long: Some((272_000, rate(4_000_000, 5_000_000, 200_000, 15_000_000))),
     },
+    Price {
+        provider: Provider::Xai,
+        model: Cow::Borrowed("grok-5-beta"),
+        day: Cow::Borrowed(LATER),
+        base: rate(2_000_000, 2_000_000, 200_000, 6_000_000),
+        long: Some((256_000, rate(4_000_000, 4_000_000, 400_000, 12_000_000))),
+    },
+    Price {
+        provider: Provider::Xai,
+        model: Cow::Borrowed("grok-4.7"),
+        day: Cow::Borrowed(LATER),
+        base: rate(2_000_000, 2_000_000, 500_000, 6_000_000),
+        long: Some((199_999, rate(4_000_000, 4_000_000, 1_000_000, 12_000_000))),
+    },
+    Price {
+        provider: Provider::Xai,
+        model: Cow::Borrowed("grok-4.6"),
+        day: Cow::Borrowed(LATER),
+        base: rate(2_000_000, 2_000_000, 500_000, 6_000_000),
+        long: Some((199_999, rate(4_000_000, 4_000_000, 1_000_000, 12_000_000))),
+    },
+    Price {
+        provider: Provider::Xai,
+        model: Cow::Borrowed("grok-4.5"),
+        day: Cow::Borrowed(LATER),
+        base: rate(2_000_000, 2_000_000, 300_000, 6_000_000),
+        long: Some((199_999, rate(4_000_000, 4_000_000, 600_000, 12_000_000))),
+    },
+    Price {
+        provider: Provider::Xai,
+        model: Cow::Borrowed("grok-4.3"),
+        day: Cow::Borrowed(LATER),
+        base: rate(1_250_000, 1_250_000, 200_000, 2_500_000),
+        long: Some((199_999, rate(2_500_000, 2_500_000, 400_000, 5_000_000))),
+    },
+    Price {
+        provider: Provider::Google,
+        model: Cow::Borrowed("gemini-4-carbon"),
+        day: Cow::Borrowed(LATER),
+        base: rate(5_000_000, 5_000_000, 200_000, 20_000_000),
+        long: None,
+    },
+    Price {
+        provider: Provider::Google,
+        model: Cow::Borrowed("gemini-4-neon"),
+        day: Cow::Borrowed(LATER),
+        base: rate(3_750_000, 3_750_000, 150_000, 15_000_000),
+        long: None,
+    },
+    Price {
+        provider: Provider::Google,
+        model: Cow::Borrowed("gemini-4-hydrogen"),
+        day: Cow::Borrowed(LATER),
+        base: rate(1_875_000, 1_875_000, 75_000, 7_500_000),
+        long: None,
+    },
+    Price {
+        provider: Provider::Google,
+        model: Cow::Borrowed("gemini-helium"),
+        day: Cow::Borrowed(LATER),
+        base: rate(1_875_000, 1_875_000, 75_000, 7_500_000),
+        long: None,
+    },
+    Price {
+        provider: Provider::Google,
+        model: Cow::Borrowed("gemini-3.8-flash"),
+        day: Cow::Borrowed(LATER),
+        base: rate(1_500_000, 1_500_000, 150_000, 7_500_000),
+        long: None,
+    },
+    Price {
+        provider: Provider::Abliteration,
+        model: Cow::Borrowed("arlen-1"),
+        day: Cow::Borrowed(LATER),
+        base: rate(3_000_000, 3_000_000, 300_000, 10_000_000),
+        long: None,
+    },
+    Price {
+        provider: Provider::Abliteration,
+        model: Cow::Borrowed("abliterated-model"),
+        day: Cow::Borrowed(LATER),
+        base: rate(1_000_000, 1_000_000, 100_000, 3_000_000),
+        long: None,
+    },
+    Price {
+        provider: Provider::Abliteration,
+        model: Cow::Borrowed("abliterated-model-large-flash-v2"),
+        day: Cow::Borrowed(LATER),
+        base: rate(1_000_000, 1_000_000, 100_000, 2_000_000),
+        long: None,
+    },
 ];
 
-pub fn price(provider: Provider, model: &str) -> Result<&'static Price> {
+const UNPRICED: &str =
+    "Formation has no price for that model, so it cannot bound the cost. Nothing was sent.";
+
+/// Whether a request to this model could have a price at all. A router's own
+/// choice among models has none, because the model is not known before.
+pub fn known(provider: Provider, model: &str) -> Result<()> {
+    let priced = if provider.routes() {
+        !model.is_empty() && !model.starts_with("orcarouter/")
+    } else {
+        PRICES
+            .iter()
+            .any(|p| p.provider == provider && p.model == model)
+    };
+    priced.then_some(()).ok_or_else(|| UNPRICED.into())
+}
+
+pub fn price(provider: Provider, model: &str) -> Result<Price> {
+    known(provider, model)?;
+    if provider.routes() {
+        return learned(&open()?, provider, model)?.ok_or_else(|| UNPRICED.into());
+    }
     PRICES
         .iter()
         .find(|p| p.provider == provider && p.model == model)
-        .ok_or_else(|| {
-            "Formation has no price for that model, so it cannot bound the cost. Nothing was sent."
-                .into()
-        })
+        .cloned()
+        .ok_or_else(|| UNPRICED.into())
+}
+
+fn learned(db: &Connection, provider: Provider, model: &str) -> Result<Option<Price>> {
+    Ok(db
+        .query_row(
+            "SELECT day,input,write,cached,output FROM api_prices WHERE provider=? AND model=?",
+            [provider.code(), model],
+            |r| {
+                Ok(Price {
+                    provider,
+                    model: Cow::Owned(model.into()),
+                    day: Cow::Owned(r.get(0)?),
+                    base: Rate {
+                        input: r.get::<_, i64>(1)?.unsigned_abs(),
+                        write: r.get::<_, i64>(2)?.unsigned_abs(),
+                        cached: r.get::<_, i64>(3)?.unsigned_abs(),
+                        output: r.get::<_, i64>(4)?.unsigned_abs(),
+                    },
+                    long: None,
+                })
+            },
+        )
+        .optional()?)
+}
+
+/// Whether a router's prices were read today or the day before.
+pub fn recent(price: &Price) -> bool {
+    open().is_ok_and(|db| days(&db, &price.day).is_ok_and(|days| days <= 1))
+}
+
+fn days(db: &Connection, day: &str) -> Result<i64> {
+    Ok(db.query_row(
+        "SELECT cast(julianday('now')-julianday(?) AS INTEGER)",
+        [day],
+        |r| r.get(0),
+    )?)
+}
+
+/// What a router asks for a model, in micro-dollars for a million tokens.
+pub struct Listed {
+    pub model: String,
+    pub input: u64,
+    pub write: Option<u64>,
+    pub cached: Option<u64>,
+    pub output: u64,
+}
+
+/// Keep the prices a router gave with its list, in place of the last ones.
+pub fn learn(provider: Provider, list: &[Listed]) -> Result<()> {
+    teach(&mut open()?, provider, list)
+}
+
+fn teach(db: &mut Connection, provider: Provider, list: &[Listed]) -> Result<()> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute("DELETE FROM api_prices WHERE provider=?", [provider.code()])?;
+    for l in list {
+        // Without a word about its cache, writing costs the most any maker
+        // asks and reading saves nothing.
+        let write = l.write.unwrap_or(0).max(l.input.saturating_mul(5) / 4);
+        let cached = l.cached.unwrap_or(l.input);
+        tx.execute(
+            "INSERT OR REPLACE INTO api_prices(provider,model,day,input,write,cached,output)
+             VALUES(?,?,date('now'),?,?,?,?)",
+            params![
+                provider.code(),
+                l.model,
+                l.input as i64,
+                write as i64,
+                cached as i64,
+                l.output as i64
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 /// The list price of a request of about this size, whichever way the model is
 /// reached. For a subscription it only says how heavy a model is.
 pub fn likely(model: &str, bytes: usize) -> Option<i64> {
-    PRICES.iter().find(|p| p.model == model)?.likely(bytes)
+    let model = plain_model(model);
+    PRICES
+        .iter()
+        .find(|p| plain_model(&p.model) == model)?
+        .likely(bytes)
 }
 
 /// Tokens as the provider reported them. `input` is all input. `cached` and
@@ -142,7 +351,7 @@ impl Price {
     }
 
     /// About what a request of this many bytes costs, to compare models only.
-    fn likely(&self, bytes: usize) -> Option<i64> {
+    pub fn likely(&self, bytes: usize) -> Option<i64> {
         self.cost(Tokens {
             input: bytes as u64 / 3,
             output: 8_000,
@@ -216,11 +425,17 @@ fn account(tx: &Transaction, provider: Provider) -> Result<Account> {
                 models: PRICES
                     .iter()
                     .filter(|p| p.provider == provider)
-                    .map(|p| p.model.to_owned())
+                    .map(|p| p.model.to_string())
                     .collect(),
             })
         },
     )?;
+    if provider.routes() {
+        let mut q = tx.prepare("SELECT model FROM api_prices WHERE provider=? ORDER BY model")?;
+        account.models = q
+            .query_map([provider.code()], |r| r.get(0))?
+            .collect::<std::result::Result<_, _>>()?;
+    }
     account.requests = tx.query_row(
         "SELECT count(*) FROM api_charges c JOIN reservations r ON r.id=c.reservation
          WHERE c.provider=? AND c.month=? AND r.state<>'released'",
@@ -390,12 +605,15 @@ fn place_hold(tx: &Transaction, project: i64, price: &Price, bytes: usize) -> Re
             format!("{name} is paused. {blocked} Save the account to use it again.").into(),
         );
     }
-    let age: i64 = tx.query_row(
-        "SELECT cast(julianday('now')-julianday(?) AS INTEGER)",
-        [PRICED],
-        |r| r.get(0),
-    )?;
-    if age > PRICE_DAYS {
+    let most = if price.provider.routes() {
+        ROUTER_DAYS
+    } else {
+        PRICE_DAYS
+    };
+    if days(tx, &price.day)? > most {
+        if price.provider.routes() {
+            return Err(format!("{name}'s prices are too old to bound a request. Read its list of models again. Nothing was sent.").into());
+        }
         return Err("Formation's price list is too old to bound a request. Update Formation. Nothing was sent.".into());
     }
     let over = |what: &str| -> Result<Hold> {
@@ -430,7 +648,7 @@ fn place_hold(tx: &Transaction, project: i64, price: &Price, bytes: usize) -> Re
     let id = tx.last_insert_rowid();
     tx.execute(
         "INSERT INTO api_charges(reservation,provider,model,month) VALUES(?,?,?,?)",
-        params![id, price.provider.code(), price.model, month],
+        params![id, price.provider.code(), price.model.as_ref(), month],
     )?;
     Ok(Hold {
         id,
@@ -445,7 +663,8 @@ pub enum End {
     /// The provider refused it before doing any work.
     Unbilled,
     /// The provider reported what it used.
-    Used(Tokens),
+    /// The second part is what it says it charged, in micro-dollars.
+    Used(Tokens, Option<i64>),
     /// Nobody can say. The hold stays.
     Unknown,
 }
@@ -466,10 +685,14 @@ fn finish(
     let mut block = block.map(str::to_owned);
     let cost = match end {
         End::Unbilled => Some(0),
-        End::Used(t) => price.cost(t).filter(|c| *c <= hold.maximum),
+        // The higher of its token report and its own sum, never the lower.
+        End::Used(t, said) => price
+            .cost(t)
+            .map(|c| c.max(said.unwrap_or(0)))
+            .filter(|c| *c <= hold.maximum),
         End::Unknown => None,
     };
-    if let End::Used(t) = end {
+    if let End::Used(t, _) = end {
         tx.execute(
             "UPDATE api_charges SET input=?,cached=?,output=? WHERE reservation=?",
             params![t.input as i64, t.cached as i64, t.output as i64, hold.id],
@@ -564,6 +787,34 @@ mod tests {
     }
 
     #[test]
+    fn a_routers_prices_are_its_own_and_soon_too_old() {
+        let mut db = ledger();
+        db.execute_batch("UPDATE api_accounts SET enabled=1,monthly=900000")
+            .unwrap();
+        let (orca, model) = (Provider::Orcarouter, "anthropic/claude-haiku-5.5");
+        assert!(known(orca, model).is_ok() && known(orca, "orcarouter/auto").is_err());
+        assert!(learned(&db, orca, model).unwrap().is_none());
+        let listed = Listed {
+            model: model.into(),
+            input: 100_000,
+            write: None,
+            cached: None,
+            output: 500_000,
+        };
+        teach(&mut db, orca, &[listed]).unwrap();
+        let price = learned(&db, orca, model).unwrap().unwrap();
+        assert_eq!((price.base.write, price.base.cached), (125_000, 100_000));
+        assert_eq!(reserve(&mut db, 41, &price, 1000).unwrap().maximum, 16_381);
+        db.execute_batch("UPDATE api_prices SET day=date('now','-4 days')")
+            .unwrap();
+        let price = learned(&db, orca, model).unwrap().unwrap();
+        let e = reserve(&mut db, 41, &price, 1000).unwrap_err().to_string();
+        assert!(e.contains("too old"), "{e}");
+        // One model is as heavy whichever way it is reached.
+        assert_eq!(likely(model, 9), likely("claude-haiku-5-5", 9));
+    }
+
+    #[test]
     fn every_ceiling_holds_and_an_unknown_outcome_keeps_its_hold() {
         let mut db = ledger();
         // 3,048 written tokens and 32,000 output tokens: 16,381 micro-dollars.
@@ -576,7 +827,7 @@ mod tests {
             output: 100,
         };
         assert_eq!(
-            finish(&mut db, &first, LUNA, End::Used(used), None).unwrap(),
+            finish(&mut db, &first, LUNA, End::Used(used, None), None).unwrap(),
             Some(150)
         );
         assert!(finish(&mut db, &first, LUNA, End::Unbilled, None).is_err());
@@ -597,7 +848,7 @@ mod tests {
         tx.commit().unwrap();
         refused(&mut db, "monthly ceiling");
         assert_eq!(
-            finish(&mut db, &fourth, LUNA, End::Used(used), None).unwrap(),
+            finish(&mut db, &fourth, LUNA, End::Used(used, None), None).unwrap(),
             Some(150)
         );
     }
@@ -637,10 +888,30 @@ mod tests {
             ..Tokens::default()
         };
         assert_eq!(
-            finish(&mut db, &held, LUNA, End::Used(much), None).unwrap(),
+            finish(&mut db, &held, LUNA, End::Used(much, None), None).unwrap(),
             None
         );
         refused(&mut db, "paused");
+        // A provider's own sum counts when it is the higher one.
+        db.execute_batch(
+            "UPDATE api_accounts SET blocked='',monthly=900000;
+             UPDATE project_limits SET daily=900000; UPDATE spending_policy SET daily=900000",
+        )
+        .unwrap();
+        let few = Tokens {
+            input: 1000,
+            output: 100,
+            ..Tokens::default()
+        };
+        for (said, cost) in [
+            (Some(900), Some(900)),
+            (Some(1), Some(150)),
+            (Some(90_000), None),
+        ] {
+            let hold = reserve(&mut db, 41, LUNA, 1000).unwrap();
+            let end = End::Used(few, said);
+            assert_eq!(finish(&mut db, &hold, LUNA, end, None).unwrap(), cost);
+        }
         // A new profile spends nothing at all.
         let mut fresh = Connection::open_in_memory().unwrap();
         Store::migrate(&mut fresh).unwrap();

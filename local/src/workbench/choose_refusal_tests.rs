@@ -16,17 +16,24 @@ CREATE TABLE offers(client TEXT PRIMARY KEY, models TEXT DEFAULT '[]', note TEXT
 
 fn waiting(policy: Policy) -> RunView {
     RunView {
+        rules: vec![],
+        sights: vec![],
         altered: vec![],
         searching: vec![],
         journal: vec![],
         halting: false,
         consults: 0,
         parts: vec![],
+        racers: vec![],
         current: None,
         asking: String::new(),
         unconfirmed: String::new(),
         branch: String::new(),
         delivered: None,
+        lands: vec![],
+        unfinished: None,
+        pull: None,
+        origin: None,
         whole: None,
         id: RUN.into(),
         project: 1,
@@ -52,6 +59,7 @@ fn waiting(policy: Policy) -> RunView {
         updated: 0,
         away: None,
         revises: None,
+        resumes: None,
     }
 }
 

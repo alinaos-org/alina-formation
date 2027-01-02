@@ -7,10 +7,10 @@
 //! worker is recovered on the next start, and a request whose outcome is not
 //! known is left for the owner instead of being sent again.
 use super::{
-    background, consult, cycle, health, notice, now, parts, project_name, remote, repeat, runner,
-    space,
+    awake, background, clean, consult, cycle, health, news, notice, now, parts, project_name, race,
+    remote, repeat, runner, space, spoken, watch,
 };
-use crate::{Result, Store, bench::*};
+use crate::{Result, Store, bench::*, native};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -32,6 +32,9 @@ const LOOK: Duration = Duration::from_secs(2);
 const SPARE_DISK: u64 = 1024;
 /// With less than this, not even a reply could be kept safely.
 const LEAST_DISK: u64 = 256;
+/// The timer comes this often, and a little late. An entry that is set for
+/// sooner is waited for.
+const SOON: i64 = 16 * 60;
 /// How long after a request that could not leave it is tried again. Each time
 /// in a row doubles it, up to the longest.
 const AGAIN: i64 = 15 * 60;
@@ -39,6 +42,7 @@ const LONGEST: i64 = 6 * 3600;
 /// A run that loses its worker this often in a row, at one step, is left.
 const LOSSES: usize = 5;
 pub(super) const UPGRADED: &str = "Formation was upgraded. The new version goes on with this.";
+const YIELDED: &str = "You continued this run yourself.";
 pub(super) const GONE: &str = "Its saved entry can no longer be read. Remove it and add it again.";
 
 /// What the computer has to give now. Unknown values stop nothing.
@@ -212,6 +216,11 @@ pub(super) fn hindered() -> Option<String> {
     Room::read().hinders()
 }
 
+/// Whether this computer runs on mains power, as far as it says.
+pub(super) fn plugged() -> bool {
+    Room::read().charging
+}
+
 /// How much disk space is left, in MiB, and whether that is too little.
 pub(super) fn disk() -> (Option<u64>, bool) {
     let free = Room::read().disk_mib;
@@ -242,11 +251,14 @@ struct Job {
     machine: Option<i64>,
     /// The finished run it changes.
     revises: Option<String>,
+    /// What on GitHub it came from.
+    origin: Option<Origin>,
 }
 
 fn job(db: &Connection, id: i64) -> Result<Job> {
-    let (project, goal, policy, advisor, reviewer, run, machine, revises) = db.query_row(
-        "SELECT project,goal,policy,advisor,reviewer,run,machine,revises FROM queue WHERE id=?",
+    let (project, goal, policy, advisor, reviewer, run, machine, revises, origin) = db.query_row(
+        "SELECT project,goal,policy,advisor,reviewer,run,machine,revises,origin
+         FROM queue WHERE id=?",
         [id],
         |r| {
             Ok((
@@ -258,10 +270,12 @@ fn job(db: &Connection, id: i64) -> Result<Job> {
                 r.get(5)?,
                 r.get(6)?,
                 r.get(7)?,
+                r.get::<_, Option<String>>(8)?,
             ))
         },
     )?;
     Ok(Job {
+        origin: origin.map(|o| serde_json::from_str(&o)).transpose()?,
         machine,
         revises,
         id,
@@ -285,7 +299,7 @@ fn mark(db: &Connection, id: i64, state: QueueState, note: &str) -> Result<()> {
 
 fn settings(db: &Connection) -> Result<(QueuePolicy, bool)> {
     Ok(db.query_row(
-        "SELECT revision,paused,slots,stopping,tell FROM queue_policy",
+        "SELECT revision,paused,slots,stopping,tell,awake,news,clean FROM queue_policy",
         [],
         |r| {
             Ok((
@@ -294,6 +308,9 @@ fn settings(db: &Connection) -> Result<(QueuePolicy, bool)> {
                     paused: r.get(1)?,
                     slots: r.get(2)?,
                     tell: r.get(4)?,
+                    awake: r.get(5)?,
+                    news: r.get(6)?,
+                    clean: r.get(7)?,
                 },
                 r.get(3)?,
             ))
@@ -354,10 +371,12 @@ fn faded(db: &Connection, id: i64) -> Result<QueueItem> {
         },
         reviewer: None,
         revises: None,
+        origin: None,
         state: QueueState::Failed,
         run: None,
         outcome: None,
         note: GONE.into(),
+        due: None,
     })
 }
 
@@ -365,7 +384,7 @@ pub(super) fn list(db: &Connection) -> Result<View> {
     let (policy, _) = settings(db)?;
     let rows = db
         .prepare(
-            "SELECT q.id,q.state,q.note,r.state FROM queue q
+            "SELECT q.id,q.state,q.note,r.state,q.due FROM queue q
              LEFT JOIN runs r ON r.id=q.run
              ORDER BY q.state IN ('done','failed'),
                 CASE WHEN q.state IN ('done','failed') THEN -q.changed ELSE q.id END,q.id
@@ -377,12 +396,13 @@ pub(super) fn list(db: &Connection) -> Result<View> {
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
                 r.get::<_, Option<String>>(3)?,
+                r.get::<_, i64>(4)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let items = rows
         .into_iter()
-        .map(|(id, state, note, run_state)| {
+        .map(|(id, state, note, run_state, due)| {
             let Ok(job) = job(db, id) else {
                 return faded(db, id);
             };
@@ -399,9 +419,11 @@ pub(super) fn list(db: &Connection) -> Result<View> {
                 advisor: job.advisor,
                 reviewer: job.reviewer,
                 revises: job.revises,
+                origin: job.origin,
                 state: QueueState::parse(&state).ok_or("Unknown queue state.")?,
                 run: job.run,
                 outcome: run_state.as_deref().and_then(RunState::parse),
+                due: (due > 0 && state == "queued").then(|| moment(due)),
                 note,
             })
         })
@@ -411,9 +433,23 @@ pub(super) fn list(db: &Connection) -> Result<View> {
         policy,
         working: lock()?.is_none(),
         repeats: repeat::list(db)?,
-        allowed: super::spoken::list(db)?,
+        allowed: spoken::list(db)?,
+        watches: watch::list(db)?,
         background: background::state(),
     })
+}
+
+fn moment(at: i64) -> Due {
+    Due {
+        at,
+        say: native::clock(at),
+    }
+}
+
+/// The next entry that starts by itself.
+pub(super) fn soonest(items: &[QueueItem]) -> Option<&Due> {
+    let due = items.iter().filter_map(|i| i.due.as_ref());
+    due.min_by_key(|d| d.at)
 }
 
 pub(super) fn glance(db: &Connection, project: i64) -> Result<super::QueueGlance> {
@@ -443,6 +479,15 @@ pub(super) fn glance(db: &Connection, project: i64) -> Result<super::QueueGlance
         },
         own_finished: super::cycle::finished(db, project)?.len(),
         wants: health::wants(db),
+        own_next: db
+            .query_row(
+                "SELECT min(due) FROM queue WHERE project=? AND state='queued' AND due>0
+                    AND NOT (SELECT paused FROM queue_policy)",
+                [project],
+                |r| r.get::<_, Option<i64>>(0),
+            )?
+            .map(native::clock),
+        newer: news::newer(db)?,
     })
 }
 
@@ -474,6 +519,7 @@ pub(super) fn fit(
     for fixed in &policy.choosing.fixed {
         consult::check(&fixed.advisor)?;
     }
+    race::check(policy)?;
     need(db, project)?;
     let (_, checks) = runner::grant(db, project)?.ok_or(cycle::NO_GRANT)?;
     cycle::granting(policy, &checks)
@@ -508,7 +554,7 @@ fn open(db: &mut Connection, job: &Job) -> Result<String> {
             }
             cycle::reopen(db, earlier, &job.goal, Some(policy), None)
         }
-        None => cycle::open(db, job.project, &job.goal, policy, None),
+        None => cycle::open(db, job.project, &job.goal, policy, None, job.origin.clone()),
     }
 }
 
@@ -521,15 +567,25 @@ pub(super) fn full(db: &Connection) -> Result<bool> {
     Ok(queued >= MAX_QUEUED)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn add(
     db: &mut Connection,
     project: i64,
-    goal: &str,
-    revises: Option<&str>,
+    goal: spoken::Goal,
     policy: &Policy,
     advisor: &Advisor,
     reviewer: Option<&Advisor>,
+    origin: Option<&Origin>,
 ) -> Result<View> {
+    let spoken::Goal {
+        text: goal,
+        revises,
+        start,
+    } = goal;
+    let due = due(start)?;
+    if origin.is_some_and(|o| !o.valid()) {
+        return Err("Formation cannot use what this goal says it came from.".into());
+    }
     fit(db, project, goal, policy, advisor, reviewer)?;
     changes(db, project, revises, policy)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -537,8 +593,8 @@ pub(super) fn add(
         return Err(format!("The queue holds {MAX_QUEUED} runs. Remove one first.").into());
     }
     tx.execute(
-        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,revises)
-         VALUES(?1,?2,?3,?4,?5,?6,?6,?7)",
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,revises,due,cleared,origin)
+         VALUES(?1,?2,?3,?4,?5,?6,?6,?7,?8,?8>0,?9)",
         params![
             project,
             goal,
@@ -547,9 +603,36 @@ pub(super) fn add(
             reviewer.map(serde_json::to_string).transpose()?,
             now(),
             revises,
+            due,
+            origin.map(serde_json::to_string).transpose()?,
         ],
     )?;
     tx.commit()?;
+    list(db)
+}
+
+/// The moment a start stands for, or 0 without one.
+pub(super) fn due(start: Option<Start>) -> Result<i64> {
+    match start {
+        None => Ok(0),
+        Some(s) if s.valid() => Ok(repeat::after(now(), s.days, s.at)),
+        Some(_) => {
+            Err(format!("Name a time of day, at most {MAX_EVERY_DAYS} days from now.").into())
+        }
+    }
+}
+
+/// Let one entry start by itself at a time, or wait for its owner again. One
+/// that already began has its own reasons to wait.
+pub(super) fn start_at(db: &Connection, item: i64, start: Option<Start>) -> Result<View> {
+    if db.execute(
+        "UPDATE queue SET due=?1,cleared=?1>0,note='',changed=?2
+         WHERE id=?3 AND state='queued' AND run IS NULL AND repeat IS NULL",
+        params![due(start)?, now(), item],
+    )? != 1
+    {
+        return Err("Only an entry that has not begun can get a time to start.".into());
+    }
     list(db)
 }
 
@@ -620,6 +703,17 @@ pub(super) fn tell(db: &Connection, on: bool) -> Result<View> {
     list(db)
 }
 
+pub(super) fn stay_awake(db: &Connection, on: bool) -> Result<View> {
+    if on {
+        awake::sample()?;
+    }
+    db.execute(
+        "UPDATE queue_policy SET revision=revision+1,awake=?1 WHERE awake<>?1",
+        [on],
+    )?;
+    list(db)
+}
+
 pub(super) fn paused(db: &Connection) -> Result<bool> {
     Ok(settings(db)?.0.paused)
 }
@@ -642,7 +736,7 @@ pub(super) fn stop(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> 
         [],
     )?;
     // Nothing approved ahead of time starts after this on its own.
-    db.execute("UPDATE queue SET cleared=0 WHERE state='queued'", [])?;
+    db.execute("UPDATE queue SET cleared=0,due=0 WHERE state='queued'", [])?;
     let runs = db
         .prepare("SELECT run FROM queue WHERE state='running' AND run IS NOT NULL")?
         .query_map([], |r| r.get::<_, String>(0))?
@@ -685,9 +779,159 @@ enum Went {
     Again(String),
 }
 
+/// Keep a run in the queue that waits for a subscription to have room again.
+/// The requests its plan refused are given back to it.
+fn limited(db: &mut Connection, run: &str, emit: &mut cycle::Emit) -> Result<Option<Went>> {
+    if settings(db)?.1 {
+        return Ok(None);
+    }
+    let Some(at) = cycle::until(db, run)? else {
+        return Ok(None);
+    };
+    cycle::give_back(db, run, emit)?;
+    Ok(Some(Went::Again(waits(at))))
+}
+
+fn waits(at: i64) -> String {
+    format!(
+        "Waits for its subscription to have room. It goes on by itself after {}.",
+        native::clock(at)
+    )
+}
+
+/// Keep a run going that its owner started directly and that met a limit of
+/// its subscription. They agreed to every request it has left.
+pub(super) fn keep(
+    db: &mut Connection,
+    run: &str,
+    advisor: &Advisor,
+    reviewer: Option<&Advisor>,
+    emit: &mut cycle::Emit,
+) -> Result<()> {
+    let Some(at) = cycle::until(db, run)? else {
+        return Ok(());
+    };
+    if remote::is_away(db, run)? {
+        return Ok(());
+    }
+    cycle::give_back(db, run, emit)?;
+    let view = cycle::view(db, run)?;
+    if view.whole.is_some() {
+        // The run it belongs to has the place in the queue.
+        return Ok(());
+    }
+    let advisor = serde_json::to_string(advisor)?;
+    let reviewer = reviewer.map(serde_json::to_string).transpose()?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    // A run has one place in the queue, also when it came through it before.
+    let had = tx.execute(
+        "UPDATE queue SET state='queued',cleared=1,advisor=?2,reviewer=?3,note=?4,changed=?5
+         WHERE id=(SELECT max(id) FROM queue WHERE run=?1) AND state<>'running'",
+        params![run, advisor, reviewer, waits(at), now()],
+    )?;
+    if had == 0 && !full(&tx)? {
+        tx.execute(
+            "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,run,cleared,note)
+             SELECT ?1,?2,?3,?4,?5,?6,?6,?7,1,?8
+             WHERE NOT EXISTS(SELECT 1 FROM queue WHERE run=?7)",
+            params![
+                view.project,
+                view.goal,
+                serde_json::to_string(&view.policy)?,
+                advisor,
+                reviewer,
+                now(),
+                run,
+                waits(at)
+            ],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Its owner continues a queued run by hand, so the queue leaves it alone.
+/// Returns what to undo if that is refused.
+pub(super) fn yielded(db: &Connection, run: &str) -> Result<Vec<(i64, String)>> {
+    let held = db
+        .prepare("SELECT id,note FROM queue WHERE run=? AND state='queued'")?
+        .query_map([run], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<(i64, String)>>>()?;
+    for (id, _) in &held {
+        mark(db, *id, QueueState::Done, YIELDED)?;
+    }
+    Ok(held)
+}
+
+/// Its owner stopped a run that waited in the queue.
+pub(super) fn dropped(db: &Connection, run: &str) -> Result<()> {
+    db.execute(
+        "UPDATE queue SET state='done',changed=?1,
+            note='Stopped. Resume the run to continue it.'
+         WHERE run=?2 AND state='queued'",
+        params![now(), run],
+    )?;
+    Ok(())
+}
+
+pub(super) fn restore(db: &Connection, held: &[(i64, String)]) -> Result<()> {
+    for (id, note) in held {
+        db.execute(
+            "UPDATE queue SET state='queued',note=?1 WHERE id=?2 AND state='done' AND note=?3",
+            params![note, id, YIELDED],
+        )?;
+    }
+    Ok(())
+}
+
+/// When a run goes on by itself, while it waits in the queue for room in a
+/// subscription.
+pub(super) fn resumes(db: &Connection, run: &str) -> Result<Option<i64>> {
+    let machine: Option<Option<i64>> = db
+        .query_row(
+            "SELECT machine FROM queue WHERE run=? AND state='queued'
+                AND (cleared OR (SELECT open FROM queue_policy))
+                AND NOT (SELECT paused FROM queue_policy)",
+            [run],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(machine) = machine else {
+        return Ok(None);
+    };
+    Ok(cycle::until(db, run)?.filter(|at| native::closed(*at, machine.is_some())))
+}
+
+/// Whether anything that may go on by itself waits for a subscription.
+fn holding(db: &Connection) -> Result<bool> {
+    let runs = db
+        .prepare("SELECT run FROM queue WHERE state='queued' AND run IS NOT NULL")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    // One that cannot be read says so once it starts.
+    Ok(runs
+        .iter()
+        .any(|run| matches!(resumes(db, run), Ok(Some(_)))))
+}
+
+/// How long until the next entry that starts by itself, if there is one.
+fn until_next(db: &Connection) -> Result<Option<i64>> {
+    let due: Option<i64> = db.query_row(
+        "SELECT min(due) FROM queue WHERE state='queued' AND cleared AND due>0",
+        [],
+        |r| r.get(0),
+    )?;
+    Ok(due.map(|due| due - now()))
+}
+
 /// How far a run got that belongs on another computer. While nobody is there
 /// to look, one that cannot be reached is looked after again later.
-fn far(view: RunView, patient: bool) -> Result<Went> {
+fn far(db: &mut Connection, view: RunView, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
+    if view.away.is_none()
+        && let Some(went) = limited(db, &view.id, emit)?
+    {
+        return Ok(went);
+    }
     if patient {
         if let Some(away) = &view.away {
             return Ok(Went::Again(format!(
@@ -720,7 +964,8 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
             }
         };
         if remote::is_away(&db, &run)? {
-            return far(remote::follow(&mut db, &run, emit)?, patient);
+            let view = remote::follow(&mut db, &run, emit)?;
+            return far(&mut db, view, patient, emit);
         }
         let view = remote::send(
             &mut db,
@@ -731,8 +976,9 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
             true,
             emit,
         )?;
-        return far(view, patient);
+        return far(&mut db, view, patient, emit);
     }
+    let _awake = awake::Guard::new();
     let view = match &job.run {
         None => {
             let run = open(&mut db, job)?;
@@ -758,7 +1004,10 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
                 view = cycle::view(&db, run)?;
             }
             // A split run waits on its part, which may have lost its worker.
-            let on_part = matches!(view.ask.as_deref(), Some(Ask::Part { .. }));
+            let on_part = matches!(
+                view.ask.as_deref(),
+                Some(Ask::Part { .. } | Ask::Race { .. })
+            );
             if view.state == RunState::Working || on_part {
                 cycle::resume(&mut db, run, emit)?
             } else {
@@ -794,6 +1043,9 @@ fn advance(job: &Job, patient: bool, emit: &mut cycle::Emit) -> Result<Went> {
     if view.state == RunState::Waiting {
         if let Some(why) = hindrance {
             return Ok(Went::Again(why));
+        }
+        if let Some(went) = limited(&mut db, &view.id, emit)? {
+            return Ok(went);
         }
         if patient
             && !settings(&db)?.1
@@ -916,6 +1168,8 @@ fn settle(db: &mut Connection, id: i64) -> Result<(QueueState, String)> {
             .as_ref()
             .is_some_and(|p| !p.unconfirmed.is_empty())
         && !parts::lost_last(db, &run)?;
+    // A race goes on with the models whose requests are not in doubt.
+    let race = race::can_go_on(db, &run)?;
     let losses = |v: &RunView| {
         v.journal
             .iter()
@@ -923,11 +1177,14 @@ fn settle(db: &mut Connection, id: i64) -> Result<(QueueState, String)> {
             .take_while(|l| l.summary == cycle::RESUMED)
             .count()
     };
-    let stuck = losses(view.current.as_deref().unwrap_or(&view)) >= LOSSES;
+    let mut stuck = losses(view.current.as_deref().unwrap_or(&view)) >= LOSSES;
+    for racer in view.racers.iter().filter(|r| !r.run.is_empty()) {
+        stuck |= losses(&cycle::view(db, &racer.run)?) >= LOSSES;
+    }
     Ok(if view.active {
         // Someone else is advancing it by hand.
-        (QueueState::Done, "You continued this run yourself.".into())
-    } else if doubt && !shift {
+        (QueueState::Done, YIELDED.into())
+    } else if doubt && !shift && !race {
         (
             QueueState::Done,
             format!(
@@ -988,9 +1245,14 @@ enum Ended {
     Failed(String),
 }
 
-/// When an entry whose last requests could not leave may ask again.
+/// When an entry whose last requests could not leave, or met a limit of a
+/// subscription, may ask again.
 fn ready_at(db: &Connection, run: Option<&str>) -> Result<i64> {
     let Some(run) = run else { return Ok(0) };
+    if cycle::until(db, run)?.is_some() {
+        // Its owner may have ended the wait, or the day's limit, since.
+        return Ok(resumes(db, run)?.unwrap_or(0));
+    }
     Ok(cycle::unsent(db, run)?.map_or(0, |(times, at)| {
         // A clock that was set back would make this wait for years.
         if at > now() + 60 {
@@ -1009,11 +1271,11 @@ fn next(db: &Connection, busy: &BTreeSet<i64>, fresh: &dyn Fn(i64) -> bool) -> R
     let rows = db
         .prepare(
             "SELECT q.id,q.project,q.run FROM queue q WHERE q.state='queued'
-                AND (q.cleared OR (SELECT open FROM queue_policy))
+                AND q.due<=?1 AND (q.cleared OR (SELECT open FROM queue_policy))
              ORDER BY coalesce((SELECT max(p.started) FROM queue p
                 WHERE p.project=q.project),0),q.id",
         )?
-        .query_map([], |r| {
+        .query_map([now()], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, i64>(1)?,
@@ -1057,10 +1319,15 @@ pub(super) fn work(db: &mut Connection, emit: &mut cycle::Emit) -> Result<View> 
 /// for its owner. `woken` by the service manager, it ends when nothing can
 /// start now, because it is woken again soon.
 pub(super) fn attend(db: &mut Connection, woken: bool, emit: &mut cycle::Emit) -> Result<View> {
+    news::daily(db)?;
     if settings(db)?.0.paused {
         return list(db);
     }
+    clean::daily(db)?;
     repeat::due(db)?;
+    if woken {
+        watch::due(db)?;
+    }
     let some: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM queue WHERE state IN ('queued','running')
             AND (cleared OR (SELECT open FROM queue_policy)))",
@@ -1085,6 +1352,8 @@ struct Desk {
     tally: notice::Tally,
     woken: bool,
     repeated: Instant,
+    /// The look on GitHub that goes on beside the runs.
+    watching: Option<std::thread::JoinHandle<()>>,
     tx: mpsc::Sender<Heard>,
 }
 
@@ -1099,6 +1368,7 @@ fn drive(db: &mut Connection, _worker: &File, woken: bool, emit: &mut cycle::Emi
         tally: notice::Tally::default(),
         woken,
         repeated: Instant::now(),
+        watching: None,
         tx,
     };
     let mut looked = None::<Instant>;
@@ -1185,6 +1455,12 @@ impl Desk {
             self.repeated = Instant::now();
             if !settings(db)?.0.paused && (self.woken || background::state().on) {
                 repeat::due(db)?;
+                clean::daily(db)?;
+                // GitHub may take its time, and the runs must not wait for it.
+                let free = self.watching.as_ref().is_none_or(|w| w.is_finished());
+                if free {
+                    self.watching = Some(std::thread::spawn(watch::aside));
+                }
             }
         }
         loop {
@@ -1206,11 +1482,16 @@ impl Desk {
                     // Nothing is left of the owner's start.
                     db.execute(
                         "UPDATE queue_policy SET open=0 WHERE paused
-                            OR NOT EXISTS(SELECT 1 FROM queue WHERE state='queued')",
-                        [],
+                            OR NOT EXISTS(SELECT 1 FROM queue WHERE state='queued' AND due<=?)",
+                        [now()],
                     )?;
                 }
-                return Ok(self.running.is_empty());
+                // Nothing else wakes up for what waits for a subscription.
+                let stays = !self.woken && !policy.paused && !background::state().on;
+                let next = until_next(db)?.filter(|_| !policy.paused);
+                let waits = stays && (next.is_some() || holding(db)?)
+                    || next.is_some_and(|seconds| seconds < SOON);
+                return Ok(self.running.is_empty() && !waits);
             }
             let rests = |id: &i64| {
                 let back = self.back.get(id);
@@ -1262,7 +1543,7 @@ impl Desk {
 
     fn start(&mut self, db: &Connection, job: Job, wants: Need) -> Result<()> {
         db.execute(
-            "UPDATE queue SET state='running',note='',started=?1,changed=?1 WHERE id=?2",
+            "UPDATE queue SET state='running',note='',due=0,started=?1,changed=?1 WHERE id=?2",
             params![now(), job.id],
         )?;
         self.running.push((job.id, job.project, wants));
@@ -1373,6 +1654,39 @@ mod tests {
             .refuses(need, &[]),
             None
         );
+    }
+
+    #[test]
+    fn a_time_to_start_is_read_strictly_and_said_plainly() {
+        for (text, days, at, say) in [
+            ("22:30", 0, 1350, "at 22:30"),
+            ("tomorrow 06:00", 1, 360, "tomorrow at 06:00"),
+            (" 3d  6:05 ", 3, 365, "in 3 days at 06:05"),
+        ] {
+            let start = Start::parse(text).unwrap();
+            assert_eq!((start.days, start.at), (days, at), "{text}");
+            assert_eq!(start.say(), say);
+        }
+        for text in [
+            "",
+            "22",
+            "24:00",
+            "22:60",
+            "-1:30",
+            "+1:30",
+            "022:30",
+            "31d 06:00",
+            "today 06:00",
+            "3 06:00",
+            "22:30 tomorrow",
+            "tomorrow",
+        ] {
+            assert_eq!(Start::parse(text), None, "{text}");
+        }
+        assert!(due(Some(Start { days: 31, at: 0 })).is_err());
+        assert_eq!(due(None).unwrap(), 0);
+        let at = due(Some(Start { days: 0, at: 0 })).unwrap() - now();
+        assert!((1..=25 * 3600).contains(&at), "{at}");
     }
 
     #[test]

@@ -115,6 +115,18 @@ impl Term {
         self.drawn.set(true);
     }
 
+    /// A code for a camera, on a terminal only. It reads the same on a light
+    /// and a dark one.
+    pub fn code(&self, rows: &[&str]) {
+        if !self.lively {
+            return;
+        }
+        for row in rows {
+            let row = self.style("38;5;231;48;5;16", &clean(row));
+            self.put(&format!("  {row}\n"));
+        }
+    }
+
     fn quiet(&self) {
         if self.drawn.replace(false) {
             let _ = io::stdout().lock().write_all(b"\r\x1b[K");

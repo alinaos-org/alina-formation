@@ -12,7 +12,9 @@ pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
     let row = db
         .query_row(
             "SELECT policy,advisor,reviewer,daily,
-                (SELECT count(*) FROM spoken s WHERE s.project=a.project AND s.at>?2 AND s.at<=?3)
+                (SELECT count(*) FROM spoken s WHERE s.project=a.project AND s.at>?2 AND s.at<=?3),
+                questions,
+                (SELECT count(*) FROM asked q WHERE q.project=a.project AND q.at>?2 AND q.at<=?3)
              FROM allowed a WHERE a.project=?1",
             // One from later than now was counted while the clock was wrong.
             params![project, now() - DAY, now()],
@@ -23,21 +25,29 @@ pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
                     r.get::<_, String>(2)?,
                     r.get(3)?,
                     r.get(4)?,
+                    (r.get(5)?, r.get(6)?),
                 ))
             },
         )
         .optional()?;
-    row.map(|(policy, advisor, reviewer, daily, used)| {
-        Ok(Allowed {
-            project,
-            name: project_name(project)?,
-            policy: serde_json::from_str(&policy)?,
-            advisor: serde_json::from_str(&advisor)?,
-            reviewer: serde_json::from_str(&reviewer)?,
-            daily,
-            used,
-        })
-    })
+    row.map(
+        |(policy, advisor, reviewer, daily, used, (questions, asked))| {
+            let mut allowed = Allowed {
+                project,
+                name: project_name(project)?,
+                policy: serde_json::from_str(&policy)?,
+                advisor: serde_json::from_str(&advisor)?,
+                reviewer: serde_json::from_str(&reviewer)?,
+                daily,
+                used,
+                questions,
+                asked,
+                seen: String::new(),
+            };
+            allowed.seen = name(&allowed)?;
+            Ok(allowed)
+        },
+    )
     .transpose()
 }
 
@@ -55,14 +65,15 @@ pub(super) fn list(db: &Connection) -> Result<Vec<Allowed>> {
         .collect())
 }
 
-/// What the owner heard. How many goals were started today is not part of it.
-pub(super) fn name(allowed: &Allowed) -> Result<String> {
+/// What the owner heard. How much of it was used today is not part of it.
+fn name(allowed: &Allowed) -> Result<String> {
     Ok(crate::snapshot::hash(&serde_json::to_vec(&(
         allowed.project,
         &allowed.policy,
         &allowed.advisor,
         &allowed.reviewer,
         allowed.daily,
+        allowed.questions,
     ))?))
 }
 
@@ -107,20 +118,32 @@ pub(super) fn end(db: &Connection, project: i64) -> Result<View> {
     queue::list(db)
 }
 
+/// What the owner asked for, and when it starts if not now.
+pub(super) struct Goal<'a> {
+    pub text: &'a str,
+    pub revises: Option<&'a str>,
+    pub start: Option<Start>,
+}
+
 /// Queue one goal, already started by its owner.
 pub(super) fn start(
     db: &mut Connection,
     project: i64,
-    goal: &str,
-    revises: Option<&str>,
+    goal: Goal,
     seen: &str,
     confirmed: bool,
 ) -> Result<()> {
     if !confirmed {
         return Err("Confirm this goal, what it asks and what it may use first.".into());
     }
+    let Goal {
+        text: goal,
+        revises,
+        start,
+    } = goal;
+    let due = queue::due(start)?;
     let a = of(db, project)?.ok_or("Sessions cannot start new goals in this project.")?;
-    if name(&a)? != seen {
+    if a.seen != seen {
         return Err(
             "What sessions may start here changed since it was read. Hear it again.".into(),
         );
@@ -147,8 +170,8 @@ pub(super) fn start(
     }
     tx.execute("INSERT INTO spoken VALUES(?1,?2)", params![project, now])?;
     tx.execute(
-        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,cleared,revises)
-         VALUES(?1,?2,?3,?4,?5,?6,?6,1,?7)",
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,cleared,revises,due)
+         VALUES(?1,?2,?3,?4,?5,?6,?6,1,?7,?8)",
         params![
             project,
             goal,
@@ -157,6 +180,7 @@ pub(super) fn start(
             serde_json::to_string(&a.reviewer)?,
             now,
             revises,
+            due,
         ],
     )?;
     queue::lift(&tx)?;

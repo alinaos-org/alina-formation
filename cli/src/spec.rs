@@ -1,6 +1,9 @@
 //! Every command and option in one table. The parser, the help, the manual
 //! page and the shell completions are all made from it, so they agree.
-use crate::worker::{Fail, Res};
+use crate::{
+    wb,
+    worker::{Fail, Res},
+};
 
 /// What a shell can offer for a word.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -67,9 +70,16 @@ const CLIENTS: Words = Words::These(&[
     "claude",
     "codex",
     "gemini",
+    "grok",
     "anthropic-api",
     "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
     "ollama",
+    "agent:",
 ]);
 const REVIEWERS: Words = Words::These(&[
     "none",
@@ -77,9 +87,30 @@ const REVIEWERS: Words = Words::These(&[
     "claude",
     "codex",
     "gemini",
+    "grok",
     "anthropic-api",
     "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
     "ollama",
+]);
+const ROUTES: Words = Words::These(&[
+    "claude",
+    "codex",
+    "gemini",
+    "grok",
+    "anthropic-api",
+    "openai-api",
+    "xai-api",
+    "google-api",
+    "orcarouter",
+    "abliteration",
+    "explabs",
+    "ollama",
+    "agent:",
 ]);
 const SHELLS: &[&str] = &["bash", "zsh", "fish"];
 const ON: Words = Words::Nothing;
@@ -156,13 +187,44 @@ const LIMITS: &[Opt] = &[
         ON,
         "A check that must pass after every change. Can be repeated",
     ),
+    value(
+        "among",
+        None,
+        "CLIENT",
+        ROUTES,
+        "With auto, pick only from this client or account. Can be repeated. An API account is asked only when it is named here, and after the included ones",
+    ),
+    value(
+        "prefer",
+        None,
+        "REQUEST=MODEL",
+        ON,
+        "With auto, take this model for evidence, criteria, change, review, split or survey once a route offers it, such as survey=grok-5. Can be repeated",
+    ),
 ];
 
-const QUEUE: &[Opt] = &[flag(
-    "queue",
-    Some('q'),
-    "Add it to the queue instead of starting it now",
-)];
+const QUEUE: &[Opt] = &[
+    flag(
+        "queue",
+        Some('q'),
+        "Add it to the queue instead of starting it now",
+    ),
+    value(
+        "start",
+        None,
+        "TIME",
+        ON,
+        "Start it by itself at this time, such as 22:30, 'tomorrow 06:00' or '3d 06:00'",
+    ),
+];
+
+const REMARK: Opt = value(
+    "on",
+    None,
+    "PATH:LINE[-LINE]=TEXT",
+    ON,
+    "Comment on lines of the change, by their numbers in the new file. Put ~ before the number for removed lines. Can be repeated",
+);
 
 const FOLLOW: &[Opt] = &[flag(
     "follow",
@@ -189,8 +251,8 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "connect",
-        args: "[claude|codex]",
-        words: Words::These(&["claude", "codex"]),
+        args: "[claude|codex|grok]",
+        words: Words::These(&["claude", "codex", "grok"]),
         most: 1,
         summary: "Sign a subscription client in for Formation",
         detail: "Runs the client's own sign-in in a profile kept apart from your usual one. It prints an address that you can open on any device, so it works over SSH. Formation never sees the sign-in.",
@@ -199,11 +261,19 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "account",
-        args: "[anthropic|openai]",
-        words: Words::These(&["anthropic", "openai"]),
+        args: "[PROVIDER]",
+        words: Words::These(&[
+            "anthropic",
+            "openai",
+            "xai",
+            "google",
+            "orcarouter",
+            "abliteration",
+            "explabs",
+        ]),
         most: 1,
         summary: "Show API accounts, or turn one on or off",
-        detail: "An API account costs money for each request. Formation holds each request against your monthly ceiling before it sends it. The key stays in your own private file, and this command never reads it.",
+        detail: "PROVIDER is anthropic, openai, xai, google, orcarouter, abliteration or explabs. An API account costs money for each request. Formation holds each request against your monthly ceiling before it sends it. The key stays in your own private file, and this command never reads it.",
         options: &[&[
             value(
                 "key",
@@ -222,6 +292,109 @@ pub const COMMANDS: &[Cmd] = &[
             flag("off", None, "Turn the account off"),
         ]],
         examples: &["formation account anthropic --key ~/keys/anthropic --monthly 5"],
+    },
+    Cmd {
+        name: "agent",
+        args: "[add|test|sign-in|remove] [NAME]",
+        words: Words::These(&["add", "test", "sign-in", "remove"]),
+        most: 2,
+        summary: "Show, add or remove other coding agents",
+        detail: "An agent is any program that speaks the Agent Client Protocol, such as OpenCode, Kimi Code or Gemini CLI. Formation runs it in a sandbox with a private folder, a copy of the one project and the network. It answers only when you name it with agent:NAME or agent:NAME:MODEL. Its sign-in is its own, and Formation never reads it. Without NAME, lists the agents you added and those found here.",
+        options: &[&[
+            value(
+                "program",
+                None,
+                "PATH",
+                Words::Files,
+                "Its program, when Formation does not find it",
+            ),
+            value(
+                "arg",
+                None,
+                "ARG",
+                ON,
+                "What makes it speak the protocol, such as acp. Can be repeated",
+            ),
+            value(
+                "sign-in",
+                None,
+                "ARG",
+                ON,
+                "What starts its own sign-in, when it does not say so itself. Can be repeated",
+            ),
+            value(
+                "folder",
+                None,
+                "PATH",
+                Words::Folders,
+                "A folder it may also read, such as where it is installed. Can be repeated",
+            ),
+            value(
+                "model",
+                None,
+                "MODEL",
+                ON,
+                "The model it uses when you name none",
+            ),
+            value(
+                "pays",
+                None,
+                "HOW",
+                Words::These(&["plan", "metered", "free"]),
+                "Who pays: a plan, each request, or nobody. The default warns as if each request cost money",
+            ),
+            value(
+                "daily",
+                None,
+                "N",
+                ON,
+                "Requests it may get in 24 hours, 1 to 500. The default is 40",
+            ),
+        ]],
+        examples: &[
+            "formation agent add opencode --pays plan",
+            "formation agent sign-in opencode",
+            "formation improve --answers agent:opencode \"Refuse a negative amount\"",
+        ],
+    },
+    Cmd {
+        name: "mcp",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Let another AI app control Formation",
+        detail: "Speaks the Model Context Protocol on standard input and output, so an app starts it and nothing listens on the network. This command line is where you say what the app may do. It can only read unless you add --may, and it can never approve, raise a limit, grant a check, change an account or delete a run. An API account or an agent is asked only if you name it here.",
+        options: &[
+            &[
+                value(
+                    "may",
+                    None,
+                    "LEVEL",
+                    Words::These(&["read", "work", "deliver"]),
+                    "read, work to start and stop runs, or deliver to also add local branches. The default is read",
+                ),
+                value(
+                    "project",
+                    Some('p'),
+                    "NAME",
+                    Words::Projects,
+                    "Only this project. Can be repeated. Without it, every linked one",
+                ),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "Start nothing more once N runs were started in 24 hours, by anyone. The default is 10",
+                ),
+            ],
+            TEAM,
+            LIMITS,
+        ],
+        examples: &[
+            "formation mcp",
+            "formation mcp --may work --project shop --answers claude --reviews codex",
+        ],
     },
     Cmd {
         name: "limits",
@@ -255,6 +428,46 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &["formation link ."],
     },
     Cmd {
+        name: "repositories",
+        args: "[FOLDER]",
+        words: Words::Folders,
+        most: 1,
+        summary: "Let one goal work across several Git repositories",
+        detail: "With FOLDER it adds that repository to the project, or changes what a goal may do with it. Without one it lists them and their submodules. In a private copy each repository has its own folder, and a finished change gets a branch in every repository it touches, or in none. Submodules are read and tested, and never changed.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "name",
+                    None,
+                    "NAME",
+                    ON,
+                    "What its folder is called in private copies. Without it, its own name",
+                ),
+                flag("read-only", None, "Read and test it, and never change it"),
+                value(
+                    "closed",
+                    None,
+                    "PATH",
+                    ON,
+                    "A folder in it that no goal may change. Can be repeated",
+                ),
+                value(
+                    "remove",
+                    None,
+                    "NAME",
+                    ON,
+                    "Take this one out of the project. The repository stays as it is",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation repositories ../web",
+            "formation repositories ../docs --read-only",
+            "formation repositories --remove web",
+        ],
+    },
+    Cmd {
         name: "unlink",
         args: "",
         words: Words::Nothing,
@@ -285,6 +498,11 @@ pub const COMMANDS: &[Cmd] = &[
                     "The same, and copy the outside packages they need from this computer into the Nix store, where every account on it can read them, or without Nix into Formation's own folder",
                 ),
                 flag(
+                    "download",
+                    None,
+                    "The same, and download the packages this computer does not have from their public registry into Formation's own folder",
+                ),
+                flag(
                     "set-aside",
                     None,
                     "Try the allowed tests on the untouched code and propose the same checks without the tests that already fail",
@@ -295,6 +513,39 @@ pub const COMMANDS: &[Cmd] = &[
                     "COMMAND",
                     ON,
                     "Propose your own command as the check, with the packages Formation would use. It passes when it ends with 0",
+                ),
+                flag(
+                    "pages",
+                    None,
+                    "Propose a check that opens the project's pages in a browser and compares pictures before and after a change. With --command, your command starts the project's server",
+                ),
+                value(
+                    "page",
+                    None,
+                    "PATH",
+                    ON,
+                    "With --pages: open this page, such as /settings. Repeat it for each page",
+                ),
+                value(
+                    "still",
+                    None,
+                    "PATH",
+                    ON,
+                    "The same, for a page no change may alter",
+                ),
+                value(
+                    "size",
+                    None,
+                    "WIDTHxHEIGHT",
+                    ON,
+                    "With --pages: the size of the window. Repeat it for each size. Without it, 1280x800 and 390x844",
+                ),
+                value(
+                    "port",
+                    None,
+                    "N",
+                    ON,
+                    "With --pages: the port the server answers on, when it does not use PORT",
                 ),
                 value(
                     "file",
@@ -308,6 +559,158 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &[
             "formation checks --suggest",
             "formation checks --command \"make test\"",
+            "formation checks --pages --page / --page /settings",
+        ],
+    },
+    Cmd {
+        name: "rules",
+        args: "[FILE...]",
+        words: Words::Files,
+        most: wb::MAX_RULES,
+        summary: "Show or settle the rules every run in a project follows",
+        detail: "Rules files such as AGENTS.md say how work is done in a project. Formation sends the ones you approve with every request, in the exact words you read. A file that changes later waits for you again, and until then your approved words count. You can also close folders to every change and require checks that must always pass. Rules only narrow a run: none can allow a command, a check or a path. Without an option it shows how the rules stand. A project can propose its own in a file named formation.json, and nothing in it counts until you accept it. FILE is a path from the top of the project.",
+        options: &[
+            PROJECT,
+            &[
+                flag(
+                    "approve",
+                    Some('a'),
+                    "Show the named files, or every one that is new or changed, and ask before they are followed",
+                ),
+                value(
+                    "seen",
+                    None,
+                    "SHA256",
+                    ON,
+                    "With --approve and one file, approve it only while it still has the content with this digest, as --json shows it",
+                ),
+                flag("drop", None, "Stop following the named files"),
+                value(
+                    "close",
+                    None,
+                    "PATH",
+                    ON,
+                    "Close a folder or file to every change in this project. Can be repeated",
+                ),
+                value(
+                    "open",
+                    None,
+                    "PATH",
+                    ON,
+                    "Open a closed folder or file again. Can be repeated",
+                ),
+                value(
+                    "must",
+                    None,
+                    "CHECK",
+                    ON,
+                    "Require an allowed check to pass after every change. Can be repeated",
+                ),
+                value(
+                    "not-must",
+                    None,
+                    "CHECK",
+                    ON,
+                    "Stop requiring a check. Can be repeated",
+                ),
+                flag(
+                    "accept",
+                    None,
+                    "Take the rules files, closed folders and required checks that the project's formation.json proposes, after showing them",
+                ),
+                flag(
+                    "export",
+                    None,
+                    "Write these rules and checks as the text of a formation.json that you can commit",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation rules --approve",
+            "formation rules docs/STYLE.md --approve",
+            "formation rules --close migrations --must unit-tests",
+            "formation rules --export > formation.json",
+        ],
+    },
+    Cmd {
+        name: "chat",
+        args: "[TEXT]",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Talk with an agent while it edits a private copy",
+        detail: "Goes on with the project's newest conversation, or starts the first one. The agent reads and changes files in a private copy and runs the project's checks there. A message you send while it works reaches it between two of its steps. Without TEXT, a terminal becomes the conversation, and you can go on typing while it works. The number beside each of your messages is what --back takes. Your repository changes only with --deliver.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "answers",
+                    None,
+                    "CLIENT[:MODEL]",
+                    Words::These(&["claude", "codex"]),
+                    "Who answers from now on. Without it, whoever did so far, or a connected subscription",
+                ),
+                flag("new", None, "Start another conversation"),
+                value(
+                    "in",
+                    None,
+                    "CHAT",
+                    ON,
+                    "The conversation, by the start of its name. Without it, the newest",
+                ),
+                REMARK,
+                flag("list", None, "List the project's conversations"),
+                flag("show", None, "Show the conversation and how it stands"),
+                flag("diff", None, "Write the change as a patch"),
+                value(
+                    "since",
+                    None,
+                    "N",
+                    ON,
+                    "With --diff: only what followed message N",
+                ),
+                flag("stop", None, "Stop the agent and keep what it did"),
+                value(
+                    "back",
+                    None,
+                    "N",
+                    ON,
+                    "Go back to before your message N, with the files as they were then",
+                ),
+                flag(
+                    "forward",
+                    None,
+                    "Take the last --back back, while nothing was said since",
+                ),
+                flag(
+                    "check",
+                    None,
+                    "Run the project's checks on the files as they are",
+                ),
+                flag("deliver", None, "Put the change on a new branch"),
+                value(
+                    "branch",
+                    Some('b'),
+                    "NAME",
+                    ON,
+                    "With --deliver: the new branch. Without it, the name Formation suggests",
+                ),
+                flag(
+                    "unchecked",
+                    None,
+                    "With --deliver: also when not every check has passed",
+                ),
+                flag("undo", None, "Take the branch back and keep the change"),
+                flag(
+                    "remove",
+                    None,
+                    "Remove the conversation and its private copy",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation chat \"Refuse a negative amount in transfer\"",
+            "formation chat --on src/pay.py:40-42=\"Use the helper above\"",
+            "formation chat --back 7",
         ],
     },
     Cmd {
@@ -321,11 +724,25 @@ pub const COMMANDS: &[Cmd] = &[
             PROJECT,
             TEAM,
             &[value(
+                "issue",
+                None,
+                "N",
+                ON,
+                "Take the goal from open issue N of the project's repository on GitHub. Words you add come first",
+            )],
+            &[value(
                 "split",
                 None,
                 "N",
                 ON,
                 "Split a larger goal into at most N parts, 1 to 8. You approve them first",
+            )],
+            &[value(
+                "race",
+                None,
+                "CLIENT[:MODEL]",
+                CLIENTS,
+                "Give the goal to this model and the others you name, 2 to 4 in all. Repeat it, or put commas between them. Each works in its own copy, and the best change that passes is kept",
             )],
             LIMITS,
             QUEUE,
@@ -340,6 +757,9 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &[
             "formation improve \"Refuse a negative amount with a clear error\"",
             "formation improve --split 4 --queue - < goal.txt",
+            "formation improve --race claude,codex \"Refuse a negative amount\"",
+            "formation improve --start 22:30 \"Cover the parser with tests\"",
+            "formation improve --issue 12 \"Keep the old argument order\"",
         ],
     },
     Cmd {
@@ -358,7 +778,15 @@ pub const COMMANDS: &[Cmd] = &[
                 Words::Runs,
                 "The finished run to change, by the first characters of its number",
             )],
+            &[REMARK],
             TEAM,
+            &[value(
+                "race",
+                None,
+                "CLIENT[:MODEL]",
+                CLIENTS,
+                "Give the goal to this model and the others you name, 2 to 4 in all. Repeat it, or put commas between them. Each works in its own copy, and the best change that passes is kept",
+            )],
             LIMITS,
             QUEUE,
             &[value(
@@ -372,6 +800,52 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &[
             "formation revise \"Name the wrong value in the error\"",
             "formation revise --run 3f2a \"Keep the old spelling too\"",
+            "formation revise --on src/pay.py:40=\"Say which account\"",
+        ],
+    },
+    Cmd {
+        name: "ask",
+        args: "[QUESTION...]",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Ask a question about a result",
+        detail: "A model answers from what Formation recorded about the run: the change, the checks, the reviews and the steps. Nothing in the run changes, and the answer is an opinion that no result follows from. Without QUESTION it shows the earlier questions and answers. Without --run it takes the latest run that is not at work. It ends with exit code 3 when there is no answer or the evidence does not say. --daily lets your private voice and glasses sessions ask too.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "run",
+                    Some('r'),
+                    "RUN",
+                    Words::Runs,
+                    "The run to ask about, by the first characters of its number",
+                ),
+                value(
+                    "answers",
+                    None,
+                    "CLIENT[:MODEL]",
+                    CLIENTS,
+                    "Who answers. Without it, Formation picks a model that did not write the change where it can",
+                ),
+                flag(
+                    "aloud",
+                    None,
+                    "Read the last answer aloud with the local voice, in the voice package",
+                ),
+                flag("stop", None, "Ask whoever is answering to stop"),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "Let private sessions ask this many questions a day in the project, or 0 for none",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation ask \"What was not tested?\"",
+            "formation ask --run 3f2a --answers claude \"Why did the parser change?\"",
+            "formation ask --daily 8 --project Calculator",
         ],
     },
     Cmd {
@@ -484,14 +958,29 @@ pub const COMMANDS: &[Cmd] = &[
             PROJECT,
             &[
                 flag("patch", None, "Write only the change"),
+                value(
+                    "pictures",
+                    None,
+                    "FOLDER",
+                    Words::Files,
+                    "Save the pictures of the pages before and after the change in this folder",
+                ),
                 flag("journal", None, "Add every recorded step"),
                 value("part", None, "N", ON, "Read part or improvement N instead"),
+                value(
+                    "model",
+                    None,
+                    "N",
+                    ON,
+                    "Read the change by model N in a race",
+                ),
             ],
         ],
         examples: &[
             "formation show",
             "formation show 5f1c0a9e --patch | less",
             "formation show --part 2 --patch",
+            "formation show --model 2 --patch",
         ],
     },
     Cmd {
@@ -566,6 +1055,13 @@ pub const COMMANDS: &[Cmd] = &[
             &[
                 flag("queue", None, "Stop the queue and every run it started"),
                 flag("checks", None, "Stop what 'checks --set-aside' is trying"),
+                value(
+                    "model",
+                    None,
+                    "N",
+                    ON,
+                    "Take model N out of a race, and let the others go on",
+                ),
             ],
         ],
         examples: &["formation stop"],
@@ -579,6 +1075,16 @@ pub const COMMANDS: &[Cmd] = &[
         detail: "Formation puts the others together again and runs every check on them. It asks no model. If they do not pass, everything stays as it was. Leaving one out cannot be taken back.",
         options: &[PROJECT],
         examples: &["formation leave-out 2", "formation leave-out 5f1c0a9e 2 3"],
+    },
+    Cmd {
+        name: "keep",
+        args: "[RUN] N",
+        words: Words::Runs,
+        most: 2,
+        summary: "Keep another model's change after a race, by number",
+        detail: "Formation keeps the best change that passed and says why. This keeps another one that passed, until the result is on a branch, and you can change your mind again. While others still work, it ends their part in the race. It asks no model.",
+        options: &[PROJECT],
+        examples: &["formation keep 2", "formation keep 5f1c0a9e 1"],
     },
     Cmd {
         name: "deliver",
@@ -603,6 +1109,52 @@ pub const COMMANDS: &[Cmd] = &[
         ],
     },
     Cmd {
+        name: "pull-request",
+        args: "[RUN]",
+        words: Words::Runs,
+        most: 1,
+        summary: "Open a pull request on GitHub, follow it and answer it",
+        detail: "Shows exactly what would be sent and asks before it sends anything. It uses GitHub's own command line, gh, and the account you signed in there. A run that has a pull request shows its checks and remarks instead, and ends with exit code 3 when a check failed. With --revise, a new run answers what people of the repository said since and the checks that failed. Sending that result moves the same pull request on. Nothing is ever merged for you. Without RUN it takes the latest verified change.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "base",
+                    None,
+                    "BRANCH",
+                    ON,
+                    "The branch to merge into. Without it, the default of the repository",
+                ),
+                flag("draft", None, "Open it as a draft"),
+                flag(
+                    "status",
+                    None,
+                    "Show the latest pull request of the project",
+                ),
+                flag(
+                    "revise",
+                    None,
+                    "Answer its remarks and failed checks with a new change",
+                ),
+                value(
+                    "script",
+                    None,
+                    "FILE",
+                    Words::Files,
+                    "With --revise, take every reply from a recorded script and ask no model",
+                ),
+            ],
+            TEAM,
+            LIMITS,
+            QUEUE,
+        ],
+        examples: &[
+            "formation pull-request",
+            "formation pull-request --base develop --draft",
+            "formation pull-request 5f1c0a9e --revise",
+        ],
+    },
+    Cmd {
         name: "undo",
         args: "[RUN]",
         words: Words::Runs,
@@ -624,7 +1176,7 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "queue",
-        args: "[ACTION [N|on|off] [COMPUTER]]",
+        args: "[ACTION [N|on|off] [COMPUTER|TIME]]",
         words: Words::These(&[
             "start",
             "stop",
@@ -635,12 +1187,127 @@ pub const COMMANDS: &[Cmd] = &[
             "background",
             "notice",
             "place",
+            "start-at",
+            "awake",
+            "news",
         ]),
-        most: 3,
+        most: 4,
         summary: "Read the queue, start it or change it",
-        detail: "Without ACTION it lists the queue. 'start' works through it and goes on after the command ends, 'stop' ends it and what it started. 'remove N' takes entry N off. 'slots N' lets up to 4 runs work at once. 'repeat-now N' and 'end-repeat N' act on repeated work. 'background on' lets this computer go on with it after a restart. 'notice on' shows a desktop notice when it is done. 'place N COMPUTER' does entry N on another computer, and 'place N here' on this one.",
+        detail: "Without ACTION it lists the queue. 'start' works through it and goes on after the command ends, 'stop' ends it and what it started. 'remove N' takes entry N off. 'slots N' lets up to 4 runs work at once. 'repeat-now N' and 'end-repeat N' act on repeated work. 'background on' lets this computer go on with it after a restart. 'notice on' shows a desktop notice when it is done. 'place N COMPUTER' does entry N on another computer, and 'place N here' on this one. 'start-at N TIME' starts entry N by itself at a time such as 22:30, tomorrow 06:00 or 3d 06:00, and 'start-at N off' takes that back. 'awake on' keeps this computer awake on mains power while a run works. 'news on' asks GitHub once a day whether a newer Formation exists, and installs nothing.",
         options: &[FOLLOW],
-        examples: &["formation queue start --follow", "formation queue remove 3"],
+        examples: &[
+            "formation queue start --follow",
+            "formation queue remove 3",
+            "formation queue start-at 3 tomorrow 06:00",
+        ],
+    },
+    Cmd {
+        name: "find",
+        args: "WORDS...",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Find an earlier run by what you remember of it",
+        detail: "Lists the runs that hold every one of WORDS in a goal, a summary, a changed file, a branch or a pull request, newest first. Large and small letters are the same. The start of a run's number also finds it. Without --project it looks in every linked project.",
+        options: &[PROJECT],
+        examples: &[
+            "formation find negative amount",
+            "formation find --project calculator src/pay.py",
+        ],
+    },
+    Cmd {
+        name: "clean",
+        args: "[DAYS|off]",
+        words: Words::These(&["off"]),
+        most: 1,
+        summary: "Remove old finished runs and their private copies",
+        detail: "Lists finished runs older than DAYS, 30 unless you say otherwise, and removes them once you confirm. A verified change goes only when it is on a branch of your repository now. The newest three runs of each project, stopped runs, conversations and whatever unfinished work starts from always stay. With --always the same is done once a day, and 'off' ends that.",
+        options: &[&[flag(
+            "always",
+            None,
+            "Also remove what gets this old later, once a day",
+        )]],
+        examples: &[
+            "formation clean",
+            "formation clean 14 --always",
+            "formation clean off",
+        ],
+    },
+    Cmd {
+        name: "usage",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Show what your projects asked of each model over time",
+        detail: "Requests and tokens of development work by project, model and day. The numbers come from Formation's own records only, so what you ask in a client's own window is not in them, and no provider is contacted. 'formation limits' shows what a subscription has left.",
+        options: &[&[value(
+            "days",
+            None,
+            "N",
+            ON,
+            "How many days to look back, 1 to 365. The default is 30",
+        )]],
+        examples: &["formation usage", "formation usage --days 7"],
+    },
+    Cmd {
+        name: "issues",
+        args: "[N]",
+        words: Words::Nothing,
+        most: 1,
+        summary: "Read a project's open issues on GitHub",
+        detail: "It lists the open issues, or shows the goal that issue N would make. It reads with the sign-in of GitHub's own command line, gh, and changes nothing there. 'formation improve --issue N' starts the work.",
+        options: &[
+            PROJECT,
+            &[value(
+                "label",
+                None,
+                "LABEL",
+                ON,
+                "Only issues with this label",
+            )],
+        ],
+        examples: &["formation issues", "formation issues 12"],
+    },
+    Cmd {
+        name: "watch",
+        args: "[issues|checks|now N|end N]",
+        words: Words::These(&["issues", "checks", "now", "end"]),
+        most: 2,
+        summary: "Let issues and failed checks on GitHub start work",
+        detail: "Without an action it lists what may start work. 'issues' starts a goal for each open issue that you label yourself. A label somebody else put on does not count, and an issue edited after your label waits until you put it on again. 'checks' starts a goal when the checks of a branch's newest commit fail. 'now N' looks once at once, and 'end N' takes it back. Each project has one of each. Formation looks about every 10 to 15 minutes while 'formation queue background on' is set, needs no open port and posts nothing on GitHub. You still decide what is delivered.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "label",
+                    None,
+                    "LABEL",
+                    ON,
+                    "With issues: the label that starts work. The default is formation",
+                ),
+                value(
+                    "branch",
+                    None,
+                    "BRANCH",
+                    ON,
+                    "With checks: the branch. The default is the repository's own",
+                ),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "Goals it may start in 24 hours, 1 to 12. The default is 4",
+                ),
+            ],
+            TEAM,
+            LIMITS,
+            FOLLOW,
+        ],
+        examples: &[
+            "formation watch issues --answers claude --reviews codex",
+            "formation watch checks --branch main --daily 2",
+            "formation watch now 1 --follow",
+        ],
     },
     Cmd {
         name: "health",
@@ -655,6 +1322,65 @@ pub const COMMANDS: &[Cmd] = &[
             "Put the last daily copy in place of damaged saved work. The damaged file is kept for two weeks",
         )]],
         examples: &["formation health", "formation health --repair"],
+    },
+    Cmd {
+        name: "phone",
+        args: "[ACTION [DEVICE|on|off]]",
+        words: Words::These(&["on", "off", "pair", "forget", "goals"]),
+        most: 2,
+        summary: "See and steer runs from your phone or a browser",
+        detail: "Without ACTION it shows the page and the paired devices. 'on' starts the page on this computer only and offers to let your own tailnet reach it with Tailscale. 'pair' shows a code that works once. 'forget' takes a device back, and 'off' ends the page and forgets every device. 'goals on' lets a project take new goals from a phone, with whom they ask and how much they may use decided here.",
+        options: &[
+            PROJECT,
+            &[
+                flag(
+                    "read-only",
+                    None,
+                    "With pair: the device can look and change nothing",
+                ),
+                value(
+                    "address",
+                    None,
+                    "URL",
+                    ON,
+                    "With on: your own HTTPS address that leads to the page, instead of Tailscale",
+                ),
+                flag(
+                    "local",
+                    None,
+                    "With on: only for this computer, without asking about Tailscale",
+                ),
+                value(
+                    "port",
+                    None,
+                    "N",
+                    ON,
+                    "With on: the port on this computer. Without it, 4717 or the next free one",
+                ),
+            ],
+            TEAM,
+            &[
+                value(
+                    "requests",
+                    None,
+                    "N",
+                    ON,
+                    "With goals on: the most model requests one goal may make",
+                ),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "With goals on: goals in a day, 1 to 12. The default is 4",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation phone on",
+            "formation phone pair --read-only",
+            "formation phone goals on --project Calculator",
+        ],
     },
     Cmd {
         name: "computer",
@@ -950,6 +1676,8 @@ mod tests {
         assert_eq!(line("--json status").unwrap().unwrap().cmd.name, "status");
         assert_eq!(line("--help").unwrap().unwrap().cmd.name, "help");
         assert_eq!(line("improve -").unwrap().unwrap().words, ["-"]);
+        let l = line("queue start-at 3 tomorrow 06:00").unwrap().unwrap();
+        assert_eq!(l.words.len(), 4);
         assert!(line("").unwrap().is_none() && line("--json").unwrap().is_none());
     }
 

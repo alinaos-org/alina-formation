@@ -14,7 +14,7 @@ use std::{
 
 /// The workbench ledger version this build writes: one for each of its
 /// migrations. The support tests fail if the two differ.
-const LEDGER_SCHEMA: i64 = 12;
+const LEDGER_SCHEMA: i64 = crate::workbench::SCHEMA;
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -163,7 +163,10 @@ fn inspect() -> Result<(State, Option<Counts>)> {
         unresolved_reservations: count(
             "SELECT count(*) FROM reservations WHERE state IN ('started','uncertain')",
         )?,
-        paused_clients: count("SELECT count(*) FROM native_limits WHERE blocked=1 OR daily=0")?,
+        paused_clients: count(
+            "SELECT count(*) FROM native_limits WHERE daily=0
+                OR blocked=1 AND (resumes IS NULL OR resumes>unixepoch())",
+        )?,
     };
     tx.commit()?;
     Ok((State::Ready, Some(totals)))

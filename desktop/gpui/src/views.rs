@@ -287,7 +287,7 @@ impl Desktop {
             }
             Page::Start => return self.start_page(window, cx),
             Page::Look => return self.look_page(cx),
-            Page::Workspace | Page::Local | Page::Runs => unreachable!(),
+            Page::Workspace | Page::Local | Page::Runs | Page::Talk => unreachable!(),
         }
         list
     }
@@ -988,6 +988,7 @@ impl Render for Desktop {
         } else if let Some(name) = match self.page {
             Page::Start => Some("Home"),
             Page::Runs => Some("Runs"),
+            Page::Talk => Some("Edit live"),
             Page::Look => Some("Appearance"),
             _ => None,
         } {
@@ -1030,7 +1031,10 @@ impl Render for Desktop {
                 ));
         } else if self.page == Page::Assistants {
             top = top.child(self.quiet(cx, "assistant-back", "Back", Go(self.assistants.back)));
-        } else if !matches!(self.page, Page::Start | Page::Runs | Page::Look) {
+        } else if !matches!(
+            self.page,
+            Page::Start | Page::Runs | Page::Talk | Page::Look
+        ) {
             top = top.child(self.quiet(
                 cx,
                 "back",
@@ -1049,6 +1053,8 @@ impl Render for Desktop {
             body = body.child(self.local_body(window, cx));
         } else if let Some(panel) = self.runs.clone().filter(|_| self.page == Page::Runs) {
             body = body.child(col().flex_1().min_w_0().h_full().child(panel));
+        } else if let Some(panel) = self.talk.clone().filter(|_| self.page == Page::Talk) {
+            body = body.child(col().flex_1().min_w_0().h_full().child(panel));
         } else if panel.is_none() || split {
             let view = if workspace {
                 self.workspace(cx, available < px(790.))
@@ -1056,7 +1062,7 @@ impl Render for Desktop {
                 self.library(window, cx)
             };
             let id = match self.page {
-                Page::Local | Page::Runs => unreachable!(),
+                Page::Local | Page::Runs | Page::Talk => unreachable!(),
                 Page::Look => "look".into(),
                 Page::Workspace => format!("workspace-{}-{}", self.work.skill, self.work.count),
                 Page::Start => "start".into(),

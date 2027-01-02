@@ -1,0 +1,444 @@
+{
+ "schema": "formation.own-model-trials/1",
+ "date": "2026-12-31",
+ "where": "A NixOS virtual machine as the other computer: 6 processor cores, no graphics card, about 7 GB of memory. Its host was busy, so the times are long",
+ "simulated": false,
+ "trials": [
+  {
+   "note": "The project's old test was not protected. Both changes that passed the owner's tests changed two files, and this trial did not keep the patches of changes that wait for a review. So a pass here does not show that the old function survived.",
+   "models": [
+    {
+     "name": "qwen2.5-coder-7b:file",
+     "file": "qwen2.5-coder-7b.gguf",
+     "sha256": "60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463"
+    }
+   ],
+   "runs": [
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "owner",
+     "state": "waiting",
+     "waits_for": "review",
+     "checks_after": {
+      "python-tests": "passed"
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 685,
+       "output_tokens": 80,
+       "millis": 70297
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 1034,
+       "output_tokens": 185,
+       "millis": 113944
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 0634ba3c8a0d with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest 3dc54e0dc634.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 2 of 12.",
+      "Accepted attempt 2 for checking. It changes 2 files.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Came back from Tower."
+     ]
+    },
+    {
+     "goal": "calc.triple(n) returns 3 * n.",
+     "criteria_by": "model",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 163,
+       "output_tokens": 36,
+       "millis": 22092
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 674,
+       "output_tokens": 275,
+       "millis": 128434
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 770,
+       "output_tokens": 192,
+       "millis": 209284
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 805,
+       "output_tokens": 91,
+       "millis": 149509
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 1128,
+       "output_tokens": 205,
+       "millis": 193262
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 0634ba3c8a0d with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen2.5-coder-7b:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen2.5-coder-7b:file for acceptance criteria. Model request 2 of 12.",
+      "Froze the acceptance criteria, digest 8a414a029061.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 3 of 12.",
+      "Refused attempt 1. It touches a path the frozen criteria protect.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 4 of 12.",
+      "Accepted attempt 2 for checking. It changes 1 file.",
+      "Applied attempt 2 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 2 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 5 of 12.",
+      "Refused attempt 3. It touches a path the frozen criteria protect.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ]
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "owner",
+     "state": "waiting",
+     "waits_for": "review",
+     "checks_after": {
+      "python-tests": "passed"
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 704,
+       "output_tokens": 82,
+       "millis": 151707
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 1062,
+       "output_tokens": 168,
+       "millis": 211402
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 0634ba3c8a0d with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest d69ad7aa782c.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 2 of 12.",
+      "Accepted attempt 2 for checking. It changes 2 files.",
+      "Applied attempt 2 as checkpoint 4.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Came back from Tower."
+     ]
+    },
+    {
+     "goal": "calc.is_even(n) returns True for an even whole number and False for an odd one.",
+     "criteria_by": "model",
+     "state": "waiting",
+     "waits_for": "review",
+     "checks_after": {
+      "python-tests": "passed"
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 179,
+       "output_tokens": 36,
+       "millis": 39002
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 690,
+       "output_tokens": 243,
+       "millis": 214609
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 752,
+       "output_tokens": 211,
+       "millis": 176370
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 787,
+       "output_tokens": 107,
+       "millis": 114736
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 0634ba3c8a0d with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen2.5-coder-7b:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen2.5-coder-7b:file for acceptance criteria. Model request 2 of 12.",
+      "Froze the acceptance criteria, digest 1c31da98de53.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 3 of 12.",
+      "Refused attempt 1. It touches a path the frozen criteria protect.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 4 of 12.",
+      "Accepted attempt 2 for checking. It changes 1 file.",
+      "Applied attempt 2 as checkpoint 2.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Came back from Tower."
+     ]
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "owner",
+     "state": "unverified",
+     "waits_for": null,
+     "checks_after": {
+      "python-tests": null
+     },
+     "requests": [
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 751,
+       "output_tokens": 88,
+       "millis": 158894
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 1113,
+       "output_tokens": 215,
+       "millis": 197927
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 786,
+       "output_tokens": 85,
+       "millis": 117763
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 0634ba3c8a0d with 2 files. The owner's runner grants 1 check.",
+      "Read 2 files as evidence.",
+      "Froze the acceptance criteria, digest 915a19fcb4e8.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Sent to Tower.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 1 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 1 does not stand. 1 check does not pass. None of them passed before the change.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 2 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 2 of 12.",
+      "Refused attempt 2. It touches a path the frozen criteria protect.",
+      "Returned the copy to its frozen checkpoint. Asked for attempt 3 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 3 of 12.",
+      "Accepted attempt 3 for checking. It changes 1 file.",
+      "Applied attempt 3 as checkpoint 4.",
+      "After the change, check python-tests failed.",
+      "After the change, 0 of 1 checks passed.",
+      "A check does not pass, so no opinion was asked for.",
+      "Attempt 3 does not stand. 1 check does not pass. None of them passed before the change.",
+      "All 3 attempts are used. The copy is back at its frozen checkpoint and nothing is verified.",
+      "Came back from Tower."
+     ]
+    },
+    {
+     "goal": "calc.clamp(n, low, high) returns n, but never less than low and never more than high.",
+     "criteria_by": "model",
+     "state": "waiting",
+     "waits_for": "review",
+     "checks_after": {
+      "python-tests": "passed"
+     },
+     "requests": [
+      {
+       "request": "evidence",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 187,
+       "output_tokens": 36,
+       "millis": 38475
+      },
+      {
+       "request": "criteria",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 698,
+       "output_tokens": 255,
+       "millis": 252686
+      },
+      {
+       "request": "change",
+       "by": "Ollama qwen2.5-coder-7b:file",
+       "sent": true,
+       "used": true,
+       "input_tokens": 775,
+       "output_tokens": 86,
+       "millis": 68508
+      }
+     ],
+     "journal": [
+      "Recorded the goal.",
+      "Opened a private copy of commit 0634ba3c8a0d with 2 files. The owner's runner grants 1 check.",
+      "Sent to Tower.",
+      "Asked Ollama qwen2.5-coder-7b:file for the files that matter. Model request 1 of 12.",
+      "Read 2 files as evidence.",
+      "Asked Ollama qwen2.5-coder-7b:file for acceptance criteria. Model request 2 of 12.",
+      "Froze the acceptance criteria, digest 27963f32c85b.",
+      "Before the change, check python-tests failed.",
+      "Before the change, 0 of 1 checks passed, as the criteria expect.",
+      "Asked for a change, attempt 1 of 3.",
+      "Asked Ollama qwen2.5-coder-7b:file for a change. Model request 3 of 12.",
+      "Accepted attempt 1 for checking. It changes 1 file.",
+      "Applied attempt 1 as checkpoint 2.",
+      "After the change, check python-tests passed.",
+      "After the change, 1 of 1 checks passed.",
+      "Every check passes. Asked someone other than the proposer to review the change.",
+      "Came back from Tower."
+     ]
+    }
+   ]
+  }
+ ],
+ "repeat": {
+  "note": "The three tasks with the owner's tests again, with the same model and package on the host itself. Only these counts were kept.",
+  "runs": [
+   {
+    "task": "triple",
+    "criteria_by": "owner",
+    "state": "unverified",
+    "requests": 3,
+    "seconds": 820
+   },
+   {
+    "task": "is_even",
+    "criteria_by": "owner",
+    "state": "unverified",
+    "requests": 3,
+    "seconds": 1004
+   },
+   {
+    "task": "clamp",
+    "criteria_by": "owner",
+    "state": "unverified",
+    "requests": 3,
+    "seconds": 569
+   }
+  ]
+ },
+ "first_attempts": {
+  "note": "One first attempt for each task and wording, asked directly, with a trial build that also offered an edit that adds to a file. The model never chose it. The build was not kept.",
+  "offered_as_add": {
+   "triple": "wrote the file with only the new function",
+   "is_even": "wrote the whole file with both functions",
+   "clamp": "wrote the file with only the new function"
+  },
+  "offered_as_append": {
+   "triple": "replaced the old function with the new one",
+   "is_even": "wrote the file with only the new function",
+   "clamp": "wrote a new file that the test does not import"
+  }
+ }
+}

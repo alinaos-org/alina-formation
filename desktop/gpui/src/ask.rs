@@ -973,7 +973,12 @@ impl Desktop {
         for (i, origin) in protocol::NATIVE.iter().enumerate() {
             let used = p.starts[i];
             let cap = p.settings.daily[i];
-            let (status, color) = if p.blocked[i] {
+            let (status, color) = if let Some(at) = p.resumes[i] {
+                (
+                    format!("Plan full · Again in {}", crate::bench::wait(at)),
+                    three::COLORS[2],
+                )
+            } else if p.blocked[i] {
                 ("Usage alert".into(), three::COLORS[2])
             } else if cap == Some(0) {
                 ("Paused".into(), MUTED)
@@ -1011,6 +1016,8 @@ impl Desktop {
                             format!("resume-{i}"),
                             if c.clear[i] {
                                 "✓ Resume on save"
+                            } else if p.resumes[i].is_some() {
+                                "Ask again sooner"
                             } else {
                                 "Billing checked · Resume"
                             },

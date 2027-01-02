@@ -262,6 +262,7 @@ https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b
 https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/README.md,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/src/claude_agent_sdk/_internal/transport/subprocess_cli.py,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/blob/fb6680a59e66cc43eda9b7662fc5c343566bcf58/src/claude_agent_sdk/types.py,2026-12-16,docs/research/orchestration.md
+https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/_internal/query.py,2026-12-31,docs/adr/109-edit-live.md
 https://github.com/anthropics/claude-agent-sdk-python/commit/fb6680a59e66cc43eda9b7662fc5c343566bcf58,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/issues/728,2026-12-16,docs/research/orchestration.md
 https://github.com/anthropics/claude-agent-sdk-python/tree/fb6680a59e66cc43eda9b7662fc5c343566bcf58,2026-12-16,docs/research/orchestration.md
@@ -410,7 +411,7 @@ https://github.com/open-webui/open-webui/releases/tag/v0.14.0,2026-12-16,docs/re
 https://github.com/open-webui/open-webui/tree/v0.14.0,2026-12-16,docs/research/inference.md
 https://github.com/openai/codex,2026-12-16,docs/research/workstations.md
 https://github.com/openai/codex/blob/5158940af5b2ca4289ee7b273f1b3daeb320aa8f/codex-rs/app-server/README.md,2026-12-16,docs/research/workstations.md
-https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md,2026-12-16,docs/10-model-provider-integrations.md | docs/research/standards.md
+https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md,2026-12-31,docs/10-model-provider-integrations.md | docs/adr/109-edit-live.md | docs/research/standards.md
 https://github.com/openai/codex/issues/46538,2026-12-16,docs/research/workstations.md
 https://github.com/openai/codex/tree/main/codex-rs,2026-12-16,docs/research/workstations.md
 https://github.com/openai/openai-agents-python/blob/f7ac2cad8e334d781edc43ec7e1b7362093242f1/README.md,2026-12-16,docs/research/orchestration.md
@@ -569,7 +570,7 @@ https://man7.org/linux/man-pages/man2/shutdown.2.html,2026-12-24,docs/48-project
 https://man7.org/linux/man-pages/man2/socketpair.2.html,2026-12-24,docs/48-project-controls.md
 https://man7.org/linux/man-pages/man7/unix.7.html,2026-12-24,docs/48-project-controls.md
 https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle,2026-12-16,docs/research/standards.md
-https://modelcontextprotocol.io/specification/2026-07-28,2026-12-23,docs/45-persistent-projects.md | docs/research/standards.md
+https://modelcontextprotocol.io/specification/2026-07-28,2026-12-31,docs/adr/111-other-agents-and-outside-control.md | docs/45-persistent-projects.md | docs/research/standards.md
 https://muse.ai/,2026-12-23,desktop/gpui/ARTWORK.md | docs/38-assistants.md
 https://muse.ai/images/landing/brand/hatch-avatar-134.webp,2026-12-23,desktop/gpui/ARTWORK.md
 https://nix.dev/tutorials/nixos/building-bootable-iso-image.html,2026-12-16,docs/23-formation-os.md
@@ -672,3 +673,14 @@ https://zed.dev/,2026-12-27,docs/adr/089-a-designed-window.md
 https://cursor.com/,2026-12-27,docs/adr/089-a-designed-window.md
 https://github.com/rsms/inter,2026-12-27,docs/40-native-notices.md
 https://github.com/JetBrains/JetBrainsMono,2026-12-27,docs/40-native-notices.md
+https://agentclientprotocol.com/protocol/v1/overview,2026-12-31,docs/adr/111-other-agents-and-outside-control.md
+https://agentclientprotocol.com/get-started/registry,2026-12-31,docs/adr/111-other-agents-and-outside-control.md
+https://raw.githubusercontent.com/pingdotgg/t3code/main/docs/user/remote-access.md,2026-12-31,docs/adr/108-a-page-for-the-phone.md
+https://www.rfc-editor.org/rfc/rfc8291,2026-12-31,docs/adr/108-a-page-for-the-phone.md
+https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go,2026-12-31,docs/adr/108-a-page-for-the-phone.md
+https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/,2026-12-31,docs/adr/108-a-page-for-the-phone.md
+https://docs.grok.com/docs/models,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://ai.google.dev/gemini-api/docs/openai,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.orcarouter.ai/operations/per-request-cost,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.abliteration.ai/capabilities/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://docs.experientiallabs.ai/docs/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md

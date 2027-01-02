@@ -54,13 +54,21 @@ def enter(home):
         raise SystemExit("Set up and sign in the managed Claude profile first. See scripts/claude_profile.sh.")
     place = home / "data/formation/claude"
     place.mkdir(parents=True, mode=0o700)
+    # An update may have removed the client this profile was connected to.
+    # FORMATION_LIVE_CLAUDE then names another copy of the unmodified client.
+    client = os.environ.get("FORMATION_LIVE_CLAUDE") or real / "claude"
+    if not Path(client).exists():
+        raise SystemExit("Claude Code moved. Connect it again, or name its program in FORMATION_LIVE_CLAUDE.")
+    (place / "claude").symlink_to(Path(client).resolve())
+    for part in ("config", "work"):
+        (place / part).mkdir(mode=0o700)
     for folder in (home, home / "data", home / "data/formation"):
         folder.chmod(0o700)
     keep = ("PATH", "LANG", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
     env = {key: os.environ[key] for key in keep if key in os.environ} | {"HOME": str(home), INSIDE: str(home)}
     env["FORMATION_LIVE_HOME"] = str(Path.home())
     script = (
-        'mount --bind "$1" "$2"; shift 2; '
+        'for part in config work; do mount --bind "$1/$part" "$2/$part"; done; shift 2; '
         'exec setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- "$@"'
     )
     command = ["unshare", "-Um", "--map-current-user", "--keep-caps", "bash", "--norc", "-ec", script, "bash"]
@@ -243,6 +251,7 @@ def live(home, options):
             goal=goal,
             policy={"attempts": options.attempts, "consults": options.consults, "allow": options.allow, "parts": options.parts}
             | choosing(options)
+            | ({"race": [advisor(name) for name in options.race], "parts": 0} if options.race else {})
             | ({"shift": {"most": options.shift, "minutes": options.minutes}, "preapproved": True} if options.shift else {}),
         )
     run = view["id"]
@@ -250,8 +259,8 @@ def live(home, options):
     ended, approved = "", []
     if options.spoken and view["state"] != "verified":
         ended = note or "The run waits for its owner."
-    if options.shift:
-        # Formation itself decides when a shift asks again and when it ends.
+    if options.shift or options.race:
+        # Formation itself decides when a shift or a race asks again and ends.
         everyone = {"advisor": proposer, "reviewer": reviewer}
         code, events = formation.send(
             {"action": "consult", "run": run, "step": view["step"], "rounds": options.consults, **everyone},
@@ -262,7 +271,7 @@ def live(home, options):
                 print(f"  {event['say']}", flush=True)
         view = formation.ask(action="run", run=run)
         if code or view["state"] == "waiting":
-            ended = events[-1].get("message") or "The shift waits for its owner."
+            ended = events[-1].get("message") or "The run waits for its owner."
     def onward(run, view):
         """Send one request after another until the run ends or has to stop."""
         nonlocal approved
@@ -310,7 +319,7 @@ def live(home, options):
                 break
         return view, ended
 
-    if not (options.shift or options.spoken):
+    if not (options.shift or options.race or options.spoken):
         view, ended = onward(run, view)
     earlier = []
     for note in options.then:
@@ -357,6 +366,11 @@ def live(home, options):
                 piece = formation.ask(action="evidence", run=made)["bundle"]
                 kept = ("goal", "state", "exchanges", "criteria", "table", "beside", "attempts", "opinions", "journal", "files")
                 parts.append({"part": portion["goal"], "why": portion.get("why", ""), "left_out": portion.get("left", ""), "joined": portion["done"] and made == portion["run"]} | {k: piece[k] for k in kept if k in piece})
+    racers = []
+    for racer in view.get("racers", []):
+        made = formation.ask(action="evidence", run=racer["run"])["bundle"]
+        kept = ("exchanges", "attempts", "opinions", "table", "beside", "journal", "patch")
+        racers.append(racer | {k: made[k] for k in kept if k in made})
     branch = ""
     if view["state"] == "verified":
         if options.spoken:
@@ -388,7 +402,7 @@ def live(home, options):
         "stage": view["stage"],
         "simulated": bundle["simulated"],
         "ended": ended or "The run finished.",
-        "models": {"proposer": options.proposer, "reviewer": options.reviewer},
+        "models": {"proposer": options.proposer, "reviewer": options.reviewer, **({"race": options.race} if options.race else {})},
         "routes": sorted({advisor(options.proposer)["client"], advisor(options.reviewer)["client"]}),
         **({"offers": offers} if offers else {}),
         "accounts": [
@@ -403,6 +417,7 @@ def live(home, options):
         **({"changed_results": earlier, "asked_for_then": options.then} if options.then else {}),
         **({"brought_up_to_date": followed} if followed else {}),
         "parts": parts,
+        **({"racers": racers} if racers else {}),
         "exchanges": bundle["exchanges"],
         "authors": bundle["authors"],
         "criteria": bundle["criteria"],
@@ -464,6 +479,7 @@ if __name__ == "__main__":
     parser.add_argument("--consults", type=int, required=True)
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--parts", type=int, default=0, help="let a model split the goal into at most this many parts")
+    parser.add_argument("--race", action="append", default=[], help="A model that races for the goal. Name 2 to 4.")
     parser.add_argument("--shift", type=int, default=0, help="let Formation find the work itself, up to this many improvements")
     parser.add_argument("--then", action="append", default=[], help="once it is verified, ask for this change to the result")
     parser.add_argument("--meanwhile", help="once it is verified, commit this patch to the clone and bring the result up to date")

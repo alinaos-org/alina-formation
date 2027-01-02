@@ -367,6 +367,7 @@ pub fn send(ctx: &Ctx) -> Res<u8> {
         let of = |a: &wb::Advisor| match a.client {
             wb::Client::Auto => format!("a subscription signed in on {name}"),
             wb::Client::Ollama => format!("{} on {name}", a.label()),
+            wb::Client::Agent => a.label(),
             _ => format!("{} as signed in on {name}", a.label()),
         };
         let review = match &t.reviews {

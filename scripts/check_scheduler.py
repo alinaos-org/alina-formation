@@ -83,7 +83,7 @@ def migrate(home):
     history = local.call(env, op="history", id=1)[-1]
     assert [t["answer"] for t in history["turns"]] == ["old answer 0", "old answer 1"]
     with sqlite3.connect(path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (32,)
+        assert db.execute("PRAGMA user_version").fetchone() == (34,)
         assert db.execute("SELECT count(dispatch) FROM live_routes").fetchone() == (0,)
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
     assert counts(root) == [0] * 3
@@ -289,11 +289,17 @@ def controls(home, server):
         path = root / "claude" / flag
         path.touch()
         only = cmd | {"codex": False, "gemini": None}
-        assert local.call(env, **only)[-1]["turns"][1]["state"] == "interrupted"
+        # The plan's own window ends by itself, and a warning keeps its answer.
+        # A sign of paid use waits for the owner.
+        ends = flag in ("reject", "warning")
+        state = "complete" if flag == "warning" else "interrupted"
+        assert local.call(env, **only)[-1]["turns"][1]["state"] == state, flag
         path.unlink()
         latest = policy(env)
         assert latest["blocked"] == [False, True, False]
-        assert "paused" in local.call(env, **only)[-1]["turns"][1]["problem"]
+        assert (latest["resumes"][1] is not None) == ends, flag
+        said = local.call(env, **only)[-1]["turns"][1]["problem"]
+        assert ("asked again after" if ends else "paused") in said, flag
         assert latest == policy(env)
         save(env, clear=[False, True, False])
     assert policy(env)["starts"] == [0, 1 + len(alerts), 0] and counts(root) == [

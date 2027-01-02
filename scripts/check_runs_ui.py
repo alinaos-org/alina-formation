@@ -14,6 +14,7 @@ from pathlib import Path
 from time import monotonic, sleep
 
 import check_cycle as fx
+import check_issues as github
 import check_native
 import dbus
 from bench import ROOT, display, host_env, process
@@ -115,7 +116,16 @@ def run():
         display(log) as seat,
         process([TOOLS / "libexec/at-spi2-registryd"], dict(seat, AT_SPI_BUS_ADDRESS=addr), log),
     ):
-        env = dict(host_env(seat, "gpui", home / "profile"), PATH=os.pathsep.join([path, seat["PATH"]]))
+        # A stand-in for GitHub's command line. It is asked once the project has a remote.
+        tools = home / "bin"
+        tools.mkdir()
+        gh = github.GH.replace("PYTHON", sys.executable, 1).replace("HOME", repr(str(home)), 1)
+        (tools / "gh").write_text(gh.replace("NAME", github.NAME))
+        (tools / "gh").chmod(0o700)
+        seven = github.issue(7, "Refuse a negative price", github.label(5))
+        hub = {"viewer": "matt", "tip": "", "runs": [], "statuses": [], "logs": {}, "issues": [seven]}
+        (home / "hub.json").write_text(json.dumps(hub))
+        env = dict(host_env(seat, "gpui", home / "profile"), PATH=os.pathsep.join([str(tools), path, seat["PATH"]]))
 
         def names():
             try:
@@ -269,12 +279,15 @@ def run():
                 p.press("Escape")
                 p.shortcut("b")
                 said("a subscription never falls back to one.")
-                # The provider buttons come before the two fields.
+                # The seven provider buttons come before the two fields, and
+                # OpenAI's is the second.
                 sleep(0.4)
-                p.call("wtype", "-M", "shift", "-k", "Tab", "-m", "shift")
+                for _ in range(6):
+                    p.call("wtype", "-M", "shift", "-k", "Tab", "-m", "shift")
                 p.press("Return")
                 said("OpenAI API is off.")
-                p.press("Tab")
+                for _ in range(6):
+                    p.press("Tab")
                 p.shortcut("a")
                 p.type_text(str(key))
                 shifted("b")
@@ -319,9 +332,11 @@ def run():
                     shifted("m")
                     sleep(0.4)
                 said("Reviews: wait for me   Ctrl Shift M")
-                # Two reviewers on: the subscription one, then the account's.
+                # Three reviewers on: the two included ones, then the account's.
                 shifted("m")
                 said("Reviews: Codex   Ctrl Shift M")
+                shifted("m")
+                said("Reviews: Grok Build grok-4.7   Ctrl Shift M")
                 shifted("m")
                 said("Reviews: OpenAI API gpt-6-luna   Ctrl Shift M")
                 p.shortcut("g")
@@ -399,9 +414,63 @@ def run():
                 assert not ended["working"] and ended["items"][0]["outcome"] == "waiting", ended
                 fx.ask(worker, action="discard", run=runs()[0]["id"], confirmed=True)
                 fx.ask(worker, action="dequeue", item=ended["items"][0]["id"])
+                p.press("F5")
+
+                # A time of its own: what is no time is refused, then whom it
+                # will ask is read before it is added. It can be taken back.
+                p.shortcut("k")
+                p.type_text(fx.GOAL)
+                shifted("e")
+                said("Without a time it waits in the queue for you.")
+                p.type_text("25:00")
+                said("Write a time such as 22:30")
+                for _ in range(5):
+                    p.press("BackSpace")
+                p.type_text("tomorrow 06:00")
+                said("it starts by itself tomorrow at 06:00 and sends this project's text to Claude Code claude-sonnet-5-6")
+                shot("set-time")
+                shifted("Return")
+                said("Added. It starts by itself at 06:00")
+                [waits] = fx.ask(worker, action="queue")["items"]
+                assert "06:00" in waits["due"]["say"], waits
+                wait(lambda: fx.ask(worker, action="queue")["working"], "a worker that waits for the time")
+                said(f"It starts by itself at {waits['due']['say']}.")
+                said(f"The next one starts at {waits['due']['say']}.")
+                unsaid("nothing is there to start it")
+                shot("queue-set-time")
+                fx.ask(worker, action="start_at", item=waits["id"])
+                wait(lambda: not fx.ask(worker, action="queue")["working"], "that worker to end", 90)
+                fx.ask(worker, action="dequeue", item=waits["id"])
+                assert len(asked()) == before + 2
+                p.press("F5")
                 p.press("Escape")
                 p.press("F5")
                 said("This project has no development runs yet.")
+
+                # An issue on GitHub fills the field and starts nothing.
+                p.shortcut("g")
+                said("Formation works with github.com only")
+                p.shortcut("g")
+                fx.git(source, "remote", "add", "origin", f"https://github.com/{github.NAME}.git")
+                p.shortcut("g")
+                said("1 open issue. Nothing was started.")
+                said("Use issue 7: Refuse a negative price. By eve, formation")
+                shot("issues")
+                p.shortcut("1")
+                said(f"From issue 7 of {github.NAME}. Somebody else may have written these words")
+                shot("issue")
+                p.shortcut("j")
+                said("Work on issues I label: off")
+                said("Repair failed checks: off")
+                said("Nothing is posted on GitHub, and you decide what is delivered.")
+                shot("github")
+                p.shortcut("j")
+                assert not runs() and len(asked()) == before + 2
+                p.shortcut("k")
+                p.shortcut("a")
+                p.press("BackSpace")
+                sleep(0.5)
+                unsaid("Somebody else may have written these words")
 
                 # Recorded replies: a wrong change is rolled back, then a good one is verified.
                 script.write_text(

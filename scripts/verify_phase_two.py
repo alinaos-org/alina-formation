@@ -25,7 +25,7 @@ GROUPS = {
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
     # Needs the user's systemd service manager to enforce limits on checks.
-    "runner": "runner cycle remote consult own api choose packages tidy queue week parts revise refresh shift cli cli_remote runs_ui parts_ui shift_ui start_ui choose_ui machines_ui controls_runs",
+    "runner": "runner cycle looks remote consult ask agents talk own api choose grok providers packages fetch tidy queue everyday resume week parts race revise pull issues refresh repositories shift rules cli cli_remote phone runs_ui looks_ui talk_ui parts_ui race_ui shift_ui start_ui rules_ui choose_ui machines_ui controls_runs",
     "replay": "evaluation",
 }
 # A part of another check that needs a different environment from the rest.
@@ -45,6 +45,12 @@ def run(name, group, text_only=False):
             "LANG": "C.UTF-8",
             "PATH": os.pathsep.join(p for p in os.get_exec_path() if os.path.isabs(p)),
         }
+        # An app that carries its own graphics drivers, such as the sandbox of
+        # a desktop client, adds a second Mesa to those of NixOS. Both load
+        # into one window and crash it. These windows draw in software anyway.
+        driver = Path("/run/opengl-driver/share/vulkan/icd.d/lvp_icd.x86_64.json")
+        if driver.exists():
+            env["VK_DRIVER_FILES"] = str(driver.resolve())
         command = [str(python), "-Bu", str(test), *part]
         if text_only and name == "accessibility":
             env["FORMATION_TEXT_CHECK_ONLY"] = "1"
@@ -89,7 +95,7 @@ def run(name, group, text_only=False):
         # The runner and cycle tests place each check in a systemd user scope,
         # which the nested namespace cannot reach. Their checks have no network.
         # The same holds for the part of the session check that resumes a run.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "remote", "consult", "own", "api", "choose", "packages", "tidy", "queue", "week", "parts", "revise", "refresh", "shift", "cli", "cli_remote", "runs_ui", "parts_ui", "shift_ui", "start_ui", "choose_ui", "machines_ui", "controls_runs"}:
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "looks", "looks_ui", "remote", "consult", "ask", "agents", "talk", "own", "api", "choose", "grok", "providers", "packages", "fetch", "tidy", "queue", "everyday", "resume", "week", "parts", "race", "revise", "pull", "issues", "refresh", "repositories", "shift", "rules", "cli", "cli_remote", "phone", "runs_ui", "talk_ui", "parts_ui", "race_ui", "shift_ui", "start_ui", "rules_ui", "choose_ui", "machines_ui", "controls_runs"}:
             command = [
                 "unshare",
                 "-Un",

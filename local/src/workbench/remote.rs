@@ -18,7 +18,7 @@ mod wire;
 use super::{
     consult,
     cycle::{self, Emit, Run},
-    now, parts, project_name, queue,
+    now, parts, project_name, queue, race,
     runner::{self, Finish},
     space,
 };
@@ -582,7 +582,8 @@ fn received(place: &Place, mut finish: Finish) -> Finish {
     let reason = link::sentence(&finish.detail.reason);
     let whole = match finish.outcome {
         Outcome::Running => false,
-        Outcome::Passed => finish.detail.exit == Some(0),
+        // A check of pages ends with its last picture, not with a program.
+        Outcome::Passed => finish.detail.exit == Some(0) || !finish.looks.is_empty(),
         _ => true,
     };
     if !whole {
@@ -1045,6 +1046,14 @@ fn follower(db: &Connection, run: &str) -> Result<Option<File>> {
 /// automatic choice counts as everyone its policy lets it ask.
 pub(super) fn fits(policy: &Policy, advisor: &Advisor) -> Result<()> {
     consult::check(advisor)?;
+    race::check(policy)?;
+    if policy
+        .reach(advisor)
+        .iter()
+        .any(|a| a.client == Client::Agent)
+    {
+        return Err("An agent you added answers only on this computer.".into());
+    }
     if policy
         .reach(advisor)
         .iter()
@@ -1159,6 +1168,7 @@ fn keep_view(
     view.policy = own.policy;
     view.whole = None;
     view.delivered = None;
+    view.pull = None;
     db.execute(
         "UPDATE away SET view=?,seen=?,note='' WHERE run=?",
         params![serde_json::to_string(&view)?, now(), run],
@@ -1168,7 +1178,7 @@ fn keep_view(
             v: VERSION,
             run: run.to_owned(),
             stage: step.stage,
-            say: step.summary.clone(),
+            say: cycle::aloud(&step.summary),
         });
     }
     *from = view.journal.last().map_or(*from, |s| s.seq.max(*from));

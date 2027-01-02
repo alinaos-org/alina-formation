@@ -5,7 +5,7 @@
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      version = "0.1.0";
+      version = "0.1.1";
       nativeLibraries = with pkgs; [ wayland libxkbcommon vulkan-loader libglvnd fontconfig freetype ];
       engine = pkgs.rustPlatform.buildRustPackage {
         pname = "formation-engine";
@@ -146,6 +146,20 @@
         '';
         meta.mainProgram = "formation";
       };
+      # The page for a phone or a browser. It serves only this computer, and
+      # desktopPackage copies it beside the worker and the command it uses.
+      phoneHost = pkgs.rustPlatform.buildRustPackage {
+        pname = "formation-phone";
+        inherit version;
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [ ./phone/Cargo.toml ./phone/Cargo.lock ./phone/src ./phone/page ./local/workbench.rs ];
+        };
+        cargoRoot = "phone";
+        buildAndTestSubdir = "phone";
+        cargoLock.lockFile = ./phone/Cargo.lock;
+        meta.mainProgram = "formation-phone";
+      };
       # The owner's grant for developing Formation's own worker inside the
       # workbench: the pinned toolchain's whole closure, the vendored crates
       # and the checks Formation may run on a private copy of this repository.
@@ -276,9 +290,11 @@
           ln -s ${localWorker}/bin/formation-local "$out/bin/formation-local"
           install -Dm755 ${./scripts/claude_profile.sh} "$out/bin/formation-claude"
           install -Dm755 ${./scripts/codex_profile.sh} "$out/bin/formation-codex"
-          patchShebangs "$out/bin/formation-claude" "$out/bin/formation-codex"
+          install -Dm755 ${./scripts/grok_profile.sh} "$out/bin/formation-grok"
+          patchShebangs "$out/bin/formation-claude" "$out/bin/formation-codex" "$out/bin/formation-grok"
           # A copy, because the command looks for the worker beside itself.
           install -Dm755 ${commandLine}/bin/formation "$out/bin/formation"
+          install -Dm755 ${phoneHost}/bin/formation-phone "$out/bin/formation-phone"
           cp -r --no-preserve=mode ${commandLine}/share/. "$out/share/"
           # Use the same ID as the Wayland app. Absolute commands keep the
           # desktop and worker together even when another build is on PATH.
@@ -352,7 +368,28 @@
                 print(path)
         PYTHON
       '';
+      # A small synthesizer that reads results aloud. Only its sound is used, so
+      # the players and extra voices it can bring are left out.
+      reader = pkgs.espeak-ng.override {
+        mbrolaSupport = false;
+        pcaudiolibSupport = false;
+        sonicSupport = false;
+      };
+      readerRoots = pkgs.runCommand "formation-reader-roots" {
+        __structuredAttrs = true;
+        exportReferencesGraph.reader = [ reader ];
+      } ''
+        ${pkgs.python3}/bin/python3 - "$NIX_ATTRS_JSON_FILE" > "$out" <<'PYTHON'
+        import json, sys
+        with open(sys.argv[1]) as file:
+            for path in sorted(entry["path"] for entry in json.load(file)["reader"]):
+                print(path)
+        PYTHON
+      '';
       voice = native.overrideAttrs (old: {
+        FORMATION_READER = "${reader}/bin/espeak-ng";
+        FORMATION_READER_PLAYER = "${pkgs.pipewire}/bin/pw-play";
+        FORMATION_READER_ROOTS = readerRoots;
         FORMATION_SPEECH_MODEL = speechModel;
         FORMATION_SPEECH_DECODER = "${pkgs.whisper-cpp}/bin/whisper-cli";
         FORMATION_SPEECH_RECORDER = "${pkgs.pipewire}/bin/pw-record";
@@ -361,6 +398,7 @@
         postInstall = old.postInstall + ''
           install -Dm644 ${modelLicense} "$out/share/doc/formation/speech/whisper-LICENSE"
           install -Dm644 ${decoderLicense} "$out/share/doc/formation/speech/whisper-cpp-LICENSE"
+          install -Dm644 ${reader.src}/COPYING "$out/share/doc/formation/speech/espeak-ng-COPYING"
         '';
       });
       # Hold a pointer on the private Sway seat while swaymsg drives the walkthrough.
@@ -425,7 +463,7 @@
           ln -s ${pkgs.dbus}/bin/dbus-daemon "$out/bin/dbus-daemon"
           ln -s ${pkgs.dbus}/share/dbus-1/session.conf "$out/session.conf"
           ln -s ${pkgs.wireplumber}/bin/wireplumber "$out/bin/wireplumber"
-          for prog in pipewire pw-link pw-dump pw-play pw-cli; do
+          for prog in pipewire pw-link pw-dump pw-play pw-record pw-cli; do
             ln -s "${pkgs.pipewire}/bin/$prog" "$out/bin/$prog"
           done
           test -s "$out/session.conf" && test -x "$out/bin/wireplumber"
@@ -433,6 +471,7 @@
         source-bundle = sourceBundle;
         local-worker = localWorker;
         command-line = commandLine;
+        phone = phoneHost;
         self-runner = selfRunner;
         desktop-runner = desktopRunner;
         # Linux only. No Apple SDK, credentials, network or remote execution.
@@ -497,7 +536,7 @@
         place = package: { home.packages = [ package ]; };
       };
       checks.${system} = {
-        inherit engine renderer native localWorker commandLine;
+        inherit engine renderer native localWorker commandLine phoneHost;
         # A clean NixOS machine with the module, a Wayland session and no network.
         installed = import ./packaging/nix/test.nix { inherit pkgs; formation = self; };
       };

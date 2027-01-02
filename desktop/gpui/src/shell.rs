@@ -19,7 +19,7 @@ struct Place {
     action: Action,
 }
 
-const PLACES: [Place; 6] = [
+const PLACES: [Place; 7] = [
     Place {
         id: "nav-home",
         name: "Home",
@@ -35,6 +35,14 @@ const PLACES: [Place; 6] = [
         icon: Icon::Runs,
         key: "2",
         action: Action::DevelopmentRuns,
+    },
+    Place {
+        id: "nav-live",
+        name: "Edit live",
+        spoken: "Edit live with an agent",
+        icon: Icon::Live,
+        key: "7",
+        action: Action::Go(Page::Talk),
     },
     Place {
         id: "nav-chats",

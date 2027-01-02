@@ -1,14 +1,17 @@
 //! A starting point for the owner's grant, read from the project's own build
 //! files. Nothing here is saved, run or trusted. The names of files in the
-//! current commit choose among a few fixed checks written below, so project
-//! text never becomes part of a command. The owner reviews the result and
-//! grants it with `save_runner`, or chooses a runner file instead.
+//! current commit choose among a few fixed checks written below. Project text
+//! becomes part of a command in one case: the project's own formation.json
+//! proposes its checks. A note then says so, and the owner reads each command
+//! first. The owner reviews the result and grants it with `save_runner`, or
+//! chooses a runner file instead.
 use super::{
+    fetch,
     gitbox::{Call, SOURCE},
-    outside, runner,
+    outside, repos, rules, runner,
 };
 use crate::{Result, bench::*};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -24,7 +27,7 @@ const COMMON: &[&str] = &[
 ];
 
 /// Said of a project whose first tests a run will write.
-const UNTESTED: &str = "The {} project has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.";
+const UNTESTED: &str = "{} has no tests that Formation found. A run writes the first ones for its goal, and this check runs them.";
 
 /// Folders with their own build files that one grant covers.
 const SITES: usize = 6;
@@ -290,7 +293,16 @@ pub(super) struct Site {
     version: Option<String>,
 }
 
-fn under(folder: &str, name: &str) -> String {
+/// A folder of a repository that sits in the folder `top`.
+fn at(top: &str, folder: &str) -> String {
+    if folder.is_empty() {
+        top.to_owned()
+    } else {
+        under(top, folder)
+    }
+}
+
+pub(super) fn under(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_owned()
     } else {
@@ -364,6 +376,12 @@ fn python_test(path: &str) -> bool {
             .is_some_and(|n| n.starts_with("test") && n.ends_with(".py"))
 }
 
+/// A file that shows or feeds something else, and says nothing of the project.
+fn sample(path: &str) -> bool {
+    path.split('/')
+        .any(|part| matches!(part, "example" | "examples" | "fixtures" | "testdata"))
+}
+
 /// CTest finds tests only when the top file turns it on. CMake reads the names
 /// of its commands without regard to case.
 fn declares_tests(text: &str) -> bool {
@@ -418,12 +436,13 @@ fn node_test(path: &str) -> bool {
         .any(|end| path.ends_with(end))
 }
 
-/// The top folder, then folders up to two deep that have build files.
-fn folders(files: &[&str]) -> Vec<String> {
+/// The top folder of a repository, then folders up to two deep in it that have
+/// build files.
+fn folders(top: &str, files: &[&str]) -> Vec<String> {
     let mut found: Vec<String> = files
         .iter()
         .filter_map(|f| {
-            let (folder, name) = f.rsplit_once('/')?;
+            let (folder, name) = within(top, f)?.rsplit_once('/')?;
             (matches!(
                 name,
                 "Cargo.lock" | "go.mod" | "package.json" | "pyproject.toml"
@@ -440,20 +459,49 @@ fn folders(files: &[&str]) -> Vec<String> {
     found.sort_unstable_by(|a, b| (a.split('/').count(), a).cmp(&(b.split('/').count(), b)));
     found.dedup();
     found.insert(0, String::new());
-    found
+    found.iter().map(|f| at(top, f)).collect()
 }
 
-/// What the commit holds decides the sites. `read` returns one small file.
+#[cfg(test)]
 pub(super) fn sites(
     files: &[&str],
     read: &dyn Fn(&str) -> Option<String>,
 ) -> (Vec<Site>, Vec<String>) {
+    sites_with(&[String::new()], files, read, &|_| true)
+}
+
+/// What the commits hold decides the sites. `tops` are the folders of the
+/// repositories a goal may change, and the files are theirs. `read` returns one small file.
+/// `installed` says whether a folder's Node.js packages are on this computer.
+fn sites_with(
+    tops: &[String],
+    files: &[&str],
+    read: &dyn Fn(&str) -> Option<String>,
+    installed: &dyn Fn(&str) -> bool,
+) -> (Vec<Site>, Vec<String>) {
     let (mut found, mut notes): (Vec<Site>, Vec<String>) = (vec![], vec![]);
-    for folder in folders(files) {
+    let mut untested: Vec<(String, &str)> = vec![];
+    let mut all: Vec<(String, String)> = vec![];
+    for top in tops {
+        all.extend(folders(top, files).into_iter().map(|f| (top.clone(), f)));
+    }
+    // A repository can sit in a folder of another. It is looked at once.
+    let mut seen: Vec<String> = vec![];
+    all.retain(|(top, folder)| {
+        let own = tops
+            .iter()
+            .filter(|t| *t == folder || within(t, folder).is_some())
+            .max_by_key(|t| t.len());
+        let keep = own == Some(top) && !seen.contains(folder);
+        seen.push(folder.clone());
+        keep
+    });
+    for (top, folder) in all {
+        let first = folder == top;
         let at = |name: &str| under(&folder, name);
         let has = |name: &str| files.contains(&at(name).as_str());
         let lock = lock_folder(files, read, &folder);
-        let mut add = |kind, need| {
+        let add = |found: &mut Vec<Site>, kind, need| {
             found.push(Site {
                 folder: folder.clone(),
                 kind,
@@ -464,8 +512,9 @@ pub(super) fn sites(
         };
         if has("Cargo.toml") {
             match read(&under(lock, "Cargo.lock")) {
-                None => add(&RUST_OPEN, Need::Unlocked),
+                None => add(&mut found, &RUST_OPEN, Need::Unlocked),
                 Some(lock) => add(
+                    &mut found,
                     &RUST,
                     if outside::outside_crates(&lock) {
                         Need::Crates
@@ -481,6 +530,7 @@ pub(super) fn sites(
                 && read(&at("go.mod"))
                     .is_none_or(|m| m.lines().any(|l| l.trim_start().starts_with("require")));
             add(
+                &mut found,
                 if vendored { &GO_VENDORED } else { &GO },
                 if outside {
                     Need::Modules
@@ -490,24 +540,26 @@ pub(super) fn sites(
             );
         }
         // One build folder is kept, so only the project at the top gets it.
-        if folder.is_empty()
-            && let Some(text) = read("CMakeLists.txt")
+        if first
+            && !found.iter().any(|s| s.kind.name == "CMake")
+            && let Some(text) = read(&at("CMakeLists.txt"))
         {
             if declares_tests(&text) {
-                add(&CMAKE, Need::Nothing);
+                add(&mut found, &CMAKE, Need::Nothing);
             } else {
-                notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Choose a runner file.".into());
+                notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Give the command that tests it, or choose a runner file.".into());
             }
         }
         let own: Vec<&str> = files.iter().filter_map(|f| within(&folder, f)).collect();
+        let compiled = has("Cargo.toml") || has("go.mod");
         let mut version = None;
         // A folder without its own Python settings belongs to the one above.
-        let python = folder.is_empty() || has("pyproject.toml");
+        let python = first || has("pyproject.toml");
         if python {
             let pytest = has("pytest.ini")
                 || own
                     .iter()
-                    .any(|f| matches!(*f, "conftest.py" | "tests/conftest.py"))
+                    .any(|f| f.rsplit('/').next() == Some("conftest.py") && !sample(f))
                 || [
                     "pyproject.toml",
                     "requirements.txt",
@@ -525,15 +577,38 @@ pub(super) fn sites(
                                 && (n.starts_with("test_") || n.ends_with("_test.py"))
                         })
             });
-            if tests && pytest {
-                add(&PYTEST, Need::Python);
+            // The Python files of a C project drive its built program, and
+            // those of any other project are its helpers.
+            let package = [
+                "pyproject.toml",
+                "setup.py",
+                "setup.cfg",
+                "requirements.txt",
+            ]
+            .iter()
+            .any(|f| has(f));
+            let native = ["CMakeLists.txt", "configure.ac", "meson.build"]
+                .iter()
+                .any(|f| has(f));
+            if native && !package {
+                if tests {
+                    notes.push("The Python tests of this C or C++ project probably need its built program, so Formation has no check for them. Give the command that builds and tests it.".into());
+                }
+            } else if tests && pytest {
+                add(&mut found, &PYTEST, Need::Python);
             } else if tests {
-                add(&PYTHON, Need::Nothing);
-            } else if !pytest && own.iter().any(|f| f.ends_with(".py")) {
-                notes.push(UNTESTED.replace("{}", "Python"));
-                add(&PYTHON_FIRST, Need::Imports);
+                add(&mut found, &PYTHON, Need::Nothing);
+            } else if first
+                && !pytest
+                && (package || !compiled)
+                && own.iter().any(|f| f.ends_with(".py"))
+            {
+                // The check at the top finds the tests of every folder.
+                untested.push((folder.clone(), "Python"));
+                add(&mut found, &PYTHON_FIRST, Need::Imports);
             }
             if tests
+                && (package || !native)
                 && let Some(file) = read(&at("pyproject.toml"))
                     .as_deref()
                     .and_then(version_file)
@@ -553,17 +628,17 @@ pub(super) fn sites(
                 .as_str()
                 .is_some_and(|s| !s.contains("no test specified"));
             if script {
-                add(&NPM, need);
+                add(&mut found, &NPM, need);
             } else if own.iter().any(|f| node_test(f)) {
-                add(&NODE, need);
+                add(&mut found, &NODE, need);
             } else if !has("tsconfig.json")
                 && own
                     .iter()
                     .any(|f| [".js", ".mjs", ".cjs"].iter().any(|end| f.ends_with(end)))
             {
                 // Node.js passes when it finds no test file.
-                notes.push(UNTESTED.replace("{}", "Node.js"));
-                add(&NODE, need);
+                untested.push((folder.clone(), "Node.js"));
+                add(&mut found, &NODE, need);
             }
         }
         if version.is_some()
@@ -574,7 +649,35 @@ pub(super) fn sites(
             site.version = version;
         }
     }
-    // One grant has one Python path and one node_modules folder.
+    // A check without tests is a way to start. A project that has other checks
+    // can start with those.
+    let empty = |s: &Site| {
+        untested
+            .iter()
+            .any(|(f, n)| *f == s.folder && *n == s.kind.name)
+    };
+    if !found.iter().all(empty) {
+        found.retain(|s| !empty(s));
+        untested.clear();
+    }
+    for (folder, name) in untested {
+        let what = if folder.is_empty() {
+            format!("The {name} project")
+        } else {
+            format!("The {name} project in {folder}")
+        };
+        notes.push(UNTESTED.replace("{}", &what));
+    }
+    // One grant has one Python path and one node_modules folder. A folder
+    // whose packages are here comes before one whose packages are not.
+    let outside = |s: &Site| s.kind.name == "Node.js" && s.need != Need::Nothing;
+    if let Some(ready) = found
+        .iter()
+        .position(|s| outside(s) && installed(&s.folder))
+        && let Some(first) = found.iter().position(outside)
+    {
+        found[first..=ready].rotate_right(1);
+    }
     for name in ["Python", "Node.js"] {
         let mut first = true;
         found.retain(|s| {
@@ -614,7 +717,7 @@ fn named(folder: &str, check: &str) -> String {
 }
 
 /// Fixed ceilings. The owner can change them in a runner file.
-fn limits(seconds: u32) -> Limits {
+pub(super) fn limits(seconds: u32) -> Limits {
     Limits {
         seconds,
         memory_mib: 4096,
@@ -678,9 +781,132 @@ impl Draft {
                 folder: site.folder.clone(),
                 cache: *cache,
                 limits: limits(*seconds),
+                look: None,
             });
         }
     }
+}
+
+/// The repositories a goal may change and the files of their current commits,
+/// each named by its place in a private copy.
+pub(super) struct Ground {
+    /// The folder of each in the copy, and where it is on this computer.
+    pub(super) parts: Vec<(String, PathBuf)>,
+    files: Vec<String>,
+}
+
+impl Ground {
+    pub(super) fn open(db: &Connection, project: i64) -> Result<Self> {
+        let parts: Vec<(String, PathBuf)> = repos::linked(db, project)?
+            .into_iter()
+            .filter(|l| !l.read_only)
+            .map(|l| (l.at, l.root))
+            .collect();
+        let mut files = vec![];
+        for (top, root) in &parts {
+            let listing = Call::new(&["ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD"])
+                .source(root)
+                .env(SOURCE)
+                .seconds(60)
+                .limit(LISTING)
+                .run()
+                .map_err(|_| "The linked repository could not be read.")?;
+            files.extend(
+                String::from_utf8_lossy(&listing)
+                    .split('\0')
+                    .filter(|f| !f.is_empty())
+                    .map(|f| under(top, f)),
+            );
+        }
+        Ok(Self { parts, files })
+    }
+
+    pub(super) fn files(&self) -> Vec<&str> {
+        self.files.iter().map(String::as_str).collect()
+    }
+
+    /// The repository that holds a folder, as its own folder and its root.
+    fn part(&self, folder: &str) -> Option<&(String, PathBuf)> {
+        self.parts
+            .iter()
+            .filter(|(top, _)| top == folder || within(top, folder).is_some())
+            .max_by_key(|(top, _)| top.len())
+    }
+
+    /// Where a folder of the copy is on this computer.
+    fn place(&self, folder: &str) -> Option<(&str, &Path, PathBuf)> {
+        let (top, root) = self.part(folder)?;
+        let rest = if top == folder {
+            ""
+        } else {
+            within(top, folder)?
+        };
+        Some((
+            top,
+            root,
+            if rest.is_empty() {
+                root.clone()
+            } else {
+                root.join(rest)
+            },
+        ))
+    }
+
+    /// A Python environment, with the folders it names by their place in the
+    /// copy.
+    fn python(&self, folder: &str, kept: Option<PathBuf>, pytest: bool) -> Option<outside::Site> {
+        let (top, root, here) = self.place(folder)?;
+        let mut site = match kept {
+            None => outside::site(root, &here, pytest),
+            Some(at) => outside::environment(root, &at.join("venv"), pytest),
+        }?;
+        for own in &mut site.own {
+            *own = under(top, own);
+        }
+        Some(site)
+    }
+}
+
+/// One small file of those commits.
+pub(super) fn blob(ground: &Ground, files: &[&str], path: &str) -> Option<String> {
+    files.contains(&path).then_some(())?;
+    let (top, root) = ground.part(path)?;
+    let object = format!("HEAD:{}", within(top, path)?);
+    Call::new(&["cat-file", "blob", &object])
+        .source(root)
+        .env(SOURCE)
+        .limit(MANIFEST)
+        .run()
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())
+}
+
+/// Download what the owner agreed to, and propose checks with it.
+pub(super) fn fetched(
+    db: &Connection,
+    project: i64,
+    wanted: &[Fetch],
+    command: &str,
+    say: &mut dyn FnMut(&str, u64, u64),
+) -> Result<View> {
+    if wanted.is_empty() || wanted.len() > SITES {
+        return Err("Name the packages to download.".into());
+    }
+    let ground = Ground::open(db, project)?;
+    let files = ground.files();
+    let read = |path: &str| blob(&ground, &files, path);
+    for one in wanted {
+        fetch::fetch(
+            db,
+            project,
+            &files,
+            &read,
+            &runner::search(),
+            one,
+            &mut |seconds, bytes| say(&one.kind, seconds, bytes),
+        )?;
+    }
+    suggest(db, project, true, command)
 }
 
 pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &str) -> Result<View> {
@@ -688,40 +914,46 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
     if command.len() > 1024 || command.chars().any(char::is_control) {
         return Err("Give the command on one line of at most 1024 characters.".into());
     }
-    let root: Option<String> = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .optional()?;
-    let root = PathBuf::from(root.ok_or("Link a repository to this project first.")?);
-    let listing = Call::new(&["ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD"])
-        .source(&root)
-        .env(SOURCE)
-        .seconds(60)
-        .limit(LISTING)
-        .run()
-        .map_err(|_| "The linked repository could not be read.")?;
-    let listing = String::from_utf8_lossy(&listing);
-    let files: Vec<&str> = listing.split('\0').filter(|f| !f.is_empty()).collect();
-    let read = |path: &str| -> Option<String> {
-        files.contains(&path).then_some(())?;
-        let object = format!("HEAD:{path}");
-        Call::new(&["cat-file", "blob", &object])
-            .source(&root)
-            .env(SOURCE)
-            .limit(MANIFEST)
-            .run()
-            .ok()
-            .and_then(|b| String::from_utf8(b).ok())
+    let ground = Ground::open(db, project)?;
+    let files = ground.files();
+    let read = |path: &str| blob(&ground, &files, path);
+    let kept = |kind: &str, folders: &[&str]| fetch::kept(project, kind, folders, &read);
+    let installed = |folder: &str| {
+        (ground.place(folder)).is_some_and(|(_, _, at)| at.join("node_modules").is_dir())
+            || kept("Node.js", &[folder]).is_some()
     };
-    let (found, mut notes) = sites(&files, &read);
-    if !command.is_empty() {
+    let mut fetch: Vec<Fetch> = vec![];
+    let tops: Vec<String> = ground.parts.iter().map(|(top, _)| top.clone()).collect();
+    let (found, mut notes) = sites_with(&tops, &files, &read, &installed);
+    let own = if command.is_empty() {
+        let mut said = vec![];
+        let own = rules::checks(db, project, &mut said)?;
+        if !own.is_empty() {
+            // They speak of checks that the project's own replace.
+            notes.clear();
+            said.push(format!(
+                "These checks come from {PROJECT_FILE} in the project. Read each command before you allow it."
+            ));
+        }
+        notes.splice(0..0, said);
+        own
+    } else {
         // They speak of checks that the command replaces.
         notes.clear();
-    }
+        vec![ProposedCheck {
+            name: "own-tests".into(),
+            command: command.into(),
+            folder: String::new(),
+            seconds: None,
+            memory_mib: None,
+        }]
+    };
     let nothing = found.is_empty();
     let nix = runner::nix_store().is_ok();
-    let shell = nix && files.contains(&"flake.nix");
+    // One grant has one set of tools, so the first repository with a shell
+    // gives it.
+    let flake = (tops.iter()).find(|t| files.contains(&under(t, "flake.nix").as_str()));
+    let shell = nix && flake.is_some();
     let place = if nix {
         "its Nix store, where every account on it can read them"
     } else {
@@ -730,13 +962,13 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
     let mut search = runner::search();
     let mut draft = Draft::default();
     let mut stage = if prepare && !nothing {
-        Some(outside::Stage::open(project, &root)?)
+        Some(outside::Stage::open(db, project)?)
     } else {
         None
     };
     let mut extra: Vec<String> = vec![];
     if let Some(stage) = stage.as_ref().filter(|_| shell) {
-        match stage.shell() {
+        match stage.shell(flake.map_or("", String::as_str)) {
             Ok(own) => {
                 draft.path = own
                     .search
@@ -762,7 +994,11 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         let mut own = None;
         let mut need = site.need;
         if matches!(need, Need::Python | Need::Imports) {
-            own = outside::site(&root, &root.join(&site.folder), need == Need::Python);
+            let pytest = need == Need::Python;
+            own = ground.python(&site.folder, None, pytest).or_else(|| {
+                let at = kept("Python", &[&site.folder])?;
+                ground.python(&site.folder, Some(at), pytest)
+            });
             if let Some(home) = own.as_ref().and_then(|s| s.home.clone()) {
                 search.insert(0, home);
             }
@@ -777,6 +1013,11 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                     need = Need::Nothing;
                 } else {
                     more |= shell && !prepare;
+                    if let Ok(plan) = fetch::plan("Python", &[&site.folder], &read) {
+                        notes.push(offered(&plan));
+                        fetch.push(plan);
+                        continue;
+                    }
                     notes.push(if nix {
                         "The Python tests use pytest, and Formation found no environment that has it. Create one in the project's .venv folder with Python from Nix, or add pytest to its Nix development shell."
                     } else {
@@ -840,10 +1081,23 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
             notes.push(format!("The project's Python environment was made for {}, and Formation found no matching Python that a check can use.", own.version));
             continue;
         }
-        let installed = root.join(&site.folder).join("node_modules");
-        if need == Need::Node && !installed.is_dir() {
-            notes.push("The Node.js project's packages are not installed. Run its install command once, then read the build files again.".into());
+        let Some((_, _, here)) = ground.place(&site.folder) else {
             continue;
+        };
+        let mut installed = here.join("node_modules");
+        if need == Need::Node && !installed.is_dir() {
+            if let Some(at) = kept("Node.js", &[&site.folder]) {
+                installed = at.join("node_modules");
+            } else {
+                match fetch::plan("Node.js", &[&site.folder], &read) {
+                    Ok(plan) => {
+                        notes.push(offered(&plan));
+                        fetch.push(plan);
+                    }
+                    Err(why) => notes.push(format!("The Node.js project's packages are not installed. Run its install command once, then read the build files again. {why}")),
+                }
+                continue;
+            }
         }
         tools.insert(site.kind.name, (needs.clone(), at.clone()));
         if need != Need::Nothing {
@@ -861,7 +1115,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                 continue;
             };
             let gained = match need {
-                Need::Unlocked => match stage.lock(&needs, &at) {
+                Need::Unlocked => match stage.lock(&site.folder, &needs, &at) {
                     Ok(Some(outside)) => {
                         notes.push("The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer.".into());
                         if outside {
@@ -915,13 +1169,24 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                 let mut folders: Vec<&str> = all.iter().map(|s| s.lock.as_str()).collect();
                 folders.sort_unstable();
                 folders.dedup();
-                stage.crates(&folders, needs, at).map(|(gained, missing)| {
+                let here = kept("Rust", &folders);
+                stage.crates(&folders, needs, at, here.as_deref()).map(|(gained, missing)| {
+                    // One folder of crates serves every lock file, so all are
+                    // downloaded together.
+                    let plan = (!missing.is_empty() && here.is_none())
+                        .then(|| fetch::plan("Rust", &folders, &read).ok())
+                        .flatten();
                     for folder in missing {
                         held.retain(|s| s.kind.name != name || s.lock != folder);
                         notes.push(format!(
-                            "The Rust project{} uses crates that are not on this computer, or its Cargo.lock is out of date. Run cargo fetch there once, then read the build files again.",
-                            if folder.is_empty() { String::new() } else { format!(" in {folder}") }
-                        ));
+                            "The Rust project{} uses crates that are not on this computer, or its Cargo.lock is out of date. {}",
+                            if folder.is_empty() { String::new() } else { format!(" in {folder}") },
+                            if plan.is_some() { "" } else { "Run cargo fetch there once, then read the build files again." }
+                        ).trim_end().to_owned());
+                    }
+                    if let Some(plan) = plan {
+                        notes.push(offered(&plan));
+                        fetch.push(plan);
                     }
                     gained
                 })
@@ -936,7 +1201,19 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                         })
                     })
                     .collect();
-                stage.modules(&sums).map(Some)
+                let folders: Vec<&str> = all.iter().map(|s| s.folder.as_str()).collect();
+                let here = kept("Go", &folders);
+                match stage.modules(&sums, here.as_deref()) {
+                    Err(e) => match fetch::plan("Go", &folders, &read) {
+                        Ok(plan) if here.is_none() => {
+                            notes.push(offered(&plan));
+                            fetch.push(plan);
+                            Ok(None)
+                        }
+                        _ => Err(e),
+                    },
+                    gained => gained.map(Some),
+                }
             };
             match gained {
                 Ok(None) => {}
@@ -954,8 +1231,8 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         let saved = runner::saved(db, project)?.map_or_else(Vec::new, |s| s.runner.roots);
         stage.settle(&saved);
     }
-    if !command.is_empty() {
-        own_command(&mut draft, &search, &extra, command, &mut notes)?;
+    if !own.is_empty() {
+        own_commands(&mut draft, &search, &extra, &own, &mut notes)?;
     } else if nothing && notes.is_empty() {
         notes.push("Formation found no project it has checks for. It knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests it, or choose a runner file.".into());
     }
@@ -988,20 +1265,39 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         notes,
         prepare: more,
         runner,
+        fetch,
     })
 }
 
-/// The owner's command in place of the checks that were found. The packages
-/// and settings those would have used stay.
-fn own_command(
-    draft: &mut Draft,
-    search: &[PathBuf],
-    extra: &[String],
-    command: &str,
-    notes: &mut Vec<String>,
-) -> Result<()> {
-    draft.checks.clear();
-    let mut programs: Vec<String> = ["sh", "env"].map(String::from).to_vec();
+/// What the owner is asked before a download.
+fn offered(plan: &Fetch) -> String {
+    let folders: Vec<&str> = plan
+        .folders
+        .iter()
+        .map(String::as_str)
+        .filter(|f| !f.is_empty())
+        .collect();
+    format!(
+        "The {} checks{} need packages this computer does not have. Formation can download {} into its own folder, each checked against the lock file. Nothing in them runs during the download{}.",
+        plan.kind,
+        if folders.is_empty() {
+            String::new()
+        } else {
+            format!(" in {}", folders.join(", "))
+        },
+        plan.label(),
+        match plan.scripts {
+            0 => String::new(),
+            1 => ", and 1 of them has an install script that will not run".into(),
+            n => format!(", and {n} of them have install scripts that will not run"),
+        }
+    )
+}
+
+/// The programs a command of its owner may need: the first word, and each
+/// usual tool or other word that names a program on this computer.
+pub(super) fn words(search: &[PathBuf], command: &str) -> Vec<String> {
+    let mut programs: Vec<String> = vec![];
     let plain = |w: &str| {
         w.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-.+".contains(&b))
@@ -1017,11 +1313,31 @@ fn own_command(
         .copied()
         .chain(command.split_whitespace().filter(|w| plain(w)))
     {
-        if programs.len() < 60
+        if programs.len() < 58
+            && !matches!(name, "sh" | "env")
             && !programs.iter().any(|p| p == name)
             && runner::locate(search, name).is_some()
         {
             programs.push(name.into());
+        }
+    }
+    programs
+}
+
+/// The owner's command, or those the project proposes, in place of the checks
+/// that were found. The packages and settings those would have used stay.
+fn own_commands(
+    draft: &mut Draft,
+    search: &[PathBuf],
+    extra: &[String],
+    own: &[ProposedCheck],
+    notes: &mut Vec<String>,
+) -> Result<()> {
+    draft.checks.clear();
+    let mut programs: Vec<String> = ["sh", "env"].map(String::from).to_vec();
+    for name in own.iter().flat_map(|c| words(search, &c.command)) {
+        if programs.len() < 60 && !programs.contains(&name) {
+            programs.push(name);
         }
     }
     let View::Toolchain {
@@ -1034,20 +1350,32 @@ fn own_command(
     };
     if !missing.is_empty() {
         notes.push(format!(
-            "Formation did not find {} on this computer. Install it from your distribution, and give the command again.",
-            missing.join(", ")
+            "Formation did not find {} on this computer. Install it from your distribution, and {}.",
+            missing.join(", "),
+            if own.iter().any(|c| c.name == "own-tests") {
+                "give the command again"
+            } else {
+                "read the project again, or give your own command"
+            }
         ));
         return Ok(());
     }
     draft.roots.extend(roots);
     draft.path.extend(path);
-    draft.checks.push(Check {
-        name: "own-tests".into(),
-        argv: vec!["sh".into(), "-c".into(), command.into()],
-        folder: String::new(),
-        cache: Cache::Kept,
-        limits: limits(1800),
-    });
+    for check in own {
+        let usual = limits(check.seconds.unwrap_or(1800));
+        draft.checks.push(Check {
+            name: check.name.clone(),
+            argv: vec!["sh".into(), "-c".into(), check.command.clone()],
+            folder: check.folder.clone(),
+            cache: Cache::Kept,
+            limits: Limits {
+                memory_mib: check.memory_mib.unwrap_or(usual.memory_mib),
+                ..usual
+            },
+            look: None,
+        });
+    }
     Ok(())
 }
 
@@ -1121,6 +1449,39 @@ mod tests {
             found(&["src/test_a.py", "conftest.py"], ""),
             (top("Python", Need::Python), 0)
         );
+        assert_eq!(
+            found(&["tests/http/test_a.py", "tests/http/conftest.py"], ""),
+            (top("Python", Need::Python), 0)
+        );
+        assert_eq!(
+            found(&["tests/test_a.py", "examples/conftest.py"], ""),
+            (top("Python", Need::Nothing), 0)
+        );
+        // Tests that drive a built C program, and a helper beside Rust.
+        let curl = [
+            "CMakeLists.txt",
+            "tests/http/test_a.py",
+            "tests/http/conftest.py",
+        ];
+        assert_eq!(found(&curl, ""), (vec![], 2));
+        assert_eq!(found(&["CMakeLists.txt", "a.py"], ""), (vec![], 1));
+        assert_eq!(
+            found(&["Cargo.toml", "Cargo.lock", "tool.py"], lock),
+            (top("Rust", Need::Nothing), 0)
+        );
+        // Packages without tests beside one that has them add nothing.
+        let three = [
+            "tests/test_a.py",
+            "b/pyproject.toml",
+            "b/b.py",
+            "c/package.json",
+            "c/c.js",
+        ];
+        assert_eq!(found(&three, "{}"), (top("Python", Need::Nothing), 0));
+        assert_eq!(
+            found(&["b/pyproject.toml", "b/b.py"], ""),
+            (top("Python", Need::Imports), 1)
+        );
         // The first tests are still to be written.
         assert_eq!(
             found(&["src/test_a.py"], ""),
@@ -1140,6 +1501,33 @@ mod tests {
             found(&["package.json", "web/package.json"], vite),
             (top("Node.js", Need::Node), 1)
         );
+    }
+
+    #[test]
+    fn a_node_folder_whose_packages_are_here_is_chosen_first() {
+        let files = [
+            "a/package.json",
+            "a/package-lock.json",
+            "a/x.test.js",
+            "b/package.json",
+            "b/package-lock.json",
+            "b/x.test.js",
+        ];
+        let read = |path: &str| {
+            (path.ends_with("package.json") && files.contains(&path)).then(|| {
+                r#"{"scripts":{"test":"vitest run"},"devDependencies":{"vitest":"5"}}"#.to_owned()
+            })
+        };
+        let chosen = |here: &str| {
+            let (found, notes) =
+                sites_with(&[String::new()], &files, &read, &|folder| folder == here);
+            let other = if here == "b" { "so a was" } else { "so b was" };
+            assert!(notes.iter().any(|n| n.contains(other)), "{notes:?}");
+            found.into_iter().map(|s| s.folder).collect::<Vec<_>>()
+        };
+        assert_eq!(chosen("b"), ["b"]);
+        assert_eq!(chosen("a"), ["a"]);
+        assert_eq!(chosen("neither"), ["a"]);
     }
 
     #[test]
@@ -1218,6 +1606,7 @@ mod tests {
                     .checks
                     .iter()
                     .map(|(name, argv, cache, seconds)| Check {
+                        look: None,
                         name: (*name).into(),
                         argv: argv.iter().map(|a| (*a).into()).collect(),
                         folder: String::new(),

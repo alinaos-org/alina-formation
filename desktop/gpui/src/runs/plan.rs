@@ -1,6 +1,9 @@
 //! How the next run works: one change, a goal split into parts, or a shift in
 //! which Formation finds the work itself. Also the checks its owner requires.
-use super::{view::hint, *};
+use super::{
+    view::{WARN, hint},
+    *,
+};
 
 const MOST: [u32; 5] = [3, 6, 12, 18, 24];
 const MINUTES: [u32; 5] = [60, 120, 240, 480, 0];
@@ -15,6 +18,9 @@ pub(super) struct Plan {
     pub split: bool,
     /// Formation finds the work.
     pub find: bool,
+    /// Give the goal to several models at once, and to which.
+    pub race: bool,
+    racers: Vec<wb::Advisor>,
     most: u32,
     minutes: u32,
     /// It starts what it finds without asking first.
@@ -30,6 +36,8 @@ impl Default for Plan {
         Self {
             split: false,
             find: false,
+            race: false,
+            racers: vec![],
             most: 6,
             minutes: 120,
             alone: false,
@@ -85,6 +93,12 @@ impl Plan {
                 consults: 48,
                 ..policy
             }
+        } else if self.race {
+            wb::Policy {
+                consults: policy.race_wants(self.racers.len()),
+                race: self.racers.clone(),
+                ..policy
+            }
         } else {
             policy
         }
@@ -123,8 +137,73 @@ impl Plan {
 
     /// Why this cannot start, if it cannot.
     pub(super) fn refuses(&self, reviewed: bool) -> Option<&'static str> {
+        if self.race && !(2..=wb::MAX_RACE).contains(&self.racers.len()) {
+            return Some("Choose 2 to 4 models for the race first.");
+        }
         (self.find && self.alone && !reviewed).then_some(
             "Choose who reviews first. Work that starts by itself needs a second opinion.",
+        )
+    }
+
+    /// Turn a race on or off, or take a model into it or out of it.
+    pub(super) fn enter(&mut self, tap: Tap, team: setup::Team) -> String {
+        let offered = team.racers();
+        match tap {
+            Tap::Race => {
+                self.race = !self.race;
+                (self.find, self.split) = (false, false);
+                self.only(team);
+                if self.race && self.racers.len() < 2 {
+                    // Who answers and who reviews are a fair first pair.
+                    let named = [Some(team.answers()), team.reviews()];
+                    let named = named.into_iter().flatten();
+                    for a in named.chain(offered.iter().map(|(_, a)| a.clone())) {
+                        if self.racers.len() < 2
+                            && a.client != wb::Client::Auto
+                            && !self.racers.contains(&a)
+                        {
+                            self.racers.push(a);
+                        }
+                    }
+                }
+            }
+            Tap::Racer(i) => {
+                let Some((_, one)) = offered.into_iter().find(|(at, _)| *at == i) else {
+                    return String::new();
+                };
+                if let Some(at) = self.racers.iter().position(|a| *a == one) {
+                    self.racers.remove(at);
+                } else if self.racers.len() == wb::MAX_RACE {
+                    return "At most 4 models can race. Take one out first.".into();
+                } else {
+                    self.racers.push(one);
+                }
+            }
+            _ => {}
+        }
+        if self.race {
+            self.entered()
+        } else {
+            "The goal will be one run.".into()
+        }
+    }
+
+    /// Keep only models that can still be offered, so that an account that
+    /// was turned off takes its models along.
+    pub(super) fn only(&mut self, team: setup::Team) {
+        let offered = team.racers();
+        self.racers.retain(|a| offered.iter().any(|(_, o)| o == a));
+    }
+
+    fn entered(&self) -> String {
+        if let Some(why) = self.refuses(true) {
+            return why.into();
+        }
+        let policy = self.policy();
+        format!(
+            "{} each make the change in a copy of their own. Formation runs the same checks on each and keeps the best one that passes. It makes at most {} model requests in all.",
+            policy.racing(),
+            policy.consults
         )
     }
 
@@ -145,7 +224,7 @@ impl Plan {
         match tap {
             Tap::Split => {
                 self.split = !self.split;
-                self.find = false;
+                (self.find, self.race) = (false, false);
                 if self.split {
                     "The goal will be split into parts. You approve them before any starts.".into()
                 } else {
@@ -154,7 +233,7 @@ impl Plan {
             }
             Tap::Find => {
                 self.find = !self.find;
-                self.split = false;
+                (self.split, self.race) = (false, false);
                 if self.find {
                     format!("Formation will look for the work itself. {}", self.said())
                 } else {
@@ -246,7 +325,19 @@ impl Panel {
                     )
                     .aria_keyshortcuts("Control+S"),
                 )
-                .child(hint(if plan.find {
+                .child(
+                    view::button(
+                        cx,
+                        "race",
+                        format!("Race several models: {}   Ctrl Y", on(plan.race)),
+                        Tap::Race,
+                        plan.race,
+                    )
+                    .aria_keyshortcuts("Control+Y"),
+                )
+                .child(hint(if plan.race {
+                    "Each model makes the whole change in its own copy, and the best tested one is kept."
+                } else if plan.find {
                     "Formation looks for faults and gaps, makes one improvement at a time and leaves out what does not stand."
                 } else if plan.split {
                     "For a larger goal. A model proposes up to 6 parts and you approve them."
@@ -315,6 +406,46 @@ impl Panel {
                     .child(view::spoken(
                         div().child(label(&said, 13., MUTED)),
                         "runs-plan",
+                        said.clone(),
+                    )),
+            );
+        }
+        if plan.race {
+            let mut models = row().flex_wrap().gap_2();
+            for (i, one) in self.setup.team.racers() {
+                let place = plan.racers.iter().position(|a| *a == one);
+                let paid = one.client.metered().is_some();
+                models = models.child(
+                    view::button(
+                        cx,
+                        gpui::SharedString::from(format!("racer-{i}")),
+                        if paid {
+                            format!("{} · costs money", one.label())
+                        } else {
+                            one.label()
+                        },
+                        Tap::Racer(i),
+                        place.is_some(),
+                    )
+                    .aria_label(format!(
+                        "Race {}{}{}",
+                        one.label(),
+                        if paid { ", costs money" } else { "" },
+                        if place.is_some() { ", chosen" } else { "" }
+                    )),
+                );
+            }
+            let said = plan.entered();
+            let paid = plan.racers.iter().any(|a| a.client.metered().is_some());
+            body = body.child(
+                card()
+                    .p_3()
+                    .gap_2()
+                    .child(hint("Choose 2 to 4 models:"))
+                    .child(models)
+                    .child(view::spoken(
+                        div().child(label(&said, 13., if paid { WARN } else { MUTED })),
+                        "runs-race-plan",
                         said.clone(),
                     )),
             );
@@ -389,6 +520,39 @@ mod tests {
         // Only a shift repeats from here.
         plan.tap(Tap::Find);
         assert_eq!(plan.every(), None);
+    }
+
+    #[test]
+    fn a_race_names_two_to_four_models_that_can_be_asked() {
+        let team = setup::Team::complete();
+        let mut plan = Plan::default();
+        plan.enter(Tap::Race, team);
+        // The two the owner already named come first.
+        let policy = plan.policy();
+        assert_eq!(policy.race, [team.answers(), team.reviews().unwrap()]);
+        assert_eq!(wb::validate_policy(&policy), Ok(()));
+        assert!(plan.refuses(false).is_none());
+        plan.enter(Tap::Racer(1), team);
+        assert!(plan.refuses(true).is_some());
+        for i in [1, 3, 5, 0] {
+            plan.enter(Tap::Racer(i), team);
+        }
+        assert_eq!(plan.policy().race.len(), wb::MAX_RACE);
+        assert_eq!(wb::validate_policy(&plan.policy()), Ok(()));
+        // An account that is off offers nobody, and takes its models along.
+        let mut paid = team;
+        paid.allow(wb::Provider::ALL.map(|p| p == wb::Provider::Anthropic));
+        plan.enter(Tap::Racer(5), paid);
+        plan.enter(Tap::Racer(7), paid);
+        assert!(plan.entered().contains("costs money"));
+        plan.only(team);
+        assert_eq!(plan.policy().race.len(), 3);
+        plan.enter(Tap::Racer(7), team);
+        assert_eq!(plan.policy().race.len(), 3);
+        // It is one change, so the other ways to work end it.
+        plan.tap(Tap::Split);
+        assert!(!plan.race && plan.policy().race.is_empty());
+        assert!(plan.spoken().race.is_empty());
     }
 
     #[test]

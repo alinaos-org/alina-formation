@@ -2,7 +2,7 @@
 //! to a verified change. It reads folders and the ledger, and asks Ollama on
 //! this computer which models it has. It starts no client, contacts nobody
 //! else and never opens a credential file.
-use super::{gitbox::Call, own, runner};
+use super::{agents, gitbox::Call, own, runner};
 use crate::{Result, Store, bench::*, meter};
 use rusqlite::Connection;
 use std::{fs, os::unix::fs::MetadataExt, path::Path};
@@ -70,7 +70,8 @@ pub(super) fn connected(root: &Path, client: Client) -> bool {
         Client::Claude => claude(root).done,
         Client::Codex => on_path("codex") && root.join("codex/auth.json").is_file(),
         Client::Gemini => on_path("agy") && root.join("antigravity/.gemini").is_dir(),
-        Client::AnthropicApi | Client::OpenaiApi | Client::Ollama | Client::Auto => false,
+        Client::Grok => on_path("grok") && root.join("grok/config/auth.json").is_file(),
+        _ => false,
     }
 }
 
@@ -112,9 +113,12 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
     let api = matches!(meter::accounts(), Ok(View::Accounts { accounts, .. })
         if accounts.iter().any(|a| a.enabled && a.blocked.is_empty()));
     let codex = connected(&root, Client::Codex);
+    let grok = connected(&root, Client::Grok);
     let claude = claude(&root);
     let own = own::models();
-    let answers = claude.done || codex || api || own.is_ok();
+    let agents = agents::all(db)?;
+    let agent = agents.iter().any(|a| a.here);
+    let answers = claude.done || codex || grok || api || own.is_ok() || agent;
     let mut needs = vec![
         item(
             "computer",
@@ -197,6 +201,23 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
         },
     ));
     needs.push(item(
+        "grok",
+        "Grok Build",
+        grok,
+        if grok {
+            "Grok Build is installed and has a sign-in for Formation. One plan offers models of several makers."
+        } else if on_path("grok") {
+            "Grok Build is installed and has no sign-in for Formation yet."
+        } else {
+            "Grok Build was not found."
+        },
+        if on_path("grok") {
+            "formation-grok connect"
+        } else {
+            ""
+        },
+    ));
+    needs.push(item(
         "api",
         "API accounts",
         api,
@@ -218,6 +239,20 @@ pub(super) fn ready(db: &Connection) -> Result<View> {
         },
         "",
     ));
+    // Most people need none, so one is named only once it is there.
+    if let Some(first) = agents.first() {
+        needs.push(item(
+            "agent",
+            "Another coding agent",
+            agent,
+            &match agents.len() {
+                _ if !agent => "The program of no agent you added is where it was.".into(),
+                1 => format!("{} can answer when you name it.", first.agent.name),
+                n => format!("{n} agents can answer when you name them."),
+            },
+            "formation agent",
+        ));
+    }
     Ok(View::Ready { needs, next })
 }
 

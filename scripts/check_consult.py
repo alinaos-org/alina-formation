@@ -398,6 +398,48 @@ def test(home):
     assert "was not one JSON answer" in sent("claude")[-1].split("REQUEST\n")[0]
     ask(env, action="discard", run=view["id"], confirmed=True)
 
+    # Tests that cannot pass whatever the code does go back once. The second
+    # set is measured again, and the reviewer is told what became of the first.
+    mistaken = json.loads(json.dumps(TRIPLE))
+    mistaken["criteria"]["tests"][0]["text"] = "import calc_helpers\n" + cyc.TRIPLE_TEST
+    view = begin(consults=12)
+    run = view["id"]
+    for answer in (EVIDENCE, mistaken):
+        answers("claude", answer)
+        view, _, _ = consult(run, view["step"])
+    assert view["ask"]["ask"] == "change", view
+    first_set = view["criteria_digest"]
+    answers("claude", {"answer": "decline", "reason": "test_triple imports calc_helpers, which does not exist."})
+    view, _, _ = consult(run, view["step"])
+    assert view["ask"]["ask"] == "criteria" and view["attempt"] == 1, view
+    assert "imports calc_helpers" in view["ask"]["feedback"][0]["detail"], view["ask"]["feedback"]
+    assert "Asked once for the criteria again" in journal(run)[-1] and "criteria" not in view, journal(run)[-1]
+    answers("claude", TRIPLE)
+    view, _, _ = consult(run, view["step"])
+    assert view["ask"]["ask"] == "change" and view["criteria_digest"] != first_set, view
+    assert {row["check"]: row["before"] for row in view["table"]} == {"unit": "failed", "syntax": "passed"}, view
+    assert journal(run)[-1] == "Asked for a change, attempt 2 of 3.", journal(run)[-1]
+    # A second decline only uses up its attempt.
+    answers("claude", {"answer": "decline", "reason": "Not sure."})
+    view, _, _ = consult(run, view["step"])
+    assert view["ask"]["ask"] == "change" and view["attempt"] == 2, view
+    answers("claude", change(GOOD))
+    answers("codex", ACCEPT)
+    view, _, _ = consult(run, view["step"], reviewer={"client": "codex"}, rounds=4)
+    assert view["state"] == "verified", view
+    assert "The first was withdrawn" in sent("codex")[-1] and "imports calc_helpers" in sent("codex")[-1]
+    ask(env, action="discard", run=run, confirmed=True)
+
+    # Criteria that Formation did not ask a model for stay as they are.
+    view = begin(consults=6)
+    run = view["id"]
+    for answer in (EVIDENCE, TRIPLE):
+        view = cyc.reply(env, run, view["step"], "Someone", **answer)[0]
+    answers("claude", {"answer": "decline", "reason": "The tests are wrong."})
+    view, _, _ = consult(run, view["step"])
+    assert view["ask"]["ask"] == "change" and view["attempt"] == 1, view
+    ask(env, action="discard", run=run, confirmed=True)
+
     # Nothing private of the clients' reached a run, and the linked
     # repository was only read.
     for name in ("workbench.sqlite3", "chats.sqlite3"):

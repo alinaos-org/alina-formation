@@ -78,6 +78,9 @@ impl Panel {
                 "Listen once uses your default microphone for up to eight seconds of local English dictation. Microphone off."
             }
             Surface::Voice => "Use a transcript from local dictation. Nothing is listening.",
+            Surface::AiGlasses if speech::supported() => {
+                "Preview a private reply as text, or turn on Read aloud once the session is open. No glasses connection."
+            }
             Surface::AiGlasses => {
                 "Preview a private reply as text. No spoken output or glasses connection."
             }
@@ -106,7 +109,6 @@ impl Panel {
 )
     }
     fn response(&self, page: &Card, cx: &Context<Self>) -> Stateful<Div> {
-        let mut spoken = page.title.clone();
         let voice = matches!(self.surface, Surface::Voice | Surface::AiGlasses);
         let ar = self.surface == Surface::ArGlasses;
         let mut out = card()
@@ -124,7 +126,9 @@ impl Panel {
             })
             .focus_visible(|c| c.border_color(rgb(Tone::Focus)))
             .child(label(
-                if voice {
+                if self.aloud {
+                    "ALINA, read aloud"
+                } else if voice {
                     "ALINA, silent transcript"
                 } else if ar {
                     "AR card preview"
@@ -138,7 +142,6 @@ impl Panel {
             ))
             .child(heading(&page.title, if ar { 23. } else { 19. }));
         for (index, item) in page.fields.iter().enumerate() {
-            spoken.push_str(&format!(". {}. {}.", item.label, item.text));
             let value = if item.text.is_empty() {
                 "(empty)"
             } else {
@@ -163,9 +166,14 @@ impl Panel {
                     | Intent::RefreshAll,
                 ) => Some("Review"),
                 Some(Intent::LeaveOut { .. }) => Some("Leave out"),
-                Some(Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. }) => {
-                    Some("Browse")
-                }
+                Some(Intent::KeepChange { .. }) => Some("Keep this one"),
+                Some(
+                    Intent::Projects { .. }
+                    | Intent::Goals { .. }
+                    | Intent::Results { .. }
+                    | Intent::Find { .. },
+                ) => Some("Browse"),
+                Some(Intent::ReadAnswer { .. }) => Some("Read"),
                 _ => None,
             };
             if let Some(title) = pick {
@@ -183,7 +191,6 @@ impl Panel {
                 );
             }
         }
-        spoken.push_str(&format!(" {}", page.note));
         out = out.child(label(&page.note, 14., MUTED));
         if self.seal.is_some() {
             out = out.child(
@@ -220,7 +227,7 @@ impl Panel {
         } else {
             out = out.child(row().child(button(cx, "hide", "Dismiss   Esc", Tap::Clear, false)));
         }
-        out.aria_label(spoken)
+        out.aria_label(said(page))
     }
     fn active(&self, s: &State, small: bool, cx: &Context<Self>) -> Div {
         let scope = if let Some(n) = s.selected {
@@ -449,6 +456,24 @@ impl Render for Panel {
                 .gap_2()
                 .p_3()
                 .child(private_status(&self.status));
+            if speech::supported() && self.voice.is_none() {
+                footer = footer.child(
+                    row().child(
+                        button(
+                            cx,
+                            "aloud",
+                            if self.aloud {
+                                "Read aloud: on   Ctrl S"
+                            } else {
+                                "Read aloud: off   Ctrl S"
+                            },
+                            Tap::Aloud,
+                            self.aloud,
+                        )
+                        .aria_keyshortcuts("Control+S"),
+                    ),
+                );
+            }
             if let Some(job) = &self.voice {
                 footer = footer.child(
                     row()
