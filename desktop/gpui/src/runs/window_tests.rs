@@ -242,6 +242,33 @@ fn a_goal_takes_the_files_the_worker_prepared_and_no_others(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn a_copied_picture_is_attached_while_the_goal_is_typed(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.describe("Make the totals fit.");
+    for keys in ["ctrl-v", "ctrl-shift-v"] {
+        let picture = gpui::Image::from_bytes(gpui::ImageFormat::Png, vec![1, 2, 3]);
+        let copied = gpui::ClipboardItem::new_image(&picture);
+        desk.cx.write_to_clipboard(copied);
+        desk.with(|p, window, cx| p.goal.read(cx).focus.clone().focus(window, cx));
+        desk.keys(keys);
+        let attach = desk.take(|a| matches!(a, wb::Action::Attach { .. }));
+        let wb::Action::Attach { files } = &attach.action else {
+            unreachable!()
+        };
+        assert_eq!(files[0].data, "AQID");
+        drop(attach);
+        desk.quiet();
+    }
+    // Words are still pasted, and choosing files does not select the goal.
+    let words = gpui::ClipboardItem::new_string(" Keep the font.".into());
+    desk.cx.write_to_clipboard(words);
+    desk.keys("ctrl-shift-v");
+    assert!(desk.goal().ends_with("Keep the font."));
+    desk.keys("ctrl-shift-a");
+    assert!(desk.cx.did_prompt_for_paths());
+}
+
+#[gpui::test]
 fn another_run_shows_none_of_a_workers_progress(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
     desk.open(run(A, wb::RunState::Stopped));

@@ -169,7 +169,9 @@ impl Panel {
         all.child(
             row()
                 .flex_wrap()
-                .gap_2()
+                .gap_1()
+                // The words line up with the text above them.
+                .ml(gpui::rems(-0.625))
                 .child(
                     view::quiet(cx, "attach", "Attach files…   Ctrl Shift A", Tap::Attach)
                         .aria_keyshortcuts("Control+Shift+A"),

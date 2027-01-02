@@ -52,7 +52,7 @@ A test can fail before a change and pass after it without running anything, by o
 
 ## Give a goal pictures and files
 
-Show a wrong screen in place of describing it. In the window press **Ctrl+Shift+A** and choose files, drop them on the page, or press **Ctrl+Shift+V** after copying a picture. In a terminal name them:
+Show a wrong screen in place of describing it. In the window press **Ctrl+Shift+A** and choose files, drop them on the page, or copy a picture and paste it with **Ctrl+V**. In a terminal name them:
 
 ```bash
 formation improve --attach wrong.png --attach notes.txt "The totals on this page overlap. Make them fit."
@@ -320,7 +320,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 |---|---|
 | Ctrl K | Go to the improvement field. On a verified run, ask for changes to it |
 | Ctrl Enter | Start a run, or the changes you described |
-| Ctrl Shift A, Ctrl Shift V | Choose [files to go with the goal](#give-a-goal-pictures-and-files), or add the copied picture |
+| Ctrl Shift A, Ctrl V | Choose [files to go with the goal](#give-a-goal-pictures-and-files), or add the copied picture |
 | Ctrl S | Split the next goal into parts, or change the parts of a stopped run |
 | Ctrl Shift S | Start the parts shown |
 | Ctrl Y | Race several models on the next goal |

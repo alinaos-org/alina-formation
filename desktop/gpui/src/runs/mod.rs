@@ -1888,7 +1888,7 @@ impl Panel {
                     return;
                 }
                 "a" if k.modifiers.shift => Tap::Attach,
-                "v" if k.modifiers.shift => Tap::Paste,
+                "v" => Tap::Paste,
                 "delete" if k.modifiers.shift => Tap::ConfirmRemove,
                 "delete" => Tap::Remove,
                 "g" if k.modifiers.shift => Tap::ConfirmConsult,

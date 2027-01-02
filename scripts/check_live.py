@@ -158,7 +158,7 @@ if who=="codex":
     before_prompt()
     msg=read()
     if msg["method"]=="model/list":
-        emit(id=6,result={"data":[{"model":"codex-example","inputModalities":["text"] if (root/"sightless").exists() else ["text","image"]}]})
+        emit(id=6,result={"data":[dict(model="codex-example",inputModalities=["text"] if (root/"sightless").exists() else ["text","image"])]})
         msg=read()
     msg=msg["params"]["input"]
     assert msg[-1]["type"]=="text" and all(p["type"]=="localImage" for p in msg[:-1])
