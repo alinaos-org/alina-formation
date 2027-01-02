@@ -6,9 +6,10 @@
 //! and reviews the grant it leads to.
 use super::{
     gitbox::{self, Call, SOURCE},
-    runner, shared, space, system,
+    repos, runner, shared, space, system,
 };
 use crate::{Result, bench::*, protocol::nonce, tools::tools};
+use rusqlite::Connection;
 use std::{
     collections::BTreeMap,
     env, fs,
@@ -61,7 +62,7 @@ pub(super) fn private(dir: &Path) -> Result<()> {
 
 impl Stage {
     /// Write out the linked commit. Ignored and unsaved files are not in it.
-    pub(super) fn open(project: i64, root: &Path) -> Result<Self> {
+    pub(super) fn open(db: &Connection, project: i64) -> Result<Self> {
         let home = space::home()?;
         let stage = Self {
             dir: home.join(format!("prepare-{}", nonce()?)),
@@ -70,11 +71,16 @@ impl Stage {
             project,
         };
         private(&stage.links)?;
-        for part in ["git", "tree", "out"] {
+        private(&stage.dir.join("out"))?;
+        if repos::several(db, project)? {
+            repos::sketch(db, project, &stage.dir)?;
+            return Ok(stage);
+        }
+        for part in ["git", "tree"] {
             private(&stage.dir.join(part))?;
         }
         Call::new(&["--work-tree=/tree", "read-tree", "--reset", "-u", "HEAD"])
-            .source(root)
+            .source(&space::root(db, project)?)
             .space(&stage.dir)
             .env(&[SOURCE[0], ("GIT_INDEX_FILE", "/tmp/index")])
             .seconds(120)
@@ -198,11 +204,16 @@ impl Stage {
     /// Write a lock file for a library that commits none, in this stage's own
     /// copy, from the versions already on this computer. Answers whether the
     /// project uses crates from outside, or nothing when one is missing.
-    pub(super) fn lock(&self, roots: &[String], path: &[String]) -> Result<Option<bool>> {
+    pub(super) fn lock(
+        &self,
+        folder: &str,
+        roots: &[String],
+        path: &[String],
+    ) -> Result<Option<bool>> {
         let mut cmd = self.cargo(roots, path, true, None)?;
         cmd.args(["generate-lockfile", "--offline", "--manifest-path"]);
         let child = cmd
-            .arg("/work/Cargo.toml")
+            .arg(Path::new("/work").join(folder).join("Cargo.toml"))
             .env_clear()
             .stdin(Stdio::null())
             .stderr(Stdio::null())
@@ -210,7 +221,7 @@ impl Stage {
             .spawn()?;
         let (ok, _) = gitbox::collect(child, 64 * 1024, 120)?;
         // The project chose what is in this folder, so a link is not followed.
-        let made = self.tree().join("Cargo.lock");
+        let made = self.tree().join(folder).join("Cargo.lock");
         if !ok || !fs::symlink_metadata(&made).is_ok_and(|m| m.is_file()) {
             return Ok(None);
         }
@@ -446,7 +457,7 @@ impl Stage {
     /// start-up script does not run. Nix still downloads a flake's inputs when
     /// it is told to be offline, so it runs where there is no network. It asks
     /// the Nix service to build nothing, because that service has one.
-    pub(super) fn shell(&self) -> Result<Shell> {
+    pub(super) fn shell(&self, folder: &str) -> Result<Shell> {
         const FAILED: &str = "The project's Nix development shell could not be read without the network. Run nix develop in it once, then read the build files again.";
         let nix = NIX
             .iter()
@@ -484,7 +495,7 @@ impl Stage {
                 "builders",
                 "",
             ])
-            .arg(format!("path:{}", self.tree().display()))
+            .arg(format!("path:{}", self.tree().join(folder).display()))
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .stdout(Stdio::piped())
@@ -637,7 +648,7 @@ fn editable(packages: &Path, root: &Path) -> Vec<String> {
     own
 }
 
-/// The environment in a folder of the linked checkout, if it has pytest.
+/// The environment in a folder of a linked checkout, if it has pytest.
 /// `pytest` says that only one with pytest will do.
 pub(super) fn site(root: &Path, folder: &Path, pytest: bool) -> Option<Site> {
     [".venv", "venv"]

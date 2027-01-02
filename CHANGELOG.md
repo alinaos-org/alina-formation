@@ -5,6 +5,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 ## Not yet released
 
 * **Give a goal pictures and files.** Attach a screenshot or a log in the window, with `--attach`, or from your phone. You see what goes to which model first, the location is removed from pictures, and a model that cannot see them is refused. [How it works](docs/49-development-workbench.md#give-a-goal-pictures-and-files)
+* **One goal can change several repositories.** Add them with `formation repositories ../web` or in the window. One set of checks sees all of them together, and the finished change goes on a branch in every repository it touches, or in none. Others can be added to be read and tested only. [How it works](docs/56-several-repositories.md)
+* **Projects with Git submodules work.** Formation reads and tests each at the commit your repository names, and never changes it.
 * **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.
 * **Edit live with an agent.** [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy of your project. Steer it while it works, comment on lines, go back to any message with its files, run your checks and put the result on a branch. In the window, with `formation chat`, and from a private voice or glasses session.
 * **Comment on lines of a finished change.** Press the lines, or use `formation revise --on`. Each comment reaches the model with the lines it is about.

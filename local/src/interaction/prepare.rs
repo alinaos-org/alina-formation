@@ -538,6 +538,14 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
             let text = if safe { branch } else { "Named after the goal" };
             fields.push(part(name, text));
         }
+        // A repository is named by its folder, so the same rule holds.
+        if run.lands.len() > 1 {
+            let names = run.lands.join(", ");
+            let all = format!("{}: {names}", run.lands.len());
+            let few = format!("{} of this project's repositories", run.lands.len());
+            let safe = plain(&names, 420, true).is_ok();
+            fields.push(part("Repositories", if safe { &all } else { &few }));
+        }
         fields.push(part("Updated (UTC)", changed));
     }
     let (title, note) = match kind {
@@ -573,6 +581,10 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         Kind::Refresh => (
             "Bring this change up to date?",
             "Makes the same change on the commit your project is at now, in a new private copy, and runs your granted checks there. It asks no model. If the change comes out different it may wait for a review. This result stays as it is.",
+        ),
+        Kind::Deliver if run.lands.len() > 1 => (
+            "Put this change on a new branch in each repository?",
+            "Adds the same branch to every linked repository this change touches, in all of them or in none. Your files, current branches and other branches stay as they are. Nothing is pushed.",
         ),
         Kind::Deliver if run.parts.iter().filter(|p| p.done).count() > 1 => (
             "Put this change on a new branch?",

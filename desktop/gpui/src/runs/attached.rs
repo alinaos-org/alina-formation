@@ -24,7 +24,7 @@ impl Panel {
         match tap {
             Tap::Attach => self.choose_files(cx),
             Tap::Paste => self.paste_file(cx),
-            Tap::Detach(i) if i < self.attached.len() => {
+            Tap::LeaveOut(i) if i < self.attached.len() => {
                 let gone = self.attached.remove(i);
                 self.status = format!("{} stays here.", gone.name);
             }
@@ -155,7 +155,7 @@ impl Panel {
                             cx,
                             gpui::SharedString::from(format!("detach-{i}")),
                             "Leave out",
-                            Tap::Detach(i),
+                            Tap::LeaveOut(i),
                         )
                         .aria_label(format!("Leave out {}", file.name)),
                     ),

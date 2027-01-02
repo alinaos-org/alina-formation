@@ -232,7 +232,9 @@ impl Panel {
                     "Not every check has passed on these files."
                 };
                 (
-                    format!("{open} This adds a branch to your repository. Your files, current branch and other branches stay as they are, and nothing is pushed."),
+                    format!("{open} This adds a branch to {}.{} Your files, current branch and other branches stay as they are, and nothing is pushed.",
+                        self.talk.as_ref().map_or_else(|| "your repository".into(), |t| wb::whereabouts(t.lands.iter().map(String::as_str))),
+                        wb::all_or_none(self.talk.as_ref().map_or(0, |t| t.lands.len()))),
                     if checked { "Add the branch" } else { "Add it anyway" },
                 )
             }
@@ -339,8 +341,22 @@ impl Panel {
             }
             body = body.child(checks);
         }
+        if let Some(cut) = &talk.unfinished {
+            let said = cut.said();
+            body = body.child(spoken(
+                div().child(label(&said, 14., Tone::Warn)),
+                "talk-unfinished",
+                said.clone(),
+            ));
+        }
         if let Some(there) = &talk.delivered {
-            let said = if talk.current {
+            let said = if talk.current && there.places.len() > 1 {
+                format!(
+                    "These files are on branch {} in {}.",
+                    there.branch,
+                    there.whereabouts()
+                )
+            } else if talk.current {
                 format!("These files are on branch {}.", there.branch)
             } else {
                 format!("Branch {} holds an earlier state.", there.branch)
@@ -380,7 +396,7 @@ impl Panel {
                     .aria_keyshortcuts("Control+P"),
                 );
             }
-            if talk.delivered.is_some() {
+            if talk.delivered.is_some() || talk.unfinished.is_some() {
                 next = next.child(
                     plain(
                         cx,
