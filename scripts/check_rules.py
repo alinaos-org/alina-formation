@@ -279,7 +279,67 @@ def test(home):
     assert json.dumps(newer)[1:-1] in told and told.endswith("Change the page."), told
     [tool] = [row for row in log if "tool" in row]
     assert not tool["ok"] and "closed" in tool["text"], tool
+
+    # ---- Each repository of a project speaks for its own folder.
+    site = home / "projects/site"
+    site.mkdir()
+    colors, order = "Use the shared colors.\n", "Sort every list.\n"
+    (site / "AGENTS.md").write_text(colors)
+    (site / "CONTRIBUTING.md").write_text(order)
+    (site / "formation.json").write_text(json.dumps({"schema": "formation.project/1", "closed": ["dist"]}))
+    git(site, "init", "-q", "-b", "main")
+    git(site, "add", "-A")
+    git(site, "commit", "-q", "-m", "First")
+
+    def beside():
+        ask(env, action="add_repository", project=project, root=str(site), read_only=False, closed=[])
+
+    def apart(needle=None):
+        action = dict(action="remove_repository", project=project, at="site", confirmed=True)
+        return refuse(env, needle, **action) if needle else ask(env, **action)
+
+    beside()
+    now = look()
+    # What was settled moved with its repository. Nothing new is followed.
+    assert states(now)["calculator/AGENTS.md"] == "followed" and now["closed"] == ["calculator/web"], now
+    assert states(now)["site/AGENTS.md"] == states(now)["site/CONTRIBUTING.md"] == "waiting", states(now)
+    folders = {f["path"]: f.get("folder") for f in now["files"]}
+    assert folders["site/CONTRIBUTING.md"] == "site" and folders["calculator/web/AGENTS.md"] == "calculator/web", folders
+    assert now["proposal"]["closed"] == ["calculator/migrations", "site/dist"], now["proposal"]
+    assert json.loads(now["file"])["closed"] == ["web"] and json.loads(now["file"])["rules"] == ["AGENTS.md"], now["file"]
+    now = save(now, files=settled(now)["files"] + approve("site/AGENTS.md", "site/CONTRIBUTING.md", now=now))
+    # The conversation from before still has the old folders, and the same rules.
+    (profile / "claude/plan").write_text(json.dumps([plan]))
+    code, events = cyc.exchange(
+        env, dict(action="talk_say", talk=ask(env, action="talks", project=project)["talks"][0]["id"], text="Again.")
+    )
+    assert code == 0, events[-1]
+    log = [json.loads(line) for line in (profile / "claude/log").read_text().splitlines()]
+    told = [row["got"] for row in log if "got" in row][-1]
+    assert json.dumps(newer)[1:-1] in told and "calculator/" not in told and "shared colors" not in told, told
+    tool = [row for row in log if "tool" in row][-1]
+    assert not tool["ok"] and "closed" in tool["text"], tool
     (home / "claude").write_text(CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
+
+    view = begin()
+    assert "calculator/web" in view["policy"]["deny"], view["policy"]
+    consult(view, {"answer": "evidence", "paths": ["calculator/src/calc.py"]})
+    assert carried(sent("claude")[-1]) == [
+        {"file": "calculator/AGENTS.md", "applies_to": "calculator", "text": newer},
+        {"file": "site/AGENTS.md", "applies_to": "site", "text": colors},
+        {"file": "site/CONTRIBUTING.md", "applies_to": "site", "text": order},
+    ], sent("claude")[-1]
+    ask(env, action="discard", run=view["id"], confirmed=True)
+
+    # A repository that leaves takes its rules along. No closed folder opens.
+    now = save(look(), closed=["calculator"])
+    apart("close the whole")
+    save(now, closed=["calculator/web", "site/dist"])
+    apart()
+    now = look()
+    assert states(now)["AGENTS.md"] == "followed" and now["closed"] == ["web"], now
+    assert not any(f["path"].startswith("site") for f in now["files"]), states(now)
+    assert next(f for f in now["files"] if f["path"] == "AGENTS.md").get("folder", "") == "", now
 
     # ---- A file that left the project says nothing any more.
     (source / "AGENTS.md").unlink()
@@ -295,7 +355,7 @@ def test(home):
     ask(env, action="discard", run=view["id"], confirmed=True)
 
     # ---- A required check that was taken away stops new runs, and says why.
-    ask(env, action="save_runner", project=project, previous=1, runner={**runner, "checks": runner["checks"][1:]})
+    ask(env, action="save_runner", project=project, previous=3, runner={**runner, "checks": runner["checks"][1:]})
     assert any("unit" in n for n in look()["notes"])
     code, events = cyc.exchange(env, dict(action="begin", project=project, goal=GOAL))
     assert code == 1 and "unit" in events[-1]["message"], events

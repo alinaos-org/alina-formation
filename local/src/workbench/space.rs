@@ -3,8 +3,8 @@
 //! an interrupted write or anything a check left behind cannot carry forward.
 //! The host process never opens a file inside a copy. Only sandboxed Git does.
 use super::{
-    gitbox::{COPY, Call, SOURCE},
-    now,
+    gitbox::{COPY, Call},
+    now, repos,
     runner::wipe,
     weave,
 };
@@ -27,7 +27,7 @@ pub(super) const BUSY: &str =
 /// A refusal that is the change's own fault. Anything else is a fault in
 /// the workbench, and a development run does not charge it to an attempt.
 #[derive(Debug)]
-pub(super) struct Unfit(String);
+pub(super) struct Unfit(pub(super) String);
 
 impl std::fmt::Display for Unfit {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -107,11 +107,18 @@ pub(super) fn load(db: &Connection, id: &str) -> Result<Space> {
                 head: r.get(5)?,
                 created: r.get(6)?,
                 changes: r.get::<_, i64>(7)? as usize,
+                members: vec![],
             })
         },
     )
     .optional()?
     .ok_or_else(|| MISSING.into())
+    .and_then(|space| {
+        Ok(Space {
+            members: repos::members(db, id)?,
+            ..space
+        })
+    })
 }
 
 pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<Space>> {
@@ -321,44 +328,26 @@ pub(super) fn sweep(db: &mut Connection, project: i64, since: i64) -> Result<()>
 }
 
 pub(super) fn open(db: &mut Connection, project: i64, base: Option<String>) -> Result<Space> {
-    let root: String = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .optional()?
-        .ok_or("Link a repository to this project first.")?;
-    let root = PathBuf::from(root);
+    let root = root(db, project)?;
     room(db, project)?;
     if base.as_deref().is_some_and(|b| !hex(b, &[40, 64])) {
         return Err("Name the starting commit by its full identifier.".into());
     }
-    let wanted = format!("{}^{{commit}}", base.as_deref().unwrap_or("HEAD"));
-    let source = Call::new(&["rev-parse", "--verify", "--end-of-options", &wanted])
-        .source(&root)
-        .env(SOURCE)
-        .line()
-        .map_err(|_| "That commit is not in the linked repository.")?;
-    let source = commit(&source)?;
-    // Only a copy of the current commit belongs to the current branch.
-    let branch = if base.is_none() {
-        let (ok, name) = Call::new(&["symbolic-ref", "-q", "--short", "HEAD"])
-            .source(&root)
-            .env(SOURCE)
-            .status()?;
-        ok.then(|| String::from_utf8_lossy(&name).trim().to_owned())
-            .filter(|b| !b.is_empty() && b.len() <= 255)
-    } else {
-        None
-    };
     let id = nonce()?;
-    copy(
+    let made = repos::open(db, &id, project, base.as_deref())?;
+    let Some((origin, members)) = made.layout else {
+        let source = commit(&made.commit)?;
+        let from = Held::Checkout(&root);
+        return copy(db, &id, project, from, &source, &source, made.branch, &[]);
+    };
+    enter(
         db,
         &id,
         project,
-        Held::Checkout(&root),
-        &source,
-        &source,
-        branch,
+        &made.commit,
+        made.branch,
+        &origin,
+        &members,
     )
 }
 
@@ -413,6 +402,7 @@ fn beside_at(db: &mut Connection, id: &str, new: &str, at: &str) -> Result<Space
         at,
         &from.base,
         None,
+        &from.members,
     )
 }
 
@@ -438,6 +428,7 @@ impl<'a> Held<'a> {
 }
 
 /// A new private copy of one commit, with that commit's files as its origin.
+#[allow(clippy::too_many_arguments)]
 fn copy(
     db: &mut Connection,
     id: &str,
@@ -446,16 +437,35 @@ fn copy(
     commit_id: &str,
     base: &str,
     branch: Option<String>,
+    members: &[Member],
 ) -> Result<Space> {
-    let dir = dir(id)?;
-    let origin = fill(&dir, from, commit_id, base)?;
-    let saved = db.execute(
-        "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
-        params![id, project, base, branch, origin, origin, now()],
-    );
+    let origin = fill(&dir(id)?, from, commit_id, base)?;
+    enter(db, id, project, base, branch, &origin, members)
+}
+
+/// Write down a copy that is filled. It goes again when that fails.
+fn enter(
+    db: &mut Connection,
+    id: &str,
+    project: i64,
+    base: &str,
+    branch: Option<String>,
+    origin: &str,
+    members: &[Member],
+) -> Result<Space> {
+    let saved = (|| -> Result<()> {
+        let tx = db.transaction()?;
+        tx.execute(
+            "INSERT INTO spaces(id,project,base,branch,origin,head,created) VALUES(?,?,?,?,?,?,?)",
+            params![id, project, base, branch, origin, origin, now()],
+        )?;
+        repos::keep(&tx, id, members)?;
+        tx.commit()?;
+        Ok(())
+    })();
     if let Err(e) = saved {
-        let _ = wipe(&dir);
-        return Err(e.into());
+        let _ = wipe(&dir(id)?);
+        return Err(e);
     }
     load(db, id)
 }
@@ -633,7 +643,7 @@ fn fill(dir: &Path, from: Held<'_>, commit_id: &str, base: &str) -> Result<Strin
         let copied = Call::new(&["write-tree"]).space(dir).env(COPY).line()?;
         if copied != tree {
             return Err(
-                "The copy differs from the commit. Content filters and submodules are not supported yet."
+                "The copy differs from the commit. Content filters are not supported yet, and every submodule has to be named in .gitmodules."
                     .into(),
             );
         }
@@ -837,6 +847,7 @@ pub(super) fn apply(db: &mut Connection, id: &str, change: &Change) -> Result<(S
     if change.parent != space.head {
         return Err(STALE.into());
     }
+    repos::fits(&space.members, &change.edits)?;
     restore(&dir, &space.head)?;
     let mut wanted: Vec<&str> = vec![];
     for edit in &change.edits {
@@ -1297,9 +1308,10 @@ pub(super) enum Moved {
 /// commit alone.
 pub(super) fn onto(db: &mut Connection, other: &str, steps: &[(String, String)]) -> Result<Moved> {
     let from = load(db, other)?;
+    repos::current(db, &from)?;
     let new = open(db, from.project, None)?;
     let made = (|| {
-        if new.base == from.base {
+        if repos::alike(&new, &from) {
             return Ok(Moved::Still);
         }
         let (dir, near) = (dir(&new.id)?, dir(other)?);
@@ -1421,7 +1433,7 @@ pub(super) fn patch(db: &Connection, id: &str) -> Result<View> {
 }
 
 /// The files that differ between two checkpoints of one copy.
-fn changed(dir: &Path, from: &str, to: &str) -> Result<Vec<Touched>> {
+pub(super) fn changed(dir: &Path, from: &str, to: &str) -> Result<Vec<Touched>> {
     let names = Call::new(&["diff", "--name-status", "-z", "--no-renames", from, to])
         .space(dir)
         .env(COPY)
@@ -1587,199 +1599,16 @@ pub(super) struct Commit {
     pub at: i64,
 }
 
-/// Make the commits of a branch in the private copy, oldest first, on top of
-/// the commit it started from. The linked repository is only read. The dates
-/// come from the run, so repeating this names the same commits.
-pub(super) fn build(db: &Connection, id: &str, commits: &[Commit]) -> Result<Vec<String>> {
-    let dir = dir(id)?;
-    let _writer = lock(&dir)?;
-    let space = load(db, id)?;
-    line_up(&dir, &root(db, space.project)?, &space.base, commits)
-}
-
-/// The linked checkout of a project.
+/// The first linked checkout of a project.
 pub(super) fn root(db: &Connection, project: i64) -> Result<PathBuf> {
-    let root: String = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-        r.get(0)
-    })?;
-    Ok(root.into())
-}
-
-// The copy borrows the source's objects for these commands only.
-const BORROW: [(&str, &str); 3] = [
-    ("GIT_DIR", "/git"),
-    ("GIT_WORK_TREE", "/tree"),
-    ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "/source/objects"),
-];
-
-fn line_up(dir: &Path, root: &Path, base: &str, commits: &[Commit]) -> Result<Vec<String>> {
-    let mut made: Vec<String> = vec![];
-    for Commit { head, message, at } in commits {
-        let date = format!("{at} +0000");
-        let dated = [
-            BORROW[0],
-            BORROW[1],
-            BORROW[2],
-            ("GIT_AUTHOR_DATE", date.as_str()),
-            ("GIT_COMMITTER_DATE", date.as_str()),
-        ];
-        let tree = Call::new(&["rev-parse", "--verify", &format!("{head}^{{tree}}")])
-            .space(dir)
-            .env(COPY)
-            .line()?;
-        let parent = made.last().map_or(base, String::as_str);
-        let next = commit(
-            &Call::new(&["commit-tree", &tree, "-p", parent, "-F", "-"])
-                .source(root)
-                .space(dir)
-                .env(&dated)
-                .input(message.as_bytes())
-                .line()
-                .map_err(
-                    |_| "The linked repository no longer holds the commit this run started from.",
-                )?,
-        )?;
-        made.push(next);
-    }
-    Ok(made)
-}
-
-/// Add one new branch to the linked repository, with one commit for each
-/// checkpoint and message, on top of the commit this copy started from.
-/// Nothing that exists there is changed. Repeating this finds the branch in
-/// place.
-pub(super) fn deliver(
-    db: &Connection,
-    id: &str,
-    commits: &[Commit],
-    branch: &str,
-) -> Result<String> {
-    const LARGE: &str = "The linked repository did not take this change. Export the patch instead.";
-    let dir = dir(id)?;
-    let _writer = lock(&dir)?;
-    let space = load(db, id)?;
-    let root = root(db, space.project)?;
-    let wanted = format!("refs/heads/{branch}");
-    let made = line_up(&dir, &root, &space.base, commits)?
-        .pop()
-        .unwrap_or_else(|| space.base.clone());
-    let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &wanted])
-        .source(&root)
-        .env(SOURCE)
-        .status()?;
-    if there {
-        return if String::from_utf8_lossy(&at).trim() == made {
-            Ok(made)
-        } else {
-            Err("The linked repository already has a branch with that name. Choose another.".into())
-        };
-    }
-    let pack = Call::new(&[
-        "pack-objects",
-        "--stdout",
-        "--revs",
-        "-q",
-        "--no-reuse-delta",
-    ])
-    .source(&root)
-    .space(&dir)
-    .env(&BORROW)
-    .input(format!("{made}\n^{}\n", space.base).as_bytes())
-    .limit(64 * 1024 * 1024)
-    .seconds(120)
-    .run()
-    .map_err(|_| LARGE)?;
-    Call::new(&["unpack-objects", "-q", "--strict"])
-        .source(&root)
-        .adding()
-        .env(SOURCE)
-        .input(&pack)
-        .seconds(120)
-        .run()
-        .map_err(|_| LARGE)?;
-    // An all-zero old value makes Git refuse a branch that appeared since.
-    let none = "0".repeat(made.len());
-    Call::new(&["update-ref", "--no-deref", &wanted, &made, &none])
-        .source(&root)
-        .adding()
-        .env(SOURCE)
-        .run()
-        .map_err(|_| "Git refused that branch. Choose another name.")?;
-    let now = Call::new(&["rev-parse", "--verify", &format!("{wanted}^{{commit}}")])
-        .source(&root)
-        .env(SOURCE)
-        .line()?;
-    if now != made {
-        return Err("The new branch could not be confirmed. Look at it before you use it.".into());
-    }
-    Ok(made)
-}
-
-/// Whether the linked checkout's current commit holds this one.
-pub(super) fn holding(db: &Connection, project: i64, commit: &str) -> bool {
-    let root = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-        r.get::<_, String>(0)
-    });
-    root.is_ok_and(|root| {
-        let asked = Call::new(&["merge-base", "--is-ancestor", commit, "HEAD"])
-            .source(Path::new(&root))
-            .env(SOURCE)
-            .status();
-        asked.is_ok_and(|(held, _)| held)
-    })
-}
-
-/// Remove a delivered branch while it still points at `commit`. False when it
-/// is already gone.
-pub(super) fn undeliver(db: &Connection, id: &str, branch: &str, commit: &str) -> Result<bool> {
-    let space = load(db, id)?;
-    let root: String = db.query_row(
-        "SELECT root FROM links WHERE project=?",
-        [space.project],
-        |r| r.get(0),
-    )?;
-    let root = PathBuf::from(root);
-    let name = format!("refs/heads/{branch}");
-    let read = || -> Result<Option<String>> {
-        let (there, at) = Call::new(&["rev-parse", "--verify", "-q", &name])
-            .source(&root)
-            .env(SOURCE)
-            .status()?;
-        Ok(there.then(|| String::from_utf8_lossy(&at).trim().to_owned()))
-    };
-    match read()? {
-        // An unreadable repository must not look like a missing branch.
-        None => {
-            Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
-                .source(&root)
-                .env(SOURCE)
-                .run()
-                .map_err(|_| "The linked repository could not be read.")?;
-            return Ok(false);
-        }
-        Some(at) if at != commit => {
-            return Err("That branch has moved since Formation made it, so it was left alone. Remove it yourself if you no longer want it.".into());
-        }
-        Some(_) => {}
-    }
-    if in_use(&root.join(".git"), &name)? {
-        return Err(
-            "A worktree is on that branch. Switch it to another branch first. Nothing was removed."
-                .into(),
-        );
-    }
-    // Git compares the old commit as it removes the branch, so one that moves
-    // in between is refused and never lost.
-    Call::new(&["update-ref", "--no-deref", "-d", &name, commit])
-        .source(&root)
-        .adding()
-        .env(SOURCE)
-        .run()
-        .map_err(|_| "Git did not remove that branch. It may have moved or been packed. Nothing was removed. You can use git branch -D.")?;
-    if read()?.is_some() {
-        return Err("The branch is still there. Look at it before you use it.".into());
-    }
-    Ok(true)
+    let root: Option<String> = db
+        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    Ok(root
+        .ok_or("Link a repository to this project first.")?
+        .into())
 }
 
 /// Whether the checkout or one of its worktrees is on a branch, or is in the
@@ -1885,14 +1714,13 @@ pub(super) fn inventory(db: &Connection, id: &str) -> Result<(Vec<String>, usize
     let mut total = 0;
     for item in out.split(|c| *c == 0).filter(|i| !i.is_empty()) {
         total += 1;
-        if names.len() < MAX_INVENTORY
-            && let Ok(name) = std::str::from_utf8(item)
+        if let Ok(name) = std::str::from_utf8(item)
             && valid_path(name).is_ok()
         {
             names.push(name.to_owned());
         }
     }
-    Ok((names, total))
+    Ok((repos::share(&space.members, names, MAX_INVENTORY), total))
 }
 
 /// Open tasks and skipped tests the project's own files mark, as
@@ -1964,6 +1792,7 @@ pub(super) fn close(db: &mut Connection, id: &str, confirmed: bool) -> Result<()
     load(db, id)?;
     {
         let _writer = lock(&dir)?;
+        repos::whole(db, id)?;
         super::remote::outdated(db, id)?;
         db.execute("DELETE FROM spaces WHERE id=?", [id])?;
     }

@@ -16,6 +16,7 @@ Both need the same answer to one question. When may text from a project decide s
 * **A run keeps the rules it began with.** They are stored with the run, so a restart or a later approval changes nothing halfway.
 * **Rules only narrow.** The owner can also close folders to every change and require checks for the whole project. Both are added to each run's own policy. Nothing in a rules file changes the policy, the checks or the shape of an answer.
 * **The project can propose.** An optional `formation.json` in the repository names rules files, closed folders, required checks and checks. Each computer's owner still accepts every one. `formation rules --export` writes that file from what is settled here.
+* **Each repository speaks for itself.** In a project of [several repositories](118-several-repositories.md), a rules file counts for its own repository, and each can have a `formation.json`. When a repository joins or leaves, approved paths are renamed with it, and the rules of one that left go too. One that is only read has no say.
 * **A general yes is not reading.** `formation setup --yes` approves no rules file. `formation rules --approve --yes` prints the text first, and `--seen` binds it to a digest.
 
 ## Alternatives
@@ -30,7 +31,7 @@ Both need the same answer to one question. When may text from a project decide s
 
 Approved rules take room in every request, at most 64 KiB in all. Where they do not fit a smaller model, the request is refused with that reason. They are never cut silently. Rules go to every provider that is asked. A model can still ignore a rule: closed folders and required checks are enforced, and prose is not. A reviewer is told that breaking a rule is a fault.
 
-The run ledger moves to version 17, so an older Formation cannot open it afterwards.
+The run ledger moves to version 18, so an older Formation cannot open it afterwards.
 
 **Reversal trigger:** a request that carries words the owner did not approve, or a rule that widens what a run may do.
 

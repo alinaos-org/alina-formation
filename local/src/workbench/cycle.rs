@@ -14,7 +14,7 @@
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
 use super::{
-    agents, beside, now, parts, race, remote,
+    agents, beside, now, parts, race, remote, repos,
     rules::{self, Rule},
     runner, searching, space, steady, tidy,
 };
@@ -134,6 +134,9 @@ pub(super) struct Memo {
     /// What a part should know about the goal it belongs to, or a whole
     /// about its finished parts. It follows the goal in every request.
     pub context: String,
+    /// What the folders of its copy are, when it holds several repositories.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub places: String,
     /// The parts of a split goal, in order.
     pub portions: Vec<parts::Piece>,
     /// The owner agreed to the parts, now or in the policy.
@@ -262,11 +265,14 @@ pub(super) struct Run {
 impl Run {
     /// The goal as a request states it.
     pub(super) fn aim(&self) -> String {
-        if self.memo.context.is_empty() {
-            self.goal.clone()
-        } else {
-            format!("{}\n\n{}", self.goal, self.memo.context)
+        let mut aim = self.goal.clone();
+        for more in [&self.memo.context, &self.memo.places] {
+            if !more.is_empty() {
+                aim.push_str("\n\n");
+                aim.push_str(more);
+            }
         }
+        aim
     }
 
     /// Until when its open request waits for a subscription to have room.
@@ -662,6 +668,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         };
         (names(|r| &r.asking), unconfirmed)
     };
+    let unfinished = repos::unfinished(db, &run.space, run.memo.delivered.as_ref())?;
     Ok(RunView {
         resumes: match run.state {
             RunState::Waiting if run.whole.is_none() => super::queue::resumes(db, &run.id)?,
@@ -679,11 +686,18 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         current,
         asking,
         unconfirmed,
-        branch: if run.state == RunState::Verified && run.whole.is_none() {
+        branch: if let Some(cut) = &unfinished {
+            cut.branch.clone()
+        } else if run.state == RunState::Verified && run.whole.is_none() {
             branch_for(&run.goal, &run.id)
         } else {
             String::new()
         },
+        lands: match &run.memo.kept {
+            Some(kept) => repos::lands(&repos::members(db, &run.space)?, &kept.files),
+            None => vec![],
+        },
+        unfinished,
         delivered: run.memo.delivered,
         pull: run.memo.pull,
         origin: run.memo.origin,
@@ -918,6 +932,7 @@ pub(super) fn revisable(db: &Connection, id: &str, policy: Option<&Policy>) -> R
     if policy.is_some_and(|p| p.parts > 0 || p.shift.is_some()) {
         return Err("Changes to a finished result are made in one piece.".into());
     }
+    repos::current(db, &space::load(db, &run.space)?)?;
     Ok(run.project)
 }
 
@@ -1297,12 +1312,24 @@ pub(super) fn enter_at(
     part: Option<(&str, u32)>,
     stage: Stage,
 ) -> Result<()> {
-    let ready = if part.is_none() {
-        ruled(db, project, space, policy, memo)
-    } else {
+    let ready = (|| -> Result<(String, String)> {
+        let copy = space::load(db, space)?;
+        let mut memo: Memo = serde_json::from_str(memo)?;
+        let mut policy = policy.clone();
         // What the whole run has, its parts were given.
-        Ok((policy.clone(), memo.to_owned()))
-    };
+        if part.is_none() {
+            policy = rules::bounded(db, project, &policy)?;
+            validate_policy(&policy)?;
+            (memo.rules, memo.unruled) = rules::at(db, &copy)?;
+        }
+        let policy = serde_json::to_string(&repos::bound(&copy.members, &policy)?)?;
+        memo.places = match part.filter(|_| copy.members.is_empty()) {
+            // On another computer only the whole knows what its folders are.
+            Some((whole, _)) => load(db, whole)?.memo.places,
+            None => repos::told(&copy.members),
+        };
+        Ok((policy, serde_json::to_string(&memo)?))
+    })();
     let (policy, memo) = match ready {
         Ok(ready) => ready,
         Err(e) => {
@@ -1319,7 +1346,7 @@ pub(super) fn enter_at(
             project,
             space,
             goal,
-            serde_json::to_string(&policy)?,
+            policy,
             script.map(|s| serde_json::to_string(&s)).transpose()?,
             memo,
             now(),
@@ -1333,25 +1360,6 @@ pub(super) fn enter_at(
         return Err(e.into());
     }
     Ok(())
-}
-
-/// A new run under its project's rules as they stand now.
-fn ruled(
-    db: &Connection,
-    project: i64,
-    space: &str,
-    policy: &Policy,
-    memo: &str,
-) -> Result<(Policy, String)> {
-    let policy = rules::bounded(db, project, policy)?;
-    validate_policy(&policy)?;
-    let (files, gone) = rules::at(db, project, &space::load(db, space)?.base)?;
-    if files.is_empty() && gone == 0 {
-        return Ok((policy, memo.to_owned()));
-    }
-    let mut memo: Memo = serde_json::from_str(memo)?;
-    (memo.rules, memo.unruled) = (files, gone);
-    Ok((policy, serde_json::to_string(&memo)?))
 }
 
 const PROTECTED: &str = "It touches a path the frozen criteria protect.";
@@ -2182,49 +2190,31 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
     })
 }
 
-/// Whether the linked checkout has left the commit this run started from.
-fn moved(db: &Connection, project: i64, base: &str) -> Option<bool> {
-    let root: String = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .ok()?;
-    match super::checkout(Path::new(&root)) {
-        Checkout::Ready { head, .. } => Some(head != base),
-        Checkout::Unavailable { .. } => None,
-    }
+/// Whether a linked checkout has left the commit this run started from.
+fn moved(db: &Connection, copy: &Space) -> Option<bool> {
+    repos::left(&repos::heads(db, copy.project)?, copy)
 }
 
 /// The same for a finished change. A project that holds its delivered branch
 /// has what it needs.
-fn moved_past(
-    db: &Connection,
-    project: i64,
-    base: &str,
-    delivered: Option<&Delivered>,
-) -> Option<bool> {
-    let moved = moved(db, project, base)?;
-    let held = |there: &Delivered| space::holding(db, project, &there.commit);
-    Some(moved && !delivered.is_some_and(held))
+fn moved_past(db: &Connection, copy: &Space, delivered: Option<&Delivered>) -> Option<bool> {
+    let held = |there: &Delivered| repos::holding(db, copy.project, there);
+    Some(moved(db, copy)? && !delivered.is_some_and(held))
 }
 
 /// Whether the project has moved on since this verified change.
 pub(super) fn behind(db: &Connection, run: &RunView) -> bool {
     run.state == RunState::Verified
         && run.whole.is_none()
-        && space::load(db, &run.space).is_ok_and(|copy| {
-            moved_past(db, run.project, &copy.base, run.delivered.as_ref()) == Some(true)
-        })
+        && space::load(db, &run.space)
+            .is_ok_and(|copy| moved_past(db, &copy, run.delivered.as_ref()) == Some(true))
 }
 
 /// Finished results the project has moved on since, oldest first. One on a
 /// branch, or inside a later result, needs nothing. Beside each is a run that
 /// already tried it on this commit without coming out verified.
 pub(super) fn late(db: &Connection, project: i64) -> Result<Vec<(String, Option<String>)>> {
-    let root: String = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-        r.get(0)
-    })?;
-    let Checkout::Ready { head, .. } = super::checkout(Path::new(&root)) else {
+    let Some(heads) = repos::heads(db, project) else {
         return Ok(vec![]);
     };
     let ids = db
@@ -2236,14 +2226,15 @@ pub(super) fn late(db: &Connection, project: i64) -> Result<Vec<(String, Option<
         let run = load(db, &id)?;
         let from = run.memo.revises.as_ref();
         let from = from.and_then(|r| Some((r.runs.last()?.clone(), r.how)));
-        let base = || space::load(db, &run.space).map(|copy| copy.base);
+        // One made from other repositories than today's cannot follow them.
+        let left = || space::load(db, &run.space).map(|copy| repos::left(&heads, &copy));
         if run.state == RunState::Verified {
             within.extend(from.map(|(earlier, _)| earlier));
-            if run.memo.delivered.is_none() && run.memo.kept.is_some() && base()? != head {
+            if run.memo.delivered.is_none() && run.memo.kept.is_some() && left()? == Some(true) {
                 found.push(id);
             }
         } else if let Some((earlier, From::Move)) = from
-            && base()? == head
+            && left()? == Some(false)
         {
             tried.insert(earlier, id);
         }
@@ -2955,10 +2946,10 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     save(db, &mut run, Some((did, note)), emit)?;
                     continue;
                 }
-                let base = space::load(db, &space)?.base;
+                let copy = space::load(db, &space)?;
                 format!(
                     "Verified. The patch is ready for you to integrate. Formation has not changed the linked repository.{}",
-                    match moved(db, run.project, &base) {
+                    match moved(db, &copy) {
                         Some(true) => {
                             " The repository has other commits since this run began. If the branch does not merge, bring the result up to date first."
                         }
@@ -3526,7 +3517,11 @@ pub(super) fn deliver(
         if run.state != RunState::Verified {
             return Err("Only a verified change can be put on a branch.".into());
         }
-        let suggested = branch_for(&run.goal, &run.id);
+        let suggested = match &run.memo.delivered {
+            None => repos::begun(db, &run.space)?.map(|cut| cut.branch),
+            Some(_) => None,
+        }
+        .unwrap_or_else(|| branch_for(&run.goal, &run.id));
         let branch = if branch.is_empty() {
             &suggested
         } else {
@@ -3547,17 +3542,21 @@ pub(super) fn deliver(
 
 /// Add the branch and remember it. The caller holds the run.
 pub(super) fn put(db: &mut Connection, run: &mut Run, branch: &str, emit: &mut Emit) -> Result<()> {
-    let commit = space::deliver(db, &run.space, &commits(run)?, branch)?;
+    let landed = repos::deliver(db, &run.space, &commits(run)?, branch)?;
     if run.memo.delivered.is_none() {
+        let note = match landed.places.len() {
+            0 | 1 => "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.".into(),
+            n => format!("Put the verified change on a new branch in each of {n} repositories. Their checkouts and files are as they were."),
+        };
         run.memo.delivered = Some(Delivered {
             branch: branch.to_owned(),
-            commit,
+            commit: landed.commit,
             at: now(),
+            places: landed.places,
         });
-        let note = "Put the verified change on a new branch of the linked repository. Its checkout and files are as they were.";
-        save(db, run, Some((Stage::Prepare, note)), emit)?;
+        save(db, run, Some((Stage::Prepare, &note)), emit)?;
     }
-    Ok(())
+    repos::settled(db, &run.space)
 }
 
 /// Take a delivered branch back and keep the change, so it can go on a branch
@@ -3577,16 +3576,23 @@ pub(super) fn undeliver(
             return Err(BUSY.into());
         };
         run = load(db, id)?;
-        let Some(there) = run.memo.delivered.clone() else {
-            return Err("This change is not on a branch.".into());
+        // A delivery that was cut off is taken back in the same way.
+        let there = match run.memo.delivered.clone() {
+            Some(there) => there,
+            None => repos::begun(db, &run.space)?.ok_or("This change is not on a branch.")?,
         };
-        let note = if space::undeliver(db, &run.space, &there.branch, &there.commit)? {
-            "Removed the branch from the linked repository. The verified change is kept."
+        let note = if repos::undeliver(db, &run.space, &there)? {
+            if there.places.len() > 1 {
+                "Removed the branch from every repository. The verified change is kept."
+            } else {
+                "Removed the branch from the linked repository. The verified change is kept."
+            }
         } else {
             "The branch was already gone from the linked repository. The verified change is kept."
         };
         run.memo.delivered = None;
         save(db, &mut run, Some((Stage::Prepare, note)), emit)?;
+        repos::settled(db, &run.space)?;
     }
     view(db, id)
 }
@@ -3717,7 +3723,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         journal: journal(db, &run.id)?,
         parts: portions,
         racers,
-        moved: moved_past(db, run.project, &copy.base, run.memo.delivered.as_ref()),
+        moved: moved_past(db, &copy, run.memo.delivered.as_ref()),
         revises: run.memo.revises.as_ref().map(Revision::shown),
         rules: run.memo.rules.iter().map(Rule::shown).collect(),
         run: run.id,
@@ -3725,6 +3731,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         state: run.state,
         simulated: run.script.is_some(),
         repository,
+        members: copy.members,
         base: copy.base,
         head: kept.as_ref().map_or(copy.head, |k| k.head.clone()),
         runner_digest: run.memo.runner_digest,
@@ -3771,6 +3778,7 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
     if run.whole.is_some() {
         return Err("This is one part of a larger goal. Remove the whole instead.".into());
     }
+    repos::whole(db, &run.space)?;
     let mut spaces = vec![];
     {
         // Nothing may be working in any of them. The locks are held together

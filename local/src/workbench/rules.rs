@@ -13,12 +13,12 @@
 //! Each computer's owner still settles them.
 use super::{
     gitbox::{Call, SOURCE},
-    now, runner,
+    now, repos, runner,
 };
 use crate::{Result, bench::*, snapshot};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const LISTING: usize = 32 * 1024 * 1024;
 /// Rules files read for one look.
@@ -90,66 +90,132 @@ fn kept(db: &Connection, project: i64) -> Result<(i64, Kept)> {
     })
 }
 
-fn root(db: &Connection, project: i64) -> Result<PathBuf> {
-    let root: Option<String> = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .optional()?;
-    Ok(PathBuf::from(
-        root.ok_or("Link a repository to this project first.")?,
-    ))
+/// A repository of a project whose rules count: its folder now, its folder in
+/// the tree at hand, and the commit to read there. One that no goal changes
+/// has nothing to say about how to change it.
+struct Seat {
+    now: String,
+    at: String,
+    root: PathBuf,
+    commit: String,
 }
 
-/// The files of one commit, each with its object. Links and submodules are
+/// Every repository as it is linked now, at its last commit.
+fn seats(db: &Connection, project: i64) -> Result<Vec<Seat>> {
+    Ok(repos::linked(db, project)?
+        .into_iter()
+        .filter(|l| !l.read_only)
+        .map(|l| Seat {
+            now: l.at.clone(),
+            at: l.at,
+            root: l.root,
+            commit: "HEAD".into(),
+        })
+        .collect())
+}
+
+/// The repositories in a private copy, at the commits it was made from. The
+/// project may have been given others since, which moves its folders.
+fn held(db: &Connection, copy: &Space) -> Result<Vec<Seat>> {
+    let linked = repos::linked(db, copy.project)?;
+    let seat = |l: &repos::Linked, at: &str, commit: &str| Seat {
+        now: l.at.clone(),
+        at: at.to_owned(),
+        root: l.root.clone(),
+        commit: commit.to_owned(),
+    };
+    if copy.members.is_empty() {
+        return Ok(linked
+            .iter()
+            .take(1)
+            .map(|l| seat(l, "", &copy.base))
+            .collect());
+    }
+    Ok(copy
+        .members
+        .iter()
+        .filter(|m| m.role == Role::Change)
+        .filter_map(|m| {
+            // Two clones have one history, and then the folder tells them apart.
+            let same = || linked.iter().filter(|l| l.identity == m.identity);
+            let l = same().find(|l| l.at == m.at).or_else(|| same().next())?;
+            Some(seat(l, &m.at, &m.base))
+        })
+        .collect())
+}
+
+/// One file of a project by its place in the whole tree.
+struct Found {
+    path: String,
+    object: String,
+    seat: usize,
+}
+
+/// The files at those commits, each with its object. Links and submodules are
 /// left out, so a name always stands for its own content.
 struct Tree<'a> {
-    root: &'a Path,
-    files: Vec<(String, String)>,
+    seats: &'a [Seat],
+    files: Vec<Found>,
 }
 
 impl<'a> Tree<'a> {
-    fn read(root: &'a Path, commit: &str, only: &[&str]) -> Result<Self> {
-        let mut args = vec!["ls-tree", "-r", "-z", "--full-tree", commit];
-        if !only.is_empty() {
-            args.push("--");
-            args.extend(only);
-        }
-        let listing = Call::new(&args)
-            .source(root)
-            .env(SOURCE)
-            .seconds(60)
-            .limit(LISTING)
-            .run()
-            .map_err(|_| "The linked repository could not be read.")?;
-        let listing = String::from_utf8_lossy(&listing);
-        let files = listing
-            .split('\0')
-            .filter_map(|line| {
+    fn read(seats: &'a [Seat], only: Option<&[&str]>) -> Result<Self> {
+        let mut files = vec![];
+        for (at, seat) in seats.iter().enumerate() {
+            let mut args = vec!["ls-tree", "-r", "-z", "--full-tree", &seat.commit];
+            if let Some(only) = only {
+                let mine: Vec<&str> = (only.iter())
+                    .filter(|p| repos::holder(seats, |s| &s.at, p).is_some_and(|s| s.at == seat.at))
+                    .filter_map(|p| repos::below(&seat.at, p))
+                    .filter(|p| !p.is_empty())
+                    .collect();
+                if mine.is_empty() {
+                    continue;
+                }
+                args.push("--");
+                args.extend(mine);
+            }
+            let listing = Call::new(&args)
+                .source(&seat.root)
+                .env(SOURCE)
+                .seconds(60)
+                .limit(LISTING)
+                .run()
+                .map_err(|_| "The linked repository could not be read.")?;
+            let listing = String::from_utf8_lossy(&listing);
+            files.extend(listing.split('\0').filter_map(|line| {
                 let (about, path) = line.split_once('\t')?;
                 let mut about = about.split(' ');
                 let (mode, kind, object) = (about.next()?, about.next()?, about.next()?);
-                (kind == "blob" && mode.starts_with("100") && valid_path(path).is_ok())
-                    .then(|| (path.to_owned(), object.to_owned()))
-            })
-            .collect();
-        Ok(Self { root, files })
+                let path = repos::under(&seat.at, path);
+                (kind == "blob" && mode.starts_with("100") && valid_path(&path).is_ok()).then(
+                    || Found {
+                        path,
+                        object: object.to_owned(),
+                        seat: at,
+                    },
+                )
+            }));
+        }
+        Ok(Self { seats, files })
     }
 
-    fn object(&self, path: &str) -> Option<&str> {
-        self.files
-            .iter()
-            .find(|f| f.0 == path)
-            .map(|f| f.1.as_str())
+    /// The folder of the repository that holds a path.
+    fn top(&self, path: &str) -> &str {
+        repos::holder(self.seats, |s| &s.at, path).map_or("", |s| &s.at)
+    }
+
+    fn find(&self, path: &str) -> Option<&Found> {
+        self.files.iter().find(|f| f.path == path)
     }
 
     /// A file's text, or why it cannot be a rules file.
     fn text(&self, path: &str) -> std::result::Result<String, String> {
-        let object = self
-            .object(path)
+        let found = self
+            .find(path)
             .ok_or_else(|| format!("{path} is not a file in the project's last commit."))?;
-        let bytes = Call::new(&["cat-file", "blob", object])
-            .source(self.root)
+        let bytes = Call::new(&["cat-file", "blob", &found.object])
+            .source(&self.seats[found.seat].root)
             .env(SOURCE)
             .limit(MAX_RULES_BYTES + 1)
             .run()
@@ -175,34 +241,36 @@ fn too_long(path: &str) -> String {
     )
 }
 
-/// The folder a rules file speaks for.
-fn folder(path: &str) -> &str {
+/// The folder a rules file speaks for: its own, or its whole repository.
+fn folder<'a>(top: &'a str, path: &'a str) -> &'a str {
     match path.rsplit_once('/') {
         Some((folder, name)) if NAMES.contains(&name) => folder,
-        _ => "",
+        _ => top,
     }
 }
 
-/// The rules files in a commit that Formation knows by name, the top first.
-fn known(files: &[(String, String)]) -> Vec<String> {
-    let mut found: Vec<&str> = files
-        .iter()
-        .map(|f| f.0.as_str())
-        .filter(|path| {
-            TOP.contains(path)
+/// The rules files Formation knows by name, the top first. Each comes with
+/// the folder of its repository.
+fn known<'a>(files: impl Iterator<Item = (&'a str, &'a str)>) -> Vec<String> {
+    let mut found: Vec<(&str, &str)> = files
+        .filter(|(top, path)| {
+            repos::below(top, path).is_some_and(|p| TOP.contains(&p))
                 || NAMES.contains(&path.rsplit('/').next().unwrap_or_default())
                     && !path.split('/').any(|p| OTHERS.contains(&p))
         })
         .collect();
-    let order = |path: &str| {
+    let order = |(top, path): (&str, &str)| {
         let name = path.rsplit('/').next().unwrap_or_default();
         (
-            folder(path).split('/').filter(|p| !p.is_empty()).count(),
+            folder(top, path)
+                .split('/')
+                .filter(|p| !p.is_empty())
+                .count(),
             NAMES.iter().position(|n| *n == name).unwrap_or(NAMES.len()),
         )
     };
-    found.sort_by(|a, b| (order(a), a).cmp(&(order(b), b)));
-    found.into_iter().map(str::to_owned).collect()
+    found.sort_by(|a, b| (order(*a), a.1).cmp(&(order(*b), b.1)));
+    found.into_iter().map(|f| f.1.to_owned()).collect()
 }
 
 /// Files that a CLAUDE.md brings in with `@path`, seen from its own folder.
@@ -285,38 +353,72 @@ fn change(before: &str, after: &str) -> Vec<String> {
     lines
 }
 
-/// What the project's own file proposes, or why it cannot be used.
-fn proposal(tree: &Tree) -> Option<std::result::Result<ProjectFile, String>> {
-    tree.object(PROJECT_FILE)?;
-    let unusable = |why: &str| {
-        format!("{PROJECT_FILE} in this project proposes nothing Formation can use: {why}.")
-    };
-    Some(
-        tree.text(PROJECT_FILE)
-            .map_err(|_| unusable("it is too long or not plain text"))
+/// What the project's own files propose. Each repository can have one, which
+/// names files and folders as they are in that repository. One that cannot be
+/// used says why in a note.
+fn proposal(tree: &Tree, notes: &mut Vec<String>) -> Option<ProjectFile> {
+    let mut all: Option<ProjectFile> = None;
+    for seat in tree.seats {
+        let path = repos::under(&seat.at, PROJECT_FILE);
+        if tree.find(&path).is_none() {
+            continue;
+        }
+        let read = tree
+            .text(&path)
+            .map_err(|_| "it is too long or not plain text")
             .and_then(|text| {
                 serde_json::from_str::<ProjectFile>(&text)
-                    .map_err(|_| unusable("it is not in the format Formation reads"))
+                    .map_err(|_| "it is not in the format Formation reads")
             })
-            .and_then(|file| match validate_project_file(&file) {
-                Ok(()) => Ok(file),
-                Err(why) => Err(unusable(why)),
-            }),
-    )
+            .and_then(|file| validate_project_file(&file).map(|()| file))
+            .and_then(|mut file| {
+                for path in file.rules.iter_mut().chain(&mut file.closed) {
+                    *path = repos::under(&seat.at, path);
+                }
+                for check in &mut file.checks {
+                    check.folder = repos::under(&seat.at, &check.folder);
+                }
+                let Some(before) = &all else {
+                    return Ok(file);
+                };
+                let mut both = before.clone();
+                both.rules.append(&mut file.rules);
+                both.closed.append(&mut file.closed);
+                both.checks.append(&mut file.checks);
+                for name in file.must {
+                    if !both.must.contains(&name) {
+                        both.must.push(name);
+                    }
+                }
+                // A name stands for one check in the whole project.
+                validate_project_file(&both)
+                    .map(|()| both)
+                    .map_err(|_| "together with the files of the other repositories it proposes too much, or a check with a name that is taken")
+            });
+        match read {
+            Ok(file) => all = Some(file),
+            Err(why) => notes.push(format!(
+                "{path} in this project proposes nothing Formation can use: {why}."
+            )),
+        }
+    }
+    all
 }
 
 /// The checks a project proposes for itself, for `suggest`. A file that
 /// cannot be used says so in a note.
-pub(super) fn checks(root: &Path, notes: &mut Vec<String>) -> Result<Vec<ProposedCheck>> {
-    let tree = Tree::read(root, "HEAD", &[PROJECT_FILE])?;
-    Ok(match proposal(&tree) {
-        None => vec![],
-        Some(Ok(file)) => file.checks,
-        Some(Err(why)) => {
-            notes.push(why);
-            vec![]
-        }
-    })
+pub(super) fn checks(
+    db: &Connection,
+    project: i64,
+    notes: &mut Vec<String>,
+) -> Result<Vec<ProposedCheck>> {
+    let seats = seats(db, project)?;
+    let paths: Vec<String> = (seats.iter())
+        .map(|s| repos::under(&s.at, PROJECT_FILE))
+        .collect();
+    let paths: Vec<&str> = paths.iter().map(String::as_str).collect();
+    let tree = Tree::read(&seats, Some(&paths))?;
+    Ok(proposal(&tree, notes).map_or_else(Vec::new, |file| file.checks))
 }
 
 /// How a project's rules stand, with every rules file in its current commit.
@@ -325,22 +427,15 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
         return Err("Name rules files by plain paths inside the project.".into());
     }
     let (revision, kept) = kept(db, project)?;
-    let root = root(db, project)?;
-    let tree = Tree::read(&root, "HEAD", &[])?;
+    let seats = seats(db, project)?;
+    let tree = Tree::read(&seats, None)?;
     let checks: Vec<String> = runner::grant(db, project)?
         .map_or_else(Vec::new, |(_, c)| c)
         .into_iter()
         .map(|c| c.name)
         .collect();
     let (mut notes, mut files): (Vec<String>, Vec<RulesFile>) = (vec![], vec![]);
-    let proposal = match proposal(&tree) {
-        Some(Ok(file)) => Some(Box::new(file)),
-        Some(Err(why)) => {
-            notes.push(why);
-            None
-        }
-        None => None,
-    };
+    let proposal = proposal(&tree, &mut notes).map(Box::new);
     let proposed = |path: &str| {
         proposal
             .as_ref()
@@ -363,7 +458,9 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
     for path in proposal.iter().flat_map(|p| &p.rules) {
         want(path.clone(), true);
     }
-    for path in known(&tree.files) {
+    for path in
+        known((tree.files.iter()).map(|f| (tree.seats[f.seat].at.as_str(), f.path.as_str())))
+    {
         want(path, false);
     }
     let mut at = 0;
@@ -382,7 +479,7 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
                 if let Some(rule) = mine {
                     // It cannot be read as it is now, so the approved words
                     // are all there is.
-                    if tree.object(&path).is_some() {
+                    if tree.find(&path).is_some() {
                         notes.push(why);
                     }
                     files.push(RulesFile {
@@ -402,7 +499,7 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
             }
         };
         for more in named_in(&path, &text) {
-            if tree.object(&more).is_some() && !wanted.iter().any(|w| w.0 == more) {
+            if tree.find(&more).is_some() && !wanted.iter().any(|w| w.0 == more) {
                 wanted.push((more, false));
             }
         }
@@ -412,7 +509,7 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
             continue;
         }
         files.push(RulesFile {
-            folder: folder(&path).to_owned(),
+            folder: folder(tree.top(&path), &path).to_owned(),
             state: match mine {
                 None => RulesState::Waiting,
                 Some(rule) if rule.sha256 == sha256 => RulesState::Followed,
@@ -443,7 +540,7 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
             "You require the check {name}, which the project no longer allows. No run starts until you allow it again or stop requiring it."
         ));
     }
-    let file = written(db, project, &kept)?;
+    let file = written(db, project, &kept, &seats)?;
     Ok(Standards {
         project,
         revision,
@@ -459,29 +556,37 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
 
 /// The owner's rules and checks as a project file. Only a check that is one
 /// command for `sh` can be written down in one. Store paths, packages and
-/// settings belong to this computer and stay here.
-fn written(db: &Connection, project: i64, kept: &Kept) -> Result<String> {
+/// settings belong to this computer and stay here. In a project of several
+/// repositories it is the file of the first, with what is about that one.
+fn written(db: &Connection, project: i64, kept: &Kept, seats: &[Seat]) -> Result<String> {
+    let first = seats.first().map_or("", |s| &s.at);
+    let own = |path: &str| -> Option<String> {
+        (repos::holder(seats, |s| &s.at, path)?.at == first).then_some(())?;
+        repos::below(first, path).map(str::to_owned)
+    };
+    let within = |path: &str| own(path).filter(|p| !p.is_empty());
     let checks = runner::saved(db, project)?
         .map_or_else(Vec::new, |s| s.runner.checks)
         .into_iter()
-        .map(|c| {
+        .filter_map(|c| {
+            let folder = own(&c.folder)?;
             let command = match &c.argv[..] {
                 [sh, flag, line] if sh == "sh" && flag == "-c" => line.clone(),
                 argv => argv.iter().map(|a| quoted(a)).collect::<Vec<_>>().join(" "),
             };
-            ProposedCheck {
+            Some(ProposedCheck {
                 name: c.name,
                 command,
-                folder: c.folder,
+                folder,
                 seconds: Some(c.limits.seconds),
                 memory_mib: Some(c.limits.memory_mib),
-            }
+            })
         })
         .collect();
     let mut file = ProjectFile {
         schema: PROJECT_SCHEMA.into(),
-        rules: kept.files.iter().map(|r| r.path.clone()).collect(),
-        closed: kept.closed.clone(),
+        rules: kept.files.iter().filter_map(|r| within(&r.path)).collect(),
+        closed: kept.closed.iter().filter_map(|c| within(c)).collect(),
         must: kept.must.clone(),
         checks,
     };
@@ -519,7 +624,7 @@ pub(super) fn save(
 ) -> Result<View> {
     validate_rules(rules)?;
     let (_, before) = kept(db, project)?;
-    let root = root(db, project)?;
+    let seats = seats(db, project)?;
     let fresh: Vec<&str> = rules
         .files
         .iter()
@@ -534,7 +639,7 @@ pub(super) fn save(
     let tree = if fresh.is_empty() {
         None
     } else {
-        Some(Tree::read(&root, "HEAD", &fresh)?)
+        Some(Tree::read(&seats, Some(&fresh))?)
     };
     let mut files = vec![];
     for file in &rules.files {
@@ -555,7 +660,7 @@ pub(super) fn save(
                 }
                 Rule {
                     path: file.path.clone(),
-                    folder: folder(&file.path).to_owned(),
+                    folder: folder(tree.top(&file.path), &file.path).to_owned(),
                     sha256: file.sha256.clone(),
                     text,
                     changed: false,
@@ -627,25 +732,89 @@ pub(super) fn bounded(db: &Connection, project: i64, policy: &Policy) -> Result<
 }
 
 /// Why no change may touch this path, whatever one run or conversation allows.
-pub(super) fn closed(db: &Connection, project: i64, path: &str) -> Result<bool> {
-    Ok(kept(db, project)?.1.closed.iter().any(|c| covers(c, path)))
+/// The path is one in the private copy.
+pub(super) fn closed(db: &Connection, copy: &Space, path: &str) -> Result<bool> {
+    let closed = kept(db, copy.project)?.1.closed;
+    if closed.is_empty() {
+        return Ok(false);
+    }
+    let seats = held(db, copy)?;
+    let now = repos::holder(&seats, |s| &s.at, path)
+        .and_then(|s| Some(repos::under(&s.now, repos::below(&s.at, path)?)));
+    let path = now.as_deref().unwrap_or(path);
+    Ok(closed.iter().any(|c| covers(c, path)))
 }
 
-/// The approved rules for work that starts at this commit, and how many of
-/// them the commit no longer holds. Those say nothing any more.
-pub(super) fn at(db: &Connection, project: i64, commit: &str) -> Result<(Vec<Rule>, usize)> {
-    let (_, kept) = kept(db, project)?;
+/// Name everything by its new place when the repositories of a project
+/// change. What was about one that left goes with it.
+pub(super) fn moved<'a>(
+    db: &Connection,
+    project: i64,
+    place: impl Fn(&str) -> Option<(&'a repos::Linked, String)>,
+) -> Result<()> {
+    let (_, was) = kept(db, project)?;
+    let files = (was.files.iter())
+        .filter_map(|r| {
+            let (to, path) = place(&r.path)?;
+            let folder = place(&r.folder)?.1;
+            (!to.read_only).then(|| Rule {
+                path,
+                folder,
+                ..r.clone()
+            })
+        })
+        .collect();
+    let closed: Vec<String> = (was.closed.iter())
+        .filter_map(|c| Some(place(c)?.1))
+        .collect();
+    if closed.iter().any(String::is_empty) {
+        return Err("This project's rules close the whole of a repository that would then be the only one. Open it again in the rules first.".into());
+    }
+    let new = Kept {
+        files,
+        closed,
+        must: was.must.clone(),
+    };
+    let (new, was) = (serde_json::to_string(&new)?, serde_json::to_string(&was)?);
+    if new != was {
+        db.execute(
+            "UPDATE rules SET revision=revision+1,body=?,saved=? WHERE project=?",
+            params![new, now(), project],
+        )?;
+    }
+    Ok(())
+}
+
+/// The approved rules for work in a private copy, by their place in it, and
+/// how many of them its commits do not hold. Those say nothing any more.
+pub(super) fn at(db: &Connection, copy: &Space) -> Result<(Vec<Rule>, usize)> {
+    let (_, kept) = kept(db, copy.project)?;
     if kept.files.is_empty() {
         return Ok((vec![], 0));
     }
-    let root = root(db, project)?;
-    let paths: Vec<&str> = kept.files.iter().map(|r| r.path.as_str()).collect();
-    let tree = Tree::read(&root, commit, &paths)?;
-    let all = kept.files.len();
-    let files: Vec<Rule> = kept
-        .files
+    standing(&kept.files, &held(db, copy)?)
+}
+
+fn standing(rules: &[Rule], seats: &[Seat]) -> Result<(Vec<Rule>, usize)> {
+    let place = |path: &str| {
+        let seat = repos::holder(seats, |s| &s.now, path)?;
+        Some(repos::under(&seat.at, repos::below(&seat.now, path)?))
+    };
+    let mine: Vec<Rule> = rules
         .iter()
-        .filter(|r| tree.object(&r.path).is_some())
+        .filter_map(|r| {
+            Some(Rule {
+                path: place(&r.path)?,
+                folder: place(&r.folder)?,
+                ..r.clone()
+            })
+        })
+        .collect();
+    let paths: Vec<&str> = mine.iter().map(|r| r.path.as_str()).collect();
+    let tree = Tree::read(seats, Some(&paths))?;
+    let files: Vec<Rule> = mine
+        .iter()
+        .filter(|r| tree.find(&r.path).is_some())
         .map(|r| Rule {
             changed: tree
                 .text(&r.path)
@@ -653,7 +822,7 @@ pub(super) fn at(db: &Connection, project: i64, commit: &str) -> Result<(Vec<Rul
             ..r.clone()
         })
         .collect();
-    let gone = all - files.len();
+    let gone = rules.len() - files.len();
     Ok((files, gone))
 }
 
@@ -773,7 +942,10 @@ pub(super) fn drifted(db: &Connection) -> Result<Vec<(i64, usize)>> {
     let mut found = vec![];
     for project in projects {
         // A checkout that cannot be read now is another line's business.
-        if let Ok((files, gone)) = at(db, project, "HEAD") {
+        let now = || -> Result<(Vec<Rule>, usize)> {
+            standing(&kept(db, project)?.1.files, &seats(db, project)?)
+        };
+        if let Ok((files, gone)) = now() {
             let n = gone + files.iter().filter(|r| r.changed).count();
             if n > 0 {
                 found.push((project, n));
@@ -790,7 +962,7 @@ mod tests {
     fn rule(path: &str, text: &str) -> Rule {
         Rule {
             path: path.into(),
-            folder: folder(path).into(),
+            folder: folder("", path).into(),
             sha256: snapshot::hash(text.as_bytes()),
             text: text.into(),
             changed: false,
@@ -799,7 +971,7 @@ mod tests {
 
     #[test]
     fn rules_files_are_known_by_name_and_speak_for_their_folder() {
-        let files: Vec<(String, String)> = [
+        let files = [
             "web/AGENTS.md",
             "node_modules/a/AGENTS.md",
             "CONTRIBUTING.md",
@@ -807,15 +979,20 @@ mod tests {
             "docs/CONTRIBUTING.md",
             "AGENTS.md",
             "MYAGENTS.md",
-        ]
-        .map(|p| (p.to_owned(), String::new()))
-        .to_vec();
+        ];
         assert_eq!(
-            known(&files),
+            known(files.iter().map(|f| ("", *f))),
             ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "web/AGENTS.md"]
         );
-        assert_eq!(folder("web/AGENTS.md"), "web");
-        assert_eq!(folder("docs/STYLE.md"), "");
+        assert_eq!(folder("", "web/AGENTS.md"), "web");
+        assert_eq!(folder("", "docs/STYLE.md"), "");
+        // In one repository of several, they speak for that one.
+        let files = [
+            ("web", "web/CONTRIBUTING.md"),
+            ("api", "api/b/CONTRIBUTING.md"),
+        ];
+        assert_eq!(known(files.into_iter()), ["web/CONTRIBUTING.md"]);
+        assert_eq!(folder("web", "web/CONTRIBUTING.md"), "web");
     }
 
     #[test]

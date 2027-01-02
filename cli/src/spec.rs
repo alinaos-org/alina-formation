@@ -419,6 +419,46 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &["formation link ."],
     },
     Cmd {
+        name: "repositories",
+        args: "[FOLDER]",
+        words: Words::Folders,
+        most: 1,
+        summary: "Let one goal work across several Git repositories",
+        detail: "With FOLDER it adds that repository to the project, or changes what a goal may do with it. Without one it lists them and their submodules. In a private copy each repository has its own folder, and a finished change gets a branch in every repository it touches, or in none. Submodules are read and tested, and never changed.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "name",
+                    None,
+                    "NAME",
+                    ON,
+                    "What its folder is called in private copies. Without it, its own name",
+                ),
+                flag("read-only", None, "Read and test it, and never change it"),
+                value(
+                    "closed",
+                    None,
+                    "PATH",
+                    ON,
+                    "A folder in it that no goal may change. Can be repeated",
+                ),
+                value(
+                    "remove",
+                    None,
+                    "NAME",
+                    ON,
+                    "Take this one out of the project. The repository stays as it is",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation repositories ../web",
+            "formation repositories ../docs --read-only",
+            "formation repositories --remove web",
+        ],
+    },
+    Cmd {
         name: "unlink",
         args: "",
         words: Words::Nothing,

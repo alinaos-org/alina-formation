@@ -52,21 +52,50 @@ pub fn linked() -> Res<(String, Vec<wb::Linked>, Vec<wb::Unlinked>)> {
     }
 }
 
-fn root_of(project: i64) -> Res<Option<String>> {
+/// The folders of every repository of a project, its first one first.
+fn roots_of(project: i64) -> Res<Vec<String>> {
     match worker::ask(Action::Desk { project })? {
-        (_, View::Desk { repository, .. }) => Ok(repository.map(|r| r.root)),
+        (
+            _,
+            View::Desk {
+                repository,
+                companions,
+                ..
+            },
+        ) => Ok(repository
+            .map(|r| r.root)
+            .into_iter()
+            .chain(companions.into_iter().map(|c| c.root))
+            .collect()),
         _ => unexpected(),
     }
 }
 
-/// The linked project a root belongs to.
+/// The linked project a root belongs to. A project that starts there comes
+/// before one that has it beside its first repository. A root that is beside
+/// several belongs to none of them in particular.
 fn at(projects: &[wb::Linked], root: &Path) -> Res<Option<wb::Linked>> {
+    let mut beside = vec![];
     for p in projects {
-        if root_of(p.project)?.is_some_and(|r| Path::new(&r) == root) {
-            return Ok(Some(p.clone()));
+        let roots = roots_of(p.project)?;
+        match roots.iter().position(|r| Path::new(r) == root) {
+            Some(0) => return Ok(Some(p.clone())),
+            Some(_) => beside.push(p),
+            None => {}
         }
     }
-    Ok(None)
+    match beside[..] {
+        [] => Ok(None),
+        [only] => Ok(Some(only.clone())),
+        _ => Err(Fail::new(format!(
+            "This repository belongs to more than one project. Name one with --project: {}.",
+            beside
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))),
+    }
 }
 
 /// The project a command is about: the one that was named, the one this
@@ -530,6 +559,89 @@ pub fn link(ctx: &Ctx) -> Res<u8> {
     ctx.term.view(&say, view);
     ctx.term
         .next("Choose its checks with", "formation checks --suggest");
+    Ok(0)
+}
+
+/// The repositories of a project and what a goal may do with each.
+pub fn repositories(ctx: &Ctx) -> Res<u8> {
+    let (term, line) = (&ctx.term, &ctx.line);
+    let remove = line.get("remove");
+    let changes = line.has("name") || line.has("read-only") || line.has("closed");
+    if line.word().is_some() && remove.is_some() {
+        return Err(Fail::usage("Add a repository or remove one, not both."));
+    }
+    if line.word().is_none() && changes {
+        return Err(Fail::usage(
+            "Name the folder of the repository these options are about.",
+        ));
+    }
+    let named = line.get("project");
+    let action = if let Some(at) = remove {
+        let p = choose(named)?;
+        term.confirm(&format!(
+            "Take {at} out of {}? The repository stays as it is.",
+            p.name
+        ))?;
+        Action::RemoveRepository {
+            project: p.project,
+            at: at.to_owned(),
+            confirmed: true,
+        }
+    } else if line.word().is_some() {
+        let root = repository(line.word())?;
+        Action::AddRepository {
+            project: choose(named)?.project,
+            root,
+            name: line.get("name").unwrap_or_default().to_owned(),
+            read_only: line.has("read-only"),
+            closed: line.all("closed"),
+        }
+    } else {
+        Action::Desk {
+            project: choose(named)?.project,
+        }
+    };
+    let changed = !matches!(action, Action::Desk { .. });
+    let (say, view) = worker::ask(action)?;
+    term.line(&say);
+    if let View::Desk {
+        repository: Some(first),
+        at,
+        closed,
+        companions,
+        submodules,
+        ..
+    } = &view
+    {
+        let one = |at: &str, root: &str, closed: &[String], read_only: bool| {
+            let name = if at.is_empty() { "the top" } else { at };
+            let mut text = format!("{name}: {root}");
+            if read_only {
+                text.push_str("\nRead and tested, never changed");
+            }
+            if !closed.is_empty() {
+                text.push_str(&format!("\nClosed to every goal: {}", closed.join(", ")));
+            }
+            term.mark("·", &text);
+        };
+        one(at, &first.root, closed, false);
+        for c in companions {
+            one(&c.at, &c.root, &c.closed, c.read_only);
+        }
+        for s in submodules {
+            if s.reason.is_empty() {
+                term.mark("·", &format!("{}: a submodule, read and tested", s.at));
+            } else {
+                term.mark("!", &s.reason);
+            }
+        }
+    }
+    term.view(&say, view);
+    if changed {
+        term.next("Look at its checks with", "formation checks --suggest");
+    } else {
+        term.next("Add another with", "formation repositories FOLDER");
+    }
     Ok(0)
 }
 

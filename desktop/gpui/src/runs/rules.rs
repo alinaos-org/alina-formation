@@ -143,6 +143,12 @@ impl Panel {
 
     /// Handle a control of this card. Anything else is ignored.
     pub(super) fn rule(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
+        let sent = self.rules.sent;
+        // These controls leave the page once they have done their work.
+        let leaves = matches!(
+            tap,
+            Tap::RulesFollow | Tap::RulesDrop(_) | Tap::RulesOpen(_) | Tap::RulesTake
+        );
         match tap {
             Tap::Rules => {
                 self.rules.open = !self.rules.open && self.project.is_some();
@@ -229,6 +235,9 @@ impl Panel {
                 rules.must.extend(must);
             }),
             _ => {}
+        }
+        if leaves && self.rules.sent && !sent {
+            self.unfocused = true;
         }
     }
 
