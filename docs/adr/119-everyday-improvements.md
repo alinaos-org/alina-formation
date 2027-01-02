@@ -1,4 +1,4 @@
-# 113 · Six small improvements for every day
+# 119 · Six small improvements for every day
 
 **Date:** 2027-01-01 · **Status:** implemented in Linux preview. Extends [079](079-run-queue.md), [084](084-going-on-alone.md), [085](085-new-goals-from-a-session.md) and [095](095-left-alone-for-a-week.md)
 
@@ -31,7 +31,7 @@ Four of these act while nobody looks, so each needs a clear limit.
 
 ## Consequences
 
-The run ledger moves to version 16. An older Formation refuses it. Records from before this version have no time for each answer, so their use is counted on the day the run last changed.
+The run ledger moves to version 17. An older Formation refuses it. Records from before this version have no time for each answer, so their use is counted on the day the run last changed.
 
 Awake needs systemd's login manager. macOS and Windows would need `caffeinate` and `SetThreadExecutionState`, and nothing of this was tried there. A desktop that puts the computer to sleep without asking systemd is not held off.
 

@@ -26,13 +26,15 @@ use std::{
     process::{Command, Stdio},
 };
 
-const MISSING: &str = "Pull requests need GitHub's own command line, gh, and Git on this computer. Install them, then sign in with gh auth login.";
-const SILENT: &str = "GitHub did not answer. Check the network, and that gh auth status shows you signed in to github.com. Nothing was sent.";
-const ELSEWHERE: &str = "Formation opens pull requests on github.com only, and this project has no remote there. Put the change on a branch and push it yourself.";
+const MISSING: &str = "Work with GitHub needs its own command line, gh, and Git on this computer. Install them, then sign in with gh auth login.";
+pub(super) const SILENT: &str = "GitHub did not answer. Check the network, and that gh auth status shows you signed in to github.com. Nothing was sent.";
+const REFUSED: &str =
+    "GitHub refused the account that gh is signed in to. Look at gh auth status. Nothing was sent.";
+const ELSEWHERE: &str = "Formation works with github.com only, and this project has no remote there. Put a change on a branch and push it yourself.";
 const TITLE: usize = 72;
 
 /// The owner's own programs, and the environment they get.
-struct Hub {
+pub(super) struct Hub {
     gh: PathBuf,
     git: PathBuf,
     path: std::ffi::OsString,
@@ -46,7 +48,7 @@ fn found(path: &std::ffi::OsStr, name: &str) -> Option<PathBuf> {
 }
 
 impl Hub {
-    fn new() -> Result<Self> {
+    pub(super) fn new() -> Result<Self> {
         let path = env::var_os("PATH").ok_or(MISSING)?;
         let path = env::join_paths(env::split_paths(&path).filter(|p| p.is_absolute()))?;
         Ok(Self {
@@ -91,7 +93,7 @@ impl Hub {
     }
 
     /// What GitHub holds at one address. None when it says there is nothing.
-    fn read(&self, address: &str) -> Result<Option<Value>> {
+    pub(super) fn read(&self, address: &str) -> Result<Option<Value>> {
         let child = self
             .command(&self.gh)
             .args(["api", "--method", "GET", address])
@@ -102,9 +104,42 @@ impl Hub {
         match (ok, value["status"].as_str()) {
             (true, _) => Ok(Some(value)),
             (false, Some("404")) => Ok(None),
-            (false, Some("401" | "403")) => Err("GitHub refused the account that gh is signed in to. Look at gh auth status. Nothing was sent.".into()),
+            (false, Some("401" | "403")) => Err(REFUSED.into()),
             _ => Err(SILENT.into()),
         }
+    }
+
+    /// The answer to a question in GitHub's query language. It is only ever
+    /// asked to read.
+    pub(super) fn graph(&self, query: &str, with: &[String]) -> Result<Value> {
+        let mut cmd = self.command(&self.gh);
+        cmd.args(["api", "graphql", "-f", &format!("query={query}")]);
+        for value in with {
+            cmd.args(["-f", value]);
+        }
+        let child = cmd.spawn().map_err(|_| MISSING)?;
+        let (ok, bytes) = gitbox::collect(child, 8 << 20, 30).map_err(|_| SILENT)?;
+        let mut value: Value = serde_json::from_slice(&bytes).map_err(|_| SILENT)?;
+        match value["status"].as_str() {
+            Some("401" | "403") => Err(REFUSED.into()),
+            // What is not there or not shown is null beside an error.
+            _ if value["data"].is_object() && (ok || value["errors"][0]["type"] == "NOT_FOUND") => {
+                Ok(value["data"].take())
+            }
+            _ => Err(SILENT.into()),
+        }
+    }
+
+    /// What one job of GitHub's own runners wrote, while GitHub keeps it.
+    pub(super) fn log(&self, repository: &str, job: u64) -> Option<String> {
+        let child = self
+            .command(&self.gh)
+            .args(["api", "--method", "GET"])
+            .arg(format!("repos/{repository}/actions/jobs/{job}/logs"))
+            .spawn()
+            .ok()?;
+        let (ok, bytes) = gitbox::collect(child, 32 << 20, 60).ok()?;
+        ok.then(|| String::from_utf8_lossy(&bytes).into_owned())
     }
 
     fn pulls(&self, repository: &str, args: &[&str]) -> Result<(bool, Vec<u8>)> {
@@ -144,7 +179,7 @@ impl Hub {
     }
 
     /// The commit a branch on GitHub points at.
-    fn tip(&self, repository: &str, branch: &str) -> Result<Option<String>> {
+    pub(super) fn tip(&self, repository: &str, branch: &str) -> Result<Option<String>> {
         let found = self.read(&format!("repos/{repository}/git/ref/heads/{branch}"))?;
         Ok(found.and_then(|v| v["object"]["sha"].as_str().map(str::to_owned)))
     }
@@ -152,7 +187,7 @@ impl Hub {
     /// Send one commit to one branch. A new branch must not exist there, and
     /// an existing one only moves forward.
     fn push(&self, room: &Path, objects: &Path, offer: &PullOffer) -> Result<()> {
-        const REFUSED: &str = "GitHub did not take the branch. Its rules may forbid it, or the account may not push there. No pull request was opened.";
+        const UNTAKEN: &str = "GitHub did not take the branch. Its rules may forbid it, or the account may not push there. No pull request was opened.";
         let odd = objects
             .as_os_str()
             .as_bytes()
@@ -205,7 +240,7 @@ impl Hub {
         // Whatever Git said, GitHub knows what it holds.
         match self.tip(&offer.repository, &offer.branch) {
             Ok(Some(at)) if at == offer.commit => Ok(()),
-            Ok(_) => Err(REFUSED.into()),
+            Ok(_) => Err(UNTAKEN.into()),
             Err(_) if sent.is_ok_and(|(ok, _)| ok) => Ok(()),
             Err(_) => Err("The connection was lost, and it is not known whether GitHub has the branch. Ask again. Formation looks before it sends anything.".into()),
         }
@@ -240,19 +275,12 @@ fn slug(address: &str) -> Option<String> {
     .find_map(|p| address.strip_prefix(p))?;
     let rest = rest.strip_suffix('/').unwrap_or(rest);
     let rest = rest.strip_suffix(".git").unwrap_or(rest);
-    let (owner, name) = rest.split_once('/')?;
-    let plain = |t: &str| {
-        (1..=100).contains(&t.len())
-            && !t.starts_with(['.', '-'])
-            && t.bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-    };
-    (plain(owner) && plain(name)).then(|| format!("{owner}/{name}"))
+    valid_repository(rest).then(|| rest.to_owned())
 }
 
 /// Where the linked repository's own remote is. Its configuration is read as
 /// text and nothing in it is followed.
-fn remote(root: &Path) -> Result<String> {
+pub(super) fn remote(root: &Path) -> Result<String> {
     let text = fs::read(root.join(".git/config")).map_err(|_| ELSEWHERE)?;
     let (ok, bytes) = Call::new(&["config", "--file", "-", "--get-all", "remote.origin.url"])
         .input(&text)
@@ -341,6 +369,18 @@ fn body(run: &Run, view: &RunView) -> String {
     out
 }
 
+/// GitHub closes the issue a change came from once it is merged. This is the
+/// one number that Formation itself writes, and the owner reads it first.
+fn closes(run: &Run, repository: &str) -> String {
+    match &run.memo.origin {
+        Some(Origin::Issue {
+            repository: of,
+            number,
+        }) if of == repository => format!("\nCloses #{number}.\n"),
+        _ => String::new(),
+    }
+}
+
 /// The latest pull request that this run's earlier results are on.
 fn earlier(db: &Connection, run: &Run) -> Option<Pull> {
     let runs = run.memo.revises.iter().flat_map(|r| r.runs.iter().rev());
@@ -427,7 +467,6 @@ fn plan(db: &Connection, hub: &Hub, run: &Run, want: &Wanted) -> Result<PullOffe
     let mut offer = PullOffer {
         run: run.id.clone(),
         public: about["private"] != true,
-        repository,
         base,
         branch,
         commits: updates.as_ref().map_or(commits.len(), |p| {
@@ -436,8 +475,9 @@ fn plan(db: &Connection, hub: &Hub, run: &Run, want: &Wanted) -> Result<PullOffe
         commit,
         draft: want.draft && updates.is_none(),
         title: title(&run.goal),
-        body: body(run, &view),
+        body: body(run, &view) + &closes(run, &repository),
         updates: updates.map(|p| p.number),
+        repository,
         seal: String::new(),
     };
     offer.seal = hash(&serde_json::to_vec(&offer)?);
@@ -717,17 +757,23 @@ fn note(status: &PullStatus) -> Option<String> {
     if note.is_empty() {
         return None;
     }
-    // What does not fit is left out at a whole character, and it says so.
+    Some(shortened(note, MAX_GOAL).0)
+}
+
+/// Text that fits, and whether something had to go. What does not fit is left
+/// out at a whole character, and the text says so.
+pub(super) fn shortened(mut text: String, most: usize) -> (String, bool) {
     const CUT: &str = "\n(Shortened.)";
-    if note.len() > MAX_GOAL {
-        let mut end = MAX_GOAL - CUT.len();
-        while !note.is_char_boundary(end) {
-            end -= 1;
-        }
-        note.truncate(end);
-        note.push_str(CUT);
+    if text.len() <= most {
+        return (text, false);
     }
-    Some(note)
+    let mut end = most - CUT.len();
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text.truncate(end);
+    text.push_str(CUT);
+    (text, true)
 }
 
 /// Seconds since 1970 of a time as GitHub writes it, such as
@@ -749,7 +795,7 @@ fn moment(text: &str) -> Option<i64> {
 }
 
 /// Words from GitHub are somebody else's. They are shown, never followed.
-fn clean(text: &str, most: usize) -> String {
+pub(super) fn clean(text: &str, most: usize) -> String {
     let text: String = text
         .chars()
         .map(|c| if c == '\t' { ' ' } else { c })

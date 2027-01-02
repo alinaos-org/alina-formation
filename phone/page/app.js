@@ -209,6 +209,12 @@ function home() {
         h("p", { class: "small quiet" }, `${clean(r.name)} · ${r.every}${r.note ? ` · ${clean(r.note)}` : ""}`),
         may && actButton(r.can, first({ repeat: r.id }))))),
     ],
+    queue.watches.length > 0 && [
+      h("h2", {}, "Starts from GitHub"),
+      h("ul", { class: "list" }, queue.watches.map((w) => h("li", { class: "row" },
+        h("span", { class: "goal" }, `${clean(w.name)}: ${clean(w.what)}`),
+        h("p", { class: "small quiet" }, `${clean(w.repository)} · ${w.used} of ${w.daily} used in the last day${w.note ? ` · ${clean(w.note)}` : ""}`)))),
+    ],
     part("Earlier", rest.slice(0, shown)),
     rest.length > shown && h("div", { class: "acts" }, h("button", {
       type: "button", onclick: () => { shown += 30; render(); },

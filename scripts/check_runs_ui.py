@@ -14,6 +14,7 @@ from pathlib import Path
 from time import monotonic, sleep
 
 import check_cycle as fx
+import check_issues as github
 import check_native
 import dbus
 from bench import ROOT, display, host_env, process
@@ -115,7 +116,16 @@ def run():
         display(log) as seat,
         process([TOOLS / "libexec/at-spi2-registryd"], dict(seat, AT_SPI_BUS_ADDRESS=addr), log),
     ):
-        env = dict(host_env(seat, "gpui", home / "profile"), PATH=os.pathsep.join([path, seat["PATH"]]))
+        # A stand-in for GitHub's command line. It is asked once the project has a remote.
+        tools = home / "bin"
+        tools.mkdir()
+        gh = github.GH.replace("PYTHON", sys.executable, 1).replace("HOME", repr(str(home)), 1)
+        (tools / "gh").write_text(gh.replace("NAME", github.NAME))
+        (tools / "gh").chmod(0o700)
+        seven = github.issue(7, "Refuse a negative price", github.label(5))
+        hub = {"viewer": "matt", "tip": "", "runs": [], "statuses": [], "logs": {}, "issues": [seven]}
+        (home / "hub.json").write_text(json.dumps(hub))
+        env = dict(host_env(seat, "gpui", home / "profile"), PATH=os.pathsep.join([str(tools), path, seat["PATH"]]))
 
         def names():
             try:
@@ -436,6 +446,31 @@ def run():
                 p.press("Escape")
                 p.press("F5")
                 said("This project has no development runs yet.")
+
+                # An issue on GitHub fills the field and starts nothing.
+                p.shortcut("g")
+                said("Formation works with github.com only")
+                p.shortcut("g")
+                fx.git(source, "remote", "add", "origin", f"https://github.com/{github.NAME}.git")
+                p.shortcut("g")
+                said("1 open issue. Nothing was started.")
+                said("Use issue 7: Refuse a negative price. By eve, formation")
+                shot("issues")
+                p.shortcut("1")
+                said(f"From issue 7 of {github.NAME}. Somebody else may have written these words")
+                shot("issue")
+                p.shortcut("j")
+                said("Work on issues I label: off")
+                said("Repair failed checks: off")
+                said("Nothing is posted on GitHub, and you decide what is delivered.")
+                shot("github")
+                p.shortcut("j")
+                assert not runs() and len(asked()) == before + 2
+                p.shortcut("k")
+                p.shortcut("a")
+                p.press("BackSpace")
+                sleep(0.5)
+                unsaid("Somebody else may have written these words")
 
                 # Recorded replies: a wrong change is rolled back, then a good one is verified.
                 script.write_text(

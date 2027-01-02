@@ -8,7 +8,7 @@
 
 ## Six small improvements for every day · 2027-01-01
 
-Branch `claude/project-thread-kqqv0y`. ALINA did this work through Claude Code on the owner's Claude subscription. It is item 12 of the [comparison with T3 Code](docs/53-t3-code-comparison.md#12-small-improvements-that-fit-together-small). [ADR 113](docs/adr/113-everyday-improvements.md)
+Branch `claude/project-thread-kqqv0y`. ALINA did this work through Claude Code on the owner's Claude subscription. It is item 12 of the [comparison with T3 Code](docs/53-t3-code-comparison.md#12-small-improvements-that-fit-together-small). [ADR 119](docs/adr/119-everyday-improvements.md)
 
 * **[Start at a set time](docs/49-development-workbench.md#start-at-a-set-time)** without a repeat, from the window, the command, the phone or a private session.
 * **[Keep the computer awake](docs/49-development-workbench.md#keep-the-computer-awake)** while a run works, on mains power only. Off until the owner turns it on.
@@ -16,13 +16,34 @@ Branch `claude/project-thread-kqqv0y`. ALINA did this work through Claude Code o
 * **[Clean up old results](docs/49-development-workbench.md#clean-up-old-results)** once or by a daily rule. A verified change goes only when Git finds it on a local branch at that moment.
 * **[See use over time](docs/49-development-workbench.md#see-use-over-time)** by project, model and day, also of runs that were removed.
 * **[Hear about new versions](docs/49-development-workbench.md#hear-about-new-versions).** Off until the owner turns it on. Nothing is installed.
-* **The run ledger is now version 16,** so an older Formation cannot open it afterwards.
+* **The run ledger is now version 17,** so an older Formation cannot open it afterwards.
 
 API spending and model requests: none. The checks use synthetic clients.
 
 RESULTS
 
 **Not done.** No laptop has been left to sleep with this on, and no physical glasses were used. A sleeping computer is not woken. Decision chats are not in the use over time. The phone page can set a time and does not search, show use or clean up. macOS and Windows have no way to stay awake here yet. Next: one real night that starts at a set time.
+
+## Goals from GitHub issues and failed checks · 2027-01-01
+
+Branch `claude/project-thread-say0vo`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **An open issue becomes a goal** from the window, the command or a JSON request. The owner reads and can change it before anything starts. [How it works](docs/49-development-workbench.md#start-goals-from-github), [ADR 113](docs/adr/113-goals-from-github.md)
+* **GitHub can start work once the owner arranges it.** Formation starts on issues the owner labels, and on failed checks of a branch's newest commit. Only the owner's own label on unchanged words counts, each label or failed commit starts at most one run, a reviewer is required, and there is a daily limit.
+* **Formation only reads GitHub for this.** A pull request the owner confirms later ends with `Closes #N`.
+* **The phone page lists what may start from GitHub,** to read only.
+* **The run ledger is now version 16,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients and a stand-in for GitHub.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop | Passed, clean |
+| The 36 checks of the runner group, with the new `check_issues`, and `check_support`, `check_cleanup` and `check_workbench`, on the package built from the code of `dab4713` | 35 passed the first time. `talk` and `runs_ui` failed beside other checks, because they compare the check scopes of the whole computer, and passed alone. `shift_ui` still expected an older sentence and `runner` lacked a test tool. Both passed after that was corrected |
+| GitHub's five checks of `dc78f86`, which hides one key hint in the window after that package was built | Passed |
+| The other check groups | Not run for this work |
+
+**Not done.** It has not been tried against the real GitHub. There are no webhooks, and Linear and Jira are not read. Formation posts no comment, does not read the discussion below an issue and does not repair its own failed pull requests by itself. There is no voice or glasses action for it. A failed commit must already be on this computer. Next: try it on a real repository of the owner.
 
 ## Going on after a usage limit · 2026-12-31
 
@@ -1691,7 +1712,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
 | [087 Tests that were already there](docs/adr/087-tests-that-were-already-there.md) | Implemented in Linux preview | A result says when a change rewrites earlier tests, and the owner can leave out tests that already fail |
 | [088 Tests that search the code](docs/adr/088-tests-that-search-the-code.md) | Implemented in Linux preview | A test that reads the code as text instead of running it is sent back once, and marked for the owner and the reviewer if it stays |
-| [113 Everyday improvements](docs/adr/113-everyday-improvements.md) | Implemented in Linux preview | Six small settings and commands. Anything that acts by itself is off until the owner turns it on |
+| [119 Everyday improvements](docs/adr/119-everyday-improvements.md) | Implemented in Linux preview | Six small settings and commands. Anything that acts by itself is off until the owner turns it on |
 | [107 Waiting for a subscription](docs/adr/107-waiting-for-a-subscription.md) | Implemented in Linux preview | A run goes on by itself after a usage limit resets. Signs of paid use wait for the owner. Watch the first real limit. |
 
 ## Resume here
