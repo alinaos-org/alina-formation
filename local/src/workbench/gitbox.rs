@@ -23,6 +23,8 @@ const SLOW: &str = "A helper took too long or produced too much output for the w
 pub(super) struct Call<'a> {
     /// Checkout root. Mounted as a read-only object store at /source.
     pub source: Option<&'a Path>,
+    /// A Git directory to mount there in its place, such as a submodule's.
+    pub store: Option<&'a Path>,
     /// Let this one command add objects and refs to the checkout. Its HEAD,
     /// index, configuration and files stay out of reach.
     pub add: bool,
@@ -41,6 +43,7 @@ impl<'a> Call<'a> {
     pub fn new(args: &'a [&'a str]) -> Self {
         Self {
             source: None,
+            store: None,
             add: false,
             space: None,
             beside: None,
@@ -53,6 +56,10 @@ impl<'a> Call<'a> {
     }
     pub fn source(mut self, root: &'a Path) -> Self {
         self.source = Some(root);
+        self
+    }
+    pub fn store(mut self, git: &'a Path) -> Self {
+        self.store = Some(git);
         self
     }
     pub fn adding(mut self) -> Self {
@@ -145,9 +152,9 @@ fn git(call: Call<'_>) -> Result<(bool, Vec<u8>)> {
         cmd.args(["--ro-bind", here, there]);
     }
     let mut handles = vec![];
-    if let Some(root) = call.source {
-        let gitdir = root.join(".git");
-        source::pinned(&gitdir, true).map_err(|_| UNAVAILABLE)?;
+    let own = call.source.map(|root| root.join(".git"));
+    if let Some(gitdir) = call.store.or(own.as_deref()) {
+        source::pinned(gitdir, true).map_err(|_| UNAVAILABLE)?;
         cmd.args(["--dir", "/source"]);
         for (key, dir) in [
             ("HEAD", false),

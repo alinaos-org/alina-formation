@@ -5,6 +5,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 ## Not yet released
 
 * **Check what a page looks like.** Formation opens your project's pages in a sandboxed browser, compares pictures before and after a change, and says in words what changed. A page that must stay the same can fail the change. Set it up with Ctrl Shift Y on the Runs page or `formation checks --pages`. [How it works](docs/57-check-pages.md)
+* **One goal can change several repositories.** Add them with `formation repositories ../web` or in the window. One set of checks sees all of them together, and the finished change goes on a branch in every repository it touches, or in none. Others can be added to be read and tested only. [How it works](docs/56-several-repositories.md)
+* **Projects with Git submodules work.** Formation reads and tests each at the commit your repository names, and never changes it.
 * **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.
 * **Edit live with an agent.** [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy of your project. Steer it while it works, comment on lines, go back to any message with its files, run your checks and put the result on a branch. In the window, with `formation chat`, and from a private voice or glasses session.
 * **Comment on lines of a finished change.** Press the lines, or use `formation revise --on`. Each comment reaches the model with the lines it is about.

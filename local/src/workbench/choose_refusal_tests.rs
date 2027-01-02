@@ -29,6 +29,8 @@ fn waiting(policy: Policy) -> RunView {
         unconfirmed: String::new(),
         branch: String::new(),
         delivered: None,
+        lands: vec![],
+        unfinished: None,
         pull: None,
         origin: None,
         whole: None,

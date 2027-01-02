@@ -6,7 +6,7 @@
 //! added after it, and the preserved patch is made again from the files.
 use super::{
     super::{
-        MIGRATIONS, cycle, looks, now, parts,
+        MIGRATIONS, cycle, looks, now, parts, repos,
         runner::{self, readable},
         space,
     },
@@ -327,7 +327,7 @@ pub(super) fn settle_in(db: &mut Connection, mut parcel: Parcel, bytes: &[u8]) -
     let body = serde_json::to_string(&grant)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.execute(
-        "INSERT INTO links VALUES(?1,?2,?3,?4) ON CONFLICT(project) DO UPDATE SET identity=?3",
+        "INSERT INTO links(project,root,identity,linked) VALUES(?1,?2,?3,?4) ON CONFLICT(project) DO UPDATE SET identity=?3",
         params![
             project,
             // The linked repository is not on this computer.
@@ -439,6 +439,8 @@ pub(super) fn come_home(
             let mut row = row.clone();
             row.insert("branch".into(), Value::Null);
             insert(&tx, "spaces", &row)?;
+            // What its folders are was never sent, and does not come back.
+            repos::inherit(&tx, &whole.space, id)?;
         } else {
             tx.execute(
                 "UPDATE spaces SET head=? WHERE id=?",

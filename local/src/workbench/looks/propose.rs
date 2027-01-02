@@ -68,11 +68,25 @@ fn port_in(command: &str) -> Option<u16> {
     None
 }
 
-fn serving(files: &[&str], read: &dyn Fn(&str) -> Option<String>, port: u16) -> Option<Serving> {
+/// `tops` are the folders of the project's repositories in a private copy. A
+/// single repository is the whole copy, so its folder has no name.
+fn serving(
+    tops: &[String],
+    files: &[&str],
+    read: &dyn Fn(&str) -> Option<String>,
+    port: u16,
+) -> Option<Serving> {
+    let deep = tops
+        .iter()
+        .map(|t| suggest::under(t, "x").matches('/').count())
+        .max()
+        .unwrap_or_default();
     let mut manifests: Vec<&str> = files
         .iter()
         .copied()
-        .filter(|f| f.rsplit('/').next() == Some("package.json") && f.matches('/').count() <= 2)
+        .filter(|f| {
+            f.rsplit('/').next() == Some("package.json") && f.matches('/').count() <= 2 + deep
+        })
         .collect();
     manifests.sort_by_key(|f| (f.matches('/').count(), *f));
     for at in manifests {
@@ -101,15 +115,14 @@ fn serving(files: &[&str], read: &dyn Fn(&str) -> Option<String>, port: u16) -> 
             packages: filled("dependencies") || filled("devDependencies"),
         });
     }
-    for place in PLACES {
-        let inside = |name: &str| {
-            if place.is_empty() {
-                name.to_owned()
-            } else {
-                format!("{place}/{name}")
-            }
-        };
-        if !files.contains(&inside("index.html").as_str()) {
+    let places = tops.iter().flat_map(|top| {
+        PLACES.iter().map(move |place| match *place {
+            "" => top.clone(),
+            place => suggest::under(top, place),
+        })
+    });
+    for place in places {
+        if !files.contains(&suggest::under(&place, "index.html").as_str()) {
             continue;
         }
         let mut pages = vec![page("home", "/")];
@@ -117,7 +130,7 @@ fn serving(files: &[&str], read: &dyn Fn(&str) -> Option<String>, port: u16) -> 
             let rest = if place.is_empty() {
                 Some(*file)
             } else {
-                file.strip_prefix(place).and_then(|f| f.strip_prefix('/'))
+                file.strip_prefix(&*place).and_then(|f| f.strip_prefix('/'))
             };
             let stem = rest.and_then(|f| f.strip_suffix(".html"));
             if let Some(stem) = stem.filter(|s| *s != "index" && *s != "home")
@@ -156,8 +169,9 @@ pub(in super::super) fn propose(
     if command.len() > 1024 || command.chars().any(char::is_control) {
         return Err("Give the command on one line of at most 1024 characters.".into());
     }
-    let (root, listing) = suggest::linked(db, project)?;
-    let files: Vec<&str> = listing.split('\0').filter(|f| !f.is_empty()).collect();
+    let ground = suggest::Ground::open(db, project)?;
+    let files = ground.files();
+    let tops: Vec<String> = ground.parts.iter().map(|(top, _)| top.clone()).collect();
     let granted = runner::saved(db, project)?.map(|s| s.runner);
     let nothing = |note: String| View::Suggested {
         project,
@@ -169,7 +183,12 @@ pub(in super::super) fn propose(
     };
     let port = port.or_else(|| port_in(command)).unwrap_or(PORT);
     let found = if command.is_empty() {
-        serving(&files, &|path| suggest::blob(&root, &files, path), port)
+        serving(
+            &tops,
+            &files,
+            &|path| suggest::blob(&ground, &files, path),
+            port,
+        )
     } else {
         Some(Serving {
             command: command.into(),
@@ -282,7 +301,9 @@ mod tests {
     #[test]
     fn build_files_say_how_pages_are_served() {
         let vite = r#"{"scripts":{"dev":"vite","test":"vitest"},"devDependencies":{"vite":"7"}}"#;
+        let one = [String::new()];
         let got = serving(
+            &one,
             &["web/package.json", "web/index.html"],
             &|_| Some(vite.into()),
             4173,
@@ -291,10 +312,11 @@ mod tests {
         assert_eq!(got.command, "npm run dev -- --port 4173");
         assert!(got.folder == "web" && got.packages);
         let plain = r#"{"scripts":{"start":"node server.js"}}"#;
-        let got = serving(&["package.json"], &|_| Some(plain.into()), 4173).unwrap();
+        let got = serving(&one, &["package.json"], &|_| Some(plain.into()), 4173).unwrap();
         assert!(got.command == "npm run start" && !got.packages && got.folder.is_empty());
         // No script serves pages, so the plain files do.
         let got = serving(
+            &one,
             &[
                 "package.json",
                 "docs/index.html",
@@ -311,7 +333,13 @@ mod tests {
         );
         let names: Vec<&str> = got.pages.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["home", "about"]);
-        assert_eq!(serving(&["src/main.rs"], &|_| None, 1), None);
+        assert_eq!(serving(&one, &["src/main.rs"], &|_| None, 1), None);
+        // With several repositories, each has a folder of its own.
+        let both = ["api".to_owned(), "web".to_owned()];
+        let files = ["api/main.py", "web/public/index.html", "web/public/a.html"];
+        let got = serving(&both, &files, &|_| None, 5000).unwrap();
+        assert!(got.command.ends_with("--directory web/public"));
+        assert_eq!(got.pages[1].path, "/a.html");
     }
 
     #[test]

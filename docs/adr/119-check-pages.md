@@ -26,7 +26,7 @@ Formation's checks saw exit codes and text. A change to a user interface could p
 
 ## Consequences
 
-The workbench ledger moves to version 17, so an older Formation cannot open it afterwards. Each check can keep up to 24 pictures, removed with the run. Code of the project runs beside the browser and could draw a false picture, as it can fake a test. Content from the internet is missing. Reviewers read the description, because requests to models carry text only.
+The workbench ledger moves to version 18, so an older Formation cannot open it afterwards. Each check can keep up to 24 pictures, removed with the run. Code of the project runs beside the browser and could draw a false picture, as it can fake a test. Content from the internet is missing. Reviewers read the description, because requests to models carry text only.
 
 **Reversal trigger:** a page that reaches the network or the owner's profile, a picture that lets a failed test pass, or unchanged pages that are often reported as changed.
 

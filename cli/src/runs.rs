@@ -1855,6 +1855,15 @@ fn next(term: &Term, run: &RunView) {
         term.next("Or stop it with", &format!("formation stop {id}"));
         return;
     }
+    if let Some(cut) = &run.unfinished {
+        term.mark("!", &cut.said());
+        term.next(
+            "Finish it with",
+            &format!("formation deliver {id} --branch {}", cut.branch),
+        );
+        term.next("Or take it back with", &format!("formation undo {id}"));
+        return;
+    }
     match (run.state, run.ask.as_deref(), &run.delivered) {
         (RunState::Verified, _, Some(_)) if run.pull.is_some() => {
             term.next(
@@ -1867,12 +1876,20 @@ fn next(term: &Term, run: &RunView) {
             );
         }
         (RunState::Verified, _, Some(there)) => {
+            if there.places.len() > 1 {
+                term.mark("✓", &format!("The branch is in {}", there.whereabouts()));
+            } else {
+                term.next(
+                    "Open a pull request on GitHub with",
+                    &format!("formation pull-request {id}"),
+                );
+            }
             term.next(
-                "Open a pull request on GitHub with",
-                &format!("formation pull-request {id}"),
-            );
-            term.next(
-                "Merge it yourself with",
+                if there.places.len() > 1 {
+                    "Merge it in each of them with"
+                } else {
+                    "Merge it yourself with"
+                },
                 &format!("git merge {}", there.branch),
             );
             term.next(
@@ -2304,8 +2321,10 @@ pub fn deliver(ctx: &Ctx) -> Res<u8> {
     racers(term, &run);
     table(term, &run);
     term.confirm(&format!(
-        "Add branch {} to your repository? Your files, current branch and other branches stay as they are, and nothing is pushed.",
-        if branch.is_empty() { &run.branch } else { &branch }
+        "Add branch {} to {}?{} Your files, current branch and other branches stay as they are, and nothing is pushed.",
+        if branch.is_empty() { &run.branch } else { &branch },
+        run.target(),
+        wb::all_or_none(run.lands.len())
     ))?;
     settled(
         term,
@@ -2461,18 +2480,19 @@ pub fn settled(term: &Term, action: Action) -> Res<u8> {
 
 pub fn undo(ctx: &Ctx) -> Res<u8> {
     let run = pick(ctx, ctx.line.word(), "has no change on a branch.", &|r| {
-        r.delivered.is_some()
+        r.placed().is_some()
     })?;
-    let there = run.delivered.as_ref();
-    let there = there.ok_or(Fail::new("This change is not on a branch."))?;
+    let there = run
+        .placed()
+        .ok_or(Fail::new("This change is not on a branch."))?;
     ctx.term.heading(&format!(
         "Run {}: {}",
         short(&run.id),
         brief(&run.goal, 100)
     ));
     ctx.term.confirm(&format!(
-        "Remove branch {} from your repository? The change is kept, so you can deliver it again.",
-        there.branch
+        "Remove branch {there} from {}? The change is kept, so you can deliver it again.",
+        run.target()
     ))?;
     settled(
         &ctx.term,

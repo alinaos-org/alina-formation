@@ -408,6 +408,7 @@ def test(home):
 
     by_command(env, project, source)
     elsewhere(env, project, home / "elsewhere")
+    beside(env, source, data)
 
     # ---- Pictures go with the copy they belong to.
     at = data / "formation/workbench" / verified["space"] / "looks"
@@ -465,6 +466,30 @@ def by_command(env, project, source):
     assert len(list(to.glob("pages-dark-800x600-*.png"))) == 2, list(to.iterdir())
     assert "there already" in formation("show", view["id"][:8], "--pictures", str(to), code=1)
     ask(env, action="discard", run=view["id"], confirmed=True)
+
+
+def beside(env, site, data):
+    """Pages of a project whose site is its second repository."""
+    api = site.parent / "api"
+    api.mkdir()
+    (api / "main.py").write_text("VALUE = 1\n")
+    git(api, "init", "-q", "-b", "main")
+    git(api, "add", "-A")
+    git(api, "commit", "-q", "-m", "First")
+    create = b'{"v":1,"command":{"op":"create_project","name":"Both"}}\n'
+    subprocess.run([WORKER], input=create, env=env, capture_output=True, check=True)
+    with sqlite3.connect(data / "formation/chats.sqlite3") as db:
+        [(project,)] = db.execute("SELECT id FROM projects WHERE name='Both'")
+    ask(env, action="link", project=project, root=str(api))
+    ask(env, action="add_repository", project=project, root=str(site))
+    runner = ask(env, action="suggest_look", project=project, sizes=SIZES[:1])["runner"]
+    [pages] = runner["checks"]
+    assert pages["argv"][2].endswith("--directory notes"), pages
+    ask(env, action="save_runner", project=project, previous=0, runner=runner)
+    space = ask(env, action="open", project=project)["space"]["id"]
+    record = ask(env, action="check", space=space, name="pages")["record"]
+    assert record["outcome"] == "passed" and len(record["looks"]) == 2, (record["detail"], record["output"])
+    ask(env, action="close", space=space, confirmed=True)
 
 
 def elsewhere(env, project, base):

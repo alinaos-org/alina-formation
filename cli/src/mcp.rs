@@ -640,7 +640,7 @@ impl Server {
             }
             "undo" => {
                 let (_, run) = self.run(args)?;
-                if run.delivered.is_none() {
+                if run.placed().is_none() {
                     return Err(Fail::new("This change is not on a branch."));
                 }
                 settled(Action::Undeliver {
@@ -789,6 +789,8 @@ fn stands(say: &str, run: &RunView) -> Res<Value> {
         "changes_earlier_tests": run.altered,
         "reviews": bundle.opinions,
         "branch": run.delivered.as_ref().map(|d| d.branch.clone()),
+        "repositories": run.lands,
+        "branch_interrupted": run.unfinished,
         "pull_request": run.pull.as_ref().map(|p| p.url.clone()),
         "on_another_computer": run.away.is_some(),
     }))

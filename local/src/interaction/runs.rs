@@ -694,6 +694,8 @@ pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
         criteria_digest: String::new(),
         branch: String::new(),
         delivered: None,
+        lands: vec![],
+        unfinished: None,
         pull: None,
         origin: None,
         table: vec![],
@@ -789,6 +791,7 @@ mod tests {
             branch: "formation/x".into(),
             commit: String::new(),
             at: 1,
+            places: vec![],
         });
         assert!(!deliverable(&done) && !deliverable(&run(RunState::Stopped, Stage::Test)));
         // Unreviewed controls cannot be confirmed.

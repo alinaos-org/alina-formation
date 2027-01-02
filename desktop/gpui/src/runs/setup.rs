@@ -195,6 +195,15 @@ pub(super) struct Setup {
     pub(super) prefer: Entity<Editor>,
     pub(super) unlinked: Vec<wb::Unlinked>,
     target: Option<i64>,
+    /// The folder joins the open project instead of starting one.
+    beside: bool,
+    read_only: bool,
+    /// The repositories of the open project, as last read.
+    repos: Option<(i64, Repos)>,
+    /// The one its owner asked to take out.
+    dropping: Option<usize>,
+    /// A link was asked for, and its answer has not arrived.
+    joining: bool,
     pub(super) linking: bool,
     pub(super) grant: Option<Grant>,
     pub(super) team: Team,
@@ -220,6 +229,11 @@ impl Setup {
             prefer: field("Such as grok-5…", "A model you prefer"),
             unlinked: Vec::new(),
             target: None,
+            beside: false,
+            read_only: false,
+            repos: None,
+            dropping: None,
+            joining: false,
             linking: false,
             grant: None,
             team: Team::complete(),
@@ -232,6 +246,32 @@ impl Setup {
             .iter()
             .find(|p| Some(p.project) == self.target)
     }
+}
+
+/// What a project has beside its first repository.
+struct Repos {
+    /// The first one: its name in private copies and its folder.
+    first: (String, String),
+    companions: Vec<wb::Companion>,
+    submodules: Vec<wb::Submodule>,
+}
+
+/// One repository as the owner reads it.
+fn placed(at: &str, root: &str, read_only: bool, closed: &[String]) -> String {
+    let mut text = if at.is_empty() {
+        root.to_owned()
+    } else {
+        format!("{at}, from {root}")
+    };
+    text.push_str(if read_only {
+        ". Read and tested, never changed."
+    } else {
+        ". A goal may change it."
+    });
+    if !closed.is_empty() {
+        text.push_str(&format!(" Closed to every goal: {}.", closed.join(", ")));
+    }
+    text
 }
 
 /// The downloads on offer, in words.
@@ -314,6 +354,10 @@ impl Panel {
             Tap::Linking => {
                 // With nothing linked yet the card is always open.
                 self.setup.linking = !self.setup.linking || self.projects.is_empty();
+                (self.setup.joining, self.setup.dropping) = (false, None);
+                if let Some(project) = self.project.filter(|_| self.setup.linking) {
+                    self.ask(wb::Action::Desk { project }, true);
+                }
                 if self.setup.linking {
                     self.setup.grant = None;
                     self.accounts.open = false;
@@ -324,7 +368,29 @@ impl Panel {
                     self.root.focus(window, cx);
                 }
             }
+            Tap::Beside => self.setup.beside = true,
+            Tap::ReadOnly => self.setup.read_only = !self.setup.read_only,
+            Tap::Detach(i) => {
+                if self.setup.dropping != Some(i) {
+                    self.setup.dropping = Some(i);
+                    self.status = "Press again to take that repository out of the project. The repository stays as it is.".into();
+                } else if let Some((project, repos)) = &self.setup.repos
+                    && let Some(one) = repos.companions.get(i)
+                {
+                    let (project, at) = (*project, one.at.clone());
+                    (self.setup.dropping, self.setup.joining) = (None, true);
+                    self.ask(
+                        wb::Action::RemoveRepository {
+                            project,
+                            at,
+                            confirmed: true,
+                        },
+                        false,
+                    );
+                }
+            }
             Tap::Target(i) => {
+                self.setup.beside = false;
                 // The first choice is a new project.
                 self.setup.target = i
                     .checked_sub(1)
@@ -338,11 +404,23 @@ impl Panel {
                     self.status = "Give the full path of the repository folder first.".into();
                 } else {
                     self.setup.linking = true;
+                    self.setup.joining = true;
                     self.status = "Reading that repository…".into();
+                    let joined = self.project.filter(|_| self.setup.beside);
+                    let read_only = self.setup.read_only;
                     self.ask(
-                        match self.setup.target().map(|p| p.project) {
-                            Some(project) => wb::Action::Link { project, root },
-                            None => wb::Action::Adopt { root },
+                        match joined {
+                            Some(project) => wb::Action::AddRepository {
+                                project,
+                                root,
+                                name: String::new(),
+                                read_only,
+                                closed: vec![],
+                            },
+                            None => match self.setup.target().map(|p| p.project) {
+                                Some(project) => wb::Action::Link { project, root },
+                                None => wb::Action::Adopt { root },
+                            },
                         },
                         false,
                     );
@@ -622,10 +700,30 @@ impl Panel {
         match view {
             wb::View::Desk {
                 project,
+                repository: Some(first),
+                at,
+                companions,
+                submodules,
+                ..
+            } if self.setup.linking && !self.setup.joining => {
+                let first = (at, first.root);
+                let repos = Repos {
+                    first,
+                    companions,
+                    submodules,
+                };
+                self.setup.repos = Some((project, repos));
+                None
+            }
+            wb::View::Desk {
+                project,
                 repository: Some(_),
                 ..
             } if self.setup.linking => {
                 self.setup.linking = false;
+                self.setup.joining = false;
+                (self.setup.beside, self.setup.read_only) = (false, false);
+                self.setup.repos = None;
                 self.project = Some(project);
                 self.issues.leave();
                 self.runs.clear();
@@ -699,6 +797,7 @@ impl Panel {
 
     /// A refused grant is reviewed again from the start.
     pub(super) fn unprepared(&mut self) {
+        self.setup.joining = false;
         if self
             .setup
             .grant
@@ -716,7 +815,13 @@ impl Panel {
             .p_4()
             .gap_3()
             .child(heading("Link a repository", 17.));
-        let target = self.setup.target();
+        let open = self
+            .projects
+            .iter()
+            .find(|p| Some(p.project) == self.project);
+        let open = open.filter(|_| self.setup.linking);
+        let beside = open.filter(|_| self.setup.beside);
+        let target = self.setup.target().filter(|_| beside.is_none());
         let named = |i: usize, name: &str, chosen: bool| {
             button(
                 cx,
@@ -735,10 +840,27 @@ impl Panel {
                 if chosen { ", selected" } else { "" }
             ))
         };
-        let mut picker = row()
-            .flex_wrap()
-            .gap_2()
-            .child(named(0, "New project", target.is_none()));
+        let mut picker = row().flex_wrap().gap_2().child(named(
+            0,
+            "New project",
+            target.is_none() && beside.is_none(),
+        ));
+        if let Some(open) = open {
+            picker = picker.child(
+                button(
+                    cx,
+                    "target-beside",
+                    format!("Add to {}", open.name),
+                    Tap::Beside,
+                    beside.is_some(),
+                )
+                .aria_label(format!(
+                    "Add to project {}, beside its first repository{}",
+                    open.name,
+                    if beside.is_some() { ", selected" } else { "" }
+                )),
+            );
+        }
         for (i, p) in self.setup.unlinked.iter().enumerate() {
             let chosen = target.is_some_and(|t| t.project == p.project);
             picker = picker.child(named(i + 1, &p.name, chosen));
@@ -754,6 +876,11 @@ impl Panel {
                 kept.clone(),
             ));
         }
+        if let Some((_, repos)) =
+            (self.setup.repos.as_ref()).filter(|(p, _)| open.is_some_and(|open| open.project == *p))
+        {
+            body = body.child(self.repositories(repos, cx));
+        }
         body = body
             .child(picker)
             .child(spoken(
@@ -761,6 +888,26 @@ impl Panel {
                 "runs-link-reads",
                 READS.into(),
             ))
+            .when(beside.is_some(), |body| {
+                const MANY: &str = "In a private copy each repository has its own folder. One goal can change several of them. Its branch goes into every repository it changes, or into none.";
+                let on = self.setup.read_only;
+                body.child(spoken(div().child(hint(MANY)), "runs-link-many", MANY.into()))
+                    .child(
+                        row().child(
+                            button(
+                                cx,
+                                "read-only",
+                                "Only read and test it",
+                                Tap::ReadOnly,
+                                on,
+                            )
+                            .aria_label(format!(
+                                "Only read and test this repository, never change it. {}",
+                                if on { "On" } else { "Off" }
+                            )),
+                        ),
+                    )
+            })
             .child(views::field(&self.setup.root, window, cx))
             .child(
                 row()
@@ -771,6 +918,9 @@ impl Panel {
                             cx,
                             "link",
                             match target {
+                                _ if beside.is_some() => {
+                                    "Add this repository   Ctrl Shift L".into()
+                                }
                                 Some(t) => format!("Link to {}   Ctrl Shift L", t.name),
                                 None => "Link this folder   Ctrl Shift L".into(),
                             },
@@ -781,6 +931,73 @@ impl Panel {
                     .child(button(cx, "pick", "Choose folder…", Tap::Pick, false)),
             );
         body
+    }
+
+    /// The repositories and submodules of the open project.
+    fn repositories(&self, repos: &Repos, cx: &Context<Self>) -> Div {
+        let mut list = col().gap_2();
+        let first = placed(&repos.first.0, &repos.first.1, false, &[]);
+        list = list.child(
+            spoken(
+                div().child(label(&first, 14., INK)),
+                "repository-first",
+                format!("Repository {first}"),
+            )
+            .role(Role::ListItem),
+        );
+        for (i, c) in repos.companions.iter().enumerate() {
+            let text = placed(&c.at, &c.root, c.read_only, &c.closed);
+            let sure = self.setup.dropping == Some(i);
+            list = list.child(
+                row()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        spoken(
+                            div().child(label(&text, 14., INK)),
+                            gpui::SharedString::from(format!("repository-{i}")),
+                            format!("Repository {text}"),
+                        )
+                        .role(Role::ListItem),
+                    )
+                    .child(
+                        quiet(
+                            cx,
+                            gpui::SharedString::from(format!("detach-{i}")),
+                            if sure {
+                                "Yes, take it out"
+                            } else {
+                                "Take it out…"
+                            },
+                            Tap::Detach(i),
+                        )
+                        .aria_label(format!(
+                            "{} {} out of this project",
+                            if sure { "Yes, take" } else { "Take" },
+                            c.at
+                        )),
+                    ),
+            );
+        }
+        for (i, s) in repos.submodules.iter().enumerate() {
+            let (text, tone) = if s.reason.is_empty() {
+                (
+                    format!("{}. A submodule, read and tested, never changed.", s.at),
+                    INK,
+                )
+            } else {
+                (s.reason.clone(), WARN)
+            };
+            list = list.child(
+                spoken(
+                    div().child(label(&text, 14., tone)),
+                    gpui::SharedString::from(format!("submodule-{i}")),
+                    text.clone(),
+                )
+                .role(Role::ListItem),
+            );
+        }
+        list
     }
 
     pub(super) fn grant_card(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {

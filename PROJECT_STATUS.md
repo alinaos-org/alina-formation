@@ -14,7 +14,7 @@ Branch `claude/project-thread-ojo896`. ALINA did this work through Claude Code o
 * **Pages, sizes and steps are frozen with the criteria.** A page that had to stay the same or had to differ can fail the change. A picture never makes up for a failed test.
 * **The words come from the pictures and the page, not from a model.** They reach the window, the terminal, the phone page, voice and glasses, reviewers and apps over MCP.
 * **A run that moves to another computer** brings its pictures back.
-* **The run ledger is now version 17,** so an older Formation cannot open it afterwards.
+* **The run ledger is now version 18,** so an older Formation cannot open it afterwards.
 
 API spending and model requests: none. The checks use synthetic clients and a made-up site.
 
@@ -28,6 +28,29 @@ API spending and model requests: none. The checks use synthetic clients and a ma
 | The `replay` group | Not run |
 
 **Not done.** Reviewers read the description and not the pictures. Browsers from Snap or Flatpak, macOS and Windows are not supported. What a page loads from the internet is missing from its pictures. Code of the project runs beside the browser and could draw a false picture. Moving was tried with a second SSH server on this computer, not a second computer. No physical glasses were used. Next: let a reviewer that accepts pictures judge them, and try the check on a real web project.
+
+## One goal across several repositories · 2027-01-01
+
+Branch `claude/project-thread-uo7cid`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A project can have more than one Git repository.** A goal changes them together, against one frozen set of checks. Others can be added to be read and tested only, and each keeps its own closed folders. [How to use it](docs/56-several-repositories.md), [ADR 118](docs/adr/118-several-repositories.md)
+* **The branch goes into every repository the change touches, or into none.** A delivery that was cut off says where the branch is, and can be finished or taken back.
+* **Projects with submodules work.** Each submodule is read and tested at the commit its repository names, and never changed.
+* **It works** in the window, with `formation repositories`, and as JSON. A private session and the phone name the repositories before a branch is added.
+* **The run ledger is now version 17,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic repositories and recorded replies.
+
+| Check | Result |
+|---|---|
+| Unit tests in the package build, and Clippy of the worker, the command, the phone's program and the window | Passed, clean |
+| The new `check_repositories` | Passed |
+| All 37 checks of development runs, on the package built from `39721b6` with goals from GitHub merged in | 37 passed |
+| `workbench`, `support` and `controls`, on the package from before that merge | Passed |
+| GitHub's five checks of `39721b6` | Passed |
+| The other worker, desktop, accessibility and package checks, and the `replay` group | Not run on this build when it was merged |
+
+**Not done.** No real model has worked on several repositories yet, and no owner's repositories were used. A pull request is opened only for a change in one repository. There is no packaged window check of the new controls, only unit tests of the window. Next: a pull request in each repository, linked to one another.
 
 ## Goals from GitHub issues and failed checks · 2027-01-01
 

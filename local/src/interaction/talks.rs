@@ -110,7 +110,10 @@ fn card(kind: &Kind, talk: &TalkView, say: &str) -> Card {
         Kind::Deliver => (
             "Put this edit on a new branch?".into(),
             vec![part("Branch", &talk.branch)],
-            "Adds only this branch to your linked repository. Your files and other branches stay as they are, and nothing is pushed.".into(),
+            match talk.lands.len() {
+                0 | 1 => "Adds only this branch to your linked repository. Your files and other branches stay as they are, and nothing is pushed.".into(),
+                n => format!("Adds only this branch, to the {n} repositories this edit touches, in all of them or in none. Your files and other branches stay as they are, and nothing is pushed."),
+            },
         ),
     };
     fields.insert(0, about);

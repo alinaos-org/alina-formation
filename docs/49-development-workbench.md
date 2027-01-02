@@ -80,6 +80,10 @@ Without a display, set `parts` in the policy to the most parts you allow. Approv
 {"v": 1, "action": {"action": "approve", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "step": 4, "confirmed": true}}
 ```
 
+## Work on several repositories
+
+One goal can change several Git repositories, such as a server and its page. The checks see all of them, and the branch goes into each repository the change touches or into none. Submodules are read and tested. See [One goal, several repositories](56-several-repositories.md).
+
 ## Race several models
 
 Give one goal to two, three or four models at once. Each makes the whole change in a private copy of its own, and Formation keeps the best tested one. [ADR 106](adr/106-race-several-models.md) records the rules.
@@ -1076,7 +1080,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Kept cache | Belongs to one private copy. Discarded after a check that was stopped, timed out, hit a ceiling or lost its worker, so the next check rebuilds |
 | Outside packages | Rust, Go, Python and Node.js packages already on this computer, or [downloaded by Formation](#download-missing-packages) when you agree. C and C++ projects with CMake get libraries only from their own Nix development shell, which you have to enter once first. A Rust library that commits no `Cargo.lock` is tested with versions chosen from those, which can be older than the newest ones. One folder each for Python and Node.js. Compiled Python packages such as NumPy [get the system libraries](adr/086-system-libraries-for-python-packages.md) that Python from Nix or the project's Nix development shell has, and Formation names any that are missing. Compiled Node.js packages do not get them. The one tried, rolldown under vitest 5, needed none. Copies are readable by every account here |
 | Folders | The folders you allow or close bind both the change and its tests. Open the folder where your tests live |
-| Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links, submodules or `.git` paths |
+| Changes | UTF-8 text, as whole files or one exact passage, up to 64 files and 1 MiB of text. No links or `.git` paths. [Submodules](56-several-repositories.md#submodules) are read and tested, not changed |
 | Checks outside the criteria | Compared line by line on the last 64 KiB of output, only when the run tried the checks first. A line that changed for another reason also counts as new, and a fault that differs only in a number does not |
 | Evidence | Up to 24 files and 512 KiB of text per run |
 | Parts | Up to eight for one goal, one at a time and in order. A model proposes them once |
@@ -1113,6 +1117,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
 | [`check_revise.py`](../scripts/check_revise.py) | Changes to a finished result with recorded replies: what a request repeats, one patch and one branch for both, rewritten tests, criteria that do not hold, a chain, a failed change, a lost worker, a result in parts and removal of the earlier run |
+| [`check_repositories.py`](../scripts/check_repositories.py) | [Several repositories](56-several-repositories.md) with recorded replies: a submodule, two that change and one that is only read, closed folders, a branch in each or in none, a delivery cut off halfway, taking it back, and one that moved on |
 | [`check_refresh.py`](../scripts/check_refresh.py) | A finished result on a newer commit: the same change, one that comes out different and goes to a reviewer, the same place changed on both sides, a check that fails there, a change the project already holds, a chain, a result in parts and a lost worker |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |
 | [`check_packages.py`](../scripts/check_packages.py) | Real Go, Python and Node.js projects with outside packages, a compiled Python package that needs a system library, a Rust library without a lock file, a Go project with a vendor folder and a C project with CMake, prepared offline and tested in the sandbox. Tests that already fail are left out only in a proposal, and a trial can be stopped |

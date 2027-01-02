@@ -113,6 +113,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 |---|---|
 | Split a larger goal, read the parts and start them | `formation improve --split 4 "GOAL"`, `formation parts`, `formation parts --start` |
 | Let Formation find the work | `formation shift`, then `formation parts --start` |
+| [Let one goal change another repository too](56-several-repositories.md) | `formation repositories ../web` |
 | [Talk with an agent while it edits](55-edit-live.md) | `formation chat "WHAT YOU WANT"` |
 | Ask for changes to a finished result | `formation revise "WHAT TO CHANGE"`, or `--on FILE:LINE="COMMENT"` |
 | Bring a finished result to your newest commit | `formation refresh`, or `--all` for every one |

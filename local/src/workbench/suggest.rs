@@ -6,10 +6,10 @@
 use super::{
     fetch,
     gitbox::{Call, SOURCE},
-    outside, runner,
+    outside, repos, runner,
 };
 use crate::{Result, bench::*};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -291,7 +291,16 @@ pub(super) struct Site {
     version: Option<String>,
 }
 
-fn under(folder: &str, name: &str) -> String {
+/// A folder of a repository that sits in the folder `top`.
+fn at(top: &str, folder: &str) -> String {
+    if folder.is_empty() {
+        top.to_owned()
+    } else {
+        under(top, folder)
+    }
+}
+
+pub(super) fn under(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_owned()
     } else {
@@ -425,12 +434,13 @@ fn node_test(path: &str) -> bool {
         .any(|end| path.ends_with(end))
 }
 
-/// The top folder, then folders up to two deep that have build files.
-fn folders(files: &[&str]) -> Vec<String> {
+/// The top folder of a repository, then folders up to two deep in it that have
+/// build files.
+fn folders(top: &str, files: &[&str]) -> Vec<String> {
     let mut found: Vec<String> = files
         .iter()
         .filter_map(|f| {
-            let (folder, name) = f.rsplit_once('/')?;
+            let (folder, name) = within(top, f)?.rsplit_once('/')?;
             (matches!(
                 name,
                 "Cargo.lock" | "go.mod" | "package.json" | "pyproject.toml"
@@ -447,7 +457,7 @@ fn folders(files: &[&str]) -> Vec<String> {
     found.sort_unstable_by(|a, b| (a.split('/').count(), a).cmp(&(b.split('/').count(), b)));
     found.dedup();
     found.insert(0, String::new());
-    found
+    found.iter().map(|f| at(top, f)).collect()
 }
 
 #[cfg(test)]
@@ -455,23 +465,41 @@ pub(super) fn sites(
     files: &[&str],
     read: &dyn Fn(&str) -> Option<String>,
 ) -> (Vec<Site>, Vec<String>) {
-    sites_with(files, read, &|_| true)
+    sites_with(&[String::new()], files, read, &|_| true)
 }
 
-/// What the commit holds decides the sites. `read` returns one small file.
+/// What the commits hold decides the sites. `tops` are the folders of the
+/// repositories a goal may change, and the files are theirs. `read` returns one small file.
 /// `installed` says whether a folder's Node.js packages are on this computer.
 fn sites_with(
+    tops: &[String],
     files: &[&str],
     read: &dyn Fn(&str) -> Option<String>,
     installed: &dyn Fn(&str) -> bool,
 ) -> (Vec<Site>, Vec<String>) {
     let (mut found, mut notes): (Vec<Site>, Vec<String>) = (vec![], vec![]);
     let mut untested: Vec<(String, &str)> = vec![];
-    for folder in folders(files) {
+    let mut all: Vec<(String, String)> = vec![];
+    for top in tops {
+        all.extend(folders(top, files).into_iter().map(|f| (top.clone(), f)));
+    }
+    // A repository can sit in a folder of another. It is looked at once.
+    let mut seen: Vec<String> = vec![];
+    all.retain(|(top, folder)| {
+        let own = tops
+            .iter()
+            .filter(|t| *t == folder || within(t, folder).is_some())
+            .max_by_key(|t| t.len());
+        let keep = own == Some(top) && !seen.contains(folder);
+        seen.push(folder.clone());
+        keep
+    });
+    for (top, folder) in all {
+        let first = folder == top;
         let at = |name: &str| under(&folder, name);
         let has = |name: &str| files.contains(&at(name).as_str());
         let lock = lock_folder(files, read, &folder);
-        let mut add = |kind, need| {
+        let add = |found: &mut Vec<Site>, kind, need| {
             found.push(Site {
                 folder: folder.clone(),
                 kind,
@@ -482,8 +510,9 @@ fn sites_with(
         };
         if has("Cargo.toml") {
             match read(&under(lock, "Cargo.lock")) {
-                None => add(&RUST_OPEN, Need::Unlocked),
+                None => add(&mut found, &RUST_OPEN, Need::Unlocked),
                 Some(lock) => add(
+                    &mut found,
                     &RUST,
                     if outside::outside_crates(&lock) {
                         Need::Crates
@@ -499,6 +528,7 @@ fn sites_with(
                 && read(&at("go.mod"))
                     .is_none_or(|m| m.lines().any(|l| l.trim_start().starts_with("require")));
             add(
+                &mut found,
                 if vendored { &GO_VENDORED } else { &GO },
                 if outside {
                     Need::Modules
@@ -508,11 +538,12 @@ fn sites_with(
             );
         }
         // One build folder is kept, so only the project at the top gets it.
-        if folder.is_empty()
-            && let Some(text) = read("CMakeLists.txt")
+        if first
+            && !found.iter().any(|s| s.kind.name == "CMake")
+            && let Some(text) = read(&at("CMakeLists.txt"))
         {
             if declares_tests(&text) {
-                add(&CMAKE, Need::Nothing);
+                add(&mut found, &CMAKE, Need::Nothing);
             } else {
                 notes.push("The CMake project does not turn on CTest in its top CMakeLists.txt, so Formation has no check for it. Give the command that tests it, or choose a runner file.".into());
             }
@@ -521,7 +552,7 @@ fn sites_with(
         let compiled = has("Cargo.toml") || has("go.mod");
         let mut version = None;
         // A folder without its own Python settings belongs to the one above.
-        let python = folder.is_empty() || has("pyproject.toml");
+        let python = first || has("pyproject.toml");
         if python {
             let pytest = has("pytest.ini")
                 || own
@@ -562,17 +593,17 @@ fn sites_with(
                     notes.push("The Python tests of this C or C++ project probably need its built program, so Formation has no check for them. Give the command that builds and tests it.".into());
                 }
             } else if tests && pytest {
-                add(&PYTEST, Need::Python);
+                add(&mut found, &PYTEST, Need::Python);
             } else if tests {
-                add(&PYTHON, Need::Nothing);
-            } else if folder.is_empty()
+                add(&mut found, &PYTHON, Need::Nothing);
+            } else if first
                 && !pytest
                 && (package || !compiled)
                 && own.iter().any(|f| f.ends_with(".py"))
             {
                 // The check at the top finds the tests of every folder.
                 untested.push((folder.clone(), "Python"));
-                add(&PYTHON_FIRST, Need::Imports);
+                add(&mut found, &PYTHON_FIRST, Need::Imports);
             }
             if tests
                 && (package || !native)
@@ -595,9 +626,9 @@ fn sites_with(
                 .as_str()
                 .is_some_and(|s| !s.contains("no test specified"));
             if script {
-                add(&NPM, need);
+                add(&mut found, &NPM, need);
             } else if own.iter().any(|f| node_test(f)) {
-                add(&NODE, need);
+                add(&mut found, &NODE, need);
             } else if !has("tsconfig.json")
                 && own
                     .iter()
@@ -605,7 +636,7 @@ fn sites_with(
             {
                 // Node.js passes when it finds no test file.
                 untested.push((folder.clone(), "Node.js"));
-                add(&NODE, need);
+                add(&mut found, &NODE, need);
             }
         }
         if version.is_some()
@@ -754,28 +785,91 @@ impl Draft {
     }
 }
 
-/// The linked folder and the names of the files in its current commit.
-pub(super) fn linked(db: &Connection, project: i64) -> Result<(PathBuf, String)> {
-    let root: Option<String> = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .optional()?;
-    let root = PathBuf::from(root.ok_or("Link a repository to this project first.")?);
-    let listing = Call::new(&["ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD"])
-        .source(&root)
-        .env(SOURCE)
-        .seconds(60)
-        .limit(LISTING)
-        .run()
-        .map_err(|_| "The linked repository could not be read.")?;
-    Ok((root, String::from_utf8_lossy(&listing).into_owned()))
+/// The repositories a goal may change and the files of their current commits,
+/// each named by its place in a private copy.
+pub(super) struct Ground {
+    /// The folder of each in the copy, and where it is on this computer.
+    pub(super) parts: Vec<(String, PathBuf)>,
+    files: Vec<String>,
 }
 
-/// One small file of that commit.
-pub(super) fn blob(root: &Path, files: &[&str], path: &str) -> Option<String> {
+impl Ground {
+    pub(super) fn open(db: &Connection, project: i64) -> Result<Self> {
+        let parts: Vec<(String, PathBuf)> = repos::linked(db, project)?
+            .into_iter()
+            .filter(|l| !l.read_only)
+            .map(|l| (l.at, l.root))
+            .collect();
+        let mut files = vec![];
+        for (top, root) in &parts {
+            let listing = Call::new(&["ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD"])
+                .source(root)
+                .env(SOURCE)
+                .seconds(60)
+                .limit(LISTING)
+                .run()
+                .map_err(|_| "The linked repository could not be read.")?;
+            files.extend(
+                String::from_utf8_lossy(&listing)
+                    .split('\0')
+                    .filter(|f| !f.is_empty())
+                    .map(|f| under(top, f)),
+            );
+        }
+        Ok(Self { parts, files })
+    }
+
+    pub(super) fn files(&self) -> Vec<&str> {
+        self.files.iter().map(String::as_str).collect()
+    }
+
+    /// The repository that holds a folder, as its own folder and its root.
+    fn part(&self, folder: &str) -> Option<&(String, PathBuf)> {
+        self.parts
+            .iter()
+            .filter(|(top, _)| top == folder || within(top, folder).is_some())
+            .max_by_key(|(top, _)| top.len())
+    }
+
+    /// Where a folder of the copy is on this computer.
+    fn place(&self, folder: &str) -> Option<(&str, &Path, PathBuf)> {
+        let (top, root) = self.part(folder)?;
+        let rest = if top == folder {
+            ""
+        } else {
+            within(top, folder)?
+        };
+        Some((
+            top,
+            root,
+            if rest.is_empty() {
+                root.clone()
+            } else {
+                root.join(rest)
+            },
+        ))
+    }
+
+    /// A Python environment, with the folders it names by their place in the
+    /// copy.
+    fn python(&self, folder: &str, kept: Option<PathBuf>, pytest: bool) -> Option<outside::Site> {
+        let (top, root, here) = self.place(folder)?;
+        let mut site = match kept {
+            None => outside::site(root, &here, pytest),
+            Some(at) => outside::environment(root, &at.join("venv"), pytest),
+        }?;
+        for own in &mut site.own {
+            *own = under(top, own);
+        }
+        Some(site)
+    }
+}
+
+/// One small file of those commits.
+pub(super) fn blob(ground: &Ground, files: &[&str], path: &str) -> Option<String> {
     files.contains(&path).then_some(())?;
-    let object = format!("HEAD:{path}");
+    let (top, root) = ground.part(path)?;
+    let object = format!("HEAD:{}", within(top, path)?);
     Call::new(&["cat-file", "blob", &object])
         .source(root)
         .env(SOURCE)
@@ -796,13 +890,13 @@ pub(super) fn fetched(
     if wanted.is_empty() || wanted.len() > SITES {
         return Err("Name the packages to download.".into());
     }
-    let (root, listing) = linked(db, project)?;
-    let files: Vec<&str> = listing.split('\0').filter(|f| !f.is_empty()).collect();
-    let read = |path: &str| blob(&root, &files, path);
+    let ground = Ground::open(db, project)?;
+    let files = ground.files();
+    let read = |path: &str| blob(&ground, &files, path);
     for one in wanted {
         fetch::fetch(
+            db,
             project,
-            &root,
             &files,
             &read,
             &runner::search(),
@@ -818,22 +912,27 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
     if command.len() > 1024 || command.chars().any(char::is_control) {
         return Err("Give the command on one line of at most 1024 characters.".into());
     }
-    let (root, listing) = linked(db, project)?;
-    let files: Vec<&str> = listing.split('\0').filter(|f| !f.is_empty()).collect();
-    let read = |path: &str| blob(&root, &files, path);
+    let ground = Ground::open(db, project)?;
+    let files = ground.files();
+    let read = |path: &str| blob(&ground, &files, path);
     let kept = |kind: &str, folders: &[&str]| fetch::kept(project, kind, folders, &read);
     let installed = |folder: &str| {
-        root.join(folder).join("node_modules").is_dir() || kept("Node.js", &[folder]).is_some()
+        (ground.place(folder)).is_some_and(|(_, _, at)| at.join("node_modules").is_dir())
+            || kept("Node.js", &[folder]).is_some()
     };
     let mut fetch: Vec<Fetch> = vec![];
-    let (found, mut notes) = sites_with(&files, &read, &installed);
+    let tops: Vec<String> = ground.parts.iter().map(|(top, _)| top.clone()).collect();
+    let (found, mut notes) = sites_with(&tops, &files, &read, &installed);
     if !command.is_empty() {
         // They speak of checks that the command replaces.
         notes.clear();
     }
     let nothing = found.is_empty();
     let nix = runner::nix_store().is_ok();
-    let shell = nix && files.contains(&"flake.nix");
+    // One grant has one set of tools, so the first repository with a shell
+    // gives it.
+    let flake = (tops.iter()).find(|t| files.contains(&under(t, "flake.nix").as_str()));
+    let shell = nix && flake.is_some();
     let place = if nix {
         "its Nix store, where every account on it can read them"
     } else {
@@ -842,13 +941,13 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
     let mut search = runner::search();
     let mut draft = Draft::default();
     let mut stage = if prepare && !nothing {
-        Some(outside::Stage::open(project, &root)?)
+        Some(outside::Stage::open(db, project)?)
     } else {
         None
     };
     let mut extra: Vec<String> = vec![];
     if let Some(stage) = stage.as_ref().filter(|_| shell) {
-        match stage.shell() {
+        match stage.shell(flake.map_or("", String::as_str)) {
             Ok(own) => {
                 draft.path = own
                     .search
@@ -874,12 +973,11 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         let mut own = None;
         let mut need = site.need;
         if matches!(need, Need::Python | Need::Imports) {
-            own = outside::site(&root, &root.join(&site.folder), need == Need::Python).or_else(
-                || {
-                    let at = kept("Python", &[&site.folder])?;
-                    outside::environment(&root, &at.join("venv"), need == Need::Python)
-                },
-            );
+            let pytest = need == Need::Python;
+            own = ground.python(&site.folder, None, pytest).or_else(|| {
+                let at = kept("Python", &[&site.folder])?;
+                ground.python(&site.folder, Some(at), pytest)
+            });
             if let Some(home) = own.as_ref().and_then(|s| s.home.clone()) {
                 search.insert(0, home);
             }
@@ -962,7 +1060,10 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
             notes.push(format!("The project's Python environment was made for {}, and Formation found no matching Python that a check can use.", own.version));
             continue;
         }
-        let mut installed = root.join(&site.folder).join("node_modules");
+        let Some((_, _, here)) = ground.place(&site.folder) else {
+            continue;
+        };
+        let mut installed = here.join("node_modules");
         if need == Need::Node && !installed.is_dir() {
             if let Some(at) = kept("Node.js", &[&site.folder]) {
                 installed = at.join("node_modules");
@@ -993,7 +1094,7 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
                 continue;
             };
             let gained = match need {
-                Need::Unlocked => match stage.lock(&needs, &at) {
+                Need::Unlocked => match stage.lock(&site.folder, &needs, &at) {
                     Ok(Some(outside)) => {
                         notes.push("The Rust project has no Cargo.lock in its last commit, so its checks use the versions Formation chose from this computer.".into());
                         if outside {
@@ -1383,7 +1484,8 @@ mod tests {
             })
         };
         let chosen = |here: &str| {
-            let (found, notes) = sites_with(&files, &read, &|folder| folder == here);
+            let (found, notes) =
+                sites_with(&[String::new()], &files, &read, &|folder| folder == here);
             let other = if here == "b" { "so a was" } else { "so b was" };
             assert!(notes.iter().any(|n| n.contains(other)), "{notes:?}");
             found.into_iter().map(|s| s.folder).collect::<Vec<_>>()

@@ -12,7 +12,7 @@
 //! the programs, the settings or the ceilings. Those belong to the owner.
 use super::{
     gitbox::{self, COPY, Call},
-    looks, now, remote, space, system,
+    looks, now, remote, repos, space, system,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot, tools::tools};
 use base64::Engine;
@@ -1620,6 +1620,7 @@ pub(super) fn check_then(
         .iter()
         .find(|c| c.name == name)
         .ok_or("This project's runner has no check with that name.")?;
+    repos::current(db, &space)?;
     let command = snapshot::hash(&serde_json::to_vec(&(&saved.digest, check, &space.head))?);
     let place = remote::place(db, space.project)?;
     // Another computer may hold the end of an earlier start of this check.
