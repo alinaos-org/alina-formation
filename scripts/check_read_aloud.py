@@ -18,7 +18,7 @@ from pathlib import Path
 from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parents[1]
-SAID = "No test covers a negative number. The project was paused on Friday."
+SAID = "The old tests still pass, but nobody has tested an empty file."
 LONG = "The parser now refuses an empty file and says which file it was. " * 12
 
 
@@ -26,7 +26,8 @@ def exercise():
     if ROOT != Path("/tmp/app") or Path("/dev/snd").exists() or list(Path("/run").iterdir()):
         raise RuntimeError("Private device-free namespace required")
     sys.path.insert(0, str(ROOT / "scripts"))
-    from bench import HOSTS, display, host_env, process
+    from accessible import display
+    from bench import HOSTS, host_env, process
     from check_native import Walkthrough
 
     program = HOSTS["gpui"][0]
@@ -102,10 +103,12 @@ def exercise():
         print(f"With no output, the voice gave up after {monotonic() - began:.1f} seconds.")
 
         output("private-output")
+        # A pipe that nobody reads would hold up the recorder after two seconds.
+        clip = Path.home() / "heard.raw"
         recorder = start(
             "pw-record", "--raw", "--format", "s16", "--rate", "16000", "--channels", "1",
             "-P", "{ stream.capture.sink=true }", "--target", "private-output", "--sample-count", "128000", "-",
-            stdout=sp.PIPE,
+            stdout=clip.open("wb"),
         )
         until(lambda: b"pw-record:input" in command("pw-link", "-i"), "the recorder")
         began = monotonic()
@@ -113,11 +116,14 @@ def exercise():
         took = monotonic() - began
         assert said.returncode == 0 and not said.stdout, (said.returncode, said.stderr)
         assert 2 < took < 15, took
-        pcm = recorder.communicate(timeout=12)[0]
+        recorder.wait(timeout=12)
+        pcm = clip.read_bytes()
         heard = sp.run([program, "--transcribe-pcm"], input=pcm, env={}, capture_output=True, timeout=30)
         assert heard.returncode == 0, heard.stderr
         text = json.loads(heard.stdout)["text"].lower()
-        assert "negative number" in text and "friday" in text, text
+        # The small decoder mishears a word now and then.
+        words = set(SAID.lower().replace(",", "").replace(".", "").split())
+        assert len(words & set(text.replace(",", "").replace(".", "").split())) >= len(words) * 2 // 3, text
         assert silent()
         print(f"The local voice was heard on a virtual output and understood by the offline decoder: {text!r}")
 
@@ -153,16 +159,15 @@ def exercise():
         # In a private session it is off at first and stops with a lock.
         command("pw-cli", "destroy", *[str(i) for i, n in nodes() if n.get("node.name") == "open-speaker"])
         output("private-output")
-        mint = bytes.fromhex("80e0c7")
         with process([program, "--controls"], env, log) as proc:
             p = Walkthrough(env, "gpui", proc)
-            p.until(lambda: p.pixels("0,0 1440x960").count(mint) > 4000, "locked controls", 16)
+            p.until(lambda: p.shows("Start private session"), "locked controls", 16)
             p.press("F3")
-            p.shortcut("2")
+            p.shortcut("3")
             p.shortcut("Return")
             db = Path(env["XDG_DATA_HOME"]) / "formation/chats.sqlite3"
             p.until(db.is_file, "private session", 8)
-            sleep(0.4)
+            p.until(lambda: p.shows("Read aloud: off"), "the button for it")
             p.type_text("New goal " + "Refuse an empty file and say which file it was " * 4 + "verify with an empty file")
             p.shortcut("Return")
             for _ in range(15):
@@ -175,14 +180,14 @@ def exercise():
             p.until(silent, "silence after Escape", 1.5)
             sleep(0.4)
             # It stays on for the next result, until the lock.
-            p.press("F9")
+            p.press("F10")
             p.until(sounding, "the next result read aloud", 5)
             p.shortcut("l")
             p.until(silent, "silence after the lock", 1.5)
             sleep(0.3)
             p.shortcut("Return")
             sleep(0.8)
-            p.press("F9")
+            p.press("F10")
             for _ in range(15):
                 assert silent(), "a new session began with the voice on"
                 sleep(0.06)

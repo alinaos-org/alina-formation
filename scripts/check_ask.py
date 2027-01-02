@@ -15,7 +15,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
+import check_choose as choose
 import check_consult as consult
 import check_controls as controls
 import check_cycle as cyc
@@ -37,13 +39,20 @@ TOLD = {
 def test(home):
     data = home / "data"
     profile = data / "formation"
-    for name in ("codex", "claude"):
-        exe = home / name
-        exe.write_text(CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
-        exe.chmod(0o700)
+
+    def install(script):
+        for name in ("codex", "claude"):
+            (home / name).write_text(script)
+            (home / name).chmod(0o700)
+
+    plain = CLIENT.replace("#!/usr/bin/env python3", f"#!{sys.executable}")
+    install(plain)
     for sub in ("", "codex", "claude", "claude/config"):
         (profile / sub).mkdir(parents=True, exist_ok=True, mode=0o700)
     (profile / "claude/claude").symlink_to(home / "claude")
+    # What a sign-in leaves behind. Formation looks only at whether it is there.
+    for sign in ("claude/config/.credentials.json", "codex/auth.json"):
+        (profile / sign).write_text("{}")
     env = {
         "HOME": str(home),
         "XDG_DATA_HOME": str(data),
@@ -77,7 +86,8 @@ def test(home):
     )
     unit = ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-q"]
     spare = ["python3", "-B", "-c", "pass"]
-    checks = [{"name": "unit", "argv": unit, "limits": cyc.limits()}]
+    syntax = ["python3", "-B", "-c", "import ast; ast.parse(open('src/calc.py').read())"]
+    checks = [{"name": n, "argv": argv, "limits": cyc.limits()} for n, argv in (("unit", unit), ("syntax", syntax))]
     runner = {"schema": "formation.runner/1", "roots": found["roots"], "path": found["path"], "checks": checks}
     ask(env, action="save_runner", project=project, previous=0, runner=runner)
 
@@ -131,7 +141,12 @@ def test(home):
     assert told["state"] == "unknown" and told["wrote"], told
     assert say.startswith("Claude Code says the evidence does not show this: No."), say
     # An automatic choice takes the client that did not write the change.
+    install(choose.client())
+    for name, models in (("claude", [choose.OPUS, choose.SONNET]), ("codex", [choose.LUNA, choose.TERRA])):
+        (profile / name / "models").write_text(json.dumps(models))
+        (profile / name / "answer-question").write_text(json.dumps(TOLD))
     told, _ = question("auto")
+    install(plain)
     assert told["by"].startswith("Codex") and told["chosen"] and not told.get("wrote"), told
 
     # Anything else is no answer, and nothing asks again by itself.
@@ -150,7 +165,7 @@ def test(home):
     before = len(sent("codex"))
     for text in ("", "  ", "x" * 1001, "Bell\u0007?"):
         refuse(env, "Ask one question", action="question", run=run, question=text, advisor={"client": "codex"})
-    refuse(env, "Name a model", action="question", run=run, question=WHY, advisor={"client": "codex", "model": "--x"})
+    refuse(env, "Name a model", action="question", run=run, question=WHY, advisor={"client": "codex", "model": "a model"})
     assert len(sent("codex")) == before
 
     # ---- One at a time. A stop ends it, and the run cannot be removed below it.
@@ -203,7 +218,7 @@ def test(home):
     words = f"ask about the result: {WHY}"
 
     def session(grant="projects"):
-        return Session(controls.host(env), grant)
+        return Session(lambda: controls.host(env), grant, str(home))
 
     with session("goals") as h:
         reason(h.review(words), "denied")
@@ -235,7 +250,8 @@ def test(home):
         h.review(words)
         h.cancel()
         assert h.confirm(h.review(words)) == {"kind": "question_requested"}
-        wait_for(lambda: latest()["state"] == "answered" and len(sent("codex")) == before + 1, "the answer")
+        wait_for(lambda: latest()["state"] not in ("asking", "stopped") and len(sent("codex")) > before, "the answer")
+        assert latest()["state"] == "answered" and len(sent("codex")) == before + 1, latest()
         fields = dict(h.review("read the answer about the result").fields)
         assert fields["Answer"] == "It adds triple, which returns three times a number.", fields
         assert fields["From"] == "The opinion of Codex." and "does not have" in fields["Take care"], fields
@@ -286,16 +302,24 @@ def test(home):
 class Session:
     """A private session that is open for one block."""
 
-    def __init__(self, host, grant):
-        self.host, self.grant = host, grant
+    def __init__(self, make, grant, path):
+        self.make, self.grant = make, grant
+        # A session hands its own PATH on, so only the synthetic clients may
+        # be found there.
+        self.path = patch.dict(os.environ, PATH=path)
 
     def __enter__(self):
+        self.path.start()
+        self.host = self.make()
         opened = self.host.__enter__()
         controls.start(opened, "voice", self.grant)
         return opened
 
     def __exit__(self, *why):
-        return self.host.__exit__(*why)
+        try:
+            return self.host.__exit__(*why)
+        finally:
+            self.path.stop()
 
 
 if __name__ == "__main__":
