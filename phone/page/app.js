@@ -425,6 +425,12 @@ function changeScreen(e) {
     e.attempts.length > 0 && [h("h2", {}, "Attempts"), h("ol", { class: "list" }, e.attempts.map((a) => h("li", { class: "row" },
       h("span", {}, clean(a.summary)),
       h("p", { class: "small quiet" }, `${clean(a.by)} · ${clean(a.reason || a.standing)}`))))],
+    e.sights.length > 0 && [h("h2", {}, "Pages before and after"), h("ul", { class: "list" }, e.sights.map((s) => h("li", { class: "row" },
+      h("p", {}, clean(s.say)),
+      s.fault && h("p", { class: "small bad" }, clean(s.fault)),
+      (s.state !== "same" || s.fault) && h("div", { class: "pair" }, ["before", "after"].map((side) => s[side] && h("figure", {},
+        h("figcaption", { class: "small quiet" }, side === "before" ? "Before" : "After"),
+        h("img", { loading: "lazy", src: `/api/picture?run=${e.run}&sha=${s[side]}`, alt: `The page ${clean(s.page)} ${side} the change` })))))))],
     files.length > 0 && [
       h("h2", {}, many(files.length, "file", "files")),
       h("label", { class: "tick" }, h("input", { type: "checkbox", checked: wrapped, onchange: (ev) => {

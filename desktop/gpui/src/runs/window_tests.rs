@@ -1143,3 +1143,42 @@ fn a_run_that_waits_for_its_subscription_gets_one_worker(cx: &mut TestAppContext
     desk.tick();
     SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
 }
+
+#[gpui::test]
+fn a_picture_that_is_gone_says_nothing_and_is_asked_for_once(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let sight = |page: &str, state, sha: &str| wb::Sight {
+        check: "pages".into(),
+        page: page.into(),
+        width: 800,
+        height: 600,
+        state,
+        part: 40,
+        area: [0, 500, 20, 20],
+        before: sha.repeat(64),
+        after: sha.repeat(64),
+        say: format!("{page} said."),
+        fault: String::new(),
+    };
+    let mut view = run(A, wb::RunState::Stopped);
+    view.sights = vec![
+        sight("home", wb::Seeing::Same, "a"),
+        sight("settings", wb::Seeing::Changed, "b"),
+    ];
+    desk.open(view.clone());
+    desk.with(|panel, _, _| panel.status = "As it was.".into());
+    let asked = desk.take(|a| matches!(a, wb::Action::Picture { .. }));
+    // One that looks the same is told in words alone.
+    assert!(
+        matches!(&asked.action, wb::Action::Picture { sha256, .. } if *sha256 == "b".repeat(64))
+    );
+    asked.say.send(refusal()).unwrap();
+    drop(asked);
+    desk.quiet();
+    assert_eq!(desk.status(), "As it was.");
+    let missing = desk.with(|panel, _, _| panel.pictures.missing(&view));
+    assert!(
+        missing.is_empty(),
+        "a refused picture is asked for again and again"
+    );
+}

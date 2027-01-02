@@ -584,13 +584,81 @@ fn spelled(check: &wb::Check) -> String {
         l.seconds,
         l.memory_mib,
         count(l.cpus as usize, "processor", "processors"),
-    )
+    ) + &check.look.as_ref().map_or_else(String::new, |look| {
+        let mut text = format!("\nThen opens in {} at {}", look.browser, look.measured());
+        for page in &look.pages {
+            text.push_str(&format!("\n· {}", page.said()));
+        }
+        text
+    })
+}
+
+/// What the owner asked a page check to open, if they asked for one.
+fn pages(line: &crate::spec::Line, project: i64) -> Res<Option<Action>> {
+    let (open, still) = (line.all("page"), line.all("still"));
+    let more = !open.is_empty() || !still.is_empty();
+    if !line.has("pages") {
+        return if more || line.has("size") || line.has("port") {
+            Err(Fail::usage(
+                "--page, --still, --size and --port go with --pages.",
+            ))
+        } else {
+            Ok(None)
+        };
+    }
+    for other in ["suggest", "packages", "download", "set-aside", "file"] {
+        if line.has(other) {
+            return Err(Fail::usage(format!(
+                "--pages and --{other} do not go together."
+            )));
+        }
+    }
+    let both = open.iter().map(|p| (p, false));
+    let pages = both
+        .chain(still.iter().map(|p| (p, true)))
+        .map(|(path, still)| wb::Page {
+            name: wb::page_name(path),
+            path: path.clone(),
+            steps: vec![],
+            still,
+        })
+        .collect();
+    let sizes = line
+        .all("size")
+        .iter()
+        .map(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some(wb::Size {
+                width: w.trim().parse().ok()?,
+                height: h.trim().parse().ok()?,
+            })
+        })
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| Fail::usage("Give a size as WIDTHxHEIGHT, such as 1280x800."))?;
+    let port = match line.number("port")? {
+        Some(n) => Some(
+            n.try_into()
+                .map_err(|_| Fail::usage("--port takes a number up to 65535."))?,
+        ),
+        None => None,
+    };
+    Ok(Some(Action::SuggestLook {
+        project,
+        command: line.get("command").unwrap_or_default().into(),
+        port,
+        pages,
+        sizes,
+    }))
 }
 
 pub fn checks(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let p = choose(ctx.line.get("project"))?;
     let (revision, runner) = granted(p.project)?;
+    if let Some(action) = pages(&ctx.line, p.project)? {
+        proposed(term, p.project, revision, worker::ask(action)?)?;
+        return Ok(0);
+    }
     if let Some(path) = ctx.line.get("file") {
         let text = std::fs::read(path).map_err(|_| Fail::new("That file could not be read."))?;
         let runner: wb::Runner = serde_json::from_slice(&text)

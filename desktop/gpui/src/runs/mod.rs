@@ -5,6 +5,7 @@ mod accounts;
 pub(super) mod change;
 mod choosing;
 mod machines;
+mod pages;
 mod plan;
 mod pull;
 mod queue;
@@ -59,6 +60,8 @@ pub(super) enum Then {
     Start,
     /// A read after a refusal. The open run's sentence does not replace it.
     Keep,
+    /// A picture of a page. Without it the words still say what changed.
+    Picture,
 }
 
 impl Then {
@@ -466,6 +469,8 @@ enum Tap {
     Suggest,
     LoadRunner,
     Command,
+    /// Propose a check that looks at the project's pages.
+    Pages,
     Packages,
     Download,
     SetAside,
@@ -572,6 +577,8 @@ pub(super) struct Panel {
     opening: Option<String>,
     run: Option<Box<wb::RunView>>,
     bundle: Option<Box<wb::Bundle>>,
+    /// Pictures of the open run's pages.
+    pictures: pages::Pictures,
     /// The run, and when it last changed, whose evidence was asked for.
     evidence: Option<(String, i64)>,
     /// The change in that evidence, and comments on its lines.
@@ -685,6 +692,7 @@ impl Panel {
             opening: None,
             run: None,
             bundle: None,
+            pictures: pages::Pictures::default(),
             evidence: None,
             review: change::Review::new(cx),
             details: false,
@@ -989,6 +997,7 @@ impl Panel {
 
     fn heard(&mut self, event: wb::Event, driving: bool, then: Then, cx: &mut Context<Self>) {
         match event {
+            wb::Event::Error { .. } if then == Then::Picture => {}
             wb::Event::Error { message } => {
                 // Before the first project there is nothing more to read, and
                 // the page already says what to do.
@@ -1135,6 +1144,9 @@ impl Panel {
                         self.evidence = Some(now);
                     }
                     let waits = run.resumes.is_some();
+                    for action in self.pictures.missing(&run) {
+                        self.ask_for(action, Then::Picture);
+                    }
                     self.run = Some(run);
                     if waits {
                         self.carry_on();
@@ -1216,6 +1228,7 @@ impl Panel {
                 }
                 self.bundle = Some(bundle);
             }
+            wb::View::Picture { sha256, png, .. } => self.pictures.add(sha256, &png),
             wb::View::Discarded { run } => {
                 if self.open_run() == Some(run.as_str()) {
                     self.close();
@@ -1236,6 +1249,7 @@ impl Panel {
     fn forget(&mut self) {
         self.pulls.clear();
         self.bundle = None;
+        self.pictures.clear();
         self.evidence = None;
         self.review.clear();
     }
@@ -1744,6 +1758,7 @@ impl Panel {
                 | Tap::Suggest
                 | Tap::LoadRunner
                 | Tap::Command
+                | Tap::Pages
                 | Tap::Packages
                 | Tap::Download
                 | Tap::SetAside
@@ -1889,6 +1904,7 @@ impl Panel {
                 "f" if self.run.is_none() && k.modifiers.shift => Tap::Every,
                 "f" if self.run.is_none() => Tap::Find,
                 "s" if self.run.is_none() => Tap::Split,
+                "y" if self.run.is_none() && k.modifiers.shift => Tap::Pages,
                 "y" if self.run.is_none() => Tap::Race,
                 "s" if k.modifiers.shift => Tap::StartParts,
                 "s" => Tap::Parts,
@@ -2018,6 +2034,7 @@ mod tests {
             criteria_digest: String::new(),
             table: Vec::new(),
             beside: Vec::new(),
+            sights: Vec::new(),
             altered: Vec::new(),
             searching: Vec::new(),
             branch: String::new(),
@@ -2079,10 +2096,12 @@ mod tests {
                 expect: vec![],
                 tests: vec![],
                 protect: vec![],
+                looks: vec![],
             }),
             patch: String::new(),
             results: vec![],
             beside: vec![],
+            sights: vec![],
             searching: vec![],
             author: author.into(),
         };

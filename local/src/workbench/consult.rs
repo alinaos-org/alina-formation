@@ -665,6 +665,41 @@ mod tests {
     }
 
     #[test]
+    fn pages_are_explained_only_where_a_check_looks_at_them() {
+        let sight = crate::bench::Sight {
+            check: "pages".into(),
+            page: "home".into(),
+            width: 800,
+            height: 600,
+            state: crate::bench::Seeing::Changed,
+            part: 40,
+            area: [0; 4],
+            before: String::new(),
+            after: String::new(),
+            say: "Home changed.".into(),
+            fault: String::new(),
+        };
+        let review = |sights| Ask::Review {
+            goal: String::new(),
+            criteria: Box::new(criteria()),
+            patch: String::new(),
+            results: vec![],
+            beside: vec![],
+            sights,
+            searching: vec![],
+            author: "Ada".into(),
+        };
+        assert!(!task(&review(vec![])).contains("PAGES"));
+        let asked = task(&review(vec![sight]));
+        assert!(asked.contains("PAGES") && asked.contains("You do not see the pictures"));
+        // The example in the other request is a valid answer.
+        let shape = LOOKS.split_once("\"looks\":").unwrap().1;
+        let shape = shape.split_once("\n").unwrap().0;
+        let views: Vec<crate::bench::Views> = serde_json::from_str(shape).unwrap();
+        assert_eq!(views[0].still, ["home"]);
+    }
+
+    #[test]
     fn a_reply_is_one_json_answer_or_nothing() {
         let plain = r#"{"answer":"evidence","paths":["calc.py"]}"#;
         let expected = Answer::Evidence {

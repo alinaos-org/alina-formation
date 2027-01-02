@@ -3489,6 +3489,63 @@ pub enum Seeing {
     Unsteady,
 }
 
+impl Look {
+    /// The sizes in words.
+    pub fn measured(&self) -> String {
+        let all: Vec<String> = self
+            .sizes
+            .iter()
+            .map(|s| format!("{} by {}", s.width, s.height))
+            .collect();
+        all.join(", ")
+    }
+}
+
+impl Page {
+    /// What opening this page does, in words an owner can approve.
+    pub fn said(&self) -> String {
+        let steps: Vec<String> = self.steps.iter().map(Do::said).collect();
+        format!(
+            "{} at {}{}{}",
+            self.name,
+            self.path,
+            if steps.is_empty() {
+                String::new()
+            } else {
+                format!(", then {}", steps.join(", "))
+            },
+            if self.still {
+                ". No change may alter how it looks"
+            } else {
+                ""
+            }
+        )
+    }
+}
+
+/// A short name for a page from its path.
+pub fn page_name(path: &str) -> String {
+    let name: String = path
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(".html")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let name: Vec<&str> = name.split('-').filter(|w| !w.is_empty()).collect();
+    match name.join("-") {
+        n if n.is_empty() || n == "index" => "home".into(),
+        n => n.chars().take(32).collect(),
+    }
+}
+
 /// One page at one size, before and after a change.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Sight {

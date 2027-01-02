@@ -7,6 +7,7 @@ use crate::{
     wb::{self, Action, Allowed, Ask, QueueItem, QueueState, RunState, RunView, View},
     worker::{self, Drive},
 };
+use base64::Engine as _;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -602,10 +603,33 @@ pub fn evidence(id: &str) -> Res<Value> {
     Ok(json!({
         "run": bundle.run, "goal": bundle.goal, "state": bundle.state, "files": bundle.files,
         "patch": bundle.patch, "cut": whole > SHOWN, "table": bundle.table,
-        "beside": bundle.beside, "altered": bundle.altered, "searching": bundle.searching,
+        "beside": bundle.beside, "sights": bundle.sights, "altered": bundle.altered, "searching": bundle.searching,
         "opinions": bundle.opinions, "attempts": bundle.attempts, "moved": bundle.moved,
         "exchanges": bundle.exchanges,
     }))
+}
+
+/// One picture of a page, if this run's comparison names it.
+pub fn picture(id: &str, sha: &str) -> Res<Vec<u8>> {
+    if !wb::hex(id, &[32]) || !wb::hex(sha, &[64]) {
+        return Err("There is no such picture.".into());
+    }
+    let View::Run { run } = worker::ask(Action::Run { run: id.into() })?.1 else {
+        return unexpected();
+    };
+    if !run.sights.iter().any(|s| s.before == sha || s.after == sha) {
+        return Err("There is no such picture.".into());
+    }
+    let action = Action::Picture {
+        space: run.space.clone(),
+        sha256: sha.into(),
+    };
+    let View::Picture { png, .. } = worker::ask(action)?.1 else {
+        return unexpected();
+    };
+    base64::engine::general_purpose::STANDARD
+        .decode(png)
+        .map_err(|_| "The picture could not be read.".into())
 }
 
 // ---- The overview.

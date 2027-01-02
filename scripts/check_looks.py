@@ -298,6 +298,7 @@ def test(home):
     assert view["state"] == "verified", view["journal"][-3:]
     sights = {(s["page"], s["width"]): s for s in view["sights"]}
     dark = sights["dark", 390]
+    assert "wider than the screen" in sights["settings", 390]["say"], sights["settings", 390]
     for which, at in {"settings": settings_pair(sights), "dark": dark}.items():
         for side in ("before", "after"):
             png = picture(at[side], view["space"])
@@ -404,6 +405,9 @@ def test(home):
     record, _ = check()
     assert record["outcome"] == "passed", record["detail"]
 
+    by_command(env, project, source)
+    elsewhere(env, project, home / "elsewhere")
+
     # ---- Pictures go with the copy they belong to.
     at = data / "formation/workbench" / verified["space"] / "looks"
     kept = list(at.glob("*.png"))
@@ -414,6 +418,103 @@ def test(home):
     assert git(source, "status", "--porcelain") == "" and scopes() == before
     assert not reached, "a page reached this computer"
     listener.close()
+
+
+def by_command(env, project, source):
+    """The same from a terminal: read the proposal, allow it, and keep the pictures of a run."""
+    command = WORKER.with_name("formation")
+    if not command.exists():
+        print("There is no formation command beside this worker, so that part is left out.")
+        return
+    terminal = {**env, "NO_COLOR": "1", "TERM": "dumb"}
+
+    def formation(*args, code=0):
+        run = subprocess.run([command, *args], env=terminal, cwd=source, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+        assert run.returncode == code, (args, run.returncode, run.stdout, run.stderr)
+        return run.stdout + run.stderr
+
+    before = ask(env, action="runner", project=project)["revision"]
+    assert "go with --pages" in formation("checks", "--page", "/", code=2)
+    assert "such as 1280x800" in formation("checks", "--pages", "--size", "big", code=2)
+    refused = formation("checks", "--pages", "--page", "//example.com", code=1)
+    assert "starts with one slash" in refused, refused
+    assert ask(env, action="runner", project=project)["revision"] == before, "a refused proposal was saved"
+    said = formation("checks", "--pages", "--still", "/", "--page", "/settings.html", "--size", "800x600", "--yes")
+    assert "home at /. No change may alter how it looks" in said and "settings at /settings.html" in said, said
+    now = ask(env, action="runner", project=project)
+    look = next(c["look"] for c in now["runner"]["checks"] if c["name"] == "pages")
+    assert now["revision"] == before + 1 and look["sizes"] == [{"width": 800, "height": 600}], look
+    assert look["pages"] == [{"name": "settings", "path": "/settings.html"}, {"name": "home", "path": "/", "still": True}], look
+    view = ask(
+        env,
+        action="begin",
+        project=project,
+        goal=GOAL,
+        policy={"attempts": 1, "review": "off"},
+        script=scripted(
+            ("script: scout", EVIDENCE), ("script: planner", criteria()), ("script: builder", change(settings_html=DARK))
+        ),
+    )
+    assert view["state"] == "verified", view["journal"][-3:]
+    shown = formation("show", view["id"][:8])
+    assert "Pages before and after" in shown and "Home at 800 by 600 looks the same." in shown, shown
+    assert "It now shows the button “Dark mode”." in shown, shown
+    to = source.parent / "pictures"
+    assert "Saved 6 pictures" in formation("show", view["id"][:8], "--pictures", str(to))
+    assert len(list(to.glob("pages-dark-800x600-*.png"))) == 2, list(to.iterdir())
+    assert "there already" in formation("show", view["id"][:8], "--pictures", str(to), code=1)
+    ask(env, action="discard", run=view["id"], confirmed=True)
+
+
+def elsewhere(env, project, base):
+    """Pages on another computer, and a whole run that moves there and brings its pictures back."""
+    import check_remote as remote
+
+    base.mkdir()
+    tower = remote.Tower(base)
+    try:
+        tower.up()
+        [machine] = ask(env, action="add_machine", machine=tower.reach())["machines"]
+        there = machine["id"]
+        ask(env, action="trust_machine", machine=there, fingerprint=tower.print(), confirmed=True)
+        ask(env, action="probe_machine", machine=there, project=project)
+        ask(env, action="prepare_machine", machine=there, project=project, confirmed=True)
+        ask(env, action="use_machine", project=project, machine=there, confirmed=True)
+        space = ask(env, action="open", project=project)["space"]["id"]
+        record = ask(env, action="check", space=space, name="pages")["record"]
+        assert record["outcome"] == "passed" and record["place"] == remote.NAME, (record["detail"], record["output"])
+        for shot in record["looks"]:
+            assert ask(env, action="picture", space=space, sha256=shot["sha256"])["png"], shot
+        ask(env, action="close", space=space, confirmed=True)
+        ask(env, action="use_machine", project=project)
+        known = scopes()
+        worker = start(
+            env,
+            action="begin",
+            project=project,
+            goal=GOAL,
+            policy={"attempts": 1, "review": "off"},
+            script=scripted(
+                ("script: scout", EVIDENCE),
+                ("script: planner", criteria(differ=["settings"])),
+                ("script: builder", change(settings_html=DARK)),
+            ),
+        )
+        wait_for(lambda: scopes() - known, "the run's first check")
+        run = next(r["id"] for r in ask(env, action="runs", project=project)["runs"] if r["state"] == "working")
+        ask(env, action="halt", run=run)
+        worker.wait(timeout=30)
+        view = ask(env, action="send_run", run=run, machine=there, confirmed=True)
+        assert view["state"] == "verified" and "away" not in view, view["journal"][-3:]
+        changed = [s for s in view["sights"] if s["state"] != "same"]
+        assert changed and not any(s.get("fault") for s in view["sights"]), view["sights"]
+        for sight in changed:
+            for side in ("before", "after"):
+                assert ask(env, action="picture", space=view["space"], sha256=sight[side])["png"], sight
+        ask(env, action="discard", run=run, confirmed=True)
+        ask(env, action="remove_machine", machine=there, confirmed=True)
+    finally:
+        tower.finish()
 
 
 def settings_pair(sights):

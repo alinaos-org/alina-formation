@@ -496,7 +496,12 @@ fn altered(a: &Seen, b: &Seen) -> Option<String> {
             i64::from(b.at[2]) * i64::from(b.at[3]) > i64::from(a.at[2]) * i64::from(a.at[3]);
         did.push(if grew { "is larger" } else { "is smaller" }.into());
     }
-    (!did.is_empty()).then(|| format!("{} {}", called(b), did.join(", ")))
+    (!did.is_empty()).then(|| {
+        let last = did.pop().unwrap_or_default();
+        let most = did.join(", ");
+        let and = if most.is_empty() { "" } else { " and " };
+        format!("{} {most}{and}{last}", called(b))
+    })
 }
 
 fn capital(text: &str) -> String {

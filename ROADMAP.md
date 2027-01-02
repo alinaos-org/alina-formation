@@ -4,6 +4,8 @@
 
 **Edit live with an agent · 2027-01-01.** [Claude Code or Codex edits a private copy](docs/55-edit-live.md) while its owner steers it, comments on lines and goes back. [ADR 109](docs/adr/109-edit-live.md). Next, show and continue a conversation on the phone page, and hold one with an API account or a local model.
 
+**Check what a page looks like · 2027-01-01.** [A check opens the project's pages in a sandboxed browser](docs/56-check-pages.md), compares pictures before and after a change and describes the difference in words. [ADR 113](docs/adr/113-check-pages.md). Next, send the pictures to reviewers that accept them, and try it on a project whose server needs a database.
+
 **On a phone · 2026-12-31.** [A page that the owner's computer serves](docs/52-phone.md) shows runs, starts and approves them and sends alerts, without an account or a relay. [ADR 108](docs/adr/108-a-page-for-the-phone.md). Next, try it on a real iPhone and Android phone over a tailnet.
 
 **A designed window · 2026-12-27.** The Linux desktop has [one window with one navigation column](docs/adr/089-a-designed-window.md), a home that starts with the work, a searchable list of places and [22 themes with other choices of appearance](docs/50-getting-started.md#choose-how-it-looks). Next, use what owners say about it, and qualify text size and contrast on physical glasses.

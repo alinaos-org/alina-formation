@@ -333,8 +333,10 @@ impl<'a> Browser<'a> {
             ("Network.enable", json!({})),
             (
                 "Emulation.setDeviceMetricsOverride",
+                // A narrow window and not a phone, which would draw a page that
+                // names no width on a much wider sheet.
                 json!({"width": size.width, "height": size.height, "deviceScaleFactor": 1,
-                    "mobile": size.width < 600}),
+                    "mobile": false}),
             ),
             (
                 "Emulation.setEmulatedMedia",

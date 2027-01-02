@@ -132,7 +132,7 @@ fn a_change_is_told_by_place_amount_and_what_is_there() {
         "Settings at 200 by 100 changed over most of the page",
         "It now shows the button “Dark mode”.",
         "It no longer shows the link “Help”.",
-        "The button “Save” changed the colour of its background from white to blue, moved down by 24.",
+        "The button “Save” changed the colour of its background from white to blue and moved down by 24.",
     ] {
         assert!(got.say.contains(words), "{words} is not in {}", got.say);
     }
