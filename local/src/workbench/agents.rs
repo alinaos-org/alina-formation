@@ -367,6 +367,18 @@ pub(super) struct Place {
     model: String,
     space: PathBuf,
     head: String,
+    /// The folder beside the copy that it works in.
+    scratch: &'static str,
+}
+
+impl Place {
+    /// Somewhere a run's own request never works, so both can be answered.
+    pub(super) fn apart(self) -> Self {
+        Self {
+            scratch: "asked",
+            ..self
+        }
+    }
 }
 
 pub(super) fn place(db: &Connection, advisor: &Advisor, space: &str) -> Result<Place> {
@@ -376,6 +388,7 @@ pub(super) fn place(db: &Connection, advisor: &Advisor, space: &str) -> Result<P
         model: model.into(),
         space: space::dir(space)?,
         head: space::load(db, space)?.head,
+        scratch: "agent",
         agent,
     })
 }
@@ -440,7 +453,7 @@ fn summary(said: &str, name: &str) -> String {
 /// One reply for a waiting run.
 pub(super) fn ask(place: &Place, ask: &Ask, last: &str, stop: &AtomicBool) -> Outcomes {
     let mut exchange = Exchange::default();
-    let scratch = place.space.join("agent");
+    let scratch = place.space.join(place.scratch);
     let asked = answer(place, ask, last, stop, &scratch, &mut exchange);
     // The copy is the project's text. It does not outlive the request.
     let _ = runner::wipe(&scratch);

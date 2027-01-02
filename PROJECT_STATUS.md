@@ -14,7 +14,7 @@ Branch `claude/project-thread-ojo896`. ALINA did this work through Claude Code o
 * **Pages, sizes and steps are frozen with the criteria.** A page that had to stay the same or had to differ can fail the change. A picture never makes up for a failed test.
 * **The words come from the pictures and the page, not from a model.** They reach the window, the terminal, the phone page, voice and glasses, reviewers and apps over MCP.
 * **A run that moves to another computer** brings its pictures back.
-* **The run ledger is now version 19,** so an older Formation cannot open it afterwards.
+* **The run ledger is now version 20,** so an older Formation cannot open it afterwards.
 
 API spending and model requests: none. The checks use synthetic clients and a made-up site.
 
@@ -28,6 +28,30 @@ API spending and model requests: none. The checks use synthetic clients and a ma
 | The `replay` group | Not run |
 
 **Not done.** Reviewers read the description and not the pictures. Browsers from Snap or Flatpak, macOS and Windows are not supported. What a page loads from the internet is missing from its pictures. Code of the project runs beside the browser and could draw a false picture. Moving was tried with a second SSH server on this computer, not a second computer. No physical glasses were used. Next: let a reviewer that accepts pictures judge them, and try the check on a real web project.
+
+## Questions about a result, and a local voice · 2027-01-01
+
+Branch `claude/project-thread-rotjdl`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **The owner can ask why something changed or what was not tested.** A model answers from the run's own records, and nothing in the run changes. It works in the window, with `formation ask`, as JSON and from a private session. [How it works](docs/49-development-workbench.md#ask-a-question-about-a-result), [ADR 114](docs/adr/114-questions-about-a-result.md)
+* **A private session asks only where its owner set a daily number.**
+* **The voice package can read results aloud** on this computer, off at first. [How it works](docs/48-project-controls.md#have-it-read-aloud)
+* **The dictation check works again.** It looked for the colours and positions of the old window.
+* The run ledger is now version 19, so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the desktop | Passed, clean |
+| The new `check_ask` | Passed |
+| The new `check_read_aloud`, on the voice package | Passed. The offline decoder understood what was recorded on a virtual output. Escape, the lock and a lost output ended it |
+| `check_controls_voice`, repaired | Passed |
+| A question asked and answered by keyboard in the packaged window, in `check_shift_ui` | Passed |
+| All 142 checks of the runner, worker, desktop, accessibility and package groups | 136 passed beside each other. `pair_a11y`, `agents` and `shift_ui` passed when run alone, and `pilot` from a folder outside `.claude`. `cycle` and `runner` still expected ledger version 15 and passed once that was corrected |
+| The `replay` group, and any run with a real client | Not run |
+
+**Not done.** No real model has answered a question, and nobody has listened through a physical speaker or glasses. The phone page and the MCP server take no questions. An agent the owner added can read its copy of the project, so its answer may rest on more than the evidence. Next: ask a real run a few questions and judge the answers.
 
 ## Six small improvements for every day · 2027-01-01
 

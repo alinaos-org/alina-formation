@@ -20,17 +20,18 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e"
 
 
-def sandbox(package, fixtures):
-    desktop, kit, seat, isolation = (
+def sandbox(package, fixtures, check="check_controls_voice"):
+    desktop, kit, seat, isolation, access = (
         path.resolve(strict=True)
         for path in (
             package,
             fixtures,
             ROOT / "result-tools",
             ROOT / "result-isolation",
+            ROOT / "result-a11y",
         )
     )
-    for path in (desktop, kit, seat, isolation):
+    for path in (desktop, kit, seat, isolation, access):
         if path.parent != Path("/nix/store"):
             raise ValueError("Expected immutable test inputs")
     with tempfile.TemporaryDirectory() as tmp:
@@ -84,6 +85,9 @@ def sandbox(package, fixtures):
             seat,
             "/tmp/app/result-tools",
             "--symlink",
+            access,
+            "/tmp/app/result-a11y",
+            "--symlink",
             kit,
             "/tmp/app/fixtures",
             "--symlink",
@@ -96,9 +100,11 @@ def sandbox(package, fixtures):
             "/tmp/app",
         ]
         for file in (
+            "accessible.py",
             "bench.py",
             "check_native.py",
             "check_controls_voice.py",
+            "check_read_aloud.py",
             "preview_goals.py",
         ):
             cmd.extend(
@@ -117,10 +123,10 @@ def sandbox(package, fixtures):
                 kit / "bin/dbus-run-session",
                 "--config-file=/tmp/app/fixtures/session.conf",
                 "--",
-                seat / "bin/python3",
+                access / "bin/python3",
                 "-Bu",
                 "-c",
-                "from scripts.check_controls_voice import exercise; exercise()",
+                f"from scripts.{check} import exercise; exercise()",
             ]
         )
         sp.run(cmd, env=env, timeout=135, check=True)
@@ -280,7 +286,8 @@ def exercise():
     ):
         raise RuntimeError("Private device-free namespace required")
     sys.path.insert(0, str(ROOT / "scripts"))
-    from bench import HOSTS, display, host_env, process
+    from accessible import display
+    from bench import HOSTS, host_env, process
     from check_native import Walkthrough
 
     sample = ROOT / "fixtures/public-speech.wav"
@@ -379,15 +386,12 @@ def exercise():
             assert not list(Path("/tmp").glob("formation-example-*"))
             with process(args, env, log) as proc:
                 p = Walkthrough(env, "gpui", proc)
-                mint = bytes.fromhex("80e0c7")
-                p.until(lambda: p.pixels("0,0 1440x960").count(mint) > 4000, "demo", 16)
+                p.until(lambda: p.shows("Start private session"), "demo", 16)
                 sleep(0.4)
                 p.press("F3")
                 p.shortcut("2")
                 p.shortcut("Return")
-                p.until(
-                    lambda: p.pixels("0,740 1440x220").count(mint) > 1900, "demo input"
-                )
+                p.until(lambda: p.shows("Listen once"), "demo input")
                 assert not recording() and not recorder_process()
                 p.shortcut("m")
                 if allow:
@@ -455,46 +459,25 @@ def exercise():
         ):
             p = Walkthrough(pointer, "gpui", proc)
             db = Path(pointer["XDG_DATA_HOME"]) / "formation/chats.sqlite3"
-            mint = bytes.fromhex("80e0c7")
-
-            def primary(top, height):
-                # The only filled action here is Start or Confirm. The height
-                # varies with text wrapping in the review.
-                data = p.pixels(f"350,{top} 158x{height}")
-                ys = [
-                    i
-                    for i in range(height)
-                    if data[474 * i : 474 * (i + 1)].count(mint) > 75
-                ]
-                if len(ys) < 15:
-                    return None
-                return top + (ys[0] + ys[-1]) // 2
-
-            p.until(lambda: primary(545, 130), "private session button", 16)
+            p.until(lambda: p.shows("Start private session"), "private session button", 16)
             sleep(0.4)
-            p.click(477, 260)  # Voice
-            p.click(625, 414)  # Manage projects
-            p.click(395, primary(545, 130))
+            p.tap("Voice", role="button")
+            p.tap("Manage projects")
+            p.tap("Start private session")
             p.until(db.is_file, "button-only voice session", 7)
-            p.until(lambda: p.pixels("0,906 160x50").count(mint) > 2000, "editor")
-            p.click(434, 365)  # Create
-            p.click(220, 925)  # Dictate value
+            p.tap("Create")
+            p.tap("Dictate value")
             p.until(recording, "capture by button", 4)
-            play_clip(p, lambda: p.click(77, 927))  # Done speaking
+            play_clip(p, lambda: p.tap("Done speaking"))
             p.until(lambda: not recording(), "manual mute")
-            p.cursor("set", "60", "710")
-            p.until(
-                lambda: p.pixels("0,906 160x50").count(mint) > 2000,
-                "review by button",
-                16,
-            )
-            p.click(62, 925)
-            p.until(lambda: primary(445, 180), "confirmation by button")
+            p.until(lambda: p.shows("Review", role="button"), "review by button", 16)
+            p.tap("Review", role="button")
+            p.until(lambda: p.shows("Confirm", role="button"), "confirmation by button")
             with closing(sqlite3.connect(db)) as sql:
                 assert sql.execute(
                     "SELECT count(*) FROM control_changes"
                 ).fetchone() == (0,)
-            p.click(414, primary(445, 180))
+            p.tap("Confirm", role="button")
 
             def saved():
                 with closing(sqlite3.connect(db)) as sql:
@@ -503,8 +486,8 @@ def exercise():
                     ).fetchall() == [("create", "voice")]
 
             p.until(saved, "button-only project save", 7)
-            p.click(1393, 30)  # Lock
-            p.until(lambda: primary(545, 130), "lock by button")
+            p.tap("Lock", role="button")
+            p.until(lambda: p.shows("Start private session"), "lock by button")
             assert not recording() and not recorder_process()
         print(
             "Button-only voice workflow created a project after review and locked with no keystrokes or clipboard."
@@ -512,11 +495,7 @@ def exercise():
 
         with process([program, "--controls"], env, log) as proc:
             p = Walkthrough(env, "gpui", proc)
-            p.until(
-                lambda: p.pixels("0,0 1440x960").count(bytes.fromhex("80e0c7")) > 4000,
-                "locked controls",
-                16,
-            )
+            p.until(lambda: p.shows("Start private session"), "locked controls", 16)
             p.press("F3")
             p.shortcut("3")
             p.shortcut("Return")

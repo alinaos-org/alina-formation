@@ -11,13 +11,16 @@ except the new objects and the new branch.
 
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 import check_cycle as cyc
 from check_cycle import ROOT, ask, criteria, git, refuse, scripted, write
+from check_live import CLIENT as LIVE
 from check_revise import ACCEPT
 
 GOAL = "Add a triple endpoint and show it on the page."
@@ -219,6 +222,28 @@ def test(home):
     assert [m["at"] for m in bundle["members"]] == ["api", "web", "docs", "api/vendor/limits"], bundle["members"]
     assert "a/web/client.py" in bundle["patch"] and bundle["moved"] is False
     refuse(env, "no repository this goal may change", action="begin", project=project, goal=GOAL, policy={"allow": ["src"]})
+    same()
+
+    # ---- A question about it is asked with both changes and what the folders
+    # are. The synthetic client is gone again afterwards.
+    told = {"answer": "told", "short": "Both gained triple.", "more": [], "known": True}
+    client = data / "formation/claude"
+    (client / "config").mkdir(parents=True, mode=0o700)
+    client.chmod(0o700)
+    (client / "config/.credentials.json").write_text("{}")
+    (home / "claude").write_text(LIVE.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
+    (home / "claude").chmod(0o700)
+    (client / "claude").symlink_to(home / "claude")
+    (client / "synthesis").write_text(json.dumps({**told, "files": ["api/server.py", "web/client.py", "server.py"]}))
+    asked = ask(env, action="question", run=one, question="What changed?", advisor={"client": "claude"})
+    [asked] = asked["questions"]
+    assert asked["state"] == "answered" and asked["astray"] == 1, asked
+    assert asked["files"] == ["api/server.py", "web/client.py"], asked
+    [sent] = (client / "requests").read_text().splitlines()
+    sent = json.loads(json.loads(sent).split("REQUEST\n")[1])
+    assert {"api/server.py", "web/client.py"} <= {e["path"] for e in sent["evidence"]}, sent["evidence"]
+    assert "several Git repositories" in sent["goal"], sent["goal"]
+    shutil.rmtree(client)
     same()
 
     # ---- A branch in each, or in none.

@@ -601,6 +601,36 @@ pub enum Action {
     EndSpoken {
         project: i64,
     },
+    /// Let sessions ask this many questions about results here in 24 hours.
+    /// The reviewer of the same arrangement answers them. 0 takes it back.
+    AllowQuestions {
+        project: i64,
+        daily: u32,
+    },
+    /// Ask a model one question about a run, answered from its stored evidence
+    /// alone. This changes nothing in the run, whatever the answer says.
+    Question {
+        run: String,
+        question: String,
+        advisor: Advisor,
+    },
+    /// The same from a private session, after its owner heard who answers.
+    /// `seen` names the arrangement that was shown to them.
+    SpokenQuestion {
+        run: String,
+        question: String,
+        seen: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// What was asked about a run, and the answers. Asks nobody.
+    Questions {
+        run: String,
+    },
+    /// Ask the model that is answering a question to stop.
+    QuestionStop {
+        run: String,
+    },
     /// Start one goal the owner spoke or typed in a private session or on a
     /// paired phone. `seen` names the arrangement that was shown to them.
     Spoken {
@@ -1877,14 +1907,27 @@ pub struct Allowed {
     /// Goals started this way in the last 24 hours.
     #[serde(default)]
     pub used: u32,
-    /// Names everything above but the count. A host sends it back with a goal,
-    /// so nothing starts under limits its owner did not read.
+    /// Questions about results a session may ask in 24 hours. 0 allows none.
+    #[serde(default, skip_serializing_if = "none")]
+    pub questions: u32,
+    /// Questions asked this way in the last 24 hours.
+    #[serde(default, skip_serializing_if = "none")]
+    pub asked: u32,
+    /// Names everything above but the counts. A host sends it back with a
+    /// goal, so nothing starts under limits its owner did not read.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub seen: String,
 }
 
 /// Goals a session may start in one project in 24 hours.
 pub const MAX_DAILY: u32 = 12;
+
+/// Questions a session may ask in one project in 24 hours.
+pub const MAX_QUESTIONS: u32 = 48;
+/// Questions kept with one run. The oldest goes first.
+pub const KEPT_QUESTIONS: usize = 40;
+/// The most bytes in a question.
+pub const MAX_QUESTION: usize = 1000;
 
 /// Whether work goes on when no window is open and after a restart.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -3047,6 +3090,89 @@ pub enum Ask {
     /// Several models work on the goal, each in its own run. Their requests
     /// are open there.
     Race { of: u32 },
+    /// The owner asks about a result. No run ever waits for this, and its
+    /// answer changes none.
+    Question {
+        goal: String,
+        question: String,
+        /// Earlier questions about this run and their answers, oldest first.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        earlier: Vec<Asked>,
+        facts: Box<Recorded>,
+        /// The patch, one entry for each file it changes.
+        evidence: Vec<Excerpt>,
+    },
+}
+
+/// An earlier question about a run.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Asked {
+    pub question: String,
+    pub answer: String,
+}
+
+/// What Formation recorded about a run, for a question about it. Everything
+/// but the measurements is the word of a model or the output of a program.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Recorded {
+    /// How far the run got, in Formation's own words.
+    pub state: String,
+    /// The criteria that were fixed before the change was written.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub criteria: String,
+    /// Test files those criteria wrote.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tests: Vec<String>,
+    pub results: Vec<Row>,
+    /// How the project's pages looked before and after, in words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<String>,
+    /// Checks outside the criteria. They decided nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub beside: Vec<Aside>,
+    /// Every check the owner granted, and the command it runs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<Granted>,
+    /// Those this run has no result of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub never_ran: Vec<String>,
+    /// The end of what a check printed when it did not pass.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub output: Vec<Printed>,
+    /// Earlier tests in which the change removes or rewrites lines.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub altered: Vec<String>,
+    /// Tests that search the code instead of running it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub searching: Vec<String>,
+    /// Whether someone else had to review the change, and what they said.
+    pub review: ReviewRule,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opinions: Vec<Opinion>,
+    /// Every change that was tried, without its checks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attempts: Vec<Attempt>,
+    /// Every file the change touches.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<Touched>,
+    /// True when `evidence` is a change that did not stand.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unfinished: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<Portion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub racers: Vec<Racer>,
+    /// The run step by step, in Formation's own words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub journal: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Printed {
+    pub check: String,
+    pub outcome: Outcome,
+    /// Untrusted text.
+    pub end: String,
 }
 
 /// Where the owner lets a reply write, so nobody has to guess it.
@@ -3075,6 +3201,7 @@ impl Ask {
             Self::Approve { .. } => "approve",
             Self::Part { .. } => "part",
             Self::Race { .. } => "race",
+            Self::Question { .. } => "question",
         }
     }
     /// What the change is for. A part's own run has its goal.
@@ -3086,6 +3213,7 @@ impl Ask {
             | Self::Review { goal, .. }
             | Self::Split { goal, .. }
             | Self::Survey { goal, .. }
+            | Self::Question { goal, .. }
             | Self::Approve { goal, .. } => goal,
             Self::Part { .. } | Self::Race { .. } => "",
         }
@@ -3096,7 +3224,8 @@ impl Ask {
             Self::Criteria { evidence, .. }
             | Self::Change { evidence, .. }
             | Self::Split { evidence, .. }
-            | Self::Survey { evidence, .. } => Some(evidence),
+            | Self::Survey { evidence, .. }
+            | Self::Question { evidence, .. } => Some(evidence),
             _ => None,
         }
     }
@@ -3129,9 +3258,27 @@ pub enum Answer {
     Survey {
         ideas: Vec<Idea>,
     },
+    /// What the evidence says about a question. An opinion.
+    Told {
+        /// One plain sentence that can be read aloud.
+        short: String,
+        /// More, one plain sentence each.
+        #[serde(default)]
+        more: Vec<String>,
+        /// The changed files it rests on.
+        #[serde(default)]
+        files: Vec<String>,
+        /// False when the evidence does not say.
+        #[serde(default = "yes")]
+        known: bool,
+    },
     Decline {
         reason: String,
     },
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// One improvement a survey found.
@@ -3342,6 +3489,104 @@ pub struct Revises {
     pub summary: String,
     #[serde(default, skip_serializing_if = "From::is_change")]
     pub how: From,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum InquiryState {
+    Asking,
+    Answered,
+    /// The evidence does not say.
+    Unknown,
+    /// The model would not answer.
+    Declined,
+    Failed,
+    Stopped,
+    /// The worker was lost. Whether it was asked is not known, and Formation
+    /// does not ask again.
+    Lost,
+}
+
+/// One question about a run and what came of it. The answer is the opinion of
+/// the model named, and no state of a run follows from it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Inquiry {
+    pub number: i64,
+    pub question: String,
+    /// Whom Formation asked.
+    pub by: String,
+    /// Why Formation picked them. Empty when the owner did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub chosen: String,
+    /// The same model wrote part of the change it speaks about.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wrote: bool,
+    pub state: InquiryState,
+    /// The answer in one sentence. Untrusted text.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub short: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more: Vec<String>,
+    /// Changed files it names. Only ones the evidence has.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+    /// How many files it named that the evidence does not have.
+    #[serde(default, skip_serializing_if = "none")]
+    pub astray: u32,
+    /// Why there is no answer, in Formation's own words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+    /// The run changed after this was asked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub older: bool,
+    /// The request itself, once it ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exchange: Option<Box<Exchange>>,
+    pub at: i64,
+}
+
+impl Inquiry {
+    /// What to say of it in Formation's own words: who, and how sure.
+    pub fn stands(&self) -> String {
+        let by = &self.by;
+        match self.state {
+            InquiryState::Asking => format!("{by} is answering."),
+            InquiryState::Answered if self.wrote => {
+                format!("The opinion of {by}, which wrote part of this change.")
+            }
+            InquiryState::Answered => format!("The opinion of {by}."),
+            InquiryState::Unknown => format!("{by} says the evidence does not show this."),
+            InquiryState::Declined => format!("{by} declined to answer."),
+            InquiryState::Failed | InquiryState::Stopped | InquiryState::Lost => self.why.clone(),
+        }
+    }
+
+    /// What an owner without a screen should know before they rely on it.
+    pub fn caution(&self) -> String {
+        let mut say = vec![];
+        let unseen = self.exchange.as_ref().map_or(0, |e| e.unseen.len());
+        if unseen > 0 {
+            say.push(format!(
+                "{unseen} changed {} did not fit, so it was not shown {}.",
+                if unseen == 1 { "file" } else { "files" },
+                if unseen == 1 { "that one" } else { "those" },
+            ));
+        }
+        if self.astray > 0 {
+            say.push(format!(
+                "It named {} the evidence does not have.",
+                if self.astray == 1 {
+                    "a file".into()
+                } else {
+                    format!("{} files", self.astray)
+                }
+            ));
+        }
+        if self.older {
+            say.push("The run has changed since.".into());
+        }
+        say.join(" ")
+    }
 }
 
 /// One part of a larger goal.
@@ -4471,6 +4716,12 @@ pub enum View {
     Evidence {
         bundle: Box<Bundle>,
     },
+    /// What was asked about a run, oldest first.
+    Questions {
+        run: String,
+        goal: String,
+        questions: Vec<Inquiry>,
+    },
     /// A pull request nobody has sent yet.
     PullOffer {
         offer: Box<PullOffer>,
@@ -5331,6 +5582,11 @@ pub fn validate_ideas(ideas: &[Idea], most: usize) -> Result<(), &'static str> {
 
 /// The most bytes in a goal or in a request for changes.
 pub const MAX_GOAL: usize = 4000;
+
+/// One question in plain text, on one line.
+pub fn valid_question(text: &str) -> bool {
+    !text.trim().is_empty() && text.len() <= MAX_QUESTION && !text.chars().any(hidden)
+}
 
 pub fn valid_goal(goal: &str) -> bool {
     !goal.trim().is_empty()
