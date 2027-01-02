@@ -37,6 +37,7 @@ Branch `claude/project-thread-rotjdl`. ALINA did this work through Claude Code o
 * **A private session asks only where its owner set a daily number.**
 * **The voice package can read results aloud** on this computer, off at first. [How it works](docs/48-project-controls.md#have-it-read-aloud)
 * **The dictation check works again.** It looked for the colours and positions of the old window.
+* **A question counts in the use over time,** also after its run is removed, and covers every repository of a run.
 * The run ledger is now version 19, so an older Formation cannot open it afterwards.
 
 API spending and model requests: none. The checks use synthetic clients.
@@ -48,7 +49,10 @@ API spending and model requests: none. The checks use synthetic clients.
 | The new `check_read_aloud`, on the voice package | Passed. The offline decoder understood what was recorded on a virtual output. Escape, the lock and a lost output ended it |
 | `check_controls_voice`, repaired | Passed |
 | A question asked and answered by keyboard in the packaged window, in `check_shift_ui` | Passed |
-| All 142 checks of the runner, worker, desktop, accessibility and package groups | 136 passed beside each other. `pair_a11y`, `agents` and `shift_ui` passed when run alone, and `pilot` from a folder outside `.claude`. `cycle` and `runner` still expected ledger version 15 and passed once that was corrected |
+| All 142 checks of the runner, worker, desktop, accessibility and package groups, before goals from GitHub, several repositories and the small improvements were merged in | 136 passed beside each other. `pair_a11y`, `agents` and `shift_ui` passed when run alone, and `pilot` from a folder outside `.claude`. `cycle` and `runner` still expected ledger version 15 and passed once that was corrected |
+| The runner group with support, cleanup and workbench, 42 in all, on the package of `0da44e0`, which holds everything merged before | 40 passed the first time. `choose_ui` saw the check scopes of others and passed alone. `talk_ui` pressed a shortcut before its second window took keys, and then passed 3 of 3 |
+| `check_read_aloud` and `check_controls_voice` on the voice package of `0da44e0` | Passed |
+| The worker, desktop, accessibility and package groups on `0da44e0` | Not run again. They passed before the last three merges |
 | The `replay` group, and any run with a real client | Not run |
 
 **Not done.** No real model has answered a question, and nobody has listened through a physical speaker or glasses. The phone page and the MCP server take no questions. An agent the owner added can read its copy of the project, so its answer may rest on more than the evidence. Next: ask a real run a few questions and judge the answers.
