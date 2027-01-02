@@ -360,7 +360,9 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
                     "Start this by itself {}? {} {}",
                     start.say(),
                     brief(&i.goal, 80),
-                    warning(&asked([(&i.policy, &i.advisor, &i.reviewer)].into_iter()))?
+                    warning(&asked(
+                        [(&i.policy, &i.advisor, i.reviewer.as_ref())].into_iter()
+                    ))?
                 ))?;
             }
             return add(term, Action::StartAt { item, start });
