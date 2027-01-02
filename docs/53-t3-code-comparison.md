@@ -49,7 +49,7 @@ So the useful question is which T3 Code features help Formation finish tested wo
 | Start work from a webhook | [Signatures, filters, duplicates, delivery log](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/project-settings.md) | None | Missing |
 | Start work from a new issue or pull request | [Workflow triggers](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/workflows.md) | None | Missing |
 | Programs of several steps that survive restarts | [Workflows](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/workflows.md) (Labs) | Fixed stages, parts, shifts and repeats | Missing, partly on purpose |
-| Keep the computer awake during work | [Setting](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/diagnostics.md) | [Goes on after it wakes](49-development-workbench.md#leave-it-alone-for-a-week). It does not hold sleep off | Weaker |
+| Keep the computer awake during work | [Setting](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/diagnostics.md) | [On mains power, if you turn it on](49-development-workbench.md#keep-the-computer-awake). Otherwise it goes on after it wakes | Has |
 | Health and diagnostics | [Diagnostics, traces, `t3 doctor`](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/diagnostics.md) | [`formation health`](49-development-workbench.md#leave-it-alone-for-a-week) and a [private support report](../local/src/support.rs) | Has |
 | Alerts on a phone | [Mobile notifications](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/remote-access.md) | [Encrypted alerts](52-phone.md#alerts) since this comparison. Not yet seen on a real phone | Has |
 
@@ -104,12 +104,12 @@ So the useful question is which T3 Code features help Formation finish tested wo
 | Use through glasses | Not found | [Private session with a reference host](48-project-controls.md), no device tested | Has, and T3 Code does not |
 | Home screen widgets | [Preview](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/home-screen-widgets.md) | None | Missing |
 | Terminal, file editor | [Terminal](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/terminal.md), [files](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/source-control.md) | None | Different |
-| Find old work | [Search by title, branch, message](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/thread-sidebar.md) | Runs are listed by project | Missing |
+| Find old work | [Search by title, branch, message](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/thread-sidebar.md) | [By words in a goal, summary, file, branch or pull request](49-development-workbench.md#find-an-earlier-run), also by voice | Has |
 | Import old conversations | [Claude Code, Codex and Pi](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/install.md) | None | Missing |
 | Themes | [Editor, VS Code themes, CSS](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/appearance.md) | [22 themes and your own file](50-getting-started.md) | Has |
 | Change keyboard shortcuts | [Settings and a file](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/keybindings.md) | Fixed shortcuts | Missing |
 | Replace the whole window | [Custom frontends](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/custom-frontends.md) | The [headless worker](49-development-workbench.md#use-it-without-a-display) serves any client | Different |
-| Update itself | [In the app](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/updating.md) | [Nix or the installer](51-install.md). It does not look for a new version | Weaker |
+| Update itself | [In the app](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/updating.md) | [Nix or the installer](51-install.md). It [names a new version](49-development-workbench.md#hear-about-new-versions) if you turn that on | Weaker |
 | macOS and Windows | [Both](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/install.md) | [Linux only](49-development-workbench.md#limits) | Missing |
 | Usage reports to the maker | [On at Minimal by default](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/telemetry.md) | [None](../README.md) | Different |
 
@@ -162,6 +162,8 @@ T3 Code takes webhooks with signatures, filters and protection against duplicate
 `t3.json` carries setup and defaults to every computer. Formation keeps checks and limits in its own library, so a second computer starts from nothing. Read an optional file that proposes checks, required checks and closed folders. It touches `suggest.rs`, `cli/src/project.rs` and the setup page. The file only proposes. Each computer's owner still grants the checks, and a changed file grants nothing new.
 
 ### 12. Small improvements that fit together (small)
+
+Done on 2027-01-01. [ADR 113](adr/113-everyday-improvements.md)
 
 | Improvement | Why | Files |
 |---|---|---|

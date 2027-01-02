@@ -310,6 +310,9 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl I | Let Formation choose both, or name them yourself again |
 | Ctrl Shift I | Read each allowed route's list of models |
 | Ctrl Shift Enter | Add the described improvement to the queue |
+| Ctrl Shift E | Write a [time at which it starts](#start-at-a-set-time) by itself. Ctrl Shift Enter then confirms it |
+| Ctrl Shift S in the list of runs | [Past work](#find-an-earlier-run): find a run, see use over time, remove old results |
+| Ctrl Shift Y in the list of runs | Use over time. Press it again to look further back |
 | Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
 | Ctrl H, then Ctrl Shift H | Show what a [pull request](#open-a-pull-request) would send, then send it. On one that is there, read its checks and remarks, then write an answer |
@@ -372,6 +375,11 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `scorecard` | Compare how clients and models did in earlier runs |
 | `choices` | List the models each route offers, and whom an automatic choice would ask now and why. Asks no model. With `refresh`, first ask the allowed routes for their lists |
 | `enqueue`, `queue`, `dequeue`, `set_queue` | Add, read and remove queued runs, pause them or change how many run at once |
+| `start_at` | Give a waiting entry a time to start by itself, or take it back. `enqueue` takes the same `start` |
+| `find` | Runs that hold every word of `text`, in one `project` or in all |
+| `used` | Requests and tokens of the last `days` by day, project and model |
+| `clean`, `set_clean` | List or remove finished runs older than `days`, or do that once a day. Need `confirmed` |
+| `set_awake`, `set_news` | Keep the computer awake while a run works. Ask once a day for the newest version |
 | `work_queue`, `stop_queue` | Work through the queue, or stop it and what it started |
 | `halt`, `resume` | Stop a run at the next safe point, or continue one that stopped or lost its worker |
 | `approve` | Start the proposed parts of a larger goal, or change those that are left. Needs `confirmed` |
@@ -896,6 +904,72 @@ Add several improvements, in one project or many, then start the queue once. [AD
 
 `at` counts minutes after midnight. End a repeat with `end_repeat` and its number. [ADR 084](adr/084-going-on-alone.md) records the rules.
 
+### Start at a set time
+
+Something for tonight needs no repeat. Describe it, press **Ctrl+Shift+E**, write `22:30`, `tomorrow 06:00` or `3d 06:00`, read whom it will ask and press **Ctrl+Shift+Enter**. An entry already in the queue can get a time too, and give it back.
+
+```bash
+formation improve --start 22:30 "Cover the parser with tests"
+formation queue start-at 3 tomorrow 06:00
+formation queue start-at 3 off
+```
+
+* You confirm once, when you set the time. Nobody asks again when it comes.
+* With [going on by itself](#go-on-after-a-restart-and-repeat) on, the timer starts it, also after a restart. Without it, one worker waits until the computer is turned off.
+* Formation does not wake a sleeping computer. Work that was due starts once, after it wakes.
+* Stopping the queue takes every set time back. A pause holds the work until you end the pause.
+* The time is this computer's own clock. `formation health` names the next start, and says so when nothing is there to do it.
+
+In a [private voice or glasses session](48-project-controls.md#development-runs), say `Start work at 22:30 on`, then the goal. On the [phone](52-phone.md), set the time under the goal.
+
+### Keep the computer awake
+
+`formation queue awake on`, or the same button in the queue, holds off sleep while a run works on this computer. It is off until you turn it on.
+
+* It holds only on mains power. On battery, Formation lets go within seconds.
+* It ends with the run, with a stop and with a lost worker.
+* Closing a laptop's lid, a nearly empty battery and your own request still put it to sleep.
+
+It uses the computer's own `systemd-inhibit`, so `systemd-inhibit --list` shows it.
+
+### Find an earlier run
+
+```bash
+formation find negative amount
+formation find --project calculator src/pay.py
+```
+
+It finds runs that hold every word in a goal, a summary, a changed file, a branch or a pull request, and says where. Large and small letters are the same. The start of a run's number works too. In the window, press **Ctrl+Shift+S**. In a private session, say `Find results about`, then a few words. The list it reads is numbered like `Results`, so `Read result two` goes on from there.
+
+### Clean up old results
+
+Each finished run keeps a private copy of its project.
+
+```bash
+formation clean              # list those older than 30 days, then ask
+formation clean 14 --always  # the same after 14 days, and then once a day
+formation clean off
+```
+
+A run goes only when all of this holds:
+
+* It is finished and older than the days you name.
+* It has no verified change, or its commit is on a local branch of your repository now. Formation looks at the repository each time, so a deleted branch keeps the run.
+* It is not among the newest three of its project.
+* No unfinished work starts from it.
+
+Stopped runs and [conversations](55-edit-live.md) always stay. Removal is for good. Your branches are not touched, and what the run used still counts below.
+
+### See use over time
+
+`formation usage`, `formation usage --days 7`, **Ctrl+Shift+Y** or `How much have I used?` show requests and tokens by project, model and day. The numbers are Formation's own records of runs and conversations. They leave out what you ask in a client's own window and the answers in [Local chats](42-develop.md). No provider is contacted. A client that reports no tokens is counted by requests, and the sum says how many those are. `formation limits` shows what a plan has left.
+
+### Hear about new versions
+
+`formation queue news on`, or the button in the queue, asks GitHub once a day for the number of the newest release. It is off until you turn it on. The request holds Formation's name and nothing about you, but GitHub sees your address, as with any page. `formation health` and **Home** then name the new version. With notices on, you get one for each version. Nothing is downloaded or installed. [Upgrade](51-install.md#upgrade-or-remove) when it suits you.
+
+[ADR 113](adr/113-everyday-improvements.md) records the rules for all six.
+
 ### Leave it alone for a week
 
 In the window, **Home** shows what needs you and **Show setup** adds every line. **F1** also finds it as **Health**. Elsewhere, use `formation health` or the request below. Every line says how one thing is, and one that is not done says what to do. The command ends with exit code 3 when something needs you.
@@ -913,6 +987,8 @@ In the window, **Home** shows what needs you and **Show setup** adds every line.
 | Last seven days | How many runs ended with a verified change, and how many without |
 | Disk space | How much is free |
 | An API account | Only when it is paused or near its ceiling |
+| Cleaning up | Only with a rule: what it says and what the last look removed |
+| Version | Only when you asked for it: the newest one known |
 
 What happens when something fails while nobody looks:
 
@@ -1058,6 +1134,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_tidy.py`](../scripts/check_tidy.py) | A real Rust library and recorded replies: tests and a change that only their formatting would have failed, code that does not parse, and tests in the file that has to change |
 | [`check_resume.py`](../scripts/check_resume.py) | Going on after a usage limit: known and unknown resets, signs of paid use, a lost worker, a stop, and a full Codex plan |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
+| [`check_everyday.py`](../scripts/check_everyday.py) | Staying awake on mains power only, a set time that is met, missed, changed, taken back or stopped, a search, a clean-up that keeps every change on no branch, use that outlives its run, and the newest version with useless answers |
 | [`check_week.py`](../scripts/check_week.py) | A simulated week with a clock it moves: eight nights, a worker ended after its durable writes, a full disk, sleep, a wrong clock, a lost network, an upgrade during a run, damaged files and the health report |
 | [`check_parts.py`](../scripts/check_parts.py) | A larger goal in parts with synthetic clients: approval and its refusals, closed tests, a failed part, an early end, a stop, workers killed again and again, one ceiling, a rejected whole, the queue and one commit for each part |
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |

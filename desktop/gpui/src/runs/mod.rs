@@ -5,6 +5,7 @@ mod accounts;
 pub(super) mod change;
 mod choosing;
 mod machines;
+mod past;
 mod plan;
 mod pull;
 mod queue;
@@ -533,6 +534,20 @@ enum Tap {
     Daily,
     Background,
     Notice,
+    Awake,
+    News,
+    /// Write a time at which queued work starts by itself.
+    Later,
+    /// Give an entry that time, or take its time back.
+    StartAt(usize),
+    /// Earlier runs, use over time and old results.
+    Past,
+    Seek,
+    Hit(usize),
+    Usage,
+    Old,
+    RemoveOld,
+    CleanDaily,
 }
 
 pub(super) struct Panel {
@@ -560,6 +575,10 @@ pub(super) struct Panel {
     accounts: accounts::Accounts,
     machines: machines::Machines,
     lines: queue::Queue,
+    past: past::Past,
+    /// When the next queued work starts by itself, and whether that shows.
+    begins: Entity<Editor>,
+    later: bool,
     projects: Vec<wb::Linked>,
     project: Option<i64>,
     runs: Vec<wb::RunBrief>,
@@ -641,6 +660,12 @@ impl Panel {
             e.entry(4, "What to change");
             e
         });
+        let begins = cx.new(|cx| {
+            let mut e = Editor::new("22:30, tomorrow 06:00 or 3d 06:00", 1, 40, cx);
+            e.entry(1, "Start at this time");
+            e
+        });
+        cx.observe(&begins, |_, _, cx| cx.notify()).detach();
         cx.observe(&note, |_, _, cx| cx.notify()).detach();
         cx.observe(&goal, |_, _, cx| cx.notify()).detach();
         cx.observe(&parts, |_, _, cx| cx.notify()).detach();
@@ -676,6 +701,9 @@ impl Panel {
             accounts: accounts::Accounts::new(cx),
             machines: machines::Machines::new(cx),
             lines: queue::Queue::default(),
+            past: past::Past::new(cx),
+            begins,
+            later: false,
             projects: Vec::new(),
             project,
             runs: Vec::new(),
@@ -863,7 +891,7 @@ impl Panel {
     }
 
     /// What is open. A change can take the focused field off the screen.
-    fn screen(&self) -> [bool; 7] {
+    fn screen(&self) -> [bool; 9] {
         [
             self.run.is_some(),
             self.revising,
@@ -872,6 +900,8 @@ impl Panel {
             self.accounts.open,
             self.lines.open,
             self.machines.form(),
+            self.past.open,
+            self.later,
         ]
     }
 
@@ -1188,6 +1218,19 @@ impl Panel {
                 self.machines_listed(machines, about, note);
             }
             wb::View::Accounts { accounts, priced } => self.accounted(accounts, priced),
+            wb::View::Found {
+                hits,
+                days,
+                removed,
+                ..
+            } => {
+                self.status = say.clone();
+                self.past.found(say, hits, days.map(|d| (d, removed)));
+            }
+            wb::View::Used { days, rows } => {
+                self.status = say.clone();
+                self.past.used(say, days, rows);
+            }
             wb::View::Followed { results, .. } => {
                 self.status = say;
                 self.followed = results;
@@ -1603,6 +1646,7 @@ impl Panel {
                         reviewer: self.setup.team.reviews(),
                         revises: Some(run),
                         remarks: self.review.remarks.clone(),
+                        start: None,
                     },
                     Then::Change,
                 );
@@ -1701,10 +1745,25 @@ impl Panel {
                 | Tap::Spoken
                 | Tap::Daily
                 | Tap::Background
-                | Tap::Notice,
+                | Tap::Notice
+                | Tap::Awake
+                | Tap::News
+                | Tap::Later
+                | Tap::StartAt(_),
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
+            (
+                Tap::Past
+                | Tap::Seek
+                | Tap::Hit(_)
+                | Tap::Usage
+                | Tap::Old
+                | Tap::RemoveOld
+                | Tap::CleanDaily,
+                None,
+                _,
+            ) => self.recall(tap, window, cx),
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
@@ -1856,6 +1915,7 @@ impl Panel {
                 // The same keys copy packages when there is nothing to download.
                 "k" if k.modifiers.shift && self.run.is_none() && self.downloads() => Tap::Download,
                 "d" => Tap::Details,
+                "e" if self.run.is_none() && k.modifiers.shift => Tap::Later,
                 "e" => {
                     self.advanced = !self.advanced;
                     if self.advanced {
@@ -1888,7 +1948,9 @@ impl Panel {
                 "b" if self.run.is_none() => Tap::Accounts,
                 "f" if self.run.is_none() && k.modifiers.shift => Tap::Every,
                 "f" if self.run.is_none() => Tap::Find,
+                "s" if self.run.is_none() && k.modifiers.shift => Tap::Past,
                 "s" if self.run.is_none() => Tap::Split,
+                "y" if self.run.is_none() && k.modifiers.shift => Tap::Usage,
                 "y" if self.run.is_none() => Tap::Race,
                 "s" if k.modifiers.shift => Tap::StartParts,
                 "s" => Tap::Parts,
@@ -1948,6 +2010,13 @@ impl Panel {
                     cx.stop_propagation();
                     return;
                 }
+                "enter"
+                    if self.run.is_none()
+                        && self.past.open
+                        && self.past.words.read(cx).focus.is_focused(window) =>
+                {
+                    Tap::Seek
+                }
                 "escape" if self.removing => Tap::Remove,
                 "escape" if self.run.is_some() && self.machines.sending => Tap::Send,
                 "escape" if self.run.is_none() && self.machines.asking() => {
@@ -1977,6 +2046,8 @@ impl Panel {
                 "escape" if self.setup.linking => Tap::Linking,
                 "escape" if self.accounts.open => Tap::Accounts,
                 "escape" if self.machines.open => Tap::Machines,
+                "escape" if self.past.open => Tap::Past,
+                "escape" if self.later => Tap::Later,
                 "escape" if self.lines.open => Tap::Lines,
                 "f5" => Tap::Refresh,
                 "f6" => Tap::Read,

@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
+* **Start work at a set time.** `formation improve --start 22:30 "GOAL"`, **Ctrl+Shift+E** in the window, a time on the phone, or `Start work at 22:30 on` by voice. [How it works](docs/49-development-workbench.md#start-at-a-set-time)
+* **Keep the computer awake while a run works,** on mains power only. Turn it on with `formation queue awake on`.
+* **Find an earlier run** by words of its goal, a file or a branch, with `formation find`, **Ctrl+Shift+S** or your voice.
+* **Clean up old results** with `formation clean`, once or every day. A verified change that is on no branch always stays.
+* **See use over time** by project, model and day with `formation usage`, from Formation's own records.
+* **Hear about new versions.** If you turn it on, Formation asks GitHub once a day for the newest version number. It installs nothing.
 * **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.
 * **Edit live with an agent.** [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy of your project. Steer it while it works, comment on lines, go back to any message with its files, run your checks and put the result on a branch. In the window, with `formation chat`, and from a private voice or glasses session.
 * **Comment on lines of a finished change.** Press the lines, or use `formation revise --on`. Each comment reaches the model with the lines it is about.

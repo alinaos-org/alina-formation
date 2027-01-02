@@ -505,9 +505,10 @@ impl Panel {
                         model,
                         result: Some(number),
                     } => format!("Keep the change by model {model} of result {number}"),
-                    Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. } => {
-                        String::new()
-                    }
+                    Intent::Projects { .. }
+                    | Intent::Goals { .. }
+                    | Intent::Results { .. }
+                    | Intent::Find { .. } => String::new(),
                     _ => return Ok(()),
                 };
                 self.reset(cx);

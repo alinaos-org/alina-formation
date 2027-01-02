@@ -466,7 +466,24 @@ impl Panel {
             )
             .aria_keyshortcuts("Control+T"),
         );
+        picker = picker.child(
+            quiet(
+                cx,
+                "past",
+                if self.past.open {
+                    "Close past work   Ctrl Shift S"
+                } else {
+                    "Past work…   Ctrl Shift S"
+                },
+                Tap::Past,
+            )
+            .aria_label("Past work. Find an earlier run, see use over time and remove old results")
+            .aria_keyshortcuts("Control+Shift+S"),
+        );
         body = body.child(picker);
+        if self.past.open {
+            body = body.child(self.past_card(window, cx));
+        }
         if self.machines.open {
             body = body.child(self.machines_card(window, cx));
         }
@@ -561,15 +578,32 @@ impl Panel {
                                 quiet(
                                     cx,
                                     "enqueue",
-                                    if self.plan.every().is_some() {
-                                        "Repeat it   Ctrl Shift Enter"
-                                    } else {
-                                        "Add to queue   Ctrl Shift Enter"
+                                    match self.start_time(cx) {
+                                        _ if self.plan.every().is_some() => {
+                                            "Repeat it   Ctrl Shift Enter".into()
+                                        }
+                                        Ok(Some(start)) => {
+                                            format!("Start it {}   Ctrl Shift Enter", start.say())
+                                        }
+                                        _ => "Add to queue   Ctrl Shift Enter".to_owned(),
                                     },
                                     Tap::Enqueue,
                                 )
                                 .aria_keyshortcuts("Control+Shift+Enter"),
                             )
+                            .children(self.plan.every().is_none().then(|| {
+                                quiet(
+                                    cx,
+                                    "later",
+                                    if self.later {
+                                        "No set time   Ctrl Shift E"
+                                    } else {
+                                        "Start at a set time…   Ctrl Shift E"
+                                    },
+                                    Tap::Later,
+                                )
+                                .aria_keyshortcuts("Control+Shift+E")
+                            }))
                             .child(
                                 quiet(
                                     cx,
@@ -593,7 +627,8 @@ impl Panel {
                                 },
                                 Tap::Advanced,
                             )),
-                    ),
+                    )
+                    .children(self.later_row(window, cx)),
             );
         if self.advanced {
             body = body.child(

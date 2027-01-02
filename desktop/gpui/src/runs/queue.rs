@@ -20,6 +20,18 @@ pub(super) struct Queue {
 }
 
 impl Queue {
+    pub(super) fn policy(&self) -> Option<wb::QueuePolicy> {
+        self.policy
+    }
+
+    /// Something starts by itself, and nobody is there to do it yet.
+    fn unattended(&self) -> bool {
+        self.items.iter().any(|i| i.due.is_some())
+            && !self.working
+            && !self.background.on
+            && self.policy.is_some_and(|p| !p.paused)
+    }
+
     fn count(&self, state: wb::QueueState) -> usize {
         self.items.iter().filter(|i| i.state == state).count()
     }
@@ -38,11 +50,13 @@ impl Queue {
         (item.state == wb::QueueState::Queued).then(|| (item.id, item.place.clone()))
     }
 
-    /// Everyone the waiting entries may ask, once each.
+    /// Everyone the entries that wait for the owner may ask, once each.
     fn asked(&self) -> Vec<wb::Advisor> {
         let mut all = Vec::<wb::Advisor>::new();
         for i in &self.items {
-            if matches!(i.state, wb::QueueState::Queued | wb::QueueState::Running) {
+            if matches!(i.state, wb::QueueState::Queued | wb::QueueState::Running)
+                && i.due.is_none()
+            {
                 let who = std::iter::once(&i.advisor).chain(&i.reviewer);
                 for a in who.flat_map(|a| i.policy.reach(a)) {
                     if !all.contains(&a) {
@@ -88,6 +102,9 @@ fn entry(i: &wb::QueueItem) -> String {
     if !i.place.is_empty() {
         line.push_str(&format!(" On {}.", i.place));
     }
+    if let Some(due) = &i.due {
+        line.push_str(&format!(" It starts by itself at {}.", due.say));
+    }
     if !i.note.is_empty() {
         line.push(' ');
         line.push_str(&i.note);
@@ -131,6 +148,56 @@ fn closed(goal: &str) -> String {
 }
 
 impl Panel {
+    /// When queued work starts by itself. `Err` while what was typed is no
+    /// time, so that it never waits for the owner unnoticed.
+    pub(super) fn start_time(&self, cx: &App) -> Result<Option<wb::Start>, &'static str> {
+        let text = self.begins.read(cx).value().trim();
+        if !self.later || text.is_empty() {
+            return Ok(None);
+        }
+        wb::Start::parse(text).map(Some).ok_or(
+            "Write a time such as 22:30, tomorrow 06:00 or 3d 06:00, at most 30 days from now.",
+        )
+    }
+
+    /// The field for that time, with who is asked when it comes.
+    pub(super) fn later_row(&self, window: &Window, cx: &Context<Self>) -> Option<Div> {
+        if !self.later {
+            return None;
+        }
+        let team = self.setup.team;
+        let names: Vec<String> = [Some(team.answers()), team.reviews()]
+            .into_iter()
+            .flatten()
+            .map(|a| a.place())
+            .collect();
+        let (say, tone) = match self.start_time(cx) {
+            Err(why) => (why.to_owned(), WARN),
+            Ok(None) => (
+                "Write when it starts. Without a time it waits in the queue for you.".into(),
+                MUTED,
+            ),
+            Ok(Some(start)) => (
+                format!(
+                    "Added to the queue, it starts by itself {} and sends this project's text to {}, within its limit of requests. This computer has to be on.",
+                    start.say(),
+                    names.join(", ")
+                ),
+                WARN,
+            ),
+        };
+        Some(
+            col()
+                .gap_2()
+                .child(views::field(&self.begins, window, cx))
+                .child(spoken(
+                    div().child(label(&say, 13., tone)),
+                    "later-note",
+                    say.clone(),
+                )),
+        )
+    }
+
     /// Handle a queue control. Anything else is ignored.
     pub(super) fn queueing(&mut self, tap: Tap, window: &mut Window, cx: &mut Context<Self>) {
         match tap {
@@ -148,6 +215,13 @@ impl Panel {
                     self.status = why.into();
                     return;
                 }
+                let start = match self.start_time(cx) {
+                    Ok(start) => start,
+                    Err(why) => {
+                        self.status = why.into();
+                        return;
+                    }
+                };
                 self.lines.open = true;
                 if let Some(every) = self.plan.every() {
                     self.ask_for(
@@ -172,6 +246,7 @@ impl Panel {
                         reviewer: self.setup.team.reviews(),
                         revises: None,
                         remarks: vec![],
+                        start,
                     },
                     Then::Add,
                 );
@@ -186,7 +261,9 @@ impl Panel {
             }
             Tap::WorkQueue if self.lines.open && !self.lines.working => {
                 let paused = self.lines.policy.filter(|p| p.paused);
-                let empty = self.lines.count(wb::QueueState::Queued) == 0
+                self.lines.carried = false;
+                let timed = self.lines.items.iter().filter(|i| i.due.is_some());
+                let empty = self.lines.count(wb::QueueState::Queued) == timed.count()
                     && self.lines.count(wb::QueueState::Running) == 0;
                 // Ending a pause also lets repeats and spoken goals start.
                 if empty && paused.is_none() {
@@ -288,6 +365,46 @@ impl Panel {
                     self.ask(wb::Action::SetNotice { on: !p.tell }, false);
                 }
             }
+            Tap::Awake if self.lines.open => {
+                if let Some(p) = self.lines.policy {
+                    self.ask(wb::Action::SetAwake { on: !p.awake }, false);
+                }
+            }
+            Tap::News if self.lines.open => {
+                if let Some(p) = self.lines.policy {
+                    self.ask(wb::Action::SetNews { on: !p.news }, false);
+                }
+            }
+            Tap::Later => {
+                self.later = !self.later;
+                if self.later {
+                    cx.on_next_frame(window, |this, window, cx| {
+                        this.begins.read(cx).focus.clone().focus(window, cx);
+                    });
+                } else {
+                    self.root.focus(window, cx);
+                }
+            }
+            Tap::StartAt(i) => {
+                let start = match self.start_time(cx) {
+                    Ok(start) => start,
+                    Err(why) => {
+                        self.status = why.into();
+                        return;
+                    }
+                };
+                if let Some(item) = self.lines.items.get(i) {
+                    // One that has a time gives it back.
+                    let start = start.filter(|_| item.due.is_none());
+                    if start.is_none() && item.due.is_none() {
+                        self.status = "Write the time first.".into();
+                        return;
+                    }
+                    self.lines.carried = false;
+                    let item = item.id;
+                    self.ask(wb::Action::StartAt { item, start }, false);
+                }
+            }
             Tap::Dequeue(i) => {
                 if let Some(item) = self.lines.items.get(i) {
                     self.ask(wb::Action::Dequeue { item: item.id }, false);
@@ -355,6 +472,11 @@ impl Panel {
                 self.goal.update(cx, |e, cx| e.set("", cx));
                 self.status = if self.plan.every().is_some() {
                     format!("Saved. {say}")
+                } else if matches!(self.start_time(cx), Ok(Some(_))) {
+                    self.later = false;
+                    self.begins.update(cx, |e, cx| e.set("", cx));
+                    self.lines.carried = false;
+                    format!("Added. It starts by itself at its time. {say}")
                 } else {
                     format!("Added. Nothing starts until you start the queue. {say}")
                 };
@@ -374,6 +496,9 @@ impl Panel {
             self.ask(wb::Action::Projects, true);
         }
         self.lines.say = say;
+        if self.lines.unattended() {
+            self.carry_on();
+        }
     }
 
     pub(super) fn queue_card(&self, cx: &Context<Self>) -> Div {
@@ -399,18 +524,44 @@ impl Panel {
                     .then(|| self.place_row(i, item, cx))
                     .flatten();
                 let (change, question) = place.unzip();
+                let fresh = item.state == wb::QueueState::Queued && item.run.is_none();
+                let time = match (&item.due, self.start_time(cx)) {
+                    _ if !fresh => None,
+                    (Some(_), _) => Some("Wait for me instead".to_owned()),
+                    (None, Ok(Some(start))) => Some(format!("Start it {}", start.say())),
+                    _ => None,
+                };
+                let time = time.map(|text| {
+                    let said = format!("{text}: {}", closed(&item.goal));
+                    button(
+                        cx,
+                        gpui::SharedString::from(format!("start-at-{}", item.id)),
+                        text,
+                        Tap::StartAt(i),
+                        false,
+                    )
+                    .aria_label(said)
+                });
                 line = line
                     .child(
-                        row().flex_wrap().gap_2().children(change).child(
-                            button(
-                                cx,
-                                gpui::SharedString::from(format!("dequeue-{}", item.id)),
-                                "Remove",
-                                Tap::Dequeue(i),
-                                false,
-                            )
-                            .aria_label(format!("Remove from the queue: {}", closed(&item.goal))),
-                        ),
+                        row()
+                            .flex_wrap()
+                            .gap_2()
+                            .children(change)
+                            .children(time)
+                            .child(
+                                button(
+                                    cx,
+                                    gpui::SharedString::from(format!("dequeue-{}", item.id)),
+                                    "Remove",
+                                    Tap::Dequeue(i),
+                                    false,
+                                )
+                                .aria_label(format!(
+                                    "Remove from the queue: {}",
+                                    closed(&item.goal)
+                                )),
+                            ),
                     )
                     .children(question.flatten());
             }
@@ -555,6 +706,20 @@ impl Panel {
                 })
                 .aria_keyshortcuts("Control+Shift+T"),
             );
+            let on = |on: bool| if on { "on" } else { "off" };
+            let awake = format!("Stay awake while a run works: {}", on(p.awake));
+            let news = format!("Look for new versions: {}", on(p.news));
+            controls = controls
+                .child(
+                    button(cx, "queue-awake", awake.clone(), Tap::Awake, p.awake).aria_label(
+                        format!("{awake}. Only on mains power, and only for work on this computer"),
+                    ),
+                )
+                .child(
+                    button(cx, "queue-news", news.clone(), Tap::News, p.news).aria_label(format!(
+                        "{news}. Asks GitHub once a day for the newest version number. Nothing is installed"
+                    )),
+                );
         }
         let mut why = if on {
             "This computer looks every quarter of an hour, also with no window open and after a restart, while you are logged in. It goes on with the queue you started and with what repeats, and starts nothing else.".to_owned()
@@ -659,11 +824,18 @@ mod tests {
             outcome: None,
             note: "Waiting for power.".into(),
             place: String::new(),
+            due: None,
         };
         assert_eq!(
             entry(&i),
             "Queued. Calculator: Add triple. Claude Code answers and you choose the review. Waiting for power."
         );
+        i.due = Some(wb::Due {
+            at: 1,
+            say: "22:30".into(),
+        });
+        assert!(entry(&i).contains("It starts by itself at 22:30."));
+        i.due = None;
         i.state = wb::QueueState::Done;
         i.outcome = Some(wb::RunState::Waiting);
         i.note.clear();
