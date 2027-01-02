@@ -717,6 +717,51 @@ pub const COMMANDS: &[Cmd] = &[
         ],
     },
     Cmd {
+        name: "ask",
+        args: "[QUESTION...]",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Ask a question about a result",
+        detail: "A model answers from what Formation recorded about the run: the change, the checks, the reviews and the steps. Nothing in the run changes, and the answer is an opinion that no result follows from. Without QUESTION it shows the earlier questions and answers. Without --run it takes the latest run that is not at work. It ends with exit code 3 when there is no answer or the evidence does not say. --daily lets your private voice and glasses sessions ask too.",
+        options: &[
+            PROJECT,
+            &[
+                value(
+                    "run",
+                    Some('r'),
+                    "RUN",
+                    Words::Runs,
+                    "The run to ask about, by the first characters of its number",
+                ),
+                value(
+                    "answers",
+                    None,
+                    "CLIENT[:MODEL]",
+                    CLIENTS,
+                    "Who answers. Without it, Formation picks a model that did not write the change where it can",
+                ),
+                flag(
+                    "aloud",
+                    None,
+                    "Read the last answer aloud with the local voice, in the voice package",
+                ),
+                flag("stop", None, "Ask whoever is answering to stop"),
+                value(
+                    "daily",
+                    None,
+                    "N",
+                    ON,
+                    "Let private sessions ask this many questions a day in the project, or 0 for none",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation ask \"What was not tested?\"",
+            "formation ask --run 3f2a --answers claude \"Why did the parser change?\"",
+            "formation ask --daily 8 --project Calculator",
+        ],
+    },
+    Cmd {
         name: "refresh",
         args: "[RUN]",
         words: Words::Runs,

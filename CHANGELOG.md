@@ -5,6 +5,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 ## Not yet released
 
 * **Give a goal pictures and files.** Attach a screenshot or a log in the window, with `--attach`, or from your phone. You see what goes to which model first, the location is removed from pictures, and a model that cannot see them is refused. [How it works](docs/49-development-workbench.md#give-a-goal-pictures-and-files)
+* **Ask a question about a result.** `formation ask "What was not tested?"`, or Ctrl+J on a run's page, or by voice. A model answers from what Formation recorded, and nothing in the run changes. Formation says whose opinion it is and when the records do not show an answer. [How it works](docs/49-development-workbench.md#ask-a-question-about-a-result)
+* **Have results read aloud on this computer.** The voice package can now speak as well as listen. It is off at first, sends no text anywhere, and stops when you lock the session or lose the output. [How it works](docs/48-project-controls.md#have-it-read-aloud)
 * **Start work at a set time.** `formation improve --start 22:30 "GOAL"`, **Ctrl+Shift+E** in the window, a time on the phone, or `Start work at 22:30 on` by voice. [How it works](docs/49-development-workbench.md#start-at-a-set-time)
 * **Keep the computer awake while a run works,** on mains power only. Turn it on with `formation queue awake on`.
 * **Find an earlier run** by words of its goal, a file or a branch, with `formation find`, **Ctrl+Shift+S** or your voice.

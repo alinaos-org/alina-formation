@@ -2,7 +2,9 @@
 //! remote input, arbitrary queries or access to the general worker protocol.
 //! A development run can be read, asked to stop, resumed and put on a branch.
 //! The queue can be read and asked to stop. See `runs`. A conversation with an
-//! editing agent can be read and steered. See `talks`.
+//! editing agent can be read and steered. See `talks`. A finished change can be
+//! asked about. See `asks`.
+mod asks;
 mod intent;
 #[cfg(test)]
 mod intent_tests;
@@ -33,6 +35,7 @@ enum Item {
     Refresh(Vec<String>),
     Work(runs::Work),
     Talk(talks::Control),
+    Ask(asks::Control),
 }
 struct Pending {
     ticket: String,
@@ -172,6 +175,14 @@ impl Session {
                 Item::Work(runs::Work::new(goal, at, attached))
             }
             Intent::AskChanges { note, result } => Item::Work(runs::Work::changing(note, result)),
+            Intent::AskAbout { question, result } => {
+                Item::Ask(asks::Control::new(asks::Kind::Ask {
+                    question,
+                    number: result,
+                }))
+            }
+            Intent::ReadAnswer { page } => Item::Ask(asks::Control::new(asks::Kind::Read { page })),
+            Intent::StopAsking => Item::Ask(asks::Control::new(asks::Kind::Stop)),
             Intent::TalkStatus => Item::Talk(talks::Control::new(talks::Kind::Status)),
             Intent::TalkSay { text } => Item::Talk(talks::Control::new(talks::Kind::Say(text))),
             Intent::TalkStop => Item::Talk(talks::Control::new(talks::Kind::Stop)),
@@ -283,6 +294,14 @@ impl Session {
                         };
                         shown
                     }
+                    Item::Ask(control) => {
+                        let Some(shown) =
+                            control.present(self.library.target()?, &mut self.results)?
+                        else {
+                            return Ok(Reply::NoRun);
+                        };
+                        shown
+                    }
                 };
                 remaining(self.deadline().min(p.until))?;
                 live()?;
@@ -334,6 +353,9 @@ impl Session {
                         work.confirm(self.library.target()?, &reviewed.binding, guard)
                     }
                     Item::Talk(control) => {
+                        control.confirm(self.library.target()?, &reviewed.binding, guard)
+                    }
+                    Item::Ask(control) => {
                         control.confirm(self.library.target()?, &reviewed.binding, guard)
                     }
                     // A list asks for nothing, so there is nothing to confirm.

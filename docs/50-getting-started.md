@@ -116,6 +116,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Let Formation find the work | `formation shift`, then `formation parts --start` |
 | [Let one goal change another repository too](56-several-repositories.md) | `formation repositories ../web` |
 | [Talk with an agent while it edits](55-edit-live.md) | `formation chat "WHAT YOU WANT"` |
+| Ask why something changed, or what was not tested | `formation ask "WHAT WAS NOT TESTED?"` |
 | Ask for changes to a finished result | `formation revise "WHAT TO CHANGE"`, or `--on FILE:LINE="COMMENT"` |
 | Bring a finished result to your newest commit | `formation refresh`, or `--all` for every one |
 | Give one goal to two models and keep the best tested change | `formation improve --race claude,codex "GOAL"` |

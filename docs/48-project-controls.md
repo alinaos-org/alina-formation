@@ -73,6 +73,19 @@ A compatible authenticated host may also pipe 0.25–8 seconds of 16 kHz mono si
 
 ![The local voice controls with the microphone off](previews/native-controls-voice.png)
 
+### Have it read aloud
+
+The same package can read on this computer. The ordinary one cannot, and shows no button for it.
+
+* **In a private session,** press **Ctrl+S** or **Read aloud**. It is off at first. It reads what is on screen, and then each new result.
+* **On a run's page,** **Ctrl+Shift+J** reads the newest [answer about the result](49-development-workbench.md#ask-a-question-about-a-result).
+* **In a terminal,** `formation ask --aloud` does the same. Ctrl C ends it. It does not know when your screen locks.
+* **To stop it,** press **Escape**. Locking the session or losing the output also stops it at once, and it stays off until you turn it on again. A run's page stops reading when its window is no longer the active one.
+
+The sound goes to the output your computer uses when reading starts, and never moves to another one. Check that it is a private one first. The [voice](../desktop/gpui/src/controls/speech.rs) is espeak-ng, which is small and sounds mechanical. It runs without a network, your home folder or a file on disk, and sends no text anywhere.
+
+A host can also pipe up to 12 KB of text into `formation-desktop --speak`. It ends with 0 when everything was said, 2 when the package has no voice, and 1 otherwise.
+
 ## Keyboard and accessibility
 
 | Action | Shortcut |
@@ -80,6 +93,7 @@ A compatible authenticated host may also pipe 0.25–8 seconds of 16 kHz mono si
 | Choose Desktop, Voice, AI glasses or AR glasses while locked | F2, F3, F4 or F5 |
 | Choose read only, edit goals or manage projects while locked | Ctrl+1, Ctrl+2 or Ctrl+3 |
 | Start a private session or review a command | Ctrl+Enter |
+| Turn reading aloud on or off, in the voice package | Ctrl+S |
 | Move between controls and activate a focused button | Tab, Shift+Tab, Enter |
 | Focus the command or the private result | Ctrl+K or F6 |
 | Read goal, feedback, goals list or projects list | F7, F8, F9 or F10 within the grant |
@@ -116,6 +130,9 @@ These commands reach the selected project's [development run](../local/workbench
 | `Queue status` | Read only | None. The card is the answer | How many runs wait and how many are running, for this project and in total. Other projects are never named. It also counts the finished changes here that are not on a branch |
 | `Start the repeated work` or `Repeat the work now` | Manage projects | The work this project [repeats](49-development-workbench.md#go-on-after-a-restart-and-repeat) (the one saved last): its goal, who answers, who reviews, the most requests, improvements and time it may use. The owner confirms | `repeat_requested`. One separate worker does it once, as it was saved. This sends the project's text to the models named. `no_run` when the project repeats nothing, `unchanged` while it is under way |
 | `Ask for changes` and then what should be different, or `Ask for changes to result two` and then that | Manage projects | The change, the finished result it starts from, who answers, who reviews, the most requests and how many goals started today. The owner confirms. It needs the same permission as a new goal | `work_requested`. One separate worker starts [a new run from that result](49-development-workbench.md#ask-for-changes-to-a-finished-result) |
+| `Ask about the result` and then a question, or `Ask about result two` and then that | Manage projects | The question as it was understood, the change, who answers and how many were asked today. The owner confirms. They must have [set a daily number](49-development-workbench.md#ask-a-question-about-a-result) on a trusted screen | `question_requested`. One separate worker asks one model. The run stays as it is |
+| `Read the answer about the result` | Read only | None. The card is the answer | The newest question about the latest run, the answer, whose opinion it is and anything to be careful about |
+| `Stop the question` | Edit goals | The question. The owner confirms | `stop_requested`. Whether the request was used is then not known |
 | `Start work on` and then a goal | Manage projects | The goal as it was understood, [pictures or files](#attach-a-picture) that go along, who answers, who reviews, the most requests and how many goals started today. The owner confirms. The owner must have [allowed this for the project](49-development-workbench.md#start-a-new-goal-from-a-private-session) on a trusted screen | `work_requested`. One separate worker starts the goal as one run. This sends the goal and the project's text to the models named. Without the owner's permission, or once the day's goals are used, the card says so and nothing can be confirmed |
 | `Start work at 22:30 on` and then a goal | Manage projects | The same, with the time. `10:30 pm` and `6 am` work too | The same. It [starts by itself](49-development-workbench.md#start-at-a-set-time) the next time the computer's clock shows that time. `Queue status` names the next start |
 | `Find results about` and then a few words | Read only | None. The card is the answer | This project's runs that hold every one of the words, three to a page, numbered like `Results`. Runs without a finished change are listed too, and say so |
@@ -124,7 +141,7 @@ These commands reach the selected project's [development run](../local/workbench
 
 Each command is the whole phrase. `Stop`, `Resume`, `Yes`, `Confirm` and longer sentences containing a command are refused. Numbers belong to the list a session last read, so a change that finishes meanwhile does not move them. Ask for `Results` again to see new ones.
 
-Apart from the owner's own goal text and a model's short description of a part or a finished change, a card never contains source text, file names, patch text or check output. A goal or a description that holds a home directory path, credential material or hidden characters is replaced by a notice.
+Apart from the owner's own goal text, a model's short description of a part or a finished change, and its answer to a question, a card never contains source text, file names, patch text or check output. An answer can name files or quote code. A goal or a description that holds a home directory path, credential material or hidden characters is replaced by a notice.
 
 A stop is a request. The session returns before the run's worker has ended its check, and it reports nothing about what ended. Ask for **Run status** afterwards. A run that lost its worker is recorded as stopped at once.
 
@@ -205,6 +222,7 @@ python3 -B scripts/check_controls_expiry.py --worker ./result/bin/formation-loca
 python3 -B scripts/check_controls.py --runs
 nix build .#voice-test-tools -o result-voice-tools
 python3 -IB scripts/check_controls_voice.py ./result-controls ./result-voice-tools
+python3 -IB scripts/check_read_aloud.py ./result-controls ./result-voice-tools
 ```
 
 The [contention test](../scripts/check_controls_contention.py) confirms two different proposed edits against the same revision at once. It checks the surviving value and receipt after each race. The separate [ten-minute expiry test](../scripts/check_controls_expiry.py) uses the real boot clock and production timeouts. It covers an edit delayed across expiry, untrusted input during idle and an active owner at the absolute deadline. The [broker and simulated wearable tests](../scripts/check_controls.py) include malformed packets, privilege limits, interrupted output, revocation, replay, changes from another window, older databases, deletion and a stopped fixture stream. With `--runs` the same script reads, stops and resumes a scripted run on a synthetic repository. That part places checks in systemd user scopes, so it runs outside the offline namespace in the suite's `runner` group. To check an actual previous build, pass `--previous /path/to/version-30/bin/formation-local` and `--worker /path/to/new/bin/formation-local` to that script in an isolated environment. The [desktop](../scripts/check_controls_ui.py) and [AT-SPI](../scripts/check_controls_a11y.py) use disposable profiles. The separate [voice check](../scripts/check_controls_voice.py) uses a pinned public speech excerpt, a virtual input and a device-free namespace. It exercises both headless hosts, the disposable example with and without microphone access, a button-only desktop save and keyboard controls for recording and discarding. See the [run record](benchmarks/2026-12-24/controls-verification.json) for results and limitations.

@@ -31,11 +31,11 @@ pub fn supported() -> bool {
         .iter()
         .all(Option::is_some)
 }
-fn needed<T>(value: Option<T>) -> io::Result<T> {
+pub(super) fn needed<T>(value: Option<T>) -> io::Result<T> {
     value.ok_or(ErrorKind::NotFound.into())
 }
 
-fn memory() -> io::Result<File> {
+pub(super) fn memory() -> io::Result<File> {
     // SAFETY: a successful memfd_create returns a new owned descriptor.
     let fd = unsafe { libc::memfd_create(c"formation-dictation".as_ptr(), libc::MFD_CLOEXEC) };
     if fd < 0 {
@@ -44,10 +44,10 @@ fn memory() -> io::Result<File> {
     Ok(unsafe { File::from_raw_fd(fd) })
 }
 
-struct Task {
-    child: Child,
-    output: File,
-    deadline: u64,
+pub(super) struct Task {
+    pub(super) child: Child,
+    pub(super) output: File,
+    pub(super) deadline: u64,
 }
 impl Drop for Task {
     fn drop(&mut self) {
@@ -56,7 +56,7 @@ impl Drop for Task {
     }
 }
 impl Task {
-    fn start(cmd: &mut Command, limit: u64, ms: u64) -> io::Result<Self> {
+    pub(super) fn start(cmd: &mut Command, limit: u64, ms: u64) -> io::Result<Self> {
         let output = memory()?;
         cmd.current_dir("/")
             .stdout(output.try_clone()?)
@@ -143,10 +143,11 @@ fn audio_input(pcm: &[u8]) -> io::Result<File> {
     f.rewind()?;
     Ok(f)
 }
-fn decode(pcm: &[u8]) -> io::Result<Task> {
-    let audio = audio_input(pcm)?;
-    let mut cmd = Command::new(needed(SANDBOX)?);
-    cmd.env_clear().env("LANG", "C.UTF-8").stdin(audio).args([
+/// A program that sees no network, no home folder and only the listed store
+/// paths it needs.
+pub(super) fn sandbox(bwrap: &str, roots: &str) -> io::Result<Command> {
+    let mut cmd = Command::new(bwrap);
+    cmd.env_clear().env("LANG", "C.UTF-8").args([
         "--unshare-all",
         "--die-with-parent",
         "--new-session",
@@ -161,13 +162,18 @@ fn decode(pcm: &[u8]) -> io::Result<Task> {
         "--chdir",
         "/tmp",
     ]);
-    for path in std::fs::read_to_string(needed(ROOTS)?)?.lines() {
+    for path in std::fs::read_to_string(roots)?.lines() {
         if !path.starts_with("/nix/store/") || path[11..].contains('/') {
             return Err(ErrorKind::InvalidInput.into());
         }
         cmd.args(["--ro-bind", path, path]);
     }
-    cmd.args([
+    Ok(cmd)
+}
+fn decode(pcm: &[u8]) -> io::Result<Task> {
+    let audio = audio_input(pcm)?;
+    let mut cmd = sandbox(needed(SANDBOX)?, needed(ROOTS)?)?;
+    cmd.stdin(audio).args([
         "--",
         needed(DECODER)?,
         "--model",
@@ -211,26 +217,32 @@ pub fn transcribe() -> io::Result<()> {
     Err(ErrorKind::TimedOut.into())
 }
 
+/// The owner's own PipeWire socket, which nobody else can reach.
+pub(super) fn output_dir() -> io::Result<PathBuf> {
+    let dir = PathBuf::from(needed(std::env::var_os("XDG_RUNTIME_DIR"))?);
+    let meta = dir.symlink_metadata()?;
+    let sock = dir.join("pipewire-0").symlink_metadata()?;
+    // SAFETY: geteuid has no inputs.
+    let owner = unsafe { libc::geteuid() };
+    if !dir.is_absolute()
+        || !meta.is_dir()
+        || meta.uid() != owner
+        || meta.mode() & 0o077 != 0
+        || sock.uid() != owner
+        || !sock.file_type().is_socket()
+    {
+        return Err(ErrorKind::PermissionDenied.into());
+    }
+    Ok(dir)
+}
+
 pub struct Job {
     task: Task,
     pub listening: bool,
 }
 impl Job {
     pub fn start() -> io::Result<Self> {
-        let dir = PathBuf::from(needed(std::env::var_os("XDG_RUNTIME_DIR"))?);
-        let meta = dir.symlink_metadata()?;
-        let sock = dir.join("pipewire-0").symlink_metadata()?;
-        // SAFETY: geteuid has no inputs.
-        let owner = unsafe { libc::geteuid() };
-        if !dir.is_absolute()
-            || !meta.is_dir()
-            || meta.uid() != owner
-            || meta.mode() & 0o077 != 0
-            || sock.uid() != owner
-            || !sock.file_type().is_socket()
-        {
-            return Err(ErrorKind::PermissionDenied.into());
-        }
+        let dir = output_dir()?;
         let mut record = Command::new(needed(RECORDER)?);
         record
             .env_clear()

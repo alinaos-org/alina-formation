@@ -28,17 +28,21 @@ fn run(db: &Connection, id: &str) -> Result<Vec<Asked>> {
         return Ok(vec![]);
     }
     Ok((run.memo.exchanges.iter().filter(|e| e.reached()))
-        .map(|e| Asked {
-            at: if e.at > 0 { e.at } else { run.updated },
-            project: run.project,
-            by: e.by.clone(),
-            input: e.input_tokens,
-            output: e.output_tokens,
-            micros: (e.cost.as_deref())
-                .and_then(|c| budget::parse(c).ok())
-                .unwrap_or(0),
-        })
+        .map(|e| asked(e, if e.at > 0 { e.at } else { run.updated }, run.project))
         .collect())
+}
+
+fn asked(e: &Exchange, at: i64, project: i64) -> Asked {
+    Asked {
+        at,
+        project,
+        by: e.by.clone(),
+        input: e.input_tokens,
+        output: e.output_tokens,
+        micros: (e.cost.as_deref())
+            .and_then(|c| budget::parse(c).ok())
+            .unwrap_or(0),
+    }
 }
 
 /// Each time an agent answered in a conversation.
@@ -71,6 +75,33 @@ fn talk(db: &Connection, id: &str) -> Result<Vec<Asked>> {
         .collect())
 }
 
+/// Questions about results. They are no part of a run's own requests, and one
+/// about a simulated run still asked a model. `which` picks from `q` and `r`.
+fn answers(db: &Connection, which: &str, args: impl rusqlite::Params) -> Result<Vec<Asked>> {
+    let rows = db
+        .prepare(&format!(
+            "SELECT r.project,q.said FROM questions q JOIN runs r ON r.id=q.run WHERE {which}"
+        ))?
+        .query_map(args, |r| Ok((r.get(0)?, r.get::<_, String>(1)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(project, said)| {
+            let said: Inquiry = serde_json::from_str(&said).ok()?;
+            let e = said.exchange.filter(|e| e.reached())?;
+            Some(asked(&e, said.at, project))
+        })
+        .collect())
+}
+
+/// Keep the use of a run's questions up to this one, which go now.
+pub(super) fn answers_go(db: &Connection, run: &str, number: i64) -> Result<()> {
+    let mut all = BTreeMap::new();
+    let gone = answers(db, "q.run=?1 AND q.number<=?2", params![run, number])?;
+    add(db, &mut all, gone)?;
+    keep(db, all)
+}
+
 type Key = (String, i64, String);
 
 fn add(db: &Connection, all: &mut BTreeMap<Key, Use>, asked: Vec<Asked>) -> Result<()> {
@@ -100,6 +131,7 @@ pub(super) fn runs_go(db: &Connection, ids: &[String]) -> Result<()> {
     let mut all = BTreeMap::new();
     for id in ids {
         add(db, &mut all, run(db, id)?)?;
+        add(db, &mut all, answers(db, "q.run=?1", [id])?)?;
     }
     keep(db, all)
 }
@@ -166,6 +198,8 @@ pub(super) fn rows(db: &Connection, project: Option<i64>, days: u32) -> Result<V
     for id in ids("talks")? {
         add(db, &mut all, talk(db, &id)?)?;
     }
+    let recent = "q.at>=?1 AND (?2 IS NULL OR r.project=?2)";
+    add(db, &mut all, answers(db, recent, params![since, project])?)?;
     let mut gone = db.prepare(
         "SELECT day,project,by,requests,unreported,input,output,micros FROM used
          WHERE day>=?1 AND (?2 IS NULL OR project=?2)",
