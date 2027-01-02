@@ -589,6 +589,7 @@ impl Panel {
             } if self.setup.linking => {
                 self.setup.linking = false;
                 self.project = Some(project);
+                self.issues.leave();
                 self.runs.clear();
                 self.status = say.to_owned();
                 self.ask(wb::Action::Projects, true);

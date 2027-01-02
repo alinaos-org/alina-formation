@@ -348,6 +348,7 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
         policy,
         working,
         repeats,
+        watches,
         background,
         ..
     } = queue::list(db)?
@@ -362,10 +363,10 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
     };
     let (done, detail) = if !background.note.is_empty() {
         (false, background.note.clone())
-    } else if !background.on && !repeats.is_empty() {
+    } else if !background.on && !(repeats.is_empty() && watches.is_empty()) {
         (
             false,
-            "It is off, so repeated work does not start. Turn it on in the queue.".into(),
+            "It is off, so repeated work and work from GitHub do not start. Turn it on in the queue.".into(),
         )
     } else if !background.on {
         (
@@ -449,6 +450,19 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
                     "{} on time.",
                     cycle::count(repeats.len(), "repeat is", "repeats are")
                 ),
+            },
+        ));
+    }
+
+    if !watches.is_empty() {
+        let stuck: Vec<_> = watches.iter().filter(|w| w.stuck).collect();
+        needs.push(line(
+            "watches",
+            "Work from GitHub",
+            stuck.is_empty(),
+            match stuck.first() {
+                Some(w) => w.note.clone(),
+                None => "Formation looks there on time.".into(),
             },
         ));
     }

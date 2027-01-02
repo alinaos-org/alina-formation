@@ -30,6 +30,7 @@ fn waiting(policy: Policy) -> RunView {
         branch: String::new(),
         delivered: None,
         pull: None,
+        origin: None,
         whole: None,
         id: RUN.into(),
         project: 1,

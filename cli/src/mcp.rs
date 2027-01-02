@@ -596,6 +596,7 @@ impl Server {
                     goal: goal.into(),
                     policy: self.policy.clone(),
                     script: None,
+                    origin: None,
                 })
             }
             "revise" => {
