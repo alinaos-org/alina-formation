@@ -14,7 +14,7 @@ Branch `claude/project-thread-rotjdl`. ALINA did this work through Claude Code o
 * **A private session asks only where its owner set a daily number.**
 * **The voice package can read results aloud** on this computer, off at first. [How it works](docs/48-project-controls.md#have-it-read-aloud)
 * **The dictation check works again.** It looked for the colours and positions of the old window.
-* The run ledger is now version 18, so an older Formation cannot open it afterwards.
+* The run ledger is now version 19, so an older Formation cannot open it afterwards.
 
 API spending and model requests: none. The checks use synthetic clients.
 
@@ -29,6 +29,31 @@ API spending and model requests: none. The checks use synthetic clients.
 | The `replay` group, and any run with a real client | Not run |
 
 **Not done.** No real model has answered a question, and nobody has listened through a physical speaker or glasses. The phone page and the MCP server take no questions. An agent the owner added can read its copy of the project, so its answer may rest on more than the evidence. Next: ask a real run a few questions and judge the answers.
+
+## Six small improvements for every day · 2027-01-01
+
+Branch `claude/project-thread-kqqv0y`. ALINA did this work through Claude Code on the owner's Claude subscription. It is item 12 of the [comparison with T3 Code](docs/53-t3-code-comparison.md#12-small-improvements-that-fit-together-small). [ADR 120](docs/adr/120-everyday-improvements.md)
+
+* **[Start at a set time](docs/49-development-workbench.md#start-at-a-set-time)** without a repeat, from the window, the command, the phone or a private session.
+* **[Keep the computer awake](docs/49-development-workbench.md#keep-the-computer-awake)** while a run works, on mains power only. Off until the owner turns it on.
+* **[Find an earlier run](docs/49-development-workbench.md#find-an-earlier-run)** by words of its goal, a file, a branch or a pull request.
+* **[Clean up old results](docs/49-development-workbench.md#clean-up-old-results)** once or by a daily rule. A verified change goes only when Git finds it on a local branch at that moment.
+* **[See use over time](docs/49-development-workbench.md#see-use-over-time)** by project, model and day, also of runs that were removed.
+* **[Hear about new versions](docs/49-development-workbench.md#hear-about-new-versions).** Off until the owner turns it on. Nothing is installed.
+* **The run ledger is now version 18,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, command, phone and window, here and on GitHub | Passed |
+| New `check_everyday`: awake, set times, search, use, clean-up and version news, each also refused, stopped or cut short | Passed |
+| All groups but `replay`, on the package of `53ee60d`, which holds the goals from GitHub and not yet several repositories | All passed. `agents` and three accessibility checks failed beside others and passed alone. `pilot` passed from a folder outside `.claude`, where Formation refuses to read |
+| `shift_ui`, which failed twice before | It pressed a key in the moment between a refusal and the end of its worker, when the window does not offer the button yet. It now waits for the button, and passed 4 of 4 |
+| `evaluation`, the one check of the `replay` group | Fails, and not because of this work. It compares a saved hash of `local/src/routing.rs`, which changed in `dae4556`. Every saved result still matches |
+| The runner group and the support, voice, native and window checks on the package with several repositories too, 44 in all | 43 passed together. `agents` failed beside others and passed alone. `check_repositories` now also covers clean-up of a result that is in two repositories |
+
+**Not done.** No laptop has been left to sleep with this on, and no physical glasses were used. A sleeping computer is not woken. Decision chats are not in the use over time. The phone page can set a time and does not search, show use or clean up. macOS and Windows have no way to stay awake here yet. Next: one real night that starts at a set time.
 
 ## One goal across several repositories · 2027-01-01
 
@@ -1741,6 +1766,7 @@ These entries preserve the results at each checkpoint. The engineering review ab
 | [086 System libraries for Python packages](docs/adr/086-system-libraries-for-python-packages.md) | Implemented in Linux preview | Compiled Python packages get the libraries they ask for from what a check is already granted |
 | [087 Tests that were already there](docs/adr/087-tests-that-were-already-there.md) | Implemented in Linux preview | A result says when a change rewrites earlier tests, and the owner can leave out tests that already fail |
 | [088 Tests that search the code](docs/adr/088-tests-that-search-the-code.md) | Implemented in Linux preview | A test that reads the code as text instead of running it is sent back once, and marked for the owner and the reviewer if it stays |
+| [120 Everyday improvements](docs/adr/120-everyday-improvements.md) | Implemented in Linux preview | Six small settings and commands. Anything that acts by itself is off until the owner turns it on |
 | [107 Waiting for a subscription](docs/adr/107-waiting-for-a-subscription.md) | Implemented in Linux preview | A run goes on by itself after a usage limit resets. Signs of paid use wait for the owner. Watch the first real limit. |
 
 ## Resume here

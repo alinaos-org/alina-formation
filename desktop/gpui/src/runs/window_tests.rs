@@ -294,6 +294,9 @@ fn an_earlier_look_at_the_queue_is_not_the_answer(cx: &mut TestAppContext) {
                 paused,
                 slots: 1,
                 tell: false,
+                awake: false,
+                news: false,
+                clean: 0,
             },
             working: false,
             repeats: vec![],
@@ -1259,6 +1262,87 @@ fn a_run_at_work_takes_no_question(cx: &mut TestAppContext) {
     desk.open(busy);
     desk.keys("ctrl-j");
     desk.with(|panel, _, _| assert!(!panel.questions.open));
+}
+
+#[gpui::test]
+fn work_gets_a_time_only_when_what_was_typed_is_one(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.describe("Add a triple function.");
+    desk.keys("ctrl-shift-e");
+    desk.with(|panel, _, cx| panel.begins.update(cx, |e, cx| e.set("25:00", cx)));
+    desk.keys("ctrl-shift-enter");
+    // A mistyped time never turns into work without one.
+    SENT.with_borrow(|sent| {
+        assert!(!(sent.iter()).any(|s| matches!(s.action, wb::Action::Enqueue { .. })))
+    });
+    desk.with(|panel, _, cx| {
+        assert!(panel.status.starts_with("Write a time"), "{}", panel.status);
+        panel.begins.update(cx, |e, cx| e.set("tomorrow 06:00", cx));
+    });
+    desk.keys("ctrl-shift-enter");
+    let sent = desk.take(|a| matches!(a, wb::Action::Enqueue { .. }));
+    let wb::Action::Enqueue { start, .. } = sent.action else {
+        unreachable!()
+    };
+    assert_eq!(start, Some(wb::Start { days: 1, at: 360 }));
+}
+
+#[gpui::test]
+fn old_results_go_only_after_they_were_shown(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.keys("ctrl-shift-s");
+    let cleans = |a: &wb::Action| matches!(a, wb::Action::Clean { .. });
+    // Nothing was listed, so nothing can be removed.
+    desk.with(|panel, window, cx| panel.recall(Tap::RemoveOld, window, cx));
+    SENT.with_borrow(|sent| assert!(!sent.iter().any(|s| cleans(&s.action))));
+    desk.with(|panel, window, cx| panel.recall(Tap::Old, window, cx));
+    let look = desk.take(cleans);
+    assert!(matches!(
+        look.action,
+        wb::Action::Clean {
+            confirmed: false,
+            ..
+        }
+    ));
+    let hit = wb::Hit {
+        project: 1,
+        name: "One".into(),
+        run: wb::RunBrief {
+            id: A.into(),
+            goal: "Add a triple function.".into(),
+            state: wb::RunState::Verified,
+            stage: wb::Stage::Prepare,
+            simulated: false,
+            updated: 1,
+        },
+        branch: "tripling".into(),
+        why: "Its change is on a branch.".into(),
+    };
+    look.say
+        .send(wb::Event::View {
+            v: wb::VERSION,
+            say: "1 finished run is older than 30 days.".into(),
+            view: Box::new(wb::View::Found {
+                project: None,
+                text: String::new(),
+                hits: vec![hit],
+                more: 0,
+                days: Some(30),
+                removed: false,
+            }),
+        })
+        .unwrap();
+    drop(look);
+    desk.tick();
+    desk.with(|panel, window, cx| panel.recall(Tap::RemoveOld, window, cx));
+    let gone = desk.take(cleans);
+    let wb::Action::Clean {
+        runs, confirmed, ..
+    } = &gone.action
+    else {
+        unreachable!()
+    };
+    assert!(*confirmed && runs == &[A.to_owned()]);
 }
 
 #[gpui::test]

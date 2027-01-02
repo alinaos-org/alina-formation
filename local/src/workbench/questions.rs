@@ -629,9 +629,11 @@ fn open(
             said.at
         ],
     )?;
+    let old = number - KEPT_QUESTIONS as i64;
+    super::used::answers_go(&tx, &run.id, old)?;
     tx.execute(
         "DELETE FROM questions WHERE run=?1 AND number<=?2",
-        params![run.id, number - KEPT_QUESTIONS as i64],
+        params![run.id, old],
     )?;
     tx.commit()?;
     Ok((number, counted))

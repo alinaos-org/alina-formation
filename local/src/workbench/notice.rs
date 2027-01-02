@@ -59,6 +59,14 @@ pub(super) fn trouble() {
     );
 }
 
+/// Said once for each version, and only to an owner who asked for both.
+pub(super) fn newer(version: &str) {
+    let _ = show(
+        "A new version of Formation",
+        &format!("{version} is out. Nothing was installed."),
+    );
+}
+
 /// Show one notice, so that whoever turns this on sees that it works.
 pub(super) fn sample() -> Result<()> {
     show(

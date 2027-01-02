@@ -27,7 +27,7 @@ Formation could say that a run passed its checks. It could not say why a file ch
 
 ## Consequences
 
-The run ledger is now version 18, so an older Formation cannot open it afterwards. Only the 40 newest questions of a run are kept, and they go when the run is removed. A long patch is cut to what fits, and the model is told which files were left out.
+The run ledger is now version 19, so an older Formation cannot open it afterwards. Only the 40 newest questions of a run are kept, and they go when the run is removed. A long patch is cut to what fits, and the model is told which files were left out.
 
 An [agent the owner added](111-other-agents-and-outside-control.md) works in a copy of the project, as it does for every request. It can therefore read more than the evidence. The instructions tell it not to, and Formation cannot prove that it did not.
 

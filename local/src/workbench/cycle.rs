@@ -15,7 +15,7 @@
 //! begins, so a lost worker resumes from the last one.
 use super::{
     agents, beside, now, parts, questions, race, remote, repos, runner, searching, space, steady,
-    tidy,
+    tidy, used,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -739,6 +739,25 @@ pub(super) fn list(db: &Connection, project: i64) -> Result<Vec<RunBrief>> {
             })
         })
         .collect()
+}
+
+/// One run for a list that spans projects.
+pub(super) fn hit(db: &Connection, id: &str) -> Result<Hit> {
+    let run = load(db, id)?;
+    Ok(Hit {
+        project: run.project,
+        name: super::queue::named(run.project),
+        branch: run.memo.delivered.map_or_else(String::new, |d| d.branch),
+        why: String::new(),
+        run: RunBrief {
+            id: run.id,
+            goal: run.goal,
+            state: run.state,
+            stage: run.stage,
+            simulated: run.script.is_some(),
+            updated: run.updated,
+        },
+    })
 }
 
 /// What was asked and how it ended, for runs that asked a real model.
@@ -3097,6 +3116,7 @@ pub(super) fn consult(
             by: by.to_owned(),
             chosen: chosen.to_owned(),
             millis: started.elapsed().as_millis() as u64,
+            at: now(),
             used: false,
             ..exchange
         };
@@ -3753,13 +3773,17 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
         // Nothing may be working in any of them. The locks are held together
         // until every record is gone.
         let mut held = vec![];
-        for id in parts::ids(db, id)?.into_iter().chain([id.to_owned()]) {
-            let space = load(db, &id)?.space;
+        let ids: Vec<_> = (parts::ids(db, id)?.into_iter())
+            .chain([id.to_owned()])
+            .collect();
+        for id in &ids {
+            let space = load(db, id)?.space;
             held.push(take(&space)?.ok_or(BUSY)?);
             held.push(questions::hold(&space)?.ok_or(questions::BUSY)?);
             spaces.push(space);
         }
         let tx = db.transaction()?;
+        used::runs_go(&tx, &ids)?;
         // An unfinished entry left without its run would begin the goal again.
         tx.execute(
             "DELETE FROM queue WHERE state IN ('queued','running')

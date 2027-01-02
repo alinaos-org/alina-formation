@@ -29,6 +29,8 @@ enum Item {
     Run(runs::Control),
     Queue { stop: bool },
     Results { page: u8 },
+    Find { text: String },
+    Used,
     Repeat,
     Refresh(Vec<String>),
     Work(runs::Work),
@@ -163,11 +165,13 @@ impl Session {
                 })
             }
             Intent::Results { page } => Item::Results { page },
+            Intent::Find { text } => Item::Find { text },
+            Intent::Used => Item::Used,
             Intent::QueueStatus => Item::Queue { stop: false },
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
             Intent::RefreshAll => Item::Refresh(vec![]),
-            Intent::StartWork { goal } => Item::Work(runs::Work::new(goal)),
+            Intent::StartWork { goal, at } => Item::Work(runs::Work::new(goal, at)),
             Intent::AskChanges { note, result } => Item::Work(runs::Work::changing(note, result)),
             Intent::AskAbout { question, result } => {
                 Item::Ask(asks::Control::new(asks::Kind::Ask {
@@ -251,6 +255,11 @@ impl Session {
                         let target = self.library.target()?;
                         (self.results.show(target, *page, widest)?, None)
                     }
+                    Item::Find { text } => {
+                        let target = self.library.target()?;
+                        (self.results.find(target, text)?, None)
+                    }
+                    Item::Used => (runs::used(self.library.target()?)?, None),
                     Item::Queue { stop } => {
                         let Some(shown) = runs::queue(self.library.target()?, *stop)? else {
                             return Ok(Reply::NoRun);
@@ -348,7 +357,7 @@ impl Session {
                         control.confirm(self.library.target()?, &reviewed.binding, guard)
                     }
                     // A list asks for nothing, so there is nothing to confirm.
-                    Item::Results { .. } => Err(Reason::Stale),
+                    Item::Results { .. } | Item::Find { .. } | Item::Used => Err(Reason::Stale),
                     Item::Queue { .. } => {
                         self.library.target()?;
                         guard()?;

@@ -116,8 +116,11 @@ def test(home):
     # ---- The model gets the recorded evidence, and its answer is an opinion.
     answers("codex", TOLD)
     before = len(sent("codex"))
+    used = lambda: sum(u["requests"] for u in ask(env, action="used", days=30)["rows"])  # noqa: E731
+    asked = used()
     told, say = question()
     assert len(sent("codex")) == before + 1
+    assert used() == asked + 1, "the use over time leaves this question out"
     brief = sent("codex")[-1]
     rules, payload = brief.split("REQUEST\n")
     payload = json.loads(payload)
@@ -293,7 +296,10 @@ def test(home):
     kept = ask(env, action="questions", run=run)["questions"]
     assert len(kept) == 40 and kept[-1]["number"] == top + 45, (len(kept), kept[-1]["number"])
     assert ask(env, action="run", run=run) == stands
+    # What was asked stays in the use over time, also when the questions go.
+    asked = used()
     ask(env, action="discard", run=run, confirmed=True)
+    assert used() == asked > 4, (used(), asked)
     with sqlite3.connect(profile / "workbench.sqlite3") as db:
         assert db.execute("SELECT count(*) FROM questions").fetchone() == (0,)
     assert git(source, "rev-parse", "HEAD").strip() == first and not git(source, "status", "--porcelain")

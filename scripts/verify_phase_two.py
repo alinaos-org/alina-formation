@@ -25,7 +25,7 @@ GROUPS = {
     "accessibility": "assistants_a11y accessibility pair_a11y library_ui develop_a11y controls_a11y",
     "package": "native_notices isolation assistants_ui mac_lab mac_lab_ui",
     # Needs the user's systemd service manager to enforce limits on checks.
-    "runner": "runner cycle remote consult ask agents talk own api choose grok providers packages fetch tidy queue resume week parts race revise pull issues refresh repositories shift cli cli_remote phone runs_ui talk_ui parts_ui race_ui shift_ui start_ui choose_ui machines_ui controls_runs",
+    "runner": "runner cycle remote consult ask agents talk own api choose grok providers packages fetch tidy queue everyday resume week parts race revise pull issues refresh repositories shift cli cli_remote phone runs_ui talk_ui parts_ui race_ui shift_ui start_ui choose_ui machines_ui controls_runs",
     "replay": "evaluation",
 }
 # A part of another check that needs a different environment from the rest.
@@ -95,7 +95,7 @@ def run(name, group, text_only=False):
         # The runner and cycle tests place each check in a systemd user scope,
         # which the nested namespace cannot reach. Their checks have no network.
         # The same holds for the part of the session check that resumes a run.
-        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "remote", "consult", "ask", "agents", "talk", "own", "api", "choose", "grok", "providers", "packages", "fetch", "tidy", "queue", "resume", "week", "parts", "race", "revise", "pull", "issues", "refresh", "repositories", "shift", "cli", "cli_remote", "phone", "runs_ui", "talk_ui", "parts_ui", "race_ui", "shift_ui", "start_ui", "choose_ui", "machines_ui", "controls_runs"}:
+        if name not in {"isolation", "assistants_ui", "mac_lab", "mac_lab_ui", "runner", "cycle", "remote", "consult", "ask", "agents", "talk", "own", "api", "choose", "grok", "providers", "packages", "fetch", "tidy", "queue", "everyday", "resume", "week", "parts", "race", "revise", "pull", "issues", "refresh", "repositories", "shift", "cli", "cli_remote", "phone", "runs_ui", "talk_ui", "parts_ui", "race_ui", "shift_ui", "start_ui", "choose_ui", "machines_ui", "controls_runs"}:
             command = [
                 "unshare",
                 "-Un",

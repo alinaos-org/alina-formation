@@ -159,6 +159,9 @@ def run():
             said("At least one improvement has to stay.")
             shifted("x")
             said("Improvement 2 changes the same lines as improvement 1")
+            # The refusal shows a moment before its worker has ended, and only
+            # then does the window offer this again.
+            said("Leave out improvement 2")
             p.shortcut("2")
             said("Leave out improvement 2?")
             p.press("Escape")

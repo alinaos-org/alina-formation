@@ -7,7 +7,7 @@ use super::{
     *,
 };
 use crate::{
-    bench::{Ask, CLASHES, Outcome, RunState},
+    bench::{Ask, CLASHES, Outcome, RunState, sum_use, tokens},
     protocol::{Command, develop::Goal as GoalRecord},
     workbench::{AS_IT_WAS, Glance, aloud},
 };
@@ -825,7 +825,15 @@ pub(super) fn results(
     shown: &[Option<Glance>],
     numbered: usize,
     all: usize,
+    words: Option<&str>,
 ) -> Card {
+    if shown.is_empty() && words.is_some() {
+        return Card {
+            title: "Nothing found".into(),
+            fields: vec![],
+            note: "No run of this project holds all of these words.".into(),
+        };
+    }
     if shown.is_empty() {
         return Card {
             title: "Nothing is waiting for you".into(),
@@ -849,22 +857,26 @@ pub(super) fn results(
             }
             Some(g) => cut(&g.run.goal, 240),
         };
-        let kept = glance.as_ref().is_some_and(|g| g.run.delivered.is_some());
+        // A search also finds runs that have no finished change.
+        let stands = glance.as_ref().map_or("", |g| match g.run.state {
+            _ if g.run.delivered.is_some() => " · On a branch",
+            RunState::Verified => "",
+            RunState::Unverified => " · Not verified",
+            RunState::Stopped => " · Stopped",
+            RunState::Working | RunState::Waiting => " · Not finished",
+        });
         fields.push(Part {
             pick: glance.as_ref().map(|_| Intent::ReadResult { number }),
-            ..part(
-                &format!(
-                    "Result {number}{}",
-                    if kept { " · On a branch" } else { "" }
-                ),
-                &text,
-            )
+            ..part(&format!("Result {number}{stands}"), &text)
         });
     }
     let more = first + shown.len() < numbered;
     pages(
         &mut fields,
-        (page > 1).then(|| Intent::Results { page: page - 1 }),
+        (page > 1).then(|| match words {
+            Some(words) if page == 2 => Intent::Find { text: words.into() },
+            _ => Intent::Results { page: page - 1 },
+        }),
         more.then(|| Intent::Results { page: page + 1 }),
     );
     let hidden = all.saturating_sub(numbered);
@@ -873,7 +885,10 @@ pub(super) fn results(
         note.push_str(&format!(" {hidden} older on your computer."));
     }
     Card {
-        title: format!("Finished changes · Page {page}"),
+        title: match words {
+            Some(_) => format!("Runs found · Page {page}"),
+            None => format!("Finished changes · Page {page}"),
+        },
         fields,
         note,
     }
@@ -960,6 +975,7 @@ pub(super) fn work(
     goal: &str,
     earlier: Option<&crate::bench::RunView>,
     known: Option<(&crate::bench::Allowed, bool)>,
+    begins: Option<&str>,
 ) -> Card {
     let Some((a, paused)) = known else {
         return Card {
@@ -978,7 +994,7 @@ pub(super) fn work(
             note: "Try again later, or allow more in Development runs on your computer.".into(),
         };
     }
-    let (title, begins, policy) = match earlier {
+    let (title, first, policy) = match earlier {
         Some(run) => (
             "Ask for these changes?",
             vec![
@@ -993,7 +1009,10 @@ pub(super) fn work(
             a.policy.clone(),
         ),
     };
-    let mut fields = begins;
+    let mut fields = first;
+    if let Some(begins) = begins {
+        fields.push(part("Starts", &format!("At {begins}")));
+    }
     fields.extend([
         part("Answers", &policy.asks(&a.advisor)),
         part("Reviews", &policy.asks(&a.reviewer)),
@@ -1017,8 +1036,47 @@ pub(super) fn work(
         title: title.into(),
         fields,
         note: format!(
-            "Sends this goal and this project's text to the models named. It works in a private copy. Nothing goes on a branch until you ask.{}",
+            "Sends this goal and this project's text to the models named. It works in a private copy. Nothing goes on a branch until you ask.{}{}",
+            if begins.is_some() {
+                " It starts by itself if this computer is on then, or soon after."
+            } else {
+                ""
+            },
             if paused { STOPPED } else { "" }
+        ),
+    }
+}
+
+/// What the last week asked for. Only the models with the most requests are
+/// named, because the whole list could not be listened to.
+pub(super) fn used(say: &str, rows: &[crate::bench::Use]) -> Card {
+    const NAMED: usize = 4;
+    let count = |u: &crate::bench::Use| {
+        let requests = if u.requests == 1 {
+            "request"
+        } else {
+            "requests"
+        };
+        format!(
+            "{} {requests}, {} tokens in, {} out",
+            u.requests,
+            tokens(u.input_tokens),
+            tokens(u.output_tokens)
+        )
+    };
+    let by = sum_use(rows, |u| u.by.clone());
+    let mut fields: Vec<_> = (by.iter().take(NAMED))
+        .map(|(by, u)| part(&cut(&aloud(by), 120), &count(u)))
+        .collect();
+    if by.len() > NAMED {
+        fields.push(part("More models", &(by.len() - NAMED).to_string()));
+    }
+    Card {
+        title: "Use in the last 7 days".into(),
+        fields,
+        note: format!(
+            "{} Counted by Formation in this project only.",
+            cut(say, 420)
         ),
     }
 }
@@ -1056,11 +1114,17 @@ pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) ->
         part("This project", &count(q.own_queued, q.own_running)),
         part("All projects", &count(q.queued, q.running)),
     ];
+    if let Some(next) = &q.own_next {
+        fields.push(part("Next start here", next));
+    }
     if q.own_repeats > 0 {
         fields.push(part("Repeats here", &q.own_repeats.to_string()));
     }
     if q.wants > 0 && !stop {
         fields.push(part("Health", &format!("{} to look at", q.wants)));
+    }
+    if let Some(newer) = q.newer.as_ref().filter(|_| !stop) {
+        fields.push(part("New version", &format!("{newer} is out")));
     }
     fields.extend(finished);
     let (title, note) = if stop {
@@ -1317,16 +1381,16 @@ mod tests {
         assert!(text(&keep, "Instead of").unwrap().starts_with("Codex"));
         // The number is the one its owner can leave it out by.
         assert!(text(&card, "Improvement 2").is_none());
-        let card = results(1, 0, &[Some(night)], 1, 1);
+        let card = results(1, 0, &[Some(night)], 1, 1, None);
         let found = text(&card, "Result 1").unwrap();
         assert_eq!(found, "2 improvements Formation found");
         // A list names what each one was for, and says what it leaves out.
-        let card = results(1, 0, &[Some(seen), None], 4, 6);
+        let card = results(1, 0, &[Some(seen), None], 4, 6, None);
         assert_eq!(text(&card, "Result 1").unwrap(), "Add a triple function.");
         assert_eq!(text(&card, "Result 2").unwrap(), "Discarded");
         assert_eq!(text(&card, "Browse").unwrap(), "Next page");
         assert!(card.note.ends_with("2 older on your computer."));
-        assert!(results(1, 0, &[], 0, 0).fields.is_empty());
+        assert!(results(1, 0, &[], 0, 0, None).fields.is_empty());
     }
 
     #[test]

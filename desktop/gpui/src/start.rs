@@ -24,6 +24,9 @@ pub(super) struct Start {
 
 const MENDS: &str = "Work since that copy is not in it. The queue is paused and open runs stop. The damaged file is kept for two weeks, and your projects are not touched.";
 
+/// How the health report calls a version that is newer than this one.
+const NEWER: &str = "New version";
+
 const CHOICES: [(&str, Icon, &str, &str, &str, Action); 3] = [
     (
         "start-ask",
@@ -182,6 +185,14 @@ impl Desktop {
         let unwell = self.start.health.iter().any(|n| !n.done);
         if unwell {
             page = page.child(self.health_list(cx));
+        }
+        if let Some(news) = self.start.health.iter().find(|n| n.title == NEWER) {
+            page = page.child(
+                label(&news.detail, 13., Tone::Info)
+                    .id("start-news")
+                    .role(Role::Status)
+                    .aria_label(news.detail.clone()),
+            );
         }
         if let Some(open) = self.under_way(cx) {
             page = page.child(open);

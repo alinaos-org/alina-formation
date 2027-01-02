@@ -2,7 +2,7 @@
 //! much it may use, and every so many days it joins the queue by itself. It
 //! waits while the project is as it was the last time, so work nobody took up
 //! yet is not done twice.
-use super::{cycle, now, queue, repos, space};
+use super::{clean, cycle, now, queue, repos, space};
 use crate::{Result, bench::*};
 use rusqlite::{Connection, params};
 
@@ -24,7 +24,7 @@ pub(super) fn patient(note: &str) -> bool {
 
 /// The next moment after `from` with this time of day, `days` later at least.
 /// The clock may change in between. This follows the time the owner reads.
-fn after(from: i64, days: u32, at: u32) -> i64 {
+pub(super) fn after(from: i64, days: u32, at: u32) -> i64 {
     // SAFETY: both calls only read and write the values they are given.
     unsafe {
         let mut day: libc::tm = std::mem::zeroed();
@@ -262,11 +262,7 @@ fn tidy(db: &mut Connection, repeat: i64, project: i64) -> Result<()> {
         if copies <= CROWDED && !queue::disk().1 {
             break;
         }
-        let view = cycle::view(db, &run)?;
-        let done = match view.state {
-            RunState::Verified => view.delivered.is_some(),
-            state => state == RunState::Unverified,
-        };
+        let done = clean::spare(db, &run)?.is_some();
         // One that cannot be removed now is tried again the next time.
         if done && cycle::discard(db, &run, true).is_ok() {
             db.execute(

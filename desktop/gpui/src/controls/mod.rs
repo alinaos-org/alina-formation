@@ -559,9 +559,10 @@ impl Panel {
                         result: Some(number),
                     } => format!("Keep the change by model {model} of result {number}"),
                     Intent::ReadAnswer { page } => format!("Answer page {page}"),
-                    Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. } => {
-                        String::new()
-                    }
+                    Intent::Projects { .. }
+                    | Intent::Goals { .. }
+                    | Intent::Results { .. }
+                    | Intent::Find { .. } => String::new(),
                     _ => return Ok(()),
                 };
                 self.reset(cx);
