@@ -130,6 +130,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Let Formation choose for each request | `--answers auto`. It uses [your signed-in subscriptions](49-development-workbench.md#let-formation-choose-the-model) |
 | Prefer a model for one kind of work | `--prefer survey=grok-5`, with `auto` |
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
+| See [what a page looks like](57-check-pages.md) before and after a change | `formation checks --pages` |
 | Use [your phone or a browser](52-phone.md) | `formation phone on`, then `formation phone pair` |
 | Read or change checks | `formation checks`, `formation checks --suggest`, with missing packages `formation checks --download`, or your own with `formation checks --command "make test"` |
 

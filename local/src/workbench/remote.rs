@@ -582,7 +582,8 @@ fn received(place: &Place, mut finish: Finish) -> Finish {
     let reason = link::sentence(&finish.detail.reason);
     let whole = match finish.outcome {
         Outcome::Running => false,
-        Outcome::Passed => finish.detail.exit == Some(0),
+        // A check of pages ends with its last picture, not with a program.
+        Outcome::Passed => finish.detail.exit == Some(0) || !finish.looks.is_empty(),
         _ => true,
     };
     if !whole {

@@ -6,7 +6,7 @@
 //! added after it, and the preserved patch is made again from the files.
 use super::{
     super::{
-        MIGRATIONS, cycle, now, parts, repos,
+        MIGRATIONS, cycle, looks, now, parts, repos,
         runner::{self, readable},
         space,
     },
@@ -197,6 +197,7 @@ fn read(db: &Connection, run: &str, trip: &str) -> Result<Parcel> {
             "SELECT * FROM steps WHERE run IN (SELECT id FROM runs WHERE id=?1 OR whole=?1) ORDER BY run,seq",
         )?,
         packs: vec![],
+        pictures: vec![],
     })
 }
 
@@ -243,6 +244,26 @@ pub(super) fn pack(
         bytes.extend(pack);
     }
     parcel.packs = packs;
+    // A picture that no longer fits stays behind. Its description does not.
+    for row in &parcel.checks {
+        let id = text(row, "space")?.to_owned();
+        let shots: Vec<Shot> = serde_json::from_str(text(row, "looks")?)?;
+        for shot in shots {
+            if parcel
+                .pictures
+                .iter()
+                .any(|(i, s, _)| *i == id && *s == shot.sha256)
+            {
+                continue;
+            }
+            if let Some(png) = looks::read(&space::dir(&id)?, &shot.sha256)
+                && (bytes.len() + png.len()) as u64 <= super::wire::MAX_BLOB
+            {
+                parcel.pictures.push((id.clone(), shot.sha256, png.len()));
+                bytes.extend(png);
+            }
+        }
+    }
     Ok((parcel, bytes))
 }
 
@@ -264,6 +285,18 @@ fn unpack(parcel: &Parcel, bytes: &[u8]) -> Result<()> {
             .create(&dir)?;
         let _writer = space::lock(&dir)?;
         space::receive(&dir, object(row, "head")?, pack)?;
+    }
+    for (id, sha, len) in &parcel.pictures {
+        if !parcel.packs.iter().any(|(i, _)| i == id) {
+            return Err(BAD.into());
+        }
+        let (png, after) = rest.split_at_checked(*len).ok_or(BAD)?;
+        rest = after;
+        // One that is not what it says is left out, and shows as missing.
+        looks::keep(
+            &space::dir(id)?,
+            &BTreeMap::from([(sha.clone(), png.to_vec())]),
+        );
     }
     if !rest.is_empty() || parcel.packs.len() != parcel.spaces.len() {
         return Err(BAD.into());
@@ -468,6 +501,8 @@ pub(super) fn come_home(
         new.insert("detail".into(), serde_json::to_string(&detail)?.into());
         let output = readable(text(row, "output")?.as_bytes());
         new.insert("output".into(), output.into());
+        let shots = looks::safe(serde_json::from_str(text(row, "looks")?)?);
+        new.insert("looks".into(), serde_json::to_string(&shots)?.into());
         new.insert("place".into(), machine.into());
         new.insert("placed".into(), name.into());
         ids.insert(old, insert(&tx, "checks", &new)?);

@@ -343,6 +343,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl Shift E | Write a [time at which it starts](#start-at-a-set-time) by itself. Ctrl Shift Enter then confirms it |
 | Ctrl Shift S in the list of runs | [Past work](#find-an-earlier-run): find a run, see use over time, remove old results |
 | Ctrl Shift Y in the list of runs | Use over time. Press it again to look further back |
+| Ctrl Shift X in the grant card | Add a check that [looks at the pages](57-check-pages.md) |
 | Ctrl 1 to 9, then Ctrl Shift X | In a finished shift: mark improvements, then leave them out and check the rest |
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
 | Ctrl H, then Ctrl Shift H | Show what a [pull request](#open-a-pull-request) would send, then send it. On one that is there, read its checks and remarks, then write an answer |
@@ -1228,6 +1229,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
+| [`check_looks.py`](../scripts/check_looks.py), [`check_looks_ui.py`](../scripts/check_looks_ui.py) | [Pages before and after a change](57-check-pages.md) in a real Chromium with no network: pictures, descriptions, broken promises, failed tests, stops, a lost worker, the terminal and the window |
 | [`check_talk.py`](../scripts/check_talk.py), [`check_talk_ui.py`](../scripts/check_talk_ui.py) | [A live conversation](55-edit-live.md) with synthetic Claude Code and Codex: steering, comments, going back with the files, stops, a lost worker, refusals, a branch, the spoken controls, and the same by keyboard in the window |
 | [`check_ask.py`](../scripts/check_ask.py) | Questions about a result with synthetic clients, from the worker, the command and a private session: only recorded evidence is sent, the run stays the same to the last field, and malformed, declined, stopped and lost questions are recorded and never repeated. Daily limits and a changed permission are refused |
 | [`check_phone.py`](../scripts/check_phone.py) | [The page for a phone](52-phone.md) in a private Chromium, with synthetic clients and stand-ins for Tailscale and the push service: pairing, a goal, parts, the change, a branch, a stop, a restart of the page, alerts, and what strangers, other origins, old pages and a device that only looks are refused |
