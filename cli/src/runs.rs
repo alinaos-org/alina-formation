@@ -730,14 +730,21 @@ fn begin(
         .get("script")
         .map(document::<wb::Script>)
         .transpose()?;
-    if ctx.line.has("queue") {
+    let start = queue::later(ctx)?;
+    if ctx.line.has("queue") || start.is_some() {
         if script.is_some() {
             return Err(Fail::usage("A recorded script cannot be queued."));
         }
         let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
+        // Other people may have written these words, so they are read first.
         if let Some(origin) = &origin {
             from(term, origin, &goal);
+        }
+        if let Some(start) = start {
+            term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
+            ahead(term, start, what, &team, &policy)?;
+        } else if origin.is_some() {
             term.confirm("Put this in the queue? Other people may have written these words.")?;
         }
         return queue::add(
@@ -750,6 +757,7 @@ fn begin(
                 reviewer: team.reviews,
                 revises: None,
                 remarks: vec![],
+                start,
                 origin,
             },
         );
@@ -784,6 +792,15 @@ fn begin(
             again: false,
         },
     )
+}
+
+/// Nobody is asked again when the time comes, so the owner reads it all now.
+fn ahead(term: &Term, start: wb::Start, what: &str, team: &Team, policy: &wb::Policy) -> Res<()> {
+    term.confirm(&format!(
+        "{what} {} Start it by itself {}?",
+        team.says(policy.consults, policy)?,
+        start.say()
+    ))
 }
 
 /// The whole goal and where it came from, since others may have written it.
@@ -898,11 +915,16 @@ fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Re
     };
     wb::validate_policy(&policy).map_err(Fail::usage)?;
     let script = line.get("script").map(document::<wb::Script>).transpose()?;
-    if line.has("queue") {
+    let start = queue::later(ctx)?;
+    if line.has("queue") || start.is_some() {
         if script.is_some() {
             return Err(Fail::usage("A recorded script cannot be queued."));
         }
         let team = Team::of(&ctx.line, None)?;
+        if let Some(start) = start {
+            let what = format!("This changes the result of run {}.", short(&run.id));
+            ahead(term, start, &what, &team, &policy)?;
+        }
         return queue::add(
             term,
             Action::Enqueue {
@@ -913,6 +935,7 @@ fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Re
                 reviewer: team.reviews,
                 revises: Some(run.id),
                 remarks,
+                start,
                 origin: None,
             },
         );
@@ -1132,6 +1155,11 @@ pub fn shift(ctx: &Ctx) -> Res<u8> {
     )?;
     let every = every(ctx)?;
     let p = chosen(ctx)?;
+    if every.is_some() && ctx.line.has("start") {
+        return Err(Fail::usage(
+            "Use --at with --every, and --start for something done once.",
+        ));
+    }
     if let Some(every) = every {
         let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
@@ -1465,6 +1493,173 @@ fn mark(state: RunState) -> &'static str {
         RunState::Waiting | RunState::Stopped => "!",
         RunState::Working => "·",
     }
+}
+
+/// Runs of several projects, each with why it is here.
+fn listed(term: &Term, hits: &[wb::Hit]) {
+    for h in hits {
+        let branch = if h.branch.is_empty() {
+            String::new()
+        } else {
+            format!(" On branch {}.", h.branch)
+        };
+        term.mark(
+            mark(h.run.state),
+            &format!(
+                "{}  {}, {}. {}: {}\n{}{branch}",
+                short(&h.run.id),
+                h.run.state.code(),
+                ago(h.run.updated),
+                h.name,
+                brief(&h.run.goal, 60),
+                h.why
+            ),
+        );
+    }
+}
+
+pub fn find(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let text = ctx.line.words.join(" ");
+    if text.trim().is_empty() {
+        return Err(Fail::usage(
+            "Say what to look for, such as: formation find negative amount",
+        ));
+    }
+    let project = (ctx.line.get("project").map(Some).map(project::choose))
+        .transpose()?
+        .map(|p| p.project);
+    let (say, view) = worker::ask(Action::Find { project, text })?;
+    let View::Found { hits, .. } = &view else {
+        return project::unexpected();
+    };
+    listed(term, hits);
+    term.line(&say);
+    if !hits.is_empty() {
+        term.next("Read one with", "formation show RUN");
+    }
+    term.view(&say, view);
+    Ok(0)
+}
+
+pub fn clean(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let always = ctx.line.has("always");
+    let days = match ctx.line.word() {
+        Some("off") if always => return Err(Fail::usage("Say off or --always, not both.")),
+        Some("off") => {
+            let (say, view) = worker::ask(Action::SetClean {
+                days: 0,
+                confirmed: true,
+            })?;
+            term.line("Nothing is removed by itself any more.");
+            term.view(&say, view);
+            return Ok(0);
+        }
+        Some(days) => days.parse().map_err(|_| {
+            Fail::usage("Name an age in days, such as: formation clean 14. Or say off.")
+        })?,
+        None => wb::CLEAN_DAYS,
+    };
+    let (say, view) = worker::ask(Action::Clean {
+        days,
+        runs: vec![],
+        confirmed: false,
+    })?;
+    let View::Found { hits, .. } = &view else {
+        return project::unexpected();
+    };
+    listed(term, hits);
+    term.line(&say);
+    // Without a yes, a program gets the list and nothing goes.
+    if hits.is_empty() && !always || term.json && !term.yes {
+        term.view(&say, view);
+        return Ok(0);
+    }
+    let these: Vec<String> = hits.iter().map(|h| h.run.id.clone()).collect();
+    let now = match these.len() {
+        0 => String::new(),
+        n => format!(
+            "Remove {} for good, with their private copies and results? ",
+            count(n, "run", "runs")
+        ),
+    };
+    let later = if always {
+        format!(
+            "{now}From now on, remove finished runs older than {} once a day without asking again?",
+            count(days as usize, "day", "days")
+        )
+    } else {
+        now
+    };
+    term.confirm(later.trim_end())?;
+    if always {
+        worker::ask(Action::SetClean {
+            days,
+            confirmed: true,
+        })?;
+        term.line("The rule is set. End it with 'formation clean off'.");
+        if !queue::attended() {
+            term.next(
+                "It is followed while Formation works. Let it go on by itself with",
+                "formation queue background on",
+            );
+        }
+    }
+    let (say, view) = if these.is_empty() {
+        (say, view)
+    } else {
+        worker::ask(Action::Clean {
+            days,
+            runs: these,
+            confirmed: true,
+        })?
+    };
+    term.line(&say);
+    term.view(&say, view);
+    Ok(0)
+}
+
+pub fn usage(ctx: &Ctx) -> Res<u8> {
+    let term = &ctx.term;
+    let days = ctx.line.number("days")?.unwrap_or(30);
+    let (say, view) = worker::ask(Action::Used { days })?;
+    let View::Used { rows, .. } = &view else {
+        return project::unexpected();
+    };
+    let sums = |u: &wb::Use| {
+        let cost = match u.micros {
+            0 => String::new(),
+            n => format!(", {:.2} USD", n as f64 / 1e6),
+        };
+        format!(
+            "{}, {} in, {} out{cost}",
+            count(u.requests as usize, "request", "requests"),
+            wb::tokens(u.input_tokens),
+            wb::tokens(u.output_tokens)
+        )
+    };
+    let projects = wb::sum_use(rows, |u| u.project);
+    for (project, all) in &projects {
+        term.heading(&format!("{}: {}", all.name, sums(all)));
+        let own: Vec<_> = (rows.iter().filter(|u| u.project == *project))
+            .cloned()
+            .collect();
+        for (by, u) in wb::sum_use(&own, |u| u.by.clone()) {
+            term.mark("·", &format!("{by}: {}", sums(&u)));
+        }
+    }
+    if !rows.is_empty() {
+        term.heading("By day");
+        let mut by_day = wb::sum_use(rows, |u| u.day.clone());
+        by_day.sort_by(|a, b| b.0.cmp(&a.0));
+        for (day, u) in by_day {
+            term.mark("·", &format!("{day}: {}", sums(&u)));
+        }
+    }
+    term.line(&say);
+    term.view(&say, view);
+    Ok(0)
 }
 
 pub fn overview(term: &Term, only: Option<i64>) -> Res<u8> {

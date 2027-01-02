@@ -442,6 +442,10 @@ def test(home):
     # ---- Start a goal, read what it means first, and watch it work.
     hold.touch()
     browser.fill("#goal", TRAP)
+    browser.js("(a => { a.value = '23:59'; a.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#at'))")
+    browser.press("Start at 23:59")
+    browser.confirm("Cancel", "starts by itself", "23:59", "claude-sonnet-5-6")
+    browser.js("(a => { a.value = ''; a.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#at'))")
     browser.picture("new-goal")
     browser.press("Start")
     browser.confirm("Cancel", "claude-sonnet-5-6", "claude-haiku-5-5 reviews", "up to 12 requests", "project's text")
@@ -510,6 +514,7 @@ def test(home):
         {"do": "discard", "run": run["id"], "confirmed": True},
         {"action": "discard", "run": run["id"], "confirmed": True},
         {"do": "start", "project": run["project"], "goal": TRIPLE, "mark": "x", "advisor": {"client": "openai_api"}},
+        {"do": "start", "project": run["project"], "goal": TRIPLE, "mark": "x", "start": {"at": 60}},
     ):
         assert call("/api/act", {"once": "c" * 32, "act": wrong}, cookie=watcher)[0] == 400, wrong
     start = {"do": "start", "project": run["project"], "goal": TRIPLE, "mark": "0" * 64}

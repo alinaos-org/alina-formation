@@ -494,6 +494,10 @@ pub enum Action {
         /// What the owner said about particular lines of that run's result.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         remarks: Vec<Remark>,
+        /// Start it by itself at this time. Only a trusted host sends this,
+        /// after the owner read whom it asks.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<Start>,
         /// What on GitHub the goal came from, when it came from there.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         origin: Option<Origin>,
@@ -535,6 +539,13 @@ pub enum Action {
         watch: i64,
     },
     Queue,
+    /// Give a waiting entry a time to start by itself, or take that back.
+    /// Only a trusted host sends this, after the owner read whom it asks.
+    StartAt {
+        item: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<Start>,
+    },
     /// Take an entry that is not running off the list. Its run stays.
     Dequeue {
         item: i64,
@@ -601,6 +612,9 @@ pub enum Action {
         /// The verified run they asked to change. The goal then says how.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         revises: Option<String>,
+        /// When it starts. Without it, now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<Start>,
     },
     /// Take repeated work off the list. What it already made stays.
     EndRepeat {
@@ -616,6 +630,47 @@ pub enum Action {
     /// that. Turning it on shows one now.
     SetNotice {
         on: bool,
+    },
+    /// Hold off sleep on mains power while a run works here, or stop that.
+    /// Turning it on tries it once.
+    SetAwake {
+        on: bool,
+    },
+    /// Ask GitHub once a day for the number of the newest Formation, or stop
+    /// that. Turning it on asks now. Nothing is ever installed by this.
+    SetNews {
+        on: bool,
+    },
+    /// Remove finished runs older than this many days, once a day. 0 stops
+    /// that. What is never removed is listed at `Clean`.
+    SetClean {
+        days: u32,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Finished runs older than this many days. Confirmed, those of `runs`
+    /// that still fit are removed with their private copies. A verified change
+    /// that is on no branch, the last few of each project and whatever
+    /// unfinished work starts from always stay.
+    Clean {
+        days: u32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        runs: Vec<String>,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Runs that hold every one of these words in a goal, a summary, a
+    /// changed file, a branch or a pull request, newest first.
+    Find {
+        /// Without it, every linked project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<i64>,
+        text: String,
+    },
+    /// Requests and tokens of development work by day, project and model,
+    /// from Formation's own records only.
+    Used {
+        days: u32,
     },
     /// What the service manager asks for. It queues repeated work that is due
     /// and goes on with what the owner started. Usually it finds nothing.
@@ -1314,10 +1369,6 @@ fn one() -> u32 {
     1
 }
 
-fn none(n: &u32) -> bool {
-    *n == 0
-}
-
 /// A provider reached through its own API and billed for each request.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -1461,6 +1512,16 @@ pub struct QueueItem {
     /// What on GitHub it came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+    /// When it starts by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due: Option<Due>,
+}
+
+/// A moment, and how this computer's clock shows it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Due {
+    pub at: i64,
+    pub say: String,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1471,6 +1532,144 @@ pub struct QueuePolicy {
     /// A notice on the desktop when queued work is done.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tell: bool,
+    /// The computer stays awake on mains power while a run works.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub awake: bool,
+    /// GitHub is asked once a day for the newest version.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub news: bool,
+    /// Finished runs older than this many days are removed. 0 keeps them.
+    #[serde(default, skip_serializing_if = "none")]
+    pub clean: u32,
+}
+
+fn none(n: &u32) -> bool {
+    *n == 0
+}
+
+/// The longest a finished run may be kept by a rule that removes it.
+pub const MAX_CLEAN_DAYS: u32 = 365;
+/// The days a clean-up takes when its owner names none.
+#[allow(dead_code)] // Used by the hosts that offer a clean-up.
+pub const CLEAN_DAYS: u32 = 30;
+/// How far back use over time goes.
+pub const MAX_USED_DAYS: u32 = 365;
+
+/// When one piece of work starts: the next time this computer's clock shows
+/// `at`, and `days` later at least.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Start {
+    #[serde(default)]
+    pub days: u32,
+    /// Minutes after midnight.
+    pub at: u32,
+}
+
+#[allow(dead_code)] // The hosts read and say it.
+impl Start {
+    pub fn valid(self) -> bool {
+        self.days <= MAX_EVERY_DAYS && self.at < 24 * 60
+    }
+    /// `22:30`, `tomorrow 06:00` or `3d 06:00`.
+    pub fn parse(text: &str) -> Option<Self> {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        let (days, time) = match words[..] {
+            [time] => (0, time),
+            ["tomorrow", time] => (1, time),
+            [days, time] => (days.strip_suffix('d')?.parse().ok()?, time),
+            _ => return None,
+        };
+        let (hours, minutes) = time.split_once(':')?;
+        let two = |t: &str| {
+            let plain = t.len() <= 2 && t.bytes().all(|b| b.is_ascii_digit());
+            plain.then(|| t.parse::<u32>().ok()).flatten()
+        };
+        let (hours, minutes) = (two(hours)?, two(minutes)?);
+        let start = Self {
+            days,
+            at: hours * 60 + minutes,
+        };
+        (minutes < 60 && start.valid()).then_some(start)
+    }
+    pub fn say(self) -> String {
+        let time = format!("{:02}:{:02}", self.at / 60, self.at % 60);
+        match self.days {
+            0 => format!("at {time}"),
+            1 => format!("tomorrow at {time}"),
+            n => format!("in {n} days at {time}"),
+        }
+    }
+}
+
+/// A run that a search or a clean-up found.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Hit {
+    pub project: i64,
+    pub name: String,
+    pub run: RunBrief,
+    /// The branch its change is on.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub branch: String,
+    /// What the words were found in, or why it can go.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+}
+
+/// What one model was asked in one project on one day.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Use {
+    /// Such as 2027-01-31, on this computer's clock.
+    pub day: String,
+    pub project: i64,
+    pub name: String,
+    pub by: String,
+    pub requests: u64,
+    /// Requests whose tokens nobody reported. They are not in the sums.
+    #[serde(default)]
+    pub unreported: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// USD settled for a metered route, in millionths.
+    #[serde(default)]
+    pub micros: i64,
+}
+
+impl Use {
+    pub fn add(&mut self, other: &Self) {
+        self.requests += other.requests;
+        self.unreported += other.unreported;
+        self.input_tokens += other.input_tokens;
+        self.output_tokens += other.output_tokens;
+        self.micros += other.micros;
+    }
+}
+
+/// Rows put together by whatever `key` names, most requests first.
+pub fn sum_use<K: Ord>(rows: &[Use], key: impl Fn(&Use) -> K) -> Vec<(K, Use)> {
+    let mut all = std::collections::BTreeMap::<K, Use>::new();
+    for row in rows {
+        let sum = all.entry(key(row)).or_insert_with(|| Use {
+            day: row.day.clone(),
+            project: row.project,
+            name: row.name.clone(),
+            by: row.by.clone(),
+            ..Use::default()
+        });
+        sum.add(row);
+    }
+    let mut all: Vec<_> = all.into_iter().collect();
+    all.sort_by_key(|(_, u)| std::cmp::Reverse(u.requests));
+    all
+}
+
+/// A count of tokens, short enough to read at a glance.
+pub fn tokens(n: u64) -> String {
+    match n {
+        0..1_000 => n.to_string(),
+        1_000..1_000_000 => format!("{:.1}k", n as f64 / 1e3),
+        _ => format!("{:.1}M", n as f64 / 1e6),
+    }
 }
 
 /// When work repeats: every so many days at a time on this computer's clock.
@@ -3565,6 +3764,10 @@ pub struct Author {
     pub asked: bool,
 }
 
+fn never(at: &i64) -> bool {
+    *at == 0
+}
+
 /// One request to a model and what came of it, usable or not. Counts are the
 /// provider's own report. An absent count was not reported.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -3618,6 +3821,9 @@ pub struct Exchange {
     /// What an agent said the request cost, in its own words and unchecked.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub claimed: String,
+    /// When it ended. 0 in a record from before this was kept.
+    #[serde(default, skip_serializing_if = "never")]
+    pub at: i64,
     pub millis: u64,
 }
 
@@ -4320,6 +4526,28 @@ pub enum View {
         watches: Vec<Watch>,
         #[serde(default)]
         background: Background,
+    },
+    /// What a search found, or what a clean-up would remove or has removed.
+    Found {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<i64>,
+        /// The words that were looked for. Empty for a clean-up.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        text: String,
+        hits: Vec<Hit>,
+        /// How many more there are.
+        #[serde(default)]
+        more: usize,
+        /// For a clean-up: how old, and whether they are gone now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        days: Option<u32>,
+        #[serde(default)]
+        removed: bool,
+    },
+    Used {
+        days: u32,
+        /// Newest day first.
+        rows: Vec<Use>,
     },
     Scorecard {
         project: i64,

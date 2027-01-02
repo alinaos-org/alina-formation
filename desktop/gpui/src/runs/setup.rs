@@ -1178,11 +1178,11 @@ impl Panel {
                         button(
                             cx,
                             "pages",
-                            "Look at the pages too   Ctrl Shift Y",
+                            "Look at the pages too   Ctrl Shift X",
                             Tap::Pages,
                             false,
                         )
-                        .aria_keyshortcuts("Control+Shift+Y"),
+                        .aria_keyshortcuts("Control+Shift+X"),
                     ),
                 )
                 .child(hint("Or grant the checks a runner file describes."))

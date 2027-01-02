@@ -6,7 +6,7 @@ A change can pass every test and still look wrong. Formation can start your proj
 
 You need a linked project that serves web pages and Chromium, Chrome, Edge or Brave on this computer.
 
-**In the window,** open **Runs**, press **Ctrl U** and then **Ctrl Shift Y**. Read what Formation will run and open, then allow it with **Ctrl Shift U**.
+**In the window,** open **Runs**, press **Ctrl U** and then **Ctrl Shift X**. Read what Formation will run and open, then allow it with **Ctrl Shift U**.
 
 **In a terminal,** go to the project's folder:
 

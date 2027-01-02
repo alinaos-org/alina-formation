@@ -19,6 +19,9 @@ pub enum Act {
         project: i64,
         goal: String,
         mark: String,
+        /// Such as 22:30, on the computer's clock. Without it, now.
+        #[serde(default)]
+        at: Option<String>,
     },
     Revise {
         run: String,
@@ -111,8 +114,16 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
             project,
             goal: text,
             mark,
+            at,
         } => {
             let goal = goal(&text)?;
+            let start = (at.as_deref())
+                .map(|at| {
+                    wb::Start::parse(at)
+                        .filter(|s| s.days == 0)
+                        .ok_or("Name a time of day, such as 22:30.")
+                })
+                .transpose()?;
             let queue = Queue::read()?;
             let a = queue.allowed(project).ok_or(
                 "This project does not take goals from a phone. Allow it on the computer.",
@@ -126,8 +137,18 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
                 seen: a.seen.clone(),
                 confirmed: true,
                 revises: None,
+                start,
             })?;
-            say(begun, WORKS, "It is in the queue.")
+            match start {
+                Some(start) => {
+                    let going = format!(
+                        "It starts by itself {} on the computer's clock, if the computer is on.",
+                        start.say()
+                    );
+                    say(begun, &going, &going)
+                }
+                None => say(begun, WORKS, "It is in the queue."),
+            }
         }
         Act::Revise {
             run,
@@ -143,6 +164,7 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
                 seen: a.seen.clone(),
                 confirmed: true,
                 revises: Some(run.id),
+                start: None,
             })?;
             say(begun, WORKS, "It is in the queue.")
         }

@@ -73,9 +73,9 @@ def run():
             # anything is allowed.
             said("Project notes, selected.")
             p.shortcut("u")
-            said("Look at the pages too   Ctrl Shift Y")
+            said("Look at the pages too   Ctrl Shift X")
             sleep(0.5)
-            shifted("y")
+            shifted("x")
             said("Then opens in")
             said("home at /; settings at /settings.html")
             assert "runner" not in looks.ask(worker, action="runner", project=project)
