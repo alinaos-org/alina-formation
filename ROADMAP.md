@@ -4,6 +4,8 @@
 
 **Questions about a result · 2027-01-01.** [A model answers from a run's own records](docs/49-development-workbench.md#ask-a-question-about-a-result) and changes nothing, and [a local voice](docs/48-project-controls.md#have-it-read-aloud) can read the answer. [ADR 114](docs/adr/114-questions-about-a-result.md). Next, ask from the phone page, and compare a better sounding local voice.
 
+**Several repositories · 2027-01-01.** [One goal can change several repositories](docs/56-several-repositories.md), tested together, with a branch in every one it touches or in none. Submodules are read and tested. [ADR 118](docs/adr/118-several-repositories.md). Next, a pull request in each repository, linked to one another.
+
 **Edit live with an agent · 2027-01-01.** [Claude Code or Codex edits a private copy](docs/55-edit-live.md) while its owner steers it, comments on lines and goes back. [ADR 109](docs/adr/109-edit-live.md). Next, show and continue a conversation on the phone page, and hold one with an API account or a local model.
 
 **On a phone · 2026-12-31.** [A page that the owner's computer serves](docs/52-phone.md) shows runs, starts and approves them and sends alerts, without an account or a relay. [ADR 108](docs/adr/108-a-page-for-the-phone.md). Next, try it on a real iPhone and Android phone over a tailnet.

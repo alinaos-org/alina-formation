@@ -1074,10 +1074,19 @@ impl Panel {
             );
         }
         if let Some(there) = &run.delivered {
-            let said = format!(
-                "The change is on branch {} in your repository, on top of the commit this run started from. Your files and current branch are as they were.",
-                there.branch
-            );
+            let said = if there.places.len() > 1 {
+                format!(
+                    "The change is on branch {} in {}, in each on top of the commit this run started from. Your files and current branches are as they were.",
+                    there.branch,
+                    there.whereabouts()
+                )
+            } else {
+                format!(
+                    "The change is on branch {} in {}, on top of the commit this run started from. Your files and current branch are as they were.",
+                    there.branch,
+                    there.whereabouts()
+                )
+            };
             body = body.child(spoken(
                 card()
                     .p_4()
@@ -1127,10 +1136,33 @@ impl Panel {
                 );
             }
         } else if offer.deliver {
+            if let Some(cut) = &run.unfinished {
+                let said = cut.said();
+                body = body.child(
+                    card()
+                        .p_4()
+                        .gap_2()
+                        .child(heading("The branch is not everywhere yet", 17.))
+                        .child(spoken(
+                            div().child(label(&said, 14., WARN)),
+                            "runs-unfinished",
+                            said.clone(),
+                        ))
+                        .child(row().child(button(
+                            cx,
+                            "takeback",
+                            "Take the branch back",
+                            Tap::TakeBack,
+                            false,
+                        ))),
+                );
+            }
             let ask = if self.delivering {
                 let said = format!(
-                    "Add branch {} to your repository? It adds {} on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
+                    "Add branch {} to {}?{} It adds {} on top of the commit this run started from. Your files, current branch and other branches stay as they are. Esc cancels.",
                     run.branch,
+                    run.target(),
+                    wb::all_or_none(run.lands.len()),
                     if run.policy.shift.is_some() {
                         "one commit for each improvement,"
                     } else if run.parts.len() > 1 {
