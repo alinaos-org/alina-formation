@@ -298,7 +298,8 @@ def test(home):
     assert view["state"] == "verified", view["journal"][-3:]
     sights = {(s["page"], s["width"]): s for s in view["sights"]}
     dark = sights["dark", 390]
-    assert "wider than the screen" in sights["settings", 390]["say"], sights["settings", 390]
+    # In the narrow window the new button goes to a line of its own.
+    assert "The link “Back” moved down by" in sights["settings", 390]["say"], sights["settings", 390]
     for which, at in {"settings": settings_pair(sights), "dark": dark}.items():
         for side in ("before", "after"):
             png = picture(at[side], view["space"])
