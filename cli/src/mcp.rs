@@ -999,7 +999,10 @@ mod tests {
                 .map(|t| t["name"].as_str().unwrap().into())
                 .collect()
         };
-        assert_eq!(names(May::Read), ["projects", "runs", "rules", "run", "patch"]);
+        assert_eq!(
+            names(May::Read),
+            ["projects", "runs", "rules", "run", "patch"]
+        );
         assert!(!names(May::Work).contains(&"deliver".into()));
         assert_eq!(names(May::Deliver).len(), TOOLS.len());
         let call = json!({"name": "improve", "arguments": {"goal": "Add triple."}});

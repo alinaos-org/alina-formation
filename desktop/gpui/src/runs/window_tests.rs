@@ -1198,6 +1198,7 @@ fn only_the_words_on_screen_can_be_followed(cx: &mut TestAppContext) {
     read.say
         .send(answer(project_rules(0, vec![waits(&one)])))
         .unwrap();
+    drop(read);
     desk.tick();
     // The first press shows the file and sends nothing.
     desk.keys("ctrl-shift-o");
