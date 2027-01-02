@@ -10,6 +10,7 @@ pub(super) struct Queue {
     pub(super) working: bool,
     pub(super) repeats: Vec<wb::Repeated>,
     pub(super) allowed: Vec<wb::Allowed>,
+    pub(super) watches: Vec<wb::Watch>,
     pub(super) background: wb::Background,
     pub(super) open: bool,
     /// The headless worker's own sentence about the queue.
@@ -85,6 +86,9 @@ fn entry(i: &wb::QueueItem) -> String {
     if i.revises.is_some() {
         line.push_str(" It changes a finished result.");
     }
+    if let Some(origin) = &i.origin {
+        line.push_str(&format!(" From {}.", origin.say()));
+    }
     if !i.place.is_empty() {
         line.push_str(&format!(" On {}.", i.place));
     }
@@ -114,6 +118,25 @@ fn repeated(r: &wb::Repeated) -> String {
     if !r.note.is_empty() {
         line.push(' ');
         line.push_str(&r.note);
+    }
+    line
+}
+
+/// What GitHub may start, in a few sentences.
+fn watched(w: &wb::Watch) -> String {
+    let mut line = format!(
+        "GitHub starts work in {} on {} in {}. {} answers and {} reviews. {} of {} goals used in the last day.",
+        w.name,
+        w.source.say(),
+        w.repository,
+        w.policy.asks(&w.advisor),
+        w.policy.asks(&w.reviewer),
+        w.used,
+        w.daily
+    );
+    if !w.note.is_empty() {
+        line.push(' ');
+        line.push_str(&w.note);
     }
     line
 }
@@ -172,6 +195,7 @@ impl Panel {
                         reviewer: self.setup.team.reviews(),
                         revises: None,
                         remarks: vec![],
+                        origin: self.issues.origin(project),
                     },
                     Then::Add,
                 );
@@ -275,6 +299,40 @@ impl Panel {
                     );
                 }
             }
+            Tap::Labels if self.lines.open => self.watch(wb::Source::Issues {
+                label: wb::LABEL.into(),
+            }),
+            Tap::Failures if self.lines.open => self.watch(wb::Source::Checks {
+                branch: String::new(),
+            }),
+            Tap::WatchNow(i) if !self.lines.working => {
+                if let Some(w) = self.lines.watches.get(i) {
+                    self.launch(wb::Action::WatchNow {
+                        watch: w.id,
+                        confirmed: true,
+                    });
+                }
+            }
+            Tap::WatchDaily(i) => {
+                if let Some(w) = self.lines.watches.get(i).cloned() {
+                    self.ask(
+                        wb::Action::Watch {
+                            project: w.project,
+                            source: w.source,
+                            policy: w.policy,
+                            advisor: w.advisor,
+                            reviewer: w.reviewer,
+                            daily: *DAILY.iter().find(|n| **n > w.daily).unwrap_or(&DAILY[0]),
+                        },
+                        false,
+                    );
+                }
+            }
+            Tap::EndWatch(i) => {
+                if let Some(w) = self.lines.watches.get(i) {
+                    self.ask(wb::Action::EndWatch { watch: w.id }, false);
+                }
+            }
             Tap::Background if self.lines.open => {
                 self.ask(
                     wb::Action::SetBackground {
@@ -295,6 +353,110 @@ impl Panel {
             }
             _ => {}
         }
+    }
+
+    /// What of this kind may start work in the chosen project.
+    fn watching(&self, source: &wb::Source) -> Option<&wb::Watch> {
+        self.lines.watches.iter().find(|w| {
+            Some(w.project) == self.project
+                && std::mem::discriminant(&w.source) == std::mem::discriminant(source)
+        })
+    }
+
+    /// Let GitHub start work in the chosen project, or end that.
+    fn watch(&mut self, source: wb::Source) {
+        let Some(project) = self.project else {
+            self.status = "Link a project to a repository first.".into();
+            return;
+        };
+        if let Some(watch) = self.watching(&source).map(|w| w.id) {
+            self.ask(wb::Action::EndWatch { watch }, false);
+            return;
+        }
+        let Some(reviewer) = self.setup.team.reviews() else {
+            self.status =
+                "Choose who reviews first. Work that GitHub starts needs a second opinion.".into();
+            return;
+        };
+        self.status = "Asking GitHub…".into();
+        self.ask(
+            wb::Action::Watch {
+                project,
+                source,
+                policy: self.spoken_policy(),
+                advisor: self.setup.team.answers(),
+                reviewer,
+                daily: DAILY[1],
+            },
+            false,
+        );
+    }
+
+    /// The two switches for GitHub, with what they mean.
+    fn watch_rows(&self, cx: &Context<Self>) -> Div {
+        let labels = self.watching(&wb::Source::Issues {
+            label: String::new(),
+        });
+        let failures = self.watching(&wb::Source::Checks {
+            branch: String::new(),
+        });
+        let policy = self.spoken_policy();
+        let (answers, reviews) = (self.setup.team.answers(), self.setup.team.reviews());
+        let mut say = format!(
+            "GitHub can start work in this project by itself. An issue starts a goal once you put the label {} on it yourself, and failed checks of the repository's own branch start one that repairs them. The words of the issue, or the end of the records of the checks, go to the models. Nothing is posted on GitHub, and you decide what is delivered.",
+            wb::LABEL
+        );
+        if labels.is_none() || failures.is_none() {
+            say += &match &reviews {
+                Some(r) => format!(
+                    " When you turn one on, {} answers and {} reviews, with at most {} requests for each goal and {} goals a day.{}",
+                    policy.asks(&answers),
+                    policy.asks(r),
+                    policy.consults,
+                    DAILY[1],
+                    self.accounts
+                        .price(&[policy.reach(&answers), policy.reach(r)].concat())
+                ),
+                None => " Choose who reviews before you turn one on.".into(),
+            };
+        }
+        if !self.lines.background.on {
+            say += " It looks only when you press Look now, until Go on by itself is on.";
+        }
+        col()
+            .gap_2()
+            .child(
+                row()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(button(
+                        cx,
+                        "queue-labels",
+                        if labels.is_some() {
+                            "Work on issues I label: on"
+                        } else {
+                            "Work on issues I label: off"
+                        },
+                        Tap::Labels,
+                        labels.is_some(),
+                    ))
+                    .child(button(
+                        cx,
+                        "queue-failures",
+                        if failures.is_some() {
+                            "Repair failed checks: on"
+                        } else {
+                            "Repair failed checks: off"
+                        },
+                        Tap::Failures,
+                        failures.is_some(),
+                    )),
+            )
+            .child(spoken(
+                div().child(label(&say, 13., MUTED)),
+                "queue-watch-note",
+                say.clone(),
+            ))
     }
 
     /// What private sessions may start in the chosen project.
@@ -463,6 +625,64 @@ impl Panel {
                     ),
             );
         }
+        for (i, w) in self.lines.watches.iter().enumerate() {
+            let text = watched(w);
+            let of = format!("{} in {}", w.source.say(), w.name);
+            body = body.child(
+                col()
+                    .w_full()
+                    .gap_2()
+                    .child(
+                        spoken(
+                            div()
+                                .w_full()
+                                .child(label(&text, 14., if w.stuck { WARN } else { INK })),
+                            gpui::SharedString::from(format!("watch-{}", w.id)),
+                            text.clone(),
+                        )
+                        .role(Role::ListItem),
+                    )
+                    .child(
+                        row()
+                            .flex_wrap()
+                            .gap_2()
+                            .children((!self.lines.working).then(|| {
+                                button(
+                                    cx,
+                                    gpui::SharedString::from(format!("watch-now-{}", w.id)),
+                                    "Look now",
+                                    Tap::WatchNow(i),
+                                    false,
+                                )
+                                .aria_label(format!(
+                                    "Look now and start what is found, sending the project's text to {} and {}: {of}",
+                                    w.policy.asks(&w.advisor),
+                                    w.policy.asks(&w.reviewer)
+                                ))
+                            }))
+                            .child(
+                                button(
+                                    cx,
+                                    gpui::SharedString::from(format!("watch-daily-{}", w.id)),
+                                    format!("Up to {} a day", w.daily),
+                                    Tap::WatchDaily(i),
+                                    false,
+                                )
+                                .aria_label(format!("Up to {} a day: {of}", w.daily)),
+                            )
+                            .child(
+                                button(
+                                    cx,
+                                    gpui::SharedString::from(format!("end-watch-{}", w.id)),
+                                    "End this",
+                                    Tap::EndWatch(i),
+                                    false,
+                                )
+                                .aria_label(format!("End work on {of}")),
+                            ),
+                    ),
+            );
+        }
         let asked = self.lines.asked();
         if !asked.is_empty() && !self.lines.working {
             let names: Vec<String> = asked.iter().map(wb::Advisor::place).collect();
@@ -558,14 +778,18 @@ impl Panel {
             );
         }
         let mut why = if on {
-            "This computer looks every quarter of an hour, also with no window open and after a restart, while you are logged in. It goes on with the queue you started and with what repeats, and starts nothing else.".to_owned()
+            "This computer looks every quarter of an hour, also with no window open and after a restart, while you are logged in. It goes on with the queue you started, with what repeats and with what you let GitHub start, and starts nothing else.".to_owned()
         } else {
-            "Turn this on to let this computer go on with a queue you started after a restart, and start what repeats, with no window open. It adds a timer to your account's service manager.".to_owned()
+            "Turn this on to let this computer go on with a queue you started after a restart, and start what repeats or what you let GitHub start, with no window open. It adds a timer to your account's service manager.".to_owned()
         };
         let mut who = Vec::<wb::Advisor>::new();
-        for r in &self.lines.repeats {
-            let all = std::iter::once(&r.advisor).chain(&r.reviewer);
-            for a in all.flat_map(|a| r.policy.reach(a)) {
+        let repeats = self.lines.repeats.iter();
+        let repeats = repeats.map(|r| (&r.policy, &r.advisor, r.reviewer.as_ref()));
+        let watches = self.lines.watches.iter();
+        let watches = watches.map(|w| (&w.policy, &w.advisor, Some(&w.reviewer)));
+        for (policy, advisor, reviewer) in repeats.chain(watches) {
+            let all = std::iter::once(advisor).chain(reviewer);
+            for a in all.flat_map(|a| policy.reach(a)) {
                 if !who.contains(&a) {
                     who.push(a);
                 }
@@ -574,7 +798,7 @@ impl Panel {
         if !who.is_empty() {
             let names: Vec<String> = who.iter().map(wb::Advisor::place).collect();
             why += &format!(
-                " What repeats {} each project's text to {}, within each run's limit of requests.{}",
+                " That work {} each project's text to {}, within each run's limit of requests.{}",
                 if on { "sends" } else { "would send" },
                 names.join(", "),
                 self.accounts.price(&who)
@@ -589,6 +813,7 @@ impl Panel {
             why.clone(),
         ));
         if self.project.is_some() {
+            body = body.child(self.watch_rows(cx));
             let on = self.spoken();
             let say = match on {
                 Some(a) => format!(
@@ -660,6 +885,7 @@ mod tests {
             outcome: None,
             note: "Waiting for power.".into(),
             place: String::new(),
+            origin: None,
         };
         assert_eq!(
             entry(&i),

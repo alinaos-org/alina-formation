@@ -316,6 +316,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl Shift K | Copy the outside packages the suggested checks need, or download the missing ones when that is offered |
 | Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
+| Ctrl G, on the list of runs | Show the project's open [issues on GitHub](#start-goals-from-github), to start from one |
 | Ctrl B, then Ctrl Shift B | Show API accounts, then turn one on or save it |
 | Ctrl 1 to 9 | Open a listed run |
 | Ctrl . | Stop a run, the wait for a client or the queue |
@@ -381,6 +382,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `deliver` | Put a verified change on a new local branch. Needs `confirmed` |
 | `undeliver` | Remove that branch while it is still as Formation made it and no worktree is on it. The change is kept. Needs `confirmed` |
 | `pull_request`, `pull_status` | Show or send a pull request on GitHub, read its checks and remarks |
+| `issues`, `watch`, `watch_now`, `end_watch` | Read open issues, and let [issues or failed checks on GitHub](#start-goals-from-github) start goals |
 | `ready` | Say what is set up and what a run still needs |
 | `adopt` | Create a project named after a folder and link it |
 | `evidence`, `discard` | Read the full record, or remove a run with its copy |
@@ -959,6 +961,53 @@ On 2026-12-27 a goal started this way with live models was on a branch after 17 
 
 Take it back with `end_spoken`. [ADR 085](adr/085-new-goals-from-a-session.md) records the rules.
 
+### Start goals from GitHub
+
+An issue can become a goal, and so can a failed check. Formation uses the sign-in of GitHub's own command line, `gh`, as for a [pull request](#open-a-pull-request). It only reads here. It posts no comment and changes no label.
+
+**Start one yourself.** Press **Ctrl+G** on the Runs page and choose an issue. Its words go into the goal field, where you can change them before you start. In a terminal:
+
+```sh
+formation issues                 # the open issues
+formation issues 12              # the goal that issue 12 would make
+formation improve --issue 12     # start it, after you read it
+```
+
+**Let your label start it.** Open the queue with **Ctrl+J** and turn on **Work on issues I label**, or use the command. You choose who answers, who reviews and how many goals a day. From then on, put the label `formation` on an issue from any device, and find a tested result later.
+
+```sh
+formation watch issues --answers claude --reviews codex --daily 4
+formation watch checks --branch main
+formation queue background on    # look every 10 to 15 minutes
+formation watch                  # what may start work, and what holds it up
+formation watch now 1            # look at once
+formation watch end 1            # take it back
+```
+
+| What you see on GitHub | What Formation does |
+|---|---|
+| You put the label on an issue | Starts one goal from its title and text |
+| Somebody else, or an issue form, put it on | Starts nothing, and says so |
+| The title or text changed after your label | Waits. Read the issue, take the label off and put it back |
+| You put the label on again later | Starts one more goal |
+| The checks of the newest commit still run | Waits for them |
+| One of them failed | Starts one goal from that commit, with the names of the checks and the end of their records |
+| A repair you have not taken up yet | Starts no other repair |
+
+* **Issue text is somebody else's.** It describes the work and decides nothing else. It cannot choose the project, the models or the limits. Comments below the issue are left out.
+* **You still decide what is delivered.** Every goal needs a reviewer, and the result waits for you. If you open a pull request for it, its text closes the issue when you merge.
+* **A stop holds here too.** While the queue is stopped, Formation does not look.
+
+**Limits.** It reads github.com only, not Linear or Jira. It needs the failed commit on this computer, so run `git fetch` when it asks. It does not repair its own pull requests by itself. There is no voice action for it. It shows at most 50 issues. It was tested against a stand-in for GitHub only. [ADR 113](adr/113-goals-from-github.md) has the reasons.
+
+```json
+{"v": 1, "action": {"action": "issues", "project": 1}}
+{"v": 1, "action": {"action": "watch", "project": 1, "source": {"on": "issues", "label": "formation"}, "policy": {"consults": 12}, "advisor": {"client": "claude"}, "reviewer": {"client": "codex"}, "daily": 4}}
+{"v": 1, "action": {"action": "watch", "project": 1, "source": {"on": "checks"}, "policy": {"consults": 12}, "advisor": {"client": "claude"}, "reviewer": {"client": "codex"}, "daily": 2}}
+{"v": 1, "action": {"action": "watch_now", "watch": 1, "confirmed": true}}
+{"v": 1, "action": {"action": "end_watch", "watch": 1}}
+```
+
 ## Run on another computer
 
 A stronger or always-on computer of yours can run a project's checks, or take over a whole run while this one is closed. You name the computer and compare its key, and Formation there does the work under the same limits. [ADR 094](adr/094-another-computer.md) records the rules. Use the runs page, the [`formation` command](50-getting-started.md#in-a-terminal) or JSON requests.
@@ -1071,7 +1120,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`try_projects.py`](../scripts/try_projects.py) | Not a check: it tries real projects you name in a throwaway library and writes down what each suggested check did. No model is asked |
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
-| [`check_looks.py`](../scripts/check_looks.py), [`check_looks_ui.py`](../scripts/check_looks_ui.py) | [Pages before and after a change](56-check-pages.md) in a real Chromium with no network: pictures, descriptions, broken promises, failed tests, stops, a lost worker, the terminal and the window |
+| [`check_looks.py`](../scripts/check_looks.py), [`check_looks_ui.py`](../scripts/check_looks_ui.py) | [Pages before and after a change](57-check-pages.md) in a real Chromium with no network: pictures, descriptions, broken promises, failed tests, stops, a lost worker, the terminal and the window |
 | [`check_talk.py`](../scripts/check_talk.py), [`check_talk_ui.py`](../scripts/check_talk_ui.py) | [A live conversation](55-edit-live.md) with synthetic Claude Code and Codex: steering, comments, going back with the files, stops, a lost worker, refusals, a branch, the spoken controls, and the same by keyboard in the window |
 | [`check_phone.py`](../scripts/check_phone.py) | [The page for a phone](52-phone.md) in a private Chromium, with synthetic clients and stand-ins for Tailscale and the push service: pairing, a goal, parts, the change, a branch, a stop, a restart of the page, alerts, and what strangers, other origins, old pages and a device that only looks are refused |
 | [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |

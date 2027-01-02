@@ -1,4 +1,4 @@
-# 56 · Check what a page looks like
+# 57 · Check what a page looks like
 
 A change can pass every test and still look wrong. Formation can start your project's own server in the sandbox, open its pages in a browser and take pictures before and after a change. It compares them and says in words what changed, so you can judge the result without a screen.
 
@@ -93,4 +93,4 @@ The clock stands still, chance gives the same numbers and animations are off, so
 * A folder of plain pages needs `python3`.
 * It works on Linux. macOS and Windows are not supported yet.
 
-[Why it works this way](adr/113-check-pages.md)
+[Why it works this way](adr/119-check-pages.md)
