@@ -20,14 +20,14 @@ API spending and model requests: none. The checks use synthetic clients and made
 
 | Check | Result |
 |---|---|
-| Unit tests and Clippy of the worker, the command, the phone's program and the window, in the package build of `ff7d10e` | Passed, clean |
-| `attach`, which is new, `agents`, `phone`, `shift_ui` and `repositories`, on that package | Passed |
-| The desktop, accessibility and package groups, on that package | Passed |
-| The other checks of development runs, with goals from GitHub merged in, on the package from `d5be1c4` | Passed |
-| The worker's 57 other checks, on the package from `dca6587` | Passed. `pilot` ran from a copy of the tree, because it does not work inside a `.claude` folder |
+| Unit tests and Clippy of the worker, the command, the phone's program and the window, in the package build of `bc5b0ea`, which holds main up to the page checks | Passed, clean |
+| All 42 checks of development runs with the new `check_attach`, and `support`, `workbench`, `cleanup`, `session` and `controls`, on that package | Passed |
+| The desktop, accessibility and package groups, on the package of `ff7d10e`, before the last three merges of main | Passed |
+| The worker's 57 other checks, on the package of `dca6587`, before any merge | Passed. `pilot` ran from a copy of the tree, because it does not work inside a `.claude` folder |
+| The `replay` group | Not run |
 | Two faults found by trying it | The window's text field took the keys for attaching, and a message on the phone lay over **Start** and took the tap. Both are fixed |
 
-**Not done.** No real Claude Code, Codex, API account or local model has been given a picture through Formation. No physical camera or phone was used. Gemini, Grok Build and router accounts get no pictures. A live conversation takes no files, and Formation does not capture a window or read PDF. Next: one real run with a picture on each subscription, once the owner allows its sign-in to be used.
+**Not done.** A [question about a result](docs/49-development-workbench.md#ask-a-question-about-a-result) sends the run's records and not its pictures. No real Claude Code, Codex, API account or local model has been given a picture through Formation. No physical camera or phone was used. Gemini, Grok Build and router accounts get no pictures. A live conversation takes no files, and Formation does not capture a window or read PDF. Next: one real run with a picture on each subscription, once the owner allows its sign-in to be used.
 
 ## Check what a page looks like · 2027-01-01
 
