@@ -5,6 +5,7 @@ mod accounts;
 mod ask;
 pub(super) mod change;
 mod choosing;
+mod issues;
 mod machines;
 mod plan;
 mod pull;
@@ -545,6 +546,16 @@ enum Tap {
     Aloud(Option<i64>),
     /// How many questions private sessions may ask in a day.
     Asks,
+    /// List the open issues on GitHub, use one, or let go of it.
+    Issues,
+    Issue(usize),
+    NoIssue,
+    /// Let issues or failed checks of this project start work, or end that.
+    Labels,
+    Failures,
+    WatchNow(usize),
+    WatchDaily(usize),
+    EndWatch(usize),
 }
 
 pub(super) struct Panel {
@@ -572,6 +583,7 @@ pub(super) struct Panel {
     accounts: accounts::Accounts,
     machines: machines::Machines,
     lines: queue::Queue,
+    issues: issues::Issues,
     projects: Vec<wb::Linked>,
     project: Option<i64>,
     runs: Vec<wb::RunBrief>,
@@ -635,7 +647,12 @@ impl Panel {
         let root = cx.focus_handle();
         root.focus(window, cx);
         let goal = cx.new(|cx| {
-            let mut e = Editor::new("Describe one improvement to this project…", 3, 2000, cx);
+            let mut e = Editor::new(
+                "Describe one improvement to this project…",
+                3,
+                wb::MAX_GOAL,
+                cx,
+            );
             e.entry(3, "Improvement");
             e
         });
@@ -689,6 +706,7 @@ impl Panel {
             accounts: accounts::Accounts::new(cx),
             machines: machines::Machines::new(cx),
             lines: queue::Queue::default(),
+            issues: issues::Issues::default(),
             projects: Vec::new(),
             project,
             runs: Vec::new(),
@@ -816,6 +834,7 @@ impl Panel {
     pub(super) fn describe(&mut self, goal: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.visit(Visit::Describe, window, cx);
         if !goal.is_empty() {
+            self.issues.forget();
             self.goal.update(cx, |e, cx| e.set(goal, cx));
         }
     }
@@ -892,7 +911,8 @@ impl Panel {
 
     /// Drain both workers. Returns the delay before the next look.
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> u64 {
-        let mut changed = false;
+        // An emptied field is no longer about an issue.
+        let mut changed = self.goal.read(cx).value().is_empty() && self.issues.forget();
         let screen = self.screen();
         for driving in [true, false] {
             let slot = if driving {
@@ -1184,8 +1204,10 @@ impl Panel {
                 working,
                 repeats,
                 allowed,
+                watches,
                 background,
             } => {
+                self.lines.watches = watches;
                 self.lines.repeats = repeats;
                 self.lines.allowed = allowed;
                 self.lines.background = background;
@@ -1229,6 +1251,15 @@ impl Panel {
                 if self.pulls.read(open, status) {
                     self.status = say;
                 }
+            }
+            wb::View::Issues {
+                project,
+                repository,
+                issues,
+                ..
+            } if Some(project) == self.project => {
+                self.status.clone_from(&say);
+                self.issues.listed(project, repository, issues, say);
             }
             wb::View::Evidence { bundle } if self.open_run() == Some(bundle.run.as_str()) => {
                 if self
@@ -1322,6 +1353,7 @@ impl Panel {
             (Tap::Project(i), None, _) if !working => {
                 if let Some(p) = self.projects.get(i) {
                     self.project = Some(p.project);
+                    self.issues.leave();
                     self.setup.grant = None;
                     self.runs.clear();
                     self.late.clear();
@@ -1635,6 +1667,7 @@ impl Panel {
                         reviewer: self.setup.team.reviews(),
                         revises: Some(run),
                         remarks: self.review.remarks.clone(),
+                        origin: None,
                     },
                     Then::Change,
                 );
@@ -1734,7 +1767,12 @@ impl Panel {
                 | Tap::Daily
                 | Tap::Asks
                 | Tap::Background
-                | Tap::Notice,
+                | Tap::Notice
+                | Tap::Labels
+                | Tap::Failures
+                | Tap::WatchNow(_)
+                | Tap::WatchDaily(_)
+                | Tap::EndWatch(_),
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
@@ -1747,6 +1785,7 @@ impl Panel {
                 Some(_),
                 _,
             ) => self.questioning(tap, window, cx),
+            (Tap::Issues | Tap::Issue(_) | Tap::NoIssue, None, _) => self.issue(tap, window, cx),
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
@@ -1852,6 +1891,7 @@ impl Panel {
             goal,
             policy: self.policy(),
             script,
+            origin: self.issues.origin(project),
         });
         if self.driver.is_some() {
             self.described = Some(self.goal.read(cx).value().to_owned());
@@ -1918,6 +1958,7 @@ impl Panel {
                 }
                 "delete" if k.modifiers.shift => Tap::ConfirmRemove,
                 "delete" => Tap::Remove,
+                "g" if self.run.is_none() && !k.modifiers.shift => Tap::Issues,
                 "g" if k.modifiers.shift => Tap::ConfirmConsult,
                 "g" => Tap::Consult,
                 "p" if self.run.is_some() && k.modifiers.shift => Tap::ConfirmDeliver,
@@ -1959,6 +2000,8 @@ impl Panel {
                         Tap::Keep(at)
                     } else if self.run.is_some() {
                         Tap::Leave(at)
+                    } else if self.issues.open {
+                        Tap::Issue(at)
                     } else {
                         Tap::Open(at)
                     }
@@ -2083,6 +2126,7 @@ mod tests {
             whole: None,
             away: None,
             revises: None,
+            origin: None,
             resumes: None,
             created: 0,
             updated: 0,

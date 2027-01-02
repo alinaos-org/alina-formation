@@ -10,11 +10,11 @@
 
 Branch `claude/project-thread-rotjdl`. ALINA did this work through Claude Code on the owner's Claude subscription.
 
-* **The owner can ask why something changed or what was not tested.** A model answers from the run's own records, and nothing in the run changes. It works in the window, with `formation ask`, as JSON and from a private session. [How it works](docs/49-development-workbench.md#ask-a-question-about-a-result), [ADR 113](docs/adr/113-questions-about-a-result.md)
+* **The owner can ask why something changed or what was not tested.** A model answers from the run's own records, and nothing in the run changes. It works in the window, with `formation ask`, as JSON and from a private session. [How it works](docs/49-development-workbench.md#ask-a-question-about-a-result), [ADR 114](docs/adr/114-questions-about-a-result.md)
 * **A private session asks only where its owner set a daily number.**
 * **The voice package can read results aloud** on this computer, off at first. [How it works](docs/48-project-controls.md#have-it-read-aloud)
 * **The dictation check works again.** It looked for the colours and positions of the old window.
-* The run ledger is now version 16, so an older Formation cannot open it afterwards.
+* The run ledger is now version 17, so an older Formation cannot open it afterwards.
 
 API spending and model requests: none. The checks use synthetic clients.
 
@@ -29,6 +29,27 @@ API spending and model requests: none. The checks use synthetic clients.
 | The `replay` group, and any run with a real client | Not run |
 
 **Not done.** No real model has answered a question, and nobody has listened through a physical speaker or glasses. The phone page and the MCP server take no questions. An agent the owner added can read its copy of the project, so its answer may rest on more than the evidence. Next: ask a real run a few questions and judge the answers.
+
+## Goals from GitHub issues and failed checks · 2027-01-01
+
+Branch `claude/project-thread-say0vo`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **An open issue becomes a goal** from the window, the command or a JSON request. The owner reads and can change it before anything starts. [How it works](docs/49-development-workbench.md#start-goals-from-github), [ADR 113](docs/adr/113-goals-from-github.md)
+* **GitHub can start work once the owner arranges it.** Formation starts on issues the owner labels, and on failed checks of a branch's newest commit. Only the owner's own label on unchanged words counts, each label or failed commit starts at most one run, a reviewer is required, and there is a daily limit.
+* **Formation only reads GitHub for this.** A pull request the owner confirms later ends with `Closes #N`.
+* **The phone page lists what may start from GitHub,** to read only.
+* **The run ledger is now version 16,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients and a stand-in for GitHub.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop | Passed, clean |
+| The 36 checks of the runner group, with the new `check_issues`, and `check_support`, `check_cleanup` and `check_workbench`, on the package built from the code of `dab4713` | 35 passed the first time. `talk` and `runs_ui` failed beside other checks, because they compare the check scopes of the whole computer, and passed alone. `shift_ui` still expected an older sentence and `runner` lacked a test tool. Both passed after that was corrected |
+| GitHub's five checks of `dc78f86`, which hides one key hint in the window after that package was built | Passed |
+| The other check groups | Not run for this work |
+
+**Not done.** It has not been tried against the real GitHub. There are no webhooks, and Linear and Jira are not read. Formation posts no comment, does not read the discussion below an issue and does not repair its own failed pull requests by itself. There is no voice or glasses action for it. A failed commit must already be on this computer. Next: try it on a real repository of the owner.
 
 ## Going on after a usage limit · 2026-12-31
 

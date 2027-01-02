@@ -1,4 +1,4 @@
-# 113 · Questions about a result, and a local voice
+# 114 · Questions about a result, and a local voice
 
 **Date:** 2027-01-01 · **Status:** implemented in Linux preview. Extends [085](085-new-goals-from-a-session.md) and [097](097-changes-to-a-finished-result.md)
 
@@ -27,7 +27,7 @@ Formation could say that a run passed its checks. It could not say why a file ch
 
 ## Consequences
 
-The run ledger is now version 16, so an older Formation cannot open it afterwards. Only the 40 newest questions of a run are kept, and they go when the run is removed. A long patch is cut to what fits, and the model is told which files were left out.
+The run ledger is now version 17, so an older Formation cannot open it afterwards. Only the 40 newest questions of a run are kept, and they go when the run is removed. A long patch is cut to what fits, and the model is told which files were left out.
 
 An [agent the owner added](111-other-agents-and-outside-control.md) works in a copy of the project, as it does for every request. It can therefore read more than the evidence. The instructions tell it not to, and Formation cannot prove that it did not.
 

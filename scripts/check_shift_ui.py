@@ -260,7 +260,7 @@ def run():
             shifted("Return")
             said("Repeats every day at 02:00. Calculator: " + GOAL)
             said("Go on by itself: off   Ctrl Shift H")
-            said("What repeats would send each project's text to Claude Code")
+            said("That work would send each project's text to Claude Code")
             listed = lambda: fx.ask(worker, action="queue")
             assert len(listed()["repeats"]) == 1 and listed()["items"] == [] and not list(services.iterdir())
             shifted("h")

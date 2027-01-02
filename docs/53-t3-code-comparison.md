@@ -46,8 +46,8 @@ So the useful question is which T3 Code features help Formation finish tested wo
 | Start once at a chosen time | [Once](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/project-settings.md) | None. [A repeat](../local/workbench.rs) has days and a time only | Missing |
 | Continue after a restart or crash | [Continue threads](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/updating.md) | [Goes on within 15 minutes](49-development-workbench.md#leave-it-alone-for-a-week) and never resends an uncertain request | Has |
 | Continue after a usage limit resets | [Resume at reset](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/thread-sidebar.md) | The client [stays blocked until the owner clears it](../local/src/native.rs). The reset time is not read | Missing |
-| Start work from a webhook | [Signatures, filters, duplicates, delivery log](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/project-settings.md) | None | Missing |
-| Start work from a new issue or pull request | [Workflow triggers](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/workflows.md) | None | Missing |
+| Start work from a webhook | [Signatures, filters, duplicates, delivery log](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/project-settings.md) | None. Formation [asks GitHub instead](adr/113-goals-from-github.md), so it needs no public address | Different |
+| Start work from a new issue or pull request | [Workflow triggers](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/workflows.md) | [A label of the owner's on an issue, and failed checks of a branch](49-development-workbench.md#start-goals-from-github) since this comparison. A new pull request starts nothing | Has for issues and checks |
 | Programs of several steps that survive restarts | [Workflows](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/workflows.md) (Labs) | Fixed stages, parts, shifts and repeats | Missing, partly on purpose |
 | Keep the computer awake during work | [Setting](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/diagnostics.md) | [Goes on after it wakes](49-development-workbench.md#leave-it-alone-for-a-week). It does not hold sleep off | Weaker |
 | Health and diagnostics | [Diagnostics, traces, `t3 doctor`](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/diagnostics.md) | [`formation health`](49-development-workbench.md#leave-it-alone-for-a-week) and a [private support report](../local/src/support.rs) | Has |
@@ -71,7 +71,7 @@ So the useful question is which T3 Code features help Formation finish tested wo
 |---|---|---|---|
 | Open, watch and merge pull requests | [Pull requests](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/source-control.md) | [Opens, follows and answers them](49-development-workbench.md#open-a-pull-request) since this comparison. Merging stays with the owner | Has, without the merge |
 | GitLab, Forgejo, Bitbucket, Azure DevOps and others | [Hosts](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/source-control.md) | None | Missing |
-| GitHub, Linear and Jira issues | [Issues](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/source-control.md) | None | Missing |
+| GitHub, Linear and Jira issues | [Issues](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/source-control.md) | [Issues on GitHub become goals](49-development-workbench.md#start-goals-from-github) since this comparison. Linear and Jira are missing | Has for GitHub |
 | One project over several repositories | [Multi-repo projects](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/multi-repo-projects.md) | [One linked repository](49-development-workbench.md#use-the-runs-page) | Missing |
 | Git submodules | [Checked out in each worktree](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/multi-repo-projects.md) | [Refused](../local/src/workbench/space.rs) | Missing |
 | Partial checkout of a large repository | [Sparse patterns](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/project-settings.md) | None | Missing |
@@ -127,6 +127,8 @@ T3 Code can install packages when it makes a worktree. Formation stops and tells
 
 ### 3. Turn issues into goals, and start on new ones (large)
 
+**Done for GitHub since this comparison.** See [how it works](49-development-workbench.md#start-goals-from-github) and [ADR 113](adr/113-goals-from-github.md). Linear and posting comments are open. A second label by the owner starts a second run, which differs from the last sentence here.
+
 T3 Code links GitHub, Linear and Jira issues and can start a workflow when one is opened. For Formation, an issue list is a ready queue: the owner labels an issue from any device and finds a tested result later. Begin with GitHub through the same account that the pull request work uses. Read issues with one chosen label, queue each as a goal and name the issue in the result. Poll from the existing timer, so no public address is needed. Linear can follow behind the same interface. It touches a new module beside `queue.rs`, `background.rs`, `local/workbench.rs`, `cli/src/queue.rs` and the queue page. Issue text is written by other people, so it must be treated as untrusted: only the owner's label starts work, the set limits apply, and edits after labelling need a new look. Posting a comment is a separate permission. Each issue starts at most one run.
 
 ### 4. Check what a page looks like (large)
@@ -158,6 +160,8 @@ T3 Code has side chats. Formation can read a result aloud, but the owner cannot 
 T3 Code can read a reply aloud with a voice on the computer. Formation writes a spoken sentence for every answer, and then needs another program to say it. Add a local voice as an optional package. It touches the controls window, `local/src/interaction/` and the Nix packages. It must be off at first, use the private output the session chose, stop at once on a lock or a lost device, and send no text to a cloud voice.
 
 ### 10. Start work from an event (medium, after 3)
+
+**Done for failed checks on GitHub since this comparison,** in the same way. Signed events from the owner's own devices are open.
 
 T3 Code takes webhooks with signatures, filters and protection against duplicates. A failed nightly build is a good reason to start a run. Formation can get most of this without a public address by polling for failed checks on the main branch. A later local endpoint could accept signed events from the owner's own devices. It touches the module from item 3, `queue.rs` and `repeat.rs`. Text from an event is untrusted data. It may fill a goal the owner wrote in advance, and it may never choose a project, model or limit.
 

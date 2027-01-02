@@ -64,6 +64,7 @@ pub struct Queue {
     pub working: bool,
     pub repeats: Vec<wb::Repeated>,
     pub allowed: Vec<Allowed>,
+    pub watches: Vec<wb::Watch>,
 }
 
 fn unexpected<T>() -> Res<T> {
@@ -79,6 +80,7 @@ impl Queue {
                 working,
                 repeats,
                 allowed,
+                watches,
                 ..
             } => Ok(Self {
                 items,
@@ -86,6 +88,7 @@ impl Queue {
                 working,
                 repeats,
                 allowed,
+                watches,
             }),
             _ => unexpected(),
         }
@@ -177,6 +180,12 @@ impl Queue {
             "repeats": self.repeats.iter().map(|r| json!({
                 "id": r.id, "name": r.name, "goal": r.goal, "every": r.every.say(),
                 "due": r.due, "note": r.note, "can": repeat_now(r),
+            })).collect::<Vec<_>>(),
+            // To read only. They are made and ended at the computer.
+            "watches": self.watches.iter().map(|w| json!({
+                "id": w.id, "name": w.name, "what": w.source.say(),
+                "repository": w.repository, "used": w.used, "daily": w.daily,
+                "note": w.note,
             })).collect::<Vec<_>>(),
             "can": self.can(),
         })
@@ -739,6 +748,7 @@ mod tests {
             working: false,
             repeats: vec![],
             allowed: serde_json::from_value(allowed).unwrap(),
+            watches: vec![],
         }
     }
 
