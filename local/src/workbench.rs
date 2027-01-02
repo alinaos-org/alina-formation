@@ -10,6 +10,7 @@ mod aside_list_tests;
 mod aside_mode_tests;
 #[cfg(test)]
 mod aside_pytest_tests;
+mod awake;
 mod background;
 #[cfg(test)]
 mod battery_tests;
@@ -19,9 +20,11 @@ mod bisect_in_use_tests;
 mod choose;
 #[cfg(test)]
 mod choose_refusal_tests;
+mod clean;
 mod consult;
 mod cycle;
 mod fetch;
+mod find;
 #[cfg(test)]
 mod fit_name_tests;
 mod gitbox;
@@ -30,6 +33,7 @@ mod health;
 mod nested_git_tests;
 #[cfg(test)]
 mod nested_lock_tests;
+mod news;
 mod notice;
 mod outside;
 #[cfg(test)]
@@ -62,6 +66,7 @@ mod talk;
 mod tidy;
 #[cfg(test)]
 mod unshown_tests;
+mod used;
 mod watch;
 mod weave;
 #[cfg(test)]
@@ -319,6 +324,24 @@ const MIGRATIONS: &[&str] = &[
         space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
         branch TEXT NOT NULL, places TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
     PRAGMA user_version=17;",
+    // When an entry starts by itself, what the owner lets Formation do every
+    // day, and the sums of what removed work asked for.
+    "
+    ALTER TABLE queue ADD COLUMN due INTEGER NOT NULL DEFAULT 0 CHECK(due>=0);
+    ALTER TABLE queue_policy ADD COLUMN awake INTEGER NOT NULL DEFAULT 0 CHECK(awake IN (0,1));
+    ALTER TABLE queue_policy ADD COLUMN news INTEGER NOT NULL DEFAULT 0 CHECK(news IN (0,1));
+    ALTER TABLE queue_policy ADD COLUMN news_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE queue_policy ADD COLUMN newest TEXT NOT NULL DEFAULT '';
+    ALTER TABLE queue_policy ADD COLUMN clean INTEGER NOT NULL DEFAULT 0 CHECK(clean>=0);
+    ALTER TABLE queue_policy ADD COLUMN cleaned INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE queue_policy ADD COLUMN gone INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE used(
+        day TEXT NOT NULL CHECK(length(day)=10),
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        by TEXT NOT NULL, requests INTEGER NOT NULL, unreported INTEGER NOT NULL,
+        input INTEGER NOT NULL, output INTEGER NOT NULL, micros INTEGER NOT NULL,
+        PRIMARY KEY(day,project,by)) STRICT;
+    PRAGMA user_version=18;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -1324,6 +1347,29 @@ fn say(view: &View) -> String {
             .cloned()
             .unwrap_or_else(|| "No checks to suggest.".into()),
         View::Scorecard { why, .. } => why.clone(),
+        View::Used { days, rows } => used::say(*days, rows),
+        View::Found {
+            hits,
+            more,
+            days: Some(days),
+            removed,
+            ..
+        } => {
+            let all = cycle::count(hits.len() + more, "finished run", "finished runs");
+            let age = cycle::count(*days as usize, "day", "days");
+            match (hits.len(), removed) {
+                (0, true) => "Nothing was removed. What was listed is in use or changed.".into(),
+                (0, false) => format!("No finished run older than {age} can go."),
+                (_, true) => format!("Removed {all} with their private copies and results."),
+                (_, false) => format!("{all} older than {age} can go. Nothing is removed yet."),
+            }
+        }
+        View::Found { hits, more, .. } => match hits.len() + more {
+            0 => "No run holds all of these words.".into(),
+            1 => "Found 1 run.".into(),
+            n if *more > 0 => format!("Found {n} runs. These are the newest {}.", hits.len()),
+            n => format!("Found {n} runs."),
+        },
         View::Choices { choices, .. } => choose::say(choices),
         View::Queue {
             items,
@@ -1355,6 +1401,19 @@ fn say(view: &View) -> String {
             if queued + running == 0 {
                 return format!("The queue is empty.{more}");
             }
+            let more = match queue::soonest(items) {
+                None => more,
+                Some(due) if policy.paused => {
+                    format!(" One is set for {}, and starts only if the queue is no longer paused.{more}", due.say)
+                }
+                Some(due) if *working || background.on => {
+                    format!(" The next one starts at {}.{more}", due.say)
+                }
+                Some(due) => format!(
+                    " One is set for {}, and nothing is there to start it. Let Formation go on by itself.{more}",
+                    due.say
+                ),
+            };
             let doing = if policy.paused && running > 0 {
                 "It is paused and starts nothing more."
             } else if policy.paused {
@@ -1377,7 +1436,12 @@ fn say(view: &View) -> String {
         View::Health { needs, well } => {
             let mut open = needs.iter().filter(|n| !n.done);
             match (open.next(), open.count()) {
-                _ if *well => "Formation is well. Nothing needs you.".into(),
+                _ if *well => match needs.iter().find(|n| n.key == health::NEWS) {
+                    Some(news) if news.title == health::NEWER => {
+                        format!("Formation is well. {}", news.detail)
+                    }
+                    _ => "Formation is well. Nothing needs you.".into(),
+                },
                 (Some(first), 0) => {
                     format!("One thing needs you. {}. {}", first.title, first.detail)
                 }
@@ -1473,6 +1537,27 @@ fn target(action: &Action) -> Option<(&str, bool)> {
     })
 }
 
+/// Whether this action asks a model or runs checks on this computer now.
+fn works(db: &Connection, action: &Action) -> Result<bool> {
+    Ok(match action {
+        Action::Begin { .. }
+        | Action::Revise { .. }
+        | Action::Refresh { .. }
+        | Action::RefreshAll { .. }
+        | Action::Reply { .. }
+        | Action::Consult { .. }
+        | Action::Approve { .. }
+        | Action::LeaveOut { .. }
+        | Action::SetAside { .. }
+        | Action::Check { .. }
+        | Action::TalkStart { .. }
+        | Action::TalkSay { .. }
+        | Action::TalkCheck { .. } => true,
+        Action::Resume { run } => !remote::is_away(db, run)?,
+        _ => false,
+    })
+}
+
 /// `emit` receives progress and stage events while the action works.
 pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
     steady::begin();
@@ -1507,6 +1592,8 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
     {
         return Err("A conversation owns this copy. Use the conversation's controls.".into());
     }
+    // Work of the queue holds its own, for each run.
+    let _awake = works(&db, &action)?.then(awake::Guard::new);
     match action {
         Action::Desk { project } => desk(&db, project),
         Action::Link { project, root } => {
@@ -1737,6 +1824,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             reviewer,
             revises,
             remarks,
+            start,
             origin,
         } => {
             project_name(project)?;
@@ -1748,14 +1836,18 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             queue::add(
                 &mut db,
                 project,
-                &goal,
-                revises.as_deref(),
+                spoken::Goal {
+                    text: &goal,
+                    revises: revises.as_deref(),
+                    start,
+                },
                 &policy,
                 &advisor,
                 reviewer.as_ref(),
                 origin.as_ref(),
             )
         }
+        Action::StartAt { item, start } => queue::start_at(&db, item, start),
         Action::TalkStart {
             project,
             text,
@@ -1844,9 +1936,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             seen,
             confirmed,
             revises,
+            start,
         } => {
-            let revises = revises.as_deref();
-            spoken::start(&mut db, project, goal.trim(), revises, &seen, confirmed)?;
+            let goal = spoken::Goal {
+                text: goal.trim(),
+                revises: revises.as_deref(),
+                start,
+            };
+            spoken::start(&mut db, project, goal, &seen, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
         Action::RepeatNow { repeat, confirmed } => {
@@ -1890,6 +1987,19 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             queue::list(&db)
         }
         Action::SetNotice { on } => queue::tell(&db, on),
+        Action::SetAwake { on } => queue::stay_awake(&db, on),
+        Action::SetNews { on } => {
+            news::set(&db, on)?;
+            queue::list(&db)
+        }
+        Action::SetClean { days, confirmed } => clean::set(&mut db, days, confirmed),
+        Action::Clean {
+            days,
+            runs,
+            confirmed,
+        } => clean::clean(&mut db, days, &runs, confirmed),
+        Action::Find { project, text } => find::find(&db, project, &text),
+        Action::Used { days } => used::used(&db, days),
         Action::Accounts => meter::accounts(),
         Action::Agents => agents::view(&db, None),
         Action::SaveAgent {
@@ -2258,6 +2368,36 @@ pub(crate) struct QueueGlance {
     pub own_finished: usize,
     /// Things in Formation's health report that need its owner.
     pub wants: usize,
+    /// When this project's next entry starts by itself.
+    pub own_next: Option<String>,
+    /// A newer Formation, when its owner asked to be told.
+    pub newer: Option<String>,
+}
+
+/// Runs of a project that hold every one of these words, newest first, and
+/// how many there are in all.
+pub(crate) fn found(project: i64, text: &str, most: usize) -> Result<(usize, Vec<String>)> {
+    let Some(db) = session_ledger()? else {
+        return Ok((0, vec![]));
+    };
+    let (hits, more) = find::look(&db, Some(project), text, most)?;
+    let all = hits.len() + more;
+    Ok((all, hits.into_iter().map(|h| h.run.id).collect()))
+}
+
+/// When work set for this time of day starts, as this computer's clock shows
+/// it.
+pub(crate) fn begins(at: u32) -> String {
+    crate::native::clock(repeat::after(now(), 0, at))
+}
+
+/// What a project's development work asked for in the last days.
+pub(crate) fn used(project: i64, days: u32) -> Result<(String, Vec<Use>)> {
+    let Some(db) = session_ledger()? else {
+        return Ok((used::say(days, &[]), vec![]));
+    };
+    let rows = used::rows(&db, Some(project), days)?;
+    Ok((used::say(days, &rows), rows))
 }
 
 pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {

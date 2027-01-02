@@ -109,7 +109,9 @@ impl Queue {
     }
 
     fn waiting(&self) -> impl Iterator<Item = &QueueItem> {
-        self.items.iter().filter(|i| i.state == QueueState::Queued)
+        // One with a time of its own starts then, whatever is pressed here.
+        let waits = |i: &&QueueItem| i.state == QueueState::Queued && i.due.is_none();
+        self.items.iter().filter(waits)
     }
 
     pub fn busy(&self) -> bool {
@@ -171,7 +173,8 @@ impl Queue {
             .filter(|i| i.state != QueueState::Done)
             .map(|i| {
                 json!({"id": i.id, "name": i.name, "goal": i.goal, "state": i.state,
-                    "note": i.note, "run": i.run, "place": i.place})
+                    "note": i.note, "run": i.run, "place": i.place,
+                    "starts": i.due.as_ref().map(|d| &d.say)})
             });
         json!({
             "working": self.busy(),

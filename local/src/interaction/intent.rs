@@ -49,6 +49,7 @@ fn recognize(text: String) -> Answer<Intent> {
         }
         "approve the parts" | "start the parts" => ApproveParts,
         "queue status" => QueueStatus,
+        "use" | "show use" | "how much was used" | "how much have i used" => Used,
         "results" | "list results" | "what is finished" => Results { page: 1 },
         "stop the queue" => StopQueue,
         "agent status" | "what is the agent doing" | "read the answer" => TalkStatus,
@@ -136,6 +137,25 @@ fn recognize(text: String) -> Answer<Intent> {
                     page: s.parse().or_else(|_| number(s).map(u16::from))?,
                 });
             }
+            if let Some(said) = lower.strip_prefix("start work at ") {
+                let (time, _) = said.split_once(" on ").ok_or(Reason::Incomplete)?;
+                let goal = line[line.len() - said.len() + time.len() + " on ".len()..].trim();
+                return Ok(StartWork {
+                    goal: goal.into(),
+                    at: Some(clock(time)?),
+                });
+            }
+            for prefix in [
+                "find results about ",
+                "find runs about ",
+                "search results for ",
+            ] {
+                if let Some(text) = command.strip_prefix(prefix) {
+                    return Ok(Find {
+                        text: text.trim().into(),
+                    });
+                }
+            }
             if lower.starts_with(CHANGES) {
                 return changes(&line[CHANGES.len()..]);
             }
@@ -172,7 +192,10 @@ fn recognize(text: String) -> Answer<Intent> {
                     "new project " => Create { name: value.into() },
                     "open project " => Open { name: value.into() },
                     "rename project " => Rename { name: value.into() },
-                    "start work on " => StartWork { goal: value.into() },
+                    "start work on " => StartWork {
+                        goal: value.into(),
+                        at: None,
+                    },
                     _ => {
                         let mut parts = value
                             .to_ascii_lowercase()
@@ -194,6 +217,50 @@ fn recognize(text: String) -> Answer<Intent> {
         }
     };
     Ok(question)
+}
+
+/// A time of day as it is said or written down: "22:30", "10 30 pm", "ten pm",
+/// "noon". An hour up to twelve without am or pm could be either one.
+fn clock(said: &str) -> Answer<u16> {
+    let said = said.trim().replace("a.m", "am").replace("p.m", "pm");
+    let said = said.trim_end_matches('.').trim_end();
+    match said {
+        "noon" => return Ok(12 * 60),
+        "midnight" => return Ok(0),
+        _ => {}
+    }
+    let half = [("am", 0), ("pm", 12)];
+    let found = half
+        .iter()
+        .find_map(|(end, add)| Some((said.strip_suffix(end)?.trim_end(), *add)));
+    let (time, half) = match found {
+        Some((time, add)) => (time, Some(add)),
+        None => (said, None),
+    };
+    let (hours, minutes) = match time.split_once([':', ' ']) {
+        Some((h, m)) if m.len() == 2 => (h, Some(m)),
+        Some(_) => return Err(Reason::Ambiguous),
+        None => (time, None),
+    };
+    // A number may have a sign, and a time has none.
+    if time.contains('+') {
+        return Err(Reason::Ambiguous);
+    }
+    let digits = |t: &str| t.parse::<u16>().ok();
+    let hours = digits(hours)
+        .or_else(|| number(hours).ok().map(u16::from))
+        .ok_or(Reason::Ambiguous)?;
+    let whole = minutes.is_none();
+    let minutes = match minutes {
+        Some(m) => digits(m).filter(|m| *m < 60).ok_or(Reason::Ambiguous)?,
+        None => 0,
+    };
+    let hours = match half {
+        Some(add) if (1..=12).contains(&hours) => hours % 12 + add,
+        None if hours < 24 && !(whole && (1..=12).contains(&hours)) => hours,
+        _ => return Err(Reason::Ambiguous),
+    };
+    Ok(hours * 60 + minutes)
 }
 
 const CHANGES: &str = "ask for changes";
@@ -275,6 +342,8 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | RunStatus
         | QueueStatus
         | TalkStatus
+        | Used
+        | Find { .. }
         | Results { .. }
         | ReadResult { .. } => {}
         // Resuming continues work in a project, so it takes the widest grant.
@@ -307,7 +376,11 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
     }
     match &action {
         Create { name } | Open { name } | Rename { name } => safe(name, 80)?,
-        GoalNamed { name } | ChooseNamed { name } | StartWork { goal: name } => safe(name, 420)?,
+        StartWork { at: Some(at), .. } if *at >= 24 * 60 => return Err(Reason::Incomplete),
+        GoalNamed { name } | ChooseNamed { name } | StartWork { goal: name, .. } => {
+            safe(name, 420)?
+        }
+        Find { text } => safe(text, 200)?,
         AskChanges {
             result: Some(0), ..
         } => return Err(Reason::Missing),
@@ -382,6 +455,29 @@ mod tests {
         assert!(
             matches!(hear("New goal Faster parser verify with 96 MiB"),Ok(Intent::Add{outcome,verify}) if outcome=="Faster parser" && verify=="96 MiB")
         );
+    }
+    #[test]
+    fn a_time_of_day_is_heard_one_way_or_not_at_all() {
+        for (said, minutes) in [
+            ("22:30", 1350),
+            ("22 30", 1350),
+            ("07:05", 425),
+            ("0:00", 0),
+            ("10:30 pm", 1350),
+            ("10 30 p.m.", 1350),
+            ("twelve am", 0),
+            ("12 pm", 720),
+            ("noon", 720),
+            ("midnight", 0),
+            ("22", 1320),
+        ] {
+            assert_eq!(clock(said).ok(), Some(minutes), "{said}");
+        }
+        for said in [
+            "", "7", "ten", "24:00", "7:5", "7:60 pm", "+7 pm", "0 am", "soon", "7:30:00",
+        ] {
+            assert!(clock(said).is_err(), "{said}");
+        }
     }
     #[test]
     fn grants_are_not_a_preference() {
@@ -486,8 +582,30 @@ mod tests {
                 "Start work on the CSV export, which drops the last row.",
                 Intent::StartWork {
                     goal: "the CSV export, which drops the last row.".into(),
+                    at: None,
                 },
             ),
+            (
+                "Start work at 22:30 on the log on disk.",
+                Intent::StartWork {
+                    goal: "the log on disk.".into(),
+                    at: Some(1350),
+                },
+            ),
+            (
+                "start work at ten p.m. on Tidy up",
+                Intent::StartWork {
+                    goal: "Tidy up".into(),
+                    at: Some(1320),
+                },
+            ),
+            (
+                "Find results about negative amounts.",
+                Intent::Find {
+                    text: "negative amounts".into(),
+                },
+            ),
+            ("How much have I used?", Intent::Used),
         ] {
             assert!(matches!(hear(text), Ok(heard) if heard == intent), "{text}");
         }
@@ -518,6 +636,13 @@ mod tests {
             "start the work",
             "start work",
             "start work on",
+            "start work at 10 on the log",
+            "start work at 25:00 on the log",
+            "start work at 13 pm on the log",
+            "start work at 22:30",
+            "start work at 22:30 on ",
+            "find results",
+            "find results about ",
             "start work on   ",
             "ask for changes",
             "ask for changes: ",
@@ -600,8 +725,24 @@ mod tests {
             (Intent::StopQueue, Goals, true),
             (Intent::RepeatNow, Goals, false),
             (Intent::RepeatNow, Projects, true),
-            (Intent::StartWork { goal: "x".into() }, Goals, false),
-            (Intent::StartWork { goal: "x".into() }, Projects, true),
+            (Intent::Used, Inspect, true),
+            (Intent::Find { text: "x".into() }, Inspect, true),
+            (
+                Intent::StartWork {
+                    goal: "x".into(),
+                    at: None,
+                },
+                Goals,
+                false,
+            ),
+            (
+                Intent::StartWork {
+                    goal: "x".into(),
+                    at: Some(60),
+                },
+                Projects,
+                true,
+            ),
             (
                 Intent::AskChanges {
                     note: "x".into(),

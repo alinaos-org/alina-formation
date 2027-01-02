@@ -110,18 +110,30 @@ pub(super) fn end(db: &Connection, project: i64) -> Result<View> {
     queue::list(db)
 }
 
+/// What the owner asked for, and when it starts if not now.
+pub(super) struct Goal<'a> {
+    pub text: &'a str,
+    pub revises: Option<&'a str>,
+    pub start: Option<Start>,
+}
+
 /// Queue one goal, already started by its owner.
 pub(super) fn start(
     db: &mut Connection,
     project: i64,
-    goal: &str,
-    revises: Option<&str>,
+    goal: Goal,
     seen: &str,
     confirmed: bool,
 ) -> Result<()> {
     if !confirmed {
         return Err("Confirm this goal, what it asks and what it may use first.".into());
     }
+    let Goal {
+        text: goal,
+        revises,
+        start,
+    } = goal;
+    let due = queue::due(start)?;
     let a = of(db, project)?.ok_or("Sessions cannot start new goals in this project.")?;
     if a.seen != seen {
         return Err(
@@ -150,8 +162,8 @@ pub(super) fn start(
     }
     tx.execute("INSERT INTO spoken VALUES(?1,?2)", params![project, now])?;
     tx.execute(
-        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,cleared,revises)
-         VALUES(?1,?2,?3,?4,?5,?6,?6,1,?7)",
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,cleared,revises,due)
+         VALUES(?1,?2,?3,?4,?5,?6,?6,1,?7,?8)",
         params![
             project,
             goal,
@@ -160,6 +172,7 @@ pub(super) fn start(
             serde_json::to_string(&a.reviewer)?,
             now,
             revises,
+            due,
         ],
     )?;
     queue::lift(&tx)?;
