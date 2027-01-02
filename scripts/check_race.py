@@ -86,6 +86,7 @@ def test(home):
     (source / "tests").mkdir()
     (source / "src/calc.py").write_text(CALC)
     (source / "tests/test_calc.py").write_text(cyc.UNIT)
+    (source / "AGENTS.md").write_text("Use plain names.\n")
     git(source, "init", "-q", "-b", "main")
     git(source, "add", "-A")
     git(source, "commit", "-q", "-m", "First")
@@ -98,6 +99,9 @@ def test(home):
         "checks": [{"name": name, "argv": argv, "limits": small} for name, argv in checks.items()],
     }
     ask(env, action="save_runner", project=project, previous=0, runner=runner)
+    [rule] = ask(env, action="rules", project=project)["rules"]["files"]
+    follow = [{"path": rule["path"], "sha256": rule["sha256"]}]
+    ask(env, action="save_rules", project=project, previous=0, rules={"files": follow, "closed": [], "must": []})
     scopes = cyc.scopes()
 
     def begin(**policy):
@@ -164,6 +168,10 @@ def test(home):
     assert claude["lines"] > codex["lines"] > 0 and claude["accepted"] == "Codex" and codex["accepted"] == "Claude Code", view["racers"]
     # The files and the criteria once, then a change and a review for each.
     assert view["consults"] == 6 == sent(), (view["consults"], sent())
+    # Each of them carries the project's rules, also in a run inside this one.
+    asked = [profile / c / "requests" for c in ("claude", "codex")]
+    asked = [json.loads(line) for p in asked if p.exists() for line in p.read_text().splitlines()]
+    assert len(asked) == 6 and all("OWNER'S RULES\n" in a and '"Use plain names.\\n"' in a for a in asked), asked
     assert sum("Before the change, check " in line for line in journal(run)) == len(checks)
     assert not any("Before the change, check " in line for r in view["racers"] for line in journal(r["run"])), "it was measured again"
     assert [r["id"] for r in ask(env, action="runs", project=project)["runs"]] == [run], "a racer is not a run of its own in the list"

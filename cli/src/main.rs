@@ -9,6 +9,7 @@ mod mcp;
 mod phone;
 mod project;
 mod queue;
+mod rules;
 mod runs;
 mod spec;
 mod term;
@@ -53,6 +54,7 @@ fn run(args: &[String]) -> Res<u8> {
         "link" => project::link(&ctx),
         "unlink" => project::unlink(&ctx),
         "checks" => project::checks(&ctx),
+        "rules" => rules::rules(&ctx),
         "chat" => chat::chat(&ctx),
         "improve" => runs::improve(&ctx),
         "revise" => runs::revise(&ctx),

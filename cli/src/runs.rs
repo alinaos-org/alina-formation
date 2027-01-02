@@ -1898,6 +1898,20 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
             ""
         }
     ));
+    for rule in &run.rules {
+        term.mark(
+            "·",
+            &format!(
+                "Follows {}{}",
+                rule.path,
+                if rule.changed {
+                    ", in the words you approved before it changed"
+                } else {
+                    ""
+                }
+            ),
+        );
+    }
     if let Some(earlier) = &run.revises {
         let from = short(&earlier.run);
         term.heading(&match earlier.how {

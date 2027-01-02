@@ -488,6 +488,12 @@ pub(super) fn queue(project: i64, stop: bool) -> Answer<Option<(Card, Option<Str
     )))
 }
 
+/// How the project's own rules stand, in counts that name no file.
+pub(super) fn rules(project: i64) -> Answer<Card> {
+    let glance = workbench::rules_glance(project).available()?;
+    Ok(prepare::rules(glance.as_ref()))
+}
+
 /// The work this project repeats, read out in full before it starts. `None`
 /// when it repeats nothing.
 pub(super) fn repeat(project: i64) -> Answer<Option<(Card, Option<String>)>> {
@@ -673,6 +679,7 @@ impl Work {
 #[cfg(test)]
 pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
     RunView {
+        rules: vec![],
         id: "0123456789abcdef".repeat(2),
         project: 1,
         space: "a".repeat(32),

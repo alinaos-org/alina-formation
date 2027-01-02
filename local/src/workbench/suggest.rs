@@ -1,12 +1,14 @@
 //! A starting point for the owner's grant, read from the project's own build
 //! files. Nothing here is saved, run or trusted. The names of files in the
-//! current commit choose among a few fixed checks written below, so project
-//! text never becomes part of a command. The owner reviews the result and
-//! grants it with `save_runner`, or chooses a runner file instead.
+//! current commit choose among a few fixed checks written below. Project text
+//! becomes part of a command in one case: the project's own formation.json
+//! proposes its checks. A note then says so, and the owner reads each command
+//! first. The owner reviews the result and grants it with `save_runner`, or
+//! chooses a runner file instead.
 use super::{
     fetch,
     gitbox::{Call, SOURCE},
-    outside, runner,
+    outside, rules, runner,
 };
 use crate::{Result, bench::*};
 use rusqlite::{Connection, OptionalExtension};
@@ -826,10 +828,29 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
     };
     let mut fetch: Vec<Fetch> = vec![];
     let (found, mut notes) = sites_with(&files, &read, &installed);
-    if !command.is_empty() {
+    let own = if command.is_empty() {
+        let mut said = vec![];
+        let own = rules::checks(&root, &mut said)?;
+        if !own.is_empty() {
+            // They speak of checks that the project's own replace.
+            notes.clear();
+            said.push(format!(
+                "These checks come from {PROJECT_FILE} in the project. Read each command before you allow it."
+            ));
+        }
+        notes.splice(0..0, said);
+        own
+    } else {
         // They speak of checks that the command replaces.
         notes.clear();
-    }
+        vec![ProposedCheck {
+            name: "own-tests".into(),
+            command: command.into(),
+            folder: String::new(),
+            seconds: None,
+            memory_mib: None,
+        }]
+    };
     let nothing = found.is_empty();
     let nix = runner::nix_store().is_ok();
     let shell = nix && files.contains(&"flake.nix");
@@ -1108,8 +1129,8 @@ pub(super) fn suggest(db: &Connection, project: i64, prepare: bool, command: &st
         let saved = runner::saved(db, project)?.map_or_else(Vec::new, |s| s.runner.roots);
         stage.settle(&saved);
     }
-    if !command.is_empty() {
-        own_command(&mut draft, &search, &extra, command, &mut notes)?;
+    if !own.is_empty() {
+        own_commands(&mut draft, &search, &extra, &own, &mut notes)?;
     } else if nothing && notes.is_empty() {
         notes.push("Formation found no project it has checks for. It knows Rust, Go, Python, Node.js, and C and C++ with CMake. For anything else, give the command that tests it, or choose a runner file.".into());
     }
@@ -1171,13 +1192,13 @@ fn offered(plan: &Fetch) -> String {
     )
 }
 
-/// The owner's command in place of the checks that were found. The packages
-/// and settings those would have used stay.
-fn own_command(
+/// The owner's command, or those the project proposes, in place of the checks
+/// that were found. The packages and settings those would have used stay.
+fn own_commands(
     draft: &mut Draft,
     search: &[PathBuf],
     extra: &[String],
-    command: &str,
+    own: &[ProposedCheck],
     notes: &mut Vec<String>,
 ) -> Result<()> {
     draft.checks.clear();
@@ -1187,15 +1208,21 @@ fn own_command(
             .all(|b| b.is_ascii_alphanumeric() || b"_-.+".contains(&b))
             && !w.starts_with(['-', '.'])
     };
-    let first = command.split_whitespace().next().unwrap_or_default();
-    if plain(first) && !SHELL.contains(&first) {
-        programs.push(first.into());
+    for check in own {
+        let first = check.command.split_whitespace().next().unwrap_or_default();
+        if plain(first) && !SHELL.contains(&first) && !programs.iter().any(|p| p == first) {
+            programs.push(first.into());
+        }
     }
     for name in USUAL
         .iter()
         .chain(COMMON)
         .copied()
-        .chain(command.split_whitespace().filter(|w| plain(w)))
+        .chain(
+            own.iter()
+                .flat_map(|c| c.command.split_whitespace())
+                .filter(|w| plain(w)),
+        )
     {
         if programs.len() < 60
             && !programs.iter().any(|p| p == name)
@@ -1214,20 +1241,31 @@ fn own_command(
     };
     if !missing.is_empty() {
         notes.push(format!(
-            "Formation did not find {} on this computer. Install it from your distribution, and give the command again.",
-            missing.join(", ")
+            "Formation did not find {} on this computer. Install it from your distribution, and {}.",
+            missing.join(", "),
+            if own.iter().any(|c| c.name == "own-tests") {
+                "give the command again"
+            } else {
+                "read the project again, or give your own command"
+            }
         ));
         return Ok(());
     }
     draft.roots.extend(roots);
     draft.path.extend(path);
-    draft.checks.push(Check {
-        name: "own-tests".into(),
-        argv: vec!["sh".into(), "-c".into(), command.into()],
-        folder: String::new(),
-        cache: Cache::Kept,
-        limits: limits(1800),
-    });
+    for check in own {
+        let usual = limits(check.seconds.unwrap_or(1800));
+        draft.checks.push(Check {
+            name: check.name.clone(),
+            argv: vec!["sh".into(), "-c".into(), check.command.clone()],
+            folder: check.folder.clone(),
+            cache: Cache::Kept,
+            limits: Limits {
+                memory_mib: check.memory_mib.unwrap_or(usual.memory_mib),
+                ..usual
+            },
+        });
+    }
     Ok(())
 }
 

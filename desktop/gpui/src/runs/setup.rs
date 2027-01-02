@@ -352,6 +352,7 @@ impl Panel {
                 (None, Some(project)) => {
                     self.setup.linking = false;
                     self.accounts.open = false;
+                    self.rules.open = false;
                     self.status = "Reading the project's build files…".into();
                     self.suggest(project);
                 }

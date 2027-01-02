@@ -247,7 +247,46 @@ Press **Ctrl+H** on the page of a verified run, or type `formation pull-request`
 
 ### Checks that must always pass
 
-`must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal.
+`must` names granted checks that have to pass after every change, whatever the criteria name. It works in any run. The window lists the checks under the goal. To require one in every run of a project, [settle it once](#follow-the-projects-own-rules).
+
+## Follow the project's own rules
+
+Files such as `AGENTS.md` and `CLAUDE.md` say how work is done in a project. Formation follows the ones you approve. Every request to a model then carries them, in the exact words you read.
+
+```sh
+formation rules                                  # how they stand
+formation rules --approve                        # read each new or changed file, then say yes
+formation rules docs/STYLE.md --approve          # follow any other text file
+formation rules --close migrations --must unit   # bind every run in this project
+```
+
+In the window press **Ctrl+O** on the runs page. **Ctrl+Shift+O** shows the next file that waits, and pressing it again approves exactly the words on screen. `formation setup` asks about them as its last step.
+
+**What is found.** `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in any folder, the top `CONTRIBUTING.md`, `.github/copilot-instructions.md`, `.cursorrules`, and files that a `CLAUDE.md` names with `@`. A file in a folder speaks for that folder. Where two disagree, the closer one counts. Formation reads the last commit, not files you have not committed.
+
+**When a file changes.** It waits for you again, and you see only the lines that changed. Until you approve them, runs follow the words you approved before. A run that has begun keeps its rules to the end. A file that is gone from the project is left out. `formation health` names each project where something changed.
+
+**What rules cannot do.** They cannot allow a command, grant a check, open a folder, raise a limit or change how an answer is read. Closed folders and required checks are enforced. Prose is a request to the model, and a reviewer is told that breaking it is a fault.
+
+**Limits.** Up to 16 files with 64 KiB together. Plain text only, without characters a reader cannot see, and no links to other files. The text goes to every model you ask, so keep secrets out of it.
+
+### Keep the settings in the repository
+
+A file named `formation.json` at the top of the project can propose what you settled, for another computer or another person:
+
+```json
+{
+  "schema": "formation.project/1",
+  "rules": ["AGENTS.md"],
+  "closed": ["migrations"],
+  "must": ["unit"],
+  "checks": [{"name": "unit", "command": "python3 -m unittest", "seconds": 300}]
+}
+```
+
+`formation rules --export > formation.json` writes it from what is settled here. Commit it yourself. It holds no paths of this computer.
+
+The file only proposes. On each computer the owner still reads and grants the checks with `formation checks --suggest`, and takes the rest with `formation rules --accept`. Changing the file later grants nothing. [ADR 117](adr/117-project-rules.md) has the reasons.
 
 ## Try it with synthetic data
 
@@ -314,6 +353,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 | Ctrl P, then Ctrl Shift P | Show the branch a verified change would go on, then add it. On a delivered run, take that branch back |
 | Ctrl H, then Ctrl Shift H | Show what a [pull request](#open-a-pull-request) would send, then send it. On one that is there, read its checks and remarks, then write an answer |
 | Ctrl Shift K | Copy the outside packages the suggested checks need, or download the missing ones when that is offered |
+| Ctrl O, then Ctrl Shift O | Show the [rules every run follows](#follow-the-projects-own-rules), then read and approve the next file |
 | Ctrl Shift O | In the grant card, try the granted tests and leave out those that already fail |
 | Ctrl J, then Ctrl Shift J | Show the queue, then start it |
 | Ctrl B, then Ctrl Shift B | Show API accounts, then turn one on or save it |
@@ -356,6 +396,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `open`, `space`, `files`, `read`, `patch`, `apply`, `rollback`, `close` | Work in a private copy by hand |
 | `runner`, `save_runner`, `toolchain` | Read or grant the owner's checks |
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
+| `rules`, `save_rules` | Read a project's rules files, closed folders and required checks, or settle them. Each file is approved by the `sha256` you read |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
 | `talk_start`, `talk_say`, `talk`, `talks` | Begin or go on with [a conversation that edits a private copy](55-edit-live.md), read one, or list a project's. A message can carry `remarks` on lines. So can `revise` and `enqueue` |
@@ -1063,6 +1104,8 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_shift.py`](../scripts/check_shift.py) | A shift with synthetic clients: approval, a second look, improvements left out, checks that must pass, one taken out of finished work or put back when the rest needs it, useless and uncertain replies, each limit, a stop, workers killed again and again, the queue and one branch |
 | [`check_cli.py`](../scripts/check_cli.py) | The `formation` command with synthetic clients: the guide from setup to a merged branch over SSH, Ctrl+C, a lost connection, stop, resume, undo, parts, a shift, the queue, JSON, completions and the manual page |
 | [`check_shift_ui.py`](../scripts/check_shift_ui.py) | The same in the packaged window by keyboard, with the reasons it shows |
+| [`check_rules.py`](../scripts/check_rules.py) | [A project's rules](#follow-the-projects-own-rules) with synthetic clients: exact approval, a changed, hidden, linked or missing file, text that tries to leave its part, closed folders, proposals that grant nothing, conversations and removal |
+| [`check_rules_ui.py`](../scripts/check_rules_ui.py) | The same in the packaged window by keyboard: read, approve, see what changed, take it back |
 | [`check_revise.py`](../scripts/check_revise.py) | Changes to a finished result with recorded replies: what a request repeats, one patch and one branch for both, rewritten tests, criteria that do not hold, a chain, a failed change, a lost worker, a result in parts and removal of the earlier run |
 | [`check_refresh.py`](../scripts/check_refresh.py) | A finished result on a newer commit: the same change, one that comes out different and goes to a reviewer, the same place changed on both sides, a check that fails there, a change the project already holds, a chain, a result in parts and a lost worker |
 | [`check_parts_ui.py`](../scripts/check_parts_ui.py) | The same in the packaged window by keyboard, with a change to a proposed part |

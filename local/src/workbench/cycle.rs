@@ -13,7 +13,11 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{agents, beside, now, parts, race, remote, runner, searching, space, steady, tidy};
+use super::{
+    agents, beside, now, parts, race, remote,
+    rules::{self, Rule},
+    runner, searching, space, steady, tidy,
+};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -163,6 +167,17 @@ pub(super) struct Memo {
     /// The finished result this run brings up to date.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moving: Option<Moving>,
+    /// The owner's rules files, as approved when this run began. Only a whole
+    /// run holds them. Its parts and racers look here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Rule>,
+    /// Approved files that its commit no longer has.
+    #[serde(default, skip_serializing_if = "none")]
+    pub unruled: usize,
+}
+
+fn none(n: &usize) -> bool {
+    *n == 0
 }
 
 /// A finished change on its way to a newer commit.
@@ -285,6 +300,16 @@ impl Run {
         } else {
             "On the untouched code"
         }
+    }
+}
+
+/// The rules a run follows. A part and a racer take those of the run they
+/// belong to, which were settled when it began.
+pub(super) fn rules(db: &Connection, id: &str) -> Result<Vec<Rule>> {
+    let run = load(db, id)?;
+    match &run.whole {
+        Some(whole) => rules(db, whole),
+        None => Ok(run.memo.rules),
     }
 }
 
@@ -682,6 +707,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         updated: run.updated,
         away: away.map(|(away, _)| away),
         revises: run.memo.revises.as_ref().map(Revision::shown),
+        rules: run.memo.rules.iter().map(Rule::shown).collect(),
     })
 }
 
@@ -814,6 +840,8 @@ fn startable(
     policy: &Policy,
     script: Option<&Script>,
 ) -> Result<()> {
+    validate_policy(policy)?;
+    let policy = &rules::bounded(db, project, policy)?;
     validate_policy(policy)?;
     if script.is_some() && !policy.race.is_empty() {
         return Err("A race asks models, so it cannot take recorded replies.".into());
@@ -1245,6 +1273,19 @@ pub(super) fn enter_at(
     part: Option<(&str, u32)>,
     stage: Stage,
 ) -> Result<()> {
+    let ready = if part.is_none() {
+        ruled(db, project, space, policy, memo)
+    } else {
+        // What the whole run has, its parts were given.
+        Ok((policy.clone(), memo.to_owned()))
+    };
+    let (policy, memo) = match ready {
+        Ok(ready) => ready,
+        Err(e) => {
+            let _ = space::close(db, space, true);
+            return Err(e);
+        }
+    };
     let saved = db.execute(
         "INSERT INTO runs(id,project,space,goal,policy,script,state,stage,memo,created,updated,
             whole,part)
@@ -1254,7 +1295,7 @@ pub(super) fn enter_at(
             project,
             space,
             goal,
-            serde_json::to_string(policy)?,
+            serde_json::to_string(&policy)?,
             script.map(|s| serde_json::to_string(&s)).transpose()?,
             memo,
             now(),
@@ -1268,6 +1309,25 @@ pub(super) fn enter_at(
         return Err(e.into());
     }
     Ok(())
+}
+
+/// A new run under its project's rules as they stand now.
+fn ruled(
+    db: &Connection,
+    project: i64,
+    space: &str,
+    policy: &Policy,
+    memo: &str,
+) -> Result<(Policy, String)> {
+    let policy = rules::bounded(db, project, policy)?;
+    validate_policy(&policy)?;
+    let (files, gone) = rules::at(db, project, &space::load(db, space)?.base)?;
+    if files.is_empty() && gone == 0 {
+        return Ok((policy, memo.to_owned()));
+    }
+    let mut memo: Memo = serde_json::from_str(memo)?;
+    (memo.rules, memo.unruled) = (files, gone);
+    Ok((policy, serde_json::to_string(&memo)?))
 }
 
 const PROTECTED: &str = "It touches a path the frozen criteria protect.";
@@ -2310,7 +2370,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                 };
                 let (_, total) = space::inventory(db, &space)?;
                 let opened = format!(
-                    "Opened a private copy of {}commit {} with {}. The owner's runner grants {}.",
+                    "Opened a private copy of {}commit {} with {}. The owner's runner grants {}.{}",
                     if run.further() {
                         "the finished result on "
                     } else {
@@ -2319,6 +2379,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                     &copy.base[..12.min(copy.base.len())],
                     count(total, "file", "files"),
                     count(checks.len(), "check", "checks"),
+                    rules::told(&run.memo.rules, run.memo.unruled),
                 );
                 // Try the grant before anyone is asked. A grant that changed
                 // while the run was stopped is tried again from the start.
@@ -3216,7 +3277,7 @@ pub(super) fn spent(db: &Connection, id: &str, step: i64) -> Result<Spent> {
         Some(e) if e.stopped => Spent::Unsent,
         Some(e) if !e.declined.is_empty() => Spent::Declined,
         // Nothing left, and asking again would build the same request.
-        Some(e) if e.unusable == super::consult::TOO_LARGE => Spent::Useless,
+        Some(e) if super::consult::oversized(&e.unusable) => Spent::Useless,
         Some(e) if e.answered && whole < 2 => Spent::Poor,
         Some(e) if e.answered => Spent::Useless,
         Some(e) if e.reached() => Spent::Lost,
@@ -3255,7 +3316,7 @@ fn idle(run: &Run) -> usize {
         .take_while(|e| {
             e.step == run.memo.step
                 && !(e.reached() || e.used || e.stopped)
-                && e.unusable != super::consult::TOO_LARGE
+                && !super::consult::oversized(&e.unusable)
         })
         .count()
 }
@@ -3313,7 +3374,7 @@ pub(super) fn kept_back(db: &Connection, id: &str, step: i64) -> Result<bool> {
     let memo = load(db, id)?.memo;
     let last = memo.exchanges.iter().rfind(|e| e.step == step);
     Ok(last.is_some_and(|e| {
-        !e.reached() && !e.used && !e.stopped && e.unusable != super::consult::TOO_LARGE
+        !e.reached() && !e.used && !e.stopped && !super::consult::oversized(&e.unusable)
     }))
 }
 
@@ -3634,6 +3695,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         racers,
         moved: moved_past(db, run.project, &copy.base, run.memo.delivered.as_ref()),
         revises: run.memo.revises.as_ref().map(Revision::shown),
+        rules: run.memo.rules.iter().map(Rule::shown).collect(),
         run: run.id,
         goal: run.goal,
         state: run.state,

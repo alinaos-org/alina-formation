@@ -1,6 +1,6 @@
 //! Getting ready: who answers, which repository and which checks.
 use crate::{
-    Ctx, computers, runs,
+    Ctx, computers, rules, runs,
     term::{Term, clean, count},
     wb::{self, Action, View},
     worker::{self, Fail, Res},
@@ -244,6 +244,8 @@ pub fn setup(ctx: &Ctx) -> Res<u8> {
         }
         None => offer(ctx, project, revision, (false, false), "")?,
     }
+
+    rules::step(term, project)?;
 
     let (say, found, next) = needs()?;
     let ready = next.is_none();

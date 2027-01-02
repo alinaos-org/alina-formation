@@ -49,6 +49,7 @@ fn recognize(text: String) -> Answer<Intent> {
         }
         "approve the parts" | "start the parts" => ApproveParts,
         "queue status" => QueueStatus,
+        "project rules" | "rules status" | "which rules do we follow" => RulesStatus,
         "results" | "list results" | "what is finished" => Results { page: 1 },
         "stop the queue" => StopQueue,
         "agent status" | "what is the agent doing" | "read the answer" => TalkStatus,
@@ -274,6 +275,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | StopReading
         | RunStatus
         | QueueStatus
+        | RulesStatus
         | TalkStatus
         | Results { .. }
         | ReadResult { .. } => {}
@@ -469,6 +471,7 @@ mod tests {
                 },
             ),
             ("Queue status?", Intent::QueueStatus),
+            ("Which rules do we follow?", Intent::RulesStatus),
             ("What is the agent doing?", Intent::TalkStatus),
             ("Stop the agent.", Intent::TalkStop),
             ("Undo my last message.", Intent::TalkBack),
@@ -587,6 +590,7 @@ mod tests {
             (Intent::ApproveParts, Goals, false),
             (Intent::ApproveParts, Projects, true),
             (Intent::QueueStatus, Inspect, true),
+            (Intent::RulesStatus, Inspect, true),
             (Intent::TalkStatus, Inspect, true),
             (Intent::TalkStop, Inspect, false),
             (Intent::TalkStop, Goals, true),

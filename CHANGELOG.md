@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 ## Not yet released
 
+* **Follows your project's own rules.** Approve files such as `AGENTS.md`, and every request to a model carries them in the exact words you read. A file that changes asks again. You can also close folders to every change and require checks in every run. [`formation rules`](docs/49-development-workbench.md#follow-the-projects-own-rules), or Ctrl+O in the window.
+* **Project settings can live in the repository.** An optional `formation.json` proposes rules, closed folders and checks to whoever opens the project. It only proposes: you still accept each one on your computer.
 * **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.
 * **Edit live with an agent.** [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy of your project. Steer it while it works, comment on lines, go back to any message with its files, run your checks and put the result on a branch. In the window, with `formation chat`, and from a private voice or glasses session.
 * **Comment on lines of a finished change.** Press the lines, or use `formation revise --on`. Each comment reaches the model with the lines it is about.
