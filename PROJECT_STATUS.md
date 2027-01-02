@@ -24,7 +24,7 @@ API spending and model requests: none. The checks use synthetic clients and made
 | All 44 checks of development runs with the new `check_attach`, and `support`, `workbench`, `cleanup`, `session` and `controls`, on that package | Passed. `choose_ui` failed at first: the page is one row longer, so the button it presses began under the bottom bar. It now scrolls there first |
 | The desktop, accessibility and package groups, on that package | Passed |
 | The worker's 57 other checks, on the package of `dca6587`, before any merge | Passed. `pilot` ran from a copy of the tree, because it does not work inside a `.claude` folder |
-| The `replay` group | Not run |
+| The `replay` group and the comparison of recorded hashes, with main `69b15eb` merged and the check tools built again | Passed |
 | Two faults found by trying it | The window's text field took the keys for attaching, and a message on the phone lay over **Start** and took the tap. Both are fixed |
 
 **Not done.** A [question about a result](docs/49-development-workbench.md#ask-a-question-about-a-result) sends the run's records and not its pictures. No real Claude Code, Codex, API account or local model has been given a picture through Formation. No physical camera or phone was used. Gemini, Grok Build and router accounts get no pictures. A live conversation takes no files, and Formation does not capture a window or read PDF. Next: one real run with a picture on each subscription, once the owner allows its sign-in to be used.
