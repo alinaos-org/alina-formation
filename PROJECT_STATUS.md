@@ -18,7 +18,11 @@ Branch `claude/project-thread-qjt9mx`. ALINA did this work through Claude Code o
 
 API spending and model requests: none. The checks use synthetic clients and made-up pictures.
 
-@@RESULTS@@
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the phone's program | Passed, clean |
+| The `runner` group with the new `check_attach`, on the package built from `dca6587` | Passed, with five repeated. `choose_ui` failed beside other checks and passed alone. `week` and `runner` lacked current test tools. `agents` and `race_ui` had a mistake in the check. `phone` showed a real fault |
+| Two faults found by trying it | The window's text field took the keys for attaching, and a message on the phone lay over **Start** and took the tap. Both are fixed |
 
 **Not done.** No real Claude Code, Codex, API account or local model has been given a picture through Formation. No physical camera or phone was used. Gemini, Grok Build and router accounts get no pictures. A live conversation takes no files, and Formation does not capture a window or read PDF. Next: one real run with a picture on each subscription, once the owner allows its sign-in to be used.
 
