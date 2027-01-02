@@ -41,6 +41,7 @@ mod oversize_tests;
 mod own;
 mod parts;
 mod pull;
+mod questions;
 mod queue;
 mod race;
 mod ready;
@@ -343,6 +344,20 @@ const MIGRATIONS: &[&str] = &[
         input INTEGER NOT NULL, output INTEGER NOT NULL, micros INTEGER NOT NULL,
         PRIMARY KEY(day,project,by)) STRICT;
     PRAGMA user_version=18;",
+    // Questions about a result. `stood` names what the run was when one was
+    // asked. Nobody allowed a session to ask any yet, so it starts at none.
+    "
+    CREATE TABLE questions(
+        run TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        number INTEGER NOT NULL CHECK(number>0),
+        state TEXT NOT NULL CHECK(state IN ('asking','answered','unknown',
+            'declined','failed','stopped','lost')),
+        said TEXT NOT NULL, stood TEXT NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY(run,number)) STRICT;
+    CREATE TABLE asked(project INTEGER NOT NULL, at INTEGER NOT NULL) STRICT;
+    ALTER TABLE allowed ADD COLUMN questions INTEGER NOT NULL DEFAULT 0
+        CHECK(questions>=0);
+    PRAGMA user_version=19;",
     // What the owner settled for every run in a project, with the words of
     // each rules file they read.
     "
@@ -350,8 +365,11 @@ const MIGRATIONS: &[&str] = &[
         project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
         revision INTEGER NOT NULL CHECK(revision>0),
         body TEXT NOT NULL, saved INTEGER NOT NULL) STRICT;
-    PRAGMA user_version=19;",
+    PRAGMA user_version=20;",
 ];
+
+/// The ledger version this Formation writes.
+pub const SCHEMA: i64 = MIGRATIONS.len() as i64;
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
 
@@ -912,7 +930,7 @@ fn stands(run: &RunView) -> String {
                 standing(run)
             )
         }
-        (RunState::Waiting, None) => "is waiting".into(),
+        (RunState::Waiting, None | Some(Ask::Question { .. })) => "is waiting".into(),
         (RunState::Working, _) if run.halting => {
             format!("is stopping after {}", run.stage.doing())
         }
@@ -1204,6 +1222,7 @@ fn say(view: &View) -> String {
             )
         }
         View::Talk { talk } => talk::say(talk),
+        View::Questions { questions, .. } => questions::say(questions),
         View::Talks { talks, .. } => match talks.iter().filter(|t| t.active).count() {
             _ if talks.is_empty() => "This project has no conversations.".into(),
             0 => format!(
@@ -1954,6 +1973,20 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             daily,
         } => spoken::allow(&mut db, project, &policy, &advisor, &reviewer, daily),
         Action::EndSpoken { project } => spoken::end(&db, project),
+        Action::AllowQuestions { project, daily } => questions::allow(&db, project, daily),
+        Action::Question {
+            run,
+            question,
+            advisor,
+        } => questions::ask(&mut db, &run, &question, &advisor),
+        Action::SpokenQuestion {
+            run,
+            question,
+            seen,
+            confirmed,
+        } => questions::from_session(&mut db, &run, &question, &seen, confirmed),
+        Action::Questions { run } => questions::list(&db, &run),
+        Action::QuestionStop { run } => questions::stop(&db, &run),
         Action::Spoken {
             project,
             goal,
@@ -2478,6 +2511,45 @@ pub(crate) fn conversation(
     };
     let say = talk::say(&talk);
     Ok(Some((talk, say)).filter(|(t, _)| t.project == project))
+}
+
+/// What was asked about one run of a project, or about the run that was asked
+/// about last, and the last answer in one line that can be read aloud.
+pub(crate) fn inquiries(
+    project: i64,
+    run: Option<&str>,
+) -> Result<Option<(String, Vec<Inquiry>, String)>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let run = match run {
+        Some(run) => run.to_owned(),
+        None => match questions::latest(&db, project)? {
+            Some(run) => run,
+            None => return Ok(None),
+        },
+    };
+    if cycle::load(&db, &run)?.project != project {
+        return Ok(None);
+    }
+    let View::Questions { run, questions, .. } = questions::list(&db, &run)? else {
+        return Ok(None);
+    };
+    let say = questions::say(&questions);
+    Ok((!questions.is_empty()).then_some((run, questions, say)))
+}
+
+/// Ask the model that is answering a project's last question to stop.
+/// `false` when none was.
+pub(crate) fn halt_question(project: i64) -> Result<bool> {
+    match inquiries(project, None)? {
+        Some((run, all, _)) if all.last().is_some_and(|q| q.state == InquiryState::Asking) => {
+            let db = session_ledger()?.ok_or("The ledger is unavailable.")?;
+            questions::stop(&db, &run)?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// Ask the agent of a conversation to stop. `false` when none was working.

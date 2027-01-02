@@ -1009,7 +1009,7 @@ For use without a display, see formation-local --help.
 To connect Claude Code, run formation-claude connect.";
 
 /// Options a person can type, and those only a launcher or a test uses.
-const OPTIONS: [&str; 18] = [
+const OPTIONS: [&str; 19] = [
     "--runs",
     "--edit",
     "--local",
@@ -1028,6 +1028,7 @@ const OPTIONS: [&str; 18] = [
     "--apps",
     "--smoke",
     "--transcribe-pcm",
+    "--speak",
 ];
 
 fn main() {
@@ -1055,6 +1056,17 @@ fn main() {
                 "Use the voice build with a short 16 kHz mono PCM input and a private output pipe."
             );
             std::process::exit(2);
+        }
+        return;
+    }
+    if std::env::args_os().any(|arg| arg == "--speak") {
+        if std::env::args_os().len() != 2 || !controls::speech::supported() {
+            eprintln!("This Formation has no local voice. Its voice package has one.");
+            std::process::exit(2);
+        }
+        if controls::speech::speak().is_err() {
+            eprintln!("Nothing more was read. Pipe in a short text and check the sound output.");
+            std::process::exit(1);
         }
         return;
     }

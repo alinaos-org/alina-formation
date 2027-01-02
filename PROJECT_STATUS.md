@@ -6,6 +6,34 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Questions about a result, and a local voice · 2027-01-01
+
+Branch `claude/project-thread-rotjdl`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+* **The owner can ask why something changed or what was not tested.** A model answers from the run's own records, and nothing in the run changes. It works in the window, with `formation ask`, as JSON and from a private session. [How it works](docs/49-development-workbench.md#ask-a-question-about-a-result), [ADR 114](docs/adr/114-questions-about-a-result.md)
+* **A private session asks only where its owner set a daily number.**
+* **The voice package can read results aloud** on this computer, off at first. [How it works](docs/48-project-controls.md#have-it-read-aloud)
+* **The dictation check works again.** It looked for the colours and positions of the old window.
+* **A question counts in the use over time,** also after its run is removed, and covers every repository of a run.
+* The run ledger is now version 19, so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command and the desktop | Passed, clean |
+| The new `check_ask` | Passed |
+| The new `check_read_aloud`, on the voice package | Passed. The offline decoder understood what was recorded on a virtual output. Escape, the lock and a lost output ended it |
+| `check_controls_voice`, repaired | Passed |
+| A question asked and answered by keyboard in the packaged window, in `check_shift_ui` | Passed |
+| All 142 checks of the runner, worker, desktop, accessibility and package groups, before goals from GitHub, several repositories and the small improvements were merged in | 136 passed beside each other. `pair_a11y`, `agents` and `shift_ui` passed when run alone, and `pilot` from a folder outside `.claude`. `cycle` and `runner` still expected ledger version 15 and passed once that was corrected |
+| The runner group with support, cleanup and workbench, 42 in all, on the package of `0da44e0`, which holds everything merged before | 40 passed the first time. `choose_ui` saw the check scopes of others and passed alone. `talk_ui` pressed a shortcut before its second window took keys, and then passed 3 of 3 |
+| `check_read_aloud` and `check_controls_voice` on the voice package of `0da44e0` | Passed |
+| The worker, desktop, accessibility and package groups on `0da44e0` | Not run again. They passed before the last three merges |
+| The `replay` group, and any run with a real client | Not run |
+
+**Not done.** No real model has answered a question, and nobody has listened through a physical speaker or glasses. The phone page and the MCP server take no questions. An agent the owner added can read its copy of the project, so its answer may rest on more than the evidence. Next: ask a real run a few questions and judge the answers.
+
 ## Six small improvements for every day · 2027-01-01
 
 Branch `claude/project-thread-kqqv0y`. ALINA did this work through Claude Code on the owner's Claude subscription. It is item 12 of the [comparison with T3 Code](docs/53-t3-code-comparison.md#12-small-improvements-that-fit-together-small). [ADR 120](docs/adr/120-everyday-improvements.md)

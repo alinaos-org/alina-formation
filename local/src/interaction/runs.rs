@@ -114,7 +114,7 @@ impl Listed {
 
     /// The change a number stands for. Without a list so far, the newest
     /// ones are numbered now.
-    fn at(&mut self, project: i64, number: u8) -> Answer<(&str, bool)> {
+    pub(super) fn at(&mut self, project: i64, number: u8) -> Answer<(&str, bool)> {
         if self.project != project || self.runs.is_empty() {
             let (_, runs) = workbench::finished(project, NUMBERED).available()?;
             *self = Self {

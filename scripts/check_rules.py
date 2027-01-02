@@ -217,6 +217,11 @@ def test(home):
         assert request.count("\nREQUEST\n") == 1, request
         assert carried(request) == [{"file": "AGENTS.md", "applies_to": "the whole project", "text": RULES}], request
         assert json.loads(request.split("\nREQUEST\n")[1])["goal"] == GOAL
+    # A question about the result rests on the same words.
+    answers("claude", {"answer": "told", "short": "It adds triple.", "more": [], "files": [], "known": True})
+    about = ask(env, action="question", run=run, question="Does it follow our rules?", advisor={"client": "claude"})
+    assert about["questions"][0]["state"] == "answered", about
+    assert carried(sent("claude")[-1])[0]["text"] == RULES, sent("claude")[-1]
     bundle = ask(env, action="evidence", run=run)["bundle"]
     assert [r["path"] for r in bundle["rules"]] == ["AGENTS.md"], bundle["rules"]
     refuse(env, "", action="begin", project=project, goal=GOAL, policy={"must": ["deploy"]})

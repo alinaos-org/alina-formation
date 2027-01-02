@@ -14,7 +14,7 @@
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
 use super::{
-    agents, beside, now, parts, race, remote, repos,
+    agents, beside, now, parts, questions, race, remote, repos,
     rules::{self, Rule},
     runner, searching, space, steady, tidy, used,
 };
@@ -2107,7 +2107,7 @@ fn change_request(run: &Run) -> Result<Ask> {
     })
 }
 
-fn tail(text: &str, limit: usize) -> String {
+pub(super) fn tail(text: &str, limit: usize) -> String {
     let mut start = text.len().saturating_sub(limit);
     while !text.is_char_boundary(start) {
         start += 1;
@@ -3111,7 +3111,10 @@ pub(super) fn consult(
                 Ask::Review { .. } => "an independent opinion",
                 Ask::Split { .. } => "a way to split the goal",
                 Ask::Survey { .. } => "what is worth improving",
-                Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. } => "nothing",
+                Ask::Approve { .. }
+                | Ask::Part { .. }
+                | Ask::Race { .. }
+                | Ask::Question { .. } => "nothing",
             },
             used + 1,
             run.policy.consults
@@ -3810,6 +3813,7 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
         for id in &ids {
             let space = load(db, id)?.space;
             held.push(take(&space)?.ok_or(BUSY)?);
+            held.push(questions::hold(&space)?.ok_or(questions::BUSY)?);
             spaces.push(space);
         }
         let tx = db.transaction()?;

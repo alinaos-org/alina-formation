@@ -101,14 +101,22 @@ fn plain(ask: &Ask, rules: &[Rule], last: &str, unseen: &[String]) -> Result<Str
         files.push_str(&format!("FILE {}\n{}\nEND OF FILE\n", file.path, file.text));
     }
     Ok(format!(
-        "{RULES}DATA\n{}\n{files}{}{}{}{}{edits}GOAL\n{}\n",
+        "{RULES}DATA\n{}\n{files}{}{}{}{}{edits}{}\n{}\n",
         serde_json::to_string_pretty(&rest)?,
         rules::section(rules)?,
         consult::missing(unseen)?,
         consult::again(last),
         task.replace("An edit is one of the shapes under EDITS. ", "")
             .replace("`evidence`", "FILES"),
-        ask.goal(),
+        if matches!(ask, Ask::Question { .. }) {
+            "QUESTION"
+        } else {
+            "GOAL"
+        },
+        match ask {
+            Ask::Question { question, .. } => question,
+            _ => ask.goal(),
+        },
     ))
 }
 
@@ -198,6 +206,13 @@ fn shape(ask: &Ask) -> Value {
         Ask::Survey { most, .. } => object(json!({
             "answer": word("survey"),
             "ideas": list(object(json!({"goal": text(), "why": text()})), 0, *most as usize),
+        })),
+        Ask::Question { facts, .. } => object(json!({
+            "answer": word("told"),
+            "short": {"type": "string", "maxLength": 300},
+            "more": list(text(), 0, 8),
+            "files": list(one_of(facts.files.iter().map(|f| f.path.as_str())), 0, 8),
+            "known": {"type": "boolean"},
         })),
         // The owner answers these, and `fit` refuses them.
         Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. } => json!({}),

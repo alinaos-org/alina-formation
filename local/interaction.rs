@@ -217,6 +217,20 @@ pub enum Intent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         result: Option<u8>,
     },
+    /// Propose one question about a finished change: the project's latest run,
+    /// or a result this session was shown. Only the host can confirm it. It is
+    /// answered from the recorded evidence and changes nothing.
+    AskAbout {
+        question: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        result: Option<u8>,
+    },
+    /// The last answer to such a question, a page at a time.
+    ReadAnswer {
+        page: u8,
+    },
+    /// Propose a stop request for whoever is answering it.
+    StopAsking,
     /// Where the project's newest conversation with an editing agent stands,
     /// and the agent's latest words.
     TalkStatus,
@@ -327,6 +341,9 @@ pub enum Reply {
     /// A separate worker was started for the conversation its owner was shown.
     /// Read its status for how far it gets.
     TalkRequested,
+    /// A separate worker was started to ask one question. Read the answer to
+    /// learn what came of it.
+    QuestionRequested,
     NoRun,
     Rejected {
         reason: Reason,

@@ -1,6 +1,7 @@
 //! Native owner surface. The same broker also works without GPUI.
 mod client;
 mod messages;
+pub(crate) mod speech;
 mod view;
 pub(crate) mod voice;
 #[cfg(test)]
@@ -44,6 +45,18 @@ enum Tap {
     Read,
     Help,
     Dictate,
+    /// Read results aloud in this session, or stop.
+    Aloud,
+}
+
+/// One result as words, for a screen reader and the local voice.
+fn said(card: &Card) -> String {
+    let mut said = card.title.clone();
+    for item in &card.fields {
+        said.push_str(&format!(". {}. {}.", item.label, item.text));
+    }
+    said.push_str(&format!(" {}", card.note));
+    said
 }
 
 struct Panel {
@@ -65,6 +78,9 @@ struct Panel {
     help: bool,
     voice: Option<voice::Job>,
     voice_prefix: &'static str,
+    /// Off at first and again after every lock.
+    aloud: bool,
+    reader: Option<speech::Job>,
     generation: u64,
     deadline: u64,
 }
@@ -114,9 +130,31 @@ impl Panel {
             help: false,
             voice: None,
             voice_prefix: "",
+            aloud: false,
+            reader: None,
             generation: 0,
             deadline: 0,
         }
+    }
+    /// Read the result on screen, if the owner turned that on.
+    fn read_aloud(&mut self) {
+        self.reader = None;
+        let Some(card) = self.view.as_ref().filter(|_| self.aloud) else {
+            return;
+        };
+        let mut text = said(card);
+        if self.seal.is_some() {
+            text.push_str(" Confirm or cancel.");
+        }
+        match speech::Job::start(&text) {
+            Ok(job) => self.reader = Some(job),
+            Err(_) => self.silence("No sound output can be used. Reading aloud is off."),
+        }
+    }
+    fn silence(&mut self, why: &str) {
+        self.reader = None;
+        self.aloud = false;
+        self.status = why.into();
     }
     fn busy(&self) -> bool {
         self.connection.as_ref().is_some_and(Client::busy)
@@ -128,6 +166,7 @@ impl Panel {
         self.view = None;
         self.reviewed.clear();
         self.voice = None;
+        self.reader = None;
         self.voice_prefix = "";
         self.editor.update(cx, |e, cx| e.set("", cx));
         self.help = false;
@@ -138,6 +177,7 @@ impl Panel {
             c.end(op);
         }
         self.generation += 1;
+        self.aloud = false;
         self.state = None;
         self.reset(cx);
         self.status = if self.saving { Reason::Unknown } else { reason }
@@ -193,6 +233,14 @@ impl Panel {
             self.status = "Private result cleared.".into();
             self.editor.read(cx).focus.clone().focus(window, cx);
             cx.notify();
+        }
+        match self.reader.as_mut().map(speech::Job::check) {
+            Some(Ok(true)) => self.reader = None,
+            Some(Err(_)) => {
+                self.silence("The sound output was lost or cannot be used. Reading aloud is off.");
+                cx.notify();
+            }
+            _ => {}
         }
         let Some(c) = self.connection.as_mut() else {
             return Ok(());
@@ -268,6 +316,7 @@ impl Panel {
                 self.seal = seal;
                 self.view = Some(card);
                 self.deadline = expires_at_ms;
+                self.read_aloud();
                 self.result.focus(window, cx);
             }
             Reply::Saved {
@@ -305,6 +354,7 @@ impl Panel {
             | Reply::RepeatRequested
             | Reply::WorkRequested
             | Reply::TalkRequested
+            | Reply::QuestionRequested
             | Reply::NoRun => {
                 self.saving = false;
                 self.reset(cx);
@@ -338,6 +388,9 @@ impl Panel {
                     }
                     Reply::TalkRequested => {
                         "Requested. Ask for the agent status to see how far it gets."
+                    }
+                    Reply::QuestionRequested => {
+                        "Asked. Say read the answer about the result to hear what it says."
                     }
                     Reply::RepeatRequested => {
                         "Repeated work requested. Ask for the run status to see how far it gets."
@@ -505,6 +558,7 @@ impl Panel {
                         model,
                         result: Some(number),
                     } => format!("Keep the change by model {model} of result {number}"),
+                    Intent::ReadAnswer { page } => format!("Answer page {page}"),
                     Intent::Projects { .. }
                     | Intent::Goals { .. }
                     | Intent::Results { .. }
@@ -569,6 +623,17 @@ impl Panel {
                 self.reset(cx);
                 self.connection.as_mut().unwrap().owner(Host::StopWork)?;
             }
+            Aloud if speech::supported() => {
+                if self.aloud {
+                    self.silence("Reading aloud is off.");
+                } else {
+                    self.aloud = true;
+                    self.status =
+                        "Results are read aloud on this computer's sound output until you lock."
+                            .into();
+                    self.read_aloud();
+                }
+            }
             Read if self.view.is_some() => self.result.focus(window, cx),
             Help => self.help = !self.help,
             _ => {}
@@ -594,6 +659,7 @@ impl Panel {
                 }
                 "y" => Tap::Approve,
                 "m" => Tap::Dictate,
+                "s" => Tap::Aloud,
                 "e" => Tap::Correct,
                 "l" => Tap::Lock,
                 "." => Tap::Stop,
