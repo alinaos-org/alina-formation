@@ -58,7 +58,7 @@ An app starts `formation mcp` and talks to it over standard input and output. No
 
 | `--may` | The app can |
 |---|---|
-| `read`, unless you say otherwise | List projects and runs, follow a run, read its checks, reviews and patch |
+| `read`, unless you say otherwise | List projects and runs, find an earlier run, follow a run, read its checks, reviews and patch |
 | `work` | Also start a change, ask for changes to a result, resume and stop |
 | `deliver` | Also put a verified change on a new local branch, and take that branch back |
 

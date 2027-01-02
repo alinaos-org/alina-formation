@@ -1016,7 +1016,7 @@ mod tests {
         }
         let list = ask(&s, "tools/list", json!({}), None);
         assert!(list["result"]["resultType"].is_null());
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 8);
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 9);
         let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
         assert!(s.answer(&note, &AtomicBool::new(false)).is_none());
     }
@@ -1030,7 +1030,7 @@ mod tests {
                 .map(|t| t["name"].as_str().unwrap().into())
                 .collect()
         };
-        assert_eq!(names(May::Read), ["projects", "runs", "run", "patch"]);
+        assert_eq!(names(May::Read), ["projects", "runs", "find", "run", "patch"]);
         assert!(!names(May::Work).contains(&"deliver".into()));
         assert_eq!(names(May::Deliver).len(), TOOLS.len());
         let call = json!({"name": "improve", "arguments": {"goal": "Add triple."}});
