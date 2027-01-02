@@ -389,8 +389,8 @@ def test(home):
 
     # ---- An agent that cannot be given pictures is not sent the rest alone.
     shot = base64.b64encode(png(320, 200)).decode()
-    files = ask(env, action="attach", files=[{"name": "wrong.png", "data": shot}])["files"]
     for sees in (False, True):
+        files = ask(env, action="attach", files=[{"name": "wrong.png", "data": shot}])["files"]
         plan(sees=sees)
         before = len(notes("asked"))
         view = ask(env, action="begin", project=project, goal=GOAL, policy={"attached": files})
