@@ -627,7 +627,8 @@ impl Panel {
                 .pb_2()
                 .child(caption("Runs"))
                 .child(spacer())
-                .child(hint("Ctrl 1–9 to open")),
+                // The open list of issues has these keys.
+                .when(!self.issues.open, |r| r.child(hint("Ctrl 1–9 to open"))),
         );
         if self.runs.is_empty() {
             list = list.child(hint("This project has no development runs yet."));
