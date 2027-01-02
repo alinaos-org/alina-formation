@@ -389,6 +389,7 @@ fn a_delivered_branch_is_taken_back_only_after_a_second_yes(cx: &mut TestAppCont
         branch: "formation/x".into(),
         commit: String::new(),
         at: 0,
+        places: vec![],
     });
     desk.open(placed);
     desk.keys("ctrl-shift-p");
@@ -1227,6 +1228,123 @@ fn old_results_go_only_after_they_were_shown(cx: &mut TestAppContext) {
         unreachable!()
     };
     assert!(*confirmed && runs == &[A.to_owned()]);
+}
+
+#[gpui::test]
+fn a_repository_joins_the_open_project_and_leaves_only_when_sure(cx: &mut TestAppContext) {
+    let companion = |at: &str| wb::Companion {
+        at: at.into(),
+        root: format!("/work/{at}"),
+        identity: String::new(),
+        read_only: false,
+        closed: vec![],
+        linked: 0,
+        checkout: wb::Checkout::Unavailable {
+            reason: String::new(),
+        },
+    };
+    let desk_of = |companions: Vec<wb::Companion>| wb::View::Desk {
+        project: 1,
+        name: "api".into(),
+        repository: Some(wb::Repository {
+            root: "/work/api".into(),
+            identity: String::new(),
+            linked: 0,
+            checkout: wb::Checkout::Unavailable {
+                reason: String::new(),
+            },
+        }),
+        at: "api".into(),
+        closed: vec![],
+        companions,
+        submodules: vec![],
+        spaces: vec![],
+    };
+    let reads = |action: &wb::Action| matches!(action, wb::Action::Desk { project: 1 });
+    let adds = |action: &wb::Action| matches!(action, wb::Action::AddRepository { .. });
+    let removes = |action: &wb::Action| matches!(action, wb::Action::RemoveRepository { .. });
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, _, cx| {
+        let view = wb::View::Projects {
+            projects: vec![wb::Linked {
+                project: 1,
+                name: "api".into(),
+                runs: 0,
+                open: 0,
+                checks: 1,
+            }],
+            unlinked: vec![],
+        };
+        panel.shown("".into(), view, Then::Hush, cx);
+    });
+    desk.keys("ctrl-l");
+    let asked = desk.take(reads);
+    let say = |view: wb::View| wb::Event::View {
+        v: wb::VERSION,
+        say: "Here.".into(),
+        view: Box::new(view),
+    };
+    asked
+        .say
+        .send(say(desk_of(vec![companion("web")])))
+        .unwrap();
+    drop(asked);
+    desk.tick();
+    // Reading what is there does not close the card.
+    desk.with(|panel, window, cx| {
+        assert!(panel.setup.linking);
+        panel.act(Tap::Beside, window, cx);
+        panel.act(Tap::ReadOnly, window, cx);
+        panel.setup.root.update(cx, |e, cx| e.set("/work/docs", cx));
+        panel.act(Tap::Link, window, cx);
+    });
+    let asked = desk.take(adds);
+    assert!(matches!(
+        &asked.action,
+        wb::Action::AddRepository { project: 1, root, read_only: true, .. } if root == "/work/docs"
+    ));
+    asked
+        .say
+        .send(say(desk_of(vec![companion("web"), companion("docs")])))
+        .unwrap();
+    drop(asked);
+    desk.tick();
+    desk.with(|panel, _, _| assert!(!panel.setup.linking));
+
+    desk.keys("ctrl-l");
+    let asked = desk.take(reads);
+    asked
+        .say
+        .send(say(desk_of(vec![companion("web")])))
+        .unwrap();
+    drop(asked);
+    desk.tick();
+    desk.with(|panel, window, cx| panel.act(Tap::Detach(0), window, cx));
+    desk.with(|panel, _, _| assert!(!panel.queue.iter().any(|(a, _)| removes(a))));
+    desk.with(|panel, window, cx| panel.act(Tap::Detach(0), window, cx));
+    assert!(matches!(
+        desk.take(removes).action,
+        wb::Action::RemoveRepository { project: 1, at, confirmed: true } if at == "web"
+    ));
+}
+
+#[gpui::test]
+fn a_branch_that_was_cut_off_can_be_taken_back(cx: &mut TestAppContext) {
+    let undoes = |action: &wb::Action| matches!(action, wb::Action::Undeliver { .. });
+    let mut desk = Desk::new(cx);
+    let mut cut = run(A, wb::RunState::Verified);
+    cut.lands = vec!["api".into(), "web".into()];
+    cut.unfinished = Some(wb::Unfinished {
+        branch: "formation/x".into(),
+        with: vec!["api".into()],
+        without: vec!["web".into()],
+    });
+    desk.open(cut);
+    desk.with(|panel, window, cx| panel.act(Tap::TakeBack, window, cx));
+    assert!(matches!(
+        desk.take(undoes).action,
+        wb::Action::Undeliver { run, confirmed: true } if run == A
+    ));
 }
 
 fn listed(project: i64, title: &str) -> wb::Event {

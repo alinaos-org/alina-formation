@@ -8,7 +8,7 @@
 //! reads and changes files at the copy's checkpoint and runs checks that the
 //! owner granted, in their sandbox. Every edit is a checkpoint of its own.
 //! Nothing here touches the linked checkout until the owner asks for a branch.
-use super::{cycle, now, runner, space, used};
+use super::{cycle, now, repos, runner, space, used};
 use crate::{
     Result,
     bench::*,
@@ -284,7 +284,10 @@ pub(super) fn view(db: &mut Connection, id: &str) -> Result<View> {
     )?;
     let items = items(db, id, "seq>=?", first)?;
     let checks = checks(db, &talk)?;
-    let branch = branch(&talk);
+    let differing = space::differing(&space)?;
+    let unfinished = repos::unfinished(db, &talk.space, talk.delivered.as_ref())?;
+    let cut = unfinished.as_ref().map(|cut| cut.branch.clone());
+    let branch = cut.unwrap_or_else(|| branch(&talk));
     Ok(View::Talk {
         talk: Box::new(TalkView {
             forward: !active && back(&items).is_some(),
@@ -292,7 +295,9 @@ pub(super) fn view(db: &mut Connection, id: &str) -> Result<View> {
             active,
             earlier: total as usize - items.len(),
             items,
-            files: space::differing(&space)?,
+            lands: repos::lands(&space.members, &differing),
+            files: differing,
+            unfinished,
             current: talk.delivered.is_some()
                 && talk.delivered_head.as_deref() == Some(space.head.as_str()),
             head: space.head,
@@ -396,7 +401,13 @@ pub(super) fn say(talk: &TalkView) -> String {
             talk.checks.len()
         ),
     };
-    let branch = if talk.current {
+    let branch = if let Some(cut) = &talk.unfinished {
+        format!(
+            " Adding a branch was interrupted. It is in {} of {} repositories. Add it again to finish, or take it back.",
+            cut.with.len(),
+            cut.with.len() + cut.without.len()
+        )
+    } else if talk.current {
         format!(" {are} on a branch.")
     } else {
         String::new()
@@ -669,9 +680,12 @@ fn exchange(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     let by = talk.advisor.label();
     let letters = waiting(db, id)?;
     let before = record(&items(db, id, "fate<>'waiting' AND seq>?", 0)?);
-    let mut text = String::new();
+    let mut text = repos::told(&repos::members(db, &talk.space)?);
+    if !text.is_empty() {
+        text.push_str("\n\n");
+    }
     if !before.is_empty() {
-        text = format!(
+        text += &format!(
             "This is the conversation so far, one JSON object on each line. The files are as it left them.\n{before}\n\nThis is new.\n"
         );
     }
@@ -1309,7 +1323,8 @@ pub(super) fn deliver(
             }
             .into());
         }
-        let suggested = branch(&talk);
+        let cut = repos::unfinished(db, &talk.space, talk.delivered.as_ref())?;
+        let suggested = cut.map_or_else(|| branch(&talk), |cut| cut.branch);
         let name = if name.is_empty() { &suggested } else { name };
         if !valid_branch(name) {
             return Err("Name the branch with letters, digits, dots, dashes and slashes.".into());
@@ -1338,18 +1353,23 @@ pub(super) fn deliver(
             head: copy.head.clone(),
             message,
         }];
-        let commit = space::deliver(db, &talk.space, &commits, name)?;
+        let landed = repos::deliver(db, &talk.space, &commits, name)?;
+        let text = match landed.places.len() {
+            0 | 1 => "You put the change on a new branch of the linked repository. Its checkout and files are as they were.".into(),
+            n => format!("You put the change on a new branch in each of {n} repositories. Their checkouts and files are as they were."),
+        };
         let delivered = Delivered {
             branch: name.to_owned(),
-            commit,
+            commit: landed.commit,
             at: now(),
+            places: landed.places,
         };
         db.execute(
             "UPDATE talks SET delivered=?,delivered_head=?,deliveries=deliveries+1 WHERE id=?",
             params![serde_json::to_string(&delivered)?, copy.head, id],
         )?;
-        let text = "You put the change on a new branch of the linked repository. Its checkout and files are as they were.";
-        note(db, id, &Said::Note { text: text.into() }, Fate::Done, emit)?;
+        repos::settled(db, &talk.space)?;
+        note(db, id, &Said::Note { text }, Fate::Done, emit)?;
     }
     view(db, id)
 }
@@ -1368,18 +1388,30 @@ pub(super) fn undeliver(
         let Some(_driver) = cycle::take(&talk.space)? else {
             return Err(WORKING.into());
         };
-        let there = load(db, id)?
-            .delivered
-            .ok_or("This change is not on a branch.")?;
-        let text = if space::undeliver(db, &talk.space, &there.branch, &there.commit)? {
-            "You removed the branch from the linked repository. The change is kept here."
+        // One that was cut off is newer than the branch written down here.
+        let delivered = load(db, id)?.delivered;
+        let cut = repos::unfinished(db, &talk.space, delivered.as_ref())?.is_some();
+        let there = match delivered.filter(|_| !cut) {
+            Some(there) => there,
+            None => repos::begun(db, &talk.space)?.ok_or("This change is not on a branch.")?,
+        };
+        let text = if repos::undeliver(db, &talk.space, &there)? {
+            if there.places.len() > 1 {
+                "You removed the branch from every repository. The change is kept here."
+            } else {
+                "You removed the branch from the linked repository. The change is kept here."
+            }
         } else {
             "The branch was already gone from the linked repository. The change is kept here."
         };
-        db.execute(
-            "UPDATE talks SET delivered=NULL,delivered_head=NULL WHERE id=?",
-            [id],
-        )?;
+        // Taking back what was cut off leaves an earlier branch as it is.
+        if !cut {
+            db.execute(
+                "UPDATE talks SET delivered=NULL,delivered_head=NULL WHERE id=?",
+                [id],
+            )?;
+        }
+        repos::settled(db, &talk.space)?;
         note(db, id, &Said::Note { text: text.into() }, Fate::Done, emit)?;
     }
     view(db, id)
@@ -1397,6 +1429,7 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
         if !runner::settle(db, &talk.space)? {
             return Err(runner::UNCONFIRMED.into());
         }
+        repos::whole(db, &talk.space)?;
         let tx = db.transaction()?;
         used::talk_goes(&tx, id)?;
         tx.execute("DELETE FROM talks WHERE id=?", [id])?;

@@ -1,15 +1,15 @@
 //! Cleaning up by a rule. Finished runs hold a private copy of their project
 //! each, so many of them fill a disk. The owner names an age and reads what
 //! would go, once or as a rule for every day. A verified change goes only
-//! when its commit is on a branch of the linked repository now, whatever
+//! when its commits are on branches of the linked repositories now, whatever
 //! Formation recorded earlier.
 use super::{
     cycle,
     gitbox::{Call, SOURCE},
-    now, queue, remote,
+    now, queue, remote, repos,
 };
 use crate::{Result, bench::*};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 use std::{collections::BTreeSet, path::Path};
 
 const DAY: i64 = 86_400;
@@ -26,23 +26,28 @@ fn fits(days: u32) -> Result<()> {
     }
 }
 
-/// Whether this commit is on a local branch of the project now.
-fn branched(db: &Connection, project: i64, commit: &str) -> bool {
-    let root: Option<String> = db
-        .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-            r.get(0)
-        })
-        .optional()
-        .unwrap_or_default();
-    let Some(root) = root.filter(|_| hex(commit, &[40, 64])) else {
+/// Whether this commit is on a local branch of that repository now.
+fn branched(root: &Path, commit: &str) -> bool {
+    let contains = format!("--contains={commit}");
+    hex(commit, &[40, 64])
+        && Call::new(&["for-each-ref", "--count=1", &contains, "refs/heads"])
+            .source(root)
+            .env(SOURCE)
+            .run()
+            .is_ok_and(|found| !found.is_empty())
+}
+
+/// Whether every repository that got this change has it on a local branch
+/// now. One that the project let go of cannot be asked, so the run stays.
+fn held(db: &Connection, project: i64, there: &Delivered) -> bool {
+    let Ok(all) = repos::linked(db, project) else {
         return false;
     };
-    let contains = format!("--contains={commit}");
-    Call::new(&["for-each-ref", "--count=1", &contains, "refs/heads"])
-        .source(Path::new(&root))
-        .env(SOURCE)
-        .run()
-        .is_ok_and(|found| !found.is_empty())
+    if there.places.is_empty() {
+        return branched(&all[0].root, &there.commit);
+    }
+    (there.places.iter())
+        .all(|p| (all.iter()).any(|l| l.at == p.at && branched(&l.root, &p.commit)))
 }
 
 /// Why nothing would be lost with this finished run, or `None` when something
@@ -56,7 +61,7 @@ pub(super) fn spare(db: &Connection, run: &str) -> Result<Option<String>> {
             .exists([&run.id])?)
         .then(|| "It has no verified change.".into()),
         (RunState::Verified, Some(d)) => {
-            branched(db, run.project, &d.commit).then(|| "Its change is on a branch.".into())
+            held(db, run.project, d).then(|| "Its change is on a branch.".into())
         }
         _ => None,
     })

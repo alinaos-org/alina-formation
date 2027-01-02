@@ -31,7 +31,7 @@ Four of these act while nobody looks, so each needs a clear limit.
 
 ## Consequences
 
-The run ledger moves to version 17. An older Formation refuses it. Records from before this version have no time for each answer, so their use is counted on the day the run last changed.
+The run ledger moves to version 18. An older Formation refuses it. Records from before this version have no time for each answer, so their use is counted on the day the run last changed.
 
 Awake needs systemd's login manager. macOS and Windows would need `caffeinate` and `SetThreadExecutionState`, and nothing of this was tried there. A desktop that puts the computer to sleep without asking systemd is not held off.
 

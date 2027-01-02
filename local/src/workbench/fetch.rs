@@ -9,6 +9,7 @@
 //! What arrives is kept in Formation's own folder, never in the repository.
 use super::{gitbox, outside, runner, space, system};
 use crate::{Result, bench::*, tools::tools};
+use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -448,8 +449,8 @@ fn manifests(from: &Path, to: &Path, folder: &str, files: &[&str]) -> Result<boo
 
 /// Download what the owner agreed to. It must still be what the commit says.
 pub(super) fn fetch(
+    db: &Connection,
     project: i64,
-    root: &Path,
     files: &[&str],
     read: &dyn Fn(&str) -> Option<String>,
     search: &[PathBuf],
@@ -489,7 +490,7 @@ pub(super) fn fetch(
         space::try_lock(&held)?.ok_or("Packages for this project are being downloaded already.")?;
     let stop = held.join("stop");
     let _ = fs::remove_file(&stop);
-    let stage = outside::Stage::open(project, root)?;
+    let stage = outside::Stage::open(db, project)?;
     let dir = stage.folder("fetch")?;
     for part in ["tmp", "out", "project"] {
         fs::create_dir(dir.join(part))?;

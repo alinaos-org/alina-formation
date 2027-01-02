@@ -350,8 +350,11 @@ fn offer(run: &wb::RunView, driving: bool, team: setup::Team) -> Offer {
             .then(|| (run.policy.consults + 12).min(most)),
         remove: !busy,
         deliver: !busy && run.state == wb::RunState::Verified && run.delivered.is_none(),
-        undeliver: !busy && run.delivered.is_some(),
-        pull: !busy && run.state == wb::RunState::Verified && run.whole.is_none(),
+        undeliver: !busy && run.placed().is_some(),
+        pull: !busy
+            && run.state == wb::RunState::Verified
+            && run.whole.is_none()
+            && run.lands.len() < 2,
         revise: !busy && run.state == wb::RunState::Verified && run.whole.is_none(),
         leave: !busy
             && run.state == wb::RunState::Verified
@@ -445,6 +448,8 @@ enum Tap {
     ConfirmConsult,
     Deliver,
     ConfirmDeliver,
+    /// Remove a branch whose delivery was cut off.
+    TakeBack,
     /// Show what a pull request would send, or how the one there stands.
     Pull,
     /// Send what was shown, or answer what was said there.
@@ -463,6 +468,11 @@ enum Tap {
     Read,
     Linking,
     Target(usize),
+    /// Add the folder to the open project, beside its first repository.
+    Beside,
+    ReadOnly,
+    /// Take a repository out of the open project, once asked and once sure.
+    Detach(usize),
     Pick,
     Link,
     Suggest,
@@ -1501,7 +1511,12 @@ impl Panel {
                 if self.delivering =>
             {
                 self.delivering = false;
-                self.status = "Adding a branch to your repository…".into();
+                self.status = match &self.run {
+                    Some(r) if r.lands.len() > 1 => {
+                        format!("Adding a branch to {}…", r.target())
+                    }
+                    _ => "Adding a branch to your repository…".into(),
+                };
                 self.ask(
                     wb::Action::Deliver {
                         run,
@@ -1519,6 +1534,22 @@ impl Panel {
                 }),
             ) if self.delivering => {
                 self.delivering = false;
+                self.status = "Taking the branch back…".into();
+                self.ask(
+                    wb::Action::Undeliver {
+                        run,
+                        confirmed: true,
+                    },
+                    false,
+                );
+            }
+            (
+                Tap::TakeBack,
+                Some(run),
+                Some(Offer {
+                    undeliver: true, ..
+                }),
+            ) => {
                 self.status = "Taking the branch back…".into();
                 self.ask(
                     wb::Action::Undeliver {
@@ -1690,7 +1721,13 @@ impl Panel {
                         "git merge {}",
                         there.branch
                     )));
-                    self.status = "Copied. Run it in your repository when you are ready.".into();
+                    self.status = match there.places.len() {
+                        0 | 1 => "Copied. Run it in your repository when you are ready.".into(),
+                        _ => format!(
+                            "Copied. Run it in {} when you are ready.",
+                            there.whereabouts()
+                        ),
+                    };
                 }
             }
             (Tap::Read, ..) => self.result.focus(window, cx),
@@ -1837,6 +1874,9 @@ impl Panel {
             (
                 Tap::Linking
                 | Tap::Target(_)
+                | Tap::Beside
+                | Tap::ReadOnly
+                | Tap::Detach(_)
                 | Tap::Pick
                 | Tap::Link
                 | Tap::Suggest
@@ -2136,6 +2176,8 @@ mod tests {
             searching: Vec::new(),
             branch: String::new(),
             delivered: None,
+            lands: vec![],
+            unfinished: None,
             pull: None,
             journal: Vec::new(),
             parts: vec![],
@@ -2273,6 +2315,7 @@ mod tests {
             branch: "formation/x".into(),
             commit: String::new(),
             at: 0,
+            places: vec![],
         });
         let after = offer(&placed, false, setup::Team::default());
         assert!(!after.deliver && after.undeliver && after.revise);
