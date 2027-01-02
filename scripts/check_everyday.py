@@ -231,21 +231,25 @@ def old(home):
         lab.at(NOON + n * DAY)
         lab.commit(f"Day {n}")
         runs.append(done(lab))
+        # A branch counts as a use of its run, so these two get theirs early.
+        if n < 2:
+            lab.do(action="deliver", run=runs[n], branch=("tripling", "again")[n], confirmed=True)
     for entry in lab.items():
         lab.do(action="dequeue", item=entry["id"])
     find = lambda text, **more: lab.do(action="find", text=text, **more)  # noqa: E731
-    branch = lab.do(action="deliver", run=runs[0], branch="tripling", confirmed=True)["delivered"]["branch"]
-    lab.do(action="deliver", run=runs[1], branch="again", confirmed=True)
+    branch = "tripling"
     git(lab.source, "branch", "-D", "again")
 
     # Every word has to be there, in any place, in any project or one.
-    assert [h["run"]["id"] for h in find("TRIPLE")["hits"]] == runs[::-1]
+    hits = find("TRIPLE")["hits"]
+    assert [h["run"]["id"] for h in hits] == runs[::-1], (runs, hits)
     assert [h["run"]["id"] for h in find("calc.py", project=lab.project)["hits"]] == runs[::-1]
     [hit] = find(f"{branch} triple")["hits"]
     assert hit["run"]["id"] == runs[0] and hit["branch"] == branch and "branch" in hit["why"], hit
     [hit] = find(runs[2][:10])["hits"]
     assert hit["run"]["id"] == runs[2]
-    assert find("triple nowhere")["hits"] == [] and find("triple", project=999)["hits"] == []
+    assert find("triple nowhere")["hits"] == []
+    refuse(lab.env, "no longer exists", action="find", text="triple", project=999)
     refuse(lab.env, "", action="find", text="  ")
 
     # Use is counted by day, project and model, and only where it was made.

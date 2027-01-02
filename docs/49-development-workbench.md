@@ -953,7 +953,7 @@ formation clean off
 
 A run goes only when all of this holds:
 
-* It is finished and older than the days you name.
+* It is finished, and nothing happened to it for the days you name. Putting it on a branch counts.
 * It has no verified change, or its commit is on a local branch of your repository now. Formation looks at the repository each time, so a deleted branch keeps the run.
 * It is not among the newest three of its project.
 * No unfinished work starts from it.
