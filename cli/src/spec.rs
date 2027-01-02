@@ -203,11 +203,20 @@ const LIMITS: &[Opt] = &[
     ),
 ];
 
-const QUEUE: &[Opt] = &[flag(
-    "queue",
-    Some('q'),
-    "Add it to the queue instead of starting it now",
-)];
+const QUEUE: &[Opt] = &[
+    flag(
+        "queue",
+        Some('q'),
+        "Add it to the queue instead of starting it now",
+    ),
+    value(
+        "start",
+        None,
+        "TIME",
+        ON,
+        "Start it by itself at this time, such as 22:30, 'tomorrow 06:00' or '3d 06:00'",
+    ),
+];
 
 const REMARK: Opt = value(
     "on",
@@ -715,6 +724,7 @@ pub const COMMANDS: &[Cmd] = &[
             "formation improve \"Refuse a negative amount with a clear error\"",
             "formation improve --split 4 --queue - < goal.txt",
             "formation improve --race claude,codex \"Refuse a negative amount\"",
+            "formation improve --start 22:30 \"Cover the parser with tests\"",
             "formation improve --issue 12 \"Keep the old argument order\"",
         ],
     },
@@ -1080,7 +1090,7 @@ pub const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "queue",
-        args: "[ACTION [N|on|off] [COMPUTER]]",
+        args: "[ACTION [N|on|off] [COMPUTER|TIME]]",
         words: Words::These(&[
             "start",
             "stop",
@@ -1091,12 +1101,66 @@ pub const COMMANDS: &[Cmd] = &[
             "background",
             "notice",
             "place",
+            "start-at",
+            "awake",
+            "news",
         ]),
-        most: 3,
+        most: 4,
         summary: "Read the queue, start it or change it",
-        detail: "Without ACTION it lists the queue. 'start' works through it and goes on after the command ends, 'stop' ends it and what it started. 'remove N' takes entry N off. 'slots N' lets up to 4 runs work at once. 'repeat-now N' and 'end-repeat N' act on repeated work. 'background on' lets this computer go on with it after a restart. 'notice on' shows a desktop notice when it is done. 'place N COMPUTER' does entry N on another computer, and 'place N here' on this one.",
+        detail: "Without ACTION it lists the queue. 'start' works through it and goes on after the command ends, 'stop' ends it and what it started. 'remove N' takes entry N off. 'slots N' lets up to 4 runs work at once. 'repeat-now N' and 'end-repeat N' act on repeated work. 'background on' lets this computer go on with it after a restart. 'notice on' shows a desktop notice when it is done. 'place N COMPUTER' does entry N on another computer, and 'place N here' on this one. 'start-at N TIME' starts entry N by itself at a time such as 22:30, tomorrow 06:00 or 3d 06:00, and 'start-at N off' takes that back. 'awake on' keeps this computer awake on mains power while a run works. 'news on' asks GitHub once a day whether a newer Formation exists, and installs nothing.",
         options: &[FOLLOW],
-        examples: &["formation queue start --follow", "formation queue remove 3"],
+        examples: &[
+            "formation queue start --follow",
+            "formation queue remove 3",
+            "formation queue start-at 3 tomorrow 06:00",
+        ],
+    },
+    Cmd {
+        name: "find",
+        args: "WORDS...",
+        words: Words::Nothing,
+        most: usize::MAX,
+        summary: "Find an earlier run by what you remember of it",
+        detail: "Lists the runs that hold every one of WORDS in a goal, a summary, a changed file, a branch or a pull request, newest first. Large and small letters are the same. The start of a run's number also finds it. Without --project it looks in every linked project.",
+        options: &[PROJECT],
+        examples: &[
+            "formation find negative amount",
+            "formation find --project calculator src/pay.py",
+        ],
+    },
+    Cmd {
+        name: "clean",
+        args: "[DAYS|off]",
+        words: Words::These(&["off"]),
+        most: 1,
+        summary: "Remove old finished runs and their private copies",
+        detail: "Lists finished runs older than DAYS, 30 unless you say otherwise, and removes them once you confirm. A verified change goes only when it is on a branch of your repository now. The newest three runs of each project, stopped runs, conversations and whatever unfinished work starts from always stay. With --always the same is done once a day, and 'off' ends that.",
+        options: &[&[flag(
+            "always",
+            None,
+            "Also remove what gets this old later, once a day",
+        )]],
+        examples: &[
+            "formation clean",
+            "formation clean 14 --always",
+            "formation clean off",
+        ],
+    },
+    Cmd {
+        name: "usage",
+        args: "",
+        words: Words::Nothing,
+        most: 0,
+        summary: "Show what your projects asked of each model over time",
+        detail: "Requests and tokens of development work by project, model and day. The numbers come from Formation's own records only, so what you ask in a client's own window is not in them, and no provider is contacted. 'formation limits' shows what a subscription has left.",
+        options: &[&[value(
+            "days",
+            None,
+            "N",
+            ON,
+            "How many days to look back, 1 to 365. The default is 30",
+        )]],
+        examples: &["formation usage", "formation usage --days 7"],
     },
     Cmd {
         name: "issues",
@@ -1526,6 +1590,8 @@ mod tests {
         assert_eq!(line("--json status").unwrap().unwrap().cmd.name, "status");
         assert_eq!(line("--help").unwrap().unwrap().cmd.name, "help");
         assert_eq!(line("improve -").unwrap().unwrap().words, ["-"]);
+        let l = line("queue start-at 3 tomorrow 06:00").unwrap().unwrap();
+        assert_eq!(l.words.len(), 4);
         assert!(line("").unwrap().is_none() && line("--json").unwrap().is_none());
     }
 

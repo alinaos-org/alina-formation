@@ -2,7 +2,7 @@
 //! work, its timer, the queue and the computer are, and what its owner should
 //! do. While it goes on by itself it keeps a daily copy of the ledger, so a
 //! damaged file does not end everything. Nothing here asks a model.
-use super::{cycle, now, queue, repeat, rules};
+use super::{clean, cycle, news, now, queue, repeat, rules};
 use crate::{Result, Store, bench::*, meter, protocol::nonce};
 use rusqlite::{Connection, OpenFlags, backup::NO_PROGRESS, params};
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,9 @@ const FAILING: u32 = 4;
 pub(super) const EMPTY: &str = "Formation's saved development work is missing or empty. Read its health to bring back the last copy.";
 /// What brings the copy back. Only a report that has one names it.
 const MEND: &str = "formation health --repair";
+/// The line about new versions, and its title while there is one.
+pub(super) const NEWS: &str = "news";
+pub(super) const NEWER: &str = "New version";
 const DAMAGED: &str = "Formation's saved development work is damaged.";
 
 /// What each look by the timer leaves for the next report. It lives beside
@@ -416,12 +419,23 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
         .iter()
         .find(|i| i.state == QueueState::Queued && !i.note.is_empty())
         .map_or_else(String::new, |i| format!(" {}", i.note));
+    // A time that nothing will act on.
+    let set = queue::soonest(&items);
+    let alone = set.is_some() && (policy.paused || !background.on && !working);
+    let set = set.map_or_else(String::new, |due| {
+        let (on, why) = (due.say.as_str(), "nothing is there to start it");
+        match alone {
+            true if policy.paused => format!(" One is set for {on}, but it is paused."),
+            true => format!(" One is set for {on}, and {why}."),
+            false => format!(" The next one starts at {on}."),
+        }
+    });
     needs.push(line(
         "queue",
         "Queue",
-        stuck == 0,
+        stuck == 0 && !alone,
         format!(
-            "{}{queued} waiting and {running} running.{}{held}",
+            "{}{queued} waiting and {running} running.{}{set}{held}",
             match stuck {
                 0 => String::new(),
                 1 => "1 entry stopped and needs you. ".into(),
@@ -503,6 +517,28 @@ fn lines(db: &Connection, kept: &Kept) -> Result<Vec<Need>> {
                 }
             ),
         ));
+    }
+
+    if let Some(rule) = clean::say(db)? {
+        needs.push(line("clean", "Cleaning up", true, rule));
+    }
+    if policy.news {
+        let own = env!("CARGO_PKG_VERSION");
+        // It can wait, so it is never counted as something that needs them.
+        needs.push(match news::newer(db)? {
+            Some(newest) => line(
+                NEWS,
+                NEWER,
+                true,
+                format!("Formation {newest} is out. You have {own}."),
+            ),
+            None => line(
+                NEWS,
+                "Version",
+                true,
+                format!("You have {own}, the newest known."),
+            ),
+        });
     }
 
     if let Ok(View::Accounts { accounts, .. }) = meter::accounts() {

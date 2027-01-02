@@ -6,6 +6,12 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a minor v
 
 * **Follows your project's own rules.** Approve files such as `AGENTS.md`, and every request to a model carries them in the exact words you read. A file that changes asks again. You can also close folders to every change and require checks in every run. [`formation rules`](docs/49-development-workbench.md#follow-the-projects-own-rules), or Ctrl+O in the window.
 * **Project settings can live in the repository.** An optional `formation.json` proposes rules, closed folders and checks to whoever opens the project. It only proposes: you still accept each one on your computer.
+* **Start work at a set time.** `formation improve --start 22:30 "GOAL"`, **Ctrl+Shift+E** in the window, a time on the phone, or `Start work at 22:30 on` by voice. [How it works](docs/49-development-workbench.md#start-at-a-set-time)
+* **Keep the computer awake while a run works,** on mains power only. Turn it on with `formation queue awake on`.
+* **Find an earlier run** by words of its goal, a file or a branch, with `formation find`, **Ctrl+Shift+S** or your voice.
+* **Clean up old results** with `formation clean`, once or every day. A verified change that is on no branch always stays.
+* **See use over time** by project, model and day with `formation usage`, from Formation's own records.
+* **Hear about new versions.** If you turn it on, Formation asks GitHub once a day for the newest version number. It installs nothing.
 * **One goal can change several repositories.** Add them with `formation repositories ../web` or in the window. One set of checks sees all of them together, and the finished change goes on a branch in every repository it touches, or in none. Others can be added to be read and tested only. [How it works](docs/56-several-repositories.md)
 * **Projects with Git submodules work.** Formation reads and tests each at the commit your repository names, and never changes it.
 * **Goes on by itself when a usage limit resets.** A run waits for its subscription and continues, also overnight. Another subscription takes over first, if you let Formation choose. Waiting never turns into paid use, and a sign of overage still waits for you.

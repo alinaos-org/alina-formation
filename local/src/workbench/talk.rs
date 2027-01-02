@@ -8,7 +8,7 @@
 //! reads and changes files at the copy's checkpoint and runs checks that the
 //! owner granted, in their sandbox. Every edit is a checkpoint of its own.
 //! Nothing here touches the linked checkout until the owner asks for a branch.
-use super::{cycle, now, repos, rules, runner, space};
+use super::{cycle, now, repos, rules, runner, space, used};
 use crate::{
     Result,
     bench::*,
@@ -1448,7 +1448,10 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
             return Err(runner::UNCONFIRMED.into());
         }
         repos::whole(db, &talk.space)?;
-        db.execute("DELETE FROM talks WHERE id=?", [id])?;
+        let tx = db.transaction()?;
+        used::talk_goes(&tx, id)?;
+        tx.execute("DELETE FROM talks WHERE id=?", [id])?;
+        tx.commit()?;
     }
     space::close(db, &talk.space, true)?;
     list(db, talk.project)

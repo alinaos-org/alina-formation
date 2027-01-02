@@ -113,6 +113,26 @@ const TOOLS: &[Tool] = &[
         )],
     },
     Tool {
+        name: "find",
+        title: "Find a run",
+        about: "Earlier runs that hold every one of these words in a goal, a summary, a changed file, a branch or a pull request, newest first.",
+        may: May::Read,
+        takes: &[
+            (
+                "words",
+                "string",
+                true,
+                "What to look for, such as a file or a few words of the goal",
+            ),
+            (
+                "project",
+                "string",
+                false,
+                "A project's name or number. Without it, every project you may see",
+            ),
+        ],
+    },
+    Tool {
         name: "run",
         title: "Show a run",
         about: "How one run stands: its state, what each check said before and after, who wrote and reviewed it, and what it waits for.",
@@ -539,6 +559,44 @@ impl Server {
                     })).collect::<Vec<_>>(),
                     "closed": now.closed,
                     "must_pass": now.must,
+                }))
+            }
+            "find" => {
+                let places = match args.text("project") {
+                    Some(name) => vec![self.project(Some(name))?],
+                    None => self.projects()?,
+                };
+                // Each project is asked about by itself, so nothing is said
+                // of one that this app may not see.
+                let (mut found, mut more) = (vec![], 0);
+                for p in places {
+                    let (_, view) = worker::ask(Action::Find {
+                        project: Some(p.project),
+                        text: args.need("words").into(),
+                    })?;
+                    let View::Found {
+                        hits, more: left, ..
+                    } = view
+                    else {
+                        return project::unexpected();
+                    };
+                    found.extend(hits);
+                    more += left;
+                }
+                found.sort_by_key(|h| std::cmp::Reverse(h.run.updated));
+                more += found.len().saturating_sub(30);
+                found.truncate(30);
+                Ok(json!({
+                    "more": more,
+                    "runs": found.iter().map(|h| json!({
+                        "run": h.run.id,
+                        "project": h.name,
+                        "goal": brief(&h.run.goal, 200),
+                        "state": h.run.state,
+                        "branch": h.branch,
+                        "found": h.why,
+                        "updated_unix": h.run.updated,
+                    })).collect::<Vec<_>>(),
                 }))
             }
             "run" => {
@@ -988,7 +1046,7 @@ mod tests {
         }
         let list = ask(&s, "tools/list", json!({}), None);
         assert!(list["result"]["resultType"].is_null());
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 9);
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 10);
         let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
         assert!(s.answer(&note, &AtomicBool::new(false)).is_none());
     }
@@ -1004,7 +1062,7 @@ mod tests {
         };
         assert_eq!(
             names(May::Read),
-            ["projects", "runs", "rules", "run", "patch"]
+            ["projects", "runs", "rules", "find", "run", "patch"]
         );
         assert!(!names(May::Work).contains(&"deliver".into()));
         assert_eq!(names(May::Deliver).len(), TOOLS.len());

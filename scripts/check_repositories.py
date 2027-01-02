@@ -288,6 +288,24 @@ def test(home):
     git(web, "branch", "-D", "triple/old")
     # Finished by asking again, without a name.
     ask(env, action="deliver", run=one, branch="triple", confirmed=True)
+
+    # ---- Cleaning up takes a result only while every repository has it on a
+    # branch. The newest three always stay, so three more are made first.
+    newer = [begin(GOOD)["id"] for _ in range(3)]
+    run("UPDATE runs SET updated=updated-40*86400 WHERE id=?", one)
+    spare = lambda: [h["run"]["id"] for h in ask(env, action="clean", days=30)["hits"]]  # noqa: E731
+    assert spare() == [one]
+    for root in (web, api):
+        tip = git(root, "rev-parse", "triple").strip()
+        git(root, "branch", "-D", "triple")
+        assert spare() == [], f"{root.name} no longer has the change"
+        assert ask(env, action="clean", days=30, runs=[one], confirmed=True)["hits"] == []
+        git(root, "branch", "triple", tip)
+    assert spare() == [one] and look(one)["state"] == "verified"
+    run("UPDATE runs SET updated=updated+40*86400 WHERE id=?", one)
+    for other in newer:
+        drop(other)
+
     cut_off()
     again = ask(env, action="deliver", run=one, branch="", confirmed=True)
     assert again["delivered"]["places"] == there["places"] and "unfinished" not in again

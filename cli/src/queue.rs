@@ -61,6 +61,14 @@ impl Now {
             _ => project::unexpected(),
         }
     }
+    /// Whether somebody is there when the next time comes.
+    fn attended(&self) -> bool {
+        self.working() || self.background()
+    }
+    /// Something starts by itself, and the queue lets it.
+    fn scheduled(&self) -> bool {
+        self.items().iter().any(|i| i.due.is_some()) && self.policy().is_ok_and(|p| !p.paused)
+    }
     fn working(&self) -> bool {
         matches!(&self.view, View::Queue { working: true, .. })
     }
@@ -68,7 +76,7 @@ impl Now {
 
 /// Whether somebody goes on with what waits in the queue.
 pub fn attended() -> bool {
-    Now::read().is_ok_and(|now| now.working() || now.background())
+    Now::read().is_ok_and(|now| now.attended())
 }
 
 /// How an entry stands, in a word or two.
@@ -115,7 +123,9 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
         } + match &i.revises {
             Some(_) => "\nIt changes a finished result.",
             None => "",
-        } + &match &i.origin {
+        } + &i.due.as_ref().map_or(String::new(), |d| {
+            format!("\nIt starts by itself at {}.", d.say)
+        }) + &match &i.origin {
             Some(o) => format!("\nFrom {}.", o.say()),
             None => String::new(),
         },
@@ -165,11 +175,42 @@ pub fn summary(term: &Term) -> Res<()> {
 pub fn add(term: &Term, action: Action) -> Res<u8> {
     let now = Now::of(worker::ask(action)?)?;
     show(term, &now);
+    if now.scheduled() {
+        return wait(term, now);
+    }
     if !now.working() && !now.items().is_empty() {
         term.next("Nothing starts until you run", "formation queue start");
     }
     term.view(&now.say.clone(), now.view);
     Ok(0)
+}
+
+/// See that somebody is there when an entry is due.
+fn wait(term: &Term, now: Now) -> Res<u8> {
+    if now.attended() {
+        term.view(&now.say.clone(), now.view);
+        return Ok(0);
+    }
+    let done = launch(term, Action::CarryOn, false)?;
+    term.line("It waits for that time until this computer is turned off.");
+    term.next(
+        "Let it start after a restart too with",
+        "formation queue background on",
+    );
+    Ok(done)
+}
+
+/// When the owner wants this to start, if not now.
+pub fn later(ctx: &Ctx) -> Res<Option<wb::Start>> {
+    ctx.line.get("start").map(time).transpose()
+}
+
+fn time(text: &str) -> Res<wb::Start> {
+    wb::Start::parse(text).ok_or_else(|| {
+        Fail::usage(
+            "Name a time such as 22:30, 'tomorrow 06:00' or '3d 06:00', at most 30 days from now.",
+        )
+    })
 }
 
 fn number(ctx: &Ctx, what: &str) -> Res<i64> {
@@ -215,6 +256,9 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
     let term = &ctx.term;
     let now = Now::read()?;
     let follow = ctx.line.has("follow");
+    if ctx.line.words.len() > 3 && ctx.line.word() != Some("start-at") {
+        return Err(Fail::usage(format!("Usage: {}", ctx.line.cmd.usage())));
+    }
     let action = match ctx.line.word() {
         None if follow => return watch(term, now),
         None => {
@@ -300,14 +344,49 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
             }
         }
         Some("notice") => Action::SetNotice { on: switch(ctx)? },
+        Some("awake") => Action::SetAwake { on: switch(ctx)? },
+        Some("news") => Action::SetNews { on: switch(ctx)? },
+        Some("start-at") => {
+            let item = number(ctx, "entry")?;
+            let when = ctx.line.words[2..].join(" ");
+            let start = match when.as_str() {
+                "off" => None,
+                when => Some(time(when)?),
+            };
+            if let Some(start) = start {
+                let i = now.items().iter().find(|i| i.id == item);
+                let i = i.ok_or(Fail::new("There is no entry with that number."))?;
+                term.confirm(&format!(
+                    "Start this by itself {}? {} {}",
+                    start.say(),
+                    brief(&i.goal, 80),
+                    warning(&asked(
+                        [(&i.policy, &i.advisor, i.reviewer.as_ref())].into_iter()
+                    ))?
+                ))?;
+            }
+            return add(term, Action::StartAt { item, start });
+        }
         Some(other) => {
             return Err(Fail::usage(format!(
                 "The queue has no action {other:?}. See 'formation help queue'."
             )));
         }
     };
+    let settles = match &action {
+        Action::SetAwake { on: true } => {
+            "This computer stays awake on mains power while a run works here. On battery it sleeps as usual."
+        }
+        Action::SetNews { on: true } => {
+            "Formation asks GitHub once a day for the newest version number. It sends nothing about you and installs nothing. 'formation health' shows the answer."
+        }
+        _ => "",
+    };
     let now = Now::of(worker::ask(action)?)?;
     show(term, &now);
+    if !settles.is_empty() {
+        term.line(settles);
+    }
     term.view(&now.say.clone(), now.view);
     Ok(0)
 }
@@ -317,18 +396,26 @@ fn start(term: &Term, now: Now, follow: bool) -> Res<u8> {
         term.line("The queue is already being worked through.");
         return if follow { watch(term, now) } else { Ok(0) };
     }
-    let open = |i: &&wb::QueueItem| matches!(i.state, QueueState::Queued | QueueState::Running);
+    // One with a time of its own is started then, and was read before.
+    let open = |i: &&wb::QueueItem| {
+        matches!(i.state, QueueState::Queued | QueueState::Running) && i.due.is_none()
+    };
     let waiting: Vec<_> = now.items().iter().filter(open).collect();
     let policy = now.policy()?;
+    if waiting.is_empty() && now.scheduled() {
+        return wait(term, now);
+    }
     if waiting.is_empty() && !policy.paused {
         return Err(Fail::new("The queue is empty."));
     }
     if waiting.is_empty() {
         // Ending a pause lets repeated work start when it is due.
-        let names = asked(now.unasked());
+        let set = now.items().iter().filter(|i| i.due.is_some());
+        let set = set.map(|i| (&i.policy, &i.advisor, i.reviewer.as_ref()));
+        let names = asked(now.unasked().chain(set));
         if !names.is_empty() {
             term.confirm(&format!(
-                "End the pause, so work that repeats or that GitHub starts can begin? {}",
+                "End the pause, so that work with a time of its own, or that GitHub starts, can begin? {}",
                 warning(&names)?
             ))?;
         }
@@ -350,6 +437,9 @@ fn start(term: &Term, now: Now, follow: bool) -> Res<u8> {
             paused: false,
             slots: policy.slots,
         })?)?;
+        if waiting.is_empty() && now.scheduled() {
+            return wait(term, now);
+        }
         if waiting.is_empty() {
             term.line(&now.say);
             term.view(&now.say.clone(), now.view);

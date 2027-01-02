@@ -31,7 +31,7 @@ Both need the same answer to one question. When may text from a project decide s
 
 Approved rules take room in every request, at most 64 KiB in all. Where they do not fit a smaller model, the request is refused with that reason. They are never cut silently. Rules go to every provider that is asked. A model can still ignore a rule: closed folders and required checks are enforced, and prose is not. A reviewer is told that breaking a rule is a fault.
 
-The run ledger moves to version 18, so an older Formation cannot open it afterwards.
+The run ledger moves to version 19, so an older Formation cannot open it afterwards.
 
 **Reversal trigger:** a request that carries words the owner did not approve, or a rule that widens what a run may do.
 

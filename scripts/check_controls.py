@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import closing, contextmanager
 from pathlib import Path
 from time import monotonic, sleep
@@ -1638,6 +1639,32 @@ def runs(home):
             assert h.confirm(h.review("stop the queue")) == {"kind": "stop_requested"}
         fx.wait_for(lambda: not workers(), "the queue to stop")
         fx.ask(env, action="discard", run=entry["run"], confirmed=True)
+        fx.ask(env, action="dequeue", item=entry["id"])
+
+        # The same for a time of day. It is read back with that time, a worker
+        # waits for it, and nobody is asked before. A stop takes it back.
+        fx.ask(env, **permit, daily=5)
+        already = len((profile / "claude/requests").read_text().splitlines())
+        soon = time.localtime(time.time() + 3 * 3600)
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            for text, why in (("start work at seven on ", "ambiguous"), ("start work at 25:00 on ", "ambiguous")):
+                reason(h.review(text + spoken), why)
+            item = h.review(f"start work at {time.strftime('%H:%M', soon)} on {spoken}")
+            assert item.review and time.strftime("%H:%M", soon) in dict(item.fields)["Starts"], item
+            assert "starts by itself if this computer is on" in item.note and not workers(), item
+            assert h.confirm(item) == {"kind": "work_requested"}
+        fx.wait_for(lambda: fx.ask(env, action="queue")["working"], "a worker that waits for the time")
+        [entry] = [i for i in fx.ask(env, action="queue")["items"] if i["state"] == "queued"]
+        assert entry["state"] == "queued" and entry["due"]["at"] > time.time() + 3600, entry
+        with host(env) as h:
+            start(h, "ai_glasses", "projects")
+            assert time.strftime("%H:%M", soon) in dict(h.review("queue status").fields)["Next start here"]
+            assert h.confirm(h.review("stop the queue")) == {"kind": "stop_requested"}
+        fx.wait_for(lambda: not workers(), "the queue to stop")
+        [entry] = [i for i in fx.ask(env, action="queue")["items"] if i["state"] == "queued"]
+        assert "due" not in entry and len((profile / "claude/requests").read_text().splitlines()) == already, entry
+        fx.ask(env, action="dequeue", item=entry["id"])
 
         # Asking for changes to a finished result is new work. It needs what its
         # owner allowed ahead of time, and it is read back with the result it
@@ -1658,7 +1685,7 @@ def runs(home):
         permit = dict(
             action="allow_spoken", project=project, policy={"consults": 60, "parts": 3}, advisor={"client": "claude"}, reviewer={"client": "codex"}
         )
-        fx.ask(env, **permit, daily=2)
+        fx.ask(env, **permit, daily=3)
         asked = lambda: len((profile / "claude/requests").read_text().splitlines())
         already = asked()
         gates = lambda: [r.parent for r in ledger.with_name("workbench").glob("*/cache/kept/ready") if not (r.parent / "go").exists()]
@@ -1666,9 +1693,17 @@ def runs(home):
         with host(env) as h:
             start(h, "ai_glasses", "projects")
             reason(h.review("ask for changes to result twelve: anything"), "missing")
+            # A search is numbered like the results, and reading goes on from it.
+            found = h.review("find results about version four")
+            assert [v for _, v in found.fields] == ["Triple a number, version four."] and not found.review, found
+            assert dict(h.review("read result one").fields)["Goal"] == "Triple a number, version four."
+            reason(h.review("read result two"), "missing")
+            assert h.review("find results about nowhere at all").title == "Nothing found"
+            used = h.review("how much have I used")
+            assert used.title == "Use in the last 7 days" and "Claude Code" in str(used.fields), used
             private(h.review("results"))
             stale = h.review(words)
-            fx.ask(env, **permit, daily=3)
+            fx.ask(env, **permit, daily=4)
             reason(h.confirm(stale), "stale", end=True)
         assert not workers() and asked() == already
         with host(env) as h:
@@ -1678,7 +1713,7 @@ def runs(home):
             fields = dict(item.fields)
             assert item.review and item.title == "Ask for these changes?", item
             assert fields["Change"] == note and fields["Finished result"] == "Triple a number, version four.", fields
-            assert fields["Today"] == "1 of 3 started" and fields["Answers"] == "Claude Code", fields
+            assert fields["Today"] == "2 of 4 started" and fields["Answers"] == "Claude Code", fields
             # It is one piece, so it gets no more requests than one piece does.
             assert fields["Limits"] == "At most 12 model requests.", fields
             assert h.confirm(item) == {"kind": "work_requested"}

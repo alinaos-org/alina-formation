@@ -43,22 +43,42 @@ pub(super) fn desktop(args: &[&str]) -> Result<()> {
     tell("busctl", args, "This desktop did not answer.")
 }
 
-fn tell(name: &str, args: &[&str], refused: &str) -> Result<()> {
-    if let Some(dir) = env::var_os(SYNTHETIC) {
-        let mut log = fs::File::options()
-            .append(true)
-            .create(true)
-            .open(PathBuf::from(dir).join("asked"))?;
-        // The service manager's own calls are noted without its switch.
-        let args = args.strip_prefix(&["--user"]).unwrap_or(args);
-        writeln!(log, "{}", args.join(" "))?;
-        return Ok(());
-    }
-    let program = PROGRAMS
+/// One of this computer's own programs, never one from the owner's `PATH`.
+pub(super) fn program(name: &str) -> Option<PathBuf> {
+    PROGRAMS
         .iter()
         .map(|p| Path::new(p).join(name))
         .find(|p| p.exists())
-        .ok_or("This computer has no service manager Formation can use.")?;
+}
+
+/// In a check, note a request instead of making it.
+pub(super) fn noted(request: &str) -> Result<bool> {
+    let Some(dir) = env::var_os(SYNTHETIC) else {
+        return Ok(false);
+    };
+    let mut log = fs::File::options()
+        .append(true)
+        .create(true)
+        .open(PathBuf::from(dir).join("asked"))?;
+    writeln!(log, "{request}")?;
+    Ok(true)
+}
+
+/// In a check, what the outside would have answered.
+pub(super) fn answer(name: &str) -> Result<Option<Vec<u8>>> {
+    if !noted(&format!("ask {name}"))? {
+        return Ok(None);
+    }
+    let dir = PathBuf::from(env::var_os(SYNTHETIC).unwrap_or_default());
+    Ok(Some(fs::read(dir.join(name)).unwrap_or_default()))
+}
+
+fn tell(name: &str, args: &[&str], refused: &str) -> Result<()> {
+    // The service manager's own calls are noted without its switch.
+    if noted(&args.strip_prefix(&["--user"]).unwrap_or(args).join(" "))? {
+        return Ok(());
+    }
+    let program = program(name).ok_or("This computer has no service manager Formation can use.")?;
     // SAFETY: a plain system call that cannot fail.
     let uid = unsafe { libc::getuid() };
     let done = Command::new(program)
@@ -76,7 +96,7 @@ fn tell(name: &str, args: &[&str], refused: &str) -> Result<()> {
 
 /// The name this program is installed under, which an upgrade keeps, or the
 /// program itself.
-fn program() -> Result<PathBuf> {
+fn itself() -> Result<PathBuf> {
     let own = env::current_exe()?.canonicalize()?;
     let name = own.file_name().ok_or("This program has no name.")?;
     Ok(env::var_os("PATH")
@@ -216,7 +236,7 @@ pub(super) fn set(on: bool) -> Result<()> {
     }
     Store::private_root()?;
     fs::create_dir_all(&dir)?;
-    for (name, text) in units(&program()?)? {
+    for (name, text) in units(&itself()?)? {
         let new = dir.join(format!(".{name}.new"));
         let _ = fs::remove_file(&new);
         let mut file = fs::File::options()
