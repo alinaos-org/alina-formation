@@ -163,6 +163,28 @@ pub enum Action {
         project: i64,
         confirmed: bool,
     },
+    /// Add a repository to a linked project, so one goal can read or change
+    /// it too, or settle again what a goal may do with one it already has.
+    AddRepository {
+        project: i64,
+        root: String,
+        /// The name of its folder in private copies. Empty takes the folder's
+        /// own name.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        name: String,
+        /// Read and tested, never changed.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        read_only: bool,
+        /// Folders of this repository that no goal may change.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        closed: Vec<String>,
+    },
+    /// Take a repository out of a project. The repository stays as it is.
+    RemoveRepository {
+        project: i64,
+        at: String,
+        confirmed: bool,
+    },
     Open {
         project: i64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1022,6 +1044,12 @@ pub struct TalkView {
     pub checks: Vec<TalkCheck>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivered: Option<Delivered>,
+    /// The repositories this change touches, when the project has several.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lands: Vec<String>,
+    /// Its branch is in some of them and not in others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unfinished: Option<Unfinished>,
     /// That branch holds the files exactly as they are now.
     #[serde(default)]
     pub current: bool,
@@ -1043,6 +1071,14 @@ pub struct TalkCheck {
 }
 
 impl TalkView {
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn target(&self) -> String {
+        target(
+            self.delivered.as_ref().filter(|_| self.current),
+            &self.lands,
+        )
+    }
+
     /// The agent's latest words, without any that a rewind took back.
     pub fn reply(&self) -> Option<&str> {
         self.items.iter().rev().find_map(|i| match &i.said {
@@ -2953,6 +2989,12 @@ pub struct RunView {
     /// Where the owner put the verified change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivered: Option<Delivered>,
+    /// The repositories this change touches, when the project has several.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lands: Vec<String>,
+    /// Its branch is in some of them and not in others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unfinished: Option<Unfinished>,
     /// The pull request Formation opened or moved on for this change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pull: Option<Pull>,
@@ -3141,6 +3183,101 @@ pub struct Delivered {
     pub branch: String,
     pub commit: String,
     pub at: i64,
+    /// Each repository that got the branch, when the project has several.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub places: Vec<Place>,
+}
+
+impl Delivered {
+    /// Where the branch is, as it is said after "in" or "to".
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn whereabouts(&self) -> String {
+        whereabouts(self.places.iter().map(|p| p.at.as_str()))
+    }
+}
+
+/// The one or several repositories that get a change, as said after "to".
+#[allow(dead_code)] // The worker does not need it.
+fn target(delivered: Option<&Delivered>, lands: &[String]) -> String {
+    match delivered.filter(|d| !d.places.is_empty()) {
+        Some(there) => there.whereabouts(),
+        None => whereabouts(lands.iter().map(String::as_str)),
+    }
+}
+
+impl RunView {
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn target(&self) -> String {
+        target(self.delivered.as_ref(), &self.lands)
+    }
+
+    /// The branch that can be taken back, whole or cut off.
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn placed(&self) -> Option<&str> {
+        (self.delivered.as_ref().map(|d| d.branch.as_str()))
+            .or_else(|| self.unfinished.as_ref().map(|u| u.branch.as_str()))
+    }
+}
+
+/// What is added to a question about a branch that goes to several places.
+#[allow(dead_code)] // The worker does not need it.
+pub fn all_or_none(lands: usize) -> &'static str {
+    if lands > 1 {
+        " Either every one of them gets it or none does."
+    } else {
+        ""
+    }
+}
+
+/// Repositories by name, or the only one there is.
+pub fn whereabouts<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let names: Vec<&str> = names.filter(|n| !n.is_empty()).collect();
+    match &names[..] {
+        [] => "your repository".into(),
+        [one] => format!("the repository {one}"),
+        [most @ .., last] => format!("the repositories {} and {last}", most.join(", ")),
+    }
+}
+
+/// A branch in one of a project's repositories.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Place {
+    /// The repository's folder in the private copy.
+    pub at: String,
+    pub commit: String,
+}
+
+/// A delivery that was cut off between two repositories. Delivering again
+/// finishes it, and taking the branch back undoes it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Unfinished {
+    pub branch: String,
+    /// Repositories that have the branch.
+    pub with: Vec<String>,
+    /// Repositories that do not.
+    pub without: Vec<String>,
+}
+
+impl Unfinished {
+    pub fn said(&self) -> String {
+        format!(
+            "Adding branch {} was interrupted. It is in {}{}. Add it again to finish, or take it back.",
+            self.branch,
+            if self.with.is_empty() {
+                "no repository".into()
+            } else {
+                whereabouts(self.with.iter().map(String::as_str))
+            },
+            if self.without.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " and not in {}",
+                    whereabouts(self.without.iter().map(String::as_str))
+                )
+            }
+        )
+    }
 }
 
 /// A pull request that holds a verified change.
@@ -3279,6 +3416,10 @@ pub struct Bundle {
     pub state: RunState,
     pub simulated: bool,
     pub repository: String,
+    /// Every repository and submodule in the private copy, when there is more
+    /// than the one above.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<Member>,
     pub base: String,
     pub head: String,
     pub runner_digest: String,
@@ -3627,6 +3768,63 @@ pub struct Repository {
     pub checkout: Checkout,
 }
 
+/// What a goal may do with one repository in its private copy.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// It gets a branch of its own when the goal changes it.
+    Change,
+    /// Linked to be read and tested only.
+    Read,
+    /// A submodule, held at the commit its repository names.
+    Pinned,
+}
+
+/// One repository as a private copy holds it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Member {
+    /// Its folder in the copy. Empty is the whole copy.
+    pub at: String,
+    pub role: Role,
+    /// The first commit of its history. Empty for a submodule.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub identity: String,
+    /// The commit it was copied from.
+    pub base: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    /// That commit's files, as Git names them.
+    pub tree: String,
+    /// Folders within it that no goal may change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed: Vec<String>,
+}
+
+/// Another repository of a project.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Companion {
+    /// Its folder in private copies, and its name.
+    pub at: String,
+    pub root: String,
+    pub identity: String,
+    pub read_only: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed: Vec<String>,
+    pub linked: i64,
+    pub checkout: Checkout,
+}
+
+/// A submodule of a linked repository.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Submodule {
+    /// Its folder in private copies.
+    pub at: String,
+    pub commit: String,
+    /// Why it cannot be copied. Empty when it can.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reason: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Space {
     pub id: String,
@@ -3641,6 +3839,9 @@ pub struct Space {
     pub head: String,
     pub changes: usize,
     pub created: i64,
+    /// The repositories in it. Empty when it holds one without submodules.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<Member>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -3678,6 +3879,16 @@ pub enum View {
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         repository: Option<Repository>,
+        /// The folder of that repository in private copies. Empty is the top.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        at: String,
+        /// Folders of that repository that no goal may change.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        closed: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        companions: Vec<Companion>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        submodules: Vec<Submodule>,
         spaces: Vec<Space>,
     },
     Space {

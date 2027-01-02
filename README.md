@@ -94,6 +94,7 @@ formation deliver
 
 | | |
 |---|---|
+| **Works across repositories** | [One goal can change several](docs/56-several-repositories.md), tested together. The branch goes into every one it touches, or into none. Submodules are read and tested |
 | **Edits with you** | [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy. Steer it while it works, comment on lines, and go back to any message |
 | **Finds the work** | Let it [look for improvements itself](docs/49-development-workbench.md#let-formation-find-the-work). It does the ones you approve, one at a time |
 | **Works through a queue** | Leave [several runs](docs/49-development-workbench.md#queue-runs-across-projects) for the night. `formation health` says whether you can leave it alone |
