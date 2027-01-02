@@ -13,6 +13,7 @@ Branch `claude/project-thread-ojo896`. ALINA did this work through Claude Code o
 * **A check can look at a project's pages.** It starts the project's own server in the sandbox, opens its pages in a browser without a network, keeps pictures before and after a change and says in words what changed. [How to use it](docs/57-check-pages.md), [ADR 119](docs/adr/119-check-pages.md)
 * **Pages, sizes and steps are frozen with the criteria.** A page that had to stay the same or had to differ can fail the change. A picture never makes up for a failed test.
 * **The words come from the pictures and the page, not from a model.** They reach the window, the terminal, the phone page, voice and glasses, reviewers and apps over MCP.
+* **A question about a result** can be about its pages. The model gets the description.
 * **A run that moves to another computer** brings its pictures back.
 * **The run ledger is now version 20,** so an older Formation cannot open it afterwards.
 
@@ -20,11 +21,12 @@ API spending and model requests: none. The checks use synthetic clients and a ma
 
 | Check | Result |
 |---|---|
-| Unit tests and Clippy of the worker, the command, the phone's program and the desktop, with goals from GitHub merged in | Passed, clean |
-| The new `check_looks`, with a real Chromium: pictures that repeat exactly, broken pages and steps, pages that must stay or differ, a failed test, a stop, a lost worker, a killed browser, and a run on a simulated second computer | Passed |
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop, with pull requests 24, 25, 27 and 28 merged in | Passed, clean |
+| The new `check_looks`, with a real Chromium: pictures that repeat exactly, broken pages and steps, pages that must stay or differ, a failed test, a stop, a lost worker, a killed browser, a project with two repositories, and a run on a simulated second computer | Passed |
 | The new `check_looks_ui`, in the window by keyboard | It found that the list of pictures had no spoken name. That is fixed, and it passed |
-| All 144 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `83e294d` | 143 passed. `pilot` failed because the checkout was inside `.claude`, and passed on the same package from another folder |
-| GitHub's five checks of `83e294d` | Passed |
+| All 144 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `83e294d`, before pull requests 24, 27 and 28 | 143 passed. `pilot` failed because the checkout was inside `.claude`, and passed on the same package from another folder |
+| The runner and accessibility groups again, on the package with all four | Passed |
+| GitHub's five checks of `7f5b369`, the code with all four | Passed |
 | The `replay` group | Not run |
 
 **Not done.** Reviewers read the description and not the pictures. Browsers from Snap or Flatpak, macOS and Windows are not supported. What a page loads from the internet is missing from its pictures. Code of the project runs beside the browser and could draw a false picture. Moving was tried with a second SSH server on this computer, not a second computer. No physical glasses were used. Next: let a reviewer that accepts pictures judge them, and try the check on a real web project.
