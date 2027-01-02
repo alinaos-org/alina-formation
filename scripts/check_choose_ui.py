@@ -157,6 +157,8 @@ def run():
             said("Formation may use only Claude Code.")
 
             # One kind of request keeps one model, with nothing in its place.
+            # Its line can start under the bar at the bottom of the window.
+            p.press("Page_Down")
             p.tap("The change: always this one")
             said(f"The change: always Claude Code {SONNET}. Nothing stands in for it.")
             p.tap("The change: next model")

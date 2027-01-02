@@ -665,9 +665,19 @@ pub enum Action {
         /// The verified run they asked to change. The goal then says how.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         revises: Option<String>,
+        /// Files that go with this one goal, as `attach` gave them back.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attached: Vec<Attached>,
         /// When it starts. Without it, now.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         start: Option<Start>,
+    },
+    /// Clean pictures and text files and keep them outside the repository, so
+    /// a goal's policy can name them. Nothing is sent. What no goal took is
+    /// deleted after a day. Only a trusted host sends this, for files its
+    /// owner chose: it reads any path they can read.
+    Attach {
+        files: Vec<Handed>,
     },
     /// Take repeated work off the list. What it already made stays.
     EndRepeat {
@@ -2029,6 +2039,25 @@ impl Client {
         Self::Ollama,
     ];
 
+    /// Whether Formation can give it a picture. None when only the model or
+    /// the agent itself can say, or when nobody has been chosen yet.
+    pub fn sees(self) -> Option<bool> {
+        match self {
+            Self::Codex
+            | Self::Claude
+            | Self::AnthropicApi
+            | Self::OpenaiApi
+            | Self::XaiApi
+            | Self::GoogleApi => Some(true),
+            Self::Ollama | Self::Agent | Self::Auto => None,
+            // Antigravity and Grok Build take only words from a program, and
+            // a router's models differ.
+            Self::Gemini | Self::Grok | Self::Orcarouter | Self::Abliteration | Self::Explabs => {
+                Some(false)
+            }
+        }
+    }
+
     /// The word for it on the command line.
     #[allow(dead_code, reason = "only the command takes it")]
     pub fn word(self) -> &'static str {
@@ -2652,6 +2681,10 @@ pub struct Policy {
     /// best one that passes is kept. `consults` covers all of them together.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub race: Vec<Advisor>,
+    /// Pictures and text files that go with the goal, in every request. The
+    /// worker keeps what is in them, outside the repository.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub attached: Vec<Attached>,
 }
 
 impl Policy {
@@ -2670,6 +2703,40 @@ impl Policy {
         policy
     }
 
+    pub fn pictures(&self) -> usize {
+        self.attached.iter().filter(|f| f.picture()).count()
+    }
+
+    /// Refuse anyone who certainly cannot be given the attached pictures, so
+    /// that none is ever left out silently. A local model and an agent are
+    /// asked about it before each request.
+    pub fn seen_by<'a>(
+        &'a self,
+        asked: impl IntoIterator<Item = &'a Advisor>,
+    ) -> Result<(), String> {
+        if self.pictures() == 0 {
+            return Ok(());
+        }
+        const ELSE: &str = "Choose someone else, or leave the pictures out.";
+        let fixed = self.choosing.fixed.iter().map(|f| &f.advisor);
+        for who in asked.into_iter().chain(&self.race).chain(fixed) {
+            if who.client == Client::Auto {
+                let among = &self.choosing.among;
+                if !among.is_empty() && among.iter().all(|c| c.sees() == Some(false)) {
+                    return Err(format!(
+                        "No route the automatic choice may take can be given pictures. {ELSE}"
+                    ));
+                }
+            } else if who.client.sees() == Some(false) {
+                return Err(format!(
+                    "{} cannot be given pictures by Formation. {ELSE}",
+                    who.label()
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// The fewest model requests a race between this many needs: the files and
     /// the criteria once, then a change and its review for each.
     pub fn race_needs(&self, racers: usize) -> u32 {
@@ -2686,6 +2753,16 @@ impl Policy {
     /// Requests one attempt takes.
     fn round(&self) -> u32 {
         1 + u32::from(self.review != ReviewRule::Off)
+    }
+
+    /// The attached files by name and kind, as their owner reads them before
+    /// they leave. Empty when there are none.
+    #[allow(dead_code, reason = "not every host shows it")]
+    pub fn files(&self) -> String {
+        let all = self.attached.iter();
+        all.map(|f| format!("{} ({})", f.name, f.told()))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     /// Who races, for the owner to read. Empty for any other run.
@@ -2871,8 +2948,102 @@ impl Default for Policy {
             shift: None,
             choosing: Choosing::default(),
             race: vec![],
+            attached: vec![],
         }
     }
+}
+
+/// The most files one goal takes, and how many of them may be pictures.
+pub const MAX_ATTACHED: usize = 8;
+pub const MAX_PICTURES: usize = 4;
+/// Text in one file, and in all of them together.
+pub const MAX_ATTACHED_TEXT: u64 = 64 * 1024;
+pub const MAX_ATTACHED_TEXTS: u64 = 128 * 1024;
+/// A picture as it is kept and sent.
+pub const MAX_PICTURE: u64 = 5 * 1024 * 1024;
+
+/// A picture or a text file its owner gave with a goal, as the worker cleaned
+/// and kept it. These are exactly the bytes that are sent.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Attached {
+    /// The file's own name, without its folder.
+    pub name: String,
+    /// `image/png`, `image/jpeg` or `text/plain`.
+    pub media: String,
+    pub bytes: u64,
+    pub sha256: String,
+    /// Of a picture, in pixels.
+    #[serde(default, skip_serializing_if = "none")]
+    pub width: u32,
+    #[serde(default, skip_serializing_if = "none")]
+    pub height: u32,
+}
+
+impl Attached {
+    pub fn picture(&self) -> bool {
+        self.media != "text/plain"
+    }
+
+    /// What it is, for the owner to read: "a picture, 1280 by 800, 240 KB".
+    pub fn told(&self) -> String {
+        let size = format!("{} KB", self.bytes.div_ceil(1024));
+        if self.picture() {
+            format!("a picture, {} by {}, {size}", self.width, self.height)
+        } else {
+            format!("text, {size}")
+        }
+    }
+
+    fn valid(&self) -> bool {
+        let sized = match self.media.as_str() {
+            "image/png" | "image/jpeg" => {
+                self.bytes <= MAX_PICTURE
+                    && (1..=8192).contains(&self.width)
+                    && (1..=8192).contains(&self.height)
+            }
+            "text/plain" => self.bytes <= MAX_ATTACHED_TEXT && self.width == 0 && self.height == 0,
+            _ => false,
+        };
+        sized && self.bytes > 0 && hex(&self.sha256, &[64]) && valid_file_name(&self.name)
+    }
+}
+
+/// One plain name without a folder.
+pub fn valid_file_name(name: &str) -> bool {
+    !name.trim().is_empty() && name.len() <= 120 && !name.contains('/') && !name.chars().any(hidden)
+}
+
+/// A file its owner hands over: a path on this computer, or its content with
+/// a name when it has no path, such as a pasted picture.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields, default)]
+pub struct Handed {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub path: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// The content in base64.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub data: String,
+}
+
+/// Whether these files can go with one goal.
+pub fn validate_attached(files: &[Attached]) -> Result<(), &'static str> {
+    if files.len() > MAX_ATTACHED || files.iter().filter(|f| f.picture()).count() > MAX_PICTURES {
+        return Err("A goal takes up to 8 files, and up to 4 of them may be pictures.");
+    }
+    if !files.iter().all(Attached::valid) {
+        return Err("An attached file is not one Formation prepared. Add it again.");
+    }
+    if (files.iter().enumerate()).any(|(i, f)| files[..i].iter().any(|g| g.sha256 == f.sha256)) {
+        return Err("The same file is attached twice.");
+    }
+    let text = files.iter().filter(|f| !f.picture()).map(|f| f.bytes);
+    if text.sum::<u64>() > MAX_ATTACHED_TEXTS {
+        return Err("The attached text files hold more than 128 KB together. Attach less.");
+    }
+    Ok(())
 }
 
 /// Names in one phrase: "A", "A and B" or "A, B and C".
@@ -4053,6 +4224,9 @@ pub struct Exchange {
     /// Why Formation picked this advisor itself. Empty when the owner did.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub chosen: String,
+    /// The attached files that left with it, by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attached: Vec<String>,
     /// Evidence that did not fit in the request, so the model did not see it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unseen: Vec<String>,
@@ -4645,6 +4819,10 @@ pub struct Touched {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum View {
+    /// Files that are ready to go with a goal.
+    Attached {
+        files: Vec<Attached>,
+    },
     Desk {
         project: i64,
         name: String,
@@ -5690,6 +5868,7 @@ pub fn unseen(c: char) -> bool {
 }
 
 pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {
+    validate_attached(&policy.attached)?;
     if !(1..=8).contains(&policy.attempts)
         || !(1..=MAX_EDITS as u32).contains(&policy.max_files)
         || !(1..=MAX_CHANGE_BYTES as u32).contains(&policy.max_bytes)

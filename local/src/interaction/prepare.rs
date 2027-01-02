@@ -1010,6 +1010,7 @@ const STOPPED: &str = " The queue is stopped. This starts it again, for this and
 /// A new goal, or why it cannot start.
 pub(super) fn work(
     goal: &str,
+    attached: &[crate::bench::Attached],
     earlier: Option<&crate::bench::RunView>,
     known: Option<(&crate::bench::Allowed, bool)>,
     begins: Option<&str>,
@@ -1046,9 +1047,18 @@ pub(super) fn work(
             a.policy.clone(),
         ),
     };
+    // A change to a result takes along what its goal had.
+    let attached = match earlier {
+        Some(run) => &run.policy.attached[..],
+        None => attached,
+    };
     let mut fields = first;
     if let Some(begins) = begins {
         fields.push(part("Starts", &format!("At {begins}")));
+    }
+    if !attached.is_empty() {
+        let names: Vec<String> = attached.iter().map(|f| cut(&f.name, 45)).collect();
+        fields.push(part("Files that go along", &names.join(", ")));
     }
     fields.extend([
         part("Answers", &policy.asks(&a.advisor)),

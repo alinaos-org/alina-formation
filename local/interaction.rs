@@ -198,6 +198,10 @@ pub enum Intent {
     /// Start one new goal, with what its owner allowed ahead of time.
     StartWork {
         goal: String,
+        /// Files that go with it, as the worker's `attach` gave them back to
+        /// the host. They are named on the card before anything is sent.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attached: Vec<crate::bench::Attached>,
         /// Minutes after midnight, for work that begins the next time the
         /// computer's clock shows this. Without it, now.
         #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -111,6 +111,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 
 | To do this | Type |
 |---|---|
+| Show a wrong screen or a log with the goal | `formation improve --attach wrong.png "GOAL"` |
 | Split a larger goal, read the parts and start them | `formation improve --split 4 "GOAL"`, `formation parts`, `formation parts --start` |
 | Let Formation find the work | `formation shift`, then `formation parts --start` |
 | [Let one goal change another repository too](56-several-repositories.md) | `formation repositories ../web` |

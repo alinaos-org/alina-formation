@@ -28,6 +28,7 @@ from pathlib import Path
 import check_cli as cli
 import check_cycle as cyc
 import check_shift as shift
+from check_attach import png
 from check_cycle import CALC, GOOD, ROOT, git, wait_for
 
 ARGS = sys.argv[1:]
@@ -439,6 +440,23 @@ def test(home):
 
     assert alert(0)["body"] == "Alerts reach this device."
 
+    # ---- A phone gives a file as its content, and never names one that is here.
+    shot = {"name": "view.png", "data": base64.b64encode(png(320, 200)).decode()}
+    assert call("/api/attach", shot)[0] == 401 and call("/api/attach", shot, cookie=viewer)[0] == 403
+    assert call("/api/attach", {**shot, "path": "/etc/passwd"}, cookie=watcher)[0] == 400
+    assert call("/api/attach", {"name": "x", "data": "AAAA"}, cookie=watcher)[0] == 409
+    status, answer, _ = call("/api/attach", shot, cookie=watcher)
+    assert status == 200 and answer["files"][0]["width"] == 320, answer
+    browser.js("""(async () => {
+      const c = document.createElement("canvas"); c.width = 2600; c.height = 1300;
+      c.getContext("2d").fillRect(0, 0, 900, 900);
+      const b = await new Promise((d) => c.toBlob(d, "image/png"));
+      const t = new DataTransfer(); t.items.add(new File([b], "screen.png", { type: "image/png" }));
+      const i = document.querySelector("#files"); i.files = t.files; i.dispatchEvent(new Event("change"));
+    })()""")
+    browser.until("These go to every model")
+    assert "screen.png" in browser.js("document.querySelector('main').innerText")
+
     # ---- Start a goal, read what it means first, and watch it work.
     hold.touch()
     browser.fill("#goal", TRAP)
@@ -448,7 +466,7 @@ def test(home):
     browser.js("(a => { a.value = ''; a.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('#at'))")
     browser.picture("new-goal")
     browser.press("Start")
-    browser.confirm("Cancel", "claude-sonnet-5-6", "claude-haiku-5-5 reviews", "up to 12 requests", "project's text")
+    browser.confirm("Cancel", "screen.png", "claude-sonnet-5-6", "claude-haiku-5-5 reviews", "up to 12 requests", "project's text")
     assert sent() == 0 and browser.js("document.querySelector('#goal').value") == TRAP
     browser.press("Start")
     browser.confirm("Start")
@@ -468,6 +486,8 @@ def test(home):
     assert browser.js("document.querySelector('#offline').hidden") and browser.js("document.title") != "broken"
     assert sent() == 4
     [run] = [r for r in call("/api/board", cookie=viewer)[1]["board"]["runs"]]
+    seen = [json.loads(line) for line in (profile / "claude/pictures").read_text().splitlines()]
+    assert len(seen) == 4 and all(len(s) == 1 for s in seen), seen
     assert run["stand"] == "ready", run
     ready = alert(1)
     assert ready["body"] == "1 result is ready." and ready["open"] == f"/#run/{run['id']}" and "triple" not in json.dumps(ready), ready

@@ -130,6 +130,7 @@ pub(super) fn start(
     db: &mut Connection,
     project: i64,
     goal: Goal,
+    attached: Vec<Attached>,
     seen: &str,
     confirmed: bool,
 ) -> Result<()> {
@@ -148,10 +149,13 @@ pub(super) fn start(
             "What sessions may start here changed since it was read. Hear it again.".into(),
         );
     }
-    let policy = match revises {
+    let mut policy = match revises {
         Some(_) => a.policy.single(),
         None => a.policy,
     };
+    if !attached.is_empty() {
+        policy.attached = attached;
+    }
     queue::fit(db, project, goal, &policy, &a.advisor, Some(&a.reviewer))?;
     queue::changes(db, project, revises, &policy)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;

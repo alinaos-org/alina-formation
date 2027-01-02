@@ -151,6 +151,7 @@ fn recognize(text: String) -> Answer<Intent> {
                 return Ok(StartWork {
                     goal: goal.into(),
                     at: Some(clock(time)?),
+                    attached: vec![],
                 });
             }
             for prefix in [
@@ -206,6 +207,7 @@ fn recognize(text: String) -> Answer<Intent> {
                     "start work on " => StartWork {
                         goal: value.into(),
                         at: None,
+                        attached: vec![],
                     },
                     _ => {
                         let mut parts = value
@@ -431,8 +433,10 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
     match &action {
         Create { name } | Open { name } | Rename { name } => safe(name, 80)?,
         StartWork { at: Some(at), .. } if *at >= 24 * 60 => return Err(Reason::Incomplete),
-        GoalNamed { name } | ChooseNamed { name } | StartWork { goal: name, .. } => {
-            safe(name, 420)?
+        GoalNamed { name } | ChooseNamed { name } => safe(name, 420)?,
+        StartWork { goal, attached, .. } => {
+            safe(goal, 420)?;
+            crate::bench::validate_attached(attached).map_err(|_| Reason::Invalid)?;
         }
         Find { text } => safe(text, 200)?,
         AskChanges {
@@ -703,6 +707,7 @@ mod tests {
                 Intent::StartWork {
                     goal: "the CSV export, which drops the last row.".into(),
                     at: None,
+                    attached: vec![],
                 },
             ),
             (
@@ -710,6 +715,7 @@ mod tests {
                 Intent::StartWork {
                     goal: "the log on disk.".into(),
                     at: Some(1350),
+                    attached: vec![],
                 },
             ),
             (
@@ -717,6 +723,7 @@ mod tests {
                 Intent::StartWork {
                     goal: "Tidy up".into(),
                     at: Some(1320),
+                    attached: vec![],
                 },
             ),
             (
@@ -852,6 +859,7 @@ mod tests {
                 Intent::StartWork {
                     goal: "x".into(),
                     at: None,
+                    attached: vec![],
                 },
                 Goals,
                 false,
@@ -860,6 +868,7 @@ mod tests {
                 Intent::StartWork {
                     goal: "x".into(),
                     at: Some(60),
+                    attached: vec![],
                 },
                 Projects,
                 true,

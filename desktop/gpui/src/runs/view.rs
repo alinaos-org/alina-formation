@@ -554,6 +554,9 @@ impl Panel {
                         card()
                             .bg(rgb(Tone::Field))
                             .border_color(rgb(if typing { Tone::Focus } else { Tone::EdgeStrong }))
+                            .on_drop(cx.listener(|this, dropped: &gpui::ExternalPaths, _, cx| {
+                                this.hand_over(dropped.paths(), cx)
+                            }))
                             .on_mouse_down(gpui::MouseButton::Left, move |_, window, cx| {
                                 window.prevent_default();
                                 focus.focus(window, cx)
@@ -561,6 +564,7 @@ impl Panel {
                             .p_3()
                             .gap_3()
                             .child(self.goal.clone())
+                            .child(self.attached_row(&[], cx))
                             .children(self.origin_row(cx))
                             .child(
                                 self.team_row(cx).child(spacer()).child(
@@ -778,6 +782,7 @@ impl Panel {
                     .when(run.simulated, |r| r.child(tag("Simulated replies", MUTED))),
             )
             .child(heading(&run.goal, 20.))
+            .children(attached::line(&run.policy))
             .when_some(run.origin.as_ref(), |b, origin| {
                 let said = format!("From {}.", origin.say());
                 b.child(spoken(
@@ -1015,8 +1020,12 @@ impl Panel {
                     } else {
                         format!("Ask {who}? It answers")
                     };
+                    let files = match policy.files() {
+                        none if none.is_empty() => none,
+                        all => format!(" These files go along each time: {all}."),
+                    };
                     let warning = format!(
-                        "{asks} this request and the ones that follow, up to {left} more model {}. {then}. Each request sends this project's text to your {clients}{counts}.{price} Esc cancels.",
+                        "{asks} this request and the ones that follow, up to {left} more model {}. {then}. Each request sends this project's text to your {clients}{counts}.{files}{price} Esc cancels.",
                         if left == 1 { "request" } else { "requests" }
                     );
                     col()
@@ -1467,6 +1476,10 @@ impl Panel {
                 SAID.into(),
             ))
             .child(views::field(&self.note, window, cx))
+            .child(self.attached_row(
+                self.run.as_ref().map_or(&[], |r| &r.policy.attached[..]),
+                cx,
+            ))
             .when(!self.review.remarks.is_empty(), |c| {
                 c.child(hint(match self.review.remarks.len() {
                     1 => "Your comment on the change below goes along.".into(),
@@ -1658,6 +1671,18 @@ impl Panel {
                     text,
                 ));
             }
+        }
+        let went: std::collections::BTreeSet<String> = (bundle.exchanges.iter())
+            .filter(|e| !e.attached.is_empty())
+            .map(|e| format!("{} was given {}.", e.by, e.attached.join(", ")))
+            .collect();
+        if !went.is_empty() {
+            let text = went.into_iter().collect::<Vec<_>>().join(" ");
+            d = d.child(spoken(
+                div().child(label(&text, 14., INK)),
+                "runs-went-along",
+                text,
+            ));
         }
         if let Some(text) = machines::measured(bundle) {
             d = d.child(spoken(

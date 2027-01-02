@@ -12,7 +12,7 @@ let me = null;
 let board = null;
 let version = 0;
 // What was typed and not sent. Gone when the page closes.
-const draft = { goal: "", at: "", project: 0, notes: {}, parts: {} };
+const draft = { goal: "", at: "", project: 0, notes: {}, parts: {}, files: [] };
 
 // ---- Small helpers.
 
@@ -223,6 +223,74 @@ function home() {
   ];
 }
 
+// ---- Files that go with a goal.
+
+const MOST_FILES = 8;
+
+// A phone's photo is far larger than a model can use. Drawing it again here
+// also leaves its place and camera details on the phone.
+async function smaller(file) {
+  let picture;
+  try {
+    picture = await createImageBitmap(file);
+  } catch {
+    throw new Error(`${clean(file.name)} is not a picture this browser can read.`);
+  }
+  const scale = Math.min(1, 2000 / Math.max(picture.width, picture.height));
+  const canvas = h("canvas", {});
+  canvas.width = Math.max(1, Math.round(picture.width * scale));
+  canvas.height = Math.max(1, Math.round(picture.height * scale));
+  const draw = canvas.getContext("2d");
+  draw.fillStyle = "#fff";
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  const made = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+  if (!made) throw new Error("This picture could not be made smaller.");
+  return made;
+}
+
+async function plainBytes(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(text);
+}
+
+async function addFiles(files) {
+  for (const file of files) {
+    if (draft.files.length >= MOST_FILES) { tell("A goal takes up to 8 files."); break; }
+    try {
+      const picture = file.type.startsWith("image/");
+      if (!picture && file.size > 65536) throw new Error(`${clean(file.name)} holds more than 64 KB of text.`);
+      const data = await plainBytes(picture ? await smaller(file) : file);
+      const ready = await call("/api/attach", { name: file.name || "picture", data });
+      for (const f of ready.files) if (!draft.files.some((x) => x.sha256 === f.sha256)) draft.files.push(f);
+      tell(`${file.name} is ready. Nothing was sent to a model.`);
+    } catch (e) {
+      tell(e instanceof TypeError ? "Your computer did not answer. Try again." : e.message);
+    }
+  }
+  render();
+}
+
+function filesRow() {
+  const pick = h("input", {
+    id: "files", type: "file", multiple: true, accept: "image/*,text/*,.log,.md,.json,.csv",
+    onchange: (e) => addFiles([...e.target.files]),
+  });
+  return [
+    h("label", { for: "files" }, "Pictures and text files"), pick,
+    draft.files.length > 0 && h("ul", { class: "list" }, draft.files.map((f) => h("li", { class: "row" },
+      h("span", {}, clean(f.name)),
+      h("button", {
+        type: "button", "aria-label": `Leave out ${clean(f.name)}`,
+        onclick: () => { draft.files = draft.files.filter((x) => x !== f); render(); },
+      }, "Leave out")))),
+    draft.files.length > 0 && h("p", { class: "quiet small" }, "These go to every model that answers or reviews this goal."),
+  ];
+}
+
 function fresh() {
   const all = board.projects;
   const open = all.filter((p) => p.goals);
@@ -246,17 +314,25 @@ function fresh() {
     p.goals
       ? [
         h("label", { for: "goal" }, "Goal"), goal,
+        filesRow(),
         h("label", { for: "at" }, "Start at, or leave empty for now"), at,
         h("p", { class: "quiet small" }, clean(p.goals.text) + later),
         h("p", { class: "quiet small" }, `${p.goals.left} of ${p.goals.daily} goals are left for today.`),
         h("div", { class: "acts" }, actButton(
-          { do: "start", label: draft.at ? `Start at ${draft.at}` : "Start", text: p.goals.text + later, mark: p.goals.mark },
+          {
+            do: "start", label: draft.at ? `Start at ${draft.at}` : "Start", mark: p.goals.mark,
+            text: p.goals.text + later + (draft.files.length ? ` These files go along: ${draft.files.map((f) => f.name).join(", ")}.` : ""),
+          },
           () => {
             const text = goal.value.trim();
             if (!text) { goal.focus(); tell("Describe the goal first."); return null; }
-            return { project: p.id, goal: text, ...(draft.at && { at: draft.at }) };
+            return {
+              project: p.id, goal: text,
+              ...(draft.at && { at: draft.at }),
+              ...(draft.files.length && { attached: draft.files }),
+            };
           },
-          { main: true, then: () => { draft.goal = ""; draft.at = ""; location.hash = "#"; } })),
+          { main: true, then: () => { draft.goal = ""; draft.at = ""; draft.files = []; location.hash = "#"; } })),
       ]
       : h("div", { class: "note" },
         h("p", {}, p.checks ? "This project does not take goals from a phone yet. You decide on the computer who answers and how much they may use." : "This project allows no checks yet, so nothing could be proved."),

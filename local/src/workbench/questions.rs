@@ -475,6 +475,12 @@ fn put(db: &mut Connection, run: Run, text: &str, terms: &Terms) -> Result<View>
     }
     consult::check(terms.advisor)?;
     let named = agents::full(db, terms.advisor)?;
+    // The records answer a question. The pictures and files of the goal stay
+    // here, because its owner was told only of the records.
+    let words = Policy {
+        attached: vec![],
+        ..terms.policy.clone()
+    };
     let Some(_held) = hold(&run.space)? else {
         return Err(BUSY.into());
     };
@@ -494,7 +500,7 @@ fn put(db: &mut Connection, run: Run, text: &str, terms: &Terms) -> Result<View>
     };
     let pick = |db: &Connection, chooser: &Option<Chooser>| -> Result<(Advisor, String)> {
         match chooser {
-            Some(c) => Ok(c.answerer(db, &run, terms.policy, &request)??),
+            Some(c) => Ok(c.answerer(db, &run, &words, &request)??),
             None => Ok((named.clone(), String::new())),
         }
     };
@@ -528,7 +534,7 @@ fn put(db: &mut Connection, run: Run, text: &str, terms: &Terms) -> Result<View>
                 consult::put(
                     &who,
                     agent.as_ref(),
-                    run.project,
+                    (run.project, &words),
                     &request,
                     &rules,
                     "",

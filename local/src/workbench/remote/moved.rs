@@ -6,7 +6,7 @@
 //! added after it, and the preserved patch is made again from the files.
 use super::{
     super::{
-        MIGRATIONS, cycle, looks, now, parts, repos,
+        MIGRATIONS, attach, cycle, looks, now, parts, repos,
         runner::{self, readable},
         space,
     },
@@ -197,6 +197,7 @@ fn read(db: &Connection, run: &str, trip: &str) -> Result<Parcel> {
             "SELECT * FROM steps WHERE run IN (SELECT id FROM runs WHERE id=?1 OR whole=?1) ORDER BY run,seq",
         )?,
         packs: vec![],
+        attached: vec![],
         pictures: vec![],
     })
 }
@@ -219,6 +220,7 @@ pub(super) fn pack(
     )?;
     if grant {
         parcel.grant = runner::saved(db, project)?.map(|s| s.runner);
+        parcel.attached = attach::pack(&cycle::load(db, run)?.policy)?;
     }
     let mut bytes = vec![];
     let mut packs = vec![];
@@ -323,6 +325,7 @@ pub(super) fn settle_in(db: &mut Connection, mut parcel: Parcel, bytes: &[u8]) -
         return Err(BAD.into());
     }
     let project = number(first, "project")?;
+    attach::unpack(&parcel.attached)?;
     unpack(&parcel, bytes)?;
     let body = serde_json::to_string(&grant)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -406,6 +409,7 @@ pub(super) fn come_home(
             let fits = text(row, "whole")? == whole.id
                 && number(row, "project")? == whole.project
                 && policy.allow == whole.policy.allow
+                && policy.attached == whole.policy.attached
                 && whole.policy.deny.iter().all(|d| policy.deny.contains(d))
                 && valid_goal(text(row, "goal")?)
                 && cycle::load(db, id).is_err()

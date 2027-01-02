@@ -929,7 +929,7 @@ sys.exit(len(pathlib.Path("src/calc.py").read_text().splitlines()) > 8)
     assert len(listed) == 10 and {r["id"] for r in listed} >= {done, live, pinned}, listed
     assert sorted(r["state"] for r in listed) == ["unverified"] * 3 + ["verified"] * 7, listed
     assert sum(r["simulated"] for r in listed) == 9
-    assert rows("PRAGMA user_version") == [(21,)]
+    assert rows("PRAGMA user_version") == [(22,)]
     assert rows("SELECT count(*) FROM checks WHERE settled=0") == [(0,)]
     refuse(env, "private copies", action="unlink", project=project, confirmed=True)
     refuse(env, "Confirm removal", action="discard", run=done, confirmed=False)

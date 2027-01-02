@@ -173,7 +173,9 @@ impl Session {
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
             Intent::RefreshAll => Item::Refresh(vec![]),
-            Intent::StartWork { goal, at } => Item::Work(runs::Work::new(goal, at)),
+            Intent::StartWork { goal, at, attached } => {
+                Item::Work(runs::Work::new(goal, at, attached))
+            }
             Intent::AskChanges { note, result } => Item::Work(runs::Work::changing(note, result)),
             Intent::AskAbout { question, result } => {
                 Item::Ask(asks::Control::new(asks::Kind::Ask {

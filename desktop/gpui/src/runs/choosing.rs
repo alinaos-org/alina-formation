@@ -246,7 +246,10 @@ impl Panel {
 
     /// The policy a new run starts with.
     pub(super) fn policy(&self) -> wb::Policy {
-        self.bounded(self.plan.policy())
+        wb::Policy {
+            attached: self.attached.clone(),
+            ..self.bounded(self.plan.policy())
+        }
     }
 
     /// The limits of one goal from a private session.

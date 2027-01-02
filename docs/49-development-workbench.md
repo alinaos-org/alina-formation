@@ -50,6 +50,31 @@ Checks can pass because the change altered what a test expects. When a kept chan
 
 A test can fail before a change and pass after it without running anything, by opening a source file and looking for words. Formation finds such tests in what a model proposes and asks once for a test that runs the code. If one stays, the result says so, the evidence names the file under `searching`, and the reviewer is told that it shows nothing. Read that part of the patch yourself. [ADR 088](adr/088-tests-that-search-the-code.md) records the rule and what it misses.
 
+## Give a goal pictures and files
+
+Show a wrong screen in place of describing it. In the window press **Ctrl+Shift+A** and choose files, drop them on the page, or copy a picture and paste it with **Ctrl+V**. In a terminal name them:
+
+```bash
+formation improve --attach wrong.png --attach notes.txt "The totals on this page overlap. Make them fit."
+```
+
+![A goal with a copied picture, listed by size before anything is sent](previews/native-runs-attached.png)
+
+On [your phone](52-phone.md), choose **Pictures and text files** below the goal. Up to eight files can go along, four of them pictures.
+
+* **You see what leaves before it does.** Each file is listed by name and size, with the models it goes to. All of them go with every request of the run, the review too. They stay out of your repository and out of the change.
+* **Pictures lose their place.** Formation writes each one anew from its pixels, so the location, time, camera and comments are gone. It also makes a large one smaller. What is visible in the picture stays, so look at it first.
+* **A model that cannot see is refused.** Claude Code, Codex, paid API accounts at Anthropic, OpenAI, xAI and Google, a local Ollama model with vision and an added agent that takes pictures can have them. Otherwise nothing is sent, and the run says why. `auto` chooses only among those that can. Text files go to every model.
+* **PNG, JPEG, WebP and plain text.** A text may have 64 KB. PDF and HEIC are refused, with what to do instead. So are files that look like a key or private settings.
+* **Changes to the result keep them.** Add more with `formation revise --attach`, or leave them all out with `--no-files`.
+* **They are deleted** with the last run or queue entry that names them.
+
+Other programs hand over a file with `attach`, by its path or its content, and put the records it returns in the goal's policy. A [host for glasses](48-project-controls.md#attach-a-picture) does the same. [ADR 121](adr/121-pictures-and-files-with-a-goal.md) has the reasons.
+
+```json
+{"v": 1, "action": {"action": "attach", "files": [{"path": "/home/me/wrong.png"}]}}
+```
+
 ## Split a larger goal
 
 A goal that needs several steps can be done as several runs, each on top of the last. [ADR 081](adr/081-split-goals.md) records the rules.
@@ -214,7 +239,7 @@ Ask why something changed or what was not tested. A model answers from what Form
 | "The run has changed since" | The answer is about an earlier state |
 | Stopped or lost | Formation does not know if the request was used. It never asks again by itself |
 
-A question counts as a request with your subscription, API account or agent, and not toward the run's own limit. A run that is working, or is on another computer, takes no questions. The 40 newest are kept, and they go with the run. [ADR 114](adr/114-questions-about-a-result.md) has the reasons.
+A question counts as a request with your subscription, API account or agent, and not toward the run's own limit. [Pictures and files](#give-a-goal-pictures-and-files) of the goal do not go along with it. A run that is working, or is on another computer, takes no questions. The 40 newest are kept, and they go with the run. [ADR 114](adr/114-questions-about-a-result.md) has the reasons.
 
 ```json
 {"v": 1, "action": {"action": "question", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "question": "What was not tested?", "advisor": {"client": "codex"}}}
@@ -365,6 +390,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 |---|---|
 | Ctrl K | Go to the improvement field. On a verified run, ask for changes to it |
 | Ctrl Enter | Start a run, or the changes you described |
+| Ctrl Shift A, Ctrl V | Choose [files to go with the goal](#give-a-goal-pictures-and-files), or add the copied picture |
 | Ctrl J, then Ctrl Enter | Ask a question about the open run. Ctrl Shift J reads the newest answer aloud, in the voice package |
 | Ctrl S | Split the next goal into parts, or change the parts of a stopped run |
 | Ctrl Shift S | Start the parts shown |
@@ -431,6 +457,7 @@ Every request is one JSON line to `formation-local --workbench` and every answer
 | `open`, `space`, `files`, `read`, `patch`, `apply`, `rollback`, `close` | Work in a private copy by hand |
 | `runner`, `save_runner`, `toolchain` | Read or grant the owner's checks |
 | `check`, `results`, `stop` | Run one granted check, read results, ask a check to end |
+| `attach` | Clean and keep [pictures and text files](#give-a-goal-pictures-and-files) for a goal, by `path` or by `name` and `data`. Returns records for `policy.attached` |
 | `rules`, `save_rules` | Read a project's rules files, closed folders and required checks, or settle them. Each file is approved by the `sha256` you read |
 | `begin`, `run`, `runs` | Start a run, read one, list a project's runs |
 | `revise` | Ask for changes to a verified run with a `note`. Makes a new run that starts from its files. Takes a `policy` like `begin` |
@@ -1234,6 +1261,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Another computer | Linux with Nix and the same version of Formation, over SSH. Up to 16. Checked against a separate Linux VM, not a second physical computer |
 | Integration | One new local branch after confirmation, with one commit, or one for each part. Formation never merges. It pushes only a [pull request](#open-a-pull-request) that the owner read and confirmed |
 | Models | [More than twenty-five live runs](#live-trials) and two small API calls so far, mostly small tasks. Formation chooses a model only where you give `auto`, and its first ranking of models is an assumption, not a measurement. It knows the prices of seven models and refuses others |
+| Pictures and files | Eight for one goal, four of them pictures. Pictures do not go to Gemini, Grok Build or router accounts. A live conversation takes no files. No real client has been given one yet |
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Weeks alone | Simulated only |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
@@ -1253,6 +1281,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_choose.py`](../scripts/check_choose.py) | An automatic choice with synthetic clients and a synthetic provider: lists of models, one choice and reason for each request, fixed models, a refusing client, no bill unless a paid route is named, a poor reply, a lost worker, a shift and the queue |
 | [`check_api.py`](../scripts/check_api.py) | Both API adapters against a synthetic provider on this computer: success, refusal, a reached ceiling, a timeout, a stop, a restart and key files that are not private |
 | [`check_tidy.py`](../scripts/check_tidy.py) | A real Rust library and recorded replies: tests and a change that only their formatting would have failed, code that does not parse, and tests in the file that has to change |
+| [`check_attach.py`](../scripts/check_attach.py) | Pictures and text files with a goal: what is refused, a place removed from a picture, the same bytes in every request and the review, a model that cannot see, a changed file, changes to a result, the queue and deletion |
 | [`check_resume.py`](../scripts/check_resume.py) | Going on after a usage limit: known and unknown resets, signs of paid use, a lost worker, a stop, and a full Codex plan |
 | [`check_queue.py`](../scripts/check_queue.py) | A queue across two projects: turns, two at once, pause, waiting for power, memory and processor, stop, and a lost worker with and without a request in flight |
 | [`check_everyday.py`](../scripts/check_everyday.py) | Staying awake on mains power only, a set time that is met, missed, changed, taken back or stopped, a search, a clean-up that keeps every change on no branch, use that outlives its run, and the newest version with useless answers |

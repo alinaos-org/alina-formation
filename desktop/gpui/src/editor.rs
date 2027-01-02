@@ -225,7 +225,7 @@ impl Editor {
         let b = &self.buffer;
         let range = b.selection();
         match (ctrl, k.key.as_str()) {
-            (true, "a") => {
+            (true, "a") if !shift => {
                 self.buffer.anchor = 0;
                 self.select(self.buffer.text.len(), true, window, cx);
             }
@@ -238,8 +238,16 @@ impl Editor {
                 }
             }
             (true, "v") => {
-                if let Some(s) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                    self.edit(None, &s, window, cx);
+                let item = cx.read_from_clipboard();
+                let words = |e: &gpui::ClipboardEntry| matches!(e, gpui::ClipboardEntry::String(_));
+                // A page may take a copied picture or file. It gets the key
+                // when there are no words, or when Shift asks for the rest.
+                let only = (item.as_ref()).is_some_and(|i| i.entries().iter().all(words));
+                match item.and_then(|i| i.text()).filter(|_| only || !shift) {
+                    Some(s) => {
+                        self.edit(None, &s, window, cx);
+                    }
+                    None => return,
                 }
             }
             (true, "z" | "y") => {

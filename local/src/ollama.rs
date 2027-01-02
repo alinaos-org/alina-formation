@@ -162,6 +162,12 @@ impl Ollama {
         self.disabled()?;
         Ok(holds)
     }
+    /// Whether the model says that it can read pictures.
+    pub fn sees(&self, model: &Model) -> Result<bool> {
+        let metadata = self.metadata("show", Some(json!({"model":model.name})))?;
+        let able = metadata["capabilities"].as_array();
+        Ok(able.is_some_and(|c| c.iter().any(|v| v == "vision")))
+    }
     pub fn chat(
         &self,
         model: &Model,

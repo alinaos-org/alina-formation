@@ -19,6 +19,9 @@ pub enum Act {
         project: i64,
         goal: String,
         mark: String,
+        /// What `/api/attach` gave back.
+        #[serde(default)]
+        attached: Vec<wb::Attached>,
         /// Such as 22:30, on the computer's clock. Without it, now.
         #[serde(default)]
         at: Option<String>,
@@ -114,9 +117,11 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
             project,
             goal: text,
             mark,
+            attached,
             at,
         } => {
             let goal = goal(&text)?;
+            wb::validate_attached(&attached)?;
             let start = (at.as_deref())
                 .map(|at| {
                     wb::Start::parse(at)
@@ -137,6 +142,7 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
                 seen: a.seen.clone(),
                 confirmed: true,
                 revises: None,
+                attached,
                 start,
             })?;
             match start {
@@ -164,6 +170,7 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
                 seen: a.seen.clone(),
                 confirmed: true,
                 revises: Some(run.id),
+                attached: vec![],
                 start: None,
             })?;
             say(begun, WORKS, "It is in the queue.")
@@ -282,6 +289,33 @@ pub fn act(act: Act, watch: &Watch) -> Res<String> {
     })
 }
 
+/// One file as the phone sends it. It has a name and never a path, so a phone
+/// cannot have a file of this computer read.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Given {
+    name: String,
+    data: String,
+}
+
+/// Clean it and keep it until a goal takes it. Nothing is sent to a model.
+pub fn attach(given: Given) -> Res<Vec<wb::Attached>> {
+    if given.data.is_empty() {
+        return Err("The file is empty.".into());
+    }
+    let (_, view) = worker::ask(Action::Attach {
+        files: vec![wb::Handed {
+            name: given.name,
+            data: given.data,
+            ..wb::Handed::default()
+        }],
+    })?;
+    match view {
+        wb::View::Attached { files } => Ok(files),
+        _ => Err("The file could not be prepared.".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,6 +334,10 @@ mod tests {
         ] {
             assert!(!read(bad), "{bad}");
         }
+        // A file comes as its content and never as a path on this computer.
+        assert!(serde_json::from_str::<Given>(r#"{"name":"a","data":"eA=="}"#).is_ok());
+        let path = r#"{"name":"a","data":"","path":"/etc/passwd"}"#;
+        assert!(serde_json::from_str::<Given>(path).is_err());
         assert!(goal(" \n").is_err() && goal("a\u{202e}b").is_err());
         assert_eq!(goal(" Add triple. ").unwrap(), "Add triple.");
     }

@@ -119,6 +119,8 @@ dialog h2 { font-size: 1.1rem; color: var(--ink); margin: 0 0 .5rem; }
 #told {
   position: fixed; left: 1rem; right: 1rem; bottom: calc(6rem + env(safe-area-inset-bottom)); margin: auto; max-width: 32rem;
   background: var(--ink); color: var(--bg); border-radius: .8rem; padding: .8rem 1rem;
+  /* It may lie over a button, and must not take the tap. */
+  pointer-events: none;
 }
 #told:empty { display: none; }
 

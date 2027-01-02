@@ -14,7 +14,7 @@
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
 use super::{
-    agents, beside, looks, now, parts, questions, race, remote, repos,
+    agents, attach, beside, looks, now, parts, questions, race, remote, repos,
     rules::{self, Rule},
     runner, searching, space, steady, tidy, used,
 };
@@ -901,6 +901,8 @@ fn startable(
     validate_policy(policy)?;
     let policy = &rules::bounded(db, project, policy)?;
     validate_policy(policy)?;
+    policy.seen_by([])?;
+    attach::check(policy)?;
     if script.is_some() && !policy.race.is_empty() {
         return Err("A race asks models, so it cannot take recorded replies.".into());
     }
@@ -3225,6 +3227,7 @@ pub(super) fn consult(
         if !chosen.is_empty() {
             note.push_str(&format!(" {chosen}"));
         }
+        note.push_str(&attach::counted(&run.policy));
         save(db, &mut run, Some((did, &note)), emit)?;
 
         let (stop, done) = (AtomicBool::new(false), AtomicBool::new(false));
@@ -3935,7 +3938,7 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
     for space in spaces {
         space::close(db, &space, true)?;
     }
-    Ok(())
+    attach::sweep(db, &run.policy.attached)
 }
 
 #[cfg(test)]

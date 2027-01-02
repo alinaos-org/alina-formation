@@ -304,6 +304,15 @@ impl Api {
                     Err(why) => refusal(409, &why),
                 }
             }
+            "/api/attach" => {
+                if device.read_only {
+                    return Err(refusal(403, "This device was paired only to look."));
+                }
+                match acts::attach(body(request)?) {
+                    Ok(files) => good(&json!({"files": files})),
+                    Err(why) => refusal(409, &why),
+                }
+            }
             "/api/alerts" => {
                 let wanted: Option<Push> = body(request)?;
                 if wanted.as_ref().is_some_and(|p| !push::valid(p)) {

@@ -613,6 +613,7 @@ pub(super) fn one(action: bench::Action) -> Answer<Vec<u8>> {
 /// A new goal, or changes to a finished result, as its owner said it.
 pub(super) struct Work {
     goal: String,
+    attached: Vec<bench::Attached>,
     changes: Option<Changes>,
     /// Minutes after midnight, when it does not start now.
     at: Option<u16>,
@@ -636,9 +637,10 @@ fn arranged(name: &str, paused: bool, run: Option<&str>) -> String {
 }
 
 impl Work {
-    pub fn new(goal: String, at: Option<u16>) -> Self {
+    pub fn new(goal: String, at: Option<u16>, attached: Vec<bench::Attached>) -> Self {
         Self {
             goal,
+            attached,
             changes: None,
             at,
         }
@@ -647,6 +649,7 @@ impl Work {
     pub fn changing(note: String, number: Option<u8>) -> Self {
         Self {
             goal: note,
+            attached: vec![],
             changes: Some(Changes { number, run: None }),
             at: None,
         }
@@ -686,7 +689,13 @@ impl Work {
         let binding = ready.map(|(_, name, paused)| arranged(name, *paused, run));
         let known = found.as_ref().map(|(a, _, paused)| (a, *paused));
         let begins = self.at.map(|at| workbench::begins(at.into()));
-        let card = prepare::work(&self.goal, earlier.as_ref(), known, begins.as_deref());
+        let card = prepare::work(
+            &self.goal,
+            &self.attached,
+            earlier.as_ref(),
+            known,
+            begins.as_deref(),
+        );
         for part in &card.fields {
             plain(&part.text, 420, false)?;
         }
@@ -716,6 +725,7 @@ impl Work {
             seen: name,
             confirmed: true,
             revises,
+            attached: self.attached,
             start: self.at.map(|at| bench::Start {
                 days: 0,
                 at: at.into(),

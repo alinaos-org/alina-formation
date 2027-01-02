@@ -128,6 +128,9 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
         }) + &match &i.origin {
             Some(o) => format!("\nFrom {}.", o.say()),
             None => String::new(),
+        } + &match i.policy.files() {
+            none if none.is_empty() => none,
+            all => format!("\nWith {all}"),
         },
     )
 }

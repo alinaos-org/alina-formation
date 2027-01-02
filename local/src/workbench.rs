@@ -10,6 +10,7 @@ mod aside_list_tests;
 mod aside_mode_tests;
 #[cfg(test)]
 mod aside_pytest_tests;
+mod attach;
 mod awake;
 mod background;
 #[cfg(test)]
@@ -372,6 +373,9 @@ const MIGRATIONS: &[&str] = &[
         revision INTEGER NOT NULL CHECK(revision>0),
         body TEXT NOT NULL, saved INTEGER NOT NULL) STRICT;
     PRAGMA user_version=21;",
+    // A policy may now name attached files, which an older Formation would
+    // refuse to read.
+    "PRAGMA user_version=22;",
 ];
 
 /// The ledger version this Formation writes.
@@ -1038,6 +1042,7 @@ fn searches(run: &RunView) -> String {
 /// One sentence for speech or a compact card. No source text or paths.
 fn say(view: &View) -> String {
     match view {
+        View::Attached { files } => attach::say(files),
         View::Desk {
             name,
             repository: None,
@@ -1829,6 +1834,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             origin,
         } => {
             project_name(project)?;
+            attach::check(&policy)?;
             let script = script.map(|s| *s);
             let run = cycle::begin(&mut db, project, &goal, policy, script, origin, emit)?;
             Ok(View::Run { run: Box::new(run) })
@@ -2014,6 +2020,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             seen,
             confirmed,
             revises,
+            attached,
             start,
         } => {
             let goal = spoken::Goal {
@@ -2021,14 +2028,19 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 revises: revises.as_deref(),
                 start,
             };
-            spoken::start(&mut db, project, goal, &seen, confirmed)?;
+            spoken::start(&mut db, project, goal, attached, &seen, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
         Action::RepeatNow { repeat, confirmed } => {
             repeat::once(&mut db, repeat, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
-        Action::EndRepeat { repeat } => repeat::end(&db, repeat),
+        Action::EndRepeat { repeat } => {
+            let view = repeat::end(&db, repeat);
+            let _ = attach::sweep(&db, &[]);
+            view
+        }
+        Action::Attach { files } => attach::take(&db, &files),
         Action::Issues {
             project,
             label,
@@ -2054,7 +2066,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             watch::once(&mut db, watch, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
-        Action::EndWatch { watch } => watch::end(&db, watch),
+        Action::EndWatch { watch } => {
+            let view = watch::end(&db, watch);
+            let _ = attach::sweep(&db, &[]);
+            view
+        }
         Action::SetBackground { on } => {
             background::set(on)?;
             if on {

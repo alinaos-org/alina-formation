@@ -5,6 +5,7 @@
 use crate::{
     Result,
     bench::{Provider, View, plain_model},
+    live::Picture,
     meter::{self, End, Listed, Tokens},
 };
 use serde_json::{Value, json};
@@ -56,12 +57,49 @@ impl Failure {
     }
 }
 
-fn body(provider: Provider, model: &str, prompt: &str) -> Value {
+/// The most tokens one attached picture can come to. Its size is bounded
+/// where it is kept, and every provider that says how it counts stays well
+/// below this at that size.
+pub(crate) const PICTURE_TOKENS: usize = 10_000;
+
+/// What the user says: words alone, or the pictures first and then the words.
+fn content(provider: Provider, prompt: &str, pictures: &[Picture]) -> Value {
+    if pictures.is_empty() {
+        return json!(prompt);
+    }
+    let url = |p: &Picture| format!("data:{};base64,{}", p.media, p.data);
+    let form = form(provider);
+    let mut all: Vec<Value> = pictures
+        .iter()
+        .map(|p| match form {
+            Form::Messages => json!({"type": "image",
+                "source": {"type": "base64", "media_type": p.media, "data": p.data}}),
+            Form::Responses => {
+                json!({"type": "input_image", "image_url": url(p), "detail": "high"})
+            }
+            Form::Chat => json!({"type": "image_url", "image_url": {"url": url(p)}}),
+        })
+        .collect();
+    let kind = match form {
+        Form::Responses => "input_text",
+        _ => "text",
+    };
+    all.push(json!({"type": kind, "text": prompt}));
+    json!(all)
+}
+
+fn body(provider: Provider, model: &str, prompt: &str, pictures: &[Picture]) -> Value {
+    let content = content(provider, prompt, pictures);
+    // The responses form takes words alone, or a list of messages.
+    let input = match content.is_string() {
+        true => content.clone(),
+        false => json!([{"role": "user", "content": content}]),
+    };
     match provider {
         Provider::Anthropic => json!({
             "model": model,
             "max_tokens": meter::MAX_OUTPUT,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": [{"role": "user", "content": content}],
             // Standard price only, whatever the account's default is.
             "service_tier": "standard_only",
             "stream": true,
@@ -69,7 +107,7 @@ fn body(provider: Provider, model: &str, prompt: &str) -> Value {
         Provider::Openai => json!({
             "model": model,
             "max_output_tokens": meter::MAX_OUTPUT,
-            "input": prompt,
+            "input": input,
             "service_tier": "default",
             "store": false,
             "stream": true,
@@ -77,7 +115,7 @@ fn body(provider: Provider, model: &str, prompt: &str) -> Value {
         Provider::Xai => json!({
             "model": model,
             "max_output_tokens": meter::MAX_OUTPUT,
-            "input": prompt,
+            "input": input,
             "store": false,
             "stream": true,
         }),
@@ -86,7 +124,7 @@ fn body(provider: Provider, model: &str, prompt: &str) -> Value {
             json!({
                 "model": model,
                 "max_tokens": meter::MAX_OUTPUT,
-                "messages": [{"role": "user", "content": prompt}],
+                "messages": [{"role": "user", "content": content}],
                 "stream": true,
                 "stream_options": {"include_usage": true},
             })
@@ -590,10 +628,18 @@ pub fn ask(
     model: &str,
     project: i64,
     prompt: &str,
+    pictures: &[Picture],
     stop: &AtomicBool,
 ) -> (Result<String>, Bill) {
     let mut bill = Bill::default();
-    let text = attempt(provider, model, project, prompt, stop, &mut bill);
+    let text = attempt(
+        provider,
+        model,
+        project,
+        (prompt, pictures),
+        stop,
+        &mut bill,
+    );
     (text, bill)
 }
 
@@ -621,16 +667,20 @@ fn attempt(
     provider: Provider,
     model: &str,
     project: i64,
-    prompt: &str,
+    (prompt, pictures): (&str, &[Picture]),
     stop: &AtomicBool,
     bill: &mut Bill,
 ) -> Result<String> {
     let price = priced(provider, model)?;
-    let body = serde_json::to_vec(&body(provider, model, prompt))?;
+    let body = serde_json::to_vec(&body(provider, model, prompt, pictures))?;
+    // A token is at least a byte of text. A picture's own bytes say nothing
+    // about its tokens, so it counts as the most it can come to.
+    let data: usize = pictures.iter().map(|p| p.data.len()).sum();
+    let counted = body.len() - data + pictures.len() * PICTURE_TOKENS;
     if stop.load(Ordering::Acquire) {
         return Err(STOPPED.into());
     }
-    let hold = meter::hold(project, &price, body.len())?;
+    let hold = meter::hold(project, &price, counted)?;
     // Everything from here on closes the hold.
     let ready = meter::key(&hold.key_file).and_then(|key| Ok((origin(provider, &key)?, key)));
     let ((origin, limit), key) = match ready {
