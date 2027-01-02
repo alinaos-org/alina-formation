@@ -98,20 +98,27 @@ def role_windows():
         sha256(historical).hexdigest()
         == "80fb20dde88d6e9ae10e72256cce80e99eb087b7b2c5cef632c6a860c497d52d"
     )
-    current = (PACKAGE / "history-windows-develop.json").read_bytes()
+    develop = (PACKAGE / "history-windows-develop.json").read_bytes()
+    assert (
+        sha256(develop).hexdigest()
+        == "cc401ef069a1a6e2e9eb8c3c5c8c23dc3e7eec5868bb04946d318d3b602a32eb"
+    )
+    benchmark_windows.check_sources()
     actual = benchmark_windows.run()
-    assert (json.dumps(actual, indent=2, sort_keys=True) + "\n").encode() == current
-    earlier = json.loads(historical)
-    before = earlier.pop("sources")
+    assert (
+        json.dumps(actual, indent=2, sort_keys=True) + "\n"
+    ).encode() == benchmark_windows.LATEST.read_bytes()
     after = actual.pop("sources")
-    assert before.keys() == after.keys()
-    assert {name for name in before if before[name] != after[name]} == {
-        "learning.rs",
-        "routing.rs",
-    }
-    assert earlier == actual
+    for earlier, changed in (
+        (json.loads(historical), {"learning.rs", "routing.rs"}),
+        (json.loads(develop), {"routing.rs"}),
+    ):
+        before = earlier.pop("sources")
+        assert before.keys() == after.keys()
+        assert {name for name in before if before[name] != after[name]} == changed
+        assert earlier == actual
     print(
-        "Current history trial reproduced byte for byte. All nine results and simulated path hash match the original."
+        "Current history trial reproduced byte for byte. All nine results and simulated path hash match both earlier records."
     )
 
 

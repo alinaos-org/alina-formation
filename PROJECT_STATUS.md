@@ -6,6 +6,22 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## The replay evaluation passes again · 2027-01-02
+
+Branch `claude/project-thread-nfcelc`. ALINA did this work through Claude Code on the owner's Claude subscription.
+
+The `evaluation` check had failed on main since `dae4556`. That commit added one line to a test helper in `local/src/routing.rs`, and the history-window record holds the hash of that file. The experiment ran again. Every result is the same as in both earlier records, which are unchanged. GitHub now compares those hashes on every pull request, so this is noticed before a merge.
+
+| Check | Result |
+|---|---|
+| `replay` group on main `67cc8bd`, before | Failed at the history-window record |
+| `replay` group with the [new record](docs/benchmarks/2027-01-02/history-windows.json) | Passed |
+| `benchmark_windows.py --check-sources`, with the recorded sources and with one changed | Passed, and refused |
+| Other groups of `verify_phase_two.py` | Not run. No program code changed |
+| Model requests and API spending | None |
+
+An older `result-tools` link fails earlier, with a package that Cargo cannot find. [Build the tools again](docs/reference.md#verify-the-preview) after the worker's dependencies change.
+
 ## A project's own rules · 2027-01-01
 
 Branch `claude/project-thread-64owo6`. ALINA did this work through Claude Code on the owner's Claude subscription.
@@ -424,6 +440,7 @@ An earlier start of the first queue also finished. Its results and token counts 
 | Unit tests: worker, command, desktop | All passed |
 | Clippy with warnings denied on all three | Clean |
 | Every check group but the replay evaluation, on the package that main `b7a221b` holds, with [local models for runs](#a-model-on-your-own-computer-answers-runs--2026-12-29) included | All 130 passed. The 38 window groups first failed, because the shell they ran from offered an older graphics driver, and passed with the system's own |
+| The same groups again with the faults of night 5 fixed, on the package that main `fea05c6` holds | All 130 passed, with the system's own graphics driver |
 | Owner's installed version | Updated to that package |
 
 **Not done.** Two shifts that choose at the same moment can still choose the same fault. The formatting step does not run on another computer.
