@@ -58,6 +58,8 @@ Show a wrong screen in place of describing it. In the window press **Ctrl+Shift+
 formation improve --attach wrong.png --attach notes.txt "The totals on this page overlap. Make them fit."
 ```
 
+![A goal with a copied picture, listed by size before anything is sent](previews/native-runs-attached.png)
+
 On [your phone](52-phone.md), choose **Pictures and text files** below the goal. Up to eight files can go along, four of them pictures.
 
 * **You see what leaves before it does.** Each file is listed by name and size, with the models it goes to. All of them go with every request of the run, the review too. They stay out of your repository and out of the change.
