@@ -241,9 +241,29 @@ fn a_goal_takes_the_files_the_worker_prepared_and_no_others(cx: &mut TestAppCont
     assert_eq!(policy.attached, [file("wrong.png", "a")]);
 }
 
+fn linked(project: i64, checks: usize) -> wb::Linked {
+    wb::Linked {
+        project,
+        name: format!("Project {project}"),
+        runs: 0,
+        open: 0,
+        checks,
+    }
+}
+
 #[gpui::test]
 fn a_copied_picture_is_attached_while_the_goal_is_typed(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
+    // The field is on the page once a project is linked.
+    desk.with(|panel, _, cx| {
+        let view = wb::View::Projects {
+            projects: vec![linked(1, 2)],
+            unlinked: vec![],
+        };
+        panel.shown("Read.".into(), view, Then::Hush, cx);
+        cx.notify();
+    });
+    desk.quiet();
     desk.describe("Make the totals fit.");
     for keys in ["ctrl-v", "ctrl-shift-v"] {
         let picture = gpui::Image::from_bytes(gpui::ImageFormat::Png, vec![1, 2, 3]);
@@ -821,13 +841,6 @@ fn a_run_that_is_away_can_only_be_followed_stopped_or_taken_back(cx: &mut TestAp
 #[gpui::test]
 fn the_first_page_leads_to_the_project_with_nothing_allowed(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
-    let linked = |project, checks| wb::Linked {
-        project,
-        name: format!("Project {project}"),
-        runs: 0,
-        open: 0,
-        checks,
-    };
     let suggests = |a: &wb::Action| {
         matches!(
             a,
