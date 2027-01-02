@@ -314,7 +314,7 @@ def run():
             assert not listed()["policy"]["paused"]
             # Questions by voice are a permission of their own.
             said("Questions about results: off")
-            p.tap("Questions about results: off")
+            choose("Questions about results: off")
             said("Questions about results: up to 8 a day")
             assert listed()["allowed"][0]["questions"] == 8
             shifted("n")
