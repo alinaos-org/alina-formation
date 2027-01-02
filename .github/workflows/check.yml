@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: python3 scripts/release.py version && python3 scripts/release.py notes > /dev/null
+      - run: python3 scripts/benchmark_windows.py --check-sources
       - run: rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
