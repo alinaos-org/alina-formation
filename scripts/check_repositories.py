@@ -229,6 +229,7 @@ def test(home):
     told = {"answer": "told", "short": "Both gained triple.", "more": [], "known": True}
     client = data / "formation/claude"
     (client / "config").mkdir(parents=True, mode=0o700)
+    client.chmod(0o700)
     (client / "config/.credentials.json").write_text("{}")
     (home / "claude").write_text(LIVE.replace("#!/usr/bin/env python3", f"#!{sys.executable}"))
     (home / "claude").chmod(0o700)
