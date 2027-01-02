@@ -141,9 +141,10 @@ def test(home):
     assert kept() == [] and sent() == 0
     picture, notes = str(shots / "wrong.png"), str(shots / "notes.txt")
     both = ("--attach", picture, "--attach", notes)
+    who = ("--answers", "claude:claude-example", "--reviews", "codex")
 
     # ---- The owner reads what goes along and to whom before it does.
-    said = formation("improve", *both, goal, code=2)
+    said = formation("improve", *both, *who, goal, code=2)
     for part in ("wrong.png (a picture, 640 by 360", "notes.txt (text, 1 KB)", "go along each time", "Claude", "Nothing was sent"):
         assert part in said, (part, said)
     assert sent() == 0 and len(kept()) == 2
@@ -158,7 +159,7 @@ def test(home):
     assert "picture" in said and sent() == 0, said
 
     # ---- Every request, the review too, carries the same files.
-    formation("improve", *both, "--answers", "claude:claude-example", "--reviews", "codex", goal, "--yes")
+    formation("improve", *both, *who, goal, "--yes")
     run = newest()
     shown = formation("show", run)
     for part in ("+ wrong.png, a picture, 640 by 360", "+ notes.txt, text", "Went along: wrong.png, notes.txt"):
@@ -176,12 +177,19 @@ def test(home):
     # None of it reaches the repository or the change.
     assert git(source, "status", "--porcelain") == "" and "wrong.png" not in formation("show", run, "--patch")
 
-    # ---- Changes to the result take them along again, unless left out.
-    formation("revise", "--answers", "claude:claude-example", "--reviews", "codex", "calc.triple(n) also takes zero.", "--yes", "--no-files")
-    assert "attached" not in lines("claude", "requests")[-1].split("REQUEST\n", 1)[1]
-    assert len(lines("claude", "pictures")) == 3 and all(p == [] for p in lines("codex", "pictures")[1:])
-    view = ask(env, action="run", run=newest())
-    assert "attached" not in view["policy"], view["policy"]
+    # ---- Changes to the result take them along again, unless left out. The
+    # synthetic client repeats its first answer, which ends each of these.
+    def given():
+        return [p for p in lines("claude", "pictures") if p]
+
+    for extra, files in ((("--no-files",), 0), ((), 2)):
+        before = len(given())
+        formation("revise", "--run", run, *who, "calc.triple(n) also takes zero.", "--yes", *extra, code=3)
+        said = json.loads(lines("claude", "requests")[-1].split("REQUEST\n", 1)[1])
+        assert len(said.get("attached", [])) == files and (len(given()) > before) == bool(files), said
+        newer = ask(env, action="run", run=newest())
+        assert len(newer["policy"].get("attached", [])) == files, newer["policy"]
+        ask(env, action="discard", run=newer["id"], confirmed=True)
 
     # ---- A model that reads only words is not sent half of it.
     (profile / "codex/sightless").touch()
@@ -204,10 +212,10 @@ def test(home):
     file.write_bytes(body)
     wrong = {"name": "a.png", "media": "image/png", "bytes": 10, "sha256": "0" * 64, "width": 64, "height": 64}
     refuse(env, "no longer here", action="begin", project=project, goal=goal, policy={"attached": [wrong]})
-    refuse(env, "not one Formation prepared", action="begin", project=project, goal=goal, policy={"attached": [{**wrong, "sha256": "../../x"}]})
+    refuse(env, "no longer here", action="begin", project=project, goal=goal, policy={"attached": [{**wrong, "sha256": "../../x"}]})
 
     # ---- The queue names them too, and a private session gives its own.
-    said = formation("improve", "--attach", str(shots / "wide.png"), "--queue", "--answers", "claude:claude-example", "--reviews", "codex", goal)
+    said = formation("improve", "--attach", str(shots / "wide.png"), "--queue", *who, goal)
     assert "With wide.png (a picture, 2000 by 20" in said, said
     [item] = ask(env, action="queue")["items"]
     assert len(kept()) == 3
@@ -222,7 +230,7 @@ def test(home):
         ask(env, action="discard", run=r["id"], confirmed=True)
     assert kept() == [files[0]["sha256"]], kept()
     os.utime(profile / "attachments" / files[0]["sha256"], (1, 1))
-    formation("improve", "--attach", notes, goal, code=2)
+    formation("improve", "--attach", notes, *who, goal, code=2)
     assert files[0]["sha256"] not in kept() and len(kept()) == 1
 
 

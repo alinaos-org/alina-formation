@@ -6,6 +6,22 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Pictures and files with a goal · 2027-01-01
+
+Branch `claude/project-thread-qjt9mx`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A goal takes up to eight pictures and text files,** from the window, `formation improve --attach`, the phone's page, JSON and a glasses host. [How to use it](docs/49-development-workbench.md#give-a-goal-pictures-and-files), [ADR 113](docs/adr/113-pictures-and-files-with-a-goal.md)
+* **The owner sees each file and where it goes first.** Every request of the run carries the same bytes, the review too, and the journal names them.
+* **A picture is written anew from its pixels,** so its place, time and camera are gone. Files stay outside the repository and are deleted with the last work that names them.
+* **A model that cannot see is refused,** and nothing is sent. An automatic choice passes over it.
+* **The run ledger is now version 16,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients and made-up pictures.
+
+@@RESULTS@@
+
+**Not done.** No real Claude Code, Codex, API account or local model has been given a picture through Formation. No physical camera or phone was used. Gemini, Grok Build and router accounts get no pictures. A live conversation takes no files, and Formation does not capture a window or read PDF. Next: one real run with a picture on each subscription, once the owner allows its sign-in to be used.
+
 ## Going on after a usage limit · 2026-12-31
 
 Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code on the owner's Claude subscription.
