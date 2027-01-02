@@ -16,7 +16,7 @@
 use super::{
     consult,
     cycle::{self, BUSY, Emit, Kept, Memo, Run, Spent},
-    parts, space,
+    looks, parts, space,
 };
 use crate::{Result, bench::*, protocol::nonce};
 use rusqlite::Connection;
@@ -432,6 +432,8 @@ fn adopt(db: &mut Connection, run: &mut Run, at: usize, why: &str) -> Result<()>
     memo.summary = child.memo.summary;
     memo.table = child.memo.table;
     memo.beside = child.memo.beside;
+    looks::bring(&child.space, &run.space, &child.memo.sights)?;
+    memo.sights = child.memo.sights;
     memo.opinions = child.memo.opinions;
     memo.attempts = child.memo.attempts;
     // The run adds that one itself when it preserves the patch.

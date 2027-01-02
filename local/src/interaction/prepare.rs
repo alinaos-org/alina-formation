@@ -1098,6 +1098,7 @@ mod tests {
     fn a_run_card_never_carries_source_paths_patches_or_output() {
         let mut stopped = runs::fixture(RunState::Stopped, Stage::Test);
         let criteria = Criteria {
+            looks: vec![],
             schema: CRITERIA_SCHEMA.into(),
             statement: "SECRET statement".into(),
             expect: vec![],
@@ -1110,6 +1111,7 @@ mod tests {
         };
         stopped.criteria = Some(Box::new(criteria.clone()));
         stopped.ask = Some(Box::new(Ask::Review {
+            sights: vec![],
             goal: stopped.goal.clone(),
             criteria: Box::new(criteria),
             patch: "diff --git a/src/secret.rs b/src/secret.rs\n+SECRET line\n".into(),
@@ -1199,8 +1201,10 @@ mod tests {
     fn a_finished_change_is_told_without_its_source() {
         let mut done = runs::fixture(RunState::Verified, Stage::Prepare);
         done.ask = Some(Box::new(Ask::Review {
+            sights: vec![],
             goal: done.goal.clone(),
             criteria: Box::new(Criteria {
+                looks: vec![],
                 schema: CRITERIA_SCHEMA.into(),
                 statement: "SECRET".into(),
                 expect: vec![],

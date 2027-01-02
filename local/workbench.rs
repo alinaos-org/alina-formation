@@ -264,6 +264,26 @@ pub enum Action {
         #[serde(default)]
         extra: Vec<String>,
     },
+    /// Propose a check that opens the project's pages in a browser and takes
+    /// pictures, beside the checks already granted. An empty field is worked
+    /// out from the build files. Nothing is saved or run.
+    SuggestLook {
+        project: i64,
+        /// Starts the project's own server.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        command: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        port: Option<u16>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pages: Vec<Page>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sizes: Vec<Size>,
+    },
+    /// One picture that a check of this copy took, by its digest.
+    Picture {
+        space: String,
+        sha256: String,
+    },
     Check {
         space: String,
         name: String,
@@ -2399,6 +2419,25 @@ pub struct Criteria {
     pub tests: Vec<Edit>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub protect: Vec<String>,
+    /// What a check that takes pictures must also show.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub looks: Vec<Views>,
+}
+
+/// Pages a check opens beside its own, and what their pictures must do.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Views {
+    /// A granted check that takes pictures.
+    pub check: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<Page>,
+    /// Pages that must look the same after the change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub still: Vec<String>,
+    /// Pages that must look different after it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub differ: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -2431,6 +2470,9 @@ pub struct Granted {
     /// The owner requires it to pass after every change.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub must: bool,
+    /// The pages it opens, when it takes pictures.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Box<Look>>,
 }
 
 /// Why the last attempt did not stand. Output is untrusted text.
@@ -2536,6 +2578,9 @@ pub enum Ask {
         /// Checks outside the criteria that the change may have made worse.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         beside: Vec<Aside>,
+        /// How each page looked before and after the change.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        sights: Vec<Sight>,
         /// Test files that search the project's code instead of running it.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         searching: Vec<String>,
@@ -2743,6 +2788,9 @@ pub struct RunView {
     /// Granted checks outside the criteria, once the others pass.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beside: Vec<Aside>,
+    /// How each page looked before and after the change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sights: Vec<Sight>,
     /// Test files from before this run in which the kept change removes or
     /// rewrites lines. Passing checks say nothing about what those tests
     /// expected before.
@@ -3092,6 +3140,10 @@ pub struct Bundle {
     /// Granted checks outside the criteria. They decide nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub beside: Vec<Aside>,
+    /// How each page looked before and after the change. The pictures are in
+    /// the results by digest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sights: Vec<Sight>,
     /// Earlier test files in which the change removes or rewrites lines.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub altered: Vec<String>,
@@ -3286,6 +3338,182 @@ pub struct Check {
     #[serde(default)]
     pub cache: Cache,
     pub limits: Limits,
+    /// Set when the command starts a server whose pages are looked at. The
+    /// check then ends with the last picture, not with the command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Box<Look>>,
+}
+
+/// Pages of the project's own server, opened in a browser inside the sandbox.
+/// The server and the browser share a loopback address that nothing else can
+/// reach, and the browser starts with an empty profile.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Look {
+    /// A browser of the Chromium family on the runner's path.
+    pub browser: String,
+    /// Where the server listens. It also finds this number in `PORT`.
+    pub port: u16,
+    pub pages: Vec<Page>,
+    pub sizes: Vec<Size>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Page {
+    pub name: String,
+    /// The address after the host, from its first slash.
+    pub path: String,
+    /// What to do there before the picture, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<Do>,
+    /// It must look the same after any change.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub still: bool,
+}
+
+/// One step on a page. `on` is the name a person would use for the control,
+/// such as the words on a button or the label of a field. One that starts
+/// with `#`, `.` or `[` is a CSS selector.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Do {
+    Click {
+        on: String,
+    },
+    Fill {
+        on: String,
+        text: String,
+    },
+    /// Enter, Tab, Escape, Space, Backspace or an arrow key.
+    Press {
+        key: String,
+    },
+    /// These words must be visible. Waits a moment for them.
+    See {
+        text: String,
+    },
+    /// These words must not be visible. Waits a moment for them to go.
+    Gone {
+        text: String,
+    },
+}
+
+impl Do {
+    /// The step in words.
+    pub fn said(&self) -> String {
+        match self {
+            Self::Click { on } => format!("click {on}"),
+            Self::Fill { on, text } => format!("fill {on} with {text}"),
+            Self::Press { key } => format!("press {key}"),
+            Self::See { text } => format!("see {text}"),
+            Self::Gone { text } => format!("no longer see {text}"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The most pictures one check takes.
+pub const MAX_SHOTS: usize = 24;
+pub const KEYS: [&str; 10] = [
+    "Enter",
+    "Tab",
+    "Escape",
+    "Space",
+    "Backspace",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Delete",
+];
+
+/// One picture a check took, with what a person would find on the page.
+/// Everything here came from the project's own page. Treat it as untrusted.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Shot {
+    pub page: String,
+    pub width: u32,
+    pub height: u32,
+    /// SHA-256 of the PNG. Empty when no picture could be taken or kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sha256: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<Seen>,
+    /// Errors the page reported.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub errors: Vec<String>,
+    /// The page is wider than the screen.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wide: bool,
+    /// It never stood still, so its picture proves little.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub moving: bool,
+    /// Why the page did not do what was asked. Empty when it did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fault: String,
+}
+
+/// One visible thing on a page.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Seen {
+    /// `button`, `link`, `heading`, `field`, `picture` or `text`, mostly.
+    pub role: String,
+    pub text: String,
+    /// Left, top, width and height in the picture.
+    pub at: [i32; 4],
+    /// The colour of its words and of what lies behind them, as `rrggbb`.
+    pub ink: String,
+    pub fill: String,
+    /// The height of its letters.
+    pub size: u32,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Seeing {
+    Same,
+    Changed,
+    /// Only one of the two pictures exists.
+    Alone,
+    /// The page never stood still, so nothing is judged.
+    Unsteady,
+}
+
+/// One page at one size, before and after a change.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Sight {
+    pub check: String,
+    pub page: String,
+    pub width: u32,
+    pub height: u32,
+    pub state: Seeing,
+    /// How much of the picture changed, in hundredths of a percent.
+    #[serde(default)]
+    pub part: u32,
+    /// Left, top, width and height of the smallest box around the changes.
+    #[serde(default)]
+    pub area: [u32; 4],
+    /// The digests of the two pictures. Empty where there is none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub before: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub after: String,
+    /// What changed, for a person who cannot see the pictures. It repeats
+    /// words from the page, so treat it as untrusted text.
+    pub say: String,
+    /// Why this counts against the change. Empty when it does not.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fault: String,
 }
 
 /// Everything a check may see besides the copy: read-only roots, a
@@ -3396,6 +3624,9 @@ pub struct Record {
     pub detail: Detail,
     /// The last bytes of combined output. Treat as untrusted text.
     pub output: String,
+    /// The pictures it took.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub looks: Vec<Shot>,
     pub started: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished: Option<i64>,
@@ -3489,6 +3720,12 @@ pub enum View {
     Applied {
         space: Space,
         mark: Mark,
+    },
+    /// A picture a check took, as base64.
+    Picture {
+        space: String,
+        sha256: String,
+        png: String,
     },
     Patch {
         space: String,
@@ -4106,8 +4343,91 @@ pub fn validate_runner(runner: &Runner) -> Result<(), &'static str> {
         {
             return Err("Check limits are outside the supported range.");
         }
+        if let Some(look) = &check.look {
+            validate_look(look)?;
+        }
     }
     Ok(())
+}
+
+fn line(text: &str, most: usize) -> bool {
+    !text.trim().is_empty() && plain(text, most)
+}
+
+fn valid_pages(pages: &[Page]) -> Result<(), &'static str> {
+    for (i, page) in pages.iter().enumerate() {
+        if !valid_check_name(&page.name) || pages[..i].iter().any(|p| p.name == page.name) {
+            return Err("Name each page once with lowercase letters, digits and hyphens.");
+        }
+        // Two slashes would name another host.
+        if !page.path.starts_with('/')
+            || page.path.starts_with("//")
+            || page.path.contains('\\')
+            || page.path.contains(char::is_whitespace)
+            || !plain(&page.path, 1024)
+        {
+            return Err("A page's path starts with one slash and has no spaces.");
+        }
+        let fits = |step: &Do| match step {
+            Do::Click { on } => line(on, 200),
+            Do::Fill { on, text } => line(on, 200) && plain(text, 1000),
+            Do::Press { key } => KEYS.contains(&key.as_str()),
+            Do::See { text } | Do::Gone { text } => line(text, 200),
+        };
+        if page.steps.len() > 20 || !page.steps.iter().all(fits) {
+            return Err(
+                "A page takes up to 20 steps: click, fill, press, see or gone, each on one plain line.",
+            );
+        }
+    }
+    Ok(())
+}
+
+pub fn validate_look(look: &Look) -> Result<(), &'static str> {
+    if look.browser.is_empty()
+        || look.browser.contains('/')
+        || look.browser.starts_with('-')
+        || !plain(&look.browser, 255)
+    {
+        return Err("Name the browser as a program from the runner's path.");
+    }
+    if look.port < 1024 {
+        return Err("The project's server listens on a port from 1024 to 65535.");
+    }
+    valid_pages(&look.pages)?;
+    let mut sizes = look.sizes.iter().enumerate();
+    if !(1..=4).contains(&look.sizes.len())
+        || !sizes.all(|(i, s)| {
+            (240..=3840).contains(&s.width)
+                && (240..=2160).contains(&s.height)
+                && !look.sizes[..i].contains(s)
+        })
+    {
+        return Err("Look at 1 to 4 different sizes, from 240 by 240 to 3840 by 2160.");
+    }
+    if look.pages.is_empty() || look.pages.len() * look.sizes.len() > MAX_SHOTS {
+        return Err("A check takes between 1 and 24 pictures, one for each page at each size.");
+    }
+    Ok(())
+}
+
+/// The pages a check opens under these criteria.
+pub fn looking(look: &Look, views: &Views) -> Result<Look, &'static str> {
+    let mut look = look.clone();
+    look.pages.extend(views.pages.iter().cloned());
+    for name in views.still.iter().chain(&views.differ) {
+        let page = look.pages.iter_mut().find(|p| p.name == *name);
+        let page = page.ok_or("The criteria name a page that the check does not open.")?;
+        if views.differ.contains(name) {
+            if page.still {
+                return Err("A page cannot have to stay the same and to change.");
+            }
+        } else {
+            page.still = true;
+        }
+    }
+    validate_look(&look)?;
+    Ok(look)
 }
 
 /// True when `path` is `rule` itself or lies beneath the folder `rule`.
@@ -4246,6 +4566,15 @@ pub fn validate_criteria(criteria: &Criteria) -> Result<(), &'static str> {
     if !rules(&criteria.protect) {
         return Err("Protected paths must be plain relative paths.");
     }
+    for (i, views) in criteria.looks.iter().enumerate() {
+        if !valid_check_name(&views.check)
+            || criteria.looks[..i].iter().any(|v| v.check == views.check)
+            || views.still.iter().any(|p| views.differ.contains(p))
+        {
+            return Err("Criteria name the pages of each check once.");
+        }
+        valid_pages(&views.pages)?;
+    }
     if !criteria.tests.is_empty() {
         // The same limits as any change. The parent is filled in later.
         validate_change(&Change {
@@ -4383,6 +4712,7 @@ mod tests {
     #[test]
     fn criteria_and_policy_are_bounded() {
         let good = Criteria {
+            looks: vec![],
             schema: CRITERIA_SCHEMA.into(),
             statement: "Doubling saturates at the largest value.".into(),
             expect: vec![Expect {
@@ -4446,6 +4776,7 @@ mod tests {
             files: BTreeMap::from([(".cargo/config.toml".into(), "[net]\n".into())]),
             modules: String::new(),
             checks: vec![Check {
+                look: None,
                 name: "unit-tests".into(),
                 argv: vec!["cargo".into(), "test".into(), "--offline".into()],
                 folder: String::new(),

@@ -684,7 +684,7 @@ fn named(folder: &str, check: &str) -> String {
 }
 
 /// Fixed ceilings. The owner can change them in a runner file.
-fn limits(seconds: u32) -> Limits {
+pub(super) fn limits(seconds: u32) -> Limits {
     Limits {
         seconds,
         memory_mib: 4096,
@@ -748,13 +748,14 @@ impl Draft {
                 folder: site.folder.clone(),
                 cache: *cache,
                 limits: limits(*seconds),
+                look: None,
             });
         }
     }
 }
 
 /// The linked folder and the names of the files in its current commit.
-fn linked(db: &Connection, project: i64) -> Result<(PathBuf, String)> {
+pub(super) fn linked(db: &Connection, project: i64) -> Result<(PathBuf, String)> {
     let root: Option<String> = db
         .query_row("SELECT root FROM links WHERE project=?", [project], |r| {
             r.get(0)
@@ -772,7 +773,7 @@ fn linked(db: &Connection, project: i64) -> Result<(PathBuf, String)> {
 }
 
 /// One small file of that commit.
-fn blob(root: &Path, files: &[&str], path: &str) -> Option<String> {
+pub(super) fn blob(root: &Path, files: &[&str], path: &str) -> Option<String> {
     files.contains(&path).then_some(())?;
     let object = format!("HEAD:{path}");
     Call::new(&["cat-file", "blob", &object])
@@ -1171,17 +1172,10 @@ fn offered(plan: &Fetch) -> String {
     )
 }
 
-/// The owner's command in place of the checks that were found. The packages
-/// and settings those would have used stay.
-fn own_command(
-    draft: &mut Draft,
-    search: &[PathBuf],
-    extra: &[String],
-    command: &str,
-    notes: &mut Vec<String>,
-) -> Result<()> {
-    draft.checks.clear();
-    let mut programs: Vec<String> = ["sh", "env"].map(String::from).to_vec();
+/// The programs a command of its owner may need: the first word, and each
+/// usual tool or other word that names a program on this computer.
+pub(super) fn words(search: &[PathBuf], command: &str) -> Vec<String> {
+    let mut programs: Vec<String> = vec![];
     let plain = |w: &str| {
         w.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"_-.+".contains(&b))
@@ -1197,13 +1191,30 @@ fn own_command(
         .copied()
         .chain(command.split_whitespace().filter(|w| plain(w)))
     {
-        if programs.len() < 60
+        if programs.len() < 58
+            && !matches!(name, "sh" | "env")
             && !programs.iter().any(|p| p == name)
             && runner::locate(search, name).is_some()
         {
             programs.push(name.into());
         }
     }
+    programs
+}
+
+/// The owner's command in place of the checks that were found. The packages
+/// and settings those would have used stay.
+fn own_command(
+    draft: &mut Draft,
+    search: &[PathBuf],
+    extra: &[String],
+    command: &str,
+    notes: &mut Vec<String>,
+) -> Result<()> {
+    draft.checks.clear();
+    let mut programs: Vec<String> = ["sh", "env"].map(String::from).to_vec();
+    programs.extend(words(search, command));
+    programs.dedup();
     let View::Toolchain {
         roots,
         path,
@@ -1227,6 +1238,7 @@ fn own_command(
         folder: String::new(),
         cache: Cache::Kept,
         limits: limits(1800),
+        look: None,
     });
     Ok(())
 }
@@ -1457,6 +1469,7 @@ mod tests {
                     .checks
                     .iter()
                     .map(|(name, argv, cache, seconds)| Check {
+                        look: None,
                         name: (*name).into(),
                         argv: argv.iter().map(|a| (*a).into()).collect(),
                         folder: String::new(),

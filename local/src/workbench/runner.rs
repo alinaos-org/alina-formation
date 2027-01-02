@@ -12,18 +12,19 @@
 //! the programs, the settings or the ceilings. Those belong to the owner.
 use super::{
     gitbox::{self, COPY, Call},
-    now, remote, space, system,
+    looks, now, remote, space, system,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot, tools::tools};
+use base64::Engine;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     ffi::{CString, OsStr},
     fs::{self, File},
     io::{self, BufRead, BufReader, Read, Write},
     os::{
-        fd::AsRawFd,
+        fd::{AsRawFd, FromRawFd, OwnedFd},
         unix::{
             ffi::OsStrExt,
             fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, symlink},
@@ -34,7 +35,7 @@ use std::{
     process::{Command, Stdio},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc,
     },
     thread,
@@ -102,6 +103,29 @@ impl Saved {
             runner,
         }
     }
+
+    /// The pages this check opens, when it opens any.
+    pub(super) fn look(&self, name: &str) -> Option<&Look> {
+        let check = self.runner.checks.iter().find(|c| c.name == name)?;
+        check.look.as_deref()
+    }
+
+    /// The grant with the pages the criteria add to one of its checks.
+    pub(super) fn looking(&self, views: &[Views]) -> Result<Self> {
+        let mut runner = self.runner.clone();
+        for views in views {
+            let check = runner.checks.iter_mut().find(|c| c.name == views.check);
+            let look = check
+                .and_then(|c| c.look.as_mut())
+                .ok_or_else(|| format!("The check {} does not look at any pages.", views.check))?;
+            **look = looking(look, views)?;
+        }
+        Ok(Self {
+            revision: self.revision,
+            digest: self.digest.clone(),
+            runner,
+        })
+    }
 }
 
 pub(super) fn saved(db: &Connection, project: i64) -> Result<Option<Saved>> {
@@ -149,6 +173,7 @@ pub(super) fn grant(db: &Connection, project: i64) -> Result<Option<(String, Vec
                     now: None,
                     output: String::new(),
                     must: false,
+                    look: c.look,
                 })
                 .collect(),
         )
@@ -193,11 +218,12 @@ pub(super) fn save(
             "A folder this runner lists is not on this computer, or a check cannot use it.".into(),
         );
     }
-    if let Some(check) = runner
-        .checks
-        .iter()
-        .find(|c| resolve(runner, &c.argv[0]).is_none())
-    {
+    if let Some(check) = runner.checks.iter().find(|c| {
+        resolve(runner, &c.argv[0]).is_none()
+            || (c.look.as_ref()).is_some_and(|l| {
+                resolve(runner, "sh").is_none() || resolve(runner, &l.browser).is_none()
+            })
+    }) {
         return Err(format!(
             "The runner's search path has no program for the check named {}.",
             check.name
@@ -377,6 +403,9 @@ struct Spec {
     cpus: u64,
     file_bytes: u64,
     argv: Vec<String>,
+    /// A browser in the sandbox is driven over two pipes.
+    #[serde(default)]
+    driven: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -474,6 +503,25 @@ pub fn guard(dir: &Path) -> Result<()> {
     }
     tell(&Report::Ready { cgroup })?;
 
+    // The sandbox's shell knows the two pipes by these numbers.
+    let mut pipes = vec![];
+    if spec.driven {
+        for (name, write, want) in [("ask", false, looks::ASK), ("say", true, looks::SAY)] {
+            let file = File::options()
+                .read(!write)
+                .write(write)
+                .custom_flags(libc::O_NOFOLLOW)
+                .open(run.join(name))?;
+            // SAFETY: duplicates an owned descriptor to a number that is free.
+            let at = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_DUPFD_CLOEXEC, want) };
+            if at != want {
+                refuse(&mut tell, SETUP);
+            }
+            // SAFETY: the new descriptor has no other owner.
+            pipes.push(unsafe { OwnedFd::from_raw_fd(at) });
+        }
+    }
+    let driven = spec.driven;
     let (seen, started) = io::pipe()?;
     let fd = started.as_raw_fd();
     let file_bytes = spec.file_bytes;
@@ -488,6 +536,11 @@ pub fn guard(dir: &Path) -> Result<()> {
         cmd.pre_exec(move || {
             if libc::fcntl(fd, libc::F_SETFD, 0) < 0 {
                 return Err(io::Error::last_os_error());
+            }
+            for pipe in [looks::ASK, looks::SAY] {
+                if driven && libc::fcntl(pipe, libc::F_SETFD, 0) < 0 {
+                    return Err(io::Error::last_os_error());
+                }
             }
             for (resource, cap) in [(libc::RLIMIT_CORE, 0), (libc::RLIMIT_FSIZE, file_bytes)] {
                 let limit = libc::rlimit {
@@ -516,6 +569,7 @@ pub fn guard(dir: &Path) -> Result<()> {
     };
     drop(cmd);
     drop(started);
+    drop(pipes);
     let exit = child.wait()?;
     // The sandbox reports its first process on this pipe once every namespace
     // is in place. Silence means the command never started.
@@ -672,6 +726,16 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
     }
     let program = resolve(runner, &check.argv[0])
         .ok_or("The runner's search path no longer has this check's program, so nothing ran.")?;
+    let shown = match &check.look {
+        None => None,
+        Some(look) => Some((
+            resolve(runner, "sh")
+                .ok_or("The runner's search path has no shell for a check of pages, so nothing ran.")?,
+            resolve(runner, &look.browser).ok_or(
+                "The runner's search path no longer has the browser this check uses, so nothing ran.",
+            )?,
+        )),
+    };
     let tree = dir.join("tree");
     let mut at = tree.clone();
     for part in check.folder.split('/').filter(|p| !p.is_empty()) {
@@ -736,11 +800,20 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
             }
             put(&to, text, 0o444)?;
         }
-        let fifo = CString::new(run.join("status").as_os_str().as_bytes())
-            .map_err(|_| io::ErrorKind::InvalidInput)?;
-        // SAFETY: a valid NUL-terminated path.
-        if unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) } != 0 {
-            return Err(io::Error::last_os_error());
+        if shown.is_some() && !system::whole(&runner.roots) {
+            put(&etc.join("fonts.conf"), &looks::fonts(&runner.roots), 0o444)?;
+        }
+        let pipes: &[&str] = match shown {
+            Some(_) => &["status", "ask", "say"],
+            None => &["status"],
+        };
+        for name in pipes {
+            let fifo = CString::new(run.join(name).as_os_str().as_bytes())
+                .map_err(|_| io::ErrorKind::InvalidInput)?;
+            // SAFETY: a valid NUL-terminated path.
+            if unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) } != 0 {
+                return Err(io::Error::last_os_error());
+            }
         }
         Ok(())
     })()
@@ -814,13 +887,24 @@ fn stage(dir: &Path, runner: &Runner, check: &Check) -> std::result::Result<Stag
     for (key, value) in &runner.env {
         add(&["--setenv", key, value]);
     }
+    if let Some(look) = &check.look {
+        add(&["--setenv", "PORT", &look.port.to_string()]);
+        if !whole {
+            add(&["--setenv", "FONTCONFIG_FILE", "/etc/fonts.conf"]);
+        }
+    }
     let start = if check.folder.is_empty() {
         "/work".to_owned()
     } else {
         format!("/work/{}", check.folder)
     };
-    add(&["--chdir", &start, "--", &program]);
-    argv.extend(check.argv[1..].iter().cloned());
+    add(&["--chdir", &start, "--"]);
+    let mut server = vec![program];
+    server.extend(check.argv[1..].iter().cloned());
+    argv.extend(match &shown {
+        Some((shell, browser)) => looks::command(shell, browser, server),
+        None => server,
+    });
     Ok(Stage {
         scope,
         run,
@@ -843,6 +927,8 @@ enum Cause {
     Disk,
     Hidden,
     Setup,
+    /// Every page was looked at, so the browser and the server may go.
+    Shown,
 }
 
 /// The supervisor's last report.
@@ -861,6 +947,11 @@ pub(super) struct Finish {
     pub outcome: Outcome,
     pub detail: Detail,
     pub output: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub looks: Vec<Shot>,
+    /// The pictures by digest, in base64, until they are kept.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pictures: BTreeMap<String, String>,
     #[serde(skip)]
     pub cgroup: Option<String>,
     /// The service manager gave no scope, so nothing of the check started.
@@ -878,6 +969,8 @@ pub(super) fn refused(reason: &str) -> Finish {
             ..Default::default()
         },
         output: String::new(),
+        looks: vec![],
+        pictures: BTreeMap::new(),
         cgroup: None,
         unplaced: false,
     }
@@ -973,6 +1066,7 @@ fn run(
         cpus: limits.cpus as u64,
         file_bytes: limits.disk_mib as u64 * 1024 * 1024,
         argv: stage.argv,
+        driven: check.look.is_some(),
     };
     // Everything that can fail before a process exists.
     let prepared = (|| -> io::Result<_> {
@@ -995,6 +1089,19 @@ fn run(
         if unsafe { libc::fcntl(reports.as_raw_fd(), libc::F_SETFL, 0) } < 0 {
             return Err(io::Error::last_os_error());
         }
+        // Opened here first, so the supervisor never waits for this side.
+        let driver = if spec.driven {
+            let open = |name: &str, write: bool| {
+                File::options()
+                    .read(true)
+                    .write(write)
+                    .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
+                    .open(stage.run.join(name))
+            };
+            Some((open("ask", true)?, open("say", false)?))
+        } else {
+            None
+        };
         let (output, sink) = io::pipe()?;
         // SAFETY: getuid cannot fail.
         let uid = unsafe { libc::getuid() };
@@ -1022,9 +1129,9 @@ fn run(
             .stdout(sink.try_clone()?)
             .stderr(sink);
         let child = cmd.spawn()?;
-        Ok((child, reports, keep, output))
+        Ok((child, reports, keep, output, driver))
     })();
-    let Ok((mut child, reports, keep, mut output)) = prepared else {
+    let Ok((mut child, reports, keep, mut output, driver)) = prepared else {
         let _ = wipe(&stage.run);
         return refused(SETUP);
     };
@@ -1063,6 +1170,13 @@ fn run(
                 break;
             }
         }
+    });
+
+    let quit = Arc::new(AtomicBool::new(false));
+    let mut driver = check.look.as_ref().zip(driver).map(|(look, (ask, say))| {
+        let (look, quit) = (look.clone(), quit.clone());
+        let ended = stage.run.join("tmp").join(looks::ENDED);
+        thread::spawn(move || looks::drive(&look, ask, say, &quit, ended))
     });
 
     let begun = Instant::now();
@@ -1146,6 +1260,8 @@ fn run(
             cause = Some(Cause::Time);
         } else if fs::symlink_metadata(dir.join("stop")).is_ok() {
             cause = Some(Cause::Stop);
+        } else if driver.as_ref().is_some_and(|d| d.is_finished()) {
+            cause = Some(Cause::Shown);
         } else if written > limits.output_kib as u64 * 1024 {
             cause = Some(Cause::Output);
         } else if measured.elapsed() >= every {
@@ -1194,6 +1310,12 @@ fn run(
         let _ = child.wait();
     }
     drop(keep);
+    quit.store(true, Ordering::Relaxed);
+    let looked = driver
+        .take()
+        .map(|d| d.join().unwrap_or_default())
+        .unwrap_or_default();
+    let (told, fault) = looks::told(&looked.shots);
     if ended {
         // Every writer is gone, so both threads reach the end of their pipe.
         let _ = reader.join();
@@ -1245,10 +1367,27 @@ fn run(
             "Made a folder that cannot be measured and was ended.".into(),
         ),
         (Some(Cause::Setup), ..) => (Outcome::Refused, NO_LIMITS.into()),
+        (Some(Cause::Shown), ..) if oom > 0 => (Outcome::Limit, memory),
+        (Some(Cause::Shown), ..) => match (&looked.lost, fault) {
+            (Some(why), _) => (Outcome::Interrupted, why.clone()),
+            (None, Some(fault)) => (Outcome::Failed, fault),
+            (None, None) => (
+                Outcome::Passed,
+                format!(
+                    "Took {} in {took}.",
+                    super::cycle::count(looked.shots.len(), "picture", "pictures")
+                ),
+            ),
+        },
         (None, Some(reason), _) => (Outcome::Refused, reason),
         (None, None, Some(Ended { started: false, .. })) => (Outcome::Refused, NO_SANDBOX.into()),
         (None, None, _) if name.is_none() => (Outcome::Refused, NO_LIMITS.into()),
         (None, None, _) if oom > 0 => (Outcome::Limit, memory),
+        // The browser itself ended. What the server did says nothing.
+        (None, None, _) if check.look.is_some() => (
+            Outcome::Interrupted,
+            "The browser ended before it showed every page, so there is no result.".into(),
+        ),
         (None, None, Some(Ended { exit: Some(0), .. })) => {
             exit = Some(0);
             (Outcome::Passed, format!("Passed in {took}."))
@@ -1288,8 +1427,27 @@ fn run(
         .iter()
         .copied()
         .collect();
+    let mut output = readable(&bytes);
+    if check.look.is_some() {
+        if !output.is_empty() && !output.ends_with('\n') {
+            output.push('\n');
+        }
+        if outcome == Outcome::Interrupted {
+            output.push_str(&looks::log(&stage.run));
+        }
+        output.push_str(&told);
+    }
     Finish {
         outcome,
+        looks: looked.shots,
+        pictures: looked
+            .pictures
+            .iter()
+            .map(|(sha, png)| {
+                let text = base64::engine::general_purpose::STANDARD.encode(png);
+                (sha.clone(), text)
+            })
+            .collect(),
         detail: Detail {
             reason,
             exit,
@@ -1299,7 +1457,7 @@ fn run(
             left_behind: None,
             ended,
         },
-        output: readable(&bytes),
+        output,
         cgroup: name,
         unplaced,
     }
@@ -1330,9 +1488,20 @@ fn leftovers(dir: &Path) -> Option<usize> {
 /// interrupted or refused check measured nothing and is never reused.
 pub(super) fn known(db: &Connection, id: &str, name: &str) -> Result<Option<Record>> {
     let space = space::load(db, id)?;
-    let Some(saved) = saved(db, space.project)? else {
-        return Ok(None);
-    };
+    match saved(db, space.project)? {
+        Some(saved) => known_with(db, id, &saved, name),
+        None => Ok(None),
+    }
+}
+
+/// The same under this grant, or under the variation on it that is used.
+pub(super) fn known_with(
+    db: &Connection,
+    id: &str,
+    saved: &Saved,
+    name: &str,
+) -> Result<Option<Record>> {
+    let space = space::load(db, id)?;
     let Some(check) = saved.runner.checks.iter().find(|c| c.name == name) else {
         return Ok(None);
     };
@@ -1359,7 +1528,7 @@ pub(super) fn record(db: &Connection, row: i64) -> Result<Record> {
 
 fn records(db: &Connection, filter: &str, value: String) -> Result<Vec<Record>> {
     let mut q = db.prepare(&format!(
-        "SELECT id,space,checkpoint,name,command,outcome,detail,output,started,finished,placed
+        "SELECT id,space,checkpoint,name,command,outcome,detail,output,started,finished,placed,looks
          FROM checks WHERE {filter} ORDER BY id DESC LIMIT 50"
     ))?;
     let rows = q
@@ -1377,16 +1546,19 @@ fn records(db: &Connection, filter: &str, value: String) -> Result<Vec<Record>> 
                     started: r.get(8)?,
                     finished: r.get(9)?,
                     place: r.get(10)?,
+                    looks: vec![],
                 },
                 r.get::<_, String>(5)?,
                 r.get::<_, String>(6)?,
+                r.get::<_, String>(11)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     rows.into_iter()
-        .map(|(mut record, outcome, detail)| {
+        .map(|(mut record, outcome, detail, looks)| {
             record.outcome = Outcome::parse(&outcome).ok_or("Unknown check outcome.")?;
             record.detail = serde_json::from_str(&detail)?;
+            record.looks = serde_json::from_str(&looks)?;
             Ok(record)
         })
         .collect()
@@ -1395,7 +1567,12 @@ fn records(db: &Connection, filter: &str, value: String) -> Result<Vec<Record>> 
 /// Newest first, at most fifty.
 pub(super) fn results(db: &Connection, id: &str) -> Result<Vec<Record>> {
     space::load(db, id)?;
-    records(db, "space=?", id.to_owned())
+    let mut found = records(db, "space=?", id.to_owned())?;
+    // A list says which pictures there are. One result says what is on them.
+    for shot in found.iter_mut().flat_map(|r| &mut r.looks) {
+        shot.seen.clear();
+    }
+    Ok(found)
 }
 
 /// Run one granted check at the copy's current checkpoint. The copy stays
@@ -1501,8 +1678,29 @@ pub(super) fn check_then(
 
 /// Write down how a check ended.
 pub(super) fn conclude(db: &Connection, row: i64, unit: &str, finish: Finish) -> Result<()> {
+    let mut shots = looks::safe(finish.looks);
+    if !shots.is_empty() {
+        let space: String =
+            db.query_row("SELECT space FROM checks WHERE id=?", [row], |r| r.get(0))?;
+        let pictures = finish
+            .pictures
+            .iter()
+            .filter_map(|(sha, text)| {
+                let png = base64::engine::general_purpose::STANDARD
+                    .decode(text)
+                    .ok()?;
+                Some((sha.clone(), png))
+            })
+            .collect();
+        let kept = looks::keep(&space::dir(&space)?, &pictures);
+        for shot in &mut shots {
+            if !kept.contains(&shot.sha256) {
+                shot.sha256.clear();
+            }
+        }
+    }
     db.execute(
-        "UPDATE checks SET outcome=?,detail=?,output=?,finished=?,unit=?,settled=? WHERE id=?",
+        "UPDATE checks SET outcome=?,detail=?,output=?,finished=?,unit=?,settled=?,looks=? WHERE id=?",
         params![
             finish.outcome.code(),
             serde_json::to_string(&finish.detail)?,
@@ -1510,6 +1708,7 @@ pub(super) fn conclude(db: &Connection, row: i64, unit: &str, finish: Finish) ->
             now(),
             finish.cgroup.as_deref().unwrap_or(unit),
             finish.detail.ended as i64,
+            serde_json::to_string(&shots)?,
             row
         ],
     )?;
@@ -1689,6 +1888,7 @@ mod tests {
 
     fn spec() -> Spec {
         Spec {
+            driven: false,
             parent: 1,
             unit: "formation-check-abc".into(),
             memory: 268_435_456,

@@ -581,6 +581,7 @@ mod tests {
                 sha256: String::new(),
             }],
             criteria: Box::new(Criteria {
+                looks: vec![],
                 schema: CRITERIA_SCHEMA.into(),
                 statement: "Triple is tested.".into(),
                 expect: vec![],

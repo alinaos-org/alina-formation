@@ -59,6 +59,9 @@ pub(super) struct Parcel {
     pub steps: Vec<Row>,
     /// How many of the bytes that follow belong to each copy, in order.
     pub packs: Vec<(String, usize)>,
+    /// The pictures after those: the copy, the digest and how many bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<(String, String, usize)>,
 }
 
 #[derive(Serialize, Deserialize)]
