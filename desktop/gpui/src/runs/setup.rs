@@ -1108,6 +1108,7 @@ mod tests {
     #[test]
     fn a_check_is_spelled_out_before_it_is_granted() {
         let check = wb::Check {
+            look: None,
             name: "unit".into(),
             argv: vec!["sh".into(), "-c".into(), "a b".into()],
             folder: "local".into(),

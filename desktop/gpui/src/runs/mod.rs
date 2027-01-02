@@ -2279,6 +2279,7 @@ mod tests {
                 sha256: String::new(),
             }],
             criteria: Box::new(wb::Criteria {
+                looks: vec![],
                 schema: wb::CRITERIA_SCHEMA.into(),
                 statement: "It triples.".into(),
                 expect: Vec::new(),

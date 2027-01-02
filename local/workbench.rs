@@ -2182,7 +2182,7 @@ impl Policy {
 
     /// Enough for every racer to use all its attempts, within the most a run
     /// may have. What a window or a command proposes, so a worker never asks.
-    #[allow(dead_code)]
+    #[allow(dead_code)] // The worker does not need it.
     pub fn race_wants(&self, racers: usize) -> u32 {
         (2 + racers as u32 * self.round() * self.attempts).min(MAX_CONSULTS)
     }
@@ -3284,7 +3284,7 @@ pub struct Exchange {
 
 /// How long until a time in seconds since 1970, in words. For the hosts: the
 /// worker itself writes the time of day.
-#[allow(dead_code)]
+#[allow(dead_code)] // The worker does not need it.
 pub fn wait(at: i64) -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -3491,6 +3491,7 @@ pub enum Seeing {
 
 impl Look {
     /// The sizes in words.
+    #[allow(dead_code)] // The worker does not need it.
     pub fn measured(&self) -> String {
         let all: Vec<String> = self
             .sizes
@@ -3503,6 +3504,7 @@ impl Look {
 
 impl Page {
     /// What opening this page does, in words an owner can approve.
+    #[allow(dead_code)] // The worker does not need it.
     pub fn said(&self) -> String {
         let steps: Vec<String> = self.steps.iter().map(Do::said).collect();
         format!(
@@ -3524,6 +3526,7 @@ impl Page {
 }
 
 /// A short name for a page from its path.
+#[allow(dead_code)] // The worker does not need it.
 pub fn page_name(path: &str) -> String {
     let name: String = path
         .split(['?', '#'])
