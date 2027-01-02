@@ -376,6 +376,7 @@ impl Panel {
                     );
                 }
             }
+            Tap::Asks if self.lines.open => self.allow_questions(),
             Tap::Labels if self.lines.open => self.watch(wb::Source::Issues {
                 label: wb::LABEL.into(),
             }),
@@ -1005,7 +1006,13 @@ impl Panel {
                     a.policy.asks(&a.reviewer),
                     a.policy.consults,
                     self.accounts.price(&[a.policy.reach(&a.advisor), a.policy.reach(&a.reviewer)].concat())
-                ),
+                ) + &match a.questions {
+                    0 => String::new(),
+                    _ => format!(
+                        " You can also say Ask about the result, then a question. {} answers from the recorded change and results, which are sent to them.",
+                        a.policy.asks(&a.reviewer)
+                    ),
+                },
                 None => "Turn this on to start new goals in this project from a private voice or glasses session, with the models chosen here.".to_owned(),
             };
             body = body
@@ -1034,6 +1041,18 @@ impl Panel {
                                 format!("Up to {} a day", a.daily),
                                 Tap::Daily,
                                 false,
+                            )
+                        }))
+                        .children(on.map(|a| {
+                            button(
+                                cx,
+                                "queue-questions",
+                                match a.questions {
+                                    0 => "Questions about results: off".to_owned(),
+                                    n => format!("Questions about results: up to {n} a day"),
+                                },
+                                Tap::Asks,
+                                a.questions > 0,
                             )
                         })),
                 )

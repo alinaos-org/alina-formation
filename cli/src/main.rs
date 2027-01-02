@@ -2,6 +2,7 @@
 //! Each command is one or more requests to the headless worker, so this
 //! program adds no rule of its own and holds no state.
 mod agents;
+mod ask;
 mod chat;
 mod computers;
 mod generate;
@@ -58,6 +59,7 @@ fn run(args: &[String]) -> Res<u8> {
         "chat" => chat::chat(&ctx),
         "improve" => runs::improve(&ctx),
         "revise" => runs::revise(&ctx),
+        "ask" => ask::ask(&ctx),
         "refresh" => runs::refresh(&ctx),
         "shift" => runs::shift(&ctx),
         "status" => runs::status(&ctx),

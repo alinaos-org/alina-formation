@@ -127,6 +127,7 @@ fn long(action: &wb::Action) -> bool {
             | wb::Action::RefreshAll { .. }
             | wb::Action::Resume { .. }
             | wb::Action::Consult { .. }
+            | wb::Action::Question { .. }
             | wb::Action::Fetch { .. }
     )
 }
@@ -1147,6 +1148,120 @@ fn a_run_that_waits_for_its_subscription_gets_one_worker(cx: &mut TestAppContext
     desk.open(waits);
     desk.tick();
     SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+}
+
+fn asks(action: &wb::Action) -> bool {
+    matches!(action, wb::Action::Question { .. })
+}
+
+fn inquiry(number: i64, state: wb::InquiryState) -> wb::Inquiry {
+    wb::Inquiry {
+        number,
+        question: format!("Question {number}?"),
+        by: "Codex".into(),
+        chosen: String::new(),
+        wrote: false,
+        state,
+        short: "It adds a guard.".into(),
+        more: vec![],
+        files: vec![],
+        astray: 0,
+        why: String::new(),
+        older: false,
+        exchange: None,
+        at: 0,
+    }
+}
+
+fn answers(run: &str, questions: Vec<wb::Inquiry>) -> wb::Event {
+    wb::Event::View {
+        v: wb::VERSION,
+        say: "Codex says: It adds a guard.".into(),
+        view: Box::new(wb::View::Questions {
+            run: run.into(),
+            goal: "G".into(),
+            questions,
+        }),
+    }
+}
+
+#[gpui::test]
+fn a_question_is_asked_once_and_its_answer_stays_with_its_run(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    let first = desk.take(|a| matches!(a, wb::Action::Questions { .. }));
+    first.say.send(answers(A, vec![])).unwrap();
+    drop(first);
+    desk.keys("ctrl-j");
+    // Nothing is sent without words.
+    desk.keys("ctrl-enter");
+    desk.quiet();
+    assert!(SENT.with_borrow(|sent| !sent.iter().any(|s| asks(&s.action))));
+    desk.with(|panel, _, cx| panel.questions.write("What was not tested?", cx));
+    desk.keys("ctrl-enter");
+    let sent = desk.take(asks);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Question { run, question, .. } if run == A && question == "What was not tested?"
+    ));
+    // A second one waits for the first, and the words stay.
+    desk.keys("ctrl-enter");
+    desk.quiet();
+    assert!(SENT.with_borrow(|sent| !sent.iter().any(|s| asks(&s.action))));
+    assert!(desk.status().starts_with("Wait for the answer"));
+    // Its owner went to another run before the answer came.
+    desk.keys("escape");
+    desk.keys("escape");
+    desk.open(run(B, wb::RunState::Verified));
+    sent.say
+        .send(answers(A, vec![inquiry(1, wb::InquiryState::Answered)]))
+        .unwrap();
+    drop(sent);
+    desk.quiet();
+    desk.with(|panel, _, _| assert!(panel.questions.shown().is_empty()));
+    assert!(!desk.status().contains("Codex"));
+}
+
+#[gpui::test]
+fn a_refused_question_keeps_its_words(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.open(run(A, wb::RunState::Verified));
+    desk.keys("ctrl-j");
+    desk.with(|panel, _, cx| panel.questions.write("Why?", cx));
+    desk.keys("ctrl-enter");
+    let sent = desk.take(asks);
+    sent.say.send(refusal()).unwrap();
+    drop(sent);
+    desk.quiet();
+    assert_eq!(desk.status(), "The repository has moved.");
+    desk.with(|panel, _, cx| assert_eq!(panel.questions.words(cx), "Why?"));
+    // One that was answered frees the field and shows the answer.
+    desk.keys("ctrl-enter");
+    let sent = desk.take(asks);
+    sent.say
+        .send(answers(A, vec![inquiry(1, wb::InquiryState::Answered)]))
+        .unwrap();
+    drop(sent);
+    desk.quiet();
+    desk.with(|panel, _, cx| {
+        assert_eq!(panel.questions.words(cx), "");
+        assert_eq!(panel.questions.shown().len(), 1);
+    });
+    // Escape closes the field and then leaves the run.
+    desk.keys("escape");
+    assert_eq!(desk.shown().as_deref(), Some(A));
+    desk.keys("escape");
+    assert_eq!(desk.shown(), None);
+}
+
+#[gpui::test]
+fn a_run_at_work_takes_no_question(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    let mut busy = run(A, wb::RunState::Working);
+    busy.active = true;
+    desk.open(busy);
+    desk.keys("ctrl-j");
+    desk.with(|panel, _, _| assert!(!panel.questions.open));
 }
 
 #[gpui::test]

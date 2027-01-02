@@ -368,7 +368,28 @@
                 print(path)
         PYTHON
       '';
+      # A small synthesizer that reads results aloud. Only its sound is used, so
+      # the players and extra voices it can bring are left out.
+      reader = pkgs.espeak-ng.override {
+        mbrolaSupport = false;
+        pcaudiolibSupport = false;
+        sonicSupport = false;
+      };
+      readerRoots = pkgs.runCommand "formation-reader-roots" {
+        __structuredAttrs = true;
+        exportReferencesGraph.reader = [ reader ];
+      } ''
+        ${pkgs.python3}/bin/python3 - "$NIX_ATTRS_JSON_FILE" > "$out" <<'PYTHON'
+        import json, sys
+        with open(sys.argv[1]) as file:
+            for path in sorted(entry["path"] for entry in json.load(file)["reader"]):
+                print(path)
+        PYTHON
+      '';
       voice = native.overrideAttrs (old: {
+        FORMATION_READER = "${reader}/bin/espeak-ng";
+        FORMATION_READER_PLAYER = "${pkgs.pipewire}/bin/pw-play";
+        FORMATION_READER_ROOTS = readerRoots;
         FORMATION_SPEECH_MODEL = speechModel;
         FORMATION_SPEECH_DECODER = "${pkgs.whisper-cpp}/bin/whisper-cli";
         FORMATION_SPEECH_RECORDER = "${pkgs.pipewire}/bin/pw-record";
@@ -377,6 +398,7 @@
         postInstall = old.postInstall + ''
           install -Dm644 ${modelLicense} "$out/share/doc/formation/speech/whisper-LICENSE"
           install -Dm644 ${decoderLicense} "$out/share/doc/formation/speech/whisper-cpp-LICENSE"
+          install -Dm644 ${reader.src}/COPYING "$out/share/doc/formation/speech/espeak-ng-COPYING"
         '';
       });
       # Hold a pointer on the private Sway seat while swaymsg drives the walkthrough.
@@ -441,7 +463,7 @@
           ln -s ${pkgs.dbus}/bin/dbus-daemon "$out/bin/dbus-daemon"
           ln -s ${pkgs.dbus}/share/dbus-1/session.conf "$out/session.conf"
           ln -s ${pkgs.wireplumber}/bin/wireplumber "$out/bin/wireplumber"
-          for prog in pipewire pw-link pw-dump pw-play pw-cli; do
+          for prog in pipewire pw-link pw-dump pw-play pw-record pw-cli; do
             ln -s "${pkgs.pipewire}/bin/$prog" "$out/bin/$prog"
           done
           test -s "$out/session.conf" && test -x "$out/bin/wireplumber"

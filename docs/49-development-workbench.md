@@ -195,6 +195,31 @@ You can do this again to the new result. It works on goals in parts and on shift
 
 In `enqueue`, name the finished run in `revises` and put the change in `goal`.
 
+### Ask a question about a result
+
+Ask why something changed or what was not tested. A model answers from what Formation recorded about the run: the goal, the criteria, the change, the checks, the reviews and the journal. Nothing in the run changes.
+
+* **In the window,** press **Ctrl+J** on the run's page, write the question and press **Ctrl+Enter**. The answer appears there with whose opinion it is. The reviewer of the run answers, because it did not write the change.
+* **In a terminal,** use `formation ask "What was not tested?"`. Add `--run` for a run that is not the latest, and `--answers` to choose the model. Without a question it shows the earlier ones. The exit code is 3 when there is no answer.
+* **By voice or glasses,** say `Ask about the result` and then the question. You hear it back with the model and confirm. Then say `Read the answer about the result`. First set how many questions a day your sessions may ask, in the queue or with `formation ask --daily 8`. It uses the models you chose for [new goals from a session](#start-a-new-goal-from-a-private-session), so turn that on first.
+* **Aloud:** the [voice package](48-project-controls.md#have-it-read-aloud) reads an answer with **Ctrl+Shift+J** or `formation ask --aloud`.
+
+![An answer about a finished result, with whose opinion it is](previews/native-runs-question.png)
+
+| What you may see | What it means |
+|---|---|
+| "The evidence does not show this" | The model found no answer in the records. That is a good reason to look yourself or ask for a test |
+| "It wrote part of this change" | The same model is speaking about its own work |
+| "It named a file the evidence does not have" | Formation left that file out. Trust the rest less |
+| "The run has changed since" | The answer is about an earlier state |
+| Stopped or lost | Formation does not know if the request was used. It never asks again by itself |
+
+A question counts as a request with your subscription, API account or agent, and not toward the run's own limit. A run that is working, or is on another computer, takes no questions. The 40 newest are kept, and they go with the run. [ADR 114](adr/114-questions-about-a-result.md) has the reasons.
+
+```json
+{"v": 1, "action": {"action": "question", "run": "5f1c0a9e2b7d4c63a1e8f09b2d3c4a5e", "question": "What was not tested?", "advisor": {"client": "codex"}}}
+```
+
 ### Bring a finished result up to date
 
 Merge one result and the others belong to an older commit. The page of such a run then says that your project has moved on. Press **Ctrl+U** there, or use `formation refresh` in a terminal. Formation makes the same change on the commit your checkout is at now, in a new private copy, and runs your granted checks without it and then with it. The earlier run stays as it is.
@@ -301,6 +326,7 @@ Open it with **Runs** in the left column, with `formation-desktop --runs` or wit
 |---|---|
 | Ctrl K | Go to the improvement field. On a verified run, ask for changes to it |
 | Ctrl Enter | Start a run, or the changes you described |
+| Ctrl J, then Ctrl Enter | Ask a question about the open run. Ctrl Shift J reads the newest answer aloud, in the voice package |
 | Ctrl S | Split the next goal into parts, or change the parts of a stopped run |
 | Ctrl Shift S | Start the parts shown |
 | Ctrl Y | Race several models on the next goal |
@@ -968,7 +994,7 @@ Stopped runs and [conversations](55-edit-live.md) always stay. Removal is for go
 
 ### See use over time
 
-`formation usage`, `formation usage --days 7`, **Ctrl+Shift+Y** or `How much have I used?` show requests and tokens by project, model and day. The numbers are Formation's own records of runs and conversations. They leave out what you ask in a client's own window and the answers in [Local chats](42-develop.md). No provider is contacted. A client that reports no tokens is counted by requests, and the sum says how many those are. `formation limits` shows what a plan has left.
+`formation usage`, `formation usage --days 7`, **Ctrl+Shift+Y** or `How much have I used?` show requests and tokens by project, model and day. The numbers are Formation's own records of runs, [questions about results](#ask-a-question-about-a-result) and conversations. They leave out what you ask in a client's own window and the answers in [Local chats](42-develop.md). No provider is contacted. A client that reports no tokens is counted by requests, and the sum says how many those are. `formation limits` shows what a plan has left.
 
 ### Hear about new versions
 
@@ -1169,7 +1195,7 @@ The same steps as JSON are `add_machine`, `trust_machine`, `probe_machine`, `pre
 | Model replies | Independence is by client and model name. One request has ten minutes. A request over 384 KiB stays with a person. |
 | Weeks alone | Simulated only |
 | Desktop | The window links a repository, grants suggested checks, chooses who answers and reviews, sets API accounts and runs the queue. Policy, hand-written runners, Gemini and typed replies are headless. Checked on one private Wayland display, not on Hyprland hardware |
-| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They start a new goal, or changes to a finished result, only in a project where you allowed that ahead of time. They cannot answer a run or choose a model or a limit. No device has been qualified |
+| Voice and glasses | Every workbench answer has a spoken sentence. The private sessions of [chapter 48](48-project-controls.md#development-runs) read a run's status, and after the host confirms stop it, resume it, start its proposed parts or put it on a branch. They also read and stop the queue. They start a new goal, or changes to a finished result, only in a project where you allowed that ahead of time. They ask a question about a result only up to the daily number you set. They cannot answer a run or choose a model or a limit. No device has been qualified |
 
 ## Verification
 
@@ -1203,6 +1229,7 @@ All results below are from one NixOS x86_64 host on 2026-12-24 and 2026-12-25 wi
 | [`check_choose_ui.py`](../scripts/check_choose_ui.py) | The automatic choice by keyboard and pointer: reasons, routes, the paid warning, one fixed model and the evidence, against the headless worker |
 | [`check_remote.py`](../scripts/check_remote.py) | Another computer, played by a throwaway SSH server with its own home: key confirmation, a check there, a lost connection, a lost worker, a confirmed and an unconfirmed stop, a changed host key, a whole run that finishes alone and comes back, a stopped run, one taken back, and removal of everything it kept |
 | [`check_talk.py`](../scripts/check_talk.py), [`check_talk_ui.py`](../scripts/check_talk_ui.py) | [A live conversation](55-edit-live.md) with synthetic Claude Code and Codex: steering, comments, going back with the files, stops, a lost worker, refusals, a branch, the spoken controls, and the same by keyboard in the window |
+| [`check_ask.py`](../scripts/check_ask.py) | Questions about a result with synthetic clients, from the worker, the command and a private session: only recorded evidence is sent, the run stays the same to the last field, and malformed, declined, stopped and lost questions are recorded and never repeated. Daily limits and a changed permission are refused |
 | [`check_phone.py`](../scripts/check_phone.py) | [The page for a phone](52-phone.md) in a private Chromium, with synthetic clients and stand-ins for Tailscale and the push service: pairing, a goal, parts, the change, a branch, a stop, a restart of the page, alerts, and what strangers, other origins, old pages and a device that only looks are refused |
 | [`check_cli_remote.py`](../scripts/check_cli_remote.py) | The same with the `formation` command and a key that only an SSH agent holds: a key confirmed only after it was compared, a run answered by a synthetic client there, a stop that is not claimed, a run taken back and a queued entry |
 | [`second_computer.sh`](../scripts/second_computer.sh) | The same with a VM that has its own kernel, disk and Nix store: missing tools fetched, checks and a run there, a minute without a network, a power cut, and nothing kept after it is forgotten. Needs KVM and is run by hand |

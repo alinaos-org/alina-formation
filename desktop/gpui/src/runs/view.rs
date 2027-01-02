@@ -1245,6 +1245,7 @@ impl Panel {
         if offer.revise {
             body = body.child(self.revise_card(window, cx));
         }
+        body = body.children(self.questions_card(run, window, cx));
         let mut controls = row().flex_wrap().gap_2();
         if offer.stop {
             controls = controls.child(

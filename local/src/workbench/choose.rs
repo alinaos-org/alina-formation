@@ -102,7 +102,7 @@ impl Need<'_> {
 
     fn level(&self) -> Level {
         let base = match self.request {
-            "evidence" | "review" if self.bytes <= LARGE => Level::Small,
+            "evidence" | "review" | "question" if self.bytes <= LARGE => Level::Small,
             _ => Level::Middle,
         };
         match (base, self.harder) {
@@ -125,6 +125,7 @@ fn named(request: &str) -> &str {
         "review" => "a review",
         "split" => "splitting the goal",
         "survey" => "finding work",
+        "question" => "a question",
         _ => "a request",
     }
 }
@@ -640,7 +641,12 @@ impl Chooser {
                 if !offers.iter().any(|o| o.client.metered().is_some()) {
                     end.push_str(" No API account was used in its place.");
                 }
-                end.push_str(" Name someone, or reply yourself.");
+                end.push_str(" Name someone");
+                end.push_str(if need.request == "question" {
+                    "."
+                } else {
+                    ", or reply yourself."
+                });
                 say.push_str(&not_ready(
                     offers,
                     SPOKEN.saturating_sub(say.len() + end.len()),
@@ -688,6 +694,40 @@ impl Chooser {
             .filter(|c| allowed(policy, *c))
             .map(|c| offer(db, c, &accounts, Look::WhenOld))
             .collect::<Result<Vec<_>>>()?;
+        Ok(self.choose(run.project, policy, &need, &offers))
+    }
+}
+
+impl Chooser {
+    /// Whom to ask about a result: someone who did not write it, or else a
+    /// writer, which the answer then says.
+    pub(super) fn answerer(
+        &self,
+        db: &Connection,
+        run: &cycle::Run,
+        policy: &Policy,
+        ask: &Ask,
+    ) -> Result<Picked> {
+        let mut need = Need {
+            request: ask.code(),
+            bytes: serde_json::to_string(ask)?.len() + RULES,
+            harder: false,
+            authors: parts::wrote(run).map(str::to_owned).collect(),
+            reviewer: None,
+            reviewed: false,
+            prefer: vec![],
+        };
+        let accounts = accounts();
+        let offers = CLIENTS
+            .into_iter()
+            .filter(|c| allowed(policy, *c))
+            .map(|c| offer(db, c, &accounts, Look::WhenOld))
+            .collect::<Result<Vec<_>>>()?;
+        let apart = self.choose(run.project, policy, &need, &offers);
+        if apart.is_ok() || need.authors.is_empty() {
+            return Ok(apart);
+        }
+        need.authors.clear();
         Ok(self.choose(run.project, policy, &need, &offers))
     }
 }

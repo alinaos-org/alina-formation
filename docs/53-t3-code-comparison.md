@@ -151,9 +151,13 @@ T3 Code accepts pictures, documents and window captures. In Formation the owner 
 
 ### 8. Ask a question about a result (small to medium)
 
+**Built on 2027-01-01.** [How it works](49-development-workbench.md#ask-a-question-about-a-result)
+
 T3 Code has side chats. Formation can read a result aloud, but the owner cannot ask why a file changed or what was not tested. For someone without a screen, that question replaces reading the patch. Add a request that answers from the stored evidence only and changes nothing. It touches `local/workbench.rs`, `consult.rs`, `spoken.rs`, `local/src/interaction/` and the command. Name the model and count the request like any other. An answer is an opinion and never changes the state of a run.
 
 ### 9. Speak on this computer (small)
+
+**Built on 2027-01-01** as part of the voice package. [How it works](48-project-controls.md#have-it-read-aloud)
 
 T3 Code can read a reply aloud with a voice on the computer. Formation writes a spoken sentence for every answer, and then needs another program to say it. Add a local voice as an optional package. It touches the controls window, `local/src/interaction/` and the Nix packages. It must be off at first, use the private output the session chose, stop at once on a lock or a lost device, and send no text to a cloud voice.
 
