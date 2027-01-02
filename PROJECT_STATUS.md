@@ -6,6 +6,29 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Check what a page looks like · 2027-01-01
+
+Branch `claude/project-thread-ojo896`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A check can look at a project's pages.** It starts the project's own server in the sandbox, opens its pages in a browser without a network, keeps pictures before and after a change and says in words what changed. [How to use it](docs/57-check-pages.md), [ADR 119](docs/adr/119-check-pages.md)
+* **Pages, sizes and steps are frozen with the criteria.** A page that had to stay the same or had to differ can fail the change. A picture never makes up for a failed test.
+* **The words come from the pictures and the page, not from a model.** They reach the window, the terminal, the phone page, voice and glasses, reviewers and apps over MCP.
+* **A run that moves to another computer** brings its pictures back.
+* **The run ledger is now version 17,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients and a made-up site.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop, with goals from GitHub merged in | Passed, clean |
+| The new `check_looks`, with a real Chromium: pictures that repeat exactly, broken pages and steps, pages that must stay or differ, a failed test, a stop, a lost worker, a killed browser, and a run on a simulated second computer | Passed |
+| The new `check_looks_ui`, in the window by keyboard | It found that the list of pictures had no spoken name. That is fixed, and it passed |
+| All 144 checks of the runner, worker, desktop, accessibility and package groups, on the package built from `83e294d` | 143 passed. `pilot` failed because the checkout was inside `.claude`, and passed on the same package from another folder |
+| GitHub's five checks of `83e294d` | Passed |
+| The `replay` group | Not run |
+
+**Not done.** Reviewers read the description and not the pictures. Browsers from Snap or Flatpak, macOS and Windows are not supported. What a page loads from the internet is missing from its pictures. Code of the project runs beside the browser and could draw a false picture. Moving was tried with a second SSH server on this computer, not a second computer. No physical glasses were used. Next: let a reviewer that accepts pictures judge them, and try the check on a real web project.
+
 ## Goals from GitHub issues and failed checks · 2027-01-01
 
 Branch `claude/project-thread-say0vo`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
