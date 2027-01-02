@@ -244,7 +244,9 @@ impl Editor {
                 // when there are no words, or when Shift asks for the rest.
                 let only = (item.as_ref()).is_some_and(|i| i.entries().iter().all(words));
                 match item.and_then(|i| i.text()).filter(|_| only || !shift) {
-                    Some(s) => self.edit(None, &s, window, cx),
+                    Some(s) => {
+                        self.edit(None, &s, window, cx);
+                    }
                     None => return,
                 }
             }
