@@ -164,9 +164,12 @@ impl Panel {
                 ) => Some("Review"),
                 Some(Intent::LeaveOut { .. }) => Some("Leave out"),
                 Some(Intent::KeepChange { .. }) => Some("Keep this one"),
-                Some(Intent::Projects { .. } | Intent::Goals { .. } | Intent::Results { .. }) => {
-                    Some("Browse")
-                }
+                Some(
+                    Intent::Projects { .. }
+                    | Intent::Goals { .. }
+                    | Intent::Results { .. }
+                    | Intent::Find { .. },
+                ) => Some("Browse"),
                 _ => None,
             };
             if let Some(title) = pick {

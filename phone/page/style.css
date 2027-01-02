@@ -79,7 +79,7 @@ a.row:active { background: var(--line); }
 label { display: block; font-weight: 600; margin: 1.25rem 0 .4rem; }
 label.tick { display: flex; gap: .7rem; align-items: flex-start; font-weight: 400; margin: .9rem 0; }
 label.tick input { width: 1.35rem; height: 1.35rem; flex: none; margin: .1rem 0 0; accent-color: var(--accent); }
-input[type=text], textarea, select {
+input[type=text], input[type=time], textarea, select {
   width: 100%; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
   border-radius: .7rem; padding: .75rem .9rem; min-height: 2.9rem;
 }

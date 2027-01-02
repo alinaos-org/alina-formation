@@ -56,31 +56,56 @@ const PAGE: usize = 3;
 pub(super) struct Listed {
     project: i64,
     runs: Vec<String>,
+    /// What was looked for, when a search made this list.
+    words: Option<String>,
 }
 
 impl Listed {
     /// A page of the list. The first page looks again. The others keep the
     /// numbers its owner has heard.
     pub fn show(&mut self, project: i64, page: u8, widest: bool) -> Answer<Card> {
-        let (all, runs) = if page == 1 || self.project != project || self.runs.is_empty() {
+        let all = if page == 1 || self.project != project || self.runs.is_empty() {
             let (all, runs) = workbench::finished(project, NUMBERED).available()?;
-            *self = Self { project, runs };
-            (all, &self.runs)
+            *self = Self {
+                project,
+                runs,
+                words: None,
+            };
+            all
         } else {
-            (self.runs.len(), &self.runs)
+            self.runs.len()
         };
+        let mut card = self.page(page, all)?;
+        if widest && self.words.is_none() {
+            prepare::behind(&mut card, workbench::late(project).available()?.len());
+        }
+        Ok(card)
+    }
+
+    /// The first page of what these words are found in. The list then stands
+    /// in place of the finished changes until those are asked for again.
+    pub fn find(&mut self, project: i64, words: &str) -> Answer<Card> {
+        let (all, runs) = workbench::found(project, words, NUMBERED).available()?;
+        *self = Self {
+            project,
+            runs,
+            words: Some(words.to_owned()),
+        };
+        self.page(1, all)
+    }
+
+    fn page(&self, page: u8, all: usize) -> Answer<Card> {
+        let runs = &self.runs;
         let first = (usize::from(page) - 1) * PAGE;
         if first > 0 && first >= runs.len() {
             return Err(Reason::Missing);
         }
         let mut shown = vec![];
         for id in runs.iter().skip(first).take(PAGE) {
-            shown.push(workbench::glance(project, Some(id)).available()?);
+            shown.push(workbench::glance(self.project, Some(id)).available()?);
         }
-        let mut card = prepare::results(page, first, &shown, runs.len(), all);
-        if widest {
-            prepare::behind(&mut card, workbench::late(project).available()?.len());
-        }
+        let words = self.words.as_deref();
+        let card = prepare::results(page, first, &shown, runs.len(), all, words);
         for part in &card.fields {
             plain(&part.text, 420, false)?;
         }
@@ -92,7 +117,11 @@ impl Listed {
     fn at(&mut self, project: i64, number: u8) -> Answer<(&str, bool)> {
         if self.project != project || self.runs.is_empty() {
             let (_, runs) = workbench::finished(project, NUMBERED).available()?;
-            *self = Self { project, runs };
+            *self = Self {
+                project,
+                runs,
+                words: None,
+            };
         }
         let at = usize::from(number);
         let run = self.runs.get(at - 1).ok_or(Reason::Missing)?;
@@ -488,6 +517,19 @@ pub(super) fn queue(project: i64, stop: bool) -> Answer<Option<(Card, Option<Str
     )))
 }
 
+/// How far back a session hears of use.
+const WEEK: u32 = 7;
+
+/// What this project's work asked for in the last week, model by model.
+pub(super) fn used(project: i64) -> Answer<Card> {
+    let (say, rows) = workbench::used(project, WEEK).available()?;
+    let card = prepare::used(&say, &rows);
+    for part in &card.fields {
+        plain(&part.text, 420, false)?;
+    }
+    Ok(card)
+}
+
 /// The work this project repeats, read out in full before it starts. `None`
 /// when it repeats nothing.
 pub(super) fn repeat(project: i64) -> Answer<Option<(Card, Option<String>)>> {
@@ -567,6 +609,8 @@ pub(super) struct Work {
     goal: String,
     attached: Vec<bench::Attached>,
     changes: Option<Changes>,
+    /// Minutes after midnight, when it does not start now.
+    at: Option<u16>,
 }
 
 struct Changes {
@@ -587,11 +631,12 @@ fn arranged(name: &str, paused: bool, run: Option<&str>) -> String {
 }
 
 impl Work {
-    pub fn new(goal: String, attached: Vec<bench::Attached>) -> Self {
+    pub fn new(goal: String, at: Option<u16>, attached: Vec<bench::Attached>) -> Self {
         Self {
             goal,
             attached,
             changes: None,
+            at,
         }
     }
 
@@ -600,6 +645,7 @@ impl Work {
             goal: note,
             attached: vec![],
             changes: Some(Changes { number, run: None }),
+            at: None,
         }
     }
 
@@ -636,7 +682,14 @@ impl Work {
         let run = earlier.as_ref().map(|r| r.id.as_str());
         let binding = ready.map(|(_, name, paused)| arranged(name, *paused, run));
         let known = found.as_ref().map(|(a, _, paused)| (a, *paused));
-        let card = prepare::work(&self.goal, &self.attached, earlier.as_ref(), known);
+        let begins = self.at.map(|at| workbench::begins(at.into()));
+        let card = prepare::work(
+            &self.goal,
+            &self.attached,
+            earlier.as_ref(),
+            known,
+            begins.as_deref(),
+        );
         for part in &card.fields {
             plain(&part.text, 420, false)?;
         }
@@ -667,6 +720,10 @@ impl Work {
             confirmed: true,
             revises,
             attached: self.attached,
+            start: self.at.map(|at| bench::Start {
+                days: 0,
+                at: at.into(),
+            }),
         })?;
         live()?;
         send(&line)?;

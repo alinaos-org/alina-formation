@@ -199,7 +199,18 @@ pub enum Intent {
         /// the host. They are named on the card before anything is sent.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         attached: Vec<crate::bench::Attached>,
+        /// Minutes after midnight, for work that begins the next time the
+        /// computer's clock shows this. Without it, now.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<u16>,
     },
+    /// Earlier runs of this project that hold all of these words, numbered
+    /// as its results are.
+    Find {
+        text: String,
+    },
+    /// What this project's development work asked of models lately.
+    Used,
     /// Ask for changes to a finished result: the project's latest run, or a
     /// result this session was shown. It starts as new work does.
     AskChanges {

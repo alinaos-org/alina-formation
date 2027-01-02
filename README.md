@@ -99,6 +99,8 @@ formation deliver
 | **Looks at what you show it** | Attach [pictures and text files](docs/49-development-workbench.md#give-a-goal-pictures-and-files) to a goal. Their location is removed, and you see what goes where before it does |
 | **Finds the work** | Let it [look for improvements itself](docs/49-development-workbench.md#let-formation-find-the-work). It does the ones you approve, one at a time |
 | **Works through a queue** | Leave [several runs](docs/49-development-workbench.md#queue-runs-across-projects) for the night. `formation health` says whether you can leave it alone |
+| **Starts when you say** | Give work [a time of day](docs/49-development-workbench.md#start-at-a-set-time), and let the computer [stay awake](docs/49-development-workbench.md#keep-the-computer-awake) for it on mains power |
+| **Looks back** | [Find an earlier run](docs/49-development-workbench.md#find-an-earlier-run), [see use over time](docs/49-development-workbench.md#see-use-over-time) and [clean up old results](docs/49-development-workbench.md#clean-up-old-results) |
 | **Keeps results current** | [Ask for changes](docs/49-development-workbench.md#ask-for-changes-to-a-finished-result) to a finished result, or [bring it to your newest commit](docs/49-development-workbench.md#bring-a-finished-result-up-to-date) after your project has moved on |
 | **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
 | **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |

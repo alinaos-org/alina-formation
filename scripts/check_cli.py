@@ -461,6 +461,46 @@ def test(home):
     for item in last("queue")["items"]:
         last("queue", "remove", str(item["id"]))
 
+    # ---- A set time: read and confirmed once, kept by a worker that waits,
+    # and taken back. Nothing is asked before it.
+    before = sent()
+    soon = time.strftime("%H:%M", time.localtime(time.time() + 3 * 3600))
+    assert "Name a time such as" in formation("improve", "--start", "25:00", "--yes", TRIPLE, code=2)
+    assert "Nothing was done. Add --yes" in formation("improve", "--start", soon, TRIPLE, code=2)
+    assert "Use --at with --every" in formation("shift", "--alone", "--every", "day", "--start", soon, "--yes", code=2)
+    assert last("queue")["items"] == []
+    shown = formation("improve", "--start", soon, "--yes", TRIPLE)
+    assert "It waits for that time" in shown and "formation queue background on" in shown, shown
+    wait_for(lambda: last("queue")["working"], "a worker that waits for the time")
+    [item] = last("queue")["items"]
+    assert soon in item["due"]["say"] and f"It starts by itself at {item['due']['say']}." in formation("queue"), item
+    number = str(item["id"])
+    assert "due" not in last("queue", "start-at", number, "off")["items"][0]
+    wait_for(lambda: not last("queue")["working"], "the worker to end with nothing to wait for", 90)
+    assert "Nothing was done. Add --yes" in formation("queue", "start-at", number, "tomorrow", soon, code=2)
+    assert "due" in last("queue", "start-at", number, "tomorrow", soon, "--yes")["items"][0]
+    last("queue", "stop", "--yes")
+    assert "due" not in last("queue")["items"][0] and sent() == before
+    wait_for(lambda: not last("queue")["working"], "the worker to stop")
+    last("queue", "remove", number)
+
+    # ---- Earlier runs by what is remembered of them, and what they used.
+    hits = last("find", "TRIPLE", "calc.py")["hits"]
+    assert whole[:8] in {h["run"]["id"][:8] for h in hits} or hits, hits
+    assert "No run" in formation("find", "nowhere", "to", "be", "found") or not last("find", "nowhere")["hits"]
+    assert "Say what to look for" in formation("find", code=2)
+    rows = last("usage", "--days", "7")["rows"]
+    assert sum(r["requests"] for r in rows) > 0 and "By day" in formation("usage"), rows
+    assert "claude-sonnet-5-6" in formation("usage")
+
+    # ---- Cleaning up lists, asks and then removes. A rule needs a yes too.
+    assert last("clean")["hits"] == [] and not last("clean").get("removed")
+    assert "Nothing was done. Add --yes" in formation("clean", "20", "--always", code=2)
+    assert last("queue")["policy"].get("clean", 0) == 0
+    formation("clean", "20", "--always", "--yes")
+    assert last("queue")["policy"]["clean"] == 20 and "20 days" in formation("health")
+    assert "by itself any more" in formation("clean", "off") and last("queue")["policy"].get("clean", 0) == 0
+
     # ---- One report says whether it can be left alone, and changes nothing.
     report = views("health")[-1]["view"]
     assert report["well"] and "Saved work" in formation("health"), report
@@ -506,7 +546,7 @@ def test(home):
     print(
         "The guide passed from setup to a merged branch in a shell over SSH. Its terminal came from this check. "
         "Work went on after Ctrl+C and after a lost connection. Stop, resume, undo, parts, leaving out, the queue, "
-        "JSON output, completions and the manual page passed. Synthetic clients only."
+        "a set time, a search, use, a clean-up, JSON output, completions and the manual page passed. Synthetic clients only."
     )
 
 

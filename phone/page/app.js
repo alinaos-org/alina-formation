@@ -12,7 +12,7 @@ let me = null;
 let board = null;
 let version = 0;
 // What was typed and not sent. Gone when the page closes.
-const draft = { goal: "", project: 0, notes: {}, parts: {}, files: [] };
+const draft = { goal: "", at: "", project: 0, notes: {}, parts: {}, files: [] };
 
 // ---- Small helpers.
 
@@ -197,7 +197,7 @@ function home() {
       h("h2", {}, queue.paused ? "In the queue, which is paused" : "In the queue"),
       h("ul", { class: "list" }, queue.entries.map((i) => h("li", { class: "row" },
         h("span", { class: "goal" }, clean(i.goal)),
-        h("span", { class: "under" }, h("span", {}, `${clean(i.name)}${i.note ? ` · ${clean(i.note)}` : ""}`))))),
+        h("span", { class: "under" }, h("span", {}, `${clean(i.name)}${i.starts ? ` · Starts at ${clean(i.starts)}` : ""}${i.note ? ` · ${clean(i.note)}` : ""}`))))),
     ],
     may && queue.can.length > 0 && h("div", { class: "acts" }, queue.can.map((c) => actButton(c, first()))),
     part("Ready for you", of("ready")),
@@ -303,6 +303,9 @@ function fresh() {
     oninput: (e) => (draft.goal = e.target.value),
   });
   goal.value = draft.goal;
+  const at = h("input", { id: "at", type: "time", onchange: (e) => { draft.at = e.target.value; render(); } });
+  at.value = draft.at;
+  const later = draft.at ? ` It starts by itself the next time the computer's clock shows ${draft.at}.` : "";
   return [
     top,
     h("label", { for: "project" }, "Project"),
@@ -312,19 +315,24 @@ function fresh() {
       ? [
         h("label", { for: "goal" }, "Goal"), goal,
         filesRow(),
-        h("p", { class: "quiet small" }, clean(p.goals.text)),
+        h("label", { for: "at" }, "Start at, or leave empty for now"), at,
+        h("p", { class: "quiet small" }, clean(p.goals.text) + later),
         h("p", { class: "quiet small" }, `${p.goals.left} of ${p.goals.daily} goals are left for today.`),
         h("div", { class: "acts" }, actButton(
           {
-            do: "start", label: "Start", mark: p.goals.mark,
-            text: draft.files.length ? `${p.goals.text} These files go along: ${draft.files.map((f) => f.name).join(", ")}.` : p.goals.text,
+            do: "start", label: draft.at ? `Start at ${draft.at}` : "Start", mark: p.goals.mark,
+            text: p.goals.text + later + (draft.files.length ? ` These files go along: ${draft.files.map((f) => f.name).join(", ")}.` : ""),
           },
           () => {
             const text = goal.value.trim();
             if (!text) { goal.focus(); tell("Describe the goal first."); return null; }
-            return draft.files.length ? { project: p.id, goal: text, attached: draft.files } : { project: p.id, goal: text };
+            return {
+              project: p.id, goal: text,
+              ...(draft.at && { at: draft.at }),
+              ...(draft.files.length && { attached: draft.files }),
+            };
           },
-          { main: true, then: () => { draft.goal = ""; draft.files = []; location.hash = "#"; } })),
+          { main: true, then: () => { draft.goal = ""; draft.at = ""; draft.files = []; location.hash = "#"; } })),
       ]
       : h("div", { class: "note" },
         h("p", {}, p.checks ? "This project does not take goals from a phone yet. You decide on the computer who answers and how much they may use." : "This project allows no checks yet, so nothing could be proved."),
