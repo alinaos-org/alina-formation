@@ -659,6 +659,7 @@ impl Panel {
                     format!("Added to the queue. Nothing starts until you start it. {say}");
             }
             Then::Start => self.start_queue(),
+            Then::Picture => {}
             Then::Hush | Then::Keep if !ended => {}
             Then::Say | Then::Hush | Then::Keep => self.status = say.clone(),
         }

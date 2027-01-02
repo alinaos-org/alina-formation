@@ -265,6 +265,12 @@ impl Api {
                 good(&page)
             }
             "/api/evidence" => good(&board::evidence(run).map_err(failed)?),
+            "/api/picture" => Answer {
+                status: 200,
+                kind: "image/png",
+                body: board::picture(run, request.word("sha")).map_err(failed)?,
+                headers: vec![("Cache-Control", "no-store".into())],
+            },
             _ => refusal(404, "There is nothing here."),
         })
     }

@@ -6,6 +6,7 @@ use crate::{
     wb::{self, Action, Advisor, Ask, Client, Event, Outcome, RunState, RunView, View},
     worker::{self, Fail, Res},
 };
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashSet},
@@ -2003,6 +2004,69 @@ fn table(term: &Term, run: &RunView) {
     }
 }
 
+/// How each page looked before and after, in words.
+fn sights(term: &Term, all: &[wb::Sight]) {
+    for s in all {
+        let mark = match (s.fault.is_empty(), s.state) {
+            (false, _) => "✗",
+            (true, wb::Seeing::Same) => "✓",
+            (true, _) => "!",
+        };
+        let why = if s.fault.is_empty() { "" } else { "\n" };
+        term.mark(mark, &format!("{}{why}{}", s.say, s.fault));
+    }
+}
+
+/// Put the pictures of a run in a folder, without replacing anything there.
+fn save_pictures(term: &Term, run: &RunView, sights: &[wb::Sight], to: &str) -> Res<u8> {
+    let to = std::path::Path::new(to);
+    std::fs::create_dir_all(to).map_err(|_| Fail::new("That folder could not be made."))?;
+    let mut saved = 0;
+    for s in sights {
+        for (side, sha) in [("before", &s.before), ("after", &s.after)] {
+            if sha.is_empty() {
+                continue;
+            }
+            let answer = worker::ask(Action::Picture {
+                space: run.space.clone(),
+                sha256: sha.clone(),
+            });
+            let Ok((_, View::Picture { png, .. })) = answer else {
+                term.mark(
+                    "!",
+                    &format!("The picture {side} of {} is not kept any more.", s.page),
+                );
+                continue;
+            };
+            let png = base64::engine::general_purpose::STANDARD
+                .decode(png)
+                .map_err(|_| Fail::new("A picture could not be read."))?;
+            let name = format!("{}-{}-{}x{}-{side}.png", s.check, s.page, s.width, s.height);
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(to.join(&name))
+                .map_err(|_| {
+                    Fail::new(format!(
+                        "{name} is there already, or cannot be written. Name an empty folder."
+                    ))
+                })?;
+            std::io::Write::write_all(&mut file, &png)
+                .map_err(|_| Fail::new("A picture could not be written."))?;
+            saved += 1;
+        }
+    }
+    if saved == 0 {
+        return Err(Fail::new("This run holds no pictures."));
+    }
+    term.line(&format!(
+        "Saved {} in {}.",
+        count(saved, "picture", "pictures"),
+        to.display()
+    ));
+    Ok(0)
+}
+
 /// What the owner can do with a run now.
 fn next(term: &Term, run: &RunView) {
     let id = short(&run.id);
@@ -2162,6 +2226,9 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
         run = view(&racer(&run, n)?.run)?.1;
     }
     let (say, bundle) = evidence(&run.id)?;
+    if let Some(to) = ctx.line.get("pictures") {
+        return save_pictures(term, &run, &bundle.sights, to);
+    }
     if term.json {
         term.view(
             &say,
@@ -2237,6 +2304,14 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
                 ),
             );
         }
+    }
+    if !bundle.sights.is_empty() {
+        term.heading("Pages before and after");
+        sights(term, &bundle.sights);
+        term.next(
+            "Save the pictures with",
+            &format!("formation show {} --pictures FOLDER", short(&run.id)),
+        );
     }
     if !bundle.attempts.is_empty() {
         term.heading("Changes tried");

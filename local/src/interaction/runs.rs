@@ -734,6 +734,7 @@ impl Work {
 #[cfg(test)]
 pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
     RunView {
+        sights: vec![],
         id: "0123456789abcdef".repeat(2),
         project: 1,
         space: "a".repeat(32),

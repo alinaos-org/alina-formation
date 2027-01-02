@@ -14,8 +14,8 @@
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
 use super::{
-    agents, attach, beside, now, parts, questions, race, remote, repos, runner, searching, space,
-    steady, tidy, used,
+    agents, attach, beside, looks, now, parts, questions, race, remote, repos, runner, searching,
+    space, steady, tidy, used,
 };
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -91,6 +91,9 @@ pub(super) struct Memo {
     pub table: Vec<Row>,
     /// Granted checks outside the criteria, after the change being judged.
     pub beside: Vec<Aside>,
+    /// How each page looked before and after the change being judged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sights: Vec<Sight>,
     /// Test files in the criteria that search the code instead of running it.
     pub searching: Vec<String>,
     /// Better tests were asked for once.
@@ -699,6 +702,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         criteria_digest: run.memo.criteria_digest,
         table: run.memo.table,
         beside: run.memo.beside,
+        sights: run.memo.sights,
         created: run.created,
         updated: run.updated,
         away: away.map(|(away, _)| away),
@@ -1601,6 +1605,20 @@ fn accept(db: &mut Connection, run: &mut Run, reply: Reply, emit: &mut Emit) -> 
                 );
             }
             granting(&run.policy, &checks)?;
+            if !criteria.looks.is_empty() {
+                runner::saved(db, run.project)?
+                    .ok_or(NO_GRANT)?
+                    .looking(&criteria.looks)?;
+            }
+            // Pages that are named are also looked at.
+            for views in &criteria.looks {
+                if !criteria.expect.iter().any(|e| e.check == views.check) {
+                    criteria.expect.push(Expect {
+                        check: views.check.clone(),
+                        before: Before::Any,
+                    });
+                }
+            }
             // What the owner requires is measured whatever the reply names.
             for check in &run.policy.must {
                 if !criteria.expect.iter().any(|e| e.check == *check) {
@@ -2098,6 +2116,7 @@ pub(super) fn count(n: usize, one: &str, many: &str) -> String {
 
 fn clear_after(memo: &mut Memo) {
     memo.beside.clear();
+    memo.sights.clear();
     for row in &mut memo.table {
         (row.after, row.after_millis, row.after_result) = (None, None, None);
     }
@@ -2125,6 +2144,51 @@ enum Measured {
     Halt(String),
 }
 
+/// The grant with the pages the frozen criteria add to its checks.
+fn frozen_grant(db: &Connection, run: &Run) -> Result<runner::Saved> {
+    let saved = runner::saved(db, run.project)?.ok_or(NO_GRANT)?;
+    match &run.memo.criteria {
+        Some(criteria) => saved.looking(&criteria.looks),
+        None => Ok(saved),
+    }
+}
+
+/// Compare the pages a check opened with how they looked before the change,
+/// and add what was found. Returns why that counts against the change, if it
+/// does, and a line for the journal.
+fn sights(
+    db: &Connection,
+    run: &mut Run,
+    before: Option<i64>,
+    after: &Record,
+) -> Result<(Option<String>, String)> {
+    let (Some(before), false) = (before, after.looks.is_empty()) else {
+        return Ok((None, String::new()));
+    };
+    let saved = frozen_grant(db, run)?;
+    let Some(look) = saved.look(&after.name) else {
+        return Ok((None, String::new()));
+    };
+    let must = run
+        .memo
+        .criteria
+        .iter()
+        .flat_map(|c| &c.looks)
+        .find(|v| v.check == after.name)
+        .map_or(&[][..], |v| &v.differ);
+    let dir = space::dir(&run.space)?;
+    let found = looks::compare(&dir, look, must, &runner::record(db, before)?, after);
+    let faults: Vec<String> = found
+        .iter()
+        .filter(|s| !s.fault.is_empty())
+        .map(|s| format!("{} {}", s.fault, s.say))
+        .collect();
+    let said = format!(" {}", looks::said(&found));
+    run.memo.sights.retain(|s| s.check != after.name);
+    run.memo.sights.extend(found);
+    Ok(((!faults.is_empty()).then(|| faults.join("\n")), said))
+}
+
 /// Run one frozen check at the current checkpoint, or reuse its finished
 /// result there after a lost worker.
 fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Result<Measured> {
@@ -2135,7 +2199,8 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
         }
         Some(_) => {}
     }
-    if let Some(record) = runner::known(db, &run.space, name)? {
+    let saved = frozen_grant(db, run)?;
+    if let Some(record) = runner::known_with(db, &run.space, &saved, name)? {
         return Ok(Measured::Done(Box::new(record)));
     }
     // Racers measure one after another.
@@ -2148,18 +2213,24 @@ fn measure(db: &mut Connection, run: &Run, name: &str, emit: &mut Emit) -> Resul
         }
     };
     let stop = space::dir(&run.space)?.join("stop");
-    let record = runner::check(db, &run.space, name, &mut |seconds, output_bytes| {
-        emit(Event::Progress {
-            v: VERSION,
-            check: name.to_owned(),
-            seconds,
-            output_bytes,
-        });
-        // A stop request for the run also ends the check in progress.
-        if halting(&run.space) {
-            let _ = touch(&stop);
-        }
-    })?;
+    let record = runner::check_with(
+        db,
+        &run.space,
+        &saved,
+        name,
+        &mut |seconds, output_bytes| {
+            emit(Event::Progress {
+                v: VERSION,
+                check: name.to_owned(),
+                seconds,
+                output_bytes,
+            });
+            // A stop request for the run also ends the check in progress.
+            if halting(&run.space) {
+                let _ = touch(&stop);
+            }
+        },
+    )?;
     Ok(match record.outcome {
         Outcome::Stopped => Measured::Halt(format!(
             "Check {name} was stopped before it finished. Resume runs it again."
@@ -2600,11 +2671,19 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         Measured::Done(record) => record,
                         Measured::Halt(why) => return park(db, &mut run, &why, emit),
                     };
+                    let before = run.memo.table[at].before_result;
+                    let (fault, seen) = sights(db, &mut run, before, &record)?;
+                    // A picture can fail a check that passed. It never makes
+                    // one that failed pass.
+                    let outcome = match fault {
+                        Some(_) if record.outcome == Outcome::Passed => Outcome::Failed,
+                        _ => record.outcome,
+                    };
                     let row = &mut run.memo.table[at];
-                    row.after = Some(record.outcome);
+                    row.after = Some(outcome);
                     row.after_millis = Some(record.detail.millis);
                     row.after_result = Some(record.id);
-                    format!("After the change, check {name} {}.", record.outcome.said())
+                    format!("After the change, check {name} {}.{seen}", outcome.said())
                 } else {
                     run.stage = Stage::Evaluate;
                     format!(
@@ -2621,8 +2700,12 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         Measured::Done(record) => record,
                         Measured::Halt(why) => return park(db, &mut run, &why, emit),
                     };
-                    let aside = beside::compare(&runner::record(db, seen.result)?, &after);
-                    let note = beside::said(&aside);
+                    let mut aside = beside::compare(&runner::record(db, seen.result)?, &after);
+                    let (fault, pictures) = sights(db, &mut run, Some(seen.result), &after)?;
+                    if let Some(fault) = fault {
+                        beside::worsen(&mut aside, &fault);
+                    }
+                    let note = beside::said(&aside) + &pictures;
                     run.memo.beside.push(aside);
                     note
                 } else if all && run.memo.together && run.attempt == 1 && run.policy.shift.is_some()
@@ -2683,6 +2766,16 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                                 ..a.clone()
                             })
                             .collect(),
+                        sights: run
+                            .memo
+                            .sights
+                            .iter()
+                            .map(|s| Sight {
+                                before: String::new(),
+                                after: String::new(),
+                                ..s.clone()
+                            })
+                            .collect(),
                         searching: run.memo.searching.clone(),
                         author: run.memo.author.clone(),
                     };
@@ -2705,6 +2798,16 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         continue;
                     }
                     let record = row.after_result.and_then(|id| runner::record(db, id).ok());
+                    let mut output = record
+                        .as_ref()
+                        .map(|r| tail(&r.output, 4096))
+                        .unwrap_or_default();
+                    // The reason comes last, where it is read first.
+                    for sight in run.memo.sights.iter().filter(|s| s.check == row.check) {
+                        if !sight.fault.is_empty() {
+                            output.push_str(&format!("{} {}\n", sight.fault, sight.say));
+                        }
+                    }
                     feedback.push(Feedback {
                         kind: "check".into(),
                         name: row.check.clone(),
@@ -2713,7 +2816,7 @@ pub(super) fn drive(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()
                         } else {
                             "This check must pass and does not.".into()
                         },
-                        output: record.map(|r| tail(&r.output, 4096)).unwrap_or_default(),
+                        output,
                     });
                 }
                 if !feedback.is_empty()
@@ -3732,6 +3835,7 @@ pub(super) fn evidence(db: &Connection, id: &str) -> Result<Bundle> {
         policy: run.policy,
         table: run.memo.table,
         beside: run.memo.beside,
+        sights: run.memo.sights,
         results,
         opinions: run.memo.opinions,
         authors: run.memo.authors,

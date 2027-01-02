@@ -62,6 +62,9 @@ pub(super) struct Parcel {
     /// What its owner attached to the goal, on the way out, in base64.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attached: Vec<(Attached, String)>,
+    /// The pictures of pages, whose bytes follow those of the copies: the copy, the digest and how many bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<(String, String, usize)>,
 }
 
 #[derive(Serialize, Deserialize)]

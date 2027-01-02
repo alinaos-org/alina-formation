@@ -521,6 +521,7 @@ pub(super) fn run(kind: Kind, glance: Option<&Glance>) -> Card {
         if worse > 0 {
             fields.push(part("Outside the criteria", &worsened(worse)));
         }
+        fields.extend(looked(&run.sights));
         if !run.altered.is_empty() {
             fields.push(part("Earlier tests", &rewritten(run.altered.len())));
         }
@@ -622,6 +623,41 @@ fn worsened(count: usize) -> String {
         "{count} other {} may be worse than before.",
         if count == 1 { "check" } else { "checks" }
     )
+}
+
+/// How the pages look now, for someone who sees no picture. Each page is told
+/// once, at the first size where it differs. The words were made from the
+/// pictures, and what they quote from a page is held to the rule of `cut`.
+fn looked(sights: &[crate::bench::Sight]) -> Vec<Part> {
+    use crate::bench::Seeing;
+    if sights.is_empty() {
+        return vec![];
+    }
+    let changed: Vec<_> = sights
+        .iter()
+        .filter(|s| s.state != Seeing::Same || !s.fault.is_empty())
+        .collect();
+    let mut told: Vec<&crate::bench::Sight> = vec![];
+    for s in &changed {
+        if !told.iter().any(|t| t.check == s.check && t.page == s.page) {
+            told.push(s);
+        }
+    }
+    let mut out = vec![part(
+        "Pages",
+        &match changed.len() {
+            0 => format!("Look the same as before in all pictures, {}.", sights.len()),
+            n => format!("Look different in {n} of {} pictures.", sights.len()),
+        },
+    )];
+    for s in told.iter().take(3) {
+        let text = if s.fault.is_empty() { &s.say } else { &s.fault };
+        out.push(part("Page", &cut(text, 400)));
+    }
+    if told.len() > 3 {
+        out.push(part("Page", &format!("{} more changed.", told.len() - 3)));
+    }
+    out
 }
 
 /// By number only, for the same reason.
@@ -771,6 +807,7 @@ fn read(fields: &mut Vec<Part>, glance: &Glance) {
     if worse > 0 {
         fields.push(part("Outside the criteria", &worsened(worse)));
     }
+    fields.extend(looked(&run.sights));
     if !run.altered.is_empty() {
         fields.push(part("Earlier tests", &rewritten(run.altered.len())));
     }
@@ -1181,9 +1218,47 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_told_once_and_in_words_these_controls_allow() {
+        let sight = |page: &str, width, state, say: &str| crate::bench::Sight {
+            check: "pages".into(),
+            page: page.into(),
+            width,
+            height: 800,
+            state,
+            part: 40,
+            area: [0; 4],
+            before: String::new(),
+            after: String::new(),
+            say: say.into(),
+            fault: String::new(),
+        };
+        use crate::bench::Seeing::{Changed, Same};
+        assert!(looked(&[]).is_empty());
+        let same = looked(&[sight("home", 800, Same, "Home looks the same.")]);
+        assert_eq!(same.len(), 1);
+        assert_eq!(same[0].text, "Look the same as before in all pictures, 1.");
+        let got: Vec<String> = looked(&[
+            sight("home", 800, Same, "Home looks the same."),
+            sight("dark", 800, Changed, "Dark changed."),
+            sight("dark", 390, Changed, "Dark changed here too."),
+            sight("odd", 390, Changed, "Odd \u{202e} changed."),
+        ])
+        .into_iter()
+        .map(|p| p.text)
+        .collect();
+        assert_eq!(
+            got[..2],
+            ["Look different in 3 of 4 pictures.", "Dark changed."]
+        );
+        assert_eq!(got.len(), 3);
+        assert!(got[2].starts_with("Not shown."));
+    }
+
+    #[test]
     fn a_run_card_never_carries_source_paths_patches_or_output() {
         let mut stopped = runs::fixture(RunState::Stopped, Stage::Test);
         let criteria = Criteria {
+            looks: vec![],
             schema: CRITERIA_SCHEMA.into(),
             statement: "SECRET statement".into(),
             expect: vec![],
@@ -1196,6 +1271,7 @@ mod tests {
         };
         stopped.criteria = Some(Box::new(criteria.clone()));
         stopped.ask = Some(Box::new(Ask::Review {
+            sights: vec![],
             goal: stopped.goal.clone(),
             criteria: Box::new(criteria),
             patch: "diff --git a/src/secret.rs b/src/secret.rs\n+SECRET line\n".into(),
@@ -1285,8 +1361,10 @@ mod tests {
     fn a_finished_change_is_told_without_its_source() {
         let mut done = runs::fixture(RunState::Verified, Stage::Prepare);
         done.ask = Some(Box::new(Ask::Review {
+            sights: vec![],
             goal: done.goal.clone(),
             criteria: Box::new(Criteria {
+                looks: vec![],
                 schema: CRITERIA_SCHEMA.into(),
                 statement: "SECRET".into(),
                 expect: vec![],

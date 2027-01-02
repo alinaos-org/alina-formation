@@ -1084,6 +1084,9 @@ impl Panel {
                     .child(checks(&run.table)),
             );
         }
+        if !run.sights.is_empty() {
+            body = body.child(self.pictures.card(&run.sights));
+        }
         if !run.altered.is_empty() {
             let said = format!(
                 "This change removes or rewrites lines in tests you already had: {}. The checks pass with the new versions. Read what the old ones expected before you keep it.",
