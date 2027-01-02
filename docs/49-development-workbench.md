@@ -960,7 +960,7 @@ formation clean off
 A run goes only when all of this holds:
 
 * It is finished, and nothing happened to it for the days you name. Putting it on a branch counts.
-* It has no verified change, or its commit is on a local branch of your repository now. Formation looks at the repository each time, so a deleted branch keeps the run.
+* It has no verified change, or its commit is on a local branch of your repository now. With [several repositories](56-several-repositories.md), each that got the change must have it. Formation looks at the repository each time, so a deleted branch keeps the run.
 * It is not among the newest three of its project.
 * No unfinished work starts from it.
 
@@ -974,7 +974,7 @@ Stopped runs and [conversations](55-edit-live.md) always stay. Removal is for go
 
 `formation queue news on`, or the button in the queue, asks GitHub once a day for the number of the newest release. It is off until you turn it on. The request holds Formation's name and nothing about you, but GitHub sees your address, as with any page. `formation health` and **Home** then name the new version. With notices on, you get one for each version. Nothing is downloaded or installed. [Upgrade](51-install.md#upgrade-or-remove) when it suits you.
 
-[ADR 119](adr/119-everyday-improvements.md) records the rules for all six.
+[ADR 120](adr/120-everyday-improvements.md) records the rules for all six.
 
 ### Leave it alone for a week
 

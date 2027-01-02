@@ -169,7 +169,7 @@ T3 Code takes webhooks with signatures, filters and protection against duplicate
 
 ### 12. Small improvements that fit together (small)
 
-Done on 2027-01-01. [ADR 119](adr/119-everyday-improvements.md)
+Done on 2027-01-01. [ADR 120](adr/120-everyday-improvements.md)
 
 | Improvement | Why | Files |
 |---|---|---|

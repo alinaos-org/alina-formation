@@ -1,4 +1,4 @@
-# 119 · Six small improvements for every day
+# 120 · Six small improvements for every day
 
 **Date:** 2027-01-01 · **Status:** implemented in Linux preview. Extends [079](079-run-queue.md), [084](084-going-on-alone.md), [085](085-new-goals-from-a-session.md) and [095](095-left-alone-for-a-week.md)
 
