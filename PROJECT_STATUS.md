@@ -6,6 +6,27 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## Goals from GitHub issues and failed checks · 2027-01-01
+
+Branch `claude/project-thread-say0vo`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **An open issue becomes a goal** from the window, the command or a JSON request. The owner reads and can change it before anything starts. [How it works](docs/49-development-workbench.md#start-goals-from-github), [ADR 113](docs/adr/113-goals-from-github.md)
+* **GitHub can start work once the owner arranges it.** Formation starts on issues the owner labels, and on failed checks of a branch's newest commit. Only the owner's own label on unchanged words counts, each label or failed commit starts at most one run, a reviewer is required, and there is a daily limit.
+* **Formation only reads GitHub for this.** A pull request the owner confirms later ends with `Closes #N`.
+* **The phone page lists what may start from GitHub,** to read only.
+* **The run ledger is now version 16,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic clients and a stand-in for GitHub.
+
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop | Passed, clean |
+| The 36 checks of the runner group, with the new `check_issues`, and `check_support`, `check_cleanup` and `check_workbench`, on the package built from the code of `dab4713` | 35 passed the first time. `talk` and `runs_ui` failed beside other checks, because they compare the check scopes of the whole computer, and passed alone. `shift_ui` still expected an older sentence and `runner` lacked a test tool. Both passed after that was corrected |
+| GitHub's five checks of `dc78f86`, which hides one key hint in the window after that package was built | Passed |
+| The other check groups | Not run for this work |
+
+**Not done.** It has not been tried against the real GitHub. There are no webhooks, and Linear and Jira are not read. Formation posts no comment, does not read the discussion below an issue and does not repair its own failed pull requests by itself. There is no voice or glasses action for it. A failed commit must already be on this computer. Next: try it on a real repository of the owner.
+
 ## Going on after a usage limit · 2026-12-31
 
 Branch `claude/project-thread-ct7ue6`. ALINA did this work through Claude Code on the owner's Claude subscription.

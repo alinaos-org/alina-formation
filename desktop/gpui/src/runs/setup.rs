@@ -686,6 +686,7 @@ impl Panel {
                 (self.setup.beside, self.setup.read_only) = (false, false);
                 self.setup.repos = None;
                 self.project = Some(project);
+                self.issues.leave();
                 self.runs.clear();
                 self.status = say.to_owned();
                 self.ask(wb::Action::Projects, true);

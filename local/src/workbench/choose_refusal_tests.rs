@@ -31,6 +31,7 @@ fn waiting(policy: Policy) -> RunView {
         lands: vec![],
         unfinished: None,
         pull: None,
+        origin: None,
         whole: None,
         id: RUN.into(),
         project: 1,

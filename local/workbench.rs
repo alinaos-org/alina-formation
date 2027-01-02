@@ -306,6 +306,9 @@ pub enum Action {
         policy: Policy,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         script: Option<Box<Script>>,
+        /// What on GitHub the goal came from, when it came from there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        origin: Option<Origin>,
     },
     /// Ask for changes to a verified change. A new run starts from its files
     /// and does what `note` asks. The earlier run stays as it is. Without a
@@ -471,6 +474,45 @@ pub enum Action {
         /// What the owner said about particular lines of that run's result.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         remarks: Vec<Remark>,
+        /// What on GitHub the goal came from, when it came from there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        origin: Option<Origin>,
+    },
+    /// Read the open issues of a project's repository on GitHub, newest
+    /// change first, each with the goal it would make. Starts nothing.
+    Issues {
+        project: i64,
+        /// Only issues with this label.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        label: String,
+        /// Only this issue.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        number: Option<u64>,
+    },
+    /// Let GitHub start work in a project: issues that the owner labels, or
+    /// failed checks of a branch. Who answers, who reviews, how much one goal
+    /// may use and how many a day are decided here. A project has one of each
+    /// kind, and saving it again replaces it. Only a trusted host sends this.
+    Watch {
+        project: i64,
+        source: Source,
+        policy: Policy,
+        advisor: Advisor,
+        reviewer: Advisor,
+        /// Goals it may start in 24 hours.
+        daily: u32,
+    },
+    /// Look on GitHub once now and start what is found, whether or not
+    /// Formation goes on by itself. Only a trusted host sends this, after the
+    /// owner read what it asks and may use.
+    WatchNow {
+        watch: i64,
+        #[serde(default)]
+        confirmed: bool,
+    },
+    /// Take that back. Work already started goes on.
+    EndWatch {
+        watch: i64,
     },
     Queue,
     /// Take an entry that is not running off the list. Its run stays.
@@ -1396,6 +1438,9 @@ pub struct QueueItem {
     /// The other computer it is to run on.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub place: String,
+    /// What on GitHub it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -1449,6 +1494,156 @@ pub struct Repeated {
     /// Why it did not start when it was last due, in plain words.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+}
+
+/// What on GitHub a goal came from.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "from", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Origin {
+    Issue {
+        /// Its owner and name on github.com.
+        repository: String,
+        number: u64,
+    },
+    Checks {
+        repository: String,
+        branch: String,
+        /// The commit they failed on. The run starts from it.
+        commit: String,
+    },
+}
+
+impl Origin {
+    pub fn repository(&self) -> &str {
+        match self {
+            Self::Issue { repository, .. } | Self::Checks { repository, .. } => repository,
+        }
+    }
+    pub fn valid(&self) -> bool {
+        valid_repository(self.repository())
+            && match self {
+                Self::Issue { number, .. } => *number > 0,
+                Self::Checks { branch, commit, .. } => {
+                    valid_branch(branch) && hex(commit, &[40, 64])
+                }
+            }
+    }
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn say(&self) -> String {
+        match self {
+            Self::Issue { repository, number } => format!("issue {number} of {repository}"),
+            Self::Checks {
+                repository, branch, ..
+            } => format!("failed checks of {branch} in {repository}"),
+        }
+    }
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn url(&self) -> String {
+        match self {
+            Self::Issue { repository, number } => {
+                format!("https://github.com/{repository}/issues/{number}")
+            }
+            Self::Checks {
+                repository, commit, ..
+            } => format!("https://github.com/{repository}/commit/{commit}"),
+        }
+    }
+}
+
+/// An owner and a name as github.com writes them, and nothing that could be
+/// read as another address.
+pub fn valid_repository(text: &str) -> bool {
+    let plain = |t: &str| {
+        (1..=100).contains(&t.len())
+            && !t.starts_with(['.', '-'])
+            && t.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+    };
+    text.split_once('/')
+        .is_some_and(|(owner, name)| plain(owner) && plain(name))
+}
+
+/// An open issue on GitHub. Its words are somebody else's.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Issue {
+    pub number: u64,
+    pub title: String,
+    /// Who wrote it. Empty when that account is gone.
+    pub by: String,
+    pub labels: Vec<String>,
+    /// The goal it would make, for the owner to read and change.
+    pub goal: String,
+    /// The goal leaves out the end of a long issue.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shortened: bool,
+}
+
+/// What on GitHub may start work.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "on", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Source {
+    /// An open issue, once the owner puts this label on it.
+    Issues { label: String },
+    /// Failed checks on the newest commit of a branch. Empty for the
+    /// repository's default branch.
+    Checks {
+        #[serde(default)]
+        branch: String,
+    },
+}
+
+/// The label that starts work unless the owner names another.
+#[allow(dead_code)] // The worker does not need it.
+pub const LABEL: &str = "formation";
+
+impl Source {
+    pub fn valid(&self) -> bool {
+        match self {
+            Self::Issues { label } => {
+                (1..=50).contains(&label.chars().count())
+                    && label.trim() == label
+                    && !label.chars().any(hidden)
+            }
+            Self::Checks { branch } => branch.is_empty() || valid_branch(branch),
+        }
+    }
+    /// What starts work, as the end of a sentence.
+    #[allow(dead_code)] // The worker does not need it.
+    pub fn say(&self) -> String {
+        match self {
+            Self::Issues { label } => format!("issues you label {label}"),
+            Self::Checks { branch } if branch.is_empty() => {
+                "failed checks of the default branch".into()
+            }
+            Self::Checks { branch } => format!("failed checks of {branch}"),
+        }
+    }
+}
+
+/// What may start work in one project from GitHub.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Watch {
+    pub id: i64,
+    pub project: i64,
+    pub name: String,
+    pub repository: String,
+    pub source: Source,
+    /// The GitHub account of the owner. Only its label counts.
+    pub account: String,
+    pub policy: Policy,
+    pub advisor: Advisor,
+    pub reviewer: Advisor,
+    pub daily: u32,
+    /// Goals it started in the last 24 hours.
+    pub used: u32,
+    /// When it last looked, in seconds since 1970. 0 before the first time.
+    pub looked: i64,
+    /// What it found that did not start, in plain words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
+    /// The owner has to do something about that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stuck: bool,
 }
 
 /// What private sessions may start in one project.
@@ -2803,6 +2998,9 @@ pub struct RunView {
     /// The pull request Formation opened or moved on for this change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pull: Option<Pull>,
+    /// What on GitHub the goal came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
     pub journal: Vec<Step>,
     pub created: i64,
     pub updated: i64,
@@ -3777,6 +3975,14 @@ pub enum View {
     Pull {
         status: Box<PullStatus>,
     },
+    Issues {
+        project: i64,
+        repository: String,
+        issues: Vec<Issue>,
+        /// There are more than these.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        more: bool,
+    },
     Discarded {
         run: String,
     },
@@ -3812,6 +4018,9 @@ pub enum View {
         repeats: Vec<Repeated>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         allowed: Vec<Allowed>,
+        /// What may start work from GitHub.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        watches: Vec<Watch>,
         #[serde(default)]
         background: Background,
     },

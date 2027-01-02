@@ -5,6 +5,7 @@ mod agents;
 mod chat;
 mod computers;
 mod generate;
+mod issues;
 mod mcp;
 mod phone;
 mod project;
@@ -71,6 +72,8 @@ fn run(args: &[String]) -> Res<u8> {
         "undo" => runs::undo(&ctx),
         "remove" => runs::remove(&ctx),
         "queue" => queue::queue(&ctx),
+        "issues" => issues::issues(&ctx),
+        "watch" => issues::watch(&ctx),
         "health" => queue::health(&ctx),
         "phone" => phone::phone(&ctx),
         "computer" => computers::computer(&ctx),

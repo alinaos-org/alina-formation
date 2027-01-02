@@ -287,7 +287,7 @@ fn rearrange(db: &mut Connection, project: i64, mut all: Vec<Linked>) -> Result<
             )?;
         }
     }
-    for table in ["queue", "repeats", "allowed"] {
+    for table in ["queue", "repeats", "allowed", "watches"] {
         let rows = tx
             .prepare(&format!("SELECT rowid,policy FROM {table} WHERE project=?"))?
             .query_map([project], |r| {
