@@ -10,6 +10,7 @@ mod aside_list_tests;
 mod aside_mode_tests;
 #[cfg(test)]
 mod aside_pytest_tests;
+mod attach;
 mod background;
 #[cfg(test)]
 mod battery_tests;
@@ -274,6 +275,9 @@ const MIGRATIONS: &[&str] = &[
         at INTEGER NOT NULL,
         PRIMARY KEY(talk,seq)) STRICT;
     PRAGMA user_version=15;",
+    // A policy may now name attached files, which an older Formation would
+    // refuse to read.
+    "PRAGMA user_version=16;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -911,6 +915,7 @@ fn searches(run: &RunView) -> String {
 /// One sentence for speech or a compact card. No source text or paths.
 fn say(view: &View) -> String {
     match view {
+        View::Attached { files } => attach::say(files),
         View::Desk {
             name,
             repository: None,
@@ -1541,6 +1546,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             script,
         } => {
             project_name(project)?;
+            attach::check(&policy)?;
             let run = cycle::begin(&mut db, project, &goal, policy, script.map(|s| *s), emit)?;
             Ok(View::Run { run: Box::new(run) })
         }
@@ -1704,16 +1710,26 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             seen,
             confirmed,
             revises,
+            attached,
         } => {
-            let revises = revises.as_deref();
-            spoken::start(&mut db, project, goal.trim(), revises, &seen, confirmed)?;
+            let goal = spoken::Goal {
+                text: goal.trim(),
+                revises: revises.as_deref(),
+                attached,
+            };
+            spoken::start(&mut db, project, goal, &seen, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
         Action::RepeatNow { repeat, confirmed } => {
             repeat::once(&mut db, repeat, confirmed)?;
             queue::attend(&mut db, false, emit)
         }
-        Action::EndRepeat { repeat } => repeat::end(&db, repeat),
+        Action::EndRepeat { repeat } => {
+            let view = repeat::end(&db, repeat);
+            let _ = attach::sweep(&db, &[]);
+            view
+        }
+        Action::Attach { files } => attach::take(&db, &files),
         Action::SetBackground { on } => {
             background::set(on)?;
             if on {

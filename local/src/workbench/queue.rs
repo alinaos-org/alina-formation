@@ -7,8 +7,8 @@
 //! worker is recovered on the next start, and a request whose outcome is not
 //! known is left for the owner instead of being sent again.
 use super::{
-    background, consult, cycle, health, notice, now, parts, project_name, race, remote, repeat,
-    runner, space,
+    attach, background, consult, cycle, health, notice, now, parts, project_name, race, remote,
+    repeat, runner, space,
 };
 use crate::{Result, Store, bench::*, native};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -476,6 +476,8 @@ pub(super) fn fit(
         consult::check(&fixed.advisor)?;
     }
     race::check(policy)?;
+    policy.seen_by([advisor].into_iter().chain(reviewer))?;
+    attach::check(policy)?;
     need(db, project)?;
     let (_, checks) = runner::grant(db, project)?.ok_or(cycle::NO_GRANT)?;
     cycle::granting(policy, &checks)
@@ -590,9 +592,11 @@ pub(super) fn place(
 
 /// Take an entry off the list. Its run, if it has one, stays.
 pub(super) fn remove(db: &Connection, item: i64) -> Result<View> {
+    let let_go = job(db, item).map_or_else(|_| vec![], |job| job.policy.attached);
     if db.execute("DELETE FROM queue WHERE id=? AND state<>'running'", [item])? != 1 {
         return Err("That entry is running or is no longer listed. Stop it first.".into());
     }
+    let _ = attach::sweep(db, &let_go);
     list(db)
 }
 

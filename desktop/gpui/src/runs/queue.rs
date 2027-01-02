@@ -352,6 +352,7 @@ impl Panel {
         self.lines.read = Some(Instant::now());
         match then {
             Then::Add => {
+                self.attached.clear();
                 self.goal.update(cx, |e, cx| e.set("", cx));
                 self.status = if self.plan.every().is_some() {
                     format!("Saved. {say}")
@@ -360,6 +361,7 @@ impl Panel {
                 };
             }
             Then::Change => {
+                self.attached.clear();
                 self.revising = false;
                 self.note.update(cx, |e, cx| e.set("", cx));
                 self.review.sent();

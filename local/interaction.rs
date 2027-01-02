@@ -195,6 +195,10 @@ pub enum Intent {
     /// Start one new goal, with what its owner allowed ahead of time.
     StartWork {
         goal: String,
+        /// Files that go with it, as the worker's `attach` gave them back to
+        /// the host. They are named on the card before anything is sent.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attached: Vec<crate::bench::Attached>,
     },
     /// Ask for changes to a finished result: the project's latest run, or a
     /// result this session was shown. It starts as new work does.

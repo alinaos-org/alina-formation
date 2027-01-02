@@ -5,7 +5,7 @@
 //! Formation is the client. It offers the agent neither files nor a terminal
 //! of its own, because the sandbox already holds all that the agent may use.
 use super::cell::{self, Running};
-use crate::{Result, bench::*};
+use crate::{Result, bench::*, live::Picture};
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -35,6 +35,8 @@ pub(super) struct Who {
     pub version: String,
     /// What starts its sign-in in a terminal, after its usual arguments.
     pub sign_in: Option<Vec<String>>,
+    /// It says that it can be given pictures.
+    pub sees: bool,
 }
 
 /// The models a session offers.
@@ -336,6 +338,7 @@ impl<'a> Talk<'a> {
             title,
             version: label(&info["version"], 40),
             sign_in,
+            sees: said["agentCapabilities"]["promptCapabilities"]["image"] == true,
         })
     }
 
@@ -394,7 +397,12 @@ impl<'a> Talk<'a> {
         Ok(now)
     }
 
-    pub fn prompt(&mut self, text: &str, works: bool) -> Result<Turn> {
+    pub fn prompt(&mut self, text: &str, pictures: &[Picture], works: bool) -> Result<Turn> {
+        let pictures = pictures
+            .iter()
+            .map(|p| json!({"type": "image", "mimeType": p.media, "data": p.data}));
+        let words = json!({"type": "text", "text": text});
+        let prompt: Vec<_> = pictures.chain([words]).collect();
         self.works = works;
         self.said.clear();
         let done = self
@@ -402,7 +410,7 @@ impl<'a> Talk<'a> {
                 "session/prompt",
                 json!({
                     "sessionId": self.session,
-                    "prompt": [{"type": "text", "text": text}],
+                    "prompt": prompt,
                 }),
             )?
             .map_err(|no| self.refused(&no))?;

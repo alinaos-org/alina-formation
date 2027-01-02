@@ -8,6 +8,7 @@ models, one model under two names, an automatic choice and a missing Ollama.
 Ollama has one fixed address, so nothing else may use its port meanwhile.
 """
 
+import base64
 import json
 import os
 import signal
@@ -21,6 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import check_cycle as cyc
+from check_attach import png
 from check_cycle import EVIDENCE, GOAL, GOOD, ROOT, TRIPLE, WORKER, ask, call, change, git, refuse, start, wait_for
 
 ACCEPT = {"answer": "review", "verdict": "accept", "findings": ["It meets the criteria."]}
@@ -53,7 +55,7 @@ class Ollama(BaseHTTPRequestHandler):
         elif self.path == "/api/tags":
             send({"models": [{"name": n, "digest": d * 64} for n, d in s.models.items()]})
         elif self.path == "/api/show":
-            send({"capabilities": ["completion"], "model_info": {"general.architecture": "test", "test.context_length": s.holds}})
+            send({"capabilities": ["completion", *(["vision"] if s.sees else [])], "model_info": {"general.architecture": "test", "test.context_length": s.holds}})
         elif self.path == "/api/chat":
             s.asked.append(body)
             if s.hold.is_set():
@@ -170,7 +172,7 @@ def test(home, s):
         ({"client": "ollama"}, "Name one of them"),
     ]:
         assert consult(view, advisor)["ask"]["ask"] == "evidence" and said in journal(view["id"])[-1], (said, journal(view["id"]))
-    s.offline = False
+    s.offline = s.sees = False
     assert consult(view)["ask"]["ask"] == "evidence" and "Cloud access is enabled" in journal(view["id"])[-1], journal(view["id"])
     s.offline = True
     assert len(s.asked) == asked and not any(e["sent"] for e in exchanges(view["id"]))
@@ -192,6 +194,19 @@ def test(home, s):
     assert view.get("unconfirmed") == f"Ollama {CODER}" and len(s.asked) == asked + 2, view
     s.hold.clear()
     s.free.set()
+
+    # ---- A picture goes only to a model that says it can see, or nothing goes.
+    shot = base64.b64encode(png(320, 200)).decode()
+    files = ask(env, action="attach", files=[{"name": "wrong.png", "data": shot}])["files"]
+    view, asked = begin(consults=6, attached=files), len(s.asked)
+    view = consult(view)
+    assert len(s.asked) == asked and "cannot see pictures" in journal(view["id"])[-1], journal(view["id"])
+    s.sees = True
+    view = consult(view)
+    message = s.asked[-1]["messages"][0]
+    assert len(s.asked) == asked + 1 and view["ask"]["ask"] == "criteria", view
+    assert len(message["images"]) == 1 and "ATTACHED PICTURE 1: wrong.png" in message["content"], message["content"][:500]
+    s.sees = False
 
     # ---- An automatic choice takes such a model only where its owner said so.
     auto = {"client": "auto"}
@@ -223,6 +238,7 @@ if __name__ == "__main__":
         server.models = {CODER: "a", OTHER: "b", TWIN: "a", CLOUD: "c"}
         server.answers = {"evidence": EVIDENCE, "criteria": TRIPLE, "change": change(GOOD), "review": ACCEPT}
         server.offline, server.holds, server.reason, server.asked = True, 131072, "stop", []
+        server.sees = False
         server.hold, server.free = threading.Event(), threading.Event()
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

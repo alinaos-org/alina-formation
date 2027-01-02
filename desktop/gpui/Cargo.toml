@@ -11,6 +11,7 @@ formation = { path = "../../engine" }
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+base64 = "0.23.1"
 unicode-segmentation = "1"
 gpui = { version = "=0.3.0", default-features = false, features = ["wayland","font-kit"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["wayland","font-kit"] }

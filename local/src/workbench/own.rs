@@ -6,7 +6,7 @@
 //! because small models hand the example back. A request that would not fit
 //! leaves out whole files rather than being cut where nobody sees it. What
 //! comes back is a proposal like any other.
-use super::consult;
+use super::{attach::Given, consult};
 use crate::{Result, api, bench::*, ollama::Ollama, protocol::Model};
 use serde_json::{Value, json};
 use std::{
@@ -27,6 +27,8 @@ const LARGEST: u64 = 32 * 1024;
 const SMALLEST: u64 = 8 * 1024;
 /// Code has three to four bytes in a token. Counting three leaves room.
 const BYTES: u64 = 3;
+/// Room for one picture, in bytes of text: about 4000 tokens.
+const PICTURE: usize = 12 * 1024;
 /// What Ollama adds around a message.
 const AROUND: u64 = 256;
 /// Names of files or checks that a shape can still list.
@@ -39,6 +41,14 @@ fn found() -> Result<Vec<Model>> {
 /// The models installed here, by name.
 pub(super) fn models() -> Result<Vec<String>> {
     Ok(found()?.into_iter().map(|m| m.name).collect())
+}
+
+/// Whether an installed model says that it can see pictures.
+pub(super) fn sees(name: &str) -> bool {
+    found()
+        .ok()
+        .and_then(|all| named(all, name).ok())
+        .is_some_and(|m| Ollama::within(QUICK, QUICK).sees(&m).unwrap_or(false))
 }
 
 /// The model the owner named, or the only one there is.
@@ -82,7 +92,7 @@ const EDITS: &str = "An edit with \"write\" holds the whole text of a file, new 
 /// The request in plain sections, with what to do at the end. A small model
 /// reads code better as code than as one long quoted string, and loses what
 /// was said before it.
-fn plain(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
+fn plain(ask: &Ask, last: &str, unseen: &[String], given: &Given) -> Result<String> {
     let whole = consult::task(ask);
     let (task, shapes) = whole
         .split_once("SHAPE\n")
@@ -98,8 +108,9 @@ fn plain(ask: &Ask, last: &str, unseen: &[String]) -> Result<String> {
         files.push_str(&format!("FILE {}\n{}\nEND OF FILE\n", file.path, file.text));
     }
     Ok(format!(
-        "{RULES}DATA\n{}\n{files}{}{}{}{edits}GOAL\n{}\n",
+        "{RULES}DATA\n{}\n{files}{}{}{}{}{edits}GOAL\n{}\n",
         serde_json::to_string_pretty(&rest)?,
+        given.plain(),
         consult::missing(unseen)?,
         consult::again(last),
         task.replace("An edit is one of the shapes under EDITS. ", "")
@@ -204,17 +215,19 @@ fn shape(ask: &Ask) -> Value {
 pub(super) fn ask(
     name: &str,
     ask: &Ask,
+    given: &Given,
     last: &str,
     stop: &AtomicBool,
 ) -> (Result<String>, Exchange) {
     let mut exchange = Exchange::default();
-    let text = asked(name, ask, last, stop, &mut exchange);
+    let text = asked(name, ask, given, last, stop, &mut exchange);
     (text, exchange)
 }
 
 fn asked(
     name: &str,
     ask: &Ask,
+    given: &Given,
     last: &str,
     stop: &AtomicBool,
     exchange: &mut Exchange,
@@ -232,17 +245,30 @@ fn asked(
         return Err("This is the model that wrote the change, under another name.".into());
     }
     let holds = Ollama::within(QUICK, QUICK).context(&model)?;
-    let (brief, unseen) = consult::fit(ask, reads(holds.min(LARGEST)), |ask, unseen| {
-        plain(ask, last, unseen)
-    })?;
-    let (size, answer) = room(brief.len(), holds);
+    if !given.pictures.is_empty() && !Ollama::within(QUICK, QUICK).sees(&model)? {
+        return Err(format!(
+            "{} cannot see pictures. Nothing was sent. Choose another model, or leave the pictures out.",
+            model.name
+        )
+        .into());
+    }
+    // A picture takes room that its words do not show.
+    let pictures = given.pictures.len() * PICTURE;
+    let most = reads(holds.min(LARGEST)).saturating_sub(pictures);
+    let (brief, unseen) = consult::fit(ask, most, |ask, unseen| plain(ask, last, unseen, given))?;
+    let (size, answer) = room(brief.len() + pictures, holds);
     exchange.unseen = unseen;
     exchange.served = model.name.clone();
+    let mut message = json!({"role": "user", "content": brief});
+    if !given.pictures.is_empty() {
+        let all: Vec<&str> = given.pictures.iter().map(|p| &p.data[..]).collect();
+        message["images"] = json!(all);
+    }
     let payload = json!({
         "model": model.name, "stream": true, "think": false, "format": shape(ask),
         // Refuse a request that does not fit. Never cut it silently.
         "truncate": false, "shift": false,
-        "messages": [{"role": "user", "content": brief}],
+        "messages": [message],
         // The same words again would lose the same way.
         "options": {"num_ctx": size, "num_predict": answer,
             "temperature": if tried(ask, last) { 0.6 } else { 0.0 }},
@@ -331,14 +357,14 @@ mod tests {
             files: vec!["calc.py".into()],
             truncated: false,
         };
-        let text = plain(&ask, "", &[]).unwrap();
+        let text = plain(&ask, "", &[], &Given::default()).unwrap();
         assert!(text.contains("Add triple.") && !text.contains("SHAPE"));
         assert!(text.contains("at most 12 paths") && text.starts_with(RULES));
         let owner = Ask::Approve {
             goal: String::new(),
             parts: vec![],
         };
-        assert!(plain(&owner, "", &[]).is_err());
+        assert!(plain(&owner, "", &[], &Given::default()).is_err());
         let shape = shape(&ask);
         let answer = &shape["properties"];
         assert_eq!(answer["answer"]["enum"], json!(["evidence"]));

@@ -2,6 +2,7 @@
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
+mod attached;
 pub(super) mod change;
 mod choosing;
 mod machines;
@@ -436,6 +437,11 @@ enum Tap {
     Resume,
     Details,
     Advanced,
+    /// Choose files that go with the goal, or take a copied picture.
+    Attach,
+    Paste,
+    /// Leave one of them out again.
+    Detach(usize),
     Reply,
     Remove,
     ConfirmRemove,
@@ -541,6 +547,8 @@ pub(super) struct Panel {
     scroll: gpui::ScrollHandle,
     goal: Entity<Editor>,
     file: Entity<Editor>,
+    /// Pictures and text files for the next goal, cleaned and kept.
+    attached: Vec<wb::Attached>,
     /// The parts of a split goal, one for each line.
     parts: Entity<Editor>,
     /// How the next run works.
@@ -664,6 +672,7 @@ impl Panel {
             scroll: gpui::ScrollHandle::default(),
             goal,
             file,
+            attached: vec![],
             parts,
             plan: plan::Plan::default(),
             changing: false,
@@ -1019,6 +1028,7 @@ impl Panel {
                     if from.read(cx).value() == sent {
                         from.update(cx, |e, cx| e.set("", cx));
                     }
+                    self.attached.clear();
                     if self.revised.is_some() {
                         self.review.sent();
                     }
@@ -1216,6 +1226,7 @@ impl Panel {
                 }
                 self.bundle = Some(bundle);
             }
+            wb::View::Attached { files } => self.attach(say, files),
             wb::View::Discarded { run } => {
                 if self.open_run() == Some(run.as_str()) {
                     self.close();
@@ -1304,6 +1315,11 @@ impl Panel {
                 }
             }
             (Tap::Begin, None, _) => self.begin(cx),
+            (tap @ (Tap::Attach | Tap::Paste | Tap::Detach(_)), run, _)
+                if run.is_none() || self.revising =>
+            {
+                self.attaching(tap, cx)
+            }
             (Tap::Open(i), None, _) => {
                 if let Some(brief) = self.runs.get(i) {
                     self.opening = Some(brief.id.clone());
@@ -1555,7 +1571,7 @@ impl Panel {
                         run: run.clone(),
                         note: note.trim().to_owned(),
                         remarks: self.review.remarks.clone(),
-                        policy: None,
+                        policy: self.changed_policy().map(Box::new),
                         script: None,
                     });
                     if self.driver.is_some() {
@@ -1598,7 +1614,7 @@ impl Panel {
                     wb::Action::Enqueue {
                         project: open.project,
                         goal,
-                        policy: open.policy.single(),
+                        policy: self.changed_policy().unwrap_or(open.policy.single()),
                         advisor: self.setup.team.answers(),
                         reviewer: self.setup.team.reviews(),
                         revises: Some(run),
@@ -1871,6 +1887,8 @@ impl Panel {
                     cx.stop_propagation();
                     return;
                 }
+                "a" if k.modifiers.shift => Tap::Attach,
+                "v" if k.modifiers.shift => Tap::Paste,
                 "delete" if k.modifiers.shift => Tap::ConfirmRemove,
                 "delete" => Tap::Remove,
                 "g" if k.modifiers.shift => Tap::ConfirmConsult,

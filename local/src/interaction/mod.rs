@@ -164,7 +164,7 @@ impl Session {
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
             Intent::RefreshAll => Item::Refresh(vec![]),
-            Intent::StartWork { goal } => Item::Work(runs::Work::new(goal)),
+            Intent::StartWork { goal, attached } => Item::Work(runs::Work::new(goal, attached)),
             Intent::AskChanges { note, result } => Item::Work(runs::Work::changing(note, result)),
             Intent::TalkStatus => Item::Talk(talks::Control::new(talks::Kind::Status)),
             Intent::TalkSay { text } => Item::Talk(talks::Control::new(talks::Kind::Say(text))),

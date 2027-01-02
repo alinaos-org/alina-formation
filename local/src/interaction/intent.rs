@@ -172,7 +172,10 @@ fn recognize(text: String) -> Answer<Intent> {
                     "new project " => Create { name: value.into() },
                     "open project " => Open { name: value.into() },
                     "rename project " => Rename { name: value.into() },
-                    "start work on " => StartWork { goal: value.into() },
+                    "start work on " => StartWork {
+                        goal: value.into(),
+                        attached: vec![],
+                    },
                     _ => {
                         let mut parts = value
                             .to_ascii_lowercase()
@@ -307,7 +310,11 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
     }
     match &action {
         Create { name } | Open { name } | Rename { name } => safe(name, 80)?,
-        GoalNamed { name } | ChooseNamed { name } | StartWork { goal: name } => safe(name, 420)?,
+        GoalNamed { name } | ChooseNamed { name } => safe(name, 420)?,
+        StartWork { goal, attached } => {
+            safe(goal, 420)?;
+            crate::bench::validate_attached(attached).map_err(|_| Reason::Invalid)?;
+        }
         AskChanges {
             result: Some(0), ..
         } => return Err(Reason::Missing),
@@ -486,6 +493,7 @@ mod tests {
                 "Start work on the CSV export, which drops the last row.",
                 Intent::StartWork {
                     goal: "the CSV export, which drops the last row.".into(),
+                    attached: vec![],
                 },
             ),
         ] {
@@ -600,8 +608,22 @@ mod tests {
             (Intent::StopQueue, Goals, true),
             (Intent::RepeatNow, Goals, false),
             (Intent::RepeatNow, Projects, true),
-            (Intent::StartWork { goal: "x".into() }, Goals, false),
-            (Intent::StartWork { goal: "x".into() }, Projects, true),
+            (
+                Intent::StartWork {
+                    goal: "x".into(),
+                    attached: vec![],
+                },
+                Goals,
+                false,
+            ),
+            (
+                Intent::StartWork {
+                    goal: "x".into(),
+                    attached: vec![],
+                },
+                Projects,
+                true,
+            ),
             (
                 Intent::AskChanges {
                     note: "x".into(),

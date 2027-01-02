@@ -201,6 +201,47 @@ fn a_refused_run_leaves_the_typed_goal(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_goal_takes_the_files_the_worker_prepared_and_no_others(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.describe("Make the totals fit.");
+    desk.with(|p, _, cx| p.hand_over(&["/home/me/wrong.png".into()], cx));
+    let attach = desk.take(|a| matches!(a, wb::Action::Attach { .. }));
+    let wb::Action::Attach { files } = &attach.action else {
+        unreachable!()
+    };
+    assert_eq!(files[0].path, "/home/me/wrong.png");
+    assert!(desk.with(|p, _, _| p.attached.is_empty()));
+    let file = |name: &str, digit: &str| wb::Attached {
+        name: name.into(),
+        media: "image/png".into(),
+        bytes: 900,
+        sha256: digit.repeat(64),
+        width: 640,
+        height: 360,
+    };
+    let view = wb::View::Attached {
+        files: vec![file("wrong.png", "a"), file("other.png", "b")],
+    };
+    attach
+        .say
+        .send(wb::Event::View {
+            v: wb::VERSION,
+            say: "Ready.".into(),
+            view: Box::new(view),
+        })
+        .unwrap();
+    drop(attach);
+    desk.tick();
+    desk.with(|p, window, cx| p.act(Tap::Detach(1), window, cx));
+    desk.keys("ctrl-enter");
+    let begun = desk.take(begins);
+    let wb::Action::Begin { policy, .. } = &begun.action else {
+        unreachable!()
+    };
+    assert_eq!(policy.attached, [file("wrong.png", "a")]);
+}
+
+#[gpui::test]
 fn another_run_shows_none_of_a_workers_progress(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
     desk.open(run(A, wb::RunState::Stopped));

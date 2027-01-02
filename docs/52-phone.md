@@ -46,6 +46,8 @@ formation phone goals on --project calculator --requests 12 --daily 4
 
 It shows who answers, who reviews and where your project's text goes, and asks. This is the same arrangement that private [voice and glasses sessions](48-project-controls.md#development-runs) use, so it also lets those start goals. `formation phone goals off` takes it back.
 
+To show what is wrong, choose **Pictures and text files** and take a photo or choose a screenshot. The phone makes it smaller and sends it to your computer, which [removes the location](49-development-workbench.md#give-a-goal-pictures-and-files) and lists it with the models it will go to. Nothing goes to a model before you say yes.
+
 ## Alerts
 
 Turn them on under **Settings** on the phone. It then hears when a run needs you, when a result is ready and when a run ended without one. An alert says only how many, because a locked screen shows it. You can have it name the project and goal.
@@ -57,7 +59,7 @@ Alerts travel through the push service of the browser's maker: Apple, Google, Mo
 | It can | It cannot |
 |---|---|
 | Read runs, checks, reviews, parts, racing models and changes | Allow checks, or link a project |
-| Start a goal and ask for changes, where you arranged that | Choose models, or raise a limit |
+| Start a goal, with pictures or text files, and ask for changes, where you arranged that | Choose models, or raise a limit |
 | Change, leave out and start proposed parts | Turn on an API account or see a key |
 | Go on with a run, or stop it | Remove a run |
 | Put a result on a branch, take that back, bring it up to date | Push, merge or change your files |

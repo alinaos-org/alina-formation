@@ -565,6 +565,7 @@ pub(super) fn one(action: bench::Action) -> Answer<Vec<u8>> {
 /// A new goal, or changes to a finished result, as its owner said it.
 pub(super) struct Work {
     goal: String,
+    attached: Vec<bench::Attached>,
     changes: Option<Changes>,
 }
 
@@ -586,9 +587,10 @@ fn arranged(name: &str, paused: bool, run: Option<&str>) -> String {
 }
 
 impl Work {
-    pub fn new(goal: String) -> Self {
+    pub fn new(goal: String, attached: Vec<bench::Attached>) -> Self {
         Self {
             goal,
+            attached,
             changes: None,
         }
     }
@@ -596,6 +598,7 @@ impl Work {
     pub fn changing(note: String, number: Option<u8>) -> Self {
         Self {
             goal: note,
+            attached: vec![],
             changes: Some(Changes { number, run: None }),
         }
     }
@@ -633,7 +636,7 @@ impl Work {
         let run = earlier.as_ref().map(|r| r.id.as_str());
         let binding = ready.map(|(_, name, paused)| arranged(name, *paused, run));
         let known = found.as_ref().map(|(a, _, paused)| (a, *paused));
-        let card = prepare::work(&self.goal, earlier.as_ref(), known);
+        let card = prepare::work(&self.goal, &self.attached, earlier.as_ref(), known);
         for part in &card.fields {
             plain(&part.text, 420, false)?;
         }
@@ -663,6 +666,7 @@ impl Work {
             seen: name,
             confirmed: true,
             revises,
+            attached: self.attached,
         })?;
         live()?;
         send(&line)?;

@@ -37,6 +37,10 @@ def read():
     return json.loads(sys.stdin.readline())
 def record(prompt):
     with (root/"requests").open("a") as f:print(json.dumps(prompt),file=f)
+def see(pictures):
+    # Which pictures came with one prompt, by digest.
+    import hashlib
+    with (root/"pictures").open("a") as f:print(json.dumps([hashlib.sha256(p).hexdigest() for p in pictures]),file=f)
 def reply(default):
     if (root/"blind").exists():
         request=json.loads((root/"requests").read_text().splitlines()[-1])
@@ -152,9 +156,14 @@ if who=="codex":
     small_pipe()
     emit(id=4,result={"serviceTier":"fast" if (root/"fast").exists() else None,"thread":{"id":"th","modelProvider":"openai","ephemeral":True},"model":"codex-example","sandbox":{"type":"readOnly","networkAccess":False},"approvalPolicy":"never"})
     before_prompt()
-    msg=read()["params"]["input"]
-    assert len(msg)==1 and msg[0]["type"]=="text"
-    record(msg[0]["text"])
+    msg=read()
+    if msg["method"]=="model/list":
+        emit(id=6,result={"data":[{"model":"codex-example","inputModalities":["text"] if (root/"sightless").exists() else ["text","image"]}]})
+        msg=read()
+    msg=msg["params"]["input"]
+    assert msg[-1]["type"]=="text" and all(p["type"]=="localImage" for p in msg[:-1])
+    see([Path(p["path"]).read_bytes() for p in msg[:-1]])
+    record(msg[-1]["text"])
     emit(id=5,result={"turn":{"id":"t"}})
     def event(method,**kw):
         emit(method=method,params=dict(threadId="th",turnId="t",**kw))
@@ -186,7 +195,14 @@ elif who=="claude":
     if "--model" in a:assert flag("--model")=="claude-example"
     small_pipe()
     before_prompt()
-    record(sys.stdin.read())
+    said=sys.stdin.read()
+    if "--input-format" in a:
+        import base64
+        parts=json.loads(said)["message"]["content"]
+        assert all(p["type"]=="image" for p in parts[:-1]) and parts[-1]["type"]=="text"
+        see([base64.b64decode(p["source"]["data"]) for p in parts[:-1]])
+        said=parts[-1]["text"]
+    record(said)
     emit(type="system",subtype="init",tools=[],mcp_servers=[],apiKeySource="none")
     def event(kind,**kw):emit(type="stream_event",event=dict(type=kind,**kw))
     limits=dict(status="rejected" if (root/"reject").exists() else "allowed",isUsingOverage=(root/"overage").exists(),rateLimitType="seven_day",utilization=0.23)

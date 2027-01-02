@@ -684,3 +684,7 @@ https://ai.google.dev/gemini-api/docs/openai,2026-12-31,docs/adr/103-models-from
 https://docs.orcarouter.ai/operations/per-request-cost,2026-12-31,docs/adr/103-models-from-any-provider.md
 https://docs.abliteration.ai/capabilities/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md
 https://docs.experientiallabs.ai/docs/streaming,2026-12-31,docs/adr/103-models-from-any-provider.md
+https://platform.claude.com/docs/en/build-with-claude/vision,2027-01-01,docs/adr/113-pictures-and-files-with-a-goal.md
+https://developers.openai.com/api/docs/guides/images-vision,2027-01-01,docs/adr/113-pictures-and-files-with-a-goal.md
+https://docs.grok.com/developers/model-capabilities/images/understanding,2027-01-01,docs/adr/113-pictures-and-files-with-a-goal.md
+https://aistudio.google.com/docs/openai,2027-01-01,docs/adr/113-pictures-and-files-with-a-goal.md

@@ -110,12 +110,18 @@ pub(super) fn end(db: &Connection, project: i64) -> Result<View> {
     queue::list(db)
 }
 
+/// What a session adds to the arrangement.
+pub(super) struct Goal<'a> {
+    pub text: &'a str,
+    pub revises: Option<&'a str>,
+    pub attached: Vec<Attached>,
+}
+
 /// Queue one goal, already started by its owner.
 pub(super) fn start(
     db: &mut Connection,
     project: i64,
-    goal: &str,
-    revises: Option<&str>,
+    goal: Goal,
     seen: &str,
     confirmed: bool,
 ) -> Result<()> {
@@ -128,10 +134,18 @@ pub(super) fn start(
             "What sessions may start here changed since it was read. Hear it again.".into(),
         );
     }
-    let policy = match revises {
+    let Goal {
+        text: goal,
+        revises,
+        attached,
+    } = goal;
+    let mut policy = match revises {
         Some(_) => a.policy.single(),
         None => a.policy,
     };
+    if !attached.is_empty() {
+        policy.attached = attached;
+    }
     queue::fit(db, project, goal, &policy, &a.advisor, Some(&a.reviewer))?;
     queue::changes(db, project, revises, &policy)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;

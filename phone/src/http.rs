@@ -14,6 +14,12 @@ use std::{
 
 const HEAD: usize = 16 * 1024;
 const BODY: usize = 96 * 1024;
+/// One attached picture or text, in base64. The page makes a picture smaller
+/// first, so a usual one is far below this.
+const FILE: usize = 6 * 1024 * 1024;
+/// Only a device that says it is paired may send that much. Whether it is, is
+/// looked at next.
+const FILES: &str = "/api/attach";
 const PATIENCE: Duration = Duration::from_secs(15);
 const AT_ONCE: usize = 64;
 
@@ -115,7 +121,8 @@ fn read(stream: &mut TcpStream) -> Result<Request, u16> {
                     None if request.has("content-length") => return Err(400),
                     None => 0,
                 };
-                if length > BODY {
+                let large = request.path == FILES && request.has("cookie");
+                if length > if large { FILE } else { BODY } {
                     return Err(413);
                 }
                 break (request, length, start);

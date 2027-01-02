@@ -98,9 +98,12 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
             String::new()
         } else {
             format!("\nIt races {}.", i.policy.racing())
-        } + match &i.revises {
-            Some(_) => "\nIt changes a finished result.",
-            None => "",
+        } + &match &i.revises {
+            Some(_) => "\nIt changes a finished result.".to_owned(),
+            None => String::new(),
+        } + &match i.policy.files() {
+            none if none.is_empty() => none,
+            all => format!("\nWith {all}"),
         },
     )
 }

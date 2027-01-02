@@ -1,6 +1,7 @@
 """Exercise the packaged device-independent project controls using only disposable data."""
 
 import argparse
+import base64
 import fcntl
 import json
 import os
@@ -869,6 +870,7 @@ def runs(home):
     namespace. The checks themselves have no network.
     """
     import check_cycle as fx
+    from check_attach import png
     from check_live import CLIENT
     from formation_controls import Wearable
 
@@ -1609,10 +1611,13 @@ def runs(home):
         already = len((profile / "claude/requests").read_text().splitlines())
         with host(env) as h:
             start(h, "ai_glasses", "projects")
-            item = h.review({"action": "start_work", "goal": spoken})
+            # A picture from the glasses is cleaned first and named on the card.
+            [shot] = fx.ask(env, action="attach", files=[{"name": "view.png", "data": base64.b64encode(png(320, 200)).decode()}])["files"]
+            item = h.review({"action": "start_work", "goal": spoken, "attached": [shot]})
             fields = dict(item.fields)
             assert fields == {
                 "Goal": spoken,
+                "Files that go along": "view.png",
                 "Answers": "Claude Code",
                 "Reviews": "Codex",
                 "Limits": "At most 6 model requests.",
@@ -1627,7 +1632,7 @@ def runs(home):
         except AssertionError as e:
             raise AssertionError(str(e), fx.ask(env, action="queue")) from None
         [entry] = [i for i in fx.ask(env, action="queue")["items"] if i["state"] == "running"]
-        assert entry["goal"] == spoken and entry["policy"]["consults"] == 6, entry
+        assert entry["goal"] == spoken and entry["policy"]["consults"] == 6 and entry["policy"]["attached"] == [shot], entry
         with host(env) as h:
             start(h, "ai_glasses", "projects")
             item = h.review(said + "something else entirely.")

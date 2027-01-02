@@ -343,8 +343,12 @@ impl Team {
                 },
             )
         };
+        let files = match policy.files() {
+            none if none.is_empty() => none,
+            all => format!(" These files go along each time: {all}."),
+        };
         Ok(format!(
-            "{answers}, with up to {}. {review} Each request sends project text to {}.{counts}{}",
+            "{answers}, with up to {}. {review} Each request sends project text to {}.{files}{counts}{}",
             count(most as usize, "model request", "model requests"),
             clients.join(" and "),
             price(&names)?
@@ -656,6 +660,31 @@ pub fn policy(ctx: &Ctx, base: wb::Policy) -> Res<wb::Policy> {
     Ok(policy)
 }
 
+/// Have the worker clean and keep the files the owner named. Nothing is sent.
+fn attach(ctx: &Ctx) -> Res<Vec<wb::Attached>> {
+    let named = ctx.line.all("attach");
+    if named.is_empty() {
+        return Ok(vec![]);
+    }
+    let files = (named.iter())
+        .map(|path| {
+            let whole = std::path::absolute(path).ok();
+            let whole = whole.and_then(|p| p.to_str().map(str::to_owned));
+            let path = whole.ok_or_else(|| Fail::new(format!("{path} could not be read.")))?;
+            Ok(wb::Handed {
+                path,
+                ..wb::Handed::default()
+            })
+        })
+        .collect::<Res<Vec<_>>>()?;
+    let (say, view) = worker::ask(Action::Attach { files })?;
+    let View::Attached { files } = view else {
+        return project::unexpected();
+    };
+    ctx.term.line(&say);
+    Ok(files)
+}
+
 /// The models that are to race, if the owner named any.
 fn race(ctx: &Ctx) -> Res<Vec<Advisor>> {
     let named = ctx.line.all("race");
@@ -800,8 +829,9 @@ pub fn improve(ctx: &Ctx) -> Res<u8> {
     if split.is_some() && !race.is_empty() {
         return Err(Fail::usage("Use --split or --race, not both."));
     }
-    let policy = policy(ctx, racing(ctx, base, race)?)?;
+    let mut policy = policy(ctx, racing(ctx, base, race)?)?;
     let p = chosen(ctx)?;
+    policy.attached = attach(ctx)?;
     let what = match split {
         None if !policy.race.is_empty() => {
             "Each model makes the change in a private copy of its own. Formation runs the same checks on each and keeps the best one that passes.".into()
@@ -844,6 +874,21 @@ pub fn revise(ctx: &Ctx) -> Res<u8> {
     change(ctx, run, note, remarks)
 }
 
+/// The earlier goal's files, unless they are left out, and then the new ones.
+fn along(ctx: &Ctx, earlier: &[wb::Attached]) -> Res<Vec<wb::Attached>> {
+    let mut all = if ctx.line.has("no-files") {
+        vec![]
+    } else {
+        earlier.to_vec()
+    };
+    for file in attach(ctx)? {
+        if all.iter().all(|f| f.sha256 != file.sha256) {
+            all.push(file);
+        }
+    }
+    Ok(all)
+}
+
 fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Res<u8> {
     let term = &ctx.term;
     let line = &ctx.line;
@@ -860,6 +905,7 @@ fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Re
         deny: or("deny", &kept.deny),
         must: or("must", &kept.must),
         choosing: choosing(line, &kept.choosing)?,
+        attached: along(ctx, &kept.attached)?,
         ..kept.clone()
     };
     wb::validate_policy(&policy).map_err(Fail::usage)?;
@@ -1888,6 +1934,9 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
     }
     term.heading(&format!("Run {}", bundle.run));
     term.line(&run.goal);
+    for file in &run.policy.attached {
+        term.mark("+", &format!("{}, {}", file.name, file.told()));
+    }
     term.line(&format!(
         "{}, {}{}",
         bundle.state.code(),
@@ -2044,6 +2093,15 @@ fn requests(term: &Term, asked: &[&wb::Exchange]) {
                 ". The use of {} is not known",
                 count(unknown, "request", "requests")
             ));
+        }
+        let mut files: Vec<&str> = vec![];
+        for name in mine.iter().flat_map(|e| &e.attached) {
+            if !files.contains(&name.as_str()) {
+                files.push(name);
+            }
+        }
+        if !files.is_empty() {
+            text.push_str(&format!("\nWent along: {}", files.join(", ")));
         }
         for (what, of) in [("Cost", 0), ("Still held", 1)] {
             let all: Vec<_> = mine

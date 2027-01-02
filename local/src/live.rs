@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use std::{
     env, fs,
     io::{BufRead, BufReader, Read, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt},
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
@@ -167,7 +167,18 @@ enum Output<'a> {
     /// of an answer. No prompt is sent and nothing is counted.
     List,
 }
+
+/// A picture that goes with a prompt, already cleaned.
+#[derive(Clone, Default)]
+pub(super) struct Picture {
+    /// `image/png` or `image/jpeg`.
+    pub media: String,
+    /// Its bytes in base64.
+    pub data: String,
+}
+
 struct Session<'a> {
+    pictures: &'a [Picture],
     turn: Option<i64>,
     lane: usize,
     output: Output<'a>,
@@ -473,6 +484,7 @@ impl Route {
         stop: &AtomicBool,
     ) -> Result<Stats> {
         let mut s = Session {
+            pictures: &[],
             turn: Some(turn),
             timeout: Duration::from_secs(180),
             tokens: (None, None),
@@ -532,12 +544,14 @@ pub(super) fn consult(
     origin: Origin,
     model: &str,
     prompt: &str,
+    pictures: &[Picture],
     stop: &AtomicBool,
 ) -> (Result<String>, Receipt) {
     settled(
         origin,
         model,
         Some(prompt),
+        pictures,
         stop,
         Duration::from_secs(600),
         Output::Quiet,
@@ -552,19 +566,21 @@ fn turn(
     timeout: Duration,
     output: Output,
 ) -> Result<String> {
-    settled(origin, model, prompt, stop, timeout, output).0
+    settled(origin, model, prompt, &[], stop, timeout, output).0
 }
 
+#[allow(clippy::too_many_arguments)]
 fn settled(
     origin: Origin,
     model: &str,
     prompt: Option<&str>,
+    pictures: &[Picture],
     stop: &AtomicBool,
     timeout: Duration,
     output: Output,
 ) -> (Result<String>, Receipt) {
     let until = || crate::native::returns(origin);
-    quiet(stop, timeout, output, until, |s| match origin {
+    quiet(pictures, stop, timeout, output, until, |s| match origin {
         Origin::Codex => codex(s, prompt, model),
         Origin::ClaudeCode => claude(s, prompt, model),
         Origin::Gemini => gemini(s, prompt, model),
@@ -575,6 +591,7 @@ fn settled(
 /// One piece of work with a client, outside any chat. `until` says when it may
 /// be asked again, if its plan had no room for this.
 fn quiet(
+    pictures: &[Picture],
     stop: &AtomicBool,
     timeout: Duration,
     output: Output,
@@ -582,6 +599,7 @@ fn quiet(
     work: impl FnOnce(&mut Session) -> Result<()>,
 ) -> (Result<String>, Receipt) {
     let mut s = Session {
+        pictures,
         turn: None,
         lane: 0,
         output,
@@ -806,12 +824,35 @@ fn codex(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     let Some(prompt) = prompt else { return Ok(()) };
     let params = json!({"ephemeral":true,"modelProvider":"openai","cwd":work.0,"sandbox":"read-only","approvalPolicy":"never"});
     let thread = codex_thread(s, &mut c, name, plan.room, params)?;
+    let shown = Shown::write(&work, s.pictures)?;
+    if !shown.0.is_empty() {
+        // The client knows which of its models read only words. It would
+        // leave a picture out for one of those.
+        let page = c.rpc(
+            s,
+            6,
+            "model/list",
+            json!({"limit":100,"includeHidden":true}),
+        )?;
+        let model = &s.receipt.model;
+        let found = page["data"].as_array().into_iter().flatten();
+        let kinds = found
+            .filter(|m| m["model"] == **model)
+            .find_map(|m| m["inputModalities"].as_array());
+        if kinds.is_some_and(|k| !k.iter().any(|k| k == "image")) {
+            return Err(BLIND.into());
+        }
+    }
+    let input: Vec<Value> = (shown.0.iter())
+        .map(|p| json!({"type":"localImage","path":p}))
+        .chain([json!({"type":"text","text":prompt})])
+        .collect();
     s.admit(Origin::Codex)?;
     let turn = c.rpc(
         s,
         5,
         "turn/start",
-        json!({"threadId":thread["id"],"input":[{"type":"text","text":prompt}]}),
+        json!({"threadId":thread["id"],"input":input}),
     )?;
     let id = turn["turn"]["id"].as_str().ok_or("Missing Codex turn")?;
     let mut item_id = None;
@@ -960,6 +1001,19 @@ fn claude_limits(s: &mut Session, info: &Value) -> Result<()> {
     Ok(())
 }
 
+/// One message with its pictures first, as Claude Code reads it from a stream.
+fn spoken(prompt: &str, pictures: &[Picture]) -> Value {
+    let mut content: Vec<Value> = pictures
+        .iter()
+        .map(|p| {
+            json!({"type":"image",
+                "source":{"type":"base64","media_type":p.media,"data":p.data}})
+        })
+        .collect();
+    content.push(json!({"type":"text","text":prompt}));
+    json!({"type":"user","message":{"role":"user","content":content}})
+}
+
 fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     s.reserve(Origin::ClaudeCode, prompt)?;
     let account = crate::claude::check_account(true)?;
@@ -979,9 +1033,10 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     let work = Workspace::new(&home)?;
     let mut cmd = launch(&home, &home.join("claude"))?;
     cmd.current_dir(&work.0);
-    if listing {
+    if listing || !s.pictures.is_empty() {
         cmd.args(["--input-format", "stream-json"]);
-    } else if name != "Claude Code default" {
+    }
+    if !listing && name != "Claude Code default" {
         cmd.args(["--model", name]);
     }
     cmd.env("CLAUDE_CONFIG_DIR", home.join("config"))
@@ -1029,7 +1084,11 @@ fn claude(s: &mut Session, prompt: Option<&str>, name: &str) -> Result<()> {
     s.admit(Origin::ClaudeCode)?;
     // EOF is part of the CLI's request framing. Never close a partially
     // written prompt as a successful input. Client::drop kills before wait.
-    c.write_input(s, prompt.as_bytes())?;
+    if s.pictures.is_empty() {
+        c.write_input(s, prompt.as_bytes())?;
+    } else {
+        c.send(s, spoken(prompt, s.pictures))?;
+    }
     drop(c.child.stdin.take());
     let mut ready = false;
     let mut text_block = false;
@@ -1143,6 +1202,37 @@ impl Workspace {
 impl Drop for Workspace {
     fn drop(&mut self) {
         let _ = fs::remove_dir(&self.0);
+    }
+}
+
+const BLIND: &str = "This Codex model reads only words. Nothing was sent. Choose another model, or leave the pictures out.";
+
+/// Pictures as files in the client's own empty folder while it reads them.
+/// Handing them over by name keeps them out of what the client repeats.
+struct Shown(Vec<PathBuf>);
+impl Shown {
+    fn write(work: &Workspace, pictures: &[Picture]) -> Result<Self> {
+        use base64::{Engine, prelude::BASE64_STANDARD};
+        let mut shown = Self(vec![]);
+        for (i, p) in pictures.iter().enumerate() {
+            let end = if p.media == "image/png" { "png" } else { "jpg" };
+            let path = work.0.join(format!("picture-{}.{end}", i + 1));
+            let mut file = fs::File::options()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&path)?;
+            shown.0.push(path);
+            file.write_all(&BASE64_STANDARD.decode(&p.data)?)?;
+        }
+        Ok(shown)
+    }
+}
+impl Drop for Shown {
+    fn drop(&mut self) {
+        for path in &self.0 {
+            let _ = fs::remove_file(path);
+        }
     }
 }
 
@@ -1483,6 +1573,7 @@ pub fn probe([codex_on, claude_on, google_on]: [bool; 3]) -> Result<[Option<Plan
         let tx = tx.clone();
         std::thread::spawn(move || {
             let mut s = Session {
+                pictures: &[],
                 turn: None,
                 lane: 0,
                 output: Output::Stream(&tx),

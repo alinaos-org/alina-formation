@@ -7,6 +7,7 @@ is used. Like the runner check, this needs systemd user scopes and unprivileged
 user namespaces, so it runs outside the offline test namespace.
 """
 
+import base64
 import json
 import os
 import select
@@ -21,6 +22,7 @@ import time
 from pathlib import Path
 
 import check_cycle as cyc
+from check_attach import png
 from check_cli import TERMINAL, Shell
 from check_cycle import CALC, GOAL, GOOD, ROOT, ask, call, finish, git, refuse, start, wait_for
 
@@ -147,6 +149,7 @@ for line in sys.stdin:
             print("Welcome!", flush=True)
         note("hello", params)
         put(id=id, result={"protocolVersion": plan.get("version", 1), "agentInfo": {"name": "synth", "title": "Synthetic", "version": "1.2"},
+            "agentCapabilities": {"promptCapabilities": {"image": bool(plan.get("sees"))}},
             "authMethods": [{"id": "login", "name": "Log in", "type": "terminal", "args": ["login"]}]})
     elif method == "session/new":
         if plan.get("account") and not (home / "signed").exists():
@@ -158,7 +161,9 @@ for line in sys.stdin:
         model = params["value"]
         put(id=id, result={"configOptions": config(model)})
     elif method == "session/prompt":
-        text = params["prompt"][0]["text"]
+        *pictures, last = params["prompt"]
+        text = last["text"]
+        note("pictures", [p["mimeType"] for p in pictures if p["type"] == "image"])
         rules, data = text.split("REQUEST\n")
         ask = json.loads(data)["ask"]
         note("asked", {"ask": ask, "model": model, "secret": "SECRET" in text, "rules": rules})
@@ -381,6 +386,19 @@ def test(home):
     space = ask(env, action="run", run=run)["space"]
     assert not (profile / "spaces" / space / "agent").exists() and SECRET not in json.dumps(bundle)
     assert (source / "src/calc.py").read_text() == CALC and git(source, "status", "--porcelain") == ""
+
+    # ---- An agent that cannot be given pictures is not sent the rest alone.
+    shot = base64.b64encode(png(320, 200)).decode()
+    files = ask(env, action="attach", files=[{"name": "wrong.png", "data": shot}])["files"]
+    for sees in (False, True):
+        plan(sees=sees)
+        before = len(notes("asked"))
+        view = ask(env, action="begin", project=project, goal=GOAL, policy={"attached": files})
+        ask(env, action="consult", run=view["id"], step=view["step"], advisor={"client": "agent", "model": "synth"}, rounds=1)
+        said = ask(env, action="run", run=view["id"])["journal"][-1]["summary"]
+        assert len(notes("asked")) == before + sees and ("cannot be given pictures" in said) is not sees, said
+        ask(env, action="discard", run=view["id"], confirmed=True)
+    assert notes("pictures")[-1] == ["image/png"], notes("pictures")
 
     # ---- Two models of one agent race, one of them named only by its agent.
     plan()

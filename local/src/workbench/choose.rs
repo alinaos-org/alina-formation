@@ -89,6 +89,8 @@ struct Need<'a> {
     reviewer: Option<Advisor>,
     /// Someone must be left to review what is written.
     reviewed: bool,
+    /// Pictures that go with it.
+    pictures: usize,
     /// What the owner thinks best at this request.
     prefer: Vec<&'a Preferred>,
 }
@@ -531,6 +533,21 @@ fn allowed(policy: &Policy, client: Client) -> bool {
     }
 }
 
+/// A route that cannot be given this goal's pictures is not one to choose.
+fn sighted(policy: &Policy, mut offer: Offer) -> Offer {
+    if policy.pictures() > 0 && offer.client.sees() == Some(false) {
+        offer.ready = false;
+        offer.note = "It cannot be given pictures.".into();
+    }
+    offer
+}
+
+/// What the attached files add to a request, as a count of bytes.
+fn goes_with(policy: &Policy) -> usize {
+    let text = policy.attached.iter().filter(|f| !f.picture());
+    text.map(|f| f.bytes as usize).sum::<usize>() + policy.pictures() * api::PICTURE_TOKENS
+}
+
 /// One start's choices. Results are read once, and routes again each time.
 pub(super) struct Chooser {
     scores: Vec<Score>,
@@ -582,6 +599,9 @@ impl Chooser {
                 let Some(level) = known(o.client, model).filter(|_| !self.out(&advisor)) else {
                     continue;
                 };
+                if need.pictures > 0 && o.client == Client::Ollama && !own::sees(model) {
+                    continue;
+                }
                 let mut likely = meter::likely(model, need.bytes);
                 let most = match o.client.metered() {
                     None => None,
@@ -668,7 +688,8 @@ impl Chooser {
             .any(|e| e.step == view.step && e.reached() && !e.used && !e.stopped);
         let need = Need {
             request: ask.code(),
-            bytes: serde_json::to_string(ask)?.len() + RULES,
+            bytes: serde_json::to_string(ask)?.len() + RULES + goes_with(policy),
+            pictures: policy.pictures(),
             harder: lost || matches!(ask, Ask::Change { attempt, .. } if *attempt > 2),
             authors: match ask {
                 Ask::Review { author, .. } => {
@@ -686,7 +707,7 @@ impl Chooser {
         let offers = CLIENTS
             .into_iter()
             .filter(|c| allowed(policy, *c))
-            .map(|c| offer(db, c, &accounts, Look::WhenOld))
+            .map(|c| offer(db, c, &accounts, Look::WhenOld).map(|o| sighted(policy, o)))
             .collect::<Result<Vec<_>>>()?;
         Ok(self.choose(run.project, policy, &need, &offers))
     }
@@ -764,6 +785,7 @@ pub(super) fn choices(
         .iter()
         .filter(|o| allowed(policy, o.client))
         .cloned()
+        .map(|o| sighted(policy, o))
         .collect();
     let chooser = Chooser::new(db, project)?;
     let mut author = vec![];
@@ -772,7 +794,8 @@ pub(super) fn choices(
     for request in REQUESTS {
         let need = Need {
             request,
-            bytes: USUAL,
+            bytes: USUAL + goes_with(policy),
+            pictures: policy.pictures(),
             harder: false,
             authors: if request == "review" {
                 author.clone()
@@ -834,6 +857,7 @@ mod tests {
             authors: vec![],
             reviewer: None,
             reviewed: true,
+            pictures: 0,
             prefer: vec![],
         }
     }

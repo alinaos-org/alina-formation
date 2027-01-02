@@ -13,7 +13,9 @@
 //! defines the checks is pinned, so an implementation cannot weaken what
 //! measures it. Every transition is written to the ledger before the next
 //! begins, so a lost worker resumes from the last one.
-use super::{agents, beside, now, parts, race, remote, runner, searching, space, steady, tidy};
+use super::{
+    agents, attach, beside, now, parts, race, remote, runner, searching, space, steady, tidy,
+};
 use crate::{Result, bench::*, protocol::nonce, snapshot};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -815,6 +817,8 @@ fn startable(
     script: Option<&Script>,
 ) -> Result<()> {
     validate_policy(policy)?;
+    policy.seen_by([])?;
+    attach::check(policy)?;
     if script.is_some() && !policy.race.is_empty() {
         return Err("A race asks models, so it cannot take recorded replies.".into());
     }
@@ -3024,6 +3028,7 @@ pub(super) fn consult(
         if !chosen.is_empty() {
             note.push_str(&format!(" {chosen}"));
         }
+        note.push_str(&attach::counted(&run.policy));
         save(db, &mut run, Some((did, &note)), emit)?;
 
         let (stop, done) = (AtomicBool::new(false), AtomicBool::new(false));
@@ -3709,7 +3714,7 @@ pub(super) fn discard(db: &mut Connection, id: &str, confirmed: bool) -> Result<
     for space in spaces {
         space::close(db, &space, true)?;
     }
-    Ok(())
+    attach::sweep(db, &run.policy.attached)
 }
 
 #[cfg(test)]

@@ -150,6 +150,7 @@ pub(crate) fn models() -> Result<Vec<String>> {
     let stop = AtomicBool::new(false);
     let mut found = vec![];
     quiet(
+        &[],
         &stop,
         Duration::from_secs(30),
         Output::List,
@@ -303,9 +304,14 @@ fn question(s: &mut Session, name: &str, prompt: &str) -> Result<()> {
 /// One reply for a development run from a model of the owner's Grok plan.
 pub(crate) fn consult(name: &str, prompt: &str, stop: &AtomicBool) -> (Result<String>, Receipt) {
     let until = || native::grok_rests().ok()?;
-    quiet(stop, Duration::from_secs(600), Output::Quiet, until, |s| {
-        question(s, name, prompt)
-    })
+    quiet(
+        &[],
+        stop,
+        Duration::from_secs(600),
+        Output::Quiet,
+        until,
+        |s| question(s, name, prompt),
+    )
 }
 
 #[cfg(test)]

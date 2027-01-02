@@ -581,6 +581,13 @@ pub const COMMANDS: &[Cmd] = &[
                 CLIENTS,
                 "Give the goal to this model and the others you name, 2 to 4 in all. Repeat it, or put commas between them. Each works in its own copy, and the best change that passes is kept",
             )],
+            &[value(
+                "attach",
+                None,
+                "FILE",
+                Words::Files,
+                "Give this picture or text file with the goal, up to 8 files. Can be repeated. A PNG, JPEG or WebP picture loses its place and camera details first. The files go to every model that answers or reviews",
+            )],
             LIMITS,
             QUEUE,
             &[value(
@@ -595,6 +602,7 @@ pub const COMMANDS: &[Cmd] = &[
             "formation improve \"Refuse a negative amount with a clear error\"",
             "formation improve --split 4 --queue - < goal.txt",
             "formation improve --race claude,codex \"Refuse a negative amount\"",
+            "formation improve --attach wrong.png \"Line up the totals as in the picture\"",
         ],
     },
     Cmd {
@@ -621,6 +629,18 @@ pub const COMMANDS: &[Cmd] = &[
                 "CLIENT[:MODEL]",
                 CLIENTS,
                 "Give the goal to this model and the others you name, 2 to 4 in all. Repeat it, or put commas between them. Each works in its own copy, and the best change that passes is kept",
+            )],
+            &[value(
+                "attach",
+                None,
+                "FILE",
+                Words::Files,
+                "Give this picture or text file with the goal, up to 8 files. Can be repeated. A PNG, JPEG or WebP picture loses its place and camera details first. The files go to every model that answers or reviews",
+            )],
+            &[flag(
+                "no-files",
+                None,
+                "Leave out the files that were given with the earlier goal",
             )],
             LIMITS,
             QUEUE,

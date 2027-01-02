@@ -60,6 +60,7 @@ pub(crate) fn converse(
     stop: &AtomicBool,
 ) -> (Result<()>, Receipt) {
     let mut s = Session {
+        pictures: &[],
         turn: None,
         lane: 0,
         output: Output::Talk,
