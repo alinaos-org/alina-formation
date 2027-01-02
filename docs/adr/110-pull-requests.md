@@ -2,6 +2,8 @@
 
 **2026-12-31 · Implemented in the worker, the command and the window · Checked against a stand-in for GitHub, not yet with GitHub itself**
 
+[ADR 113](113-goals-from-github.md) starts goals from issues and failed checks with the same sign-in.
+
 This revises [ADR 080](080-delivery-and-setup.md), which said that delivery pushes nothing. Putting a change on a local branch still pushes nothing. A pull request is a second, separate step.
 
 ## Context

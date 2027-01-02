@@ -64,6 +64,7 @@ Alerts travel through the push service of the browser's maker: Apple, Google, Mo
 | Go on with a run, or stop it | Remove a run |
 | Put a result on a branch, take that back, bring it up to date | Push, merge or change your files |
 | Start and stop the queue, and do repeated work now | Change background work or other computers |
+| See [what GitHub may start](49-development-workbench.md#start-goals-from-github) and what holds it up | Turn that on or off. Labelling an issue works from the GitHub app |
 
 Each step shows what it does and waits for your yes. If the run moved on since you read it, the step is refused and you look again. If the connection drops, the page asks whether your request arrived and never does it twice. Once it cannot tell, it says so.
 

@@ -745,7 +745,13 @@ pub fn chosen(ctx: &Ctx) -> Res<wb::Linked> {
 }
 
 /// Queue it, or start it now, once the owner has read what that means.
-fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str) -> Res<u8> {
+fn begin(
+    ctx: &Ctx,
+    p: &wb::Linked,
+    (goal, origin): (String, Option<wb::Origin>),
+    policy: wb::Policy,
+    what: &str,
+) -> Res<u8> {
     let term = &ctx.term;
     let script = ctx
         .line
@@ -758,6 +764,10 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
         }
         let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
+        if let Some(origin) = &origin {
+            from(term, origin, &goal);
+            term.confirm("Put this in the queue? Other people may have written these words.")?;
+        }
         return queue::add(
             term,
             Action::Enqueue {
@@ -768,6 +778,7 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
                 reviewer: team.reviews,
                 revises: None,
                 remarks: vec![],
+                origin,
             },
         );
     }
@@ -777,6 +788,9 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
         let team = Team::of(&ctx.line, None)?;
         alone(&policy, &team)?;
         term.heading(&format!("{}: {}", p.name, brief(&goal, 100)));
+        if let Some(origin) = &origin {
+            from(term, origin, &goal);
+        }
         term.confirm(&format!(
             "{what} {} Start?",
             team.says(policy.consults, &policy)?
@@ -791,12 +805,24 @@ fn begin(ctx: &Ctx, p: &wb::Linked, goal: String, policy: wb::Policy, what: &str
                 goal,
                 policy,
                 script: script.map(Box::new),
+                origin,
             }],
             run: None,
             team,
             again: false,
         },
     )
+}
+
+/// The whole goal and where it came from, since others may have written it.
+fn from(term: &Term, origin: &wb::Origin, goal: &str) {
+    term.line(&format!(
+        "From {}. This is what the models get:",
+        origin.say()
+    ));
+    for line in goal.lines() {
+        term.line(&format!("  {line}"));
+    }
 }
 
 fn alone(policy: &wb::Policy, team: &Team) -> Res<()> {
@@ -809,7 +835,14 @@ fn alone(policy: &wb::Policy, team: &Team) -> Res<()> {
 }
 
 pub fn improve(ctx: &Ctx) -> Res<u8> {
-    let goal = goal(ctx)?;
+    let words = goal(ctx)?;
+    let (goal, origin) = match ctx.line.get("issue") {
+        Some(number) => {
+            let (goal, origin) = crate::issues::goal(ctx, number, &words)?;
+            (goal, Some(origin))
+        }
+        None => (words, None),
+    };
     if !wb::valid_goal(&goal) {
         return Err(Fail::usage(
             "Describe the improvement in plain words, such as: formation improve \"Refuse a negative amount\"",
@@ -842,7 +875,7 @@ pub fn improve(ctx: &Ctx) -> Res<u8> {
         ),
         None => "Formation makes the change in a private copy and tests it.".into(),
     };
-    begin(ctx, &p, goal, policy, &what)
+    begin(ctx, &p, (goal, origin), policy, &what)
 }
 
 /// Ask for changes to a finished result.
@@ -925,6 +958,7 @@ fn change(ctx: &Ctx, run: RunView, note: String, remarks: Vec<wb::Remark>) -> Re
                 reviewer: team.reviews,
                 revises: Some(run.id),
                 remarks,
+                origin: None,
             },
         );
     }
@@ -1183,7 +1217,7 @@ pub fn shift(ctx: &Ctx) -> Res<u8> {
             "It waits for you to approve what it finds."
         }
     );
-    begin(ctx, &p, goal, policy, &what)
+    begin(ctx, &p, (goal, None), policy, &what)
 }
 
 pub fn parts(ctx: &Ctx) -> Res<u8> {
@@ -1947,6 +1981,9 @@ pub fn show(ctx: &Ctx) -> Res<u8> {
             ""
         }
     ));
+    if let Some(origin) = &run.origin {
+        term.line(&format!("From {}: {}", origin.say(), origin.url()));
+    }
     if let Some(earlier) = &run.revises {
         let from = short(&earlier.run);
         term.heading(&match earlier.how {

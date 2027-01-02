@@ -8,7 +8,7 @@
 //! known is left for the owner instead of being sent again.
 use super::{
     attach, background, consult, cycle, health, notice, now, parts, project_name, race, remote,
-    repeat, runner, space,
+    repeat, runner, space, watch,
 };
 use crate::{Result, Store, bench::*, native};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -243,11 +243,14 @@ struct Job {
     machine: Option<i64>,
     /// The finished run it changes.
     revises: Option<String>,
+    /// What on GitHub it came from.
+    origin: Option<Origin>,
 }
 
 fn job(db: &Connection, id: i64) -> Result<Job> {
-    let (project, goal, policy, advisor, reviewer, run, machine, revises) = db.query_row(
-        "SELECT project,goal,policy,advisor,reviewer,run,machine,revises FROM queue WHERE id=?",
+    let (project, goal, policy, advisor, reviewer, run, machine, revises, origin) = db.query_row(
+        "SELECT project,goal,policy,advisor,reviewer,run,machine,revises,origin
+         FROM queue WHERE id=?",
         [id],
         |r| {
             Ok((
@@ -259,10 +262,12 @@ fn job(db: &Connection, id: i64) -> Result<Job> {
                 r.get(5)?,
                 r.get(6)?,
                 r.get(7)?,
+                r.get::<_, Option<String>>(8)?,
             ))
         },
     )?;
     Ok(Job {
+        origin: origin.map(|o| serde_json::from_str(&o)).transpose()?,
         machine,
         revises,
         id,
@@ -355,6 +360,7 @@ fn faded(db: &Connection, id: i64) -> Result<QueueItem> {
         },
         reviewer: None,
         revises: None,
+        origin: None,
         state: QueueState::Failed,
         run: None,
         outcome: None,
@@ -400,6 +406,7 @@ pub(super) fn list(db: &Connection) -> Result<View> {
                 advisor: job.advisor,
                 reviewer: job.reviewer,
                 revises: job.revises,
+                origin: job.origin,
                 state: QueueState::parse(&state).ok_or("Unknown queue state.")?,
                 run: job.run,
                 outcome: run_state.as_deref().and_then(RunState::parse),
@@ -413,6 +420,7 @@ pub(super) fn list(db: &Connection) -> Result<View> {
         working: lock()?.is_none(),
         repeats: repeat::list(db)?,
         allowed: super::spoken::list(db)?,
+        watches: watch::list(db)?,
         background: background::state(),
     })
 }
@@ -512,7 +520,7 @@ fn open(db: &mut Connection, job: &Job) -> Result<String> {
             }
             cycle::reopen(db, earlier, &job.goal, Some(policy), None)
         }
-        None => cycle::open(db, job.project, &job.goal, policy, None),
+        None => cycle::open(db, job.project, &job.goal, policy, None, job.origin.clone()),
     }
 }
 
@@ -525,6 +533,7 @@ pub(super) fn full(db: &Connection) -> Result<bool> {
     Ok(queued >= MAX_QUEUED)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn add(
     db: &mut Connection,
     project: i64,
@@ -533,7 +542,11 @@ pub(super) fn add(
     policy: &Policy,
     advisor: &Advisor,
     reviewer: Option<&Advisor>,
+    origin: Option<&Origin>,
 ) -> Result<View> {
+    if origin.is_some_and(|o| !o.valid()) {
+        return Err("Formation cannot use what this goal says it came from.".into());
+    }
     fit(db, project, goal, policy, advisor, reviewer)?;
     changes(db, project, revises, policy)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -541,8 +554,8 @@ pub(super) fn add(
         return Err(format!("The queue holds {MAX_QUEUED} runs. Remove one first.").into());
     }
     tx.execute(
-        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,revises)
-         VALUES(?1,?2,?3,?4,?5,?6,?6,?7)",
+        "INSERT INTO queue(project,goal,policy,advisor,reviewer,created,changed,revises,origin)
+         VALUES(?1,?2,?3,?4,?5,?6,?6,?7,?8)",
         params![
             project,
             goal,
@@ -551,6 +564,7 @@ pub(super) fn add(
             reviewer.map(serde_json::to_string).transpose()?,
             now(),
             revises,
+            origin.map(serde_json::to_string).transpose()?,
         ],
     )?;
     tx.commit()?;
@@ -1224,6 +1238,9 @@ pub(super) fn attend(db: &mut Connection, woken: bool, emit: &mut cycle::Emit) -
         return list(db);
     }
     repeat::due(db)?;
+    if woken {
+        watch::due(db)?;
+    }
     let some: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM queue WHERE state IN ('queued','running')
             AND (cleared OR (SELECT open FROM queue_policy)))",
@@ -1248,6 +1265,8 @@ struct Desk {
     tally: notice::Tally,
     woken: bool,
     repeated: Instant,
+    /// The look on GitHub that goes on beside the runs.
+    watching: Option<std::thread::JoinHandle<()>>,
     tx: mpsc::Sender<Heard>,
 }
 
@@ -1262,6 +1281,7 @@ fn drive(db: &mut Connection, _worker: &File, woken: bool, emit: &mut cycle::Emi
         tally: notice::Tally::default(),
         woken,
         repeated: Instant::now(),
+        watching: None,
         tx,
     };
     let mut looked = None::<Instant>;
@@ -1348,6 +1368,11 @@ impl Desk {
             self.repeated = Instant::now();
             if !settings(db)?.0.paused && (self.woken || background::state().on) {
                 repeat::due(db)?;
+                // GitHub may take its time, and the runs must not wait for it.
+                let free = self.watching.as_ref().is_none_or(|w| w.is_finished());
+                if free {
+                    self.watching = Some(std::thread::spawn(watch::aside));
+                }
             }
         }
         loop {

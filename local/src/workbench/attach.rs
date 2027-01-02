@@ -171,7 +171,7 @@ pub(super) fn sweep(db: &Connection, let_go: &[Attached]) -> Result<()> {
         entries => entries?,
     };
     let mut named = HashSet::new();
-    for table in ["runs", "queue", "repeats", "allowed"] {
+    for table in ["runs", "queue", "repeats", "allowed", "watches"] {
         let mut rows = db.prepare(&format!(
             "SELECT policy FROM {table} WHERE policy LIKE '%\"attached\"%'"
         ))?;

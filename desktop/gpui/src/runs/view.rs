@@ -544,6 +544,7 @@ impl Panel {
                             .gap_3()
                             .child(self.goal.clone())
                             .child(self.attached_row(&[], cx))
+                            .children(self.origin_row(cx))
                             .child(
                                 self.team_row(cx).child(spacer()).child(
                                     primary(cx, "begin", "Start   Ctrl Enter", Tap::Begin)
@@ -587,6 +588,19 @@ impl Panel {
                                 )
                                 .aria_keyshortcuts("Control+J"),
                             )
+                            .child(
+                                quiet(
+                                    cx,
+                                    "issues",
+                                    if self.issues.open {
+                                        "Hide issues   Ctrl G"
+                                    } else {
+                                        "From an issue   Ctrl G"
+                                    },
+                                    Tap::Issues,
+                                )
+                                .aria_keyshortcuts("Control+G"),
+                            )
                             .child(quiet(
                                 cx,
                                 "advanced",
@@ -599,6 +613,7 @@ impl Panel {
                             )),
                     ),
             );
+        body = body.children(self.issues_card(cx));
         if self.advanced {
             body = body.child(
                 card()
@@ -616,7 +631,8 @@ impl Panel {
                 .pb_2()
                 .child(caption("Runs"))
                 .child(spacer())
-                .child(hint("Ctrl 1–9 to open")),
+                // The open list of issues has these keys.
+                .when(!self.issues.open, |r| r.child(hint("Ctrl 1–9 to open"))),
         );
         if self.runs.is_empty() {
             list = list.child(hint("This project has no development runs yet."));
@@ -728,6 +744,14 @@ impl Panel {
             )
             .child(heading(&run.goal, 20.))
             .children(attached::line(&run.policy))
+            .when_some(run.origin.as_ref(), |b, origin| {
+                let said = format!("From {}.", origin.say());
+                b.child(spoken(
+                    div().child(hint(&said)),
+                    "runs-origin",
+                    said.clone(),
+                ))
+            })
             .when_some(run.revises.as_ref(), |b, earlier| {
                 let said = match earlier.how {
                     wb::From::Change => format!(

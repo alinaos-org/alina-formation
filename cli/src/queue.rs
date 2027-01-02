@@ -12,19 +12,19 @@ use std::{
 };
 
 /// The queue as the worker answered it.
-struct Now {
-    say: String,
-    view: View,
+pub struct Now {
+    pub say: String,
+    pub view: View,
 }
 
 impl Now {
-    fn of((say, view): (String, View)) -> Res<Self> {
+    pub fn of((say, view): (String, View)) -> Res<Self> {
         match view {
             View::Queue { .. } => Ok(Self { say, view }),
             _ => project::unexpected(),
         }
     }
-    fn read() -> Res<Self> {
+    pub fn read() -> Res<Self> {
         Self::of(worker::ask(Action::Queue)?)
     }
     fn items(&self) -> &[wb::QueueItem] {
@@ -39,6 +39,22 @@ impl Now {
             _ => &[],
         }
     }
+    pub fn watches(&self) -> &[wb::Watch] {
+        match &self.view {
+            View::Queue { watches, .. } => watches,
+            _ => &[],
+        }
+    }
+    pub fn background(&self) -> bool {
+        matches!(&self.view, View::Queue { background, .. } if background.on)
+    }
+    /// Everyone that work which starts by itself may ask.
+    fn unasked(&self) -> impl Iterator<Item = Work<'_>> {
+        let repeats = self.repeats().iter();
+        let repeats = repeats.map(|r| (&r.policy, &r.advisor, r.reviewer.as_ref()));
+        let watches = self.watches().iter();
+        repeats.chain(watches.map(|w| (&w.policy, &w.advisor, Some(&w.reviewer))))
+    }
     fn policy(&self) -> Res<wb::QueuePolicy> {
         match &self.view {
             View::Queue { policy, .. } => Ok(*policy),
@@ -52,9 +68,7 @@ impl Now {
 
 /// Whether somebody goes on with what waits in the queue.
 pub fn attended() -> bool {
-    Now::read().is_ok_and(|now| {
-        now.working() || matches!(&now.view, View::Queue { background, .. } if background.on)
-    })
+    Now::read().is_ok_and(|now| now.working() || now.background())
 }
 
 /// How an entry stands, in a word or two.
@@ -98,8 +112,11 @@ fn entry(i: &wb::QueueItem) -> (&'static str, String) {
             String::new()
         } else {
             format!("\nIt races {}.", i.policy.racing())
-        } + &match &i.revises {
-            Some(_) => "\nIt changes a finished result.".to_owned(),
+        } + match &i.revises {
+            Some(_) => "\nIt changes a finished result.",
+            None => "",
+        } + &match &i.origin {
+            Some(o) => format!("\nFrom {}.", o.say()),
             None => String::new(),
         } + &match i.policy.files() {
             none if none.is_empty() => none,
@@ -129,6 +146,9 @@ fn show(term: &Term, now: &Now) {
                 brief(&r.goal, 80)
             ),
         );
+    }
+    for w in now.watches() {
+        crate::issues::show(term, w);
     }
     term.line(&now.say);
 }
@@ -168,10 +188,11 @@ fn switch(ctx: &Ctx) -> Res<bool> {
     }
 }
 
+/// The limits of some work, who answers and who reviews.
+pub type Work<'a> = (&'a wb::Policy, &'a wb::Advisor, Option<&'a wb::Advisor>);
+
 /// Everyone some work may ask, once each.
-fn asked<'a>(
-    all: impl Iterator<Item = (&'a wb::Policy, &'a wb::Advisor, &'a Option<wb::Advisor>)>,
-) -> Vec<wb::Advisor> {
+pub fn asked<'a>(all: impl Iterator<Item = Work<'a>>) -> Vec<wb::Advisor> {
     let mut names = Vec::<wb::Advisor>::new();
     for (policy, advisor, reviewer) in all {
         let who = std::iter::once(advisor).chain(reviewer);
@@ -184,7 +205,7 @@ fn asked<'a>(
     names
 }
 
-fn warning(names: &[wb::Advisor]) -> Res<String> {
+pub fn warning(names: &[wb::Advisor]) -> Res<String> {
     let labels: Vec<_> = names.iter().map(wb::Advisor::place).collect();
     Ok(format!(
         "This sends each project's text to {}, within each run's limit of requests.{}",
@@ -213,7 +234,9 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
             term.confirm(&format!(
                 "Do this once now? {} {}",
                 brief(&r.goal, 80),
-                warning(&asked([(&r.policy, &r.advisor, &r.reviewer)].into_iter()))?
+                warning(&asked(
+                    [(&r.policy, &r.advisor, r.reviewer.as_ref())].into_iter()
+                ))?
             ))?;
             return launch(
                 term,
@@ -246,14 +269,10 @@ pub fn queue(ctx: &Ctx) -> Res<u8> {
                     now.items()
                         .iter()
                         .filter(|i| matches!(i.state, QueueState::Queued | QueueState::Running))
-                        .map(|i| (&i.policy, &i.advisor, &i.reviewer))
-                        .chain(
-                            now.repeats()
-                                .iter()
-                                .map(|r| (&r.policy, &r.advisor, &r.reviewer)),
-                        ),
+                        .map(|i| (&i.policy, &i.advisor, i.reviewer.as_ref()))
+                        .chain(now.unasked()),
                 );
-                let what = "Let this computer go on with work you started or repeat, also after a restart and with nobody here?";
+                let what = "Let this computer go on with work you started, repeat or let GitHub start, also after a restart and with nobody here?";
                 let sends = if names.is_empty() {
                     String::new()
                 } else {
@@ -309,14 +328,10 @@ fn start(term: &Term, now: Now, follow: bool) -> Res<u8> {
     }
     if waiting.is_empty() {
         // Ending a pause lets repeated work start when it is due.
-        let names = asked(
-            now.repeats()
-                .iter()
-                .map(|r| (&r.policy, &r.advisor, &r.reviewer)),
-        );
+        let names = asked(now.unasked());
         if !names.is_empty() {
             term.confirm(&format!(
-                "End the pause, so repeated work starts when it is due? {}",
+                "End the pause, so work that repeats or that GitHub starts can begin? {}",
                 warning(&names)?
             ))?;
         }
@@ -325,7 +340,11 @@ fn start(term: &Term, now: Now, follow: bool) -> Res<u8> {
             let (mark, text) = entry(i);
             term.mark(mark, &text);
         }
-        let names = asked(waiting.iter().map(|i| (&i.policy, &i.advisor, &i.reviewer)));
+        let names = asked(
+            waiting
+                .iter()
+                .map(|i| (&i.policy, &i.advisor, i.reviewer.as_ref())),
+        );
         term.confirm(&format!("Start the queue? {}", warning(&names)?))?;
     }
     if policy.paused {
@@ -345,7 +364,7 @@ fn start(term: &Term, now: Now, follow: bool) -> Res<u8> {
 
 /// Start the queue's own worker and see that it took the work. It goes on
 /// after this command ends.
-fn launch(term: &Term, action: Action, follow: bool) -> Res<u8> {
+pub fn launch(term: &Term, action: Action, follow: bool) -> Res<u8> {
     let (mut child, out) = worker::launch(action)?;
     let since = Instant::now();
     let now = loop {

@@ -385,6 +385,7 @@ fn an_earlier_look_at_the_queue_is_not_the_answer(cx: &mut TestAppContext) {
             working: false,
             repeats: vec![],
             allowed: vec![],
+            watches: vec![],
             background: Default::default(),
         }),
     };
@@ -1223,4 +1224,123 @@ fn a_run_that_waits_for_its_subscription_gets_one_worker(cx: &mut TestAppContext
     desk.open(waits);
     desk.tick();
     SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
+}
+
+fn listed(project: i64, title: &str) -> wb::Event {
+    wb::Event::View {
+        v: wb::VERSION,
+        say: "1 open issue.".into(),
+        view: Box::new(wb::View::Issues {
+            project,
+            repository: "a/b".into(),
+            issues: vec![wb::Issue {
+                number: 7,
+                title: title.into(),
+                by: "eve".into(),
+                labels: vec!["bug".into()],
+                goal: format!("{title}\n\nIt is taken."),
+                shortened: false,
+            }],
+            more: false,
+        }),
+    }
+}
+
+/// Open the list, answer it and take its first issue.
+fn take_issue(desk: &mut Desk) {
+    desk.keys("ctrl-g");
+    let look = desk.take(|a| matches!(a, wb::Action::Issues { .. }));
+    assert!(matches!(
+        look.action,
+        wb::Action::Issues { project: 1, number: None, ref label } if label.is_empty()
+    ));
+    look.say.send(listed(1, "Refuse a negative price")).unwrap();
+    drop(look);
+    desk.tick();
+    desk.keys("ctrl-1");
+    // Without a project the page does not draw the field that now has the keys.
+    desk.with(|panel, window, cx| panel.root.focus(window, cx));
+}
+
+#[gpui::test]
+fn a_goal_from_an_issue_says_so_until_the_owner_lets_go(cx: &mut TestAppContext) {
+    let seven = wb::Origin::Issue {
+        repository: "a/b".into(),
+        number: 7,
+    };
+    let mut desk = Desk::new(cx);
+    take_issue(&mut desk);
+    assert_eq!(desk.goal(), "Refuse a negative price\n\nIt is taken.");
+    // Choosing it starts nothing.
+    desk.with(|panel, _, _| {
+        assert!(!panel.queue.iter().any(|(a, _)| begins(a)) && !panel.issues.open)
+    });
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    assert!(matches!(&begin.action, wb::Action::Begin { origin: Some(o), .. } if *o == seven));
+    begin.say.send(refusal()).unwrap();
+    drop(begin);
+    desk.quiet();
+    // The words stay after a refusal, and the owner can let go of the issue.
+    desk.with(|panel, window, cx| {
+        panel.act(Tap::NoIssue, window, cx);
+        panel.root.focus(window, cx);
+    });
+    assert!(desk.goal().starts_with("Refuse"));
+    desk.keys("ctrl-enter");
+    let begin = desk.take(begins);
+    assert!(matches!(
+        &begin.action,
+        wb::Action::Begin { origin: None, .. }
+    ));
+    begin.say.send(refusal()).unwrap();
+    drop(begin);
+    desk.quiet();
+}
+
+#[gpui::test]
+fn other_words_or_another_project_are_not_about_the_issue(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    take_issue(&mut desk);
+    desk.describe("");
+    desk.tick();
+    desk.describe("Add a triple function.");
+    desk.with(|panel, _, _| assert_eq!(panel.issues.origin(1), None));
+    take_issue(&mut desk);
+    desk.with(|panel, _, _| {
+        assert!(panel.issues.origin(1).is_some() && panel.issues.origin(2).is_none())
+    });
+    // A late answer about another project is not shown.
+    desk.with(|panel, _, cx| {
+        let wb::Event::View { say, view, .. } = listed(2, "Another") else {
+            unreachable!()
+        };
+        panel.shown(say, *view, Then::Say, cx);
+        assert_ne!(panel.status, "1 open issue.");
+    });
+}
+
+#[gpui::test]
+fn github_starts_work_only_with_a_reviewer(cx: &mut TestAppContext) {
+    let watches = |a: &wb::Action| matches!(a, wb::Action::Watch { .. });
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, window, cx| {
+        panel.lines.open = true;
+        while panel.setup.team.reviews().is_some() {
+            panel.setup.team.next_reviews(None);
+        }
+        panel.act(Tap::Labels, window, cx);
+        assert!(!panel.queue.iter().any(|(a, _)| watches(a)));
+        assert!(panel.status.contains("who reviews"), "{}", panel.status);
+        panel.setup.team.next_reviews(None);
+        panel.act(Tap::Labels, window, cx);
+    });
+    let sent = desk.take(watches);
+    assert!(matches!(
+        &sent.action,
+        wb::Action::Watch { project: 1, source: wb::Source::Issues { label }, daily: 3, .. }
+            if label == wb::LABEL
+    ));
+    drop(sent);
+    desk.quiet();
 }
