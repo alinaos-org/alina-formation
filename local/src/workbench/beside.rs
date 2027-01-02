@@ -64,6 +64,21 @@ pub(super) fn compare(before: &Record, after: &Record) -> Aside {
     }
 }
 
+/// A page that had to stay the same looks different. That makes a check that
+/// passed one that did not.
+pub(super) fn worsen(aside: &mut Aside, fault: &str) {
+    if aside.after == Outcome::Passed {
+        aside.after = Outcome::Failed;
+    }
+    for line in fault.lines() {
+        if aside.added.len() < LINES {
+            aside.added.push(line.chars().take(4 * WIDTH).collect());
+        } else {
+            aside.more += 1;
+        }
+    }
+}
+
 /// One line for the journal. It never repeats output.
 pub(super) fn said(aside: &Aside) -> String {
     let name = &aside.check;
@@ -120,6 +135,7 @@ mod tests {
             output: output.into(),
             started: 0,
             finished: None,
+            looks: vec![],
             place: String::new(),
         }
     }

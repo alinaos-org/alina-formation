@@ -302,7 +302,7 @@ fn at(top: &str, folder: &str) -> String {
     }
 }
 
-fn under(folder: &str, name: &str) -> String {
+pub(super) fn under(folder: &str, name: &str) -> String {
     if folder.is_empty() {
         name.to_owned()
     } else {
@@ -717,7 +717,7 @@ fn named(folder: &str, check: &str) -> String {
 }
 
 /// Fixed ceilings. The owner can change them in a runner file.
-fn limits(seconds: u32) -> Limits {
+pub(super) fn limits(seconds: u32) -> Limits {
     Limits {
         seconds,
         memory_mib: 4096,
@@ -781,6 +781,7 @@ impl Draft {
                 folder: site.folder.clone(),
                 cache: *cache,
                 limits: limits(*seconds),
+                look: None,
             });
         }
     }
@@ -788,14 +789,14 @@ impl Draft {
 
 /// The repositories a goal may change and the files of their current commits,
 /// each named by its place in a private copy.
-struct Ground {
+pub(super) struct Ground {
     /// The folder of each in the copy, and where it is on this computer.
-    parts: Vec<(String, PathBuf)>,
+    pub(super) parts: Vec<(String, PathBuf)>,
     files: Vec<String>,
 }
 
 impl Ground {
-    fn open(db: &Connection, project: i64) -> Result<Self> {
+    pub(super) fn open(db: &Connection, project: i64) -> Result<Self> {
         let parts: Vec<(String, PathBuf)> = repos::linked(db, project)?
             .into_iter()
             .filter(|l| !l.read_only)
@@ -820,7 +821,7 @@ impl Ground {
         Ok(Self { parts, files })
     }
 
-    fn files(&self) -> Vec<&str> {
+    pub(super) fn files(&self) -> Vec<&str> {
         self.files.iter().map(String::as_str).collect()
     }
 
@@ -867,7 +868,7 @@ impl Ground {
 }
 
 /// One small file of those commits.
-fn blob(ground: &Ground, files: &[&str], path: &str) -> Option<String> {
+pub(super) fn blob(ground: &Ground, files: &[&str], path: &str) -> Option<String> {
     files.contains(&path).then_some(())?;
     let (top, root) = ground.part(path)?;
     let object = format!("HEAD:{}", within(top, path)?);
@@ -1293,6 +1294,36 @@ fn offered(plan: &Fetch) -> String {
     )
 }
 
+/// The programs a command of its owner may need: the first word, and each
+/// usual tool or other word that names a program on this computer.
+pub(super) fn words(search: &[PathBuf], command: &str) -> Vec<String> {
+    let mut programs: Vec<String> = vec![];
+    let plain = |w: &str| {
+        w.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.+".contains(&b))
+            && !w.starts_with(['-', '.'])
+    };
+    let first = command.split_whitespace().next().unwrap_or_default();
+    if plain(first) && !SHELL.contains(&first) {
+        programs.push(first.into());
+    }
+    for name in USUAL
+        .iter()
+        .chain(COMMON)
+        .copied()
+        .chain(command.split_whitespace().filter(|w| plain(w)))
+    {
+        if programs.len() < 58
+            && !matches!(name, "sh" | "env")
+            && !programs.iter().any(|p| p == name)
+            && runner::locate(search, name).is_some()
+        {
+            programs.push(name.into());
+        }
+    }
+    programs
+}
+
 /// The owner's command, or those the project proposes, in place of the checks
 /// that were found. The packages and settings those would have used stay.
 fn own_commands(
@@ -1304,27 +1335,9 @@ fn own_commands(
 ) -> Result<()> {
     draft.checks.clear();
     let mut programs: Vec<String> = ["sh", "env"].map(String::from).to_vec();
-    let plain = |w: &str| {
-        w.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-.+".contains(&b))
-            && !w.starts_with(['-', '.'])
-    };
-    for check in own {
-        let first = check.command.split_whitespace().next().unwrap_or_default();
-        if plain(first) && !SHELL.contains(&first) && !programs.iter().any(|p| p == first) {
-            programs.push(first.into());
-        }
-    }
-    for name in USUAL.iter().chain(COMMON).copied().chain(
-        own.iter()
-            .flat_map(|c| c.command.split_whitespace())
-            .filter(|w| plain(w)),
-    ) {
-        if programs.len() < 60
-            && !programs.iter().any(|p| p == name)
-            && runner::locate(search, name).is_some()
-        {
-            programs.push(name.into());
+    for name in own.iter().flat_map(|c| words(search, &c.command)) {
+        if programs.len() < 60 && !programs.contains(&name) {
+            programs.push(name);
         }
     }
     let View::Toolchain {
@@ -1360,6 +1373,7 @@ fn own_commands(
                 memory_mib: check.memory_mib.unwrap_or(usual.memory_mib),
                 ..usual
             },
+            look: None,
         });
     }
     Ok(())
@@ -1592,6 +1606,7 @@ mod tests {
                     .checks
                     .iter()
                     .map(|(name, argv, cache, seconds)| Check {
+                        look: None,
                         name: (*name).into(),
                         argv: argv.iter().map(|a| (*a).into()).collect(),
                         folder: String::new(),

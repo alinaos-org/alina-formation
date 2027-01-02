@@ -29,6 +29,7 @@ mod find;
 mod fit_name_tests;
 mod gitbox;
 mod health;
+mod looks;
 #[cfg(test)]
 mod nested_git_tests;
 #[cfg(test)]
@@ -358,6 +359,11 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE allowed ADD COLUMN questions INTEGER NOT NULL DEFAULT 0
         CHECK(questions>=0);
     PRAGMA user_version=19;",
+    // What a check saw on the project's pages. The pictures are files beside
+    // the copy.
+    "
+    ALTER TABLE checks ADD COLUMN looks TEXT NOT NULL DEFAULT '[]';
+    PRAGMA user_version=20;",
     // What the owner settled for every run in a project, with the words of
     // each rules file they read.
     "
@@ -365,7 +371,7 @@ const MIGRATIONS: &[&str] = &[
         project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
         revision INTEGER NOT NULL CHECK(revision>0),
         body TEXT NOT NULL, saved INTEGER NOT NULL) STRICT;
-    PRAGMA user_version=20;",
+    PRAGMA user_version=21;",
 ];
 
 /// The ledger version this Formation writes.
@@ -1115,6 +1121,7 @@ fn say(view: &View) -> String {
             mark.files,
             if mark.files == 1 { "file" } else { "files" },
         ),
+        View::Picture { .. } => "A picture a check took of a page.".into(),
         View::Patch { files, .. } if files.is_empty() => {
             "This copy matches its starting commit.".into()
         }
@@ -1705,6 +1712,20 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => {
             project_name(project)?;
             suggest::suggest(&db, project, prepare, &command)
+        }
+        Action::SuggestLook {
+            project,
+            command,
+            port,
+            pages,
+            sizes,
+        } => {
+            project_name(project)?;
+            looks::propose(&db, project, &command, port, pages, sizes)
+        }
+        Action::Picture { space, sha256 } => {
+            space::load(&db, &space)?;
+            looks::picture(&space, &sha256)
         }
         Action::Fetch {
             project,
@@ -2730,6 +2751,7 @@ mod tests {
     fn run(state: RunState, stage: Stage) -> RunView {
         RunView {
             rules: vec![],
+            sights: vec![],
             id: "0123456789abcdef".repeat(2),
             project: 1,
             space: "a".repeat(32),
@@ -2783,6 +2805,7 @@ mod tests {
                 sha256: String::new(),
             }],
             criteria: Box::new(Criteria {
+                looks: vec![],
                 schema: CRITERIA_SCHEMA.into(),
                 statement: "It works.".into(),
                 expect: vec![],

@@ -309,7 +309,15 @@ fn spelled(check: &wb::Check) -> String {
         l.seconds,
         l.memory_mib,
         l.cpus
-    )
+    ) + &check.look.as_ref().map_or_else(String::new, |look| {
+        let pages: Vec<String> = look.pages.iter().map(wb::Page::said).collect();
+        format!(
+            " Then opens in {} at {}: {}.",
+            look.browser,
+            look.measured(),
+            pages.join("; ")
+        )
+    })
 }
 
 impl Panel {
@@ -461,6 +469,37 @@ impl Panel {
                             project,
                             prepare: false,
                             command,
+                        },
+                        false,
+                    );
+                } else {
+                    self.status = "Formation is still working on the last request.".into();
+                }
+            }
+            // The command in the field starts the project's server here. An
+            // empty field leaves that to Formation.
+            Tap::Pages => {
+                let command = self.setup.command.read(cx).value().trim().to_owned();
+                if let Some(grant) = self
+                    .setup
+                    .grant
+                    .as_mut()
+                    .filter(|g| g.offered && !g.copying && !g.sent)
+                {
+                    grant.more = false;
+                    grant.fetch.clear();
+                    grant.copying = true;
+                    grant.runner = None;
+                    grant.notes.clear();
+                    let project = grant.project;
+                    self.status = "Looking for the project's pages and a browser…".into();
+                    self.ask(
+                        wb::Action::SuggestLook {
+                            project,
+                            command,
+                            port: None,
+                            pages: vec![],
+                            sizes: vec![],
                         },
                         false,
                     );
@@ -1134,6 +1173,19 @@ impl Panel {
                         .aria_keyshortcuts("Control+Shift+D"),
                     ),
                 )
+                .child(hint("Or add a check that opens the project's pages in a browser, with no network, and compares pictures before and after a change. A command above then starts the project's server. Leave it empty to let Formation find one."))
+                .child(
+                    row().child(
+                        button(
+                            cx,
+                            "pages",
+                            "Look at the pages too   Ctrl Shift X",
+                            Tap::Pages,
+                            false,
+                        )
+                        .aria_keyshortcuts("Control+Shift+X"),
+                    ),
+                )
                 .child(hint("Or grant the checks a runner file describes."))
                 .child(views::field(&self.setup.runner, window, cx))
                 .child(
@@ -1275,6 +1327,7 @@ mod tests {
     #[test]
     fn a_check_is_spelled_out_before_it_is_granted() {
         let check = wb::Check {
+            look: None,
             name: "unit".into(),
             argv: vec!["sh".into(), "-c".into(), "a b".into()],
             folder: "local".into(),

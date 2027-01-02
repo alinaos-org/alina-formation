@@ -105,6 +105,7 @@ formation deliver
 | **Answers your questions** | Ask [why something changed or what was not tested](docs/49-development-workbench.md#ask-a-question-about-a-result), and have the answer [read aloud on your computer](docs/48-project-controls.md#have-it-read-aloud) |
 | **Compares models** | Ask Claude Code, Codex, Gemini and local Ollama models the same question, and [keep the decision with its evidence](docs/reference.md#ask-multiple-models-live) |
 | **Keeps cost in view** | Subscriptions, paid API requests and local models are kept apart, each with [limits you set](docs/reference.md#set-subscription-limits) |
+| **Looks at your pages** | [Open a web project's pages before and after a change](docs/57-check-pages.md) in a browser without a network. See the pictures side by side, or hear in words what changed |
 | **Takes other agents** | Have [any agent that speaks the Agent Client Protocol](docs/54-other-agents-and-apps.md), such as OpenCode or Kimi Code, write or review a change in a sandbox |
 | **Answers to other apps** | Let an AI app [start, follow and stop runs](docs/54-other-agents-and-apps.md#control-formation-from-another-app) over MCP, within limits you set |
 | **Uses a stronger computer** | Send checks or whole runs to [another Linux computer of yours](docs/49-development-workbench.md#run-on-another-computer) over SSH. Tried with a separate Linux VM, not yet with a second physical computer |

@@ -10,6 +10,8 @@
 
 **A project's own rules · 2027-01-01.** Formation follows [the rules files its owner approved](docs/49-development-workbench.md#follow-the-projects-own-rules), word for word, and a project can propose its settings in `formation.json`. [ADR 117](docs/adr/117-project-rules.md). Next, measure with real models whether approved rules change what they write.
 
+**Check what a page looks like · 2027-01-01.** [A check opens the project's pages in a sandboxed browser](docs/57-check-pages.md), compares pictures before and after a change and describes the difference in words. [ADR 119](docs/adr/119-check-pages.md). Next, send the pictures to reviewers that accept them, and try it on a project whose server needs a database.
+
 **On a phone · 2026-12-31.** [A page that the owner's computer serves](docs/52-phone.md) shows runs, starts and approves them and sends alerts, without an account or a relay. [ADR 108](docs/adr/108-a-page-for-the-phone.md). Next, try it on a real iPhone and Android phone over a tailnet.
 
 **A designed window · 2026-12-27.** The Linux desktop has [one window with one navigation column](docs/adr/089-a-designed-window.md), a home that starts with the work, a searchable list of places and [22 themes with other choices of appearance](docs/50-getting-started.md#choose-how-it-looks). Next, use what owners say about it, and qualify text size and contrast on physical glasses.

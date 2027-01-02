@@ -17,6 +17,7 @@ CREATE TABLE offers(client TEXT PRIMARY KEY, models TEXT DEFAULT '[]', note TEXT
 fn waiting(policy: Policy) -> RunView {
     RunView {
         rules: vec![],
+        sights: vec![],
         altered: vec![],
         searching: vec![],
         journal: vec![],

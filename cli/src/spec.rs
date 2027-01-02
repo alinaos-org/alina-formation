@@ -514,6 +514,39 @@ pub const COMMANDS: &[Cmd] = &[
                     ON,
                     "Propose your own command as the check, with the packages Formation would use. It passes when it ends with 0",
                 ),
+                flag(
+                    "pages",
+                    None,
+                    "Propose a check that opens the project's pages in a browser and compares pictures before and after a change. With --command, your command starts the project's server",
+                ),
+                value(
+                    "page",
+                    None,
+                    "PATH",
+                    ON,
+                    "With --pages: open this page, such as /settings. Repeat it for each page",
+                ),
+                value(
+                    "still",
+                    None,
+                    "PATH",
+                    ON,
+                    "The same, for a page no change may alter",
+                ),
+                value(
+                    "size",
+                    None,
+                    "WIDTHxHEIGHT",
+                    ON,
+                    "With --pages: the size of the window. Repeat it for each size. Without it, 1280x800 and 390x844",
+                ),
+                value(
+                    "port",
+                    None,
+                    "N",
+                    ON,
+                    "With --pages: the port the server answers on, when it does not use PORT",
+                ),
                 value(
                     "file",
                     None,
@@ -526,6 +559,7 @@ pub const COMMANDS: &[Cmd] = &[
         examples: &[
             "formation checks --suggest",
             "formation checks --command \"make test\"",
+            "formation checks --pages --page / --page /settings",
         ],
     },
     Cmd {
@@ -924,6 +958,13 @@ pub const COMMANDS: &[Cmd] = &[
             PROJECT,
             &[
                 flag("patch", None, "Write only the change"),
+                value(
+                    "pictures",
+                    None,
+                    "FOLDER",
+                    Words::Files,
+                    "Save the pictures of the pages before and after the change in this folder",
+                ),
                 flag("journal", None, "Add every recorded step"),
                 value("part", None, "N", ON, "Read part or improvement N instead"),
                 value(

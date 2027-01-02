@@ -96,6 +96,7 @@ fn queued_run() -> (String, String) {
         disk_mib: 64,
     };
     let check = Check {
+        look: None,
         name: "unit".into(),
         argv: vec!["true".into()],
         folder: String::new(),

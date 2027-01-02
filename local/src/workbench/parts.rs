@@ -940,6 +940,7 @@ fn gather(db: &mut Connection, run: &mut Run, emit: &mut Emit) -> Result<bool> {
             .collect(),
         tests: vec![],
         protect: tests.iter().take(64).cloned().collect(),
+        looks: vec![],
     };
     let done = numbered(pieces.iter().map(|p| p.goal.as_str()).enumerate());
     let author = pieces.last().map(|p| p.author.clone()).unwrap_or_default();

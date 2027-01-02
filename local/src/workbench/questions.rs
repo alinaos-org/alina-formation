@@ -269,6 +269,11 @@ fn request(db: &Connection, run: &Run, question: &str) -> Result<Ask> {
         checks,
         never_ran,
         results: bundle.table,
+        pages: bundle
+            .sights
+            .into_iter()
+            .map(|s| format!("{} {}", s.say, s.fault).trim().to_owned())
+            .collect(),
         beside: bundle.beside,
         output,
         altered: bundle.altered,

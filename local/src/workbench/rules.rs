@@ -576,6 +576,8 @@ fn written(db: &Connection, project: i64, kept: &Kept, seats: &[Seat]) -> Result
     let checks = runner::saved(db, project)?
         .map_or_else(Vec::new, |s| s.runner.checks)
         .into_iter()
+        // One that opens pages is more than a command.
+        .filter(|c| c.look.is_none())
         .filter_map(|c| {
             let folder = own(&c.folder)?;
             let command = match &c.argv[..] {
