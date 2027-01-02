@@ -507,8 +507,13 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
         let speaks = folder(tree.top(&path), &path).to_owned();
         // The same words under a second name, or only a pointer to others. In
         // another folder they speak for that one.
-        if mine.is_none() && !said && (pointer(&text)
- || files.iter().any(|f| f.sha256 == sha256 && f.folder == speaks)) {
+        if mine.is_none()
+            && !said
+            && (pointer(&text)
+                || files
+                    .iter()
+                    .any(|f| f.sha256 == sha256 && f.folder == speaks))
+        {
             continue;
         }
         files.push(RulesFile {
