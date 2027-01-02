@@ -98,8 +98,11 @@ impl Pictures {
             .child(body)
     }
 
-    pub(super) fn card(&self, sights: &[wb::Sight]) -> Div {
+    pub(super) fn card(&self, sights: &[wb::Sight]) -> Stateful<Div> {
         let mut list = col()
+            .id("pages")
+            .role(Role::List)
+            .aria_label("Pages before and after")
             .gap_4()
             .child(heading("Pages before and after", 17.))
             .child(view::hint(
