@@ -322,6 +322,10 @@ pub fn stand(run: &RunView, queue: &Queue) -> (Stand, String) {
         return (Stand::Working, line);
     }
     match run.state {
+        RunState::Verified if run.unfinished.is_some() => (
+            Stand::You,
+            "Adding its branch was interrupted. Add it again, or take it back.".into(),
+        ),
         RunState::Verified => match &run.delivered {
             Some(d) => (Stand::Done, format!("On branch {}", d.branch)),
             None => (Stand::Ready, "Verified, and not on a branch yet.".into()),
@@ -357,6 +361,7 @@ fn place(run: &RunView) -> impl Serialize + use<> {
         run.attempt,
         (run.step, run.updated, run.journal.len()),
         run.delivered.as_ref().map(|d| d.commit.clone()),
+        run.unfinished.as_ref().map(|u| u.with.clone()),
         run.away.is_some(),
     )
 }
@@ -475,8 +480,10 @@ pub fn can(run: &RunView, queue: &Queue, late: bool) -> Vec<Can> {
     }
     if run.state == RunState::Verified && run.delivered.is_none() && run.away.is_none() {
         let text = format!(
-            "Add branch {} to the repository on your computer? Its files, current branch and other branches stay as they are, and nothing is pushed.",
-            run.branch
+            "Add branch {} to {} on your computer?{} Its files, current branch and other branches stay as they are, and nothing is pushed.",
+            run.branch,
+            run.target().replacen("your", "the", 1),
+            wb::all_or_none(run.lands.len())
         );
         add("deliver", "Put it on a branch", text, "", String::new());
         let done = |p: &&wb::Portion| p.done;
@@ -510,10 +517,10 @@ pub fn can(run: &RunView, queue: &Queue, late: bool) -> Vec<Can> {
             });
         }
     }
-    if let Some(d) = &run.delivered {
+    if let Some(branch) = run.placed() {
         let text = format!(
-            "Remove branch {} from the repository? The change is kept, so you can add it again.",
-            d.branch
+            "Remove branch {branch} from {}? The change is kept, so you can add it again.",
+            run.target().replacen("your", "the", 1)
         );
         all.push(Can {
             act: "undo",

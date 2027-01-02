@@ -44,6 +44,7 @@ mod remote;
 mod repeat;
 #[cfg(test)]
 mod repeated_tests;
+mod repos;
 #[cfg(test)]
 mod resolved_tests;
 mod runner;
@@ -274,6 +275,29 @@ const MIGRATIONS: &[&str] = &[
         at INTEGER NOT NULL,
         PRIMARY KEY(talk,seq)) STRICT;
     PRAGMA user_version=15;",
+    // Other repositories of a project, where its first one sits beside them,
+    // and what each private copy holds. A row in `landings` is a branch on its
+    // way into several repositories, written before the first has it.
+    "
+    CREATE TABLE companions(
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        at TEXT NOT NULL CHECK(length(at)<=1024),
+        name TEXT NOT NULL,
+        root TEXT NOT NULL CHECK(length(root) BETWEEN 2 AND 4096),
+        identity TEXT NOT NULL CHECK(length(identity) IN (40,64)),
+        read_only INTEGER NOT NULL CHECK(read_only IN (0,1)),
+        closed TEXT NOT NULL, linked INTEGER NOT NULL,
+        PRIMARY KEY(project,root)) STRICT;
+    CREATE TABLE seats(
+        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
+        at TEXT NOT NULL, closed TEXT NOT NULL) STRICT;
+    CREATE TABLE layouts(
+        space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+        members TEXT NOT NULL) STRICT;
+    CREATE TABLE landings(
+        space TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,
+        branch TEXT NOT NULL, places TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=16;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -482,9 +506,22 @@ fn desk(db: &Connection, project: i64) -> Result<View> {
             identity,
             linked,
         });
+    let all = match repository {
+        Some(_) => repos::linked(db, project)?,
+        None => vec![],
+    };
+    let first = all.first();
     Ok(View::Desk {
         project,
         name,
+        at: first.map(|l| l.at.clone()).unwrap_or_default(),
+        closed: first.map(|l| l.closed.clone()).unwrap_or_default(),
+        companions: repos::companions(&all),
+        // One that cannot be read says so for itself.
+        submodules: match repository {
+            Some(_) => repos::pinned(db, project).unwrap_or_default(),
+            None => vec![],
+        },
         repository,
         spaces: space::list(db, project)?,
     })
@@ -849,10 +886,9 @@ fn stands(run: &RunView) -> String {
                 } else {
                     format!("All {} checks pass on the result", run.table.len())
                 },
-                if run.delivered.is_some() {
-                    "it is on its own branch in your repository"
-                } else {
-                    "it waits for you to add it as a branch"
+                match placed(run) {
+                    Some(placed) => format!("it is {placed}"),
+                    None => "it waits for you to add it as a branch".into(),
                 },
                 rewritten(run) + &searches(run)
             )
@@ -868,10 +904,9 @@ fn stands(run: &RunView) -> String {
                 .filter(|r| r.after == Some(Outcome::Passed))
                 .count(),
             run.table.len(),
-            if run.delivered.is_some() {
-                "the change is on its own branch in your repository"
-            } else {
-                "the patch is preserved"
+            match placed(run) {
+                Some(placed) => format!("the change is {placed}"),
+                None => "the patch is preserved".into(),
             },
             match run.beside.iter().filter(|a| a.worse()).count() {
                 0 => String::new(),
@@ -888,6 +923,21 @@ fn stands(run: &RunView) -> String {
             "ended with nothing verified. Its copy is back at the starting point".into()
         }
     }
+}
+
+/// Where a result is, once its owner asked for a branch.
+fn placed(run: &RunView) -> Option<String> {
+    if let Some(cut) = &run.unfinished {
+        return Some(format!(
+            "on its own branch in only {} of {} repositories, because adding it was interrupted. Add it again to finish, or take it back",
+            cut.with.len(),
+            cut.with.len() + cut.without.len()
+        ));
+    }
+    Some(match run.delivered.as_ref()?.places.len() {
+        0 | 1 => "on its own branch in your repository".into(),
+        n => format!("on its own branch in {n} repositories"),
+    })
 }
 
 /// Tests can pass because the change rewrote them. The owner hears of it.
@@ -916,6 +966,37 @@ fn say(view: &View) -> String {
             repository: None,
             ..
         } => format!("{name} has no linked repository."),
+        View::Desk {
+            name,
+            repository: Some(r),
+            companions,
+            submodules,
+            spaces,
+            ..
+        } if !companions.is_empty() => {
+            let read = companions.iter().filter(|c| c.read_only).count();
+            let absent = submodules.iter().filter(|s| !s.reason.is_empty()).count()
+                + [&r.checkout]
+                    .into_iter()
+                    .chain(companions.iter().map(|c| &c.checkout))
+                    .filter(|c| matches!(c, Checkout::Unavailable { .. }))
+                    .count();
+            format!(
+                "{name} has {} repositories{} and {} private {}.{}",
+                companions.len() + 1,
+                match read {
+                    0 => String::new(),
+                    n => format!(", {n} of them only to read,"),
+                },
+                spaces.len(),
+                if spaces.len() == 1 { "copy" } else { "copies" },
+                match absent {
+                    0 => String::new(),
+                    1 => " 1 part of it cannot be read right now.".into(),
+                    n => format!(" {n} parts of it cannot be read right now."),
+                },
+            )
+        }
         View::Desk {
             name,
             repository: Some(r),
@@ -1406,6 +1487,26 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 return Err("This project has queued runs. Remove them first.".into());
             }
             unlink(&db, project, confirmed)?;
+            desk(&db, project)
+        }
+        Action::AddRepository {
+            project,
+            root,
+            name,
+            read_only,
+            closed,
+        } => {
+            project_name(project)?;
+            repos::add(&mut db, project, &root, &name, read_only, &closed)?;
+            desk(&db, project)
+        }
+        Action::RemoveRepository {
+            project,
+            at,
+            confirmed,
+        } => {
+            project_name(project)?;
+            repos::remove(&mut db, project, &at, confirmed)?;
             desk(&db, project)
         }
         Action::Open { project, base } => {
@@ -2296,6 +2397,10 @@ mod tests {
                     uncommitted: 1,
                 },
             }),
+            at: String::new(),
+            closed: vec![],
+            companions: vec![],
+            submodules: vec![],
             spaces: vec![],
         };
         let line = say(&view);
@@ -2328,6 +2433,8 @@ mod tests {
             criteria_digest: String::new(),
             branch: String::new(),
             delivered: None,
+            lands: vec![],
+            unfinished: None,
             pull: None,
             table: vec![],
             beside: vec![],

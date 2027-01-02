@@ -226,8 +226,14 @@ fn stands(term: &Term, say: &str, talk: TalkView) -> u8 {
         };
         term.mark(mark, &file.path);
     }
+    if let Some(cut) = &talk.unfinished {
+        term.mark("!", &cut.said());
+    }
     if let Some(there) = &talk.delivered {
         let text = match talk.current {
+            true if there.places.len() > 1 => {
+                format!("On branch {} in {}.", there.branch, there.whereabouts())
+            }
             true => format!("On branch {}.", there.branch),
             false => format!("Branch {} holds an earlier state.", there.branch),
         };
@@ -476,8 +482,10 @@ fn deliver(ctx: &Ctx, id: String) -> Res<u8> {
         unchecked = true;
     }
     term.confirm(&format!(
-        "Add branch {} to your repository? Your files, current branch and other branches stay as they are, and nothing is pushed.",
-        if branch.is_empty() { &now.branch } else { &branch }
+        "Add branch {} to {}?{} Your files, current branch and other branches stay as they are, and nothing is pushed.",
+        if branch.is_empty() { &now.branch } else { &branch },
+        wb::whereabouts(now.lands.iter().map(String::as_str)),
+        wb::all_or_none(now.lands.len())
     ))?;
     let (say, talk) = talk(Action::TalkDeliver {
         talk: now.id,

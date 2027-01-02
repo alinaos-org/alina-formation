@@ -10,7 +10,7 @@
 use super::{
     cycle::{self, Run},
     gitbox::{self, Call},
-    space,
+    repos,
 };
 use crate::{Result, bench::*, snapshot::hash};
 use rusqlite::Connection;
@@ -348,11 +348,20 @@ fn earlier(db: &Connection, run: &Run) -> Option<Pull> {
         .find_map(|r| r.memo.pull)
 }
 
+/// The one repository a result changes. A pull request belongs to one.
+fn only(db: &Connection, run: &Run) -> Result<repos::Share> {
+    let mut shares = repos::build(db, &run.space, &cycle::commits(run)?)?;
+    if shares.len() > 1 {
+        let names = shares.iter().map(|s| s.at.as_str());
+        return Err(format!("This change is in {}. Formation opens a pull request for a change in one repository. Put this one on a branch in each, and open the pull requests from there.", whereabouts(names)).into());
+    }
+    shares.pop().ok_or_else(|| "No change was kept.".into())
+}
+
 fn plan(db: &Connection, hub: &Hub, run: &Run, want: &Wanted) -> Result<PullOffer> {
     let view = cycle::view(db, &run.id)?;
-    let copy = space::load(db, &run.space)?;
-    let root = space::root(db, run.project)?;
-    let repository = remote(&root)?;
+    let share = only(db, run)?;
+    let repository = remote(&share.root)?;
     let about = hub.read(&format!("repos/{repository}"))?.ok_or(
         "GitHub does not show this project's repository to the account that gh is signed in to.",
     )?;
@@ -362,7 +371,7 @@ fn plan(db: &Connection, hub: &Hub, run: &Run, want: &Wanted) -> Result<PullOffe
     if about["permissions"]["push"] != true {
         return Err("The account that gh is signed in to may not push to that repository. Formation does not work through a fork yet. Put the change on a branch and push it yourself.".into());
     }
-    let commits = space::build(db, &run.space, &cycle::commits(run)?)?;
+    let commits = &share.commits;
     let commit = commits.last().ok_or("No change was kept.")?.clone();
 
     // A result that grew from one under review moves that pull request on.
@@ -400,7 +409,7 @@ fn plan(db: &Connection, hub: &Hub, run: &Run, want: &Wanted) -> Result<PullOffe
         let between = hub.read(&format!(
             "repos/{repository}/compare/{}...{}?per_page=1",
             base.replace('/', "%2F"),
-            copy.base
+            share.base
         ))?;
         match between.as_ref().and_then(|v| v["status"].as_str()) {
             Some("identical" | "behind") => {}
@@ -496,7 +505,7 @@ pub(super) fn request(
     };
     cycle::put(db, &mut run, &local, emit)?;
     let room = Room::new()?;
-    let objects = space::root(db, run.project)?.join(".git/objects");
+    let objects = only(db, &run)?.root.join(".git/objects");
     hub.push(&room.0, &objects, &offer)?;
     cycle::save(
         db,

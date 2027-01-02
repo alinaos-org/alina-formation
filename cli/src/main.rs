@@ -51,6 +51,7 @@ fn run(args: &[String]) -> Res<u8> {
         "mcp" => mcp::mcp(ctx),
         "limits" => project::limits(&ctx),
         "link" => project::link(&ctx),
+        "repositories" => project::repositories(&ctx),
         "unlink" => project::unlink(&ctx),
         "checks" => project::checks(&ctx),
         "chat" => chat::chat(&ctx),

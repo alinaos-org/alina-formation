@@ -2,11 +2,7 @@
 //! much it may use, and every so many days it joins the queue by itself. It
 //! waits while the project is as it was the last time, so work nobody took up
 //! yet is not done twice.
-use super::{
-    cycle,
-    gitbox::{Call, SOURCE},
-    now, queue, space,
-};
+use super::{cycle, now, queue, repos, space};
 use crate::{Result, bench::*};
 use rusqlite::{Connection, params};
 
@@ -191,14 +187,7 @@ pub(super) fn end(db: &Connection, repeat: i64) -> Result<View> {
 }
 
 fn head(db: &Connection, project: i64) -> Result<String> {
-    let root: String = db.query_row("SELECT root FROM links WHERE project=?", [project], |r| {
-        r.get(0)
-    })?;
-    Call::new(&["rev-parse", "--verify", "HEAD^{commit}"])
-        .source(std::path::Path::new(&root))
-        .env(SOURCE)
-        .line()
-        .map_err(|_| "Its repository could not be read.".into())
+    repos::at(db, project)
 }
 
 /// Whether its last entry is still waiting or running.
