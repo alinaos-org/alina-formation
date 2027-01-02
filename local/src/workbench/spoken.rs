@@ -110,7 +110,7 @@ pub(super) fn end(db: &Connection, project: i64) -> Result<View> {
     queue::list(db)
 }
 
-/// What the owner said, and when it starts if not now.
+/// What the owner asked for, and when it starts if not now.
 pub(super) struct Goal<'a> {
     pub text: &'a str,
     pub revises: Option<&'a str>,

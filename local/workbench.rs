@@ -1449,6 +1449,7 @@ fn none(n: &u32) -> bool {
 /// The longest a finished run may be kept by a rule that removes it.
 pub const MAX_CLEAN_DAYS: u32 = 365;
 /// The days a clean-up takes when its owner names none.
+#[allow(dead_code)] // Used by the hosts that offer a clean-up.
 pub const CLEAN_DAYS: u32 = 30;
 /// How far back use over time goes.
 pub const MAX_USED_DAYS: u32 = 365;
@@ -1464,6 +1465,7 @@ pub struct Start {
     pub at: u32,
 }
 
+#[allow(dead_code)] // The hosts read and say it.
 impl Start {
     pub fn valid(self) -> bool {
         self.days <= MAX_EVERY_DAYS && self.at < 24 * 60

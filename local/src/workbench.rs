@@ -1697,12 +1697,14 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             queue::add(
                 &mut db,
                 project,
-                &goal,
-                revises.as_deref(),
+                spoken::Goal {
+                    text: &goal,
+                    revises: revises.as_deref(),
+                    start,
+                },
                 &policy,
                 &advisor,
                 reviewer.as_ref(),
-                start,
             )
         }
         Action::StartAt { item, start } => queue::start_at(&db, item, start),

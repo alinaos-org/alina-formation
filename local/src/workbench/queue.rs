@@ -8,7 +8,7 @@
 //! known is left for the owner instead of being sent again.
 use super::{
     awake, background, clean, consult, cycle, health, news, notice, now, parts, project_name, race,
-    remote, repeat, runner, space,
+    remote, repeat, runner, space, spoken,
 };
 use crate::{Result, Store, bench::*, native};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -426,7 +426,7 @@ pub(super) fn list(db: &Connection) -> Result<View> {
         policy,
         working: lock()?.is_none(),
         repeats: repeat::list(db)?,
-        allowed: super::spoken::list(db)?,
+        allowed: spoken::list(db)?,
         background: background::state(),
     })
 }
@@ -562,13 +562,16 @@ pub(super) fn full(db: &Connection) -> Result<bool> {
 pub(super) fn add(
     db: &mut Connection,
     project: i64,
-    goal: &str,
-    revises: Option<&str>,
+    goal: spoken::Goal,
     policy: &Policy,
     advisor: &Advisor,
     reviewer: Option<&Advisor>,
-    start: Option<Start>,
 ) -> Result<View> {
+    let spoken::Goal {
+        text: goal,
+        revises,
+        start,
+    } = goal;
     let due = due(start)?;
     fit(db, project, goal, policy, advisor, reviewer)?;
     changes(db, project, revises, policy)?;
