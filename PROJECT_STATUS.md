@@ -20,9 +20,9 @@ API spending and model requests: none. The checks use synthetic clients and made
 
 | Check | Result |
 |---|---|
-| Unit tests and Clippy of the worker, the command, the phone's program and the window, in the package build of `bc5b0ea`, which holds main up to the page checks | Passed, clean |
-| All 42 checks of development runs with the new `check_attach`, and `support`, `workbench`, `cleanup`, `session` and `controls`, on that package | Passed |
-| The desktop, accessibility and package groups, on the package of `bc5b0ea` | Passed |
+| Unit tests and Clippy of the worker, the command, the phone's program and the window, in the package build of `e735407`, which holds main up to the project rules | Passed, clean |
+| All 44 checks of development runs with the new `check_attach`, and `support`, `workbench`, `cleanup`, `session` and `controls`, on that package | Passed. `choose_ui` failed at first: the page is one row longer, so the button it presses began under the bottom bar. It now scrolls there first |
+| The desktop, accessibility and package groups, on that package | Passed |
 | The worker's 57 other checks, on the package of `dca6587`, before any merge | Passed. `pilot` ran from a copy of the tree, because it does not work inside a `.claude` folder |
 | The `replay` group | Not run |
 | Two faults found by trying it | The window's text field took the keys for attaching, and a message on the phone lay over **Start** and took the tap. Both are fixed |
