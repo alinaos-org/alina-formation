@@ -109,6 +109,9 @@ pub(super) struct Memo {
     /// The pull request that holds this change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pull: Option<Pull>,
+    /// What on GitHub the goal came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
     pub exchanges: Vec<Exchange>,
     /// Requests sent to a model. Counted before each one leaves.
     pub consults: u32,
@@ -658,6 +661,7 @@ fn view_of(db: &Connection, run: Run) -> Result<RunView> {
         },
         delivered: run.memo.delivered,
         pull: run.memo.pull,
+        origin: run.memo.origin,
         whole: run.whole,
         id: run.id,
         project: run.project,
@@ -770,9 +774,10 @@ pub(super) fn begin(
     goal: &str,
     policy: Policy,
     script: Option<Script>,
+    origin: Option<Origin>,
     emit: &mut Emit,
 ) -> Result<RunView> {
-    let id = open(db, project, goal, policy, script)?;
+    let id = open(db, project, goal, policy, script, origin)?;
     start(db, &id, emit)
 }
 
@@ -789,9 +794,13 @@ pub(super) fn open(
     goal: &str,
     mut policy: Policy,
     script: Option<Script>,
+    origin: Option<Origin>,
 ) -> Result<String> {
     if !valid_goal(goal) {
         return Err("Describe the goal in up to 4000 plain characters.".into());
+    }
+    if origin.as_ref().is_some_and(|o| !o.valid()) {
+        return Err("Formation cannot use what this goal says it came from.".into());
     }
     // A racer is known by the exact name that will be on its replies.
     for racer in &mut policy.race {
@@ -799,10 +808,22 @@ pub(super) fn open(
     }
     startable(db, project, &policy, script.as_ref())?;
     race::room(db, project, &policy)?;
-    let copy = space::open(db, project, None)?;
+    // Checks that failed are mended where they failed.
+    let base = match &origin {
+        Some(Origin::Checks { commit, .. }) => Some(commit.clone()),
+        _ => None,
+    };
+    let memo = match origin {
+        None => "{}".to_owned(),
+        origin => serde_json::to_string(&Memo {
+            origin,
+            ..Memo::default()
+        })?,
+    };
+    let copy = space::open(db, project, base)?;
     let id = nonce()?;
     enter(
-        db, &id, project, &copy.id, goal, &policy, script, "{}", None,
+        db, &id, project, &copy.id, goal, &policy, script, &memo, None,
     )?;
     Ok(id)
 }
@@ -946,6 +967,7 @@ pub(super) fn reopen(
                 commits,
                 ..revision
             }),
+            origin: run.memo.origin.clone(),
             ..Memo::default()
         };
         let memo = serde_json::to_string(&memo)?;
@@ -1073,6 +1095,7 @@ pub(super) fn refresh(db: &mut Connection, id: &str) -> Result<String> {
         authors,
     };
     let memo = Memo {
+        origin: run.memo.origin.clone(),
         evidence: run.memo.evidence.clone(),
         criteria: run.memo.criteria.clone(),
         criteria_digest: run.memo.criteria_digest.clone(),
@@ -1182,6 +1205,7 @@ pub(super) fn redo(
     let memo = serde_json::to_string(&Memo {
         context,
         revises: Some(revision),
+        origin: run.memo.origin.clone(),
         ..Memo::default()
     })?;
     let copy = space::open(db, run.project, None)?;

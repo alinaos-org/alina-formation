@@ -61,6 +61,7 @@ mod talk;
 mod tidy;
 #[cfg(test)]
 mod unshown_tests;
+mod watch;
 mod weave;
 #[cfg(test)]
 mod weave_slide_tests;
@@ -274,6 +275,26 @@ const MIGRATIONS: &[&str] = &[
         at INTEGER NOT NULL,
         PRIMARY KEY(talk,seq)) STRICT;
     PRAGMA user_version=15;",
+    // What may start work from GitHub, and what was taken from there. That
+    // stays when the owner ends a watch, so nothing is done twice.
+    "
+    CREATE TABLE watches(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('issues','checks')),
+        repository TEXT NOT NULL, account TEXT NOT NULL, source TEXT NOT NULL,
+        policy TEXT NOT NULL, advisor TEXT NOT NULL, reviewer TEXT NOT NULL,
+        daily INTEGER NOT NULL CHECK(daily BETWEEN 1 AND 12),
+        looked INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '',
+        stuck INTEGER NOT NULL DEFAULT 0 CHECK(stuck IN (0,1)),
+        created INTEGER NOT NULL, UNIQUE(project,kind)) STRICT;
+    CREATE TABLE taken(
+        project INTEGER NOT NULL REFERENCES links(project) ON DELETE CASCADE,
+        kind TEXT NOT NULL, thing TEXT NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY(project,kind,thing)) STRICT;
+    ALTER TABLE queue ADD COLUMN watch INTEGER REFERENCES watches(id) ON DELETE SET NULL;
+    ALTER TABLE queue ADD COLUMN origin TEXT;
+    PRAGMA user_version=16;",
 ];
 
 const NEWER: &str = "This workbench ledger was written by a newer Formation.";
@@ -1181,6 +1202,12 @@ fn say(view: &View) -> String {
                 }
             )
         }
+        View::Issues { issues, more, .. } => match issues.len() {
+            0 => "No open issue was found.".into(),
+            1 => "1 open issue. Nothing was started.".into(),
+            n if *more => format!("The {n} open issues that changed last. Nothing was started."),
+            n => format!("{n} open issues. Nothing was started."),
+        },
         View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
         // The same checks without the tests that already fail.
         View::Suggested {
@@ -1222,10 +1249,11 @@ fn say(view: &View) -> String {
             policy,
             working,
             repeats,
+            watches,
             background,
             ..
         } => {
-            let more = match (repeats.len(), background.on) {
+            let mut more = match (repeats.len(), background.on) {
                 (0, false) => String::new(),
                 (0, true) => " Work you start goes on after a restart.".into(),
                 (1, true) => format!(" One piece of work repeats {}.", repeats[0].every.say()),
@@ -1234,6 +1262,13 @@ fn say(view: &View) -> String {
                     " Repeated work does not start until you let Formation go on by itself.".into()
                 }
             };
+            if !watches.is_empty() {
+                more.push_str(if background.on {
+                    " GitHub can start work."
+                } else {
+                    " GitHub starts no work until you let Formation go on by itself."
+                });
+            }
             let count = |s| items.iter().filter(|i| i.state == s).count();
             let (queued, running) = (count(QueueState::Queued), count(QueueState::Running));
             if queued + running == 0 {
@@ -1539,9 +1574,11 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             goal,
             policy,
             script,
+            origin,
         } => {
             project_name(project)?;
-            let run = cycle::begin(&mut db, project, &goal, policy, script.map(|s| *s), emit)?;
+            let script = script.map(|s| *s);
+            let run = cycle::begin(&mut db, project, &goal, policy, script, origin, emit)?;
             Ok(View::Run { run: Box::new(run) })
         }
         Action::Revise {
@@ -1599,6 +1636,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             reviewer,
             revises,
             remarks,
+            origin,
         } => {
             project_name(project)?;
             let goal = match &revises {
@@ -1614,6 +1652,7 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
                 &policy,
                 &advisor,
                 reviewer.as_ref(),
+                origin.as_ref(),
             )
         }
         Action::TalkStart {
@@ -1714,6 +1753,32 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
             queue::attend(&mut db, false, emit)
         }
         Action::EndRepeat { repeat } => repeat::end(&db, repeat),
+        Action::Issues {
+            project,
+            label,
+            number,
+        } => {
+            project_name(project)?;
+            watch::look_up(&db, project, &label, number)
+        }
+        Action::Watch {
+            project,
+            source,
+            policy,
+            advisor,
+            reviewer,
+            daily,
+        } => {
+            project_name(project)?;
+            watch::add(
+                &mut db, project, source, &policy, &advisor, &reviewer, daily,
+            )
+        }
+        Action::WatchNow { watch, confirmed } => {
+            watch::once(&mut db, watch, confirmed)?;
+            queue::attend(&mut db, false, emit)
+        }
+        Action::EndWatch { watch } => watch::end(&db, watch),
         Action::SetBackground { on } => {
             background::set(on)?;
             if on {
@@ -2329,6 +2394,7 @@ mod tests {
             branch: String::new(),
             delivered: None,
             pull: None,
+            origin: None,
             table: vec![],
             beside: vec![],
             altered: vec![],
