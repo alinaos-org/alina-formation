@@ -517,6 +517,12 @@ pub(super) fn queue(project: i64, stop: bool) -> Answer<Option<(Card, Option<Str
     )))
 }
 
+/// How the project's own rules stand, in counts that name no file.
+pub(super) fn rules(project: i64) -> Answer<Card> {
+    let glance = workbench::rules_glance(project).available()?;
+    Ok(prepare::rules(glance.as_ref()))
+}
+
 /// How far back a session hears of use.
 const WEEK: u32 = 7;
 
@@ -724,6 +730,7 @@ impl Work {
 #[cfg(test)]
 pub(super) fn fixture(state: RunState, stage: bench::Stage) -> RunView {
     RunView {
+        rules: vec![],
         sights: vec![],
         id: "0123456789abcdef".repeat(2),
         project: 1,

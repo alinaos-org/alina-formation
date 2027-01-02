@@ -539,6 +539,10 @@ impl Panel {
                     ),
             );
         }
+        body = match self.rules_card(window, cx) {
+            Some(card) => body.child(card),
+            None => body.children(self.rules_row(cx)),
+        };
         let focus = self.goal.read(cx).focus.clone();
         let typing = focus.is_focused(window);
         body = body

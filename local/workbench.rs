@@ -22,6 +22,13 @@ pub const RUNNER_SCHEMA: &str = "formation.runner/1";
 pub const CRITERIA_SCHEMA: &str = "formation.criteria/1";
 pub const SCRIPT_SCHEMA: &str = "formation.script/1";
 pub const EVIDENCE_SCHEMA: &str = "formation.evidence/1";
+/// A project's own file in its repository that proposes settings. It can
+/// propose and nothing else.
+pub const PROJECT_FILE: &str = "formation.json";
+pub const PROJECT_SCHEMA: &str = "formation.project/1";
+/// Rules files one project may follow, and their combined size.
+pub const MAX_RULES: usize = 16;
+pub const MAX_RULES_BYTES: usize = 64 * 1024;
 /// File names offered when a run asks which files matter.
 pub const MAX_INVENTORY: usize = 2000;
 /// Files a run may read as evidence, and their combined size.
@@ -278,6 +285,22 @@ pub enum Action {
         project: i64,
         previous: i64,
         runner: Box<Runner>,
+    },
+    /// The rules a project follows, the rules files its current commit holds
+    /// and what its own file proposes. `also` names further files to read.
+    /// Reading approves nothing.
+    Rules {
+        project: i64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        also: Vec<String>,
+    },
+    /// The owner's word on exactly these rules. A file counts only with the
+    /// content the owner read. `previous` is the revision they last saw, 0
+    /// for none.
+    SaveRules {
+        project: i64,
+        previous: i64,
+        rules: Rules,
     },
     /// Resolve named programs on the worker's search path and list the Nix
     /// store paths or system folders they need. Nothing is saved or run in the project.
@@ -3416,6 +3439,9 @@ pub struct RunView {
     /// The finished result this run was asked to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revises: Option<Revises>,
+    /// The owner's rules files that every request of this run carries.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Applied>,
     /// When it goes on by itself, because a subscription has room again. Set
     /// only while it waits for that in the queue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3963,6 +3989,9 @@ pub struct Bundle {
     /// both.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revises: Option<Revises>,
+    /// The owner's rules files that every request of this run carried.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Applied>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -4746,6 +4775,9 @@ pub enum View {
         #[serde(default)]
         unlinked: Vec<Unlinked>,
     },
+    Rules {
+        rules: Box<Standards>,
+    },
     /// Checks the owner could grant. A proposal only.
     Suggested {
         project: i64,
@@ -5399,6 +5431,262 @@ pub fn covers(rule: &str, path: &str) -> bool {
 
 fn rules(list: &[String]) -> bool {
     list.len() <= 64 && list.iter().all(|r| valid_path(r).is_ok())
+}
+
+/// A rules file with the exact content its owner read.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Approved {
+    pub path: String,
+    pub sha256: String,
+}
+
+/// What an owner settles for every run in one project.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rules {
+    /// Files such as AGENTS.md whose text goes with every request.
+    pub files: Vec<Approved>,
+    /// Folders or files no change and no test may touch.
+    pub closed: Vec<String>,
+    /// Allowed checks that must pass after every change.
+    pub must: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RulesState {
+    /// Approved with the content the project has now.
+    Followed,
+    /// Approved earlier with other content. The approved words still count.
+    Changed,
+    /// Approved earlier, and no longer in the project.
+    Gone,
+    /// Never approved.
+    Waiting,
+}
+
+/// One rules file of a project.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct RulesFile {
+    pub path: String,
+    /// The folder it speaks for. Empty is the whole project.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub folder: String,
+    pub state: RulesState,
+    /// What it holds now, for the owner to read. Empty when it is gone.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sha256: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    /// The content the owner approved, when there is one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub approved: String,
+    /// Lines that left or came since then, each led by a minus or a plus.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub change: Vec<String>,
+    /// The project's own file names it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proposed: bool,
+}
+
+/// A rules file as one run carries it.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Applied {
+    pub path: String,
+    pub sha256: String,
+    /// The project held other content when the run began.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub changed: bool,
+}
+
+/// A check that a project proposes for itself.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProposedCheck {
+    pub name: String,
+    /// One line for `sh`. It passes when it ends with 0.
+    pub command: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub folder: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_mib: Option<u32>,
+}
+
+/// The project's own file. Everything in it waits for the owner.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectFile {
+    pub schema: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub closed: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub must: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<ProposedCheck>,
+}
+
+/// How a project's rules stand.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Standards {
+    pub project: i64,
+    /// 0 when the owner has settled nothing yet.
+    pub revision: i64,
+    pub files: Vec<RulesFile>,
+    pub closed: Vec<String>,
+    pub must: Vec<String>,
+    /// The checks the owner allows, which alone can be required.
+    pub checks: Vec<String>,
+    /// What the project's own file proposes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal: Option<Box<ProjectFile>>,
+    /// Why something was left out, in plain sentences.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+    /// The rules as a project file the owner can commit.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub file: String,
+}
+
+#[allow(dead_code)]
+impl Standards {
+    /// What is settled now, as `SaveRules` takes it.
+    pub fn settled(&self) -> Rules {
+        Rules {
+            files: self
+                .files
+                .iter()
+                .filter(|f| !f.approved.is_empty())
+                .map(|f| Approved {
+                    path: f.path.clone(),
+                    sha256: f.approved.clone(),
+                })
+                .collect(),
+            closed: self.closed.clone(),
+            must: self.must.clone(),
+        }
+    }
+
+    /// Files that wait for their owner.
+    pub fn waiting(&self) -> impl Iterator<Item = &RulesFile> {
+        self.files
+            .iter()
+            .filter(|f| matches!(f.state, RulesState::Waiting | RulesState::Changed))
+    }
+
+    /// What is settled now, with one of these files as it is at present.
+    pub fn with(&self, rules: &mut Rules, path: &str) -> bool {
+        let Some(file) = self
+            .files
+            .iter()
+            .find(|f| f.path == path && !f.sha256.is_empty())
+        else {
+            return false;
+        };
+        let sha256 = file.sha256.clone();
+        match rules.files.iter_mut().find(|f| f.path == path) {
+            Some(known) => known.sha256 = sha256,
+            None => rules.files.push(Approved {
+                path: path.into(),
+                sha256,
+            }),
+        }
+        true
+    }
+
+    /// Closed folders and required checks the project proposes and its owner
+    /// has not settled. A check that is not allowed cannot be required yet.
+    pub fn news(&self) -> (Vec<String>, Vec<String>) {
+        let Some(proposal) = &self.proposal else {
+            return (vec![], vec![]);
+        };
+        (
+            (proposal.closed.iter())
+                .filter(|c| !self.closed.iter().any(|have| covers(have, c)))
+                .cloned()
+                .collect(),
+            (proposal.must.iter())
+                .filter(|m| !self.must.contains(m) && self.checks.contains(m))
+                .cloned()
+                .collect(),
+        )
+    }
+}
+
+fn once(list: &[String]) -> bool {
+    list.iter().enumerate().all(|(i, x)| !list[..i].contains(x))
+}
+
+pub fn validate_rules(rules: &Rules) -> Result<(), &'static str> {
+    let paths: Vec<String> = rules.files.iter().map(|f| f.path.clone()).collect();
+    if paths.len() > MAX_RULES
+        || !self::rules(&paths)
+        || !once(&paths)
+        || !rules.files.iter().all(|f| hex(&f.sha256, &[64]))
+    {
+        return Err("Follow at most 16 rules files, each once.");
+    }
+    if !self::rules(&rules.closed) || !once(&rules.closed) {
+        return Err("Close at most 64 files or folders, by plain paths inside the project.");
+    }
+    if rules.must.len() > 16
+        || !rules.must.iter().all(|m| valid_check_name(m))
+        || !once(&rules.must)
+    {
+        return Err("Name up to 16 checks that must pass, each once.");
+    }
+    Ok(())
+}
+
+/// Whether a project's own file says something Formation can propose.
+pub fn validate_project_file(file: &ProjectFile) -> Result<(), &'static str> {
+    if file.schema != PROJECT_SCHEMA {
+        return Err("its schema is not formation.project/1");
+    }
+    if file.rules.len() > MAX_RULES || !rules(&file.rules) || !once(&file.rules) {
+        return Err("it names more than 16 rules files, or one that is not a plain path");
+    }
+    if !rules(&file.closed) || !once(&file.closed) {
+        return Err("it closes more than 64 paths, or one that is not plain");
+    }
+    if file.must.len() > 16 || !file.must.iter().all(|m| valid_check_name(m)) || !once(&file.must) {
+        return Err("it requires more than 16 checks, or one without a plain name");
+    }
+    let names: Vec<String> = file.checks.iter().map(|c| c.name.clone()).collect();
+    if names.len() > 16 || !once(&names) {
+        return Err("it proposes more than 16 checks, or two with one name");
+    }
+    for check in &file.checks {
+        if !valid_check_name(&check.name)
+            || check.command.trim().is_empty()
+            || check.command.len() > 1024
+            || check.command.chars().any(unseen)
+            || check.command.contains(['\n', '\r', '\t'])
+            || !check.folder.is_empty() && valid_path(&check.folder).is_err()
+        {
+            return Err("one of its checks has no plain name, command or folder");
+        }
+        if check.seconds.is_some_and(|s| !(1..=7200).contains(&s))
+            || check.memory_mib.is_some_and(|m| !(64..=65536).contains(&m))
+        {
+            return Err("one of its checks asks for more time or memory than a check can have");
+        }
+    }
+    Ok(())
+}
+
+/// Characters a reader does not see, and that could tell a model something
+/// else than its owner read. Line breaks and tabs are fine.
+pub fn unseen(c: char) -> bool {
+    hidden(c) && !matches!(c, '\n' | '\r' | '\t')
+        || matches!(c, '\u{ad}' | '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
+            | '\u{180b}'..='\u{180e}' | '\u{200b}' | '\u{2028}' | '\u{2029}'
+            | '\u{2060}'..='\u{2064}' | '\u{206a}'..='\u{206f}' | '\u{3164}' | '\u{feff}'
+            | '\u{ffa0}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e0fff}')
 }
 
 pub fn validate_policy(policy: &Policy) -> Result<(), &'static str> {

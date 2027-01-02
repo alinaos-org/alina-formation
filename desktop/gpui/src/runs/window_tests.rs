@@ -1150,6 +1150,95 @@ fn a_run_that_waits_for_its_subscription_gets_one_worker(cx: &mut TestAppContext
     SENT.with_borrow(|sent| assert!(!sent.iter().any(carries)));
 }
 
+fn project_rules(revision: i64, files: Vec<wb::RulesFile>) -> wb::Standards {
+    wb::Standards {
+        project: 1,
+        revision,
+        files,
+        checks: vec!["unit".into()],
+        ..Default::default()
+    }
+}
+
+fn rules_file(path: &str, state: wb::RulesState, sha256: &str, approved: &str) -> wb::RulesFile {
+    wb::RulesFile {
+        path: path.into(),
+        state,
+        sha256: sha256.into(),
+        approved: approved.into(),
+        text: "Use plain names.\n".into(),
+        folder: String::new(),
+        change: vec![],
+        proposed: false,
+    }
+}
+
+#[gpui::test]
+fn only_the_words_on_screen_can_be_followed(cx: &mut TestAppContext) {
+    let (one, two) = ("1".repeat(64), "2".repeat(64));
+    let answer = |rules: wb::Standards| wb::Event::View {
+        v: wb::VERSION,
+        say: "This project follows no rules files.".into(),
+        view: Box::new(wb::View::Rules {
+            rules: Box::new(rules),
+        }),
+    };
+    let asks = |action: &wb::Action| matches!(action, wb::Action::Rules { .. });
+    let saves = |action: &wb::Action| matches!(action, wb::Action::SaveRules { .. });
+    let waits = |sha: &str| rules_file("AGENTS.md", wb::RulesState::Waiting, sha, "");
+
+    let mut desk = Desk::new(cx);
+    desk.with(|panel, _, _| {
+        panel.loaded = true;
+        panel.project = Some(1);
+        panel.projects = vec![wb::Linked {
+            project: 1,
+            name: "Calculator".into(),
+            runs: 0,
+            open: 0,
+            checks: 1,
+        }];
+    });
+    desk.keys("ctrl-o");
+    let read = desk.take(asks);
+    read.say
+        .send(answer(project_rules(0, vec![waits(&one)])))
+        .unwrap();
+    drop(read);
+    desk.tick();
+    // The first press shows the file and sends nothing.
+    desk.keys("ctrl-shift-o");
+    assert!(desk.status().starts_with("Read AGENTS.md."));
+    sent(|sent| assert!(!sent.iter().any(|s| saves(&s.action))));
+    // The file changed while it was on screen, so it has to be read again.
+    desk.with(|panel, _, _| {
+        panel.ruled(String::new(), project_rules(0, vec![waits(&two)]).into());
+    });
+    desk.keys("ctrl-shift-o");
+    sent(|sent| assert!(!sent.iter().any(|s| saves(&s.action))));
+    desk.keys("ctrl-shift-o");
+    let save = desk.take(saves);
+    let wb::Action::SaveRules {
+        previous, rules, ..
+    } = &save.action
+    else {
+        unreachable!()
+    };
+    assert_eq!(*previous, 0);
+    assert_eq!(rules.files[0].sha256, two);
+    // A refusal is shown and the rules are read again.
+    save.say
+        .send(wb::Event::Error {
+            message: "AGENTS.md changed since you read it.".into(),
+        })
+        .unwrap();
+    drop(save);
+    desk.take(asks);
+    assert_eq!(desk.status(), "AGENTS.md changed since you read it.");
+    desk.keys("escape");
+    assert!(!desk.with(|panel, _, _| panel.rules.open));
+}
+
 fn asks(action: &wb::Action) -> bool {
     matches!(action, wb::Action::Question { .. })
 }

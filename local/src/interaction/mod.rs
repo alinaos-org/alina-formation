@@ -28,6 +28,7 @@ enum Item {
     Stop(stop::Target),
     Run(runs::Control),
     Queue { stop: bool },
+    Rules,
     Results { page: u8 },
     Find { text: String },
     Used,
@@ -168,6 +169,7 @@ impl Session {
             Intent::Find { text } => Item::Find { text },
             Intent::Used => Item::Used,
             Intent::QueueStatus => Item::Queue { stop: false },
+            Intent::RulesStatus => Item::Rules,
             Intent::StopQueue => Item::Queue { stop: true },
             Intent::RepeatNow => Item::Repeat,
             Intent::RefreshAll => Item::Refresh(vec![]),
@@ -266,6 +268,7 @@ impl Session {
                         };
                         shown
                     }
+                    Item::Rules => (runs::rules(self.library.target()?)?, None),
                     Item::Repeat => {
                         let Some(shown) = runs::repeat(self.library.target()?)? else {
                             return Ok(Reply::NoRun);
@@ -357,7 +360,9 @@ impl Session {
                         control.confirm(self.library.target()?, &reviewed.binding, guard)
                     }
                     // A list asks for nothing, so there is nothing to confirm.
-                    Item::Results { .. } | Item::Find { .. } | Item::Used => Err(Reason::Stale),
+                    Item::Results { .. } | Item::Rules | Item::Find { .. } | Item::Used => {
+                        Err(Reason::Stale)
+                    }
                     Item::Queue { .. } => {
                         self.library.target()?;
                         guard()?;

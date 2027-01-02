@@ -25,6 +25,8 @@ A project takes eight repositories beside its first.
 
 **Closed folders.** Each repository keeps its own. `formation repositories ../web --closed migrations` closes that folder to every goal. Give the command again to change it. Folders you close for one run with `--deny` work as before, by their place in the copy.
 
+**Rules files** such as `AGENTS.md` [count for their own repository](49-development-workbench.md#follow-the-projects-own-rules) once you approve them. Each repository can also have a `formation.json`.
+
 **Take one out** with `formation repositories --remove web`. The repository stays as it is. Formation refuses while a run is unfinished.
 
 ## The branch goes to all of them or to none

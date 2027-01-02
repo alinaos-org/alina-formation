@@ -1,6 +1,9 @@
 //! Every command and option in one table. The parser, the help, the manual
 //! page and the shell completions are all made from it, so they agree.
-use crate::worker::{Fail, Res};
+use crate::{
+    wb,
+    worker::{Fail, Res},
+};
 
 /// What a shell can offer for a word.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -557,6 +560,76 @@ pub const COMMANDS: &[Cmd] = &[
             "formation checks --suggest",
             "formation checks --command \"make test\"",
             "formation checks --pages --page / --page /settings",
+        ],
+    },
+    Cmd {
+        name: "rules",
+        args: "[FILE...]",
+        words: Words::Files,
+        most: wb::MAX_RULES,
+        summary: "Show or settle the rules every run in a project follows",
+        detail: "Rules files such as AGENTS.md say how work is done in a project. Formation sends the ones you approve with every request, in the exact words you read. A file that changes later waits for you again, and until then your approved words count. You can also close folders to every change and require checks that must always pass. Rules only narrow a run: none can allow a command, a check or a path. Without an option it shows how the rules stand. A project can propose its own in a file named formation.json, and nothing in it counts until you accept it. FILE is a path from the top of the project.",
+        options: &[
+            PROJECT,
+            &[
+                flag(
+                    "approve",
+                    Some('a'),
+                    "Show the named files, or every one that is new or changed, and ask before they are followed",
+                ),
+                value(
+                    "seen",
+                    None,
+                    "SHA256",
+                    ON,
+                    "With --approve and one file, approve it only while it still has the content with this digest, as --json shows it",
+                ),
+                flag("drop", None, "Stop following the named files"),
+                value(
+                    "close",
+                    None,
+                    "PATH",
+                    ON,
+                    "Close a folder or file to every change in this project. Can be repeated",
+                ),
+                value(
+                    "open",
+                    None,
+                    "PATH",
+                    ON,
+                    "Open a closed folder or file again. Can be repeated",
+                ),
+                value(
+                    "must",
+                    None,
+                    "CHECK",
+                    ON,
+                    "Require an allowed check to pass after every change. Can be repeated",
+                ),
+                value(
+                    "not-must",
+                    None,
+                    "CHECK",
+                    ON,
+                    "Stop requiring a check. Can be repeated",
+                ),
+                flag(
+                    "accept",
+                    None,
+                    "Take the rules files, closed folders and required checks that the project's formation.json proposes, after showing them",
+                ),
+                flag(
+                    "export",
+                    None,
+                    "Write these rules and checks as the text of a formation.json that you can commit",
+                ),
+            ],
+        ],
+        examples: &[
+            "formation rules --approve",
+            "formation rules docs/STYLE.md --approve",
+            "formation rules --close migrations --must unit-tests",
+            "formation rules --export > formation.json",
         ],
     },
     Cmd {

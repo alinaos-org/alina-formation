@@ -14,7 +14,9 @@
 use super::{
     consult,
     cycle::{self, Outcomes},
-    gitbox, ledger, now, runner, space,
+    gitbox, ledger, now,
+    rules::{self, Rule},
+    runner, space,
 };
 use crate::{Result, Store, bench::*};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -407,9 +409,9 @@ If the goal cannot be met within these rules, or a test in `criteria` cannot pas
 const READING: &str = "The project's files are in your current folder. You may read them. You cannot change them, and you need no command for this.
 ";
 
-fn brief(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
+fn brief(ask: &Ask, rules: &[Rule], last: &str) -> Result<(String, Vec<String>)> {
     if !matches!(ask, Ask::Change { .. }) {
-        let (text, unseen) = consult::whole_brief(ask, last)?;
+        let (text, unseen) = consult::whole_brief(ask, rules, last)?;
         return Ok((format!("{READING}{text}"), unseen));
     }
     let mut rest = ask.clone();
@@ -425,7 +427,10 @@ fn brief(ask: &Ask, last: &str) -> Result<(String, Vec<String>)> {
         fields.remove("evidence");
         fields.insert("read".into(), json!(read));
     }
-    Ok((format!("{CHANGE}REQUEST\n{data}"), vec![]))
+    Ok((
+        format!("{CHANGE}{}REQUEST\n{data}", rules::section(rules)?),
+        vec![],
+    ))
 }
 
 /// One line that says what a change does, from the agent's last words.
@@ -451,10 +456,16 @@ fn summary(said: &str, name: &str) -> String {
 }
 
 /// One reply for a waiting run.
-pub(super) fn ask(place: &Place, ask: &Ask, last: &str, stop: &AtomicBool) -> Outcomes {
+pub(super) fn ask(
+    place: &Place,
+    ask: &Ask,
+    rules: &[Rule],
+    last: &str,
+    stop: &AtomicBool,
+) -> Outcomes {
     let mut exchange = Exchange::default();
     let scratch = place.space.join(place.scratch);
-    let asked = answer(place, ask, last, stop, &scratch, &mut exchange);
+    let asked = answer(place, (ask, rules), last, stop, &scratch, &mut exchange);
     // The copy is the project's text. It does not outlive the request.
     let _ = runner::wipe(&scratch);
     let asked = asked.map_err(|e| {
@@ -478,7 +489,7 @@ pub(super) fn ask(place: &Place, ask: &Ask, last: &str, stop: &AtomicBool) -> Ou
 
 fn answer(
     place: &Place,
-    ask: &Ask,
+    (ask, rules): (&Ask, &[Rule]),
     last: &str,
     stop: &AtomicBool,
     scratch: &Path,
@@ -486,7 +497,7 @@ fn answer(
 ) -> Result<Answer> {
     let agent = &place.agent;
     let works = matches!(ask, Ask::Change { .. });
-    let (text, unseen) = brief(ask, last)?;
+    let (text, unseen) = brief(ask, rules, last)?;
     exchange.unseen = unseen;
     let origin = space::scratch(&place.space, &place.head, scratch)?;
     let (home, _held) = hold(&agent.name)?;
@@ -606,7 +617,7 @@ mod tests {
             feedback: vec![],
             bounds: Default::default(),
         };
-        let (text, unseen) = brief(&ask, "").unwrap();
+        let (text, unseen) = brief(&ask, &[], "").unwrap();
         let (rules, data) = text.split_once("REQUEST\n").unwrap();
         assert!(unseen.is_empty() && !rules.contains("triple"));
         let data: serde_json::Value = serde_json::from_str(data).unwrap();

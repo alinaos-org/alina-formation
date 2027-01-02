@@ -33,7 +33,7 @@ So the useful question is which T3 Code features help Formation finish tested wo
 | Capture a window into a prompt | [SnapShots](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/snap-shot.md), including Hyprland | None | Missing |
 | Side question about a thread | [`/side` and `/btw`](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/thread-sidebar.md) | A session [reads a result](49-development-workbench.md#start-a-new-goal-from-a-private-session). It takes no free question about it | Missing |
 | Comment on lines of a change | [Diff comments to the agent](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/source-control.md) | [Comments on lines](55-edit-live.md) of a finished result or a live edit, built after this comparison | Has |
-| Project instructions for the model | The agents T3 Code starts normally read their own instruction files. This is known from those agents, not from a T3 Code guide | No rule gives `AGENTS.md` to a model. It is seen only if a model picks it as evidence, and [the request](../local/src/workbench/consult.rs) says file text is not an instruction | Weaker |
+| Project instructions for the model | The agents T3 Code starts normally read their own instruction files. This is known from those agents, not from a T3 Code guide | [The files you approve](49-development-workbench.md#follow-the-projects-own-rules) go with every request, in the exact words you read. A changed file asks again | Has |
 | Prompt links and saved prompts | [Prompt links](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/prompt-links.md), [prompt stash](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/composer.md) | [Command](../cli/src/spec.rs) reads a goal from standard input | Weaker |
 | Model for titles and commit text | [Text generation models](https://github.com/pingdotgg/t3code/blob/7f0892102f5af282904d31c7a915b76f66ed840f/docs/user/text-generation.md) | The [lightest fitting model](49-development-workbench.md#let-formation-choose-the-model) is chosen for each request | Has, in another form |
 
@@ -139,6 +139,8 @@ T3 Code agents can open a page, click through it and take pictures. Formation's 
 
 ### 5. Follow the project's own instructions (small)
 
+**Built on 2027-01-01.** [How it works](49-development-workbench.md#follow-the-projects-own-rules), [ADR 117](adr/117-project-rules.md).
+
 An `AGENTS.md` or `CLAUDE.md` file holds rules such as names, style and forbidden changes. The agents that T3 Code starts normally read such files themselves. Formation leaves it to chance whether a model chooses the file, and then tells the model that file text is not an instruction. Let the owner approve named instruction files for a project. Send them with every criteria, change and review request, marked as the owner's rules. It touches `cycle.rs`, `consult.rs`, `local/workbench.rs`, `cli/src/project.rs` and the setup page. Approval must cover the exact content, so a changed file asks again. Instructions can never widen the policy, grant a check or change the answer format.
 
 ### 6. One goal over several repositories (large)
@@ -170,6 +172,8 @@ T3 Code can read a reply aloud with a voice on the computer. Formation writes a 
 T3 Code takes webhooks with signatures, filters and protection against duplicates. A failed nightly build is a good reason to start a run. Formation can get most of this without a public address by polling for failed checks on the main branch. A later local endpoint could accept signed events from the owner's own devices. It touches the module from item 3, `queue.rs` and `repeat.rs`. Text from an event is untrusted data. It may fill a goal the owner wrote in advance, and it may never choose a project, model or limit.
 
 ### 11. Keep project settings in the repository (medium)
+
+**Built on 2027-01-01.** [How it works](49-development-workbench.md#keep-the-settings-in-the-repository), [ADR 117](adr/117-project-rules.md).
 
 `t3.json` carries setup and defaults to every computer. Formation keeps checks and limits in its own library, so a second computer starts from nothing. Read an optional file that proposes checks, required checks and closed folders. It touches `suggest.rs`, `cli/src/project.rs` and the setup page. The file only proposes. Each computer's owner still grants the checks, and a changed file grants nothing new.
 

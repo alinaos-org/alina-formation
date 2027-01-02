@@ -9,7 +9,7 @@
 //! and tested, and never changed.
 use super::{
     gitbox::{COPY, Call, SOURCE},
-    now,
+    now, rules,
     runner::{self, wipe},
     space::{self, Commit, Unfit, dir, load, lock},
 };
@@ -46,7 +46,7 @@ const ASIDE: [(&str, &str); 3] = [
     ("GIT_INDEX_FILE", "/git/aside.index"),
 ];
 
-fn under(folder: &str, name: &str) -> String {
+pub(super) fn under(folder: &str, name: &str) -> String {
     match (folder, name) {
         ("", name) => name.to_owned(),
         (folder, "") => folder.to_owned(),
@@ -55,7 +55,7 @@ fn under(folder: &str, name: &str) -> String {
 }
 
 /// The rest of a path below a folder. Empty for the folder itself.
-fn below<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
+pub(super) fn below<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
     if folder.is_empty() || folder == path {
         return Some(if folder == path { "" } else { path });
     }
@@ -63,7 +63,7 @@ fn below<'a>(folder: &str, path: &'a str) -> Option<&'a str> {
 }
 
 /// The place that holds a path most closely.
-fn holder<'a, T>(all: &'a [T], at: impl Fn(&T) -> &str, path: &str) -> Option<&'a T> {
+pub(super) fn holder<'a, T>(all: &'a [T], at: impl Fn(&T) -> &str, path: &str) -> Option<&'a T> {
     all.iter()
         .filter(|m| below(at(m), path).is_some())
         .max_by_key(|m| at(m).len())
@@ -232,15 +232,12 @@ fn rearrange(db: &mut Connection, project: i64, mut all: Vec<Linked>) -> Result<
         l.at = at;
     }
     // A path moves with the repository it was in.
-    let moved = |path: &str| -> String {
-        let Some(old) = holder(&was, |l| &l.at, path) else {
-            return path.to_owned();
-        };
-        let Some(new) = all.iter().find(|l| l.root == old.root) else {
-            return path.to_owned();
-        };
-        under(&new.at, below(&old.at, path).unwrap_or(path))
+    let placed = |path: &str| -> Option<(&Linked, String)> {
+        let old = holder(&was, |l| &l.at, path)?;
+        let new = all.iter().find(|l| l.root == old.root)?;
+        Some((new, under(&new.at, below(&old.at, path)?)))
     };
+    let moved = |path: &str| placed(path).map_or_else(|| path.to_owned(), |p| p.1);
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     quiet(&tx, project)?;
     tx.execute("DELETE FROM companions WHERE project=?", [project])?;
@@ -287,6 +284,7 @@ fn rearrange(db: &mut Connection, project: i64, mut all: Vec<Linked>) -> Result<
             )?;
         }
     }
+    rules::moved(&tx, project, placed)?;
     for table in ["queue", "repeats", "allowed", "watches"] {
         let rows = tx
             .prepare(&format!("SELECT rowid,policy FROM {table} WHERE project=?"))?

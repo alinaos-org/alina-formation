@@ -1162,7 +1162,10 @@ def runs(home):
             assert card.title == "The queue is empty" and not card.review, card
             assert dict(card.fields) == {"Finished here": "1 not on a branch. Say Results"}, card
             assert h.review("stop the queue") == {"kind": "no_run"}
-            for attempt in ("start the queue", "merge the run", "push the run"):
+            card = h.review("which rules do we follow")
+            assert card.title == "The rules are settled" and not card.review, card
+            assert dict(card.fields) == {"Followed files": "0"}, card
+            for attempt in ("approve the rules", "start the queue", "merge the run", "push the run"):
                 reason(h.review(attempt), "ambiguous")
             # A verified change goes on one new local branch after the owner
             # confirms the card that names it.
