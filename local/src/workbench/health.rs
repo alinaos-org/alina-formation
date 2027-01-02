@@ -2,7 +2,7 @@
 //! work, its timer, the queue and the computer are, and what its owner should
 //! do. While it goes on by itself it keeps a daily copy of the ledger, so a
 //! damaged file does not end everything. Nothing here asks a model.
-use super::{clean, cycle, news, now, queue, repeat};
+use super::{clean, cycle, news, now, queue, repeat, rules};
 use crate::{Result, Store, bench::*, meter, protocol::nonce};
 use rusqlite::{Connection, OpenFlags, backup::NO_PROGRESS, params};
 use serde::{Deserialize, Serialize};
@@ -287,6 +287,7 @@ pub(super) fn report() -> Result<View> {
                 },
             ));
             needs.extend(lines(&db, &kept)?);
+            needs.extend(ruled(&db)?);
         }
         Err(e) if broken(e.as_ref()) && there => needs.push(Need {
             command: MEND.into(),
@@ -312,6 +313,29 @@ pub(super) fn report() -> Result<View> {
         well: needs.iter().all(|n| n.done),
         needs,
     })
+}
+
+/// Rules files that are not what their owner approved any more. Work goes on
+/// with the approved words, so this waits for nobody and only says so.
+fn ruled(db: &Connection) -> Result<Option<Need>> {
+    let drifted = rules::drifted(db)?;
+    let Some((project, _)) = drifted.first() else {
+        return Ok(None);
+    };
+    let files: usize = drifted.iter().map(|d| d.1).sum();
+    Ok(Some(Need {
+        command: format!("formation rules --project {project}"),
+        ..line(
+            "rules",
+            "Project rules",
+            false,
+            format!(
+                "{} changed or went since you approved {}. Runs follow the words you approved until you read the new ones.",
+                cycle::count(files, "rules file", "rules files"),
+                if files == 1 { "it" } else { "them" },
+            ),
+        )
+    }))
 }
 
 /// How many things need the owner, for a compact card.

@@ -187,6 +187,9 @@ pub enum Intent {
     ApproveParts,
     /// The queue of development runs, as counts.
     QueueStatus,
+    /// The rules every run in this project follows, as counts. No intent
+    /// approves one.
+    RulesStatus,
     /// Propose that the queue starts nothing more and its runs stop. Only the
     /// host can confirm it. No intent adds to the queue or starts it.
     StopQueue,

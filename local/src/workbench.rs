@@ -54,6 +54,7 @@ mod repeated_tests;
 mod repos;
 #[cfg(test)]
 mod resolved_tests;
+mod rules;
 mod runner;
 mod scorecard;
 mod searching;
@@ -364,9 +365,17 @@ const MIGRATIONS: &[&str] = &[
     "
     ALTER TABLE checks ADD COLUMN looks TEXT NOT NULL DEFAULT '[]';
     PRAGMA user_version=20;",
+    // What the owner settled for every run in a project, with the words of
+    // each rules file they read.
+    "
+    CREATE TABLE rules(
+        project INTEGER PRIMARY KEY REFERENCES links(project) ON DELETE CASCADE,
+        revision INTEGER NOT NULL CHECK(revision>0),
+        body TEXT NOT NULL, saved INTEGER NOT NULL) STRICT;
+    PRAGMA user_version=21;",
     // A policy may now name attached files, which an older Formation would
     // refuse to read.
-    "PRAGMA user_version=21;",
+    "PRAGMA user_version=22;",
 ];
 
 /// The ledger version this Formation writes.
@@ -1344,6 +1353,7 @@ fn say(view: &View) -> String {
             n => format!("{n} open issues. Nothing was started."),
         },
         View::Discarded { .. } => "Removed the run, its private copy and its results.".into(),
+        View::Rules { rules } => rules::say(rules),
         // The same checks without the tests that already fail.
         View::Suggested {
             runner: Some(_),
@@ -1779,6 +1789,20 @@ pub fn handle(action: Action, emit: &mut dyn FnMut(Event)) -> Result<View> {
         } => {
             project_name(project)?;
             runner::save(&mut db, project, previous, &runner)
+        }
+        Action::Rules { project, also } => {
+            project_name(project)?;
+            Ok(View::Rules {
+                rules: Box::new(rules::standards(&db, project, &also)?),
+            })
+        }
+        Action::SaveRules {
+            project,
+            previous,
+            rules,
+        } => {
+            project_name(project)?;
+            rules::save(&mut db, project, previous, &rules)
         }
         Action::Toolchain { programs, extra } => runner::toolchain(&programs, &extra),
         Action::Check { space, name } => {
@@ -2477,6 +2501,21 @@ pub(crate) fn queue_glance(project: i64) -> Result<Option<QueueGlance>> {
     queue::glance(&db, project).map(Some)
 }
 
+/// How a linked project's own rules stand.
+pub(crate) fn rules_glance(project: i64) -> Result<Option<Standards>> {
+    let Some(db) = session_ledger()? else {
+        return Ok(None);
+    };
+    let linked: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM links WHERE project=?)",
+        [project],
+        |r| r.get(0),
+    )?;
+    linked
+        .then(|| rules::standards(&db, project, &[]))
+        .transpose()
+}
+
 /// What private sessions may start in a project, the name of exactly that
 /// arrangement and whether the queue is stopped.
 pub(crate) fn allowed(project: i64) -> Result<Option<(Allowed, String, bool)>> {
@@ -2727,6 +2766,7 @@ mod tests {
 
     fn run(state: RunState, stage: Stage) -> RunView {
         RunView {
+            rules: vec![],
             sights: vec![],
             id: "0123456789abcdef".repeat(2),
             project: 1,

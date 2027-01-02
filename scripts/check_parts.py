@@ -110,6 +110,7 @@ def test(home):
     (source / "tests").mkdir()
     (source / "src/calc.py").write_text(CALC)
     (source / "tests/test_calc.py").write_text(cyc.UNIT)
+    (source / "AGENTS.md").write_text("Use plain names.\n")
     git(source, "init", "-q", "-b", "main")
     git(source, "add", "-A")
     git(source, "commit", "-q", "-m", "First")
@@ -122,6 +123,9 @@ def test(home):
         "checks": [{"name": name, "argv": argv, "limits": small} for name, argv in checks.items()],
     }
     ask(env, action="save_runner", project=project, previous=0, runner=runner)
+    [rule] = ask(env, action="rules", project=project)["rules"]["files"]
+    follow = [{"path": rule["path"], "sha256": rule["sha256"]}]
+    ask(env, action="save_rules", project=project, previous=0, rules={"files": follow, "closed": [], "must": []})
     scopes = cyc.scopes()
 
     def begin(**policy):
@@ -192,6 +196,10 @@ def test(home):
     assert [p["done"] for p in view["parts"]] == [True, True] and "current" not in view, view["parts"]
     # Two for the split, four for each part and one review of the whole.
     assert view["consults"] == 11 == sent(), (view["consults"], sent())
+    # Each of them carries the project's rules, also in a run inside this one.
+    asked = [profile / c / "requests" for c in ("claude", "codex")]
+    asked = [json.loads(line) for p in asked if p.exists() for line in p.read_text().splitlines()]
+    assert len(asked) == 11 and all("OWNER'S RULES\n" in a and '"Use plain names.\\n"' in a for a in asked), asked
     assert any("Model request 11 of 30." in line for line in journal(run)), "the last request must count every part"
     listed = ask(env, action="runs", project=project)["runs"]
     assert [r["id"] for r in listed] == [run], "a part is not a run of its own in the list"

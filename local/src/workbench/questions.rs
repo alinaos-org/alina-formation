@@ -489,6 +489,7 @@ fn put(db: &mut Connection, run: Run, text: &str, terms: &Terms) -> Result<View>
     let halt = halt_file(&run.space)?;
     let _ = fs::remove_file(&halt);
     let request = request(db, &run, &question)?;
+    let rules = cycle::rules(db, &run.id)?;
     let known: Vec<String> = match &request {
         Ask::Question { facts, .. } => facts.files.iter().map(|f| f.path.clone()).collect(),
         _ => vec![],
@@ -535,6 +536,7 @@ fn put(db: &mut Connection, run: Run, text: &str, terms: &Terms) -> Result<View>
                     agent.as_ref(),
                     (run.project, &words),
                     &request,
+                    &rules,
                     "",
                     stop,
                 )
@@ -547,7 +549,7 @@ fn put(db: &mut Connection, run: Run, text: &str, terms: &Terms) -> Result<View>
         if let Some(c) = chooser.as_mut()
             && !stopped
             && !exchange.reached()
-            && asked.as_ref().is_err_and(|why| why != consult::TOO_LARGE)
+            && asked.as_ref().is_err_and(|why| !consult::oversized(why))
             && tried < TRIES
         {
             c.refused(&who);

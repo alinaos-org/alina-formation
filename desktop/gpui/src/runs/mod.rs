@@ -13,6 +13,7 @@ mod past;
 mod plan;
 mod pull;
 mod queue;
+mod rules;
 mod setup;
 mod view;
 pub(super) use view::state_name;
@@ -497,6 +498,16 @@ enum Tap {
     SetAside,
     StopTrying,
     Grant,
+    /// The rules every run here follows, and one file or check of them.
+    Rules,
+    RulesRead(usize),
+    /// Approve the words on screen, or show the next ones that wait.
+    RulesFollow,
+    RulesDrop(usize),
+    RulesMust(usize),
+    RulesOpen(usize),
+    RulesClose,
+    RulesTake,
     Answers,
     Reviews,
     Suggested,
@@ -619,6 +630,7 @@ pub(super) struct Panel {
     setup: setup::Setup,
     choosing: choosing::Choosing,
     accounts: accounts::Accounts,
+    rules: rules::Rules,
     machines: machines::Machines,
     lines: queue::Queue,
     past: past::Past,
@@ -755,6 +767,7 @@ impl Panel {
             setup: setup::Setup::new(cx),
             choosing: choosing::Choosing::default(),
             accounts: accounts::Accounts::new(cx),
+            rules: rules::Rules::new(cx),
             machines: machines::Machines::new(cx),
             lines: queue::Queue::default(),
             past: past::Past::new(cx),
@@ -951,7 +964,7 @@ impl Panel {
     }
 
     /// What is open. A change can take the focused field off the screen.
-    fn screen(&self) -> [bool; 10] {
+    fn screen(&self) -> [bool; 11] {
         [
             self.run.is_some(),
             self.revising,
@@ -959,6 +972,7 @@ impl Panel {
             self.setup.linking,
             self.setup.grant.is_some(),
             self.accounts.open,
+            self.rules.open,
             self.lines.open,
             self.machines.form(),
             self.past.open,
@@ -1094,6 +1108,7 @@ impl Panel {
                 self.opening = None;
                 self.unprepared();
                 self.unaccounted();
+                self.unruled();
             }
             wb::Event::Progress { check, seconds, .. } => self.checking = Some((check, seconds)),
             wb::Event::Stage {
@@ -1171,6 +1186,7 @@ impl Panel {
                         self.ask(wb::Action::Runs { project }, true);
                         self.ask(wb::Action::Runner { project }, true);
                         self.ask(wb::Action::Scorecard { project }, true);
+                        self.reread();
                     }
                     None => self.runs.clear(),
                 }
@@ -1260,6 +1276,7 @@ impl Panel {
                 why,
                 ..
             } if Some(project) == self.project => self.setup.advice = Some((suggested, why)),
+            wb::View::Rules { rules } => self.ruled(say, rules),
             wb::View::Queue {
                 items,
                 policy,
@@ -1442,6 +1459,7 @@ impl Panel {
                     self.ask(wb::Action::Scorecard { project }, true);
                     self.plan.checks(vec![]);
                     self.ask(wb::Action::Runner { project }, true);
+                    self.reread();
                 }
             }
             (Tap::Begin, None, _) => self.begin(cx),
@@ -1917,6 +1935,18 @@ impl Panel {
             }
             (Tap::Itself, ..) if !working => self.choose(tap, cx),
             (
+                Tap::Rules
+                | Tap::RulesRead(_)
+                | Tap::RulesFollow
+                | Tap::RulesDrop(_)
+                | Tap::RulesMust(_)
+                | Tap::RulesOpen(_)
+                | Tap::RulesClose
+                | Tap::RulesTake,
+                None,
+                _,
+            ) => self.rule(tap, window, cx),
+            (
                 Tap::Machines
                 | Tap::Machine(_)
                 | Tap::MachineNew
@@ -2119,7 +2149,11 @@ impl Panel {
                 "i" if self.run.is_none() && k.modifiers.shift => Tap::Offers,
                 "i" if !k.modifiers.shift => Tap::Itself,
                 "k" if self.run.is_none() && k.modifiers.shift => Tap::Packages,
+                "o" if self.run.is_none() && k.modifiers.shift && self.rules.open => {
+                    Tap::RulesFollow
+                }
                 "o" if self.run.is_none() && k.modifiers.shift => Tap::SetAside,
+                "o" if self.run.is_none() => Tap::Rules,
                 "k" if self.run.is_none() => {
                     self.goal.read(cx).focus.clone().focus(window, cx);
                     window.prevent_default();
@@ -2213,6 +2247,7 @@ impl Panel {
                 "escape" if self.revising => Tap::Revise,
                 "escape" if self.run.is_some() => Tap::Back,
                 "escape" if self.setup.grant.is_some() => Tap::Suggest,
+                "escape" if self.rules.open => Tap::Rules,
                 "escape" if self.setup.linking => Tap::Linking,
                 "escape" if self.accounts.open => Tap::Accounts,
                 "escape" if self.machines.open => Tap::Machines,
@@ -2243,6 +2278,7 @@ mod tests {
             project: 1,
             space: "fedcba9876543210fedcba9876543210".into(),
             goal: "Add a triple function.".into(),
+            rules: vec![],
             state,
             stage: wb::Stage::Test,
             attempt: 1,

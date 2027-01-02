@@ -13,6 +13,7 @@ use super::{
     choose::{self, Chooser},
     cycle::{self, Spent},
     own, parts, race,
+    rules::{self, Rule},
 };
 use crate::{
     Result, api,
@@ -28,6 +29,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const MAX_BRIEF: usize = 384 * 1024;
 const MAX_REPLY: usize = 1024 * 1024;
 pub(super) const TOO_LARGE: &str = "This request is too large to send to a model. Reply yourself, or start a run with less evidence.";
+const RULES_TOO_LARGE: &str = "This request does not fit this model together with the project's rules files. Ask a model that reads more, or follow fewer or shorter files.";
+
+/// Whether a request was never sent because of its size.
+pub(super) fn oversized(why: &str) -> bool {
+    [TOO_LARGE, RULES_TOO_LARGE].contains(&why)
+}
 
 const RULES: &str = "You are answering one request from Formation, a development workbench.
 Reply with one JSON object and nothing else. No prose. No code fence.
@@ -281,8 +288,34 @@ pub(super) fn fit(
     text.ok_or_else(|| TOO_LARGE.into())
 }
 
+/// The same with the owner's rules, which are never left out to make room. If
+/// they are what does not fit, that is said.
+pub(super) fn fit_with(
+    ask: &Ask,
+    rules: &[Rule],
+    most: usize,
+    write: impl Fn(&Ask, &[Rule], &[String]) -> Result<String>,
+) -> Result<(String, Vec<String>)> {
+    match fit(ask, most, |ask, unseen| write(ask, rules, unseen)) {
+        Err(e)
+            if e.to_string() == TOO_LARGE
+                && !rules.is_empty()
+                && fit(ask, most, |ask, unseen| write(ask, &[], unseen)).is_ok() =>
+        {
+            Err(RULES_TOO_LARGE.into())
+        }
+        done => done,
+    }
+}
+
 /// The whole text a client receives for one request.
-fn brief(ask: &Ask, last: &str, unseen: &[String], given: &Given) -> Result<String> {
+fn brief(
+    ask: &Ask,
+    rules: &[Rule],
+    last: &str,
+    unseen: &[String],
+    given: &Given,
+) -> Result<String> {
     if matches!(
         ask,
         Ask::Approve { .. } | Ask::Part { .. } | Ask::Race { .. }
@@ -291,8 +324,9 @@ fn brief(ask: &Ask, last: &str, unseen: &[String], given: &Given) -> Result<Stri
     }
     let missing = missing(unseen)?;
     let brief = format!(
-        "{RULES}{}{}{missing}{}REQUEST\n{}",
+        "{RULES}{}{}{}{missing}{}REQUEST\n{}",
         task(ask),
+        rules::section(rules)?,
         again(last),
         given.rules(),
         given.with(&serde_json::to_string(ask)?)?
@@ -335,9 +369,14 @@ pub(super) fn parse(text: &str) -> Option<Answer> {
 }
 
 /// The same, without whole files where they do not fit.
-pub(super) fn whole_brief(ask: &Ask, last: &str, given: &Given) -> Result<(String, Vec<String>)> {
-    fit(ask, MAX_BRIEF, |ask, unseen| {
-        brief(ask, last, unseen, given)
+pub(super) fn whole_brief(
+    ask: &Ask,
+    rules: &[Rule],
+    last: &str,
+    given: &Given,
+) -> Result<(String, Vec<String>)> {
+    fit_with(ask, rules, MAX_BRIEF, |ask, rules, unseen| {
+        brief(ask, rules, last, unseen, given)
     })
 }
 
@@ -346,6 +385,7 @@ pub(super) fn put(
     agent: Option<&agents::Place>,
     (project, policy): (i64, &Policy),
     ask: &Ask,
+    rules: &[Rule],
     last: &str,
     stop: &AtomicBool,
 ) -> (cycle::Asked, Exchange, Option<u8>) {
@@ -355,7 +395,7 @@ pub(super) fn put(
     match ready.and_then(|()| Given::load(policy)) {
         Ok(given) => {
             let (asked, mut exchange, allowance) =
-                send(advisor, agent, project, ask, &given, last, stop);
+                send(advisor, agent, project, (ask, rules), &given, last, stop);
             if exchange.sent {
                 exchange.attached = given.names();
             }
@@ -369,7 +409,7 @@ fn send(
     advisor: &Advisor,
     agent: Option<&agents::Place>,
     project: i64,
-    ask: &Ask,
+    (ask, rules): (&Ask, &[Rule]),
     given: &Given,
     last: &str,
     stop: &AtomicBool,
@@ -378,7 +418,7 @@ fn send(
     let ready = route(advisor).and_then(|route| match route {
         // A model here says itself how much it can read.
         Route::Own(_) | Route::Agent => Ok((route, Default::default())),
-        _ => Ok((route, whole_brief(ask, last, given)?)),
+        _ => Ok((route, whole_brief(ask, rules, last, given)?)),
     });
     let (route, (brief, unseen)) = match ready {
         Ok(ready) => ready,
@@ -389,13 +429,13 @@ fn send(
         Route::Grok(model) => live::grok::consult(model, &brief, stop),
         Route::Agent => {
             let (asked, exchange) = match agent {
-                Some(place) => agents::ask(place, ask, given, last, stop),
+                Some(place) => agents::ask(place, ask, rules, given, last, stop),
                 None => (Err("No agent was named.".into()), Exchange::default()),
             };
             return (asked, exchange, None);
         }
         Route::Own(model) => {
-            let (text, exchange) = own::ask(model, ask, given, last, stop);
+            let (text, exchange) = own::ask(model, ask, rules, given, last, stop);
             let asked = match settle(text, stop) {
                 Err(_) if stop.load(Ordering::Acquire) => {
                     Err("The request was stopped. Nothing counts requests on this computer.".into())
@@ -639,6 +679,8 @@ pub(super) fn run(
         };
         let asked = view.id;
         let policy = view.policy;
+        // A part and a racer follow the rules of the run they belong to.
+        let rules = cycle::rules(db, id)?;
         let mut used = None;
         cycle::consult(
             db,
@@ -647,8 +689,15 @@ pub(super) fn run(
             &who,
             &chosen,
             &mut |ask, last, stop| {
-                let (answer, exchange, allowance) =
-                    put(&who, agent.as_ref(), (project, &policy), ask, last, stop);
+                let (answer, exchange, allowance) = put(
+                    &who,
+                    agent.as_ref(),
+                    (project, &policy),
+                    ask,
+                    &rules,
+                    last,
+                    stop,
+                );
                 used = allowance;
                 (answer, exchange)
             },
@@ -702,7 +751,7 @@ mod tests {
 
     fn fit_all(ask: &Ask) -> Result<(String, Vec<String>)> {
         fit(ask, MAX_BRIEF, |ask, unseen| {
-            brief(ask, "", unseen, &Given::default())
+            brief(ask, &[], "", unseen, &Given::default())
         })
     }
 
@@ -843,13 +892,13 @@ mod tests {
             },
         ];
         for ask in asks {
-            let first = brief(&ask, "", &[], &Given::default()).unwrap();
+            let first = brief(&ask, &[], "", &[], &Given::default()).unwrap();
             assert_eq!(
                 first,
-                brief(&ask, "The client failed.", &[], &Given::default()).unwrap()
+                brief(&ask, &[], "The client failed.", &[], &Given::default()).unwrap()
             );
             for (last, said) in [(api::CAPPED, "cut off"), (NOT_JSON, "not one JSON")] {
-                let brief = brief(&ask, last, &[], &Given::default()).unwrap();
+                let brief = brief(&ask, &[], last, &[], &Given::default()).unwrap();
                 let (rules, data) = brief.split_once("REQUEST\n").unwrap();
                 assert!(rules.contains("LAST TIME\n") && rules.contains(said));
                 assert!(first.ends_with(data) && !first.contains("LAST TIME"));
@@ -875,7 +924,7 @@ mod tests {
             },
             Ask::Race { of: 2 },
         ] {
-            assert!(brief(&owners, "", &[], &Given::default()).is_err());
+            assert!(brief(&owners, &[], "", &[], &Given::default()).is_err());
         }
         let huge = Ask::Evidence {
             goal: "g".into(),
@@ -883,7 +932,7 @@ mod tests {
             truncated: false,
         };
         assert_eq!(
-            brief(&huge, "", &[], &Given::default())
+            brief(&huge, &[], "", &[], &Given::default())
                 .unwrap_err()
                 .to_string(),
             TOO_LARGE
@@ -908,7 +957,10 @@ mod tests {
         let small = ask(vec![file("a.rs", 1), file("src/last.rs", 1)]);
         assert_eq!(
             fit_all(&small).unwrap(),
-            (brief(&small, "", &[], &Given::default()).unwrap(), vec![])
+            (
+                brief(&small, &[], "", &[], &Given::default()).unwrap(),
+                vec![]
+            )
         );
         // The file the goal names stays, then the others in the order given.
         let large = ask(vec![

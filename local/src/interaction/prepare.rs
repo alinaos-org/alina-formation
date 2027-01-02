@@ -1129,6 +1129,51 @@ pub(super) fn used(say: &str, rows: &[crate::bench::Use]) -> Card {
 }
 
 /// The queue, in counts.
+/// Counts of the project's rules. Reading and approving one takes a screen or
+/// the command, because its exact words are what counts.
+pub(super) fn rules(seen: Option<&crate::bench::Standards>) -> Card {
+    use crate::bench::RulesState;
+    let Some(r) = seen else {
+        return Card {
+            title: "No rules are settled".into(),
+            fields: vec![],
+            note: "Link this project to a repository first.".into(),
+        };
+    };
+    let of = |state| r.files.iter().filter(|f| f.state == state).count();
+    let (closed, must) = r.news();
+    let held = r.files.iter().filter(|f| !f.approved.is_empty()).count();
+    let mut fields = vec![part("Followed files", &held.to_string())];
+    for (name, n) in [
+        ("Changed since approved", of(RulesState::Changed)),
+        ("No longer there", of(RulesState::Gone)),
+        ("Waiting for you", of(RulesState::Waiting)),
+        ("Closed paths", r.closed.len()),
+        ("Required checks", r.must.len()),
+        ("Proposed by the project", closed.len() + must.len()),
+    ] {
+        if n > 0 {
+            fields.push(part(name, &n.to_string()));
+        }
+    }
+    let waits = r.waiting().next().is_some();
+    Card {
+        title: if waits {
+            "Some rules wait for you"
+        } else {
+            "The rules are settled"
+        }
+        .into(),
+        fields,
+        note: if waits {
+            "Nothing that waits is followed. Read and approve it in the window or with the command formation rules."
+        } else {
+            "Every run here follows the words you approved."
+        }
+        .into(),
+    }
+}
+
 pub(super) fn queue(seen: Option<&crate::workbench::QueueGlance>, stop: bool) -> Card {
     let finished = seen.map_or(0, |q| q.own_finished);
     let finished = (finished > 0 && !stop).then(|| {

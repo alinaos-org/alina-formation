@@ -517,6 +517,13 @@ pub(super) fn come_home(
         if !plain_names(&memo) || memo.get("delivered").is_some_and(|d| !d.is_null()) {
             return Err(BAD.into());
         }
+        // The owner's rules are theirs, whatever another computer sends back.
+        let fields = memo.as_object_mut().ok_or(BAD)?;
+        fields.remove("rules");
+        fields.remove("unruled");
+        if id == whole.id && !whole.memo.rules.is_empty() {
+            fields.insert("rules".into(), serde_json::to_value(&whole.memo.rules)?);
+        }
         renumber(&mut memo, &ids)?;
         let state = RunState::parse(text(row, "state")?).ok_or(BAD)?;
         Stage::parse(text(row, "stage")?).ok_or(BAD)?;

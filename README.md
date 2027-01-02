@@ -97,6 +97,7 @@ formation deliver
 | **Works across repositories** | [One goal can change several](docs/56-several-repositories.md), tested together. The branch goes into every one it touches, or into none. Submodules are read and tested |
 | **Edits with you** | [Talk with Claude Code or Codex](docs/55-edit-live.md) while it changes a private copy. Steer it while it works, comment on lines, and go back to any message |
 | **Looks at what you show it** | Attach [pictures and text files](docs/49-development-workbench.md#give-a-goal-pictures-and-files) to a goal. Their location is removed, and you see what goes where before it does |
+| **Follows your rules** | Approve files such as `AGENTS.md`, and [every request carries them](docs/49-development-workbench.md#follow-the-projects-own-rules) in the words you read. Close folders and require checks for every run |
 | **Finds the work** | Let it [look for improvements itself](docs/49-development-workbench.md#let-formation-find-the-work). It does the ones you approve, one at a time |
 | **Works through a queue** | Leave [several runs](docs/49-development-workbench.md#queue-runs-across-projects) for the night. `formation health` says whether you can leave it alone |
 | **Starts when you say** | Give work [a time of day](docs/49-development-workbench.md#start-at-a-set-time), and let the computer [stay awake](docs/49-development-workbench.md#keep-the-computer-awake) for it on mains power |

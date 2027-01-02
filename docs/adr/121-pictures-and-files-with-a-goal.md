@@ -30,7 +30,7 @@ A picture can also say more than its owner means to. A phone writes the place an
 
 ## Consequences
 
-Pictures cost tokens on every request, and a paid route holds back 10,000 input tokens for each. The ledger moves to version 21, so an older Formation cannot open it afterwards. PDF, HEIC and animated pictures are refused with what to do instead. Gemini through Antigravity, Grok Build and the router providers are refused for pictures, because nothing shows that they pass them on. A live conversation does not take files yet, and Formation does not capture a window itself. Another AI app that controls Formation cannot attach anything, because it could name a file its owner did not choose.
+Pictures cost tokens on every request, and a paid route holds back 10,000 input tokens for each. The ledger moves to version 22, so an older Formation cannot open it afterwards. PDF, HEIC and animated pictures are refused with what to do instead. Gemini through Antigravity, Grok Build and the router providers are refused for pictures, because nothing shows that they pass them on. A live conversation does not take files yet, and Formation does not capture a window itself. Another AI app that controls Formation cannot attach anything, because it could name a file its owner did not choose.
 
 **Reversal trigger:** a file that leaves without being named beforehand, a place left in a sent picture, or a model that answers without having been given the picture.
 

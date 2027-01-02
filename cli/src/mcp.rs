@@ -9,7 +9,7 @@
 //! something for the owner, raises a limit, grants a check, changes an account
 //! or deletes a run.
 use crate::{
-    Ctx, project, runs,
+    Ctx, project, rules, runs,
     spec::Line,
     term::{brief, clean},
     wb::{self, Action, Ask, RunState, RunView, View},
@@ -92,6 +92,18 @@ const TOOLS: &[Tool] = &[
         name: "runs",
         title: "List runs",
         about: "A project's latest runs with their goals and how they stand, newest first.",
+        may: May::Read,
+        takes: &[(
+            "project",
+            "string",
+            false,
+            "A project's name or number. Not needed when there is only one",
+        )],
+    },
+    Tool {
+        name: "rules",
+        title: "Show a project's rules",
+        about: "The rules files every run in a project follows, the folders no run may change and the checks that must always pass. Only the owner can settle these.",
         may: May::Read,
         takes: &[(
             "project",
@@ -535,6 +547,20 @@ impl Server {
                     })).collect::<Vec<_>>(),
                 }))
             }
+            "rules" => {
+                let p = self.project(args.text("project"))?;
+                let (_, now) = rules::read(p.project, &[])?;
+                Ok(json!({
+                    "project": p.name,
+                    "files": now.files.iter().map(|f| json!({
+                        "path": f.path,
+                        "applies_to": f.folder,
+                        "state": f.state,
+                    })).collect::<Vec<_>>(),
+                    "closed": now.closed,
+                    "must_pass": now.must,
+                }))
+            }
             "find" => {
                 let places = match args.text("project") {
                     Some(name) => vec![self.project(Some(name))?],
@@ -845,6 +871,7 @@ fn stands(say: &str, run: &RunView) -> Res<Value> {
         })).collect::<Vec<_>>(),
         "changed_files": bundle.files.iter().map(|f| f.path.clone()).collect::<Vec<_>>(),
         "changes_earlier_tests": run.altered,
+        "follows": run.rules.iter().map(|r| r.path.clone()).collect::<Vec<_>>(),
         "reviews": bundle.opinions,
         "branch": run.delivered.as_ref().map(|d| d.branch.clone()),
         "repositories": run.lands,
@@ -1027,7 +1054,7 @@ mod tests {
         }
         let list = ask(&s, "tools/list", json!({}), None);
         assert!(list["result"]["resultType"].is_null());
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 9);
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 10);
         let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
         assert!(s.answer(&note, &AtomicBool::new(false)).is_none());
     }
@@ -1043,7 +1070,7 @@ mod tests {
         };
         assert_eq!(
             names(May::Read),
-            ["projects", "runs", "find", "run", "patch"]
+            ["projects", "runs", "rules", "find", "run", "patch"]
         );
         assert!(!names(May::Work).contains(&"deliver".into()));
         assert_eq!(names(May::Deliver).len(), TOOLS.len());

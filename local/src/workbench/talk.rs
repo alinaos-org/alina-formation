@@ -8,7 +8,7 @@
 //! reads and changes files at the copy's checkpoint and runs checks that the
 //! owner granted, in their sandbox. Every edit is a checkpoint of its own.
 //! Nothing here touches the linked checkout until the owner asks for a branch.
-use super::{cycle, now, repos, runner, space, used};
+use super::{cycle, now, repos, rules, runner, space, used};
 use crate::{
     Result,
     bench::*,
@@ -42,7 +42,7 @@ const RULES: &str = "You are working with the owner of a software project, in Fo
 
 Your tools are the only way to see or change anything. They act on the private copy. Nothing reaches the owner's own folder until the owner asks for a branch. There is no shell and no network. You can run the checks the owner granted, and no other command.
 
-Work like a careful colleague. Read what matters before you change it. If the project has an AGENTS.md, CLAUDE.md or CONTRIBUTING.md, read it first and follow its conventions for code. Make the smallest change that does what was asked. When you changed something a granted check covers, run that check and mend what you broke. Before a longer piece of work, say in a sentence what you are about to do.
+Work like a careful colleague. Read what matters before you change it. If the project has an AGENTS.md, CLAUDE.md or CONTRIBUTING.md, read it first and follow its conventions for code. Rules files the owner approved come with their message and count before those. Make the smallest change that does what was asked. When you changed something a granted check covers, run that check and mend what you broke. Before a longer piece of work, say in a sentence what you are about to do.
 
 The owner can write to you while you work. A new message from them comes first: take it into account at once, even if it changes the plan. Their messages can carry comments on particular lines, each with the lines quoted. Deal with every one.
 
@@ -679,6 +679,8 @@ fn exchange(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     let (origin, model) = able(&talk.advisor)?;
     let by = talk.advisor.label();
     let letters = waiting(db, id)?;
+    let copy = space::load(db, &talk.space)?;
+    let ruled = rules::lines(&rules::at(db, &copy)?.0)?;
     let before = record(&items(db, id, "fate<>'waiting' AND seq>?", 0)?);
     let mut text = repos::told(&repos::members(db, &talk.space)?);
     if !text.is_empty() {
@@ -687,6 +689,16 @@ fn exchange(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     if !before.is_empty() {
         text += &format!(
             "This is the conversation so far, one JSON object on each line. The files are as it left them.\n{before}\n\nThis is new.\n"
+        );
+    }
+    if !ruled.is_empty() {
+        text = format!(
+            "The owner read and approved these rules files, one JSON object on each line. Follow their text for the files under `applies_to`, also where a file of the same name says something else now. Pass over what you have no tool for.\n{ruled}\n{}{text}",
+            if before.is_empty() {
+                "This is new.\n"
+            } else {
+                ""
+            }
         );
     }
     let said: Vec<_> = letters.iter().map(|l| l.text.as_str()).collect();
@@ -818,6 +830,12 @@ impl Hands<'_, '_> {
 
     fn change(&mut self, deed: Deed, edit: Edit) -> Result<String> {
         valid_path(edit.path())?;
+        let copy = space::load(self.db, &load(self.db, self.id)?.space)?;
+        if rules::closed(self.db, &copy, edit.path())? {
+            return Err(
+                "The owner closed this path to every change. Tell them if it has to change.".into(),
+            );
+        }
         let short: String = edit.path().chars().rev().take(150).collect();
         let short: String = short.chars().rev().collect();
         let verb = match deed {

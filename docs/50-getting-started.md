@@ -133,6 +133,7 @@ git merge BRANCH          # the command it prints, when you are satisfied
 | Use [another computer](49-development-workbench.md#run-on-another-computer) of yours | `formation computer add`, then `formation send COMPUTER` |
 | See [what a page looks like](57-check-pages.md) before and after a change | `formation checks --pages` |
 | Use [your phone or a browser](52-phone.md) | `formation phone on`, then `formation phone pair` |
+| Follow the project's own rules | `formation rules` shows files such as `AGENTS.md`, and `--approve` follows them after you read them. [More](49-development-workbench.md#follow-the-projects-own-rules) |
 | Read or change checks | `formation checks`, `formation checks --suggest`, with missing packages `formation checks --download`, or your own with `formation checks --command "make test"` |
 
 A command takes the project of the folder you are in and its latest run that fits. Name others with `--project` and the first characters of a run's number. `formation help COMMAND` and `man formation` have every option. For scripts, `--json` writes one object on each line and `--yes` confirms. The exit code is 0 for a verified change, 3 when a run waits for you, 4 when it was not verified, 5 when it stopped and 6 while it is still on another computer.

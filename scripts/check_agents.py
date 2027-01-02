@@ -519,7 +519,7 @@ def control(env, source, project, formation, plan, own, notes):
     assert found["supportedVersions"] == [NEW] and found["resultType"] == "complete" and found["_meta"][f"{WIRE}serverInfo"]["name"] == "formation", found
     listed = app.ask("tools/list")
     names = [t["name"] for t in listed["tools"]]
-    assert names == ["projects", "runs", "find", "run", "patch"] and listed["cacheScope"] == "private", listed
+    assert names == ["projects", "runs", "rules", "find", "run", "patch"] and listed["cacheScope"] == "private", listed
     assert app.tool("projects")["projects"][0]["has_checks"]
     assert "has not allowed this" in app.tool("improve", ok=False, goal=GOAL)
     assert app.ask("tools/call", name="approve", arguments={})["code"] == -32602
