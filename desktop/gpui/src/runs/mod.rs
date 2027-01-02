@@ -2,6 +2,7 @@
 //! Formation work, stop it, resume it and review the result. Every request
 //! goes to the headless workbench, so this page adds no rule of its own.
 mod accounts;
+mod ask;
 pub(super) mod change;
 mod choosing;
 mod machines;
@@ -404,6 +405,8 @@ fn needs(ask: &wb::Ask) -> String {
         wb::Ask::Race { of } => {
             format!("{of} models race for this goal. Those that are not done wait to be asked.")
         }
+        // No run waits for an answer to its owner's question.
+        wb::Ask::Question { .. } => String::new(),
     }
 }
 
@@ -533,6 +536,15 @@ enum Tap {
     Daily,
     Background,
     Notice,
+    /// Write a question about the open run, or close that again.
+    Question,
+    SendQuestion,
+    StopQuestion,
+    EarlierQuestions,
+    /// Read this answer aloud, or the latest one.
+    Aloud(Option<i64>),
+    /// How many questions private sessions may ask in a day.
+    Asks,
 }
 
 pub(super) struct Panel {
@@ -584,6 +596,7 @@ pub(super) struct Panel {
     /// The owner asked to add a branch and has not confirmed yet.
     delivering: bool,
     pulls: pull::Pulls,
+    questions: ask::Questions,
     /// Improvements marked to be left out of the finished work, by number.
     leaving: Vec<u32>,
     unasked: Unasked,
@@ -693,6 +706,7 @@ impl Panel {
             consulting: false,
             delivering: false,
             pulls: pull::Pulls::default(),
+            questions: ask::Questions::new(cx),
             leaving: Vec::new(),
             unasked: Unasked::default(),
             described: None,
@@ -863,10 +877,11 @@ impl Panel {
     }
 
     /// What is open. A change can take the focused field off the screen.
-    fn screen(&self) -> [bool; 7] {
+    fn screen(&self) -> [bool; 8] {
         [
             self.run.is_some(),
             self.revising,
+            self.questions.open,
             self.setup.linking,
             self.setup.grant.is_some(),
             self.accounts.open,
@@ -922,6 +937,7 @@ impl Panel {
                 }
             }
         }
+        changed |= self.listen(window, cx);
         if let Some(job) = self.launched.take() {
             let ended = loop {
                 match job.events.try_recv() {
@@ -980,7 +996,7 @@ impl Panel {
         if changed {
             cx.notify();
         }
-        if self.driver.is_some() || self.quick.is_some() {
+        if self.driver.is_some() || self.quick.is_some() || self.questions.busy() {
             30
         } else {
             150
@@ -1126,6 +1142,14 @@ impl Panel {
                         self.consulting = offer(&run, false, self.setup.team).consult.is_some();
                     }
                     self.unshown.seen(&run.id);
+                    if opening {
+                        self.ask(
+                            wb::Action::Questions {
+                                run: run.id.clone(),
+                            },
+                            true,
+                        );
+                    }
                     // A finished run shows its change without being asked.
                     let now = (run.id.clone(), run.updated);
                     if matches!(run.state, wb::RunState::Verified | wb::RunState::Unverified)
@@ -1216,6 +1240,12 @@ impl Panel {
                 }
                 self.bundle = Some(bundle);
             }
+            wb::View::Questions { run, questions, .. } => {
+                if then != Then::Hush {
+                    self.status = say;
+                }
+                self.questioned(&run, questions);
+            }
             wb::View::Discarded { run } => {
                 if self.open_run() == Some(run.as_str()) {
                     self.close();
@@ -1235,6 +1265,7 @@ impl Panel {
 
     fn forget(&mut self) {
         self.pulls.clear();
+        self.questions.clear();
         self.bundle = None;
         self.evidence = None;
         self.review.clear();
@@ -1532,6 +1563,7 @@ impl Panel {
                 self.delivering = false;
                 self.removing = false;
                 self.leaving.clear();
+                self.questions.open = false;
                 if self.revising {
                     if self.noted.as_ref() != Some(&run) {
                         self.note.update(cx, |e, cx| e.set("", cx));
@@ -1700,11 +1732,21 @@ impl Panel {
                 | Tap::RepeatNow(_)
                 | Tap::Spoken
                 | Tap::Daily
+                | Tap::Asks
                 | Tap::Background
                 | Tap::Notice,
                 None,
                 _,
             ) => self.queueing(tap, window, cx),
+            (
+                Tap::Question
+                | Tap::SendQuestion
+                | Tap::StopQuestion
+                | Tap::EarlierQuestions
+                | Tap::Aloud(_),
+                Some(_),
+                _,
+            ) => self.questioning(tap, window, cx),
             (Tap::Answers | Tap::Reviews | Tap::Suggested, ..) if !working => {
                 self.prepare(tap, window, cx)
             }
@@ -1837,6 +1879,8 @@ impl Panel {
                 "enter" if self.run.is_none() => Tap::Begin,
                 "j" if self.run.is_none() && k.modifiers.shift => Tap::WorkQueue,
                 "j" if self.run.is_none() => Tap::Lines,
+                "j" if k.modifiers.shift => Tap::Aloud(None),
+                "j" => Tap::Question,
                 "h" if self.run.is_none() && k.modifiers.shift => Tap::Background,
                 "t" if self.run.is_none() && k.modifiers.shift => Tap::Notice,
                 "t" if self.run.is_none() => Tap::Machines,
@@ -1844,6 +1888,7 @@ impl Panel {
                 "t" if self.run.as_ref().is_some_and(|r| r.away.is_some()) => Tap::Follow,
                 "t" => Tap::Send,
                 "n" if self.run.is_none() && k.modifiers.shift => Tap::Spoken,
+                "enter" if self.questions.open => Tap::SendQuestion,
                 "enter" if self.revising && k.modifiers.shift => Tap::QueueRevise,
                 "enter" if self.revising => Tap::ConfirmRevise,
                 "." if self.trying() => Tap::StopTrying,
@@ -1970,6 +2015,14 @@ impl Panel {
                     cx.stop_propagation();
                     return;
                 }
+                "escape" if self.questions.hush() => {
+                    self.status = "Reading stopped.".into();
+                    cx.notify();
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    return;
+                }
+                "escape" if self.questions.open => Tap::Question,
                 "escape" if self.changing => Tap::Parts,
                 "escape" if self.revising => Tap::Revise,
                 "escape" if self.run.is_some() => Tap::Back,

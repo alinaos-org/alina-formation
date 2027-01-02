@@ -53,6 +53,10 @@ fn recognize(text: String) -> Answer<Intent> {
         "stop the queue" => StopQueue,
         "agent status" | "what is the agent doing" | "read the answer" => TalkStatus,
         "stop the agent" => TalkStop,
+        "read the answer about the result"
+        | "read the answer about the run"
+        | "what was the answer" => ReadAnswer { page: 1 },
+        "stop the question" | "stop answering" => StopAsking,
         "take back my last message" | "undo my last message" => TalkBack,
         "check the edit" => TalkCheck,
         "put the edit on a branch" | "deliver the edit" => TalkDeliver,
@@ -73,6 +77,9 @@ fn recognize(text: String) -> Answer<Intent> {
             }
             if let Some(s) = command.strip_prefix("results page ") {
                 return Ok(Results { page: number(s)? });
+            }
+            if let Some(s) = command.strip_prefix("answer page ") {
+                return Ok(ReadAnswer { page: number(s)? });
             }
             if let Some(s) = command.strip_prefix("read result ") {
                 return Ok(ReadResult { number: number(s)? });
@@ -139,6 +146,9 @@ fn recognize(text: String) -> Answer<Intent> {
             if lower.starts_with(CHANGES) {
                 return changes(&line[CHANGES.len()..]);
             }
+            if lower.starts_with(ABOUT) {
+                return about(&line[ABOUT.len()..]);
+            }
             if lower.starts_with(TELL) {
                 let said = &line[TELL.len()..];
                 if !pause(said) {
@@ -197,6 +207,7 @@ fn recognize(text: String) -> Answer<Intent> {
 }
 
 const CHANGES: &str = "ask for changes";
+const ABOUT: &str = "ask about";
 const TELL: &str = "tell the agent";
 
 /// Whoever writes the words down may put one of these between a command and
@@ -240,6 +251,45 @@ fn changes(said: &str) -> Answer<Intent> {
     Ok(Intent::AskChanges { note, result })
 }
 
+/// "ask about the result: WHAT" for the latest run, or "ask about result 2,
+/// WHAT".
+fn about(said: &str) -> Answer<Intent> {
+    if !pause(said) {
+        return Err(Reason::Ambiguous);
+    }
+    let rest = bare(said);
+    let lower = rest.to_ascii_lowercase();
+    let latest = ["the result", "the run", "the change"]
+        .into_iter()
+        .find(|name| lower.starts_with(name));
+    let (said, result) = if let Some(name) = latest {
+        (&rest[name.len()..], None)
+    } else if lower.starts_with("result ") {
+        let rest = &rest["result ".len()..];
+        let end = rest
+            .char_indices()
+            .map(|(i, _)| i)
+            .find(|&i| pause(&rest[i..]))
+            .ok_or(Reason::Incomplete)?;
+        (
+            &rest[end..],
+            Some(number(&rest[..end].to_ascii_lowercase())?),
+        )
+    } else {
+        return Err(Reason::Ambiguous);
+    };
+    if said.trim_matches(['.', '?', '!', ' ']).is_empty() {
+        return Err(Reason::Incomplete);
+    }
+    if !pause(said) {
+        return Err(Reason::Ambiguous);
+    }
+    match bare(said) {
+        question if question.is_empty() => Err(Reason::Incomplete),
+        question => Ok(Intent::AskAbout { question, result }),
+    }
+}
+
 pub(super) fn safe(value: &str, limit: usize) -> Answer<()> {
     plain(value, limit, true)
 }
@@ -275,6 +325,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | RunStatus
         | QueueStatus
         | TalkStatus
+        | ReadAnswer { .. }
         | Results { .. }
         | ReadResult { .. } => {}
         // Resuming continues work in a project, so it takes the widest grant.
@@ -294,6 +345,7 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
         | RepeatNow
         | StartWork { .. }
         | AskChanges { .. }
+        | AskAbout { .. }
         | TalkSay { .. }
         | TalkBack
         | TalkCheck
@@ -312,9 +364,14 @@ pub(super) fn validate(intent: Intent, access: Access) -> Answer<Intent> {
             result: Some(0), ..
         } => return Err(Reason::Missing),
         AskChanges { note, .. } => safe(note, 420)?,
+        AskAbout {
+            result: Some(0), ..
+        } => return Err(Reason::Missing),
+        AskAbout { question, .. } => safe(question, 420)?,
         Projects { page: 0 }
         | Goals { page: 0 }
         | Results { page: 0 }
+        | ReadAnswer { page: 0 }
         | Choose { number: 0 }
         | GoalAt { number: 0 }
         | ReadResult { number: 0 }
@@ -382,6 +439,66 @@ mod tests {
         assert!(
             matches!(hear("New goal Faster parser verify with 96 MiB"),Ok(Intent::Add{outcome,verify}) if outcome=="Faster parser" && verify=="96 MiB")
         );
+    }
+    #[test]
+    fn a_question_needs_its_own_words_and_the_widest_grant() {
+        for (text, wanted, number) in [
+            (
+                "Ask about the result: why did it change?",
+                "why did it change?",
+                None,
+            ),
+            (
+                "ask about the run, What was not tested",
+                "What was not tested",
+                None,
+            ),
+            (
+                "Ask about the change what does it do",
+                "what does it do",
+                None,
+            ),
+            ("ask about result two, is it safe", "is it safe", Some(2)),
+        ] {
+            match hear(text) {
+                Ok(Intent::AskAbout { question, result }) => {
+                    assert_eq!((question.as_str(), result), (wanted, number), "{text}");
+                }
+                _ => panic!("{text}"),
+            }
+        }
+        for text in [
+            "ask about",
+            "ask about the result",
+            "ask about the result?",
+            "ask about the resultant force",
+            "ask about the weather",
+            "ask about result 2",
+            "ask about result 0, why",
+            "ask about the result: api_key=fixture",
+            "answer page 0",
+        ] {
+            assert!(hear(text).is_err(), "{text}");
+        }
+        let ask = || Intent::AskAbout {
+            question: "Why?".into(),
+            result: None,
+        };
+        for (access, may) in [
+            (Access::Inspect, (false, false)),
+            (Access::Goals, (false, true)),
+            (Access::Projects, (true, true)),
+        ] {
+            assert!(validate(Intent::ReadAnswer { page: 1 }, access).is_ok());
+            assert_eq!(validate(ask(), access).is_ok(), may.0);
+            assert_eq!(validate(Intent::StopAsking, access).is_ok(), may.1);
+        }
+        // The agent's own answer is another thing.
+        assert!(matches!(hear("read the answer"), Ok(Intent::TalkStatus)));
+        assert!(matches!(
+            hear("read the answer about the result"),
+            Ok(Intent::ReadAnswer { page: 1 })
+        ));
     }
     #[test]
     fn grants_are_not_a_preference() {

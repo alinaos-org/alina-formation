@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e"
 
 
-def sandbox(package, fixtures):
+def sandbox(package, fixtures, check="check_controls_voice"):
     desktop, kit, seat, isolation = (
         path.resolve(strict=True)
         for path in (
@@ -99,6 +99,7 @@ def sandbox(package, fixtures):
             "bench.py",
             "check_native.py",
             "check_controls_voice.py",
+            "check_read_aloud.py",
             "preview_goals.py",
         ):
             cmd.extend(
@@ -120,7 +121,7 @@ def sandbox(package, fixtures):
                 seat / "bin/python3",
                 "-Bu",
                 "-c",
-                "from scripts.check_controls_voice import exercise; exercise()",
+                f"from scripts.{check} import exercise; exercise()",
             ]
         )
         sp.run(cmd, env=env, timeout=135, check=True)

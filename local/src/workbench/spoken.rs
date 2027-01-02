@@ -12,7 +12,9 @@ pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
     let row = db
         .query_row(
             "SELECT policy,advisor,reviewer,daily,
-                (SELECT count(*) FROM spoken s WHERE s.project=a.project AND s.at>?2 AND s.at<=?3)
+                (SELECT count(*) FROM spoken s WHERE s.project=a.project AND s.at>?2 AND s.at<=?3),
+                questions,
+                (SELECT count(*) FROM asked q WHERE q.project=a.project AND q.at>?2 AND q.at<=?3)
              FROM allowed a WHERE a.project=?1",
             // One from later than now was counted while the clock was wrong.
             params![project, now() - DAY, now()],
@@ -23,24 +25,29 @@ pub(super) fn of(db: &Connection, project: i64) -> Result<Option<Allowed>> {
                     r.get::<_, String>(2)?,
                     r.get(3)?,
                     r.get(4)?,
+                    (r.get(5)?, r.get(6)?),
                 ))
             },
         )
         .optional()?;
-    row.map(|(policy, advisor, reviewer, daily, used)| {
-        let mut allowed = Allowed {
-            project,
-            name: project_name(project)?,
-            policy: serde_json::from_str(&policy)?,
-            advisor: serde_json::from_str(&advisor)?,
-            reviewer: serde_json::from_str(&reviewer)?,
-            daily,
-            used,
-            seen: String::new(),
-        };
-        allowed.seen = name(&allowed)?;
-        Ok(allowed)
-    })
+    row.map(
+        |(policy, advisor, reviewer, daily, used, (questions, asked))| {
+            let mut allowed = Allowed {
+                project,
+                name: project_name(project)?,
+                policy: serde_json::from_str(&policy)?,
+                advisor: serde_json::from_str(&advisor)?,
+                reviewer: serde_json::from_str(&reviewer)?,
+                daily,
+                used,
+                questions,
+                asked,
+                seen: String::new(),
+            };
+            allowed.seen = name(&allowed)?;
+            Ok(allowed)
+        },
+    )
     .transpose()
 }
 
@@ -58,7 +65,7 @@ pub(super) fn list(db: &Connection) -> Result<Vec<Allowed>> {
         .collect())
 }
 
-/// What the owner heard. How many goals were started today is not part of it.
+/// What the owner heard. How much of it was used today is not part of it.
 fn name(allowed: &Allowed) -> Result<String> {
     Ok(crate::snapshot::hash(&serde_json::to_vec(&(
         allowed.project,
@@ -66,6 +73,7 @@ fn name(allowed: &Allowed) -> Result<String> {
         &allowed.advisor,
         &allowed.reviewer,
         allowed.daily,
+        allowed.questions,
     ))?))
 }
 
