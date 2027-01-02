@@ -200,6 +200,8 @@ Ask why something changed or what was not tested. A model answers from what Form
 * **By voice or glasses,** say `Ask about the result` and then the question. You hear it back with the model and confirm. Then say `Read the answer about the result`. First set how many questions a day your sessions may ask, in the queue or with `formation ask --daily 8`. It uses the models you chose for [new goals from a session](#start-a-new-goal-from-a-private-session), so turn that on first.
 * **Aloud:** the [voice package](48-project-controls.md#have-it-read-aloud) reads an answer with **Ctrl+Shift+J** or `formation ask --aloud`.
 
+![An answer about a finished result, with whose opinion it is](previews/native-runs-question.png)
+
 | What you may see | What it means |
 |---|---|
 | "The evidence does not show this" | The model found no answer in the records. That is a good reason to look yourself or ask for a test |

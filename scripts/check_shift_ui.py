@@ -10,11 +10,13 @@ other than ./result.
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from time import monotonic, sleep
 
 import check_cycle as fx
+import check_choose as clients
 import check_native
 import dbus
 from bench import ROOT, display, host_env, process
@@ -212,6 +214,43 @@ def run():
             assert fx.git(source, "show", f"{added}:src/calc.py") == fx.GOOD
             assert fx.git(source, "rev-list", "--count", f"{first}..{added}").strip() == "1"
 
+            # A question about the result, answered by a synthetic client that
+            # is taken away again afterwards. The run stays as it was.
+            client = data / "formation/claude"
+            (client / "config").mkdir(parents=True, mode=0o700)
+            for folder in (client, client.parent):
+                folder.chmod(0o700)
+            (client / "config/.credentials.json").write_text("{}")
+            (home / "claude").write_text(clients.client())
+            (home / "claude").chmod(0o700)
+            (client / "claude").symlink_to(home / "claude")
+            (client / "models").write_text(json.dumps([clients.HAIKU, clients.OPUS]))
+            told = {
+                "answer": "told",
+                "short": "It adds triple, and no check covers a fraction.",
+                "more": ["The unit tests only use whole numbers."],
+                "files": ["src/calc.py"],
+                "known": True,
+            }
+            (client / "answer-question").write_text(json.dumps(told))
+            before = fx.ask(worker, action="run", run=latest()["id"])
+            said("Ask a question…   Ctrl J")
+            p.shortcut("j")
+            p.type_text("What was not tested?")
+            shot("question")
+            p.shortcut("Return")
+            said(told["short"])
+            said(told["more"][0])
+            shot("answer")
+            [asked] = fx.ask(worker, action="questions", run=before["id"])["questions"]
+            assert asked["state"] == "answered" and asked["question"] == "What was not tested?", asked
+            said(f"The opinion of {asked['by']}")
+            assert fx.ask(worker, action="run", run=before["id"]) == before
+            shutil.rmtree(client)
+            # Escape closes the question first, and then leaves the run.
+            p.press("Escape")
+            said("Ask a question…   Ctrl J")
+
             # The same shift again, every night. Saving it starts nothing, and
             # nothing goes on by itself until the owner says so.
             p.press("Escape")
@@ -273,6 +312,11 @@ def run():
             wait(lambda: [i.get("outcome") for i in listed()["items"]] == ["waiting"], "the work to wait")
             said("Set up the personal Claude Code client")
             assert not listed()["policy"]["paused"]
+            # Questions by voice are a permission of their own.
+            said("Questions about results: off")
+            p.tap("Questions about results: off")
+            said("Questions about results: up to 8 a day")
+            assert listed()["allowed"][0]["questions"] == 8
             shifted("n")
             said("New goals by voice and glasses: off   Ctrl Shift N")
 
