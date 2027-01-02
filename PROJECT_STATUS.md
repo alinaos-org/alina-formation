@@ -18,7 +18,12 @@ Branch `claude/project-thread-say0vo`. ALINA did this work through Claude Code o
 
 API spending and model requests: none. The checks use synthetic clients and a stand-in for GitHub.
 
-The checks of the built package are still running. Their results follow here.
+| Check | Result |
+|---|---|
+| Unit tests and Clippy of the worker, the command, the phone's program and the desktop | Passed, clean |
+| The 36 checks of the runner group, with the new `check_issues`, and `check_support`, `check_cleanup` and `check_workbench`, on the package built from the code of `dab4713` | 35 passed the first time. `talk` and `runs_ui` failed beside other checks, because they compare the check scopes of the whole computer, and passed alone. `shift_ui` still expected an older sentence and `runner` lacked a test tool. Both passed after that was corrected |
+| GitHub's five checks of `dc78f86`, which hides one key hint in the window after that package was built | Passed |
+| The other check groups | Not run for this work |
 
 **Not done.** It has not been tried against the real GitHub. There are no webhooks, and Linear and Jira are not read. Formation posts no comment, does not read the discussion below an issue and does not repair its own failed pull requests by itself. There is no voice or glasses action for it. A failed commit must already be on this computer. Next: try it on a real repository of the owner.
 
