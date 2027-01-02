@@ -6,6 +6,29 @@
 
 **About the history.** Formation moved to a new repository on 2026-12-28 with a private address in place of the author's own. That gave every earlier commit a new id, and the ids on these pages and in the benchmark records were changed to match. The files in each commit are the same. Pull requests 1 to 31 were in the earlier, private repository, so a new pull request can have one of those numbers again.
 
+## One goal across several repositories · 2027-01-01
+
+Branch `claude/project-thread-uo7cid`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
+
+* **A project can have more than one Git repository.** A goal changes them together, against one frozen set of checks. Others can be added to be read and tested only, and each keeps its own closed folders. [How to use it](docs/56-several-repositories.md), [ADR 118](docs/adr/118-several-repositories.md)
+* **The branch goes into every repository the change touches, or into none.** A delivery that was cut off says where the branch is, and can be finished or taken back.
+* **Projects with submodules work.** Each submodule is read and tested at the commit its repository names, and never changed.
+* **It works** in the window, with `formation repositories`, and as JSON. A private session and the phone name the repositories before a branch is added.
+* **The run ledger is now version 17,** so an older Formation cannot open it afterwards.
+
+API spending and model requests: none. The checks use synthetic repositories and recorded replies.
+
+| Check | Result |
+|---|---|
+| Unit tests in the package build, and Clippy of the worker, the command, the phone's program and the window | Passed, clean |
+| The new `check_repositories` | Passed |
+| All 37 checks of development runs, on the package built from `39721b6` with goals from GitHub merged in | 37 passed |
+| `workbench`, `support` and `controls`, on the package from before that merge | Passed |
+| GitHub's five checks of `39721b6` | Passed |
+| The other worker, desktop, accessibility and package checks, and the `replay` group | Not run on this build when it was merged |
+
+**Not done.** No real model has worked on several repositories yet, and no owner's repositories were used. A pull request is opened only for a change in one repository. There is no packaged window check of the new controls, only unit tests of the window. Next: a pull request in each repository, linked to one another.
+
 ## Goals from GitHub issues and failed checks · 2027-01-01
 
 Branch `claude/project-thread-say0vo`. ALINA did this work through Claude Code on the owner's Claude subscription. It is not in 0.1.1.
