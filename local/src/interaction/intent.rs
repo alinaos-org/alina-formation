@@ -242,7 +242,11 @@ fn clock(said: &str) -> Answer<u16> {
         Some(_) => return Err(Reason::Ambiguous),
         None => (time, None),
     };
-    let digits = |t: &str| t.parse::<u16>().ok().filter(|_| !t.starts_with('+'));
+    // A number may have a sign, and a time has none.
+    if time.contains('+') {
+        return Err(Reason::Ambiguous);
+    }
+    let digits = |t: &str| t.parse::<u16>().ok();
     let hours = digits(hours)
         .or_else(|| number(hours).ok().map(u16::from))
         .ok_or(Reason::Ambiguous)?;
