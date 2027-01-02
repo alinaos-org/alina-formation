@@ -420,11 +420,13 @@ def run():
                 said("it starts by itself tomorrow at 06:00 and sends this project's text to Claude Code claude-sonnet-5-6")
                 shot("set-time")
                 shifted("Return")
-                said("Added. It starts by itself at its time.")
+                said("Added. It starts by itself at 06:00")
                 [waits] = fx.ask(worker, action="queue")["items"]
                 assert "06:00" in waits["due"]["say"], waits
                 wait(lambda: fx.ask(worker, action="queue")["working"], "a worker that waits for the time")
                 said(f"It starts by itself at {waits['due']['say']}.")
+                said(f"The next one starts at {waits['due']['say']}.")
+                unsaid("nothing is there to start it")
                 shot("queue-set-time")
                 fx.ask(worker, action="start_at", item=waits["id"])
                 wait(lambda: not fx.ask(worker, action="queue")["working"], "that worker to end", 90)

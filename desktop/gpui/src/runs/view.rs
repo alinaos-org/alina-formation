@@ -564,6 +564,7 @@ impl Panel {
                                 ),
                             ),
                     )
+                    .children(self.later_row(window, cx))
                     .child(hint(
                         "Formation inspects the repository, freezes how success is measured, then builds and tests each proposal in a private copy. Your files are only read.",
                     ))
@@ -627,8 +628,7 @@ impl Panel {
                                 },
                                 Tap::Advanced,
                             )),
-                    )
-                    .children(self.later_row(window, cx)),
+                    ),
             );
         if self.advanced {
             body = body.child(

@@ -467,6 +467,8 @@ impl Panel {
         self.lines.policy = Some(policy);
         self.lines.working = working;
         self.lines.read = Some(Instant::now());
+        // A worker that only waits for a time may not have begun yet.
+        let ended = ended && !self.lines.unattended();
         match then {
             Then::Add => {
                 self.goal.update(cx, |e, cx| e.set("", cx));
@@ -476,7 +478,10 @@ impl Panel {
                     self.later = false;
                     self.begins.update(cx, |e, cx| e.set("", cx));
                     self.lines.carried = false;
-                    format!("Added. It starts by itself at its time. {say}")
+                    let added = self.lines.items.iter().max_by_key(|i| i.id);
+                    let due = added.and_then(|i| i.due.as_ref());
+                    let when = due.map_or("its time", |d| d.say.as_str());
+                    format!("Added. It starts by itself at {when}.")
                 } else {
                     format!("Added. Nothing starts until you start the queue. {say}")
                 };
@@ -498,6 +503,19 @@ impl Panel {
         self.lines.say = say;
         if self.lines.unattended() {
             self.carry_on();
+            // What was read came before that worker. It is read again soon.
+            if self.launched.is_some() {
+                self.lines.working = true;
+                let next = (self.lines.items.iter())
+                    .filter_map(|i| i.due.as_ref())
+                    .min_by_key(|d| d.at);
+                if let Some(next) = next {
+                    self.lines.say = format!(
+                        "The next one starts at {}. Until then this computer has to stay on, or let Formation go on by itself.",
+                        next.say
+                    );
+                }
+            }
         }
     }
 
