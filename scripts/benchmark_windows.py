@@ -5,12 +5,36 @@ import json
 import os
 import random
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = 43291
 DRAWS = 5000
 PATHS = 144
+SOURCES = ("window_trials.rs", "learning.rs", "scores.rs", "routing.rs")
+# The newest record. When a source changes, run this script again, keep what it
+# prints under a new date, name it here and leave the earlier records alone.
+LATEST = ROOT / "docs/benchmarks/2027-01-02/history-windows.json"
+
+
+def sources():
+    return {
+        name: hashlib.sha256((ROOT / "local/src" / name).read_bytes()).hexdigest()
+        for name in SOURCES
+    }
+
+
+def check_sources():
+    """Notice a changed source in a moment, without running the experiment."""
+    recorded = json.loads(LATEST.read_bytes())["sources"]
+    now = sources()
+    changed = sorted(n for n in now.keys() | recorded if now.get(n) != recorded.get(n))
+    if changed:
+        raise SystemExit(
+            f"{', '.join(changed)} changed since {LATEST.relative_to(ROOT)}. "
+            "Run scripts/benchmark_windows.py and record what it prints."
+        )
 
 
 def interval(differences, frequency, denom, scale=1):
@@ -131,10 +155,7 @@ def run():
         "draws": DRAWS,
         "seed": SEED,
         "paths_sha256": digest.hexdigest(),
-        "sources": {
-            name: hashlib.sha256((ROOT / "local/src" / name).read_bytes()).hexdigest()
-            for name in ("window_trials.rs", "learning.rs", "scores.rs", "routing.rs")
-        },
+        "sources": sources(),
         "rejections": {
             label: gate(tables, suffix)
             for label, suffix in (("16", "16"), ("32", "32"), ("veto", "_veto"))
@@ -144,4 +165,7 @@ def run():
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(), indent=2, sort_keys=True))
+    if sys.argv[1:] == ["--check-sources"]:
+        check_sources()
+    else:
+        print(json.dumps(run(), indent=2, sort_keys=True))

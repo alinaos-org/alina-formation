@@ -45,8 +45,10 @@ Each entry compares a candidate to its corresponding current priority. For Quali
 
 ```sh
 python3 -B scripts/benchmark_windows.py > target/history-windows.json
-cmp target/history-windows.json docs/benchmarks/2026-12-22/history-windows.json
+cmp target/history-windows.json docs/benchmarks/2027-01-02/history-windows.json
 ```
+
+The latest record has the same results as the first and newer source hashes. `python3 scripts/benchmark_windows.py --check-sources` says in a moment whether one of those sources has changed since. When one has, run the experiment again and keep its output as a new record.
 
 ## Inspect a reversal in the desktop
 
