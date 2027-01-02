@@ -2037,6 +2037,7 @@ mod tests {
             project: 1,
             space: "fedcba9876543210fedcba9876543210".into(),
             goal: "Add a triple function.".into(),
+            rules: vec![],
             state,
             stage: wb::Stage::Test,
             attempt: 1,

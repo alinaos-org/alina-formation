@@ -198,10 +198,7 @@ fn known(files: &[(String, String)]) -> Vec<String> {
         let name = path.rsplit('/').next().unwrap_or_default();
         (
             folder(path).split('/').filter(|p| !p.is_empty()).count(),
-            NAMES
-                .iter()
-                .position(|n| *n == name)
-                .unwrap_or(NAMES.len()),
+            NAMES.iter().position(|n| *n == name).unwrap_or(NAMES.len()),
         )
     };
     found.sort_by(|a, b| (order(a), a).cmp(&(order(b), b)));
@@ -254,10 +251,7 @@ fn change(before: &str, after: &str) -> Vec<String> {
         .take_while(|(a, b)| a == b)
         .count();
     let (old, new) = (&old[..old.len() - tail], &new[..new.len() - tail]);
-    let (gone, came) = (
-        |l: &&str| format!("- {l}"),
-        |l: &&str| format!("+ {l}"),
-    );
+    let (gone, came) = (|l: &&str| format!("- {l}"), |l: &&str| format!("+ {l}"));
     // A table for two long files would be large. Then the whole middle is
     // shown as replaced, which is as true.
     if old.len().saturating_mul(new.len()) > 4_000_000 {
@@ -414,8 +408,7 @@ pub(super) fn standards(db: &Connection, project: i64, also: &[String]) -> Resul
         }
         let sha256 = snapshot::hash(text.as_bytes());
         // The same words under a second name, or only a pointer to others.
-        if mine.is_none() && !said && (pointer(&text) || files.iter().any(|f| f.sha256 == sha256))
-        {
+        if mine.is_none() && !said && (pointer(&text) || files.iter().any(|f| f.sha256 == sha256)) {
             continue;
         }
         files.push(RulesFile {
@@ -586,10 +579,9 @@ pub(super) fn save(
         .filter(|m| !before.must.contains(m))
         .find(|m| !allowed.iter().any(|c| c.name == **m))
     {
-        return Err(format!(
-            "You do not allow a check named {name}, so it cannot be required."
-        )
-        .into());
+        return Err(
+            format!("You do not allow a check named {name}, so it cannot be required.").into(),
+        );
     }
     let body = serde_json::to_string(&Kept {
         files,
@@ -726,7 +718,11 @@ The owner of this project read and approved the rules files below, one JSON obje
 pub(super) fn say(rules: &Standards) -> String {
     use super::cycle::count;
     let of = |state| rules.files.iter().filter(|f| f.state == state).count();
-    let held = rules.files.iter().filter(|f| !f.approved.is_empty()).count();
+    let held = rules
+        .files
+        .iter()
+        .filter(|f| !f.approved.is_empty())
+        .count();
     let mut said = match held {
         0 => "This project follows no rules files.".into(),
         n => format!(
@@ -825,7 +821,10 @@ mod tests {
     #[test]
     fn a_pointer_leads_to_the_file_it_names() {
         assert_eq!(
-            named_in("web/CLAUDE.md", "Read @style.md, and @./more/a.md.\n@../up.md a@b.c"),
+            named_in(
+                "web/CLAUDE.md",
+                "Read @style.md, and @./more/a.md.\n@../up.md a@b.c"
+            ),
             ["web/style.md", "web/more/a.md"]
         );
         assert!(named_in("AGENTS.md", "@style.md").is_empty());

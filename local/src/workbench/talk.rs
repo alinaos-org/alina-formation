@@ -680,7 +680,11 @@ fn exchange(db: &mut Connection, id: &str, emit: &mut Emit) -> Result<()> {
     if !ruled.is_empty() {
         text = format!(
             "The owner read and approved these rules files, one JSON object on each line. Follow their text for the files under `applies_to`, also where a file of the same name says something else now. Pass over what you have no tool for.\n{ruled}\n{}{text}",
-            if before.is_empty() { "This is new.\n" } else { "" }
+            if before.is_empty() {
+                "This is new.\n"
+            } else {
+                ""
+            }
         );
     }
     let said: Vec<_> = letters.iter().map(|l| l.text.as_str()).collect();
@@ -813,7 +817,9 @@ impl Hands<'_, '_> {
     fn change(&mut self, deed: Deed, edit: Edit) -> Result<String> {
         valid_path(edit.path())?;
         if rules::closed(self.db, load(self.db, self.id)?.project, edit.path())? {
-            return Err("The owner closed this path to every change. Tell them if it has to change.".into());
+            return Err(
+                "The owner closed this path to every change. Tell them if it has to change.".into(),
+            );
         }
         let short: String = edit.path().chars().rev().take(150).collect();
         let short: String = short.chars().rev().collect();

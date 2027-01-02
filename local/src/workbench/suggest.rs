@@ -1214,16 +1214,11 @@ fn own_commands(
             programs.push(first.into());
         }
     }
-    for name in USUAL
-        .iter()
-        .chain(COMMON)
-        .copied()
-        .chain(
-            own.iter()
-                .flat_map(|c| c.command.split_whitespace())
-                .filter(|w| plain(w)),
-        )
-    {
+    for name in USUAL.iter().chain(COMMON).copied().chain(
+        own.iter()
+            .flat_map(|c| c.command.split_whitespace())
+            .filter(|w| plain(w)),
+    ) {
         if programs.len() < 60
             && !programs.iter().any(|p| p == name)
             && runner::locate(search, name).is_some()

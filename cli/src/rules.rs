@@ -112,13 +112,21 @@ fn show(term: &Term, now: &Standards) {
     if !closed.is_empty() {
         term.mark(
             "·",
-            &format!("{} proposes to close: {}", wb::PROJECT_FILE, closed.join(", ")),
+            &format!(
+                "{} proposes to close: {}",
+                wb::PROJECT_FILE,
+                closed.join(", ")
+            ),
         );
     }
     if !must.is_empty() {
         term.mark(
             "·",
-            &format!("{} proposes to require: {}", wb::PROJECT_FILE, must.join(", ")),
+            &format!(
+                "{} proposes to require: {}",
+                wb::PROJECT_FILE,
+                must.join(", ")
+            ),
         );
     }
 }
@@ -142,9 +150,10 @@ fn approve(term: &Term, now: &Standards, rules: &mut Rules, paths: &[String]) ->
     for path in paths {
         let Some(file) = now.files.iter().find(|f| f.path == *path) else {
             let why = now.notes.iter().find(|n| n.contains(path.as_str()));
-            return Err(Fail::new(why.cloned().unwrap_or_else(|| {
-                format!("{} cannot be followed.", clean(path))
-            })));
+            return Err(Fail::new(
+                why.cloned()
+                    .unwrap_or_else(|| format!("{} cannot be followed.", clean(path))),
+            ));
         };
         if !now.with(rules, path) {
             return Err(Fail::new(format!(
@@ -180,7 +189,9 @@ pub fn rules(ctx: &Ctx) -> Res<u8> {
         .collect();
     for path in &named {
         wb::valid_path(path).map_err(|_| {
-            Fail::usage("Name a file by its path from the top of the project, such as docs/STYLE.md.")
+            Fail::usage(
+                "Name a file by its path from the top of the project, such as docs/STYLE.md.",
+            )
         })?;
     }
     let (say, now) = read(p.project, &named)?;
@@ -340,7 +351,9 @@ pub fn step(term: &Term, project: i64) -> Res<()> {
             next = with;
         }
     }
-    if !closed.is_empty() && term.agreed(&format!("Close {} to every change?", closed.join(", ")))? {
+    if !closed.is_empty()
+        && term.agreed(&format!("Close {} to every change?", closed.join(", ")))?
+    {
         next.closed.extend(closed);
     }
     if !must.is_empty() && term.agreed(&format!("Require {} every time?", must.join(", ")))? {

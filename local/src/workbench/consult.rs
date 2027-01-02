@@ -321,11 +321,7 @@ pub(super) fn parse(text: &str) -> Option<Answer> {
 }
 
 /// The same, without whole files where they do not fit.
-pub(super) fn whole_brief(
-    ask: &Ask,
-    rules: &[Rule],
-    last: &str,
-) -> Result<(String, Vec<String>)> {
+pub(super) fn whole_brief(ask: &Ask, rules: &[Rule], last: &str) -> Result<(String, Vec<String>)> {
     fit_with(ask, rules, MAX_BRIEF, |ask, rules, unseen| {
         brief(ask, rules, last, unseen)
     })
@@ -803,7 +799,10 @@ mod tests {
             files: vec!["f".repeat(MAX_BRIEF)],
             truncated: false,
         };
-        assert_eq!(brief(&huge, &[], "", &[]).unwrap_err().to_string(), TOO_LARGE);
+        assert_eq!(
+            brief(&huge, &[], "", &[]).unwrap_err().to_string(),
+            TOO_LARGE
+        );
         assert_eq!(fit_all(&huge).unwrap_err().to_string(), TOO_LARGE);
     }
 

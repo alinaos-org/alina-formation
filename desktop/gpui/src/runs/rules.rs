@@ -159,7 +159,10 @@ impl Panel {
                 }
             }
             Tap::RulesRead(i) => {
-                let file = self.rules.of(self.project).and_then(|(_, r)| r.files.get(i));
+                let file = self
+                    .rules
+                    .of(self.project)
+                    .and_then(|(_, r)| r.files.get(i));
                 let next = file.map(|f| (f.path.clone(), f.sha256.clone()));
                 self.rules.reading = next.filter(|n| self.rules.reading.as_ref() != Some(n));
             }
@@ -208,12 +211,7 @@ impl Panel {
                 let path = path.trim_end_matches('/').to_owned();
                 if path.is_empty() {
                     self.status = "Write the folder or file to close.".into();
-                    self.rules
-                        .folder
-                        .read(cx)
-                        .focus
-                        .clone()
-                        .focus(window, cx);
+                    self.rules.folder.read(cx).focus.clone().focus(window, cx);
                 } else {
                     self.settle_rules(|_, rules| {
                         if !rules.closed.contains(&path) {
@@ -280,8 +278,14 @@ impl Panel {
                 ABOUT.into(),
             ));
         let close = row().child(
-            button(cx, "rules-done", "Close the rules   Ctrl O", Tap::Rules, false)
-                .aria_keyshortcuts("Control+O"),
+            button(
+                cx,
+                "rules-done",
+                "Close the rules   Ctrl O",
+                Tap::Rules,
+                false,
+            )
+            .aria_keyshortcuts("Control+O"),
         );
         let Some((_, now)) = self.rules.of(self.project) else {
             return Some(
@@ -385,8 +389,10 @@ impl Panel {
                         "rules-proposal",
                         text.clone(),
                     ))
-                    .child(button(cx, "rules-take", "Take it", Tap::RulesTake, false)
-                        .aria_label("Take what the project proposes")),
+                    .child(
+                        button(cx, "rules-take", "Take it", Tap::RulesTake, false)
+                            .aria_label("Take what the project proposes"),
+                    ),
             );
         }
         body = body.child(heading("Closed to every change", 15.));
